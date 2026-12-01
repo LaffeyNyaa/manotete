@@ -10,14 +10,14 @@
 
 ## `--import <file>`
 
-- Imports one package into the user data directory and exits. The package's own `manifest.json` decides what it is, so the file name and extension do not matter: a character package lands in `characters/` and a map package in `maps/`, exactly like an import started from the editor.
-- Nothing is overwritten: a package whose id or display name is already in use is refused, as in the editor.
+- Imports one package into the user data directory and exits. The package's own `manifest.json` decides what it is, so the file name and extension do not matter: a character package lands in `characters/<name>/` and a map package in `maps/<name>/`, exactly like an import started from the editor.
+- Nothing is overwritten: a package whose name is already in use is refused, as in the editor.
 - A missing file, a package that cannot be read or understood, a refused package and a user data directory that cannot be opened each log one localized `ERROR` naming the reason and exit with `1`; a successful import logs `INFO` with the package's display name and exits with `0`.
 
 ## `--map <map name>`
 
 - Creates the room described by the new-game options saved on that machine and serves it without joining it as a client: the room has no local player, nothing is drawn, and speech synthesis, auto translation and chat moderation all run on this machine.
-- The map is matched against every map's display name compared like a name (trimmed, ASCII case-insensitive), and by id. Several maps sharing that name pick the one whose id equals the argument, otherwise the smallest id, and log that choice as a `WARN`; a query that matches no name is tried as an id.
+- The map is matched against every map's display name, compared like a name (trimmed, ASCII case-insensitive); a query matching no name is tried as an id. Several maps sharing a name resolve to the one whose id equals the argument, otherwise the first by id, and log that choice as a `WARN`.
 - The saved new-game options supply the room: the room name (an empty one falls back to the map's name, logged as a `WARN`), the capacity, the admin password, the port, whether the host supplies the role list, and the prepared roles.
 - The room starts only when the map exists, has at least one scene, its files can be read, and the saved port is between `1` and `65535` and can be bound; each refusal logs one localized `ERROR` and exits with `1`.
 - Once the room is up one `INFO` names the room, the map and the port, and the run keeps serving until Ctrl+C, Ctrl+Break, closing the terminal or a quit event. It then stops its voice worker, closes the log and exits with `0`.

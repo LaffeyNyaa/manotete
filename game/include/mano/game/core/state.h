@@ -400,6 +400,12 @@ struct state {
 
 void set_screen(state &game, screen target);
 void save_settings(state &game);
+
+/** Redirects the saved lobby character and prepared roles to a character whose
+    folder id changed; true when anything referenced the old id. */
+bool remap_lobby_character(state &game, std::string_view old_id,
+                           std::string_view new_id);
+
 void apply_title(state &game);
 void apply_display_mode(state &game, int display_mode);
 std::string absolute_path(state &game, const std::string &relative);

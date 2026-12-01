@@ -7,6 +7,7 @@
 #include <fstream>
 #include <ios>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -505,23 +506,30 @@ bool write_central_header(zip_writer &writer, const central_record &record) {
 } // namespace
 
 bool safe_relative(const std::string &value) {
-    if (value.empty()) {
+    if (value.empty() || value.front() == '/' || value.front() == '\\') {
         return false;
     }
 
-    const fs::path relative(value);
+    std::size_t start = 0;
 
-    if (relative.is_absolute()) {
-        return false;
-    }
+    while (start <= value.size()) {
+        const std::size_t slash = value.find_first_of("/\\", start);
 
-    for (const fs::path &part : relative) {
-        const std::string name = part.string();
+        const std::size_t end =
+            slash == std::string::npos ? value.size() : slash;
 
-        if (name.empty() || name == "." || name == ".." ||
-            name.find(':') != std::string::npos) {
+        const std::string_view part(value.data() + start, end - start);
+
+        if (part.empty() || part == "." || part == ".." ||
+            part.find(':') != std::string_view::npos) {
             return false;
         }
+
+        if (slash == std::string::npos) {
+            break;
+        }
+
+        start = slash + 1;
     }
 
     return true;

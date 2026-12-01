@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 
 #include "mano/tests/test_temp_dir.h"
@@ -23,6 +24,10 @@ using mano::game::data::map;
 using mano::game::data::scene;
 using mano::game::data::store;
 using mano::game::data::tts_language;
+
+std::string localized(std::string_view key) {
+    return std::string(mano::engine::i18n::tr(key));
+}
 
 void write_file(const std::string &path, const std::string &text) {
     std::ofstream stream(path, std::ios::binary);
@@ -40,7 +45,8 @@ TEST_CASE("store starts empty and creates characters", "[data_io]") {
         REQUIRE(user_store.maps().empty());
 
         character &created = user_store.character_create();
-        REQUIRE(created.id == "char_001");
+        REQUIRE(created.id == localized(mano::engine::i18n::key::characterNew));
+        REQUIRE(created.name == created.id);
         REQUIRE(created.gender == gender_kind::Other);
         REQUIRE(created.speech_language == tts_language::Original);
 
@@ -74,8 +80,15 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         store user_store(user_dir);
         REQUIRE(user_store.characters().size() == 1);
         const character &loaded = user_store.characters()[0];
-        REQUIRE(loaded.id == "char_001");
+        REQUIRE(loaded.id == "雪乃");
         REQUIRE(loaded.name == "雪乃");
+
+        REQUIRE(mano::engine::platform::file::exists(
+            user_store.path("characters/雪乃/character.json")));
+
+        REQUIRE_FALSE(mano::engine::platform::file::exists(user_store.path(
+            "characters/" + localized(mano::engine::i18n::key::characterNew))));
+
         REQUIRE(loaded.color == std::array<std::uint8_t, 3>{140, 160, 255});
         REQUIRE(loaded.gender == gender_kind::Female);
         REQUIRE(loaded.speech_language == tts_language::Ja);
@@ -142,8 +155,15 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
     store user_store(user_dir);
     REQUIRE(user_store.characters().size() == 1);
     const character &loaded = user_store.characters()[0];
-    REQUIRE(loaded.id == "c_1");
+    REQUIRE(loaded.id == "雪乃");
     REQUIRE(loaded.name == "雪乃");
+
+    REQUIRE(mano::engine::platform::file::exists(
+        user_store.path("characters/雪乃/character.json")));
+
+    REQUIRE_FALSE(mano::engine::platform::file::exists(
+        user_store.path("characters/c_1")));
+
     REQUIRE(loaded.color == std::array<std::uint8_t, 3>{255, 0, 100});
     REQUIRE(loaded.gender == gender_kind::Other);
     REQUIRE(loaded.speech_language == tts_language::Ru);
@@ -198,8 +218,15 @@ TEST_CASE("load_maps parses scenes and adjacency", "[data_io]") {
     store user_store(user_dir);
     REQUIRE(user_store.maps().size() == 1);
     const map &loaded = user_store.maps()[0];
-    REQUIRE(loaded.id == "m_1");
+    REQUIRE(loaded.id == "校园");
     REQUIRE(loaded.name == "校园");
+
+    REQUIRE(mano::engine::platform::file::exists(
+        user_store.path("maps/校园/map.json")));
+
+    REQUIRE_FALSE(
+        mano::engine::platform::file::exists(user_store.path("maps/m_1")));
+
     REQUIRE(loaded.spawn_scene == 1);
     REQUIRE(loaded.scenes.size() == 2);
 
@@ -234,7 +261,19 @@ TEST_CASE("load_maps keeps an unset spawn scene when scenes exist",
 
     store user_store(user_dir);
     REQUIRE(user_store.maps().size() == 1);
+
+    const std::string fallback = localized(mano::engine::i18n::key::mapNew);
+
+    REQUIRE(user_store.maps()[0].id == fallback);
+    REQUIRE(user_store.maps()[0].name == fallback);
     REQUIRE(user_store.maps()[0].spawn_scene == 0);
+
+    REQUIRE(mano::engine::platform::file::exists(
+        user_store.path("maps/" + fallback + "/map.json")));
+
+    REQUIRE_FALSE(
+        mano::engine::platform::file::exists(user_store.path("maps/m_1")));
+
     mano::tests::remove_temp_dir(user_dir);
 }
 

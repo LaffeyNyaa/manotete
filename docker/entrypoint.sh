@@ -104,7 +104,7 @@ fi
 
 import_package() {
     local file="$1" kind="$2" category="$3"
-    local manifest id package_kind digest recorded target backup
+    local manifest id name package_kind digest recorded target backup
 
     if ! manifest="$(unzip -p "$file" manifest.json 2> /dev/null)"; then
         log "refusing ${file}: not a readable Manotete package"
@@ -112,12 +112,15 @@ import_package() {
     fi
 
     id="$(printf '%s' "$manifest" | jq -r '.id // empty' 2> /dev/null || true)"
+    name="$(printf '%s' "$manifest" | jq -r '(.name // "") | gsub("^\\s+|\\s+$"; "")' 2> /dev/null || true)"
     package_kind="$(printf '%s' "$manifest" | jq -r '.kind // empty' 2> /dev/null || true)"
 
-    if ! printf '%s' "$id" | grep -qE '^[A-Za-z0-9_-]+$'; then
-        log "refusing ${file}: package id '${id}' is missing or not a plain name"
-        exit 1
-    fi
+    case "$name" in
+        '' | . | .. | */*)
+            log "refusing ${file}: package name '${name}' is missing or not a plain folder name"
+            exit 1
+            ;;
+    esac
 
     if [ "$package_kind" != "$kind" ]; then
         log "refusing ${file}: expected a ${kind} package, found '${package_kind}'"
@@ -125,15 +128,19 @@ import_package() {
     fi
 
     digest="$(sha256sum "$file" | cut -d ' ' -f 1)"
-    recorded="$(jq -r --arg category "$category" --arg id "$id" '.[$category][$id] // empty' "$state" 2> /dev/null || true)"
-    target="${prefs}/${category}/${id}"
+
+    recorded="$(jq -r --arg category "$category" --arg name "$name" --arg id "$id" \
+        '.[$category][$name] // (if $id == "" then null else .[$category][$id] end) // empty' \
+        "$state" 2> /dev/null || true)"
+
+    target="${prefs}/${category}/${name}"
 
     if [ -d "$target" ] && [ "$recorded" = "$digest" ]; then
-        log "keeping ${category}/${id} from the data volume"
+        log "keeping ${category}/${name} from the data volume"
         return 0
     fi
 
-    backup="${prefs}/.mano-previous-${category}-${id}"
+    backup="${prefs}/.mano-previous-${category}-${name}"
 
     rm -rf "$backup"
 
@@ -154,12 +161,12 @@ import_package() {
 
     rm -rf "$backup"
 
-    jq --arg category "$category" --arg id "$id" --arg digest "$digest" \
-        '.[$category] = ((.[$category] // {}) + {($id): $digest})' \
+    jq --arg category "$category" --arg name "$name" --arg digest "$digest" \
+        '.[$category] = ((.[$category] // {}) + {($name): $digest})' \
         "$state" > "${state}.tmp"
 
     mv "${state}.tmp" "$state"
-    log "imported ${category}/${id}"
+    log "imported ${category}/${name}"
 }
 
 import_packages() {

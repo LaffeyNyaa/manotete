@@ -96,8 +96,8 @@ TEST_CASE("script names ignore case and outer whitespace", "[script]") {
 
     {
         store user_store(user_dir);
-        user_store.script_create().name = "  Story  ";
-        user_store.script_create().name = "中文 剧本";
+        user_store.script_create("Story");
+        user_store.script_create("中文 剧本");
 
         REQUIRE(script_name_trim(" \tStory\r\n") == "Story");
         REQUIRE(script_name_trim("  中文剧本  ") == "中文剧本");
@@ -290,8 +290,15 @@ TEST_CASE("load_scripts parses defensively", "[script]") {
         REQUIRE(user_store.scripts().size() == 1);
 
         const script_document &script = user_store.scripts()[0];
-        REQUIRE(script.id == "s_1");
+        REQUIRE(script.id == "intro");
         REQUIRE(script.name == "intro");
+
+        REQUIRE(mano::engine::platform::file::exists(
+            user_store.path("scripts/intro/script.json")));
+
+        REQUIRE_FALSE(mano::engine::platform::file::exists(
+            user_store.path("scripts/s_1")));
+
         REQUIRE(script.map_id == "m_1");
         REQUIRE(script.scenes.size() == 1);
         REQUIRE(script.scenes[0].name == "hall");
@@ -315,8 +322,9 @@ TEST_CASE("script creation stays on disk only after save", "[script]") {
 
     {
         store user_store(user_dir);
-        script_document &created = user_store.script_create();
-        REQUIRE(created.id == "script_001");
+        script_document &created = user_store.script_create("Story");
+        REQUIRE(created.id == "Story");
+        REQUIRE(created.name == "Story");
 
         REQUIRE_FALSE(mano::engine::platform::file::exists(
             user_store.script_dir(created) + "/script.json"));
@@ -331,7 +339,7 @@ TEST_CASE("script creation stays on disk only after save", "[script]") {
     {
         store user_store(user_dir);
         REQUIRE(user_store.scripts().size() == 1);
-        REQUIRE(user_store.scripts()[0].id == "script_001");
+        REQUIRE(user_store.scripts()[0].id == "Story");
         REQUIRE(user_store.scripts()[0].scenes.size() == 1);
         REQUIRE(user_store.script_delete(0));
         REQUIRE_FALSE(user_store.script_delete(0));

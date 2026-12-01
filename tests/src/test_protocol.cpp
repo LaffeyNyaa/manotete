@@ -15,7 +15,7 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 8u);
+    REQUIRE(protocol_version == 9u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);
@@ -23,7 +23,7 @@ TEST_CASE("protocol constants keep their wire values", "[protocol]") {
     REQUIRE(hash_hex_size == 65);
     REQUIRE(chunk_size == 16384);
     REQUIRE(name_capacity == 64);
-    REQUIRE(id_capacity == 32);
+    REQUIRE(id_capacity == 64);
     REQUIRE(rel_capacity == 512);
     REQUIRE(chat_capacity == 512);
     REQUIRE(password_capacity == 64);
@@ -103,13 +103,13 @@ TEST_CASE("resource kinds keep their wire identifiers", "[protocol]") {
 }
 
 TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
-    STATIC_REQUIRE(sizeof(message_player) == 192);
+    STATIC_REQUIRE(sizeof(message_player) == 224);
     STATIC_REQUIRE(sizeof(message_hello) == 72);
-    STATIC_REQUIRE(sizeof(message_claim) == 100);
-    STATIC_REQUIRE(sizeof(message_welcome) == 208);
+    STATIC_REQUIRE(sizeof(message_claim) == 132);
+    STATIC_REQUIRE(sizeof(message_welcome) == 240);
     STATIC_REQUIRE(sizeof(message_reject) == 128);
     STATIC_REQUIRE(sizeof(message_room_closed) == 128);
-    STATIC_REQUIRE(sizeof(message_room_state) == 6324);
+    STATIC_REQUIRE(sizeof(message_room_state) == 7380);
     STATIC_REQUIRE(sizeof(message_global_music) == 8);
     STATIC_REQUIRE(sizeof(message_catalog_entry) == 556);
     STATIC_REQUIRE(sizeof(message_catalog_end) == 4);
@@ -137,9 +137,9 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
     STATIC_REQUIRE(sizeof(message_kick) == 4);
     STATIC_REQUIRE(sizeof(message_kicked) == 4);
     STATIC_REQUIRE(sizeof(message_ping) == 4);
-    STATIC_REQUIRE(sizeof(message_role_entry) == 135);
-    STATIC_REQUIRE(sizeof(message_roles) == 4328);
-    STATIC_REQUIRE(sizeof(message_role_denied) == 32);
+    STATIC_REQUIRE(sizeof(message_role_entry) == 167);
+    STATIC_REQUIRE(sizeof(message_roles) == 5352);
+    STATIC_REQUIRE(sizeof(message_role_denied) == 64);
     STATIC_REQUIRE(sizeof(message_history_line) == 584);
     STATIC_REQUIRE(sizeof(message_history) == 8);
 }

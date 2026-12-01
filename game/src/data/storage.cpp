@@ -9,6 +9,8 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 
+#include "mano/game/data/entity_paths.h"
+
 namespace mano::game::data {
 
 namespace {
@@ -49,8 +51,10 @@ map reset_map(const std::string &id) {
     return map_data;
 }
 
-bool parse_character(const std::string &directory,
-                     const std::string &fallback_id, character &out) {
+/** The folder is the entity's id; a differing JSON id only marks paths that
+    still carry the old prefix. */
+bool parse_character(const std::string &directory, const std::string &dir_id,
+                     character &out, bool &repaired) {
     const std::string json_path =
         engine::platform::file::join(directory, "character.json");
 
@@ -72,12 +76,14 @@ bool parse_character(const std::string &directory,
         return false;
     }
 
-    out = reset_character(fallback_id);
+    out = reset_character(dir_id);
+    repaired = false;
     character &character_data = out;
 
-    if (const auto it = root.find("id"); it != root.end() && it->is_string() &&
-                                         !it->get<std::string>().empty()) {
-        character_data.id = it->get<std::string>();
+    std::string stored_id;
+
+    if (const auto it = root.find("id"); it != root.end() && it->is_string()) {
+        stored_id = it->get<std::string>();
     }
 
     if (const auto it = root.find("name");
@@ -164,11 +170,16 @@ bool parse_character(const std::string &directory,
         }
     }
 
+    if (!stored_id.empty() && stored_id != dir_id) {
+        rewrite_character_paths(character_data, stored_id, dir_id);
+        repaired = true;
+    }
+
     return true;
 }
 
-bool parse_map(const std::string &directory, const std::string &fallback_id,
-               map &out) {
+bool parse_map(const std::string &directory, const std::string &dir_id,
+               map &out, bool &repaired) {
     const std::string json_path =
         engine::platform::file::join(directory, "map.json");
 
@@ -190,12 +201,14 @@ bool parse_map(const std::string &directory, const std::string &fallback_id,
         return false;
     }
 
-    out = reset_map(fallback_id);
+    out = reset_map(dir_id);
+    repaired = false;
     map &map_data = out;
 
-    if (const auto it = root.find("id"); it != root.end() && it->is_string() &&
-                                         !it->get<std::string>().empty()) {
-        map_data.id = it->get<std::string>();
+    std::string stored_id;
+
+    if (const auto it = root.find("id"); it != root.end() && it->is_string()) {
+        stored_id = it->get<std::string>();
     }
 
     if (const auto it = root.find("name");
@@ -355,6 +368,11 @@ bool parse_map(const std::string &directory, const std::string &fallback_id,
                 : -1;
     }
 
+    if (!stored_id.empty() && stored_id != dir_id) {
+        rewrite_map_paths(map_data, stored_id, dir_id);
+        repaired = true;
+    }
+
     return true;
 }
 
@@ -377,8 +395,13 @@ void load_characters(store &data) {
         if (SDL_GetPathInfo(entry_path.c_str(), &info) &&
             info.type == SDL_PATHTYPE_DIRECTORY) {
             character parsed;
+            bool repaired = false;
 
-            if (parse_character(entry_path, entries[index], parsed)) {
+            if (parse_character(entry_path, entries[index], parsed, repaired)) {
+                if (repaired) {
+                    data.character_save(parsed);
+                }
+
                 data.characters().push_back(std::move(parsed));
             }
         }
@@ -404,8 +427,13 @@ void load_maps(store &data) {
         if (SDL_GetPathInfo(entry_path.c_str(), &info) &&
             info.type == SDL_PATHTYPE_DIRECTORY) {
             map parsed;
+            bool repaired = false;
 
-            if (parse_map(entry_path, entries[index], parsed)) {
+            if (parse_map(entry_path, entries[index], parsed, repaired)) {
+                if (repaired) {
+                    data.map_save(parsed);
+                }
+
                 data.maps().push_back(std::move(parsed));
             }
         }
@@ -416,9 +444,14 @@ void load_maps(store &data) {
 
 std::size_t store::character_reload(const std::string &id) {
     character parsed;
+    bool repaired = false;
 
-    if (!parse_character(path("characters/" + id), id, parsed)) {
+    if (!parse_character(path("characters/" + id), id, parsed, repaired)) {
         return SIZE_MAX;
+    }
+
+    if (repaired) {
+        character_save(parsed);
     }
 
     std::vector<character> &items = characters();
@@ -436,9 +469,14 @@ std::size_t store::character_reload(const std::string &id) {
 
 std::size_t store::map_reload(const std::string &id) {
     map parsed;
+    bool repaired = false;
 
-    if (!parse_map(path("maps/" + id), id, parsed)) {
+    if (!parse_map(path("maps/" + id), id, parsed, repaired)) {
         return SIZE_MAX;
+    }
+
+    if (repaired) {
+        map_save(parsed);
     }
 
     std::vector<map> &items = maps();

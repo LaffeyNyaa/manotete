@@ -17,7 +17,15 @@ struct package_result {
 /** Identity of the entity described by a package. */
 struct package_info {
     package_kind kind = package_kind::Map;
+
+    /** The folder the package was exported from; packages made before ids
+        became display names carry a generated id here. */
+    std::string source_id;
+
+    /** The trimmed display name, which is also the id and folder the entity
+        lands in. */
     std::string id;
+
     std::string name;
 };
 

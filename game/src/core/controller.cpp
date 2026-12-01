@@ -491,6 +491,12 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     game.data = std::make_unique<data::store>(paths.user());
 
+    bool renamed = false;
+
+    for (const auto &[old_id, new_id] : game.data->load_renames().characters) {
+        renamed = remap_lobby_character(game, old_id, new_id) || renamed;
+    }
+
     for (std::size_t index = 0; index < game.data->characters().size();
          ++index) {
         if (game.data->characters()[index].id ==
@@ -514,6 +520,10 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
             game.lobby.prepared_roles.push_back(std::move(role));
             break;
         }
+    }
+
+    if (renamed) {
+        save_settings(game);
     }
 
     game.assets = std::make_unique<assets::cache>(*source.gpu);

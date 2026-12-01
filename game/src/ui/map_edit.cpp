@@ -23,6 +23,7 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/package.h"
+#include "mano/game/data/rename.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/form.h"
@@ -103,9 +104,9 @@ std::string shown_name(const std::string &stored) {
 }
 
 /** Fills the localized `%s` of a message with the name the player typed. */
-void report_duplicate_map_name(core::state &game, const std::string &name) {
-    const std::string format =
-        std::string(engine::i18n::tr(engine::i18n::key::errNameDuplicateMap));
+void report_name_error(core::state &game, std::string_view reason,
+                       const std::string &name) {
+    const std::string format(engine::i18n::tr(reason));
 
     std::array<char, core::message_capacity> message{};
 
@@ -113,9 +114,9 @@ void report_duplicate_map_name(core::state &game, const std::string &name) {
     editor::set_message(game.map_editor.message.data(), message.data());
 }
 
-/** Commits the name field once it loses focus or its edit is submitted; a
-    duplicate is rejected without saving so the store never holds two maps with
-    one name. */
+/** Commits the name field once it loses focus or its edit is submitted; the
+    rename moves the folder and follows into every reference, or changes
+    nothing and reports why. */
 void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
     const std::string raw = buffer_text(view.name.data(), view.name.size());
 
@@ -125,27 +126,34 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
 
     const std::string value = data::name_trim(raw);
 
-    if (value == map_data.name) {
+    if (value == map_data.name && value == map_data.id) {
         return;
     }
 
-    if (value.empty()) {
-        editor::set_message(game.map_editor.message.data(),
-                            tr(engine::i18n::key::errNameEmpty).data());
+    const std::string old_id = map_data.id;
+
+    const std::string_view failure =
+        data::map_rename(*game.data, game.map_editor.map_index, value);
+
+    if (!failure.empty()) {
+        report_name_error(game, failure, value);
 
         return;
     }
-
-    if (game.data->map_name_taken(value, map_data.id)) {
-        report_duplicate_map_name(game, value);
-
-        return;
-    }
-
-    map_data.name = value;
-    game.data->map_save(map_data);
 
     game.map_editor.message[0] = '\0';
+
+    if (old_id != map_data.id) {
+        const auto remembered = game.map_editor.floor_memory.find(old_id);
+
+        if (remembered != game.map_editor.floor_memory.end()) {
+            const float floor = remembered->second;
+            game.map_editor.floor_memory.erase(remembered);
+            game.map_editor.floor_memory[map_data.id] = floor;
+        }
+    }
+
+    store_text(view.name.data(), view.name.size(), map_data.name);
 }
 
 map_layout measure_layout(const frame_state &frame) {

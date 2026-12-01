@@ -15,6 +15,8 @@
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
+#include "mano/game/data/naming.h"
+#include "mano/game/data/rename.h"
 #include "mano/game/data/script.h"
 #include "mano/game/script/package.h"
 #include "mano/game/ui/cards.h"
@@ -58,6 +60,24 @@ engine::ui::text_style make_style(int size, const engine::ui::color &tint,
     }
 
     return style;
+}
+
+/** The localized message for a key; its `%s` takes `name` when present. */
+std::string localized_message(std::string_view key,
+                              const std::string &name = {}) {
+    std::string text(engine::i18n::tr(key));
+
+    if (name.empty()) {
+        return text;
+    }
+
+    const std::size_t placeholder = text.find("%s");
+
+    if (placeholder != std::string::npos) {
+        text.replace(placeholder, 2, name);
+    }
+
+    return text;
 }
 
 bool list_row(frame_state &frame, const widget_id &id, const rect &box,
@@ -111,7 +131,7 @@ void request_create(script_state &state) {
     state.create_name.fill('\0');
     state.create_map_index = 0;
     state.create_map_open = false;
-    state.create_error = {};
+    state.create_error.clear();
     state.create_focus = true;
     state.create_modal.target = 1.0f;
 }
@@ -128,23 +148,30 @@ void confirm_create(core::state &game, script_state &state) {
         buffer_text(state.create_name.data(), state.create_name.size()));
 
     if (name.empty()) {
-        state.create_error = engine::i18n::key::errNameEmpty;
+        state.create_error = localized_message(engine::i18n::key::errNameEmpty);
+
+        return;
+    }
+
+    if (!data::name_usable(name)) {
+        state.create_error =
+            localized_message(engine::i18n::key::errNameInvalid, name);
 
         return;
     }
 
     if (!data::script_name_available(*game.data, name)) {
-        state.create_error = engine::i18n::key::scriptErrorNameTaken;
+        state.create_error =
+            localized_message(engine::i18n::key::scriptErrorNameTaken);
 
         return;
     }
 
-    data::script_document &created = game.data->script_create();
+    data::script_document &created = game.data->script_create(name);
 
     const data::map &bound =
         maps[static_cast<std::size_t>(state.create_map_index)];
 
-    created.name = name;
     created.map_id = bound.id;
 
     const int scene = created.scene_add(data::script_scene_name(created),
@@ -176,27 +203,21 @@ void duplicate_script(core::state &game) {
             ? std::string(engine::i18n::tr(engine::i18n::key::scriptNew))
             : trimmed;
 
-    game.data->script_create();
+    std::string name = data::name_fit(base, 0);
 
-    const std::size_t copy_index = scripts.size() - 1;
-    data::script_document &copy = scripts[copy_index];
-
-    for (std::size_t suffix = 2;; ++suffix) {
-        const std::string name = base + " " + std::to_string(suffix);
-
-        if (!data::script_name_available(*game.data, name)) {
-            continue;
-        }
-
-        copy.name = name;
-        break;
+    for (std::size_t suffix = 2; !data::script_name_available(*game.data, name);
+         ++suffix) {
+        const std::string tail = " " + std::to_string(suffix);
+        name = data::name_fit(base, tail.size()) + tail;
     }
+
+    data::script_document &copy = game.data->script_create(name);
 
     copy.map_id = source.map_id;
     copy.scenes = source.scenes;
 
     game.data->script_save(copy);
-    game.script_editor.script_index = copy_index;
+    game.script_editor.script_index = game.data->scripts().size() - 1;
 }
 
 void open_script(core::state &game) {
@@ -216,7 +237,7 @@ void request_rename(core::state &game, script_state &state) {
     }
 
     state.rename_index = index;
-    state.rename_error = {};
+    state.rename_error.clear();
     state.rename_focus = true;
 
     store_text(state.rename_name.data(), state.rename_name.size(),
@@ -226,9 +247,7 @@ void request_rename(core::state &game, script_state &state) {
 }
 
 void confirm_rename(core::state &game, script_state &state) {
-    auto &scripts = game.data->scripts();
-
-    if (state.rename_index >= scripts.size()) {
+    if (state.rename_index >= game.data->scripts().size()) {
         state.rename_modal.target = 0.0f;
 
         return;
@@ -237,22 +256,15 @@ void confirm_rename(core::state &game, script_state &state) {
     const std::string name = data::script_name_trim(
         buffer_text(state.rename_name.data(), state.rename_name.size()));
 
-    if (name.empty()) {
-        state.rename_error = engine::i18n::key::errNameEmpty;
+    const std::string_view failure =
+        data::script_rename(*game.data, state.rename_index, name);
+
+    if (!failure.empty()) {
+        state.rename_error = localized_message(failure, name);
 
         return;
     }
 
-    if (!data::script_name_available(*game.data, name, state.rename_index)) {
-        state.rename_error = engine::i18n::key::scriptErrorNameTaken;
-
-        return;
-    }
-
-    data::script_document &target = scripts[state.rename_index];
-
-    target.name = name;
-    game.data->script_save(target);
     game.script_editor.script_index = state.rename_index;
     state.rename_modal.target = 0.0f;
 }
@@ -276,7 +288,7 @@ void draw_name_error(frame_state &frame, std::string_view error, float left,
         return;
     }
 
-    frame.text->draw(*frame.draw, engine::i18n::tr(error),
+    frame.text->draw(*frame.draw, error,
                      {left, top, width, dialog_error_height},
 
                      make_style(16, theme::error.scaled_alpha(opacity),
@@ -287,9 +299,9 @@ void draw_create_modal(core::state &game, frame_state &frame,
                        script_state &state, float opacity, bool interactive) {
     const std::vector<data::map> &maps = game.data->maps();
 
-    const std::string_view error = maps.empty()
-                                       ? engine::i18n::key::hintCreateMapFirst
-                                       : state.create_error;
+    const std::string error =
+        maps.empty() ? localized_message(engine::i18n::key::hintCreateMapFirst)
+                     : state.create_error;
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
     const bool ready = interactive && alpha >= 1.0f;
@@ -330,7 +342,7 @@ void draw_create_modal(core::state &game, frame_state &frame,
                    state.create_name.size() - 1, alpha);
 
     if (result.changed) {
-        state.create_error = {};
+        state.create_error.clear();
     }
 
     const float map_top = name_row.control.bottom() + row_gap;
@@ -434,7 +446,7 @@ void draw_rename_modal(core::state &game, frame_state &frame,
                    state.rename_name.size() - 1, alpha);
 
     if (result.changed) {
-        state.rename_error = {};
+        state.rename_error.clear();
     }
 
     draw_name_error(frame, state.rename_error, content.x,

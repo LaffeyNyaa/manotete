@@ -393,7 +393,7 @@ struct script_state {
     int create_map_index = 0;
     bool create_map_open = false;
     bool create_focus = false;
-    std::string_view create_error;
+    std::string create_error;
 
     /** The script list's rename dialog and its edit buffer. */
     fade rename_modal{0.0f, 0.0f, 8.0f};
@@ -401,7 +401,7 @@ struct script_state {
     std::size_t rename_index = 0;
     std::array<char, data::name_capacity> rename_name{};
     bool rename_focus = false;
-    std::string_view rename_error;
+    std::string rename_error;
 
     bool preview_active = false;
     bool preview_scene_only = false;

@@ -20,6 +20,7 @@
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
+#include "mano/game/data/rename.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
@@ -224,10 +225,9 @@ std::string shown_name(const std::string &stored) {
 }
 
 /** Fills the localized `%s` of a message with the name the player typed. */
-void report_duplicate_character_name(core::state &game,
-                                     const std::string &name) {
-    const std::string format = std::string(
-        engine::i18n::tr(engine::i18n::key::errNameDuplicateCharacter));
+void report_name_error(core::state &game, std::string_view reason,
+                       const std::string &name) {
+    const std::string format(engine::i18n::tr(reason));
 
     std::array<char, core::message_capacity> message{};
 
@@ -235,9 +235,9 @@ void report_duplicate_character_name(core::state &game,
     editor::set_message(game.character_editor.message.data(), message.data());
 }
 
-/** Commits the name field once it loses focus or its edit is submitted; a
-    duplicate is rejected without saving so the store never holds two characters
-    with one name. */
+/** Commits the name field once it loses focus or its edit is submitted; the
+    rename moves the folder and follows into every reference, or changes
+    nothing and reports why. */
 void commit_character_name(core::state &game, character_state &view,
                            data::character &entry) {
     const std::string raw = buffer_text(view.name.data(), view.name.size());
@@ -248,28 +248,30 @@ void commit_character_name(core::state &game, character_state &view,
 
     const std::string value = data::name_trim(raw);
 
-    if (value == entry.name) {
+    if (value == entry.name && value == entry.id) {
         return;
     }
 
-    if (value.empty()) {
-        editor::set_message(
-            game.character_editor.message.data(),
-            engine::i18n::tr(engine::i18n::key::errNameEmpty).data());
+    const std::string old_id = entry.id;
+
+    const std::string_view failure = data::character_rename(
+        *game.data, game.character_editor.character_index, value);
+
+    if (!failure.empty()) {
+        report_name_error(game, failure, value);
 
         return;
     }
-
-    if (game.data->character_name_taken(value, entry.id)) {
-        report_duplicate_character_name(game, value);
-
-        return;
-    }
-
-    entry.name = value;
-    save_character(game, entry);
 
     game.character_editor.message[0] = '\0';
+
+    if (old_id != entry.id &&
+        core::remap_lobby_character(game, old_id, entry.id)) {
+        core::save_settings(game);
+    }
+
+    view.synced_id = entry.id;
+    store_text(view.name.data(), view.name.size(), entry.name);
 }
 
 } // namespace

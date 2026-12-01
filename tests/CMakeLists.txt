@@ -7,6 +7,7 @@ add_executable(
     src/test_base64.cpp
     src/test_data.cpp
     src/test_data_io.cpp
+    src/test_data_migration.cpp
     src/test_data_names.cpp
     src/test_data_package.cpp
     src/test_digest_memo.cpp

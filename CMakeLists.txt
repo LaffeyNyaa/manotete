@@ -237,11 +237,16 @@ set(MANO_GAME_SOURCES
     game/src/core/headless_import.cpp
     game/src/core/headless_server.cpp
     game/src/core/headless_state.cpp
+    game/src/core/lobby_settings.cpp
     game/src/core/recording_flow.cpp
     game/src/core/state.cpp
+    game/src/data/entity_paths.cpp
     game/src/data/library_index.cpp
+    game/src/data/migration.cpp
     game/src/data/model.cpp
+    game/src/data/naming.cpp
     game/src/data/package.cpp
+    game/src/data/rename.cpp
     game/src/data/script.cpp
     game/src/data/script_storage.cpp
     game/src/data/storage.cpp

@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "mano/game/data/script.h"
@@ -14,8 +15,11 @@ namespace mano::game::data {
 
 class store;
 
-inline constexpr std::size_t id_capacity = 32;
 inline constexpr std::size_t name_capacity = 64;
+
+/** A stored entity's id is its display name, so both share one size. */
+inline constexpr std::size_t id_capacity = name_capacity;
+
 inline constexpr std::size_t path_capacity = 512;
 inline constexpr std::size_t term_capacity = 32;
 
@@ -160,6 +164,12 @@ std::string name_trim(std::string_view name);
     lowercased. */
 std::string name_folded(std::string_view name);
 
+/** Characters whose stored folder changed name while the library loaded, so
+    saved lobby choices can follow them. Each pair is old id then new id. */
+struct startup_renames {
+    std::vector<std::pair<std::string, std::string>> characters;
+};
+
 /** Owns the characters and maps stored under the user directory. */
 class store {
   public:
@@ -190,11 +200,19 @@ class store {
     const std::vector<script_document> &scripts() const;
 
     character &character_create();
-    void character_save(const character &character);
+
+    /** Writes the character next to its assets; false when the file cannot be
+        written. */
+    bool character_save(const character &character);
+
     bool character_delete(std::size_t index);
 
     map &map_create();
-    void map_save(const map &map);
+
+    /** Writes the map next to its assets; false when the file cannot be
+        written. */
+    bool map_save(const map &map);
+
     bool map_delete(std::size_t index);
 
     /** Whether another character already carries this name; `except_id` names
@@ -213,9 +231,18 @@ class store {
     /** Reloads one map from disk, keeping its position when present. */
     std::size_t map_reload(const std::string &id);
 
-    script_document &script_create();
-    void script_save(const script_document &script);
+    /** Creates a script whose id and folder use `name`, already validated and
+        unique. */
+    script_document &script_create(const std::string &name);
+
+    /** Writes the script next to its voices; false when the file cannot be
+        written. */
+    bool script_save(const script_document &script);
+
     bool script_delete(std::size_t index);
+
+    /** Character folders that the load renamed to their display names. */
+    const startup_renames &load_renames() const;
 
     /** Resolves a relative asset path under the user directory. */
     std::string path(const std::string &relative) const;

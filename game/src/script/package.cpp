@@ -16,6 +16,7 @@
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/data/model.h"
+#include "mano/game/data/naming.h"
 #include "mano/game/data/script.h"
 
 namespace mano::game::script {
@@ -40,6 +41,17 @@ struct pending_write {
 package_result fail(std::string_view key) {
     package_result result;
     result.error = std::string(engine::i18n::tr(key));
+    return result;
+}
+
+/** Fills the single `%s` of a localized message with an entity name. */
+package_result fail_named(std::string_view key, const std::string &name) {
+    const std::string format(engine::i18n::tr(key));
+    char buffer[512];
+    std::snprintf(buffer, sizeof(buffer), format.c_str(), name.c_str());
+
+    package_result result;
+    result.error = buffer;
     return result;
 }
 
@@ -317,47 +329,6 @@ bool script_from_json(const json &root, data::script_document &out) {
     return true;
 }
 
-std::string unique_script_id(const data::store &data,
-                             const std::string &preferred) {
-    auto used = [&data](const std::string &candidate) {
-        for (const data::script_document &script : data.scripts()) {
-            if (script.id == candidate) {
-                return true;
-            }
-        }
-
-        const std::string directory = engine::platform::file::join(
-            data.user_dir(), "scripts/" + candidate);
-
-        return engine::platform::file::exists(directory);
-    };
-
-    if (!preferred.empty() && !used(preferred)) {
-        return preferred;
-    }
-
-    for (std::size_t candidate = 1;; ++candidate) {
-        char buffer[data::id_capacity];
-        std::snprintf(buffer, sizeof(buffer), "script_%03zu", candidate);
-
-        if (!used(buffer)) {
-            return buffer;
-        }
-    }
-}
-
-std::string rewrite_script_prefix(const std::string &value,
-                                  const std::string &from_id,
-                                  const std::string &to_id) {
-    const std::string prefix = "scripts/" + from_id + "/";
-
-    if (from_id.empty() || value.rfind(prefix, 0) != 0) {
-        return value;
-    }
-
-    return "scripts/" + to_id + "/" + value.substr(prefix.size());
-}
-
 void rollback_writes(std::vector<pending_write> &writes) {
     for (auto it = writes.rbegin(); it != writes.rend(); ++it) {
         std::error_code error;
@@ -507,9 +478,37 @@ package_result import_script(data::store &data, const std::string &package_path,
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 
-    if (!data::script_name_trim(imported.name).empty() &&
-        !data::script_name_available(data, imported.name)) {
+    const std::string destination = data::name_trim(imported.name);
+
+    if (destination.empty()) {
+        return fail(engine::i18n::key::errNameEmpty);
+    }
+
+    if (!data::name_usable(destination)) {
+        return fail_named(engine::i18n::key::packageErrorName, destination);
+    }
+
+    if (!data::script_name_available(data, destination) ||
+        engine::platform::file::exists(engine::platform::file::join(
+            data.user_dir(), "scripts/" + destination))) {
         return fail(engine::i18n::key::scriptErrorNameTaken);
+    }
+
+    std::string old_map_id;
+    std::string new_map_id;
+
+    if (const auto field = map_json->find("id");
+        field != map_json->end() && field->is_string()) {
+        old_map_id = field->get<std::string>();
+    }
+
+    if (const auto field = map_json->find("name");
+        field != map_json->end() && field->is_string()) {
+        new_map_id = data::name_trim(field->get<std::string>());
+    }
+
+    if (!new_map_id.empty() && !data::name_usable(new_map_id)) {
+        return fail_named(engine::i18n::key::packageErrorName, new_map_id);
     }
 
     std::vector<std::string> asset_paths;
@@ -548,17 +547,32 @@ package_result import_script(data::store &data, const std::string &package_path,
     }
 
     const std::string old_id = imported.id;
-    const std::string new_id = unique_script_id(data, old_id);
-    imported.id = new_id;
+    imported.id = destination;
+    imported.name = destination;
+
+    if (!old_map_id.empty() && !new_map_id.empty() &&
+        imported.map_id == old_map_id) {
+        imported.map_id = new_map_id;
+    }
 
     for (data::script_scene_entry &scene : imported.scenes) {
         for (data::script_line &line : scene.lines) {
-            line.voice = rewrite_script_prefix(line.voice, old_id, new_id);
+            line.voice =
+                data::rewrite_path_prefix(line.voice, "scripts/" + old_id + "/",
+                                          "scripts/" + destination + "/");
         }
     }
 
     for (auto &payload : payloads) {
-        payload.first = rewrite_script_prefix(payload.first, old_id, new_id);
+        payload.first =
+            data::rewrite_path_prefix(payload.first, "scripts/" + old_id + "/",
+                                      "scripts/" + destination + "/");
+
+        if (!old_map_id.empty() && !new_map_id.empty()) {
+            payload.first = data::rewrite_path_prefix(
+                payload.first, "maps/" + old_map_id + "/",
+                "maps/" + new_map_id + "/");
+        }
     }
 
     const std::string temporary_dir = engine::platform::file::join(
@@ -583,8 +597,9 @@ package_result import_script(data::store &data, const std::string &package_path,
     const std::string stored_text = stored.dump(4);
 
     if (assembled &&
-        !write_bytes(engine::platform::file::join(
-                         temporary_dir, "scripts/" + new_id + "/script.json"),
+        !write_bytes(engine::platform::file::join(temporary_dir,
+                                                  "scripts/" + destination +
+                                                      "/script.json"),
                      std::vector<std::uint8_t>(stored_text.begin(),
                                                stored_text.end()))) {
         assembled = false;
@@ -641,7 +656,7 @@ package_result import_script(data::store &data, const std::string &package_path,
         stage(payload.first);
     }
 
-    stage("scripts/" + new_id + "/script.json");
+    stage("scripts/" + destination + "/script.json");
 
     if (!committed) {
         rollback_writes(writes);
@@ -654,7 +669,7 @@ package_result import_script(data::store &data, const std::string &package_path,
     fs::remove_all(native_path(temporary_dir), error);
 
     data.scripts().push_back(std::move(imported));
-    imported_id = new_id;
+    imported_id = destination;
 
     package_result result;
     result.ok = true;

@@ -17,6 +17,8 @@
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
 
+#include "mano/game/data/naming.h"
+
 namespace mano::game::data {
 
 namespace {
@@ -38,20 +40,19 @@ package_result fail(std::string_view key) {
     return result;
 }
 
-/** A failure whose localized text takes the offending name as `%s`. */
-package_result fail_named(std::string_view key, const std::string &name) {
+/** The localized text of `key` with `name` filled into its `%s`. */
+std::string message_named(std::string_view key, const std::string &name) {
     const std::string format(engine::i18n::tr(key));
     char buffer[512];
     std::snprintf(buffer, sizeof(buffer), format.c_str(), name.c_str());
 
-    package_result result;
-    result.error = buffer;
-    return result;
+    return buffer;
 }
 
-package_probe_result probe_fail(std::string_view key) {
-    package_probe_result result;
-    result.error = std::string(engine::i18n::tr(key));
+/** A failure whose localized text takes the offending name as `%s`. */
+package_result fail_named(std::string_view key, const std::string &name) {
+    package_result result;
+    result.error = message_named(key, name);
     return result;
 }
 
@@ -99,9 +100,11 @@ bool is_entity_asset(const std::string &relative, const std::string &root) {
            relative.size() > root.size() && relative.rfind(root, 0) == 0;
 }
 
-std::string_view load_package(const std::string &package_path,
-                              std::vector<archive_entry> &entries,
-                              json &manifest, package_info &info) {
+/** Reads the manifest and normalizes the destination id to the trimmed
+    display name; returns the localized failure, empty on success. */
+std::string load_package(const std::string &package_path,
+                         std::vector<archive_entry> &entries, json &manifest,
+                         package_info &info) {
     std::string local = package_path;
     std::string temporary;
 
@@ -110,7 +113,9 @@ std::string_view load_package(const std::string &package_path,
 
         if (!engine::platform::file::copy_stream(package_path, temporary)) {
             engine::platform::file::remove(temporary);
-            return engine::i18n::key::packageErrorOpen;
+
+            return std::string(
+                engine::i18n::tr(engine::i18n::key::packageErrorOpen));
         }
 
         local = temporary;
@@ -123,7 +128,8 @@ std::string_view load_package(const std::string &package_path,
     }
 
     if (!opened) {
-        return engine::i18n::key::packageErrorOpen;
+        return std::string(
+            engine::i18n::tr(engine::i18n::key::packageErrorOpen));
     }
 
     const auto manifest_entry = std::find_if(
@@ -131,18 +137,25 @@ std::string_view load_package(const std::string &package_path,
         [](const archive_entry &entry) { return entry.name == manifest_name; });
 
     if (manifest_entry == entries.end()) {
-        return engine::i18n::key::packageErrorFormat;
+        return std::string(
+            engine::i18n::tr(engine::i18n::key::packageErrorFormat));
     }
 
     try {
         manifest = json::parse(manifest_entry->bytes.begin(),
                                manifest_entry->bytes.end());
     } catch (const std::exception &) {
-        return engine::i18n::key::packageErrorFormat;
+        return std::string(
+            engine::i18n::tr(engine::i18n::key::packageErrorFormat));
     }
 
+    const auto format_error = []() {
+        return std::string(
+            engine::i18n::tr(engine::i18n::key::packageErrorFormat));
+    };
+
     if (!manifest.is_object()) {
-        return engine::i18n::key::packageErrorFormat;
+        return format_error();
     }
 
     const auto version = manifest.find("version");
@@ -156,12 +169,12 @@ std::string_view load_package(const std::string &package_path,
         !kind->is_string() || id == manifest.end() || !id->is_string() ||
         id->get<std::string>().empty() || name == manifest.end() ||
         !name->is_string() || assets == manifest.end() || !assets->is_array()) {
-        return engine::i18n::key::packageErrorFormat;
+        return format_error();
     }
 
     for (const json &item : *assets) {
         if (!item.is_string()) {
-            return engine::i18n::key::packageErrorFormat;
+            return format_error();
         }
     }
 
@@ -172,16 +185,27 @@ std::string_view load_package(const std::string &package_path,
     } else if (kind_text == "character") {
         info.kind = package_kind::Character;
     } else {
-        return engine::i18n::key::packageErrorFormat;
+        return format_error();
     }
 
-    info.id = id->get<std::string>();
-    info.name = name->get<std::string>();
+    info.source_id = id->get<std::string>();
 
-    if (!valid_id(info.id)) {
-        return engine::i18n::key::packageErrorFormat;
+    if (!valid_id(info.source_id)) {
+        return format_error();
     }
 
+    const std::string destination = name_trim(name->get<std::string>());
+
+    if (destination.empty()) {
+        return format_error();
+    }
+
+    if (!name_usable(destination)) {
+        return message_named(engine::i18n::key::packageErrorName, destination);
+    }
+
+    info.id = destination;
+    info.name = destination;
     return {};
 }
 
@@ -339,6 +363,86 @@ package_result export_entity(const store &data, const std::string &root,
     return write_package(output_path, kind_text, id, name, asset_paths, data);
 }
 
+/** Points every stored asset path of an entity document at the destination
+    folder and stamps the document's id and name with the display name. */
+bool rewrite_entity_document(json &document, package_kind kind,
+                             const std::string &from_prefix,
+                             const std::string &to_prefix,
+                             const std::string &destination) {
+    if (!document.is_object()) {
+        return false;
+    }
+
+    document["id"] = destination;
+    document["name"] = destination;
+
+    if (kind == package_kind::Character) {
+        if (const auto voice = document.find("voice");
+            voice != document.end() && voice->is_string()) {
+            *voice = rewrite_path_prefix(voice->get<std::string>(), from_prefix,
+                                         to_prefix);
+        }
+
+        if (const auto list = document.find("expressions");
+            list != document.end() && list->is_array()) {
+            for (json &item : *list) {
+                if (!item.is_object()) {
+                    continue;
+                }
+
+                const auto sprite = item.find("sprite");
+
+                if (sprite != item.end() && sprite->is_string()) {
+                    *sprite = rewrite_path_prefix(sprite->get<std::string>(),
+                                                  from_prefix, to_prefix);
+                }
+            }
+        }
+
+        return true;
+    }
+
+    if (const auto thumbnail = document.find("thumbnail");
+        thumbnail != document.end() && thumbnail->is_string()) {
+        *thumbnail = rewrite_path_prefix(thumbnail->get<std::string>(),
+                                         from_prefix, to_prefix);
+    }
+
+    if (const auto scenes = document.find("scenes");
+        scenes != document.end() && scenes->is_array()) {
+        for (json &item : *scenes) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto image = item.find("image");
+
+            if (image != item.end() && image->is_string()) {
+                *image = rewrite_path_prefix(image->get<std::string>(),
+                                             from_prefix, to_prefix);
+            }
+        }
+    }
+
+    if (const auto musics = document.find("musics");
+        musics != document.end() && musics->is_array()) {
+        for (json &item : *musics) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto rel = item.find("rel");
+
+            if (rel != item.end() && rel->is_string()) {
+                *rel = rewrite_path_prefix(rel->get<std::string>(), from_prefix,
+                                           to_prefix);
+            }
+        }
+    }
+
+    return true;
+}
+
 bool entity_present(const store &data, package_kind kind,
                     const std::string &id) {
     const std::string category =
@@ -378,32 +482,43 @@ package_result import_entity(const store &data, const std::string &package_path,
     json manifest;
     package_info info;
 
-    const std::string_view error_key =
+    const std::string error =
         load_package(package_path, entries, manifest, info);
 
-    if (!error_key.empty()) {
-        return fail(error_key);
+    if (!error.empty()) {
+        package_result result;
+        result.error = error;
+        return result;
     }
 
     if (info.kind != expected) {
         return fail(engine::i18n::key::packageErrorType);
     }
 
-    const std::string root = std::string(category) + "/" + info.id + "/";
+    const std::string from_root =
+        std::string(category) + "/" + info.source_id + "/";
+
+    const std::string to_root = std::string(category) + "/" + info.id + "/";
+
+    const std::string entity_relative = from_root + entity_file;
+    const std::string staged_entity = to_root + entity_file;
+
     const json &assets_json = manifest.at("assets");
-    std::vector<std::string> asset_paths;
+
+    std::vector<std::string> originals;
+    std::vector<std::string> staged_paths;
     std::vector<const archive_entry *> payloads;
     payloads.reserve(assets_json.size());
 
     for (const json &item : assets_json) {
         const std::string relative = item.get<std::string>();
 
-        if (!is_entity_asset(relative, root)) {
+        if (!is_entity_asset(relative, from_root)) {
             return fail(engine::i18n::key::packageErrorAsset);
         }
 
-        if (std::find(asset_paths.begin(), asset_paths.end(), relative) !=
-            asset_paths.end()) {
+        if (std::find(originals.begin(), originals.end(), relative) !=
+            originals.end()) {
             continue;
         }
 
@@ -418,12 +533,13 @@ package_result import_entity(const store &data, const std::string &package_path,
             return fail(engine::i18n::key::packageErrorAsset);
         }
 
-        asset_paths.push_back(relative);
+        originals.push_back(relative);
+        staged_paths.push_back(to_root + relative.substr(from_root.size()));
         payloads.push_back(&*asset);
     }
 
-    if (std::find(asset_paths.begin(), asset_paths.end(), root + entity_file) ==
-        asset_paths.end()) {
+    if (std::find(originals.begin(), originals.end(), entity_relative) ==
+        originals.end()) {
         return fail(engine::i18n::key::packageErrorFormat);
     }
 
@@ -439,15 +555,42 @@ package_result import_entity(const store &data, const std::string &package_path,
 
         const std::string relative = entry.name.substr(asset_prefix_length);
 
-        if (std::find(asset_paths.begin(), asset_paths.end(), relative) ==
-            asset_paths.end()) {
+        if (std::find(originals.begin(), originals.end(), relative) ==
+            originals.end()) {
             return fail(engine::i18n::key::packageErrorFormat);
         }
     }
 
+    std::vector<std::vector<std::uint8_t>> written;
+    written.reserve(payloads.size());
+
+    for (std::size_t index = 0; index < payloads.size(); ++index) {
+        std::vector<std::uint8_t> bytes = payloads[index]->bytes;
+
+        if (staged_paths[index] == staged_entity) {
+            json document;
+
+            try {
+                document = json::parse(bytes.begin(), bytes.end());
+            } catch (const std::exception &) {
+                return fail(engine::i18n::key::packageErrorFormat);
+            }
+
+            if (!rewrite_entity_document(document, expected, from_root, to_root,
+                                         info.id)) {
+                return fail(engine::i18n::key::packageErrorFormat);
+            }
+
+            const std::string text = document.dump(4);
+            bytes.assign(text.begin(), text.end());
+        }
+
+        written.push_back(std::move(bytes));
+    }
+
     const bool name_clash = expected == package_kind::Map
-                                ? data.map_name_taken(info.name, info.id)
-                                : data.character_name_taken(info.name, info.id);
+                                ? data.map_name_taken(info.id, info.id)
+                                : data.character_name_taken(info.id, info.id);
 
     if (name_clash) {
         return fail_named(expected == package_kind::Map
@@ -468,37 +611,38 @@ package_result import_entity(const store &data, const std::string &package_path,
     const std::string backup_dir =
         engine::platform::file::join(data.user_dir(), ".manobackup_" + token);
 
-    const std::string entity_root = std::string(category) + "/" + info.id;
+    const std::string destination_root = std::string(category) + "/" + info.id;
 
     const std::string staged_dir =
-        engine::platform::file::join(temporary_root, entity_root);
+        engine::platform::file::join(temporary_root, destination_root);
 
     const std::string final_dir =
-        engine::platform::file::join(data.user_dir(), entity_root);
+        engine::platform::file::join(data.user_dir(), destination_root);
 
     bool assembled = engine::platform::file::make_dir(temporary_root);
 
-    for (std::size_t index = 0; assembled && index < asset_paths.size();
+    for (std::size_t index = 0; assembled && index < staged_paths.size();
          ++index) {
         assembled = write_bytes(
-            engine::platform::file::join(temporary_root, asset_paths[index]),
-            payloads[index]->bytes);
+            engine::platform::file::join(temporary_root, staged_paths[index]),
+            written[index]);
     }
 
     if (!assembled) {
-        std::error_code error;
-        fs::remove_all(native_path(temporary_root), error);
+        std::error_code cleanup;
+        fs::remove_all(native_path(temporary_root), cleanup);
         return fail(engine::i18n::key::packageErrorImport);
     }
 
     bool committed = true;
     bool moved_original = false;
-    std::error_code error;
+    std::error_code commit_error;
 
-    if (fs::exists(native_path(final_dir), error) && !error) {
-        fs::rename(native_path(final_dir), native_path(backup_dir), error);
+    if (fs::exists(native_path(final_dir), commit_error) && !commit_error) {
+        fs::rename(native_path(final_dir), native_path(backup_dir),
+                   commit_error);
 
-        if (error) {
+        if (commit_error) {
             committed = false;
         } else {
             moved_original = true;
@@ -506,12 +650,17 @@ package_result import_entity(const store &data, const std::string &package_path,
     }
 
     if (committed) {
-        error.clear();
-        fs::create_directories(native_path(final_dir).parent_path(), error);
-        error.clear();
-        fs::rename(native_path(staged_dir), native_path(final_dir), error);
+        commit_error.clear();
 
-        if (error) {
+        fs::create_directories(native_path(final_dir).parent_path(),
+                               commit_error);
+
+        commit_error.clear();
+
+        fs::rename(native_path(staged_dir), native_path(final_dir),
+                   commit_error);
+
+        if (commit_error) {
             committed = false;
 
             if (moved_original) {
@@ -548,14 +697,16 @@ package_probe_result probe_package(const std::string &package_path) {
     json manifest;
     package_info info;
 
-    const std::string_view error_key =
+    const std::string error =
         load_package(package_path, entries, manifest, info);
 
-    if (!error_key.empty()) {
-        return probe_fail(error_key);
+    package_probe_result result;
+
+    if (!error.empty()) {
+        result.error = error;
+        return result;
     }
 
-    package_probe_result result;
     result.ok = true;
     result.info = std::move(info);
     return result;

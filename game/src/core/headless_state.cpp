@@ -40,6 +40,16 @@ void load_user_data(state &game) {
 
     engine::i18n::set_language(game.settings.language);
     game.settings.language = std::string(engine::i18n::language());
+
+    bool renamed = false;
+
+    for (const auto &[old_id, new_id] : game.data->load_renames().characters) {
+        renamed = remap_lobby_character(game, old_id, new_id) || renamed;
+    }
+
+    if (renamed) {
+        engine::core::save(game.settings, game.settings_path);
+    }
 }
 
 } // namespace mano::game::core

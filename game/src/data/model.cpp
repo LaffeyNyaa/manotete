@@ -13,32 +13,12 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 
+#include "mano/game/data/migration.h"
 #include "mano/game/data/storage.h"
 
 namespace mano::game::data {
 
 namespace {
-
-void next_id(std::string &out, const char *prefix,
-             const std::vector<const char *> &existing) {
-    for (std::size_t candidate = 1;; ++candidate) {
-        char buffer[id_capacity];
-        SDL_snprintf(buffer, sizeof(buffer), "%s_%03zu", prefix, candidate);
-        bool used = false;
-
-        for (const char *id : existing) {
-            if (id != nullptr && SDL_strcmp(id, buffer) == 0) {
-                used = true;
-                break;
-            }
-        }
-
-        if (!used) {
-            out = buffer;
-            return;
-        }
-    }
-}
 
 bool ascii_space(char value) {
     return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
@@ -370,6 +350,7 @@ struct store::impl {
     std::vector<character> characters;
     std::vector<map> maps;
     std::vector<script_document> scripts;
+    startup_renames load_renames;
 };
 
 store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
@@ -377,6 +358,7 @@ store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
     load_characters(*this);
     load_maps(*this);
     load_scripts(*this);
+    impl_->load_renames = migrate_store(*this);
 }
 
 store::~store() = default;
@@ -400,22 +382,12 @@ const std::vector<script_document> &store::scripts() const {
 }
 
 character &store::character_create() {
-    std::vector<const char *> ids;
-    ids.reserve(impl_->characters.size() + 1);
-
-    for (const character &character_data : impl_->characters) {
-        ids.push_back(character_data.id.c_str());
-    }
-
-    std::string id;
-    next_id(id, "char", ids);
-
     const std::string name = free_name(
         impl_->characters,
         std::string(engine::i18n::tr(engine::i18n::key::characterNew)));
 
     character &created = impl_->characters.emplace_back();
-    created.id = id;
+    created.id = name;
     created.name = name;
 
     created.color = {140, 160, 255};
@@ -427,7 +399,7 @@ character &store::character_create() {
     return created;
 }
 
-void store::character_save(const character &character_data) {
+bool store::character_save(const character &character_data) {
     nlohmann::ordered_json root;
     root["id"] = character_data.id;
     root["name"] = character_data.name;
@@ -465,7 +437,7 @@ void store::character_save(const character &character_data) {
     const std::string path = engine::platform::file::join(
         character_dir(character_data), "character.json");
 
-    engine::platform::file::write_text(path, root.dump(4));
+    return engine::platform::file::write_text(path, root.dump(4));
 }
 
 bool store::character_delete(std::size_t index) {
@@ -483,21 +455,11 @@ bool store::character_delete(std::size_t index) {
 }
 
 map &store::map_create() {
-    std::vector<const char *> ids;
-    ids.reserve(impl_->maps.size() + 1);
-
-    for (const map &map_data : impl_->maps) {
-        ids.push_back(map_data.id.c_str());
-    }
-
-    std::string id;
-    next_id(id, "map", ids);
-
     const std::string name = free_name(
         impl_->maps, std::string(engine::i18n::tr(engine::i18n::key::mapNew)));
 
     map &created = impl_->maps.emplace_back();
-    created.id = id;
+    created.id = name;
     created.name = name;
     created.spawn_scene = -1;
 
@@ -506,7 +468,7 @@ map &store::map_create() {
     return created;
 }
 
-void store::map_save(const map &map_data) {
+bool store::map_save(const map &map_data) {
     nlohmann::ordered_json root;
     root["id"] = map_data.id;
     root["name"] = map_data.name;
@@ -551,7 +513,7 @@ void store::map_save(const map &map_data) {
     const std::string path =
         engine::platform::file::join(map_dir(map_data), "map.json");
 
-    engine::platform::file::write_text(path, root.dump(4));
+    return engine::platform::file::write_text(path, root.dump(4));
 }
 
 bool store::map_delete(std::size_t index) {
@@ -574,24 +536,14 @@ bool store::map_name_taken(std::string_view name,
     return name_taken(impl_->maps, name, except_id);
 }
 
-script_document &store::script_create() {
-    std::vector<const char *> ids;
-    ids.reserve(impl_->scripts.size() + 1);
-
-    for (const script_document &script_data : impl_->scripts) {
-        ids.push_back(script_data.id.c_str());
-    }
-
-    std::string id;
-    next_id(id, "script", ids);
-
+script_document &store::script_create(const std::string &name) {
     script_document &created = impl_->scripts.emplace_back();
-    created.id = id;
-    created.name = std::string(engine::i18n::tr(engine::i18n::key::scriptNew));
+    created.id = name;
+    created.name = name;
     return created;
 }
 
-void store::script_save(const script_document &script_data) {
+bool store::script_save(const script_document &script_data) {
     nlohmann::ordered_json root;
     root["id"] = script_data.id;
     root["name"] = script_data.name;
@@ -641,7 +593,7 @@ void store::script_save(const script_document &script_data) {
     const std::string path =
         engine::platform::file::join(directory, "script.json");
 
-    engine::platform::file::write_text(path, root.dump(4));
+    return engine::platform::file::write_text(path, root.dump(4));
 }
 
 bool store::script_delete(std::size_t index) {
@@ -652,6 +604,10 @@ bool store::script_delete(std::size_t index) {
     engine::platform::file::remove_tree(script_dir(impl_->scripts[index]));
     impl_->scripts.erase(impl_->scripts.begin() + static_cast<long>(index));
     return true;
+}
+
+const startup_renames &store::load_renames() const {
+    return impl_->load_renames;
 }
 
 std::string store::path(const std::string &relative) const {

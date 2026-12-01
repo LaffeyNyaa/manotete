@@ -8,11 +8,11 @@
 
 namespace mano::game::net {
 
-inline constexpr std::uint32_t protocol_version = 8u;
+inline constexpr std::uint32_t protocol_version = 9u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
-inline constexpr std::size_t id_capacity = 32;
+inline constexpr std::size_t id_capacity = 64;
 inline constexpr std::size_t rel_capacity = 512;
 inline constexpr std::size_t chat_capacity = 512;
 inline constexpr std::size_t password_capacity = 64;
@@ -124,7 +124,7 @@ struct message_player {
     std::uint8_t padding[2];
 };
 
-static_assert(sizeof(message_player) == 192);
+static_assert(sizeof(message_player) == 224);
 
 /** A connecting client carries no character; roles are claimed later. */
 struct message_hello {
@@ -143,7 +143,7 @@ struct message_claim {
     std::uint8_t padding[1];
 };
 
-static_assert(sizeof(message_claim) == 100);
+static_assert(sizeof(message_claim) == 132);
 
 /** `host_characters` tells the client the room supplies its own role list.
     `voice_online` reports the speech stage and `mt_online` the translation
@@ -164,7 +164,7 @@ struct message_welcome {
     std::uint8_t padding[2];
 };
 
-static_assert(sizeof(message_welcome) == 208);
+static_assert(sizeof(message_welcome) == 240);
 
 struct message_reject {
     char reason[reason_capacity];
@@ -190,7 +190,7 @@ struct message_room_state {
     std::uint32_t global_music_index;
 };
 
-static_assert(sizeof(message_room_state) == 6324);
+static_assert(sizeof(message_room_state) == 7380);
 
 struct message_catalog_entry {
     std::uint8_t hash[hash_size];
@@ -410,7 +410,7 @@ struct message_role_entry {
     std::uint8_t preview[hash_size];
 };
 
-static_assert(sizeof(message_role_entry) == 135);
+static_assert(sizeof(message_role_entry) == 167);
 
 struct message_roles {
     std::uint32_t count;
@@ -418,14 +418,14 @@ struct message_roles {
     message_role_entry roles[max_roles];
 };
 
-static_assert(sizeof(message_roles) == 4328);
+static_assert(sizeof(message_roles) == 5352);
 
 /** A claim the room refused, so the player has to choose another role. */
 struct message_role_denied {
     char character_id[id_capacity];
 };
 
-static_assert(sizeof(message_role_denied) == 32);
+static_assert(sizeof(message_role_denied) == 64);
 
 /** How many retained lines a unique role hands to its next player. */
 inline constexpr std::size_t history_restore_limit = 32;

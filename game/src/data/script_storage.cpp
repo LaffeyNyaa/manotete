@@ -8,6 +8,7 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 
+#include "mano/game/data/entity_paths.h"
 #include "mano/game/data/model.h"
 
 namespace mano::game::data {
@@ -40,7 +41,7 @@ script_document reset_script(const std::string &id) {
 }
 
 bool parse_script(store &data, const std::string &directory,
-                  const std::string &fallback_id) {
+                  const std::string &dir_id) {
     const std::string json_path =
         engine::platform::file::join(directory, "script.json");
 
@@ -63,11 +64,12 @@ bool parse_script(store &data, const std::string &directory,
     }
 
     script_document &script_data = data.scripts().emplace_back();
-    script_data = reset_script(fallback_id);
+    script_data = reset_script(dir_id);
 
-    if (const auto it = root.find("id"); it != root.end() && it->is_string() &&
-                                         !it->get<std::string>().empty()) {
-        script_data.id = it->get<std::string>();
+    std::string stored_id;
+
+    if (const auto it = root.find("id"); it != root.end() && it->is_string()) {
+        stored_id = it->get<std::string>();
     }
 
     if (const auto it = root.find("name");
@@ -201,6 +203,11 @@ bool parse_script(store &data, const std::string &directory,
                 }
             }
         }
+    }
+
+    if (!stored_id.empty() && stored_id != dir_id) {
+        rewrite_script_voice_paths(script_data, stored_id, dir_id);
+        data.script_save(script_data);
     }
 
     return true;
