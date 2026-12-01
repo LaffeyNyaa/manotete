@@ -1,0 +1,67 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "mano/engine/ui/types.h"
+
+namespace mano::engine::ui {
+
+struct font_set;
+
+/** One glyph rasterized at the bake size: its distance field texels plus its
+    metrics, all in em so any dp size can be laid out from them. */
+struct baked_glyph {
+    font_face face = font_face::Body;
+    std::uint32_t codepoint = 0;
+    bool visible = false;
+    float advance = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    float bearing_x = 0.0f;
+    float bearing_y = 0.0f;
+    int texel_width = 0;
+    int texel_height = 0;
+    std::vector<std::uint8_t> texels;
+};
+
+/** Rasterizes glyphs into distance fields on the calling thread. The font files
+    are read once and shared, so several rasterizers on several threads cost one
+    copy of each face instead of one per instance. */
+class text_rasterizer {
+  public:
+    /** Throws std::runtime_error when `fonts` has no usable body face. */
+    explicit text_rasterizer(std::shared_ptr<const font_set> fonts);
+
+    ~text_rasterizer();
+    text_rasterizer(text_rasterizer &&rasterizer) noexcept;
+    text_rasterizer &operator=(text_rasterizer &&rasterizer) noexcept;
+    text_rasterizer(const text_rasterizer &) = delete;
+    text_rasterizer &operator=(const text_rasterizer &) = delete;
+
+    /** Height of the ascent above the baseline, in em. */
+    float ascent_em(font_face face) const;
+
+    /** Depth of the descent below the baseline, in em. */
+    float descent_em(font_face face) const;
+
+    /** Rasterizes one glyph, falling back to the fallback face and then to a
+        question mark the requested face cannot show. */
+    bool bake(font_face face, std::uint32_t codepoint, baked_glyph &out);
+
+    /** Advance of one glyph in em, measured without rasterizing it, so a layout
+        never has to wait for a bake. */
+    float advance_em(font_face face, std::uint32_t codepoint);
+
+    /** The face whose glyphs a role actually draws: when the device has no
+        distinct title font, both roles resolve to the body face and share one
+        set of baked glyphs and atlas texels instead of two. */
+    font_face canonical_face(font_face face) const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::engine::ui

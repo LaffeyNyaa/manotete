@@ -1,0 +1,747 @@
+#include "mano/game/recording/playback.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <exception>
+#include <format>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <SDL3/SDL.h>
+#include <nlohmann/json.hpp>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/core/task.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/media/audio.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+#include "mano/game/net/protocol.h"
+#include "mano/game/play/music.h"
+#include "mano/game/play/presentation.h"
+#include "mano/game/play/room.h"
+#include "mano/game/recording/definition.h"
+#include "mano/game/recording/manifest.h"
+#include "mano/game/recording/paths.h"
+#include "mano/game/recording/replay_state.h"
+
+#include "playback_audio.h"
+
+namespace mano::game::recording {
+
+namespace {
+
+/** Longest frame delta playback accepts; a stall resumes instead of skipping.
+ */
+constexpr double max_frame_delta_seconds = 0.25;
+
+/** One finished derivation of a room as it looked at a point in time. */
+struct replay_derive_result {
+    bool initial = false;
+    bool ok = false;
+    std::uint64_t serial = 0;
+    std::uint64_t time_ms = 0;
+    std::string error;
+    std::string detail;
+    std::shared_ptr<const replay_source> source;
+    manifest meta;
+    play::room room;
+    replay_cursor cursor;
+    std::vector<std::size_t> voices;
+};
+
+/** What the derivation workers deposit and the main thread collects. */
+struct replay_derive_sink {
+    std::mutex mutex;
+    std::deque<std::shared_ptr<replay_derive_result>> results;
+
+    /** The camera the interface asked for while the recording still loaded. */
+    std::shared_ptr<std::atomic<int>> camera;
+};
+
+void push_result(const std::shared_ptr<replay_derive_sink> &sink,
+                 std::shared_ptr<replay_derive_result> result) {
+    const std::lock_guard<std::mutex> lock(sink->mutex);
+    sink->results.push_back(std::move(result));
+}
+
+/** Whether the manifest on disk names another format version, so the load can
+    report a version mismatch instead of plain corruption. */
+bool format_version_mismatch(const std::string &directory) {
+    try {
+        const std::string text = engine::platform::file::read_text(
+            engine::platform::file::join(directory, manifest_name));
+
+        const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
+
+        if (root.is_discarded() || !root.is_object()) {
+            return false;
+        }
+
+        const auto field = root.find("format_version");
+
+        if (field == root.end() || !field->is_number_integer()) {
+            return false;
+        }
+
+        return !format_version_supported(
+            static_cast<int>(field->get<std::int64_t>()));
+    } catch (const std::exception &) {
+        return false;
+    }
+}
+
+/** Reads the manifest and every definition, then derives the room at the
+    recording start. Runs on a worker thread. */
+void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
+                  std::string directory) {
+    auto result = std::make_shared<replay_derive_result>();
+    result->initial = true;
+
+    try {
+        manifest loaded;
+        std::string error;
+
+        const std::string manifest_file =
+            engine::platform::file::join(directory, manifest_name);
+
+        if (!read_manifest(directory, loaded, error)) {
+            const std::string_view key =
+                format_version_mismatch(directory)
+                    ? engine::i18n::key::recordingErrorVersion
+                    : (engine::platform::file::exists(manifest_file)
+                           ? engine::i18n::key::recordingErrorCorrupt
+                           : engine::i18n::key::recordingErrorOpen);
+
+            result->error = std::string(engine::i18n::tr(key));
+            result->detail = std::move(error);
+        } else if (loaded.protocol_version >
+                   static_cast<int>(net::protocol_version)) {
+            result->error = std::string(
+                engine::i18n::tr(engine::i18n::key::recordingErrorVersion));
+
+            result->detail =
+                std::format("format_version={} protocol_version={}",
+                            loaded.format_version, loaded.protocol_version);
+        } else {
+            replay_source source;
+
+            const bool loaded_source =
+                load_replay_source(directory, source, error);
+
+            if (!loaded_source) {
+                result->error = std::string(
+                    engine::i18n::tr(engine::i18n::key::recordingErrorCorrupt));
+
+                result->detail = std::move(error);
+            } else if (source.map.scenes.empty()) {
+                result->error = std::string(
+                    engine::i18n::tr(engine::i18n::key::recordingErrorCorrupt));
+
+                result->detail = "map has no scene";
+            } else {
+                if (loaded.duration_ms > 0) {
+                    source.duration_ms = loaded.duration_ms;
+                }
+
+                const bool voice_synthesis = loaded.voice_synthesis;
+
+                auto owned = std::make_shared<replay_source>(std::move(source));
+                std::shared_ptr<const replay_source> shared = owned;
+
+                const int camera =
+                    sink->camera != nullptr ? sink->camera->load() : -1;
+
+                replay_cursor cursor;
+
+                result->room =
+                    derive_room(*shared, camera, voice_synthesis, 0, cursor);
+
+                result->cursor = cursor;
+                result->voices = voices_at(shared->events, 0);
+                result->source = std::move(shared);
+                result->meta = std::move(loaded);
+                result->ok = true;
+            }
+        }
+
+        if (!result->ok) {
+            engine::core::log_warning(engine::i18n::key::logRecordingLoadFailed,
+                                      directory.c_str(),
+                                      result->detail.c_str());
+        }
+    } catch (const std::exception &failure) {
+        result->ok = false;
+
+        result->error = std::string(
+            engine::i18n::tr(engine::i18n::key::recordingErrorOpen));
+
+        result->detail = failure.what();
+
+        engine::core::log_warning(engine::i18n::key::logRecordingLoadFailed,
+                                  directory.c_str(), result->detail.c_str());
+    }
+
+    push_result(sink, std::move(result));
+}
+
+/** Re-derives the room of one recording at a target time and camera scene.
+    Runs on a worker thread. */
+void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
+                    const std::shared_ptr<const replay_source> &source,
+                    std::uint64_t serial, int camera_scene,
+                    bool voice_synthesis, std::uint64_t time_ms) {
+    auto result = std::make_shared<replay_derive_result>();
+    result->serial = serial;
+    result->time_ms = time_ms;
+
+    try {
+        replay_cursor cursor;
+
+        result->room = derive_room(*source, camera_scene, voice_synthesis,
+                                   time_ms, cursor);
+
+        result->cursor = cursor;
+        result->voices = voices_at(source->events, time_ms);
+        result->ok = true;
+    } catch (const std::exception &) {
+        result->ok = false;
+    }
+
+    push_result(sink, std::move(result));
+}
+
+/** Formats before music events existed still need a background track, so they
+    keep the old local sequence instead of a fixed journal index. */
+bool has_music_events(const replay_source &source) {
+    for (const event &value : source.events) {
+        if (value.kind == event_kind::Music) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** The manifest values shown in the window title bar: room and map when both
+    are recorded, otherwise whatever identifies the recording. */
+std::string compose_room_label(const manifest &meta) {
+    if (!meta.room_name.empty() && !meta.map_name.empty() &&
+        meta.room_name != meta.map_name) {
+        return meta.room_name + " - " + meta.map_name;
+    }
+
+    if (!meta.room_name.empty()) {
+        return meta.room_name;
+    }
+
+    if (!meta.map_name.empty()) {
+        return meta.map_name;
+    }
+
+    return meta.name;
+}
+
+} // namespace
+
+struct playback::impl {
+    core::state *game = nullptr;
+    std::string directory;
+    std::string label;
+
+    std::unique_ptr<engine::core::task_pool> workers;
+    std::shared_ptr<replay_derive_sink> sink;
+    std::unique_ptr<playback_audio> voices;
+
+    status state = status::Loading;
+    std::string error;
+
+    std::shared_ptr<const replay_source> source;
+    manifest meta;
+    std::uint64_t duration_ms = 0;
+
+    play::room room;
+    replay_cursor cursor;
+    int camera_scene = -1;
+
+    double position = 0.0;
+    bool paused = false;
+    bool ended = false;
+    bool resume_on_unpause = false;
+    std::uint64_t last_ns = 0;
+
+    std::uint64_t request_serial = 0;
+    bool derive_running = false;
+    bool derive_pending = false;
+    std::uint64_t requested_time = 0;
+    int requested_camera = -1;
+
+    play::music_director music;
+    bool legacy_music = false;
+
+    std::uint64_t position_ms() const;
+    bool busy() const;
+    bool voice_active() const;
+
+    void update();
+    void collect();
+    void accept_derive(replay_derive_result &result);
+    void apply_due_events(std::uint64_t time_ms);
+    void request_derive(std::uint64_t time_ms, int camera);
+    void pump_derive();
+    void apply_listener();
+    void sync_music(std::uint32_t index);
+    void start_music();
+    void prefetch_assets();
+    void snapshot_players();
+    void seek_to(double seconds);
+    void set_camera(int scene);
+    void set_paused(bool value);
+};
+
+std::uint64_t playback::impl::position_ms() const {
+    return static_cast<std::uint64_t>(position * 1000.0);
+}
+
+bool playback::impl::busy() const {
+    return state == status::Loading || derive_running || derive_pending ||
+           voices->busy();
+}
+
+bool playback::impl::voice_active() const {
+    return voices->active(position_ms());
+}
+
+void playback::impl::update() {
+    const std::uint64_t now = SDL_GetTicksNS();
+    collect();
+
+    if (state != status::Ready || paused || derive_running || derive_pending) {
+        last_ns = now;
+        return;
+    }
+
+    double delta =
+        last_ns == 0 ? 0.0 : static_cast<double>(now - last_ns) / 1.0e9;
+
+    last_ns = now;
+    delta = std::clamp(delta, 0.0, max_frame_delta_seconds);
+
+    if (ended) {
+        play::update_sprite_targets(room);
+        play::update_animations(room, static_cast<float>(delta));
+        return;
+    }
+
+    position += delta;
+
+    const double recording = static_cast<double>(duration_ms) / 1000.0;
+
+    if (position >= recording) {
+        position = recording;
+        ended = true;
+    }
+
+    const std::uint64_t target =
+        position_ms() > duration_ms ? duration_ms : position_ms();
+
+    apply_due_events(target);
+    sync_music(room.global_music_index);
+    voices->update(room, target, cursor.next_event);
+
+    play::update_sprite_targets(room);
+    play::update_animations(room, static_cast<float>(delta));
+}
+
+void playback::impl::collect() {
+    std::deque<std::shared_ptr<replay_derive_result>> results;
+
+    {
+        const std::lock_guard<std::mutex> lock(sink->mutex);
+        results.swap(sink->results);
+    }
+
+    while (workers->poll()) {
+    }
+
+    for (const std::shared_ptr<replay_derive_result> &result : results) {
+        accept_derive(*result);
+    }
+}
+
+void playback::impl::accept_derive(replay_derive_result &result) {
+    if (result.initial) {
+        if (!result.ok) {
+            state = status::Failed;
+
+            error = result.error.empty()
+                        ? std::string(engine::i18n::tr(
+                              engine::i18n::key::recordingErrorCorrupt))
+                        : std::move(result.error);
+
+            return;
+        }
+
+        source = std::move(result.source);
+        meta = std::move(result.meta);
+        label = compose_room_label(meta);
+        duration_ms = source->duration_ms;
+        camera_scene = result.room.listener_scene;
+        room = std::move(result.room);
+        room.voice_synthesis = meta.voice_synthesis;
+        cursor = result.cursor;
+        legacy_music = !has_music_events(*source);
+        position = 0.0;
+        ended = false;
+        last_ns = SDL_GetTicksNS();
+        state = status::Ready;
+
+        apply_listener();
+        prefetch_assets();
+        play::update_sprite_targets(room);
+        snapshot_players();
+
+        voices->attach(source);
+
+        if (!paused) {
+            sync_music(room.global_music_index);
+            voices->resume(room, 0, result.voices, cursor.next_event);
+        } else {
+            resume_on_unpause = true;
+        }
+
+        return;
+    }
+
+    derive_running = false;
+
+    if (result.serial != request_serial || !result.ok) {
+        pump_derive();
+        return;
+    }
+
+    position = static_cast<double>(result.time_ms) / 1000.0;
+    ended = position_ms() >= duration_ms;
+
+    if (room.notice_generation > result.room.notice_generation) {
+        result.room.notice_generation = room.notice_generation;
+    }
+
+    room = std::move(result.room);
+    room.voice_synthesis = meta.voice_synthesis;
+    cursor = result.cursor;
+    camera_scene = room.listener_scene;
+
+    play::update_sprite_targets(room);
+    snapshot_players();
+
+    if (!paused) {
+        sync_music(room.global_music_index);
+        voices->resume(room, result.time_ms, result.voices, cursor.next_event);
+    } else {
+        resume_on_unpause = true;
+    }
+
+    pump_derive();
+}
+
+void playback::impl::apply_due_events(std::uint64_t time_ms) {
+    if (source == nullptr) {
+        return;
+    }
+
+    while (cursor.next_event < source->events.size() &&
+           source->events[cursor.next_event].time_ms <= time_ms) {
+        const std::size_t index = cursor.next_event;
+        const event &value = source->events[index];
+
+        apply_event(room, value, source->characters, cursor);
+        cursor.next_event = index + 1;
+    }
+}
+
+void playback::impl::request_derive(std::uint64_t time_ms, int camera) {
+    requested_time = time_ms;
+    requested_camera = camera;
+    derive_pending = true;
+    ++request_serial;
+    pump_derive();
+}
+
+void playback::impl::pump_derive() {
+    if (derive_running || !derive_pending || source == nullptr) {
+        return;
+    }
+
+    derive_pending = false;
+    derive_running = true;
+
+    const std::uint64_t serial = request_serial;
+    const std::uint64_t time_ms = requested_time;
+    const int camera = requested_camera;
+    const bool voice_synthesis = meta.voice_synthesis;
+
+    std::shared_ptr<replay_derive_sink> target_sink = sink;
+    std::shared_ptr<const replay_source> current = source;
+
+    workers->submit(
+        [target_sink, current, serial, camera, voice_synthesis, time_ms] {
+            run_derive_job(target_sink, current, serial, camera,
+                           voice_synthesis, time_ms);
+        });
+}
+
+void playback::impl::apply_listener() {
+    if (game->audio == nullptr) {
+        return;
+    }
+
+    if (camera_scene >= 0 &&
+        static_cast<std::size_t>(camera_scene) < room.map.scenes.size()) {
+        const play::scene &entry =
+            room.map.scenes[static_cast<std::size_t>(camera_scene)];
+
+        game->audio->set_listener(entry.position.data(), entry.yaw,
+                                  camera_scene, entry.indoor_echo);
+
+        return;
+    }
+
+    const std::array<float, 3> origin{};
+    game->audio->set_listener(origin.data(), 0.0f, -1, false);
+}
+
+void playback::impl::sync_music(std::uint32_t index) {
+    if (game->audio == nullptr) {
+        return;
+    }
+
+    // The screen this playback replaces stops every track when the transition
+    // commits, so music started while the screen is still covered would be cut
+    // and never come back until the next instruction; it starts once entered.
+    if (game->transition_pending) {
+        return;
+    }
+
+    const std::uint32_t wanted = legacy_music ? net::no_music_index : index;
+
+    music.update(room.map, camera_scene, *game->audio, wanted, legacy_music);
+}
+
+void playback::impl::start_music() { sync_music(room.global_music_index); }
+
+void playback::impl::prefetch_assets() {
+    if (game->assets == nullptr) {
+        return;
+    }
+
+    if (!room.map.thumbnail.empty()) {
+        game->assets->prefetch(room.map.thumbnail);
+    }
+
+    for (const play::scene &entry : room.map.scenes) {
+        if (!entry.image.empty()) {
+            game->assets->prefetch(entry.image);
+        }
+    }
+}
+
+void playback::impl::snapshot_players() {
+    for (play::player &member : room.players) {
+        member.alpha = member.target_alpha;
+        member.x = member.target_x;
+        member.x_velocity = 0.0f;
+        member.expression_fade = 1.0f;
+        member.previous_valid = false;
+    }
+}
+
+void playback::impl::seek_to(double seconds) {
+    if (state != status::Ready || source == nullptr) {
+        return;
+    }
+
+    const std::uint64_t target = seek_time_ms(seconds, duration_ms);
+
+    position = static_cast<double>(target) / 1000.0;
+    ended = false;
+
+    sync_music(music_index_at(*source, target));
+
+    voices->stop(cursor.next_event);
+    request_derive(target, camera_scene);
+}
+
+void playback::impl::set_camera(int scene) {
+    if (state != status::Ready || source == nullptr) {
+        if (state == status::Loading && sink->camera != nullptr && scene >= 0) {
+            sink->camera->store(scene);
+        }
+
+        return;
+    }
+
+    if (scene < 0 ||
+        static_cast<std::size_t>(scene) >= room.map.scenes.size() ||
+        scene == camera_scene) {
+        return;
+    }
+
+    camera_scene = scene;
+    room.listener_scene = scene;
+    apply_listener();
+
+    sync_music(music_index_at(*source, position_ms()));
+
+    voices->stop(cursor.next_event);
+    request_derive(position_ms(), camera_scene);
+}
+
+void playback::impl::set_paused(bool value) {
+    if (paused == value) {
+        return;
+    }
+
+    paused = value;
+    last_ns = SDL_GetTicksNS();
+
+    if (paused) {
+        voices->stop(cursor.next_event);
+
+        if (game->audio != nullptr) {
+            music.stop(*game->audio);
+        }
+
+        return;
+    }
+
+    const bool resume_voices_now = resume_on_unpause;
+    resume_on_unpause = false;
+
+    if (state == status::Ready && !ended) {
+        start_music();
+
+        // A derivation still in flight brings its own voices back, and resuming
+        // here as well would play a spanning utterance twice.
+        if (resume_voices_now && !derive_running && !derive_pending) {
+            const std::uint64_t now = position_ms();
+
+            voices->resume(room, now, voices_at(source->events, now),
+                           cursor.next_event);
+        }
+    }
+}
+
+playback::playback(core::state &game, std::string directory)
+    : impl_(std::make_unique<impl>()) {
+    impl_->game = &game;
+    impl_->directory = std::move(directory);
+    impl_->sink = std::make_shared<replay_derive_sink>();
+    impl_->sink->camera = std::make_shared<std::atomic<int>>(-1);
+    impl_->workers = std::make_unique<engine::core::task_pool>(2);
+
+    impl_->voices = std::make_unique<playback_audio>(
+        *impl_->workers, game.audio, impl_->directory);
+
+    std::shared_ptr<replay_derive_sink> sink = impl_->sink;
+    std::string path = impl_->directory;
+
+    if (!impl_->workers->submit(
+            [sink, path = std::move(path)] { run_load_job(sink, path); })) {
+        impl_->state = status::Failed;
+
+        impl_->error = std::string(
+            engine::i18n::tr(engine::i18n::key::recordingErrorOpen));
+    }
+}
+
+/** Releases only the audio this recording started: its voice track and its
+    music director each skip the engine when a later recording already took the
+    audio over. */
+playback::~playback() {
+    if (impl_->game != nullptr && impl_->game->audio != nullptr) {
+        impl_->music.stop(*impl_->game->audio);
+    }
+
+    impl_->workers.reset();
+}
+
+void playback::update() { impl_->update(); }
+
+playback::status playback::state() const { return impl_->state; }
+
+const std::string &playback::error() const { return impl_->error; }
+
+const std::string &playback::directory() const { return impl_->directory; }
+
+bool playback::busy() const { return impl_->busy(); }
+
+play::room &playback::room() { return impl_->room; }
+
+const play::room &playback::room() const { return impl_->room; }
+
+double playback::position() const { return impl_->position; }
+
+double playback::duration() const {
+    return static_cast<double>(impl_->duration_ms) / 1000.0;
+}
+
+bool playback::paused() const { return impl_->paused; }
+
+void playback::set_paused(bool value) { impl_->set_paused(value); }
+
+void playback::toggle_paused() { impl_->set_paused(!impl_->paused); }
+
+void playback::seek(double seconds) { impl_->seek_to(seconds); }
+
+int playback::camera_scene() const { return impl_->camera_scene; }
+
+void playback::set_camera_scene(int scene) { impl_->set_camera(scene); }
+
+bool playback::voice_active() const { return impl_->voice_active(); }
+
+std::uint64_t playback::dialog_time_ms() const {
+    return impl_->cursor.dialog_time_ms;
+}
+
+const std::string &playback::room_label() const { return impl_->label; }
+
+bool playback::observer_mode() const { return true; }
+
+bool playback::can_speak() const { return false; }
+
+std::uint32_t playback::cooldown_remaining(std::uint64_t) const { return 0; }
+
+void playback::submit_chat(std::string_view) {}
+
+void playback::submit_move(int scene) { impl_->set_camera(scene); }
+
+void playback::submit_stand(std::uint32_t) {}
+
+void playback::submit_expression(std::uint32_t) {}
+
+void playback::submit_teleport(std::uint32_t target) {
+    const play::player *member = impl_->room.player_by_id(target);
+
+    if (member != nullptr && member->info.scene >= 0) {
+        impl_->set_camera(member->info.scene);
+    }
+}
+
+bool playback::admin_available() const { return false; }
+
+void playback::submit_admin_login(std::string_view) {}
+
+void playback::submit_kick(std::uint32_t) {}
+
+} // namespace mano::game::recording

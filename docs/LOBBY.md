@@ -1,0 +1,41 @@
+# Lobby
+
+- The lobby is everything between the main menu and the play screen: starting a room, browsing a room before joining it, and the character-selection screen where a player becomes a room member. Admission, joining and membership rules live here; the screens that show them are described in [SCREENS.md](SCREENS.md).
+
+## Room lifecycle
+
+- Creating a new game starts a server on the host's machine and joins it from a client over local loopback, so the player who created the room is also a client of it.
+- A new room is closed while it is prepared: from the moment its server listens until the host's own client reaches the character-selection screen, the server accepts only loopback connections. A remote player connecting during that window is refused with `The host has not entered the room yet` instead of a connection failure, and may try again later.
+- The room opens at the instant the host's client arrives on the character-selection screen, which is where the host's start flow lands once its loading screen finishes. From then on remote players are admitted until the room closes.
+- A room served by the headless `--map` mode has no character-selection screen and no local client: it opens as soon as the room is ready and the server starts serving. See [COMMAND_LINE.md](COMMAND_LINE.md).
+- The room closes when the host leaves it for the main menu — from the character-selection screen, the loading screen or a play screen — and when a headless server shuts down. In both cases the server tells every connected player why the room goes away before it drops their connection, so nobody is left with a bare lost connection.
+
+## Joining a room
+
+- Confirming an address on the join screen connects this machine to a room and shows its preview: the room's thumbnail, room name, map name and people/capacity, with `Enter` and `Cancel`. The client is connected but not a member: nothing in the room counts it yet, and it has no role.
+- The preview's count is how many people are already in the room, so it never includes the viewer; a room only waiting for its host reads `1/13`. Room-owned presences of unplayed unique roles are not people and stay out of every count.
+- `Enter` opens the character-selection screen, and that screen is what joins the room: the player is a member from the moment it opens, appears in the player list and the count, and occupies one slot, even though a character has not been chosen yet.
+- `Cancel` on the preview leaves without joining.
+- A player who cannot connect, or whose room is still closed because the host has not entered it, sees the reason on the join screen instead of an empty preview.
+
+## Who is in the room
+
+- One list decides who is in the room: every player who has entered it, in one fixed order, with one player name and one role name per player. The server panel and the kick window both draw that list, and the count beside the room name is its length. Do not add a second filter, order or count for one of those windows: changing membership means changing this one list, or the two lists drift apart and someone who has not joined ends up counted.
+- A member who has not picked a character yet, and one who is still loading, are listed with role `None`; an observer is listed as `Observer`. An unplayed unique role is a room presence, not a person, and is neither listed nor counted.
+- The preview card is the only count that leaves the viewer out, because the viewer is not a member yet; every count shown inside the room includes the player reading it.
+
+## Role availability
+
+- With host-supplied characters, which unique roles are still free is room state: when a player takes or releases one, every player standing on the character-selection screen sees that card become disabled or available again without leaving and re-entering the screen.
+
+## Global music
+
+- The host's server owns the room's global music: it holds the playlist and the index of the track playing now, and advances the index when that track ends, including in a room with no local client. It never publishes a playback position.
+- Clients play the index they were given and loop that track until the next index arrives; a player who joins later receives the current index with the room state and lands on the same track. The host's own client follows the index like every other client instead of driving it.
+- A scene's own music still wins while it plays, on every client.
+
+## Losing the room
+
+- Once the room is gone, every player who had entered it — on character selection, loading or playing — drops out at once and returns to the main menu, and the reason is shown there in a dialog that fades in and out: the host closed the room, the server was shut down, or an admin kicked that player.
+- Nothing of the room survives the disconnect: its player list, resources and music are unloaded, and the main menu returns to its own recording backdrop.
+- Opening the New Game or Join Game screens without a running session leaves the menu backdrop untouched — it is neither stopped nor stripped of its loaded textures — so returning to the menu never shows a half-reloaded background.

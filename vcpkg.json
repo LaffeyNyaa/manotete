@@ -1,0 +1,51 @@
+{
+  "name": "manotete",
+  "version": "0.1.0",
+  "builtin-baseline": "5cad485d1ddb649c8fa1022bf0b3908555e6e6ba",
+  "dependencies": [
+    {
+      "name": "catch2",
+      "platform": "!android"
+    },
+    {
+      "name": "curl",
+      "default-features": false,
+      "features": [
+        {
+          "name": "mbedtls",
+          "platform": "android"
+        },
+        {
+          "name": "ssl",
+          "platform": "!android"
+        }
+      ]
+    },
+    "enet",
+    {
+      "name": "freetype",
+      "default-features": false
+    },
+    "libvorbis",
+    {
+      "name": "libwebp",
+      "default-features": false,
+      "features": ["simd"]
+    },
+    "minimp3",
+    "mp3lame",
+    "nlohmann-json",
+    "sdl3",
+    "zlib",
+    {
+      "name": "glslang",
+      "features": ["tools"],
+      "host": true
+    },
+    {
+      "name": "spirv-cross",
+      "host": true
+    },
+    "stb"
+  ]
+}

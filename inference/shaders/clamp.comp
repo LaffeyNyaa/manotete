@@ -1,0 +1,44 @@
+#version 440
+/*
+ * Range clamp, out[off + i] = min(max(x, lo), hi). Clamps decoder output
+ * samples to [-1, 1].
+ *
+ * Dispatch: x = ceil(count / 64), y = z = 1, workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = count, u_aux0 = offset, u_f0 = lo, u_f1 = hi
+ *   binding 1: x f32 buffer (read and written in place)
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= u_rows) {
+        return;
+    }
+
+    uint at = u_aux0 + idx;
+    mano_x_data[at] = clamp(mano_x_data[at], u_f0, u_f1);
+}

@@ -1,0 +1,46 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+#include "mano/game/core/state.h"
+#include "mano/game/play/room.h"
+#include "mano/game/ui/state.h"
+
+namespace mano::game::play {
+
+/** Current scene of the local listener, or -1. */
+std::int32_t current_scene(const room &target);
+
+/** Expression index of a player clamped to the available range. */
+std::uint32_t current_expression(const player &target);
+
+/** Sprite path of an expression, clamped to the available range. The path
+    lives in the player's character data, so the reference costs no copy and
+    stays valid as long as that player is part of the room. */
+const std::string &expression_path(const player &target,
+                                   std::uint32_t expression);
+
+/** Horizontal center of one standing sprite among `members`, whose slots run
+    from left to right. A lone sprite stands centered, a pair takes the closer
+    inner sides and a trio spreads wider. */
+float standing_x(std::size_t members, std::size_t slot);
+
+/** Number of UTF-8 codepoints in a null-terminated string. */
+std::size_t utf8_count(const char *text);
+
+/** Copies the first `count` UTF-8 codepoints of `text` into `out`. */
+void utf8_prefix(const char *text, std::size_t count, char *out,
+                 std::size_t capacity);
+
+/** Closes the move, stand and expression menus. */
+void close_menus(ui::play_state &play);
+
+/** Closes all play menus and panels, reporting whether a layer was open. */
+bool close_layers(ui::play_state &play);
+
+/** Releases everything the play screen holds. */
+void reset(core::state &game);
+
+} // namespace mano::game::play

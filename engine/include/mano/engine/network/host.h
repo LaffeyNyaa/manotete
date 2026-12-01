@@ -1,0 +1,60 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace mano::engine::network {
+
+/** Kinds of events reported by host::poll. */
+enum class event_kind {
+    Connected,
+    Disconnected,
+    Receive,
+    ConnectFailed,
+};
+
+using event_fn =
+    std::function<void(event_kind kind, std::uint32_t peer, std::uint32_t type,
+                       const void *data, std::size_t size)>;
+
+/** Reliable UDP networking between the lobby server and clients. */
+class host {
+  public:
+    /** Throws std::runtime_error when enet cannot be initialized. */
+    host();
+
+    ~host();
+    host(const host &) = delete;
+    host &operator=(const host &) = delete;
+
+    /** Starts a server; returns false on failure. */
+    bool listen(std::uint16_t listen_port, std::size_t max_clients);
+
+    /** Starts connecting to a server; returns false on failure. */
+    bool connect(const std::string &remote_address, std::uint16_t port);
+
+    /** Services the host and forwards events to the callback. */
+    void poll(const event_fn &on_event);
+
+    /** Sends queued packets and keeps the connection alive. */
+    void flush();
+
+    /** Sends a message on a channel; false when the peer is unknown. */
+    bool send(std::uint32_t peer, std::uint32_t type, const void *data,
+              std::size_t size, std::uint32_t channel);
+
+    void disconnect(std::uint32_t peer);
+
+    /** Whether that peer connected from a loopback address, which is the local
+        client of a server this machine also runs. */
+    bool peer_is_local(std::uint32_t peer) const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::engine::network

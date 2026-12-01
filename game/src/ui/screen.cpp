@@ -1,0 +1,233 @@
+#include "mano/game/ui/screen.h"
+
+#include <algorithm>
+#include <string>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+constexpr float button_padding = 12.0f;
+constexpr float back_minimum_width = 146.0f;
+constexpr float title_gap = 12.0f;
+constexpr float title_padding = 10.0f;
+constexpr float title_bar_width = 3.0f;
+constexpr float title_size = 26;
+
+engine::ui::text_style label_style(int size, const engine::ui::color &tint,
+                                   engine::ui::text_align align,
+                                   float line_height) {
+    engine::ui::text_style style;
+    style.size = size;
+    style.tint = tint;
+    style.align = align;
+    style.line_height = line_height;
+
+    return style;
+}
+
+} // namespace
+
+rect page_area(const frame_state &frame) {
+    return rect{page_padding_x, page_padding_y,
+                frame.dp_width - page_padding_x * 2.0f,
+                frame.dp_height - page_padding_y * 2.0f};
+}
+
+float button_width(const frame_state &frame, std::string_view text, int size) {
+    const engine::ui::text_style style = label_style(
+        size, engine::ui::theme::body_text, engine::ui::text_align::Left, 0.0f);
+
+    return frame.text->measure(text, style) +
+           (button_padding + engine::ui::theme::stroke) * 2.0f;
+}
+
+rect button_box(const frame_state &frame, engine::ui::point at,
+                std::string_view text, int size, float height, float padding) {
+    const engine::ui::text_style style = label_style(
+        size, engine::ui::theme::body_text, engine::ui::text_align::Left, 0.0f);
+
+    const float width = frame.text->measure(text, style) +
+                        (padding + engine::ui::theme::stroke) * 2.0f;
+
+    return rect{at.x, at.y, width, height};
+}
+
+bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
+                 float alpha) {
+    const rect body = page_area(frame);
+    const float opacity = std::clamp(alpha, 0.0f, 1.0f);
+
+    const std::string_view back =
+        engine::i18n::tr(engine::i18n::key::commonBack);
+
+    const float back_width =
+        std::max(back_minimum_width, button_width(frame, back));
+
+    const rect back_box{body.x, body.y, back_width, header_height};
+
+    engine::ui::button_style style;
+    style.disabled = !back_enabled;
+    style.alpha = opacity;
+
+    const bool pressed = engine::ui::button(frame, widget_key("page-back"),
+                                            back_box, back, style);
+
+    if (back_enabled && frame.interactive && !frame.blocked &&
+        consume_escape(frame)) {
+        if (frame.focus_id != 0) {
+            frame.focus_id = 0;
+            return false;
+        }
+
+        return true;
+    }
+
+    if (title.empty()) {
+        return pressed;
+    }
+
+    const float title_left = back_box.right() + title_gap;
+    const float text_left = title_left + title_padding + title_bar_width;
+
+    frame.draw->fill({title_left, body.y, title_bar_width, header_height},
+                     engine::ui::theme::accent.scaled_alpha(opacity));
+
+    engine::ui::text_style title_style;
+    title_style.size = static_cast<int>(title_size);
+    title_style.face = engine::ui::font_face::Title;
+    title_style.tint = engine::ui::theme::body_text.scaled_alpha(opacity);
+    title_style.line_height = header_height;
+
+    frame.text->draw(
+        *frame.draw, title,
+        {text_left, body.y, body.right() - text_left, header_height},
+
+        title_style);
+
+    return pressed;
+}
+
+float label(frame_state &frame, const rect &box, std::string_view text,
+            int size, const engine::ui::color &tint,
+            engine::ui::text_align align) {
+    const engine::ui::text_style style = label_style(size, tint, align, box.h);
+
+    return frame.text->draw(*frame.draw, text, box, style);
+}
+
+void field_label(frame_state &frame, const rect &box, std::string_view text,
+                 float alpha) {
+    engine::ui::text_style style =
+        label_style(static_cast<int>(engine::ui::theme::small_size),
+                    engine::ui::theme::secondary.scaled_alpha(alpha),
+                    engine::ui::text_align::Left, box.h);
+
+    frame.text->draw(*frame.draw, text, box, style);
+}
+
+float image::aspect() const {
+    if (width <= 0 || height <= 0) {
+        return 1.0f;
+    }
+
+    return static_cast<float>(width) / static_cast<float>(height);
+}
+
+image load_image(core::state &game, std::string_view relative) {
+    image loaded;
+
+    if (relative.empty() || game.assets == nullptr) {
+        return loaded;
+    }
+
+    const std::string path = core::absolute_path(game, std::string(relative));
+
+    loaded.texture = game.assets->texture(path);
+
+    if (loaded.texture != engine::gpu::texture_none) {
+        const std::pair<int, int> size = game.gpu->texture_size(loaded.texture);
+        loaded.width = size.first;
+        loaded.height = size.second;
+    }
+
+    return loaded;
+}
+
+void draw_image(frame_state &frame, const image &asset, const rect &box,
+                const engine::ui::image_style &style) {
+    if (asset.texture == engine::gpu::texture_none) {
+        return;
+    }
+
+    frame.draw->image(asset.texture, box, style, asset.aspect());
+}
+
+std::string buffer_text(const char *data, std::size_t capacity) {
+    (void)capacity;
+
+    return data != nullptr ? std::string(data) : std::string();
+}
+
+void store_text(char *data, std::size_t capacity, std::string_view value) {
+    if (data == nullptr || capacity == 0) {
+        return;
+    }
+
+    const std::size_t length = std::min(value.size(), capacity - 1);
+    std::copy_n(value.begin(), length, data);
+    data[length] = '\0';
+}
+
+namespace {
+
+bool key_pressed(const frame_state &frame, SDL_Keycode key) {
+    if (frame.blocked) {
+        return false;
+    }
+
+    for (const engine::ui::key_event &event : frame.keys) {
+        if (!event.repeat && event.keycode == static_cast<std::uint32_t>(key)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // namespace
+
+bool escape_pressed(const frame_state &frame) {
+    return key_pressed(frame, SDLK_ESCAPE) || key_pressed(frame, SDLK_AC_BACK);
+}
+
+bool consume_escape(frame_state &frame) {
+    if (frame.blocked) {
+        return false;
+    }
+
+    const bool escape = frame.consume_key(SDLK_ESCAPE);
+    const bool android = frame.consume_key(SDLK_AC_BACK);
+
+    return escape || android;
+}
+
+bool enter_pressed(const frame_state &frame) {
+    return key_pressed(frame, SDLK_RETURN) || key_pressed(frame, SDLK_KP_ENTER);
+}
+
+void advance_fade(frame_state &frame, fade &value) {
+    if (value.settled()) {
+        return;
+    }
+
+    value.advance(frame.dt);
+}
+
+} // namespace mano::game::ui

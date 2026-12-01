@@ -1,0 +1,21 @@
+# Theme
+
+- Dark plus crimson: page backdrop pure black `#000000` (a placeholder for meaningful content later), panel `#101015`, surface `#121218`, dialog `#17171E`, control `#1A1A21`, hover `#2A2A33`, pressed `#0D0D12`, border `#2E2E38`, body text `#EDEDF2`, secondary `#9FA0AC`, accent `#D42A3A` (hover `#E8505E`, pressed `#A61C28`), error `#E8505E`. `engine::ui::theme` holds every color and metric; screens never spell out a color or a size that the theme already defines.
+- The toolkit paints flat fills, 1dp strokes and vertical gradients with vertex color only: no box shadow, text shadow, filter or radial/conic gradient exists. Express hierarchy only through color steps, 1dp strokes and vertical gradient fills.
+- The one exception is a screen that writes text over footage it does not control: the main menu's recording subtitle and the replay timeline clock first paint the same line as a black copy offset by `1` dp, at a share of the line's own opacity, so it stays readable over bright frames. Every other text draws plain; the toolkit itself still has no shadow.
+- Every screen draws on the pure-black backdrop, with no vignette, glow or other decoration on top. The main game has no page backdrop — its background is the scene image.
+- All controls animate color on hover and press: hover brightens, press darkens. Interpolate between two opaque colors; a transparent resting color makes the transition dip dark before brightening. Clickable controls keep the system default arrow cursor, never `pointer`.
+- Disabled controls are dimmed in background and text and have hover and press animation stopped uniformly inside the widgets; do not add separate graying styles at the screen layer. Inputs are the exception: background and border stay unchanged on hover and press, and only focus versus unfocus brightens with a transition.
+- The text input owns its caret and focus: mousedown activates and places the caret at the click point, clicking blank space right of the text puts it at the end, clicking outside blurs, and arrow keys always show a vertical bar caret with no leftover selection. The bar's height is the line height; use vertical padding to make the content box equal to it so the caret does not touch the border. Its opacity eases through the blink cycle and fades in on focus or out on blur rather than switching abruptly.
+- Slider backgrounds do not change color; track, fill and thumb still respond to hover and press. Dropdowns fade in and out when opening and closing.
+- Checkboxes are rounded squares. The whole row is the click target, but hover and press color changes apply only to the box, including when checked, and trigger from hovering either the label or the box — not other controls on the row — without changing the row background. The check mark fades in and out.
+
+## Cards
+
+- Four kinds: character, map, scene and sprite cards. Ratios are character `2:3`, map `1:1`, scene `5:3`. Scene cards otherwise match map cards, and sprite cards match character cards.
+- Cards never have padding; the image reaches the card edge and keeps its ratio. They animate hover and press color, and the change must show over the image too, overlaying it. Card press feedback eases over roughly 120–150 ms, deliberately slower than ordinary controls.
+- A semi-transparent horizontal black bar sits inside the bottom of the card with the name centered (character or map name). Both the bar and a card-filling image follow the card's corner radius; no square corners may show.
+- Character and map cards have a `plus card` showing a plus sign, matching the respective ratio, used to add a new card and always shown last.
+- Scene cards additionally show a heading arrow in the top-right: `▲` rotated by the scene's y-axis angle, yaw 0 pointing up the screen, matching the audio listener's heading convention.
+- Character cards on the character-selection screen, map cards on the map-selection screen, and sprite cards in the expression list always show a red delete button (a cross) in the top-right. Clicking opens a confirmation dialog; confirming also deletes the files on disk.
+- Character and sprite cards scale the image proportionally to show it whole, scaling up when it is too small. Map and scene cards crop the image to fill the card.

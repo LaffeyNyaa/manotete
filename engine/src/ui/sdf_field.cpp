@@ -1,0 +1,155 @@
+#include "sdf_field.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
+namespace mano::engine::ui {
+
+namespace {
+
+constexpr float far_away = 1.0e9f;
+
+struct edit_scratch {
+    std::vector<float> line;
+    std::vector<int> hull;
+    std::vector<float> bounds;
+};
+
+/** Transforms one line of squared distances in place with the two-pass
+    Euclidean distance transform. */
+void transform_line(std::vector<float> &values, std::size_t from,
+                    std::size_t step, std::size_t count, edit_scratch &state) {
+    if (count == 0) {
+        return;
+    }
+
+    state.line.resize(count);
+    state.hull.resize(count);
+    state.bounds.resize(count + 1);
+
+    for (std::size_t index = 0; index < count; ++index) {
+        state.line[index] = values[from + index * step];
+    }
+
+    int last = 0;
+    state.hull[0] = 0;
+    state.bounds[0] = -far_away;
+    state.bounds[1] = far_away;
+
+    for (std::size_t cursor = 1; cursor < count; ++cursor) {
+        const float position = static_cast<float>(cursor);
+
+        const float candidate = state.line[cursor] + position * position;
+
+        float boundary = 0.0f;
+
+        while (true) {
+            const float anchor = static_cast<float>(state.hull[last]);
+
+            boundary =
+                (candidate - (state.line[state.hull[last]] + anchor * anchor)) /
+                (2.0f * position - 2.0f * anchor);
+
+            if (boundary > state.bounds[last] || last == 0) {
+                break;
+            }
+
+            --last;
+        }
+
+        ++last;
+        state.hull[last] = static_cast<int>(cursor);
+        state.bounds[last] = boundary;
+        state.bounds[last + 1] = far_away;
+    }
+
+    last = 0;
+
+    for (std::size_t cursor = 0; cursor < count; ++cursor) {
+        const float position = static_cast<float>(cursor);
+
+        while (state.bounds[last + 1] < position) {
+            ++last;
+        }
+
+        const float delta = position - static_cast<float>(state.hull[last]);
+
+        values[from + cursor * step] =
+            delta * delta + state.line[state.hull[last]];
+    }
+}
+
+void transform_plane(std::vector<float> &values, int width, int height) {
+    edit_scratch state;
+
+    for (int row = 0; row < height; ++row) {
+        transform_line(values,
+                       static_cast<std::size_t>(row) *
+                           static_cast<std::size_t>(width),
+                       1, static_cast<std::size_t>(width), state);
+    }
+
+    for (int column = 0; column < width; ++column) {
+        transform_line(values, static_cast<std::size_t>(column),
+                       static_cast<std::size_t>(width),
+                       static_cast<std::size_t>(height), state);
+    }
+}
+
+} // namespace
+
+distance_field build_distance_field(const std::uint8_t *coverage, int width,
+                                    int height, int spread) {
+    distance_field field;
+    field.width = width;
+    field.height = height;
+
+    const std::size_t count =
+        static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+
+    field.texels.assign(count, 0);
+
+    if (count == 0 || spread <= 0 || coverage == nullptr) {
+        return field;
+    }
+
+    std::vector<float> to_covered(count);
+    std::vector<float> to_uncovered(count);
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const bool covered = coverage[index] >= 128u;
+
+        to_covered[index] = covered ? 0.0f : far_away;
+        to_uncovered[index] = covered ? far_away : 0.0f;
+    }
+
+    transform_plane(to_covered, width, height);
+    transform_plane(to_uncovered, width, height);
+
+    const float unit = 127.0f / static_cast<float>(spread);
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::uint8_t value = coverage[index];
+
+        float distance = value >= 128u ? std::sqrt(to_uncovered[index])
+                                       : -std::sqrt(to_covered[index]);
+
+        if (value > 0u && value < 255u) {
+            // Coverage tells where the outline crosses this texel far more
+            // precisely than the binary distance transform can.
+            distance = static_cast<float>(value) / 255.0f - 0.5f;
+        }
+
+        const float alpha = std::clamp(128.0f + distance * unit, 0.0f, 255.0f);
+
+        const auto texel = static_cast<std::uint8_t>(std::lround(alpha));
+
+        field.texels[index] = texel;
+    }
+
+    return field;
+}
+
+} // namespace mano::engine::ui

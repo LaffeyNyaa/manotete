@@ -1,0 +1,110 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/game/net/protocol.h"
+
+namespace mano::engine::core {
+class task_pool;
+} // namespace mano::engine::core
+
+namespace mano::game::net {
+
+struct resource_entry {
+    std::array<std::uint8_t, hash_size> hash{};
+    std::uint32_t size = 0;
+    std::uint32_t owner = 0;
+    std::uint8_t kind = 0;
+    bool available = false;
+    std::string rel;
+    std::string path;
+    std::vector<std::uint8_t> incoming;
+    std::uint32_t incoming_chunks = 0;
+    std::uint32_t incoming_chunk_count = 0;
+};
+
+/** Tracks which shared resources are cached locally and downloads the rest. */
+class resource_store {
+  public:
+    /** `workers` re-hashes cache files before they may count as content; it
+        must outlive the store, because a check still running reads its sink. */
+    resource_store(const std::string &user_dir,
+                   engine::core::task_pool *workers);
+
+    ~resource_store();
+    resource_store(const resource_store &) = delete;
+    resource_store &operator=(const resource_store &) = delete;
+
+    int add(const std::uint8_t hash[hash_size], std::uint32_t size,
+            std::uint32_t owner, std::uint8_t kind, std::string_view rel);
+
+    int find(std::uint32_t owner, std::string_view rel) const;
+    int find_hash(const std::uint8_t hash[hash_size]) const;
+    resource_entry *at(std::size_t index);
+
+    const resource_entry *find_rel(std::uint32_t owner,
+                                   std::string_view rel) const;
+
+    std::string cache_file(const std::uint8_t hash[hash_size],
+                           std::string_view rel) const;
+
+    /** Whether the cache already holds exactly this content. A file that
+        merely has the announced length is not trusted: a worker re-hashes it
+        before the entry may count, so the first call starts that check and
+        answers false, and pump() promotes the entry once the digest matches.
+        A damaged file of the right size therefore stays a miss and is replaced
+        by the download. */
+    bool cache_hit(const std::uint8_t hash[hash_size], std::string_view rel,
+                   std::uint32_t size);
+
+    /** Applies the cache checks the workers finished; call once per frame
+        before availability is consulted. */
+    void pump();
+
+    /** Records that the cache file for this content was verified elsewhere, so
+        a fresh verdict replaces a damaged one and the file is not hashed a
+        second time. */
+    void note_verified(const std::uint8_t hash[hash_size], std::string_view rel,
+                       std::uint32_t size);
+
+    /** Whether a cache file is still being verified, so a miss may not be
+        final yet. */
+    bool checking() const;
+
+    void set_path(int index, const std::string &path);
+    void remove_owner(std::uint32_t owner);
+    void clear();
+
+    /** Recomputes availability from the cache directory. */
+    void refresh();
+
+    /** How many resources are still missing; the room only accepts peers
+        whose report of this count reaches zero, and nothing is exempt. */
+    std::uint32_t missing_count() const;
+
+    std::uint64_t total_bytes() const;
+    std::uint64_t available_bytes() const;
+
+    bool begin_download(int index, std::uint32_t chunk_count,
+                        std::uint32_t total_size);
+
+    bool receive_chunk(int index, std::uint32_t chunk_index,
+                       std::uint32_t chunk_count, std::uint32_t total_size,
+                       std::uint32_t offset, const std::uint8_t *data,
+                       std::uint32_t size, bool *out_completed);
+
+    std::vector<resource_entry> entries;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+bool hash_equals(const std::uint8_t *left, const std::uint8_t *right);
+
+} // namespace mano::game::net

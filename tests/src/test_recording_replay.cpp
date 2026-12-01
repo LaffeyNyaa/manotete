@@ -1,0 +1,419 @@
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "mano/engine/media/audio.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/net/protocol.h"
+#include "mano/game/play/room.h"
+#include "mano/game/recording/definition.h"
+#include "mano/game/recording/event.h"
+#include "mano/game/recording/paths.h"
+#include "mano/game/recording/replay_state.h"
+
+#include "mano/tests/test_temp_dir.h"
+
+namespace {
+
+using namespace mano;
+using namespace mano::game;
+
+constexpr std::uint32_t hero_id = 7;
+
+net::message_player hero_player(int scene) {
+    net::message_player player{};
+    player.id = hero_id;
+    player.scene = scene;
+    player.in_game = 1;
+    player.joined = 1;
+    player.color[0] = 10;
+    player.color[1] = 20;
+    player.color[2] = 30;
+
+    net::wire_copy(player.nickname, net::name_capacity, "alice");
+    net::wire_copy(player.character_id, net::id_capacity, "hero");
+    net::wire_copy(player.character_name, net::name_capacity, "Alice");
+    return player;
+}
+
+recording::event room_event(std::uint64_t time_ms, int scene) {
+    recording::event value;
+    value.time_ms = time_ms;
+    value.kind = recording::event_kind::Room;
+
+    net::message_room_state &state = value.room.state;
+
+    net::wire_copy(state.room_name, net::name_capacity, "Test Room");
+    net::wire_copy(state.map_id, net::id_capacity, "test-map");
+    net::wire_copy(state.map_name, net::name_capacity, "Test Map");
+
+    state.capacity = 4;
+    state.count = 1;
+    state.voice_synthesis = 1;
+    state.players[0] = hero_player(scene);
+    return value;
+}
+
+recording::event chat_event(std::uint64_t time_ms, std::int32_t scene,
+                            const std::string &text) {
+    recording::event value;
+    value.time_ms = time_ms;
+    value.kind = recording::event_kind::Chat;
+    value.chat.speaker = hero_id;
+    value.chat.scene = scene;
+    value.chat.text = text;
+    return value;
+}
+
+recording::event voice_event(std::uint64_t time_ms, std::uint32_t utterance,
+                             std::uint64_t start_ms,
+                             std::uint64_t duration_ms) {
+    recording::event value;
+    value.time_ms = time_ms;
+    value.kind = recording::event_kind::Voice;
+    value.voice.speaker = hero_id;
+    value.voice.scene = 0;
+    value.voice.utterance = utterance;
+    value.voice.start_ms = start_ms;
+    value.voice.duration_ms = duration_ms;
+    value.voice.file = "one.mp3";
+    return value;
+}
+
+recording::event music_event(std::uint64_t time_ms, std::uint32_t index) {
+    recording::event value;
+    value.time_ms = time_ms;
+    value.kind = recording::event_kind::Music;
+    value.music.index = index;
+    return value;
+}
+
+recording::event status_event(std::uint64_t time_ms) {
+    recording::event value;
+    value.time_ms = time_ms;
+    value.kind = recording::event_kind::VoiceStatus;
+    value.status.speaker = hero_id;
+    value.status.scene = 1;
+    value.status.phase = 1;
+    return value;
+}
+
+void write_recording(const std::string &directory) {
+    recording::map_definition map;
+    map.id = "test-map";
+    map.name = "Test Map";
+    map.spawn_scene = 0;
+    map.thumbnail = "map/thumbnail.png";
+
+    recording::scene_definition hall;
+    hall.name = "Hall";
+    hall.image = "scenes/hall.png";
+    hall.position = {0.0f, 0.0f, 0.0f};
+    hall.adjacent = {1};
+    hall.music_id = "theme";
+
+    recording::scene_definition yard;
+    yard.name = "Yard";
+    yard.image = "scenes/yard.png";
+    yard.position = {0.0f, 0.0f, 20.0f};
+    yard.adjacent = {0};
+
+    map.scenes = {hall, yard};
+
+    recording::music_definition theme;
+    theme.id = "theme";
+    theme.name = "Theme";
+    theme.rel = "music/theme.mp3";
+    map.musics = {theme};
+
+    std::string error;
+    REQUIRE(recording::write_map_definition(directory, map, error));
+
+    recording::character_definition hero;
+    hero.id = "hero";
+    hero.name = "Alice";
+    hero.color = {10, 20, 30};
+
+    play::expression expression;
+    expression.name = "Normal";
+    expression.rel = "characters/hero/normal.png";
+    hero.expressions = {expression};
+
+    REQUIRE(recording::append_character_definition(directory, hero, error));
+
+    std::vector<recording::event> events;
+
+    events.push_back(room_event(0, 0));
+    events.push_back(chat_event(500, 0, "hello"));
+    events.push_back(room_event(1000, 1));
+    events.push_back(voice_event(1000, 1, 1000, 2000));
+    events.push_back(chat_event(1500, 1, "moved"));
+    events.push_back(music_event(1750, 2));
+    events.push_back(music_event(2450, 4));
+    events.push_back(voice_event(2500, 2, 2500, 700));
+    events.push_back(status_event(2500));
+
+    std::string text;
+
+    for (const recording::event &value : events) {
+        text += recording::encode_event(value);
+    }
+
+    REQUIRE(engine::platform::file::write_text(
+        engine::platform::file::join(directory, recording::events_name), text));
+}
+
+struct recording_fixture {
+    std::string directory = mano::tests::make_temp_dir();
+    recording::replay_source source;
+    std::string error;
+
+    recording_fixture() {
+        write_recording(directory);
+
+        const bool loaded =
+            recording::load_replay_source(directory, source, error);
+
+        INFO(error);
+        REQUIRE(loaded);
+    }
+
+    ~recording_fixture() { mano::tests::remove_temp_dir(directory); }
+};
+
+std::size_t voice_index(const recording::replay_source &source,
+                        std::uint32_t utterance) {
+    for (std::size_t index = 0; index < source.events.size(); ++index) {
+        const recording::event &value = source.events[index];
+
+        if (value.kind == recording::event_kind::Voice &&
+            value.voice.utterance == utterance) {
+            return index;
+        }
+    }
+
+    return source.events.size();
+}
+
+} // namespace
+
+TEST_CASE("replaying a recording builds its observer base room",
+          "[recording][replay]") {
+    recording_fixture fixture;
+
+    const play::room base = recording::base_room(fixture.source);
+
+    REQUIRE(base.observer);
+    REQUIRE(base.self_id == 0);
+    REQUIRE(base.listener_scene == 0);
+    REQUIRE(base.map_loaded);
+    REQUIRE(base.players.empty());
+    REQUIRE(base.map.scenes.size() == 2);
+    REQUIRE(base.map.spawn_scene == 0);
+    REQUIRE(base.map.musics.size() == 1);
+
+    REQUIRE(base.map.scenes[0].image.find("hall.png") != std::string::npos);
+    REQUIRE(base.map.scenes[1].image.find("yard.png") != std::string::npos);
+    REQUIRE(base.map.scenes[0].image.find("assets") != std::string::npos);
+
+    REQUIRE(base.map.musics[0].path.find("theme.mp3") != std::string::npos);
+
+    const play::character *hero =
+        recording::find_character(fixture.source, "hero");
+
+    REQUIRE(hero != nullptr);
+    REQUIRE(hero->loaded);
+    REQUIRE(hero->name == "Alice");
+    REQUIRE(hero->color[0] == 10);
+    REQUIRE(hero->voice.empty());
+    REQUIRE(hero->expressions.size() == 1);
+    REQUIRE(hero->expressions[0].path.find("normal.png") != std::string::npos);
+
+    REQUIRE(fixture.source.duration_ms == 2500);
+}
+
+TEST_CASE("replay applies journal events up to the playhead time",
+          "[recording][replay]") {
+    recording_fixture fixture;
+
+    play::room room = recording::base_room(fixture.source);
+    recording::replay_cursor cursor;
+
+    recording::apply_events_up_to(room, fixture.source, 600, cursor);
+
+    REQUIRE(cursor.next_event == 2);
+    REQUIRE(cursor.dialog_time_ms == 500);
+    REQUIRE(room.players.size() == 1);
+    REQUIRE(room.players[0].info.id == hero_id);
+    REQUIRE(room.players[0].info.scene == 0);
+    REQUIRE(room.players[0].character.loaded);
+    REQUIRE(room.players[0].character.name == "Alice");
+    REQUIRE(room.dialog_text == "hello");
+    REQUIRE(room.dialog_active);
+    REQUIRE(room.dialog_generation == 1);
+    REQUIRE(room.history.size() == 1);
+    REQUIRE(room.history[0].text == "hello");
+    REQUIRE_FALSE(room.history[0].distant);
+
+    recording::apply_events_up_to(room, fixture.source, 1600, cursor);
+
+    REQUIRE(cursor.next_event == 5);
+    REQUIRE(room.players[0].info.scene == 1);
+    REQUIRE(room.dialog_text == "hello");
+    REQUIRE(cursor.dialog_time_ms == 500);
+    REQUIRE(room.history.size() == 1);
+
+    recording::apply_events_up_to(room, fixture.source, 2500, cursor);
+
+    REQUIRE(cursor.next_event == 9);
+    REQUIRE(room.voice_status.speaker == hero_id);
+    REQUIRE(room.voice_status.scene == 1);
+    REQUIRE(room.voice_status.phase == net::voice_status_phase::Translating);
+    REQUIRE(room.dialog_generation == 1);
+}
+
+TEST_CASE("replay music index follows the journal at seek targets",
+          "[recording][replay]") {
+    recording_fixture fixture;
+
+    REQUIRE(recording::music_index_at(fixture.source, 0) ==
+            net::no_music_index);
+
+    REQUIRE(recording::music_index_at(fixture.source, 1749) ==
+            net::no_music_index);
+
+    REQUIRE(recording::music_index_at(fixture.source, 1750) == 2);
+    REQUIRE(recording::music_index_at(fixture.source, 2449) == 2);
+    REQUIRE(recording::music_index_at(fixture.source, 2500) == 4);
+
+    play::room room = recording::base_room(fixture.source);
+    recording::replay_cursor cursor;
+    recording::apply_events_up_to(room, fixture.source, 1800, cursor);
+
+    REQUIRE(room.global_music_index == 2);
+
+    const play::room sought =
+        recording::derive_room(fixture.source, 1, false, 2500, cursor);
+
+    REQUIRE(sought.global_music_index == 4);
+}
+
+TEST_CASE("replayed speech follows the audibility of the listener scene",
+          "[recording][replay]") {
+    recording_fixture fixture;
+
+    recording::replay_cursor cursor;
+
+    const play::room yard =
+        recording::derive_room(fixture.source, 1, false, 600, cursor);
+
+    REQUIRE(yard.listener_scene == 1);
+    REQUIRE(yard.observer);
+    REQUIRE(yard.dialog_text.empty());
+    REQUIRE(yard.history.empty());
+    REQUIRE(yard.dialog_generation == 0);
+    REQUIRE(cursor.dialog_time_ms == 0);
+
+    const play::room yard_later =
+        recording::derive_room(fixture.source, 1, false, 1600, cursor);
+
+    REQUIRE(yard_later.dialog_text == "moved");
+    REQUIRE(yard_later.history.size() == 1);
+    REQUIRE(yard_later.history[0].text == "moved");
+    REQUIRE_FALSE(yard_later.history[0].distant);
+    REQUIRE(cursor.dialog_time_ms == 1500);
+
+    const play::room hall_later =
+        recording::derive_room(fixture.source, 0, false, 1600, cursor);
+
+    REQUIRE(hall_later.dialog_text == "hello");
+    REQUIRE(hall_later.history.size() == 1);
+    REQUIRE(hall_later.history[0].text == "hello");
+    REQUIRE(cursor.dialog_time_ms == 500);
+}
+
+TEST_CASE("voice spanning search covers before, inside and after a clip",
+          "[recording][replay]") {
+    recording_fixture fixture;
+
+    const std::size_t first = voice_index(fixture.source, 1);
+    const std::size_t second = voice_index(fixture.source, 2);
+
+    REQUIRE(first < fixture.source.events.size());
+    REQUIRE(second < fixture.source.events.size());
+
+    REQUIRE(recording::voices_at(fixture.source.events, 999).empty());
+    REQUIRE(recording::spanning_voice(fixture.source.events, 999) == nullptr);
+
+    const std::vector<std::size_t> at_start =
+        recording::voices_at(fixture.source.events, 1000);
+
+    REQUIRE(at_start.size() == 1);
+    REQUIRE(at_start[0] == first);
+
+    const recording::voice_event *spanning =
+        recording::spanning_voice(fixture.source.events, 1500);
+
+    REQUIRE(spanning != nullptr);
+    REQUIRE(spanning->utterance == 1);
+
+    const std::vector<std::size_t> overlap =
+        recording::voices_at(fixture.source.events, 2600);
+
+    REQUIRE(overlap.size() == 2);
+    REQUIRE(overlap[0] == first);
+    REQUIRE(overlap[1] == second);
+
+    const std::vector<std::size_t> later =
+        recording::voices_at(fixture.source.events, 3000);
+
+    REQUIRE(later.size() == 1);
+    REQUIRE(later[0] == second);
+
+    REQUIRE(recording::voices_at(fixture.source.events, 3200).empty());
+    REQUIRE(recording::spanning_voice(fixture.source.events, 3200) == nullptr);
+}
+
+TEST_CASE("seek targets clamp to the recording duration",
+          "[recording][replay]") {
+    REQUIRE(recording::seek_time_ms(-2.0, 5000) == 0);
+    REQUIRE(recording::seek_time_ms(0.0, 5000) == 0);
+    REQUIRE(recording::seek_time_ms(1.25, 5000) == 1250);
+    REQUIRE(recording::seek_time_ms(2.5, 5000) == 2500);
+    REQUIRE(recording::seek_time_ms(4.5, 5000) == 4500);
+    REQUIRE(recording::seek_time_ms(5.0, 5000) == 5000);
+    REQUIRE(recording::seek_time_ms(42.0, 5000) == 5000);
+    REQUIRE(recording::seek_time_ms(3.0, 0) == 0);
+}
+
+TEST_CASE("recorded voice trimming starts a clip at an offset",
+          "[recording][replay]") {
+    engine::media::clip clip;
+    clip.sample_rate = 1000;
+    clip.samples.resize(100);
+
+    for (std::size_t index = 0; index < clip.samples.size(); ++index) {
+        clip.samples[index] = static_cast<float>(index);
+    }
+
+    REQUIRE(recording::trim_voice(clip, 0).samples.size() == 100);
+
+    const engine::media::clip trimmed = recording::trim_voice(clip, 25);
+
+    REQUIRE(trimmed.sample_rate == 1000);
+    REQUIRE(trimmed.samples.size() == 75);
+    REQUIRE(trimmed.samples.front() == 25.0f);
+
+    REQUIRE(recording::trim_voice(clip, 100).samples.empty());
+    REQUIRE(recording::trim_voice(clip, 4000).samples.empty());
+
+    engine::media::clip long_clip;
+    long_clip.sample_rate = 48000;
+    long_clip.samples.resize(96'000);
+
+    REQUIRE(recording::trim_voice(long_clip, 1000).samples.size() == 48'000);
+}

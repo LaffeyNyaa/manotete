@@ -1,0 +1,487 @@
+#include "play_panel_shared.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+#include "mano/game/play/room.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/state.h"
+
+#include "play_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::button_style;
+using engine::ui::corners;
+using engine::ui::text_align;
+using engine::ui::text_style;
+
+constexpr float table_gap = 16.0f;
+constexpr float table_row_height = 30.0f;
+constexpr int table_head_size = 16;
+constexpr int table_body_size = 18;
+
+constexpr float server_thumb_size = 202.0f;
+constexpr float server_info_gap = 20.0f;
+constexpr float server_line_height = 44.0f;
+constexpr float server_label_width = 76.0f;
+
+constexpr float admin_button_height = 64.0f;
+constexpr float admin_button_gap = 12.0f;
+constexpr float admin_status_gap = 8.0f;
+constexpr float admin_status_height = 26.0f;
+constexpr int admin_button_size = 20;
+
+constexpr float login_modal_width = 460.0f;
+constexpr float login_modal_height = 184.0f;
+constexpr float modal_footer_gap = 16.0f;
+constexpr float modal_footer_height = 40.0f;
+constexpr float kick_modal_width = 640.0f;
+constexpr float kick_button_padding = 10.0f;
+constexpr int kick_button_size = 14;
+constexpr float kick_button_height = 26.0f;
+
+std::string_view ping_text(std::uint32_t ping, std::array<char, 32> &buffer) {
+    SDL_snprintf(buffer.data(), buffer.size(),
+                 engine::i18n::tr(engine::i18n::key::pingValue).data(),
+                 static_cast<int>(ping));
+
+    return buffer.data();
+}
+
+void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
+                       float opacity) {
+    const play::room &room = *core::active_play_room(game);
+    const corners radius{engine::ui::theme::card_radius};
+
+    frame.draw->fill_rounded(
+        box, engine::ui::theme::control.scaled_alpha(opacity), radius);
+
+    frame.draw->stroke(box, engine::ui::theme::border.scaled_alpha(opacity),
+                       radius, engine::ui::theme::stroke);
+
+    const rect content{box.x + engine::ui::theme::stroke,
+                       box.y + engine::ui::theme::stroke,
+                       box.w - engine::ui::theme::stroke * 2.0f,
+                       box.h - engine::ui::theme::stroke * 2.0f};
+
+    const engine::gpu::texture_id texture =
+        room.map.thumbnail.empty() ? engine::gpu::texture_none
+                                   : game.assets->texture(room.map.thumbnail);
+
+    if (texture == engine::gpu::texture_none) {
+        label(frame, content, engine::i18n::tr(engine::i18n::key::loadingTitle),
+              static_cast<int>(engine::ui::theme::body_size),
+              engine::ui::theme::secondary.scaled_alpha(opacity),
+              text_align::Center);
+
+        return;
+    }
+
+    engine::ui::image_style style;
+    style.radius = corners{engine::ui::theme::card_radius - 1.0f};
+    style.tint = engine::ui::color{255, 255, 255, 255}.scaled_alpha(opacity);
+
+    frame.draw->image(texture, content, style, 0.0f);
+}
+
+void draw_server_summary(core::state &game, frame_state &frame,
+                         const rect &body, float opacity) {
+    const play::room &room = *core::active_play_room(game);
+    const rect thumb{body.x, body.y, server_thumb_size, server_thumb_size};
+
+    draw_server_thumb(game, frame, thumb, opacity);
+
+    const float lines_height = server_line_height * 3.0f;
+    const float info_x = thumb.right() + server_info_gap;
+    const float info_width = body.right() - info_x;
+    float y = body.y + (server_thumb_size - lines_height) * 0.5f;
+
+    char players_text[32] = {};
+
+    SDL_snprintf(players_text, sizeof(players_text), "%u/%u",
+                 static_cast<unsigned>(room.people_count()),
+                 static_cast<unsigned>(room.capacity));
+
+    struct line {
+        std::string_view label;
+        std::string_view text;
+    };
+
+    const std::array<line, 3> lines{
+        line{engine::i18n::key::roomName, room.room_name},
+        line{engine::i18n::key::mapName, room.map_name},
+        line{engine::i18n::key::labelPlayers, players_text}};
+
+    for (const line &entry : lines) {
+        field_label(frame, {info_x, y, server_label_width, server_line_height},
+                    engine::i18n::tr(entry.label), opacity);
+
+        text_style value_style =
+            make_style(static_cast<int>(engine::ui::theme::section_size),
+                       engine::ui::theme::body_text.scaled_alpha(opacity),
+                       text_align::Left, server_line_height);
+
+        value_style.face = engine::ui::font_face::Title;
+        value_style.ellipsis = true;
+
+        frame.text->draw(*frame.draw, entry.text,
+
+                         {info_x + server_label_width, y,
+                          info_width - server_label_width, server_line_height},
+
+                         value_style);
+        y += server_line_height;
+    }
+}
+
+void draw_table_head(frame_state &frame, const rect &row,
+                     std::span<const std::string_view> labels,
+                     std::span<const float> widths, int left_count,
+                     float opacity = 1.0f) {
+    float x = row.x;
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        const rect cell{x, row.y, widths[index], row.h};
+        const bool right = index >= static_cast<std::size_t>(left_count);
+
+        label(frame, cell, labels[index], table_head_size,
+              engine::ui::theme::secondary.scaled_alpha(opacity),
+              right ? text_align::Right : text_align::Left);
+
+        x += widths[index];
+    }
+}
+
+void draw_server_table(core::state &game, frame_state &frame, play_state &state,
+                       const rect &body, float opacity) {
+    const play::room &room = *core::active_play_room(game);
+    const float top = body.y + server_thumb_size + table_gap;
+    const float player_width = body.w * 0.4f;
+    const float character_width = body.w * 0.4f;
+    const float ping_width = body.w * 0.2f;
+
+    const std::array<float, 3> widths{player_width, character_width,
+                                      ping_width};
+
+    const rect head{body.x, top, body.w, table_row_height};
+
+    const std::array<std::string_view, 3> labels{
+        engine::i18n::tr(engine::i18n::key::columnPlayer),
+        engine::i18n::tr(engine::i18n::key::columnCharacter),
+        engine::i18n::tr(engine::i18n::key::columnPing)};
+
+    draw_table_head(frame, head, labels, widths, 3, opacity);
+
+    float y = top + table_row_height;
+
+    for (const play::player &player : room.players) {
+        if (!play_listed_player(player)) {
+            continue;
+        }
+
+        const rect row{body.x, y, body.w, table_row_height};
+
+        text_style style = make_style(
+            table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
+            text_align::Left, table_row_height);
+
+        style.ellipsis = true;
+
+        frame.text->draw(*frame.draw, display_player_name(player),
+                         {row.x, row.y, player_width, row.h}, style);
+
+        frame.text->draw(*frame.draw, display_character_name(player),
+                         {row.x + player_width, row.y, character_width, row.h},
+
+                         style);
+
+        frame.text->draw(
+            *frame.draw, ping_text(player.info.ping, state.ping_text),
+            {row.x + player_width + character_width, row.y, ping_width, row.h},
+
+            style);
+
+        y += table_row_height;
+    }
+}
+
+} // namespace
+
+void draw_server(core::state &game, frame_state &frame, play_state &state,
+                 float opacity) {
+    const rect body = overlay_body(frame);
+
+    draw_server_summary(game, frame, body, opacity);
+    draw_server_table(game, frame, state, body, opacity);
+}
+
+void draw_admin(core::state &game, frame_state &frame, play_state &state,
+                float opacity) {
+    const play::room &room = *core::active_play_room(game);
+    const rect body = overlay_body(frame);
+
+    // The fading login and kick windows draw above this panel, so the panel
+    // must stay quiet while either of them is still visible.
+    std::optional<input_block> modal_guard;
+
+    if (state.admin_login.current > 0.0f || state.kick.current > 0.0f) {
+        modal_guard.emplace(frame);
+    }
+
+    const std::string_view login =
+        engine::i18n::tr(engine::i18n::key::adminLogin);
+
+    const std::string_view kick =
+        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
+
+    button_style style;
+    style.font_size = admin_button_size;
+    style.alpha = opacity;
+
+    const rect login_box{body.x, body.y, body.w, admin_button_height};
+
+    if (engine::ui::button(frame, widget_key("play-admin-login"), login_box,
+                           login, style)) {
+        state.admin_modal_open = true;
+    }
+
+    button_style kick_style = style;
+    kick_style.disabled = !room.admin_logged;
+
+    const rect kick_box{body.x, body.y + admin_button_height + admin_button_gap,
+                        body.w, admin_button_height};
+
+    if (engine::ui::button(frame, widget_key("play-admin-kick"), kick_box, kick,
+                           kick_style) &&
+        room.admin_logged) {
+        state.kick_modal_open = true;
+    }
+
+    if (room.admin_logged) {
+        label(frame,
+
+              {body.x, kick_box.bottom() + admin_status_gap, body.w,
+               admin_status_height},
+
+              engine::i18n::tr(engine::i18n::key::admin),
+              static_cast<int>(engine::ui::theme::body_size),
+              engine::ui::theme::secondary.scaled_alpha(opacity),
+              text_align::Left);
+    }
+}
+
+void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
+                      bool open, bool focus_input) {
+    const float opacity = std::clamp(state.admin_login.current, 0.0f, 1.0f);
+
+    const bool ready = open && state.admin_login.current >= 1.0f &&
+                       state.admin_login.target >= 1.0f;
+
+    std::optional<input_block> guard;
+
+    if (!ready) {
+        guard.emplace(frame);
+    }
+
+    engine::ui::modal_backdrop(frame, opacity);
+
+    const rect box{
+        (static_cast<float>(frame.dp_width) - login_modal_width) * 0.5f,
+        (static_cast<float>(frame.dp_height) - login_modal_height) * 0.5f,
+        login_modal_width, login_modal_height};
+
+    const rect area = dialog_panel(
+        frame, box, engine::i18n::tr(engine::i18n::key::adminLogin), opacity);
+
+    const row_boxes row = split_row(area, area.y + row_gap);
+
+    field_label(frame, row.label,
+                engine::i18n::tr(engine::i18n::key::adminPassword), opacity);
+
+    if (focus_input) {
+        frame.focus_id = widget_key("play-admin-password");
+        frame.focus_clicked = true;
+    }
+
+    password_field(frame, widget_key("play-admin-password"), row.control,
+                   state.admin_password, 0, opacity);
+
+    const rect footer{
+        area.x, area.y + row_gap + engine::ui::row_height + modal_footer_gap,
+        area.w, modal_footer_height};
+
+    const dialog_action action = dialog_footer(
+        frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
+        engine::i18n::tr(engine::i18n::key::commonCancel), false, true, opacity,
+        widget_key("server-dialog-confirm"),
+        widget_key("server-dialog-cancel"));
+
+    if (!ready) {
+        return;
+    }
+
+    bool submit = action == dialog_action::Confirm;
+
+    if (enter_pressed(frame)) {
+        submit = true;
+    }
+
+    if (submit) {
+        core::active_play_driver(game)->submit_admin_login(
+            state.admin_password);
+
+        state.admin_password.clear();
+        state.admin_modal_open = false;
+    } else if (action == dialog_action::Cancel) {
+        state.admin_password.clear();
+        state.admin_modal_open = false;
+    }
+}
+
+void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
+                     bool open) {
+    const float opacity = std::clamp(state.kick.current, 0.0f, 1.0f);
+
+    const bool ready =
+        open && state.kick.current >= 1.0f && state.kick.target >= 1.0f;
+
+    std::optional<input_block> guard;
+
+    if (!ready) {
+        guard.emplace(frame);
+    }
+
+    engine::ui::modal_backdrop(frame, opacity);
+
+    const play::room &room = *core::active_play_room(game);
+    const std::uint32_t listed = listed_players(room);
+    const float rows_height = table_row_height * static_cast<float>(listed + 1);
+
+    const float height = dialog_content_top + table_gap + rows_height +
+                         modal_footer_gap + modal_footer_height +
+                         dialog_padding + engine::ui::theme::stroke;
+
+    const rect box{(static_cast<float>(frame.dp_width) - kick_modal_width) *
+                       0.5f,
+                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
+                   kick_modal_width, height};
+
+    const rect area = dialog_panel(
+        frame, box, engine::i18n::tr(engine::i18n::key::adminKickPlayer),
+        opacity);
+
+    const float player_width = area.w * 0.36f;
+    const float character_width = area.w * 0.32f;
+    const float ping_width = area.w * 0.16f;
+
+    const float action_width =
+        area.w - player_width - character_width - ping_width;
+
+    const std::array<float, 4> widths{player_width, character_width, ping_width,
+                                      action_width};
+
+    const float top = area.y + table_gap;
+    const rect head{area.x, top, area.w, table_row_height};
+
+    const std::array<std::string_view, 4> labels{
+        engine::i18n::tr(engine::i18n::key::columnPlayer),
+        engine::i18n::tr(engine::i18n::key::columnCharacter),
+        engine::i18n::tr(engine::i18n::key::columnPing), std::string_view{}};
+
+    draw_table_head(frame, head, labels, widths, 3, opacity);
+
+    text_style style = make_style(
+        table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
+        text_align::Left, table_row_height);
+
+    style.ellipsis = true;
+
+    const std::string_view kick_label =
+        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
+
+    const float kick_width =
+        frame.text->measure(kick_label, make_style(kick_button_size,
+                                                   engine::ui::theme::body_text,
+                                                   text_align::Left, 0.0f)) +
+        (kick_button_padding + engine::ui::theme::stroke) * 2.0f;
+
+    float y = top + table_row_height;
+
+    for (const play::player &player : room.players) {
+        if (!play_listed_player(player)) {
+            continue;
+        }
+
+        const rect row{area.x, y, area.w, table_row_height};
+
+        frame.text->draw(*frame.draw, display_player_name(player),
+                         {row.x, row.y, player_width, row.h}, style);
+
+        frame.text->draw(*frame.draw, display_character_name(player),
+                         {row.x + player_width, row.y, character_width, row.h},
+
+                         style);
+
+        frame.text->draw(
+            *frame.draw, ping_text(player.info.ping, state.ping_text),
+            {row.x + player_width + character_width, row.y, ping_width, row.h},
+
+            style);
+
+        button_style kick_style;
+        kick_style.font_size = kick_button_size;
+        kick_style.alpha = opacity;
+
+        const rect kick_box{row.x + area.w - kick_width,
+                            row.y +
+                                (table_row_height - kick_button_height) * 0.5f,
+                            kick_width, kick_button_height};
+
+        if (engine::ui::button(frame,
+                               widget_key("play-kick-player", player.info.id),
+                               kick_box, kick_label, kick_style) &&
+            ready) {
+            core::active_play_driver(game)->submit_kick(player.info.id);
+        }
+
+        y += table_row_height;
+    }
+
+    const rect footer{area.x, y + modal_footer_gap, area.w,
+                      modal_footer_height};
+
+    button_style close_style;
+    close_style.alpha = opacity;
+
+    if (engine::ui::button(frame, widget_key("play-kick-close"), footer,
+                           engine::i18n::tr(engine::i18n::key::commonClose),
+                           close_style) &&
+        ready) {
+        state.kick_modal_open = false;
+    }
+}
+
+std::string_view play_ping_text(std::uint32_t ping, play_state &state) {
+    return ping_text(ping, state.ping_text);
+}
+
+} // namespace mano::game::ui

@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/ui/types.h"
+
+namespace mano::engine::ui {
+
+/** Collects the triangles of one frame in dp and submits them to the GPU in a
+    single vertex stream, batching runs that share a clip rectangle and a
+    texture into one draw call. */
+class draw_list {
+  public:
+    draw_list();
+    ~draw_list();
+    draw_list(draw_list &&list) noexcept;
+    draw_list &operator=(draw_list &&list) noexcept;
+    draw_list(const draw_list &) = delete;
+    draw_list &operator=(const draw_list &) = delete;
+
+    /** Starts a new frame and stores the 1x1 white texture solid fills use. */
+    void begin(gpu::texture_id white);
+
+    /** Records the dp viewport the frame is drawn into and its pixel size. */
+    void set_viewport(const rect &viewport, int pixel_width, int pixel_height);
+
+    /** Shifts everything recorded since begin() up by this many dp at submit
+        time, so the focused input can be lifted above the on-screen keyboard
+        without the screen laying itself out again. */
+    void set_vertical_pan(float offset);
+
+    /** The current clip rectangle; the whole viewport when nothing is clipped.
+     */
+    rect clip() const;
+
+    void push_clip(const rect &area);
+
+    void pop_clip();
+
+    /** Paints a rectangle in a single color. */
+    void fill(const rect &area, const color &tint);
+
+    /** Paints a rectangle with rounded corners. */
+    void fill_rounded(const rect &area, const color &tint,
+                      const corners &radius);
+
+    /** Paints a vertical gradient rectangle with rounded corners. */
+    void fill_gradient(const rect &area, const color &top, const color &bottom,
+                       const corners &radius);
+
+    /** Paints a rounded outline of the given thickness. */
+    void stroke(const rect &area, const color &tint, const corners &radius,
+                float thickness);
+
+    /** Paints a texture inside a rectangle, optionally rounded and cropped to
+        fill it; `aspect` is the texture width divided by its height, and zero
+        stretches the whole texture into the rectangle. */
+    void image(gpu::texture_id texture, const rect &area,
+               const image_style &style, float aspect);
+
+    /** Paints one glyph from the distance-field text atlas. */
+    void glyph(gpu::texture_id texture, const rect &area, float u0, float v0,
+               float u1, float v1, const color &tint);
+
+    /** Whether anything has been added to the current frame. */
+    bool empty() const;
+
+    /** Uploads and draws everything collected since begin() for a frame whose
+        dp unit is the given number of pixels. */
+    void submit(gpu::renderer &gpu, float scale);
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::engine::ui

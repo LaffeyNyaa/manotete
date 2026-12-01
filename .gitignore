@@ -1,0 +1,15 @@
+/build/
+/out/
+/vcpkg_installed/
+/assets/models/
+/.env
+/data/
+/maps/
+/characters/
+CMakeUserPresets.json
+compile_commands.json
+.cache/
+*.user
+__pycache__/
+/_*.log
+/_*.png

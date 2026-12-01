@@ -1,0 +1,499 @@
+#include "mano/game/ui/screens.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+#include "mano/game/net/protocol.h"
+#include "mano/game/play/room.h"
+#include "mano/game/play/rules.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/state.h"
+
+#include "play_panel_shared.h"
+#include "play_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::corners;
+using engine::ui::text_align;
+using engine::ui::text_style;
+
+constexpr float overlay_body_gap = 12.0f;
+
+constexpr float history_name_height = 28.0f;
+constexpr float history_text_size = 20;
+constexpr float history_text_line = 26.0f;
+constexpr float history_entry_gap = 14.0f;
+constexpr float empty_line_height = 28.0f;
+
+constexpr float character_column_width = 160.0f;
+constexpr float character_column_margin = 12.0f;
+constexpr float character_row_margin = 16.0f;
+constexpr float character_card_width = 162.0f;
+constexpr float character_card_height = 242.0f;
+constexpr float character_fit_width = 158.0f;
+constexpr float character_fit_height = 238.0f;
+constexpr float character_bar_height = 28.0f;
+constexpr float character_nickname_height = 24.0f;
+
+void draw_dim(frame_state &frame, float opacity) {
+    if (opacity <= 0.0f) {
+        return;
+    }
+
+    frame.draw->fill(frame.viewport, play_overlay_dim.scaled_alpha(opacity));
+}
+
+/** The body of one play panel; every panel receives the view it draws from. */
+using panel_body = void (*)(core::state &, frame_state &, play_state &, float);
+
+void draw_panel(core::state &game, frame_state &frame, play_state &state,
+                float opacity, bool &open, std::string_view title,
+                panel_body body) {
+    std::optional<input_block> guard;
+
+    if (!open) {
+        guard.emplace(frame);
+    }
+
+    draw_dim(frame, opacity);
+
+    if (page_header(frame, title, true, opacity)) {
+        open = false;
+
+        if (!guard) {
+            guard.emplace(frame);
+        }
+    }
+
+    body(game, frame, state, opacity);
+}
+
+void draw_empty(frame_state &frame, const rect &body, std::string_view text,
+                float &y, float opacity) {
+    label(frame, {body.x, y, body.w, empty_line_height}, text,
+
+          static_cast<int>(engine::ui::theme::small_size),
+          engine::ui::theme::secondary.scaled_alpha(opacity), text_align::Left);
+
+    y += empty_line_height;
+}
+
+void draw_history(core::state &game, frame_state &frame, play_state &,
+                  float opacity) {
+    const play::room &room = *core::active_play_room(game);
+    const rect body = overlay_body(frame);
+
+    if (room.history.empty()) {
+        float y = body.y;
+
+        draw_empty(frame, body,
+                   engine::i18n::tr(engine::i18n::key::playNoHistory), y,
+                   opacity);
+
+        return;
+    }
+
+    text_style body_style = make_style(
+        history_text_size, engine::ui::theme::body_text.scaled_alpha(opacity),
+        text_align::Left, history_text_line);
+
+    body_style.wrap = true;
+
+    text_style distant_style = body_style;
+    distant_style.tint = engine::ui::theme::secondary.scaled_alpha(opacity);
+
+    float content_height = 0.0f;
+
+    for (const play::history_line &entry : room.history) {
+        content_height +=
+            history_name_height +
+            frame.text->measure_height(entry.text, body_style, body.w) +
+            history_entry_gap;
+    }
+
+    const widget_id scroll_id = widget_key("play-history-scroll");
+
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, body, content_height);
+
+    float y = body.y - offset;
+
+    for (const play::history_line &entry : room.history) {
+        const float text_height =
+            frame.text->measure_height(entry.text, body_style, body.w);
+
+        const float entry_height =
+            history_name_height + text_height + history_entry_gap;
+
+        if (y + entry_height >= body.y && y <= body.bottom()) {
+            const engine::ui::color name_tint =
+                entry.distant
+                    ? engine::ui::theme::secondary.scaled_alpha(opacity)
+
+                    : engine::ui::color{entry.color[0], entry.color[1],
+                                        entry.color[2], 255}
+
+                          .scaled_alpha(opacity);
+
+            text_style name_style = make_style(22, name_tint, text_align::Left,
+                                               history_name_height);
+
+            name_style.face = engine::ui::font_face::Title;
+            name_style.ellipsis = true;
+
+            frame.text->draw(*frame.draw, entry.name,
+                             {body.x, y, body.w, history_name_height},
+
+                             name_style);
+
+            frame.text->draw(
+                *frame.draw, entry.text,
+                {body.x, y + history_name_height, body.w, text_height},
+
+                entry.distant ? distant_style : body_style);
+        }
+
+        y += entry_height;
+    }
+
+    engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
+                                opacity);
+}
+
+/** Draws the character card image of a player, asking the GPU for its size only
+    when the card texture changed. */
+void draw_portrait(core::state &game, frame_state &frame, play_state &state,
+                   const play::player &player, const rect &content,
+                   float opacity) {
+    stage_image &image = state.portraits[player.info.id];
+    const std::string &path = play::expression_path(player, 0);
+
+    if (path.empty()) {
+        image = {};
+        return;
+    }
+
+    const engine::gpu::texture_id texture = game.assets->texture(path);
+
+    if (texture == engine::gpu::texture_none) {
+        image = {};
+        return;
+    }
+
+    if (image.texture != texture) {
+        const std::pair<int, int> size = game.gpu->texture_size(texture);
+
+        image = {texture, static_cast<float>(size.first),
+                 static_cast<float>(size.second)};
+    }
+
+    if (image.width <= 0.0f || image.height <= 0.0f) {
+        return;
+    }
+
+    const float scale = std::min(character_fit_width / image.width,
+                                 character_fit_height / image.height);
+
+    const float width = std::max(1.0f, std::floor(image.width * scale));
+    const float height = std::max(1.0f, std::floor(image.height * scale));
+
+    const rect image_box{content.x + std::round((content.w - width) * 0.5f),
+                         content.y + std::round((content.h - height) * 0.5f),
+                         width, height};
+
+    engine::ui::image_style picture;
+    picture.tint = engine::ui::color{255, 255, 255, 255}.scaled_alpha(opacity);
+
+    frame.draw->image(image.texture, image_box, picture, 0.0f);
+}
+
+void draw_characters(core::state &game, frame_state &frame, play_state &state,
+                     float opacity) {
+    const play::room &room = *core::active_play_room(game);
+    const rect body = overlay_body(frame);
+    std::uint32_t count = 0;
+
+    for (const play::player &player : room.players) {
+        if (play_present_character(room, player)) {
+            ++count;
+        }
+    }
+
+    if (count == 0) {
+        float y = body.y;
+
+        draw_empty(frame, body,
+                   engine::i18n::tr(engine::i18n::key::playNoCharacters), y,
+                   opacity);
+
+        return;
+    }
+
+    const float pitch_x = character_column_width + character_column_margin;
+
+    const int columns = std::max(
+        1, static_cast<int>((body.w + character_column_margin) / pitch_x));
+
+    const int row_count = (static_cast<int>(count) + columns - 1) / columns;
+
+    const float pitch_y = character_card_height + character_nickname_height +
+                          character_row_margin;
+
+    const float content_height = static_cast<float>(row_count) * pitch_y;
+
+    const widget_id scroll_id = widget_key("play-characters-scroll");
+
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, body, content_height);
+
+    std::size_t index = 0;
+
+    for (const play::player &player : room.players) {
+        if (!play_present_character(room, player)) {
+            continue;
+        }
+
+        const int column = static_cast<int>(index) % columns;
+        const int row = static_cast<int>(index) / columns;
+
+        ++index;
+
+        const float x = body.x + static_cast<float>(column) * pitch_x;
+        const float y = body.y + static_cast<float>(row) * pitch_y - offset;
+
+        if (y + character_card_height + character_nickname_height < body.y ||
+            y > body.bottom()) {
+            continue;
+        }
+
+        const corners radius{engine::ui::theme::card_radius};
+        const rect card{x, y, character_card_width, character_card_height};
+
+        frame.draw->fill_rounded(
+            card, engine::ui::theme::surface.scaled_alpha(opacity), radius);
+
+        frame.draw->stroke(card,
+                           engine::ui::theme::border.scaled_alpha(opacity),
+                           radius, engine::ui::theme::stroke);
+
+        const rect content{card.x + engine::ui::theme::stroke,
+                           card.y + engine::ui::theme::stroke,
+                           card.w - engine::ui::theme::stroke * 2.0f,
+                           card.h - engine::ui::theme::stroke * 2.0f};
+
+        draw_portrait(game, frame, state, player, content, opacity);
+
+        const rect bar{content.x, content.bottom() - character_bar_height,
+                       content.w, character_bar_height};
+
+        const corners bar_radius{0.0f, 0.0f,
+                                 engine::ui::theme::card_radius - 1.0f,
+                                 engine::ui::theme::card_radius - 1.0f};
+
+        frame.draw->fill_rounded(
+            bar, engine::ui::theme::card_bar.scaled_alpha(opacity), bar_radius);
+
+        frame.draw->fill(
+
+            {content.x, bar.y - engine::ui::theme::stroke, content.w,
+             engine::ui::theme::stroke},
+
+            engine::ui::theme::card_bar_line.scaled_alpha(opacity));
+
+        text_style name_style =
+            make_style(static_cast<int>(engine::ui::theme::body_size),
+                       engine::ui::theme::body_text.scaled_alpha(opacity),
+                       text_align::Center, character_bar_height);
+
+        name_style.ellipsis = true;
+
+        frame.text->draw(*frame.draw, display_character_name(player), bar,
+                         name_style);
+
+        const rect nickname_body{card.x, card.y + character_card_height,
+                                 character_column_width,
+                                 character_nickname_height};
+
+        text_style nickname_style =
+            make_style(static_cast<int>(engine::ui::theme::small_size),
+                       engine::ui::theme::body_text.scaled_alpha(opacity),
+                       text_align::Center, character_nickname_height);
+
+        nickname_style.ellipsis = true;
+
+        frame.text->draw(*frame.draw, display_player_name(player),
+                         nickname_body, nickname_style);
+    }
+
+    engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
+                                opacity);
+}
+
+} // namespace
+
+text_style make_style(int size, const engine::ui::color &tint, text_align align,
+                      float line_height) {
+    text_style style;
+    style.size = size;
+    style.tint = tint;
+    style.align = align;
+    style.line_height = line_height;
+
+    return style;
+}
+
+std::string_view display_character_name(const play::player &player) {
+    if (player.info.observer != 0) {
+        return engine::i18n::tr(engine::i18n::key::roleObserver);
+    }
+
+    if (player.info.in_game == 0) {
+        return engine::i18n::tr(engine::i18n::key::characterNone);
+    }
+
+    if (!player.character.name.empty()) {
+        return player.character.name;
+    }
+
+    return net::wire_text(player.info.character_name, net::name_capacity);
+}
+
+std::string_view display_player_name(const play::player &player) {
+    if (play_room_role(player)) {
+        return engine::i18n::tr(engine::i18n::key::roleUnclaimed);
+    }
+
+    return net::wire_text(player.info.nickname, net::name_capacity);
+}
+
+std::uint32_t listed_players(const play::room &room) {
+    return room.people_count();
+}
+
+rect overlay_body(const frame_state &frame) {
+    const rect area = page_area(frame);
+
+    return {area.x, area.y + header_height + overlay_body_gap, area.w,
+            area.h - header_height - overlay_body_gap};
+}
+
+std::string_view play_player_name(const play::player &player) {
+    return display_player_name(player);
+}
+
+std::string_view play_character_name(const play::player &player) {
+    return display_character_name(player);
+}
+
+void draw_play_panels(core::state &game, frame_state &frame,
+                      play_state &state) {
+    if (core::active_play_room(game) == nullptr) {
+        return;
+    }
+
+    play::room &room = *core::active_play_room(game);
+
+    if (!state.admin_open) {
+        state.admin_modal_open = false;
+        state.kick_modal_open = false;
+    }
+
+    if (!room.admin_logged) {
+        state.kick_modal_open = false;
+    }
+
+    const bool login_open = state.admin_modal_open && state.admin_open;
+
+    const bool kick_open =
+        state.kick_modal_open && state.admin_open && room.admin_logged;
+
+    const bool login_was_open = state.login_was_open;
+
+    state.history.target = state.history_open ? 1.0f : 0.0f;
+    state.characters.target = state.characters_open ? 1.0f : 0.0f;
+    state.server.target = state.server_open ? 1.0f : 0.0f;
+    state.admin.target = state.admin_open ? 1.0f : 0.0f;
+    state.admin_login.target = login_open ? 1.0f : 0.0f;
+    state.kick.target = kick_open ? 1.0f : 0.0f;
+
+    advance_fade(frame, state.history);
+    advance_fade(frame, state.characters);
+    advance_fade(frame, state.server);
+    advance_fade(frame, state.admin);
+    advance_fade(frame, state.admin_login);
+    advance_fade(frame, state.kick);
+
+    if (state.history.current > 0.0f) {
+        draw_panel(game, frame, state, state.history.current,
+                   state.history_open,
+                   engine::i18n::tr(engine::i18n::key::playButtonHistory),
+                   draw_history);
+    }
+
+    if (state.characters.current > 0.0f) {
+        draw_panel(game, frame, state, state.characters.current,
+                   state.characters_open,
+                   engine::i18n::tr(engine::i18n::key::playButtonCharacters),
+                   draw_characters);
+    }
+
+    if (state.server.current > 0.0f) {
+        draw_panel(game, frame, state, state.server.current, state.server_open,
+                   engine::i18n::tr(engine::i18n::key::playButtonServer),
+                   draw_server);
+    }
+
+    if (state.admin.current > 0.0f) {
+        std::optional<input_block> modal_guard;
+
+        if (login_open || kick_open) {
+            modal_guard.emplace(frame);
+        }
+
+        draw_panel(game, frame, state, state.admin.current, state.admin_open,
+                   engine::i18n::tr(engine::i18n::key::adminPanel), draw_admin);
+
+        if (!state.admin_open) {
+            state.admin_modal_open = false;
+            state.kick_modal_open = false;
+        }
+    }
+
+    if (state.admin_login.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, login_open,
+                                focus = login_open && !login_was_open] {
+            draw_login_modal(game, frame, state, login_open, focus);
+        });
+    }
+
+    if (state.kick.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, kick_open] {
+            draw_kick_modal(game, frame, state, kick_open);
+        });
+    }
+
+    if (login_was_open && !login_open) {
+        state.admin_password.clear();
+    }
+
+    state.login_was_open = login_open;
+}
+
+} // namespace mano::game::ui

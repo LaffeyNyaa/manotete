@@ -1,0 +1,248 @@
+#include "mano/engine/core/settings.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+
+#include "mano/engine/online/dashscope.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/tests/test_temp_dir.h"
+
+namespace {
+
+using mano::engine::core::load;
+using mano::engine::core::save;
+using mano::engine::core::settings;
+using mano::engine::online::dashscope_mt_model_id;
+using mano::engine::online::dashscope_provider_id;
+using mano::engine::online::dashscope_tts_alt_model_id;
+using mano::engine::online::dashscope_tts_model_id;
+
+void write_file(const std::string &path, const std::string &text) {
+    REQUIRE(mano::engine::platform::file::write_text(path, text));
+}
+
+} // namespace
+
+TEST_CASE("settings defaults", "[settings]") {
+    const settings defaults = mano::engine::core::defaults();
+    REQUIRE(defaults.display_mode == 1);
+    REQUIRE(defaults.music_volume == 0.05f);
+    REQUIRE(defaults.voice_volume == 1.0f);
+    REQUIRE_FALSE(defaults.show_fps);
+    REQUIRE_FALSE(defaults.nickname.empty());
+    REQUIRE(defaults.lobby_capacity == 13);
+    REQUIRE(defaults.lobby_port == 13131);
+    REQUIRE_FALSE(defaults.voice_synthesis);
+    REQUIRE_FALSE(defaults.voice_translation);
+    REQUIRE_FALSE(defaults.online_tts);
+    REQUIRE_FALSE(defaults.online_mt);
+    REQUIRE(defaults.online_tts_provider == dashscope_provider_id);
+    REQUIRE(defaults.online_tts_model == dashscope_tts_model_id);
+    REQUIRE(defaults.online_mt_provider == dashscope_provider_id);
+    REQUIRE(defaults.online_mt_model == dashscope_mt_model_id);
+}
+
+TEST_CASE("settings save and load roundtrip", "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+
+    settings saved;
+    saved.display_mode = 0;
+    saved.music_volume = 0.5f;
+    saved.voice_volume = 0.25f;
+    saved.nickname = "小雪";
+    saved.show_fps = true;
+    saved.language = "en";
+    saved.voice_synthesis = true;
+    saved.voice_translation = true;
+    saved.lobby_room_name = "测试房间";
+    saved.lobby_capacity = 7;
+    saved.lobby_admin_password = "secret";
+    saved.lobby_port = 23456;
+    saved.lobby_character_id = "char_001";
+    saved.online_tts = true;
+    saved.online_mt = false;
+    saved.online_tts_provider = "dashscope-cn-beijing";
+    saved.online_tts_model = "qwen-audio-3.1-tts-plus";
+    saved.online_tts_key = "sk-tts";
+    saved.online_mt_provider = "dashscope-cn-beijing";
+    saved.online_mt_model = "qwen-mt-plus";
+    saved.online_mt_key = "sk-mt";
+
+    REQUIRE(save(saved, path));
+
+    settings loaded;
+    loaded.display_mode = 1;
+    loaded.music_volume = 0.05f;
+    loaded.nickname = "other";
+    loaded.language = "zh";
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.display_mode == 0);
+    REQUIRE(loaded.music_volume == 0.5f);
+    REQUIRE(loaded.voice_volume == 0.25f);
+    REQUIRE(loaded.nickname == "小雪");
+    REQUIRE(loaded.show_fps);
+    REQUIRE(loaded.language == "en");
+    REQUIRE(loaded.voice_synthesis);
+    REQUIRE(loaded.voice_translation);
+    REQUIRE(loaded.lobby_room_name == "测试房间");
+    REQUIRE(loaded.lobby_capacity == 7);
+    REQUIRE(loaded.lobby_admin_password == "secret");
+    REQUIRE(loaded.lobby_port == 23456);
+    REQUIRE(loaded.lobby_character_id == "char_001");
+    REQUIRE(loaded.online_tts);
+    REQUIRE_FALSE(loaded.online_mt);
+    REQUIRE(loaded.online_tts_provider == "dashscope-cn-beijing");
+    REQUIRE(loaded.online_tts_model == "qwen-audio-3.1-tts-plus");
+    REQUIRE(loaded.online_tts_key == "sk-tts");
+    REQUIRE(loaded.online_mt_provider == "dashscope-cn-beijing");
+    REQUIRE(loaded.online_mt_model == "qwen-mt-plus");
+    REQUIRE(loaded.online_mt_key == "sk-mt");
+    REQUIRE(loaded.language == "en");
+
+    mano::tests::remove_temp_dir(directory);
+}
+
+TEST_CASE("settings load keeps unlisted fields", "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+    write_file(path, "{\"lobby_port\": 4321}");
+
+    settings loaded;
+    loaded.display_mode = 1;
+    loaded.music_volume = 0.5f;
+    loaded.nickname = "keep";
+    loaded.lobby_port = 13131;
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.lobby_port == 4321);
+    REQUIRE(loaded.display_mode == 1);
+    REQUIRE(loaded.music_volume == 0.5f);
+    REQUIRE(loaded.nickname == "keep");
+
+    mano::tests::remove_temp_dir(directory);
+}
+
+TEST_CASE("settings load online fields", "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+
+    write_file(path, "{\"online_tts\": true,"
+                     " \"online_mt\": true,"
+                     " \"online_tts_provider\": \"dashscope-cn-beijing\","
+                     " \"online_tts_model\": \"" +
+                         std::string{dashscope_tts_alt_model_id} +
+
+                         "\","
+                         " \"online_tts_key\": \"sk-tts\","
+                         " \"online_mt_provider\": \"dashscope-cn-beijing\","
+                         " \"online_mt_model\": \"qwen-mt-plus\","
+                         " \"online_mt_key\": \"sk-mt\"}");
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.online_tts);
+    REQUIRE(loaded.online_mt);
+    REQUIRE(loaded.online_tts_provider == dashscope_provider_id);
+    REQUIRE(loaded.online_tts_model == dashscope_tts_alt_model_id);
+    REQUIRE(loaded.online_tts_key == "sk-tts");
+    REQUIRE(loaded.online_mt_provider == dashscope_provider_id);
+    REQUIRE(loaded.online_mt_model == dashscope_mt_model_id);
+    REQUIRE(loaded.online_mt_key == "sk-mt");
+
+    SECTION("wrong json types are ignored") {
+        write_file(path, "{\"online_tts\": 1, \"online_mt\": \"yes\","
+                         " \"online_tts_key\": 42}");
+
+        settings reloaded;
+        reloaded.online_tts = true;
+        reloaded.online_mt = true;
+        reloaded.online_tts_key = "keep";
+        REQUIRE(load(reloaded, path));
+        REQUIRE(reloaded.online_tts);
+        REQUIRE(reloaded.online_mt);
+        REQUIRE(reloaded.online_tts_key == "keep");
+    }
+
+    mano::tests::remove_temp_dir(directory);
+}
+
+TEST_CASE("settings load fills online defaults", "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+
+    write_file(path, "{\"online_tts\": true,"
+                     " \"online_tts_provider\": \"\","
+                     " \"online_tts_model\": \"\","
+                     " \"online_mt_provider\": \"\","
+                     " \"online_mt_model\": \"\"}");
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.online_tts);
+    REQUIRE_FALSE(loaded.online_mt);
+    REQUIRE(loaded.online_tts_provider == dashscope_provider_id);
+    REQUIRE(loaded.online_tts_model == dashscope_tts_model_id);
+    REQUIRE(loaded.online_mt_provider == dashscope_provider_id);
+    REQUIRE(loaded.online_mt_model == dashscope_mt_model_id);
+
+    SECTION("absent fields load as the defaults") {
+        write_file(path, "{\"online_mt\": true}");
+
+        settings reloaded;
+        REQUIRE(load(reloaded, path));
+
+        REQUIRE_FALSE(reloaded.online_tts);
+        REQUIRE(reloaded.online_mt);
+        REQUIRE(reloaded.online_tts_provider == dashscope_provider_id);
+        REQUIRE(reloaded.online_tts_model == dashscope_tts_model_id);
+        REQUIRE(reloaded.online_mt_provider == dashscope_provider_id);
+        REQUIRE(reloaded.online_mt_model == dashscope_mt_model_id);
+    }
+
+    SECTION("a stored model survives an absent field") {
+        write_file(path, "{\"online_tts\": true}");
+
+        settings reloaded;
+        reloaded.online_tts_model = std::string(dashscope_tts_alt_model_id);
+        REQUIRE(load(reloaded, path));
+
+        REQUIRE(reloaded.online_tts_model == dashscope_tts_alt_model_id);
+    }
+
+    mano::tests::remove_temp_dir(directory);
+}
+
+TEST_CASE("settings load rejects malformed json and missing files",
+          "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+    write_file(path, "not json at all");
+
+    settings loaded;
+    loaded.display_mode = 1;
+    loaded.nickname = "keep";
+    REQUIRE_FALSE(load(loaded, path));
+    REQUIRE(loaded.display_mode == 1);
+    REQUIRE(loaded.nickname == "keep");
+
+    SECTION("wrong json types are ignored") {
+        write_file(path,
+                   "{\"display_mode\": \"fullscreen\", \"lobby_port\": true}");
+
+        REQUIRE(load(loaded, path));
+        REQUIRE(loaded.display_mode == 1);
+        REQUIRE(loaded.lobby_port == 13131);
+    }
+
+    SECTION("missing file fails") {
+        REQUIRE_FALSE(load(loaded, directory + "/missing/settings.json"));
+    }
+
+    mano::tests::remove_temp_dir(directory);
+}

@@ -1,0 +1,140 @@
+#include "mano/engine/online/http.h"
+
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <curl/curl.h>
+
+namespace mano::engine::online {
+
+namespace {
+
+constexpr long low_speed_limit_bytes_per_second = 1;
+constexpr long low_speed_time_seconds = 60;
+
+std::once_flag global_init_flag;
+
+void ensure_global_init() {
+    std::call_once(global_init_flag,
+                   [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
+}
+
+struct transfer_context {
+    const std::function<bool()> *cancelled;
+    const std::function<void(std::string_view)> *on_bytes;
+    bool handler_failed = false;
+};
+
+std::size_t write_body(char *bytes, std::size_t size, std::size_t count,
+                       void *userdata) {
+    auto *context = static_cast<transfer_context *>(userdata);
+    const std::size_t total = size * count;
+
+    if (context->cancelled && (*context->cancelled)()) {
+        return 0;
+    }
+
+    try {
+        if (context->on_bytes) {
+            (*context->on_bytes)(std::string_view(bytes, total));
+        }
+    } catch (...) {
+        context->handler_failed = true;
+        return 0;
+    }
+
+    return total;
+}
+
+struct easy_handle_deleter {
+    void operator()(CURL *handle) const { curl_easy_cleanup(handle); }
+};
+
+struct header_list_deleter {
+    void operator()(curl_slist *list) const { curl_slist_free_all(list); }
+};
+
+} // namespace
+
+struct http_client::impl {};
+
+http_client::http_client() : impl_(std::make_unique<impl>()) {
+    ensure_global_init();
+}
+
+http_client::~http_client() = default;
+
+http_result
+http_client::post(const http_request &req,
+                  const std::function<bool()> &cancelled,
+                  const std::function<void(std::string_view)> &on_bytes) const {
+    http_result result;
+
+    const std::unique_ptr<CURL, easy_handle_deleter> curl(curl_easy_init());
+
+    if (!curl) {
+        result.error = "failed to create a curl handle";
+        return result;
+    }
+
+    transfer_context context;
+    context.cancelled = &cancelled;
+    context.on_bytes = &on_bytes;
+
+    curl_easy_setopt(curl.get(), CURLOPT_URL, req.url.c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, req.body.c_str());
+
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE,
+                     static_cast<long>(req.body.size()));
+
+    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
+                     static_cast<long>(req.connect_timeout_ms));
+
+    curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
+                     low_speed_limit_bytes_per_second);
+
+    curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME,
+                     low_speed_time_seconds);
+
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &context);
+    curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
+
+    std::unique_ptr<curl_slist, header_list_deleter> headers;
+
+    for (const auto &header : req.headers) {
+        const std::string line = header.first + ": " + header.second;
+        headers.reset(curl_slist_append(headers.release(), line.c_str()));
+    }
+
+    if (headers) {
+        curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get());
+    }
+
+    const CURLcode code = curl_easy_perform(curl.get());
+
+    if (code == CURLE_OK) {
+        result.completed = true;
+
+        long status = 0;
+        curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+        result.status = status;
+    } else if (context.handler_failed) {
+        result.error = "response handler failed";
+    } else if (code == CURLE_ABORTED_BY_CALLBACK ||
+               (code == CURLE_WRITE_ERROR && cancelled && cancelled())) {
+        result.cancelled = true;
+    } else {
+        result.error = curl_easy_strerror(code);
+    }
+
+    return result;
+}
+
+} // namespace mano::engine::online

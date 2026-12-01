@@ -1,0 +1,571 @@
+#include "mano/engine/gpu/d3d11_states.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+#include <memory>
+
+#include <SDL3/SDL.h>
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <d3d11.h>
+#include <windows.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
+
+#include "shaders_embedded.h"
+
+namespace mano::engine::gpu {
+
+namespace {
+
+template <typename T> void release(T *&pointer) {
+    if (pointer != nullptr) {
+        pointer->Release();
+        pointer = nullptr;
+    }
+}
+
+template <typename Interface> const IID &iid_of() {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wlanguage-extension-token"
+    return __uuidof(Interface);
+#pragma clang diagnostic pop
+}
+
+DXGI_FORMAT dxgi_format(texture_format format) {
+    return format == texture_format::R8 ? DXGI_FORMAT_R8_UNORM
+                                        : DXGI_FORMAT_R8G8B8A8_UNORM;
+}
+
+UINT texel_bytes(texture_format format) {
+    return format == texture_format::R8 ? 1u : 4u;
+}
+
+constexpr vertex warmup_vertex(float x, float y, float u, float v) {
+    vertex result{};
+
+    result.x = x;
+    result.y = y;
+    result.u = u;
+    result.v = v;
+    result.rgba[0] = 255;
+    result.rgba[1] = 255;
+    result.rgba[2] = 255;
+
+    return result;
+}
+
+constexpr vertex warmup_vertices[4] = {
+    warmup_vertex(0.0f, 0.0f, 0.0f, 0.0f),
+    warmup_vertex(800.0f, 0.0f, 1.0f, 0.0f),
+    warmup_vertex(800.0f, 600.0f, 1.0f, 1.0f),
+    warmup_vertex(0.0f, 600.0f, 0.0f, 1.0f)};
+
+constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
+
+} // namespace
+
+struct d3d11_states::impl {
+    ID3D11Device *device = nullptr;
+    ID3D11DeviceContext *context = nullptr;
+
+    ID3D11Buffer *vertex_buffer = nullptr;
+    std::size_t vertex_capacity = 0;
+    ID3D11Buffer *index_buffer = nullptr;
+    std::size_t index_capacity = 0;
+
+    ID3D11Buffer *vertex_uniforms = nullptr;
+    ID3D11Buffer *fragment_uniforms = nullptr;
+
+    ID3D11VertexShader *vertex_shader = nullptr;
+    ID3D11PixelShader *pixel_shader = nullptr;
+    ID3D11InputLayout *input_layout = nullptr;
+    ID3D11BlendState *blend = nullptr;
+    ID3D11DepthStencilState *depth_state_off = nullptr;
+    ID3D11RasterizerState *rasterizer = nullptr;
+    ID3D11SamplerState *sampler = nullptr;
+
+    pipeline current_pipeline = pipeline::None;
+
+    float clip_rect[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    bool text_mode = false;
+
+    ID3D11DepthStencilState *create_depth_state();
+
+    bool ensure_buffer(ID3D11Buffer **buffer, std::size_t *capacity,
+                       std::size_t bytes, D3D11_BIND_FLAG bind_flags);
+
+    void update_uniforms(ID3D11Buffer *buffer, const float *values);
+
+    void upload_fragment_uniforms() {
+        const float values[8] = {clip_rect[0],
+                                 clip_rect[1],
+                                 clip_rect[2],
+                                 clip_rect[3],
+                                 text_mode ? 1.0f : 0.0f,
+                                 0.0f,
+                                 0.0f,
+                                 0.0f};
+
+        update_uniforms(fragment_uniforms, values);
+    }
+};
+
+ID3D11DepthStencilState *d3d11_states::impl::create_depth_state() {
+    D3D11_DEPTH_STENCIL_DESC description{};
+    description.DepthEnable = FALSE;
+    description.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    description.DepthFunc = D3D11_COMPARISON_ALWAYS;
+
+    ID3D11DepthStencilState *created = nullptr;
+
+    if (FAILED(device->CreateDepthStencilState(&description, &created))) {
+        core::log_error(i18n::key::logD3dDepthStencilStateFailed);
+
+        return nullptr;
+    }
+
+    return created;
+}
+
+bool d3d11_states::impl::ensure_buffer(ID3D11Buffer **buffer,
+                                       std::size_t *capacity, std::size_t bytes,
+                                       D3D11_BIND_FLAG bind_flags) {
+    if (*buffer != nullptr && bytes <= *capacity) {
+        return true;
+    }
+
+    release(*buffer);
+
+    D3D11_BUFFER_DESC description{};
+    description.ByteWidth = static_cast<UINT>(bytes);
+    description.Usage = D3D11_USAGE_DYNAMIC;
+    description.BindFlags = bind_flags;
+    description.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+
+    if (FAILED(device->CreateBuffer(&description, nullptr, buffer))) {
+        *capacity = 0;
+        return false;
+    }
+
+    *capacity = bytes;
+    return true;
+}
+
+void d3d11_states::impl::update_uniforms(ID3D11Buffer *buffer,
+                                         const float *values) {
+    context->UpdateSubresource(buffer, 0, nullptr, values, 0, 0);
+}
+
+d3d11_states::d3d11_states() : impl_(std::make_unique<impl>()) {}
+
+d3d11_states::~d3d11_states() { shutdown(); }
+
+bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
+    impl_->device = device;
+    impl_->context = context;
+
+    D3D11_BLEND_DESC blend{};
+    blend.RenderTarget[0].BlendEnable = TRUE;
+    blend.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+    blend.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    blend.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    blend.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    blend.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    blend.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+
+    blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+    if (FAILED(impl_->device->CreateBlendState(&blend, &impl_->blend))) {
+        core::log_error(i18n::key::logD3dBlendStateFailed);
+
+        return false;
+    }
+
+    impl_->depth_state_off = impl_->create_depth_state();
+
+    if (impl_->depth_state_off == nullptr) {
+        return false;
+    }
+
+    D3D11_RASTERIZER_DESC rasterizer{};
+    rasterizer.FillMode = D3D11_FILL_SOLID;
+    rasterizer.CullMode = D3D11_CULL_NONE;
+    rasterizer.DepthClipEnable = TRUE;
+
+    if (FAILED(impl_->device->CreateRasterizerState(&rasterizer,
+                                                    &impl_->rasterizer))) {
+        core::log_error(i18n::key::logD3dRasterizerStateFailed);
+
+        return false;
+    }
+
+    D3D11_SAMPLER_DESC sampler{};
+    sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    sampler.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    sampler.MaxLOD = D3D11_FLOAT32_MAX;
+
+    if (FAILED(impl_->device->CreateSamplerState(&sampler, &impl_->sampler))) {
+        core::log_error(i18n::key::logD3dSamplerStateFailed);
+
+        return false;
+    }
+
+    D3D11_INPUT_ELEMENT_DESC layout[6];
+    layout[0].SemanticName = "TEXCOORD";
+    layout[0].SemanticIndex = 0;
+    layout[0].Format = DXGI_FORMAT_R32G32_FLOAT;
+    layout[0].InputSlot = 0;
+    layout[0].AlignedByteOffset = 0;
+    layout[0].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout[0].InstanceDataStepRate = 0;
+    layout[1].SemanticName = "TEXCOORD";
+    layout[1].SemanticIndex = 1;
+    layout[1].Format = DXGI_FORMAT_R32G32_FLOAT;
+    layout[1].InputSlot = 0;
+    layout[1].AlignedByteOffset = 8;
+    layout[1].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout[1].InstanceDataStepRate = 0;
+    layout[2].SemanticName = "TEXCOORD";
+    layout[2].SemanticIndex = 2;
+    layout[2].Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    layout[2].InputSlot = 0;
+    layout[2].AlignedByteOffset = 16;
+    layout[2].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout[2].InstanceDataStepRate = 0;
+    layout[3].SemanticName = "TEXCOORD";
+    layout[3].SemanticIndex = 3;
+    layout[3].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+    layout[3].InputSlot = 0;
+    layout[3].AlignedByteOffset = 20;
+    layout[3].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout[3].InstanceDataStepRate = 0;
+    layout[4].SemanticName = "TEXCOORD";
+    layout[4].SemanticIndex = 4;
+    layout[4].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+    layout[4].InputSlot = 0;
+    layout[4].AlignedByteOffset = 36;
+    layout[4].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout[4].InstanceDataStepRate = 0;
+    layout[5].SemanticName = "TEXCOORD";
+    layout[5].SemanticIndex = 5;
+    layout[5].Format = DXGI_FORMAT_R32_FLOAT;
+    layout[5].InputSlot = 0;
+    layout[5].AlignedByteOffset = 52;
+    layout[5].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout[5].InstanceDataStepRate = 0;
+
+    const HRESULT layout_result = impl_->device->CreateInputLayout(
+        layout, static_cast<UINT>(std::size(layout)), shaders::ui_vert_cso,
+        shaders::ui_vert_cso_size, &impl_->input_layout);
+
+    if (FAILED(layout_result)) {
+        core::log_error(i18n::key::logD3dInputLayoutFailed,
+                        static_cast<unsigned>(layout_result));
+
+        return false;
+    }
+
+    impl_->context->IASetInputLayout(impl_->input_layout);
+
+    const HRESULT vertex_result = impl_->device->CreateVertexShader(
+        shaders::ui_vert_cso, shaders::ui_vert_cso_size, nullptr,
+        &impl_->vertex_shader);
+
+    const HRESULT pixel_result = impl_->device->CreatePixelShader(
+        shaders::ui_cso, shaders::ui_cso_size, nullptr, &impl_->pixel_shader);
+
+    if (FAILED(vertex_result) || FAILED(pixel_result)) {
+        core::log_error(i18n::key::logD3dShadersFailed,
+                        static_cast<unsigned>(vertex_result),
+                        static_cast<unsigned>(pixel_result));
+
+        return false;
+    }
+
+    D3D11_BUFFER_DESC uniforms{};
+    uniforms.Usage = D3D11_USAGE_DEFAULT;
+    uniforms.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    uniforms.ByteWidth = 16;
+
+    if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
+                                           &impl_->vertex_uniforms))) {
+        core::log_error(i18n::key::logUniformBuffersFailed);
+
+        return false;
+    }
+
+    uniforms.ByteWidth = 32;
+
+    if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
+                                           &impl_->fragment_uniforms))) {
+        core::log_error(i18n::key::logUniformBuffersFailed);
+
+        return false;
+    }
+
+    impl_->context->VSSetConstantBuffers(0, 1, &impl_->vertex_uniforms);
+    return true;
+}
+
+std::uintptr_t d3d11_states::texture_create(texture_format format,
+                                            const std::uint8_t *pixels,
+                                            std::uint32_t width,
+                                            std::uint32_t height) {
+    const DXGI_FORMAT dxgi = dxgi_format(format);
+
+    D3D11_TEXTURE2D_DESC description{};
+    description.Width = width;
+    description.Height = height;
+    description.MipLevels = 1;
+    description.ArraySize = 1;
+    description.Format = dxgi;
+    description.SampleDesc.Count = 1;
+    description.Usage = D3D11_USAGE_DEFAULT;
+    description.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+    D3D11_SUBRESOURCE_DATA initial{};
+    initial.pSysMem = pixels;
+    initial.SysMemPitch = width * texel_bytes(format);
+
+    ID3D11Texture2D *texture = nullptr;
+
+    if (FAILED(
+            impl_->device->CreateTexture2D(&description, &initial, &texture))) {
+        core::log_error(i18n::key::logD3dTextureFailed, width, height);
+
+        return 0;
+    }
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC view{};
+    view.Format = dxgi;
+    view.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    view.Texture2D.MostDetailedMip = 0;
+    view.Texture2D.MipLevels = 1;
+
+    ID3D11ShaderResourceView *view_pointer = nullptr;
+
+    const HRESULT result =
+        impl_->device->CreateShaderResourceView(texture, &view, &view_pointer);
+
+    texture->Release();
+
+    if (FAILED(result)) {
+        core::log_error(i18n::key::logD3dSrvFailed,
+                        static_cast<unsigned>(result));
+
+        return 0;
+    }
+
+    return reinterpret_cast<std::uintptr_t>(view_pointer);
+}
+
+void d3d11_states::texture_destroy(std::uintptr_t handle) {
+    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
+
+    if (view == nullptr) {
+        return;
+    }
+
+    ID3D11Resource *resource = nullptr;
+    view->GetResource(&resource);
+
+    if (resource != nullptr) {
+        resource->Release();
+    }
+
+    view->Release();
+}
+
+bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
+                                  int x, int y, std::uint32_t width,
+                                  std::uint32_t height,
+                                  const std::uint8_t *pixels) {
+    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
+
+    if (view == nullptr || pixels == nullptr) {
+        return false;
+    }
+
+    ID3D11Resource *resource = nullptr;
+    view->GetResource(&resource);
+
+    ID3D11Texture2D *texture = nullptr;
+
+    if (resource != nullptr) {
+        resource->QueryInterface(iid_of<ID3D11Texture2D>(),
+                                 reinterpret_cast<void **>(&texture));
+
+        resource->Release();
+    }
+
+    if (texture == nullptr) {
+        core::log_error(i18n::key::logD3dTextureUpdateFailed, width, height);
+
+        return false;
+    }
+
+    D3D11_BOX box{};
+    box.left = static_cast<UINT>(x);
+    box.top = static_cast<UINT>(y);
+    box.front = 0;
+    box.right = static_cast<UINT>(x) + width;
+    box.bottom = static_cast<UINT>(y) + height;
+    box.back = 1;
+
+    impl_->context->UpdateSubresource(texture, 0, &box, pixels,
+                                      width * texel_bytes(format), 0);
+
+    texture->Release();
+    return true;
+}
+
+void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
+                               ID3D11DepthStencilView *depth_stencil_view,
+                               int pixel_width, int pixel_height) {
+    const D3D11_VIEWPORT viewport = {0.0f,
+                                     0.0f,
+                                     static_cast<float>(pixel_width),
+                                     static_cast<float>(pixel_height),
+                                     0.0f,
+                                     1.0f};
+
+    impl_->context->RSSetViewports(1, &viewport);
+    impl_->context->RSSetState(impl_->rasterizer);
+    impl_->context->OMSetRenderTargets(1, &target, depth_stencil_view);
+    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
+    impl_->context->PSSetSamplers(0, 1, &impl_->sampler);
+
+    impl_->context->IASetPrimitiveTopology(
+        D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
+bool d3d11_states::upload_stream(const void *vertices, std::size_t vertex_bytes,
+                                 const void *indices, std::size_t index_bytes) {
+    if (!impl_->ensure_buffer(&impl_->vertex_buffer, &impl_->vertex_capacity,
+                              vertex_bytes, D3D11_BIND_VERTEX_BUFFER) ||
+        !impl_->ensure_buffer(&impl_->index_buffer, &impl_->index_capacity,
+                              index_bytes, D3D11_BIND_INDEX_BUFFER)) {
+        return false;
+    }
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+
+    if (FAILED(impl_->context->Map(impl_->vertex_buffer, 0,
+                                   D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        return false;
+    }
+
+    std::memcpy(mapped.pData, vertices, vertex_bytes);
+    impl_->context->Unmap(impl_->vertex_buffer, 0);
+
+    if (FAILED(impl_->context->Map(impl_->index_buffer, 0,
+                                   D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        return false;
+    }
+
+    std::memcpy(mapped.pData, indices, index_bytes);
+    impl_->context->Unmap(impl_->index_buffer, 0);
+
+    const UINT stride = static_cast<UINT>(sizeof(vertex));
+    const UINT offset = 0;
+
+    impl_->context->IASetVertexBuffers(0, 1, &impl_->vertex_buffer, &stride,
+                                       &offset);
+
+    impl_->context->IASetIndexBuffer(impl_->index_buffer, DXGI_FORMAT_R32_UINT,
+                                     0);
+
+    return true;
+}
+
+void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
+    static_cast<void>(kind);
+
+    if (impl_->current_pipeline != pipeline::Ui) {
+        impl_->context->VSSetShader(impl_->vertex_shader, nullptr, 0);
+        impl_->context->PSSetShader(impl_->pixel_shader, nullptr, 0);
+        ID3D11Buffer *uniforms = impl_->fragment_uniforms;
+        impl_->context->PSSetConstantBuffers(1, 1, &uniforms);
+        impl_->current_pipeline = pipeline::Ui;
+    }
+
+    const float screen[4] = {static_cast<float>(width),
+                             static_cast<float>(height), 0.0f, 0.0f};
+
+    impl_->update_uniforms(impl_->vertex_uniforms, screen);
+}
+
+void d3d11_states::set_clip(const float rect[4]) {
+    std::copy_n(rect, 4, impl_->clip_rect);
+    impl_->upload_fragment_uniforms();
+
+    const D3D11_RECT region{static_cast<LONG>(rect[0]),
+                            static_cast<LONG>(rect[1]),
+                            static_cast<LONG>(rect[0] + rect[2]),
+                            static_cast<LONG>(rect[1] + rect[3])};
+
+    impl_->context->RSSetScissorRects(1, &region);
+}
+
+void d3d11_states::set_text_mode(bool sdf) {
+    if (impl_->text_mode == sdf) {
+        return;
+    }
+
+    impl_->text_mode = sdf;
+    impl_->upload_fragment_uniforms();
+}
+
+void d3d11_states::bind_texture(std::uint32_t slot, std::uintptr_t handle) {
+    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
+    impl_->context->PSSetShaderResources(slot, 1, &view);
+}
+
+void d3d11_states::draw(state &frame_state, std::size_t first_index,
+                        std::uint32_t count) {
+    static_cast<void>(frame_state);
+    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0u);
+    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
+    impl_->context->DrawIndexed(count, static_cast<UINT>(first_index), 0);
+}
+
+std::uint32_t d3d11_states::warmup_steps() { return 1; }
+
+void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
+    if (step > 0) {
+        return;
+    }
+
+    const float clip[4] = {0.0f, 0.0f, 800.0f, 600.0f};
+
+    upload_stream(warmup_vertices, sizeof(warmup_vertices), warmup_indices,
+                  sizeof(warmup_indices));
+
+    use_pipeline(pipeline::Ui, 800, 600);
+    set_clip(clip);
+    draw(frame_state, 0, 6);
+}
+
+void d3d11_states::shutdown() {
+    release(impl_->vertex_buffer);
+    release(impl_->index_buffer);
+    release(impl_->vertex_uniforms);
+    release(impl_->fragment_uniforms);
+    release(impl_->vertex_shader);
+    release(impl_->pixel_shader);
+    release(impl_->input_layout);
+    release(impl_->rasterizer);
+    release(impl_->blend);
+    release(impl_->depth_state_off);
+    release(impl_->sampler);
+}
+
+} // namespace mano::engine::gpu

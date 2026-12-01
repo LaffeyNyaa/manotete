@@ -1,0 +1,37 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+
+#include "mano/engine/ui/types.h"
+#include "text_rasterizer.h"
+
+namespace mano::engine::ui {
+
+struct font_set;
+
+/** Rasterizes queued glyphs on background threads, so the frame loop only
+    packs finished images instead of waiting for FreeType. */
+class text_prebaker {
+  public:
+    /** `fonts` is shared with every worker, which each opens its own faces on
+        the same bytes. */
+    text_prebaker(int worker_count, std::shared_ptr<const font_set> fonts);
+
+    ~text_prebaker();
+    text_prebaker(const text_prebaker &) = delete;
+    text_prebaker &operator=(const text_prebaker &) = delete;
+
+    /** Queues one glyph; a glyph already queued or being baked is dropped, so
+        asking twice never costs a second bake. */
+    void request(font_face face, std::uint32_t codepoint);
+
+    /** Collects one finished glyph; false when nothing has finished yet. */
+    bool take(baked_glyph &out);
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::engine::ui

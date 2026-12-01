@@ -1,0 +1,344 @@
+#include "recorder_assets.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/net/resource_store.h"
+#include "mano/game/net/session.h"
+#include "mano/game/play/room.h"
+#include "mano/game/recording/definition.h"
+#include "mano/game/recording/paths.h"
+
+namespace mano::game::recording::recorder_detail {
+
+namespace {
+
+namespace file = engine::platform::file;
+namespace keys = engine::i18n::key;
+
+std::string file_name_of(const std::string &path) {
+    const std::size_t slash = path.find_last_of("/\\");
+
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+std::string parent_directory_of(const std::string &path) {
+    const std::size_t slash = path.find_last_of("/\\");
+
+    return slash == std::string::npos ? std::string() : path.substr(0, slash);
+}
+
+/** A missing source only degrades the recording, so it is never reported as a
+    file failure that would open the shared error dialog. */
+void warn_missing(const std::string &rel) {
+    const std::string reason = localized(keys::scriptErrorAsset);
+
+    engine::core::log_warning(keys::logFileCopyFailed, rel.c_str(),
+                              reason.c_str());
+}
+
+void warn_copy_failed(const std::string &rel) {
+    const std::string detail = SDL_GetError();
+
+    engine::core::log_warning(keys::logFileCopyFailed, rel.c_str(),
+                              detail.c_str());
+}
+
+/** The asset-relative path the resource store registered for a local path;
+    empty when the path never passed through the store. */
+std::string stored_rel(const net::session &session, const std::string &path) {
+    if (path.empty() || session.resources == nullptr) {
+        return {};
+    }
+
+    for (const net::resource_entry &entry : session.resources->entries) {
+        if (entry.available && entry.path == path && !entry.rel.empty()) {
+            return entry.rel;
+        }
+    }
+
+    for (const net::owned_resource &owned : session.owned) {
+        if (owned.path == path && !owned.rel.empty()) {
+            return owned.rel;
+        }
+    }
+
+    return {};
+}
+
+void add_copy(std::vector<asset_copy> &copies, const std::string &source,
+              const std::string &rel) {
+    if (source.empty() || rel.empty()) {
+        return;
+    }
+
+    for (const asset_copy &existing : copies) {
+        if (existing.rel == rel) {
+            return;
+        }
+    }
+
+    copies.push_back(asset_copy{source, rel});
+}
+
+/** Stores one map asset under its store path, or under a name derived from the
+    map id and the source file name when the store does not know it. */
+std::string add_map_asset(const net::session &session,
+                          const std::string &map_id, const std::string &source,
+                          std::vector<asset_copy> &copies) {
+    if (source.empty()) {
+        return {};
+    }
+
+    std::string rel = stored_rel(session, source);
+
+    if (rel.empty()) {
+        const std::string name = file_name_of(source);
+
+        if (name.empty() || map_id.empty()) {
+            return {};
+        }
+
+        rel = "maps/" + map_id + "/" + name;
+    }
+
+    add_copy(copies, source, rel);
+    return rel;
+}
+
+void make_directories(const std::string &directory) {
+    if (directory.empty()) {
+        return;
+    }
+
+    std::string buffer = directory;
+
+    for (std::size_t index = 1; index < buffer.size(); ++index) {
+        if (buffer[index] != '/' && buffer[index] != '\\') {
+            continue;
+        }
+
+        const char saved = buffer[index];
+        buffer[index] = '\0';
+        SDL_CreateDirectory(buffer.c_str());
+        buffer[index] = saved;
+    }
+
+    SDL_CreateDirectory(buffer.c_str());
+}
+
+bool copy_file(const std::string &source, const std::string &target) {
+    SDL_ClearError();
+
+    SDL_IOStream *input = SDL_IOFromFile(source.c_str(), "rb");
+
+    if (input == nullptr) {
+        return false;
+    }
+
+    SDL_ClearError();
+
+    SDL_IOStream *output = SDL_IOFromFile(target.c_str(), "wb");
+
+    if (output == nullptr) {
+        SDL_CloseIO(input);
+        return false;
+    }
+
+    std::vector<std::uint8_t> buffer(64u * 1024u);
+    bool ok = true;
+
+    for (;;) {
+        const std::size_t count =
+            SDL_ReadIO(input, buffer.data(), buffer.size());
+
+        if (count == 0) {
+            if (SDL_GetIOStatus(input) == SDL_IO_STATUS_ERROR) {
+                ok = false;
+            }
+
+            break;
+        }
+
+        if (SDL_WriteIO(output, buffer.data(), count) != count) {
+            ok = false;
+            break;
+        }
+    }
+
+    if (!SDL_CloseIO(output)) {
+        ok = false;
+    }
+
+    SDL_CloseIO(input);
+    return ok;
+}
+
+} // namespace
+
+net::message_room_state initial_room_state(const net::session &session) {
+    net::message_room_state snapshot{};
+
+    net::wire_copy(snapshot.room_name, net::name_capacity, session.room_name);
+    net::wire_copy(snapshot.map_id, net::id_capacity, session.map_id);
+    net::wire_copy(snapshot.map_name, net::name_capacity, session.map_name);
+
+    snapshot.capacity = session.capacity;
+    snapshot.voice_synthesis = session.voice_synthesis ? 1 : 0;
+    snapshot.voice_translation = session.voice_translation ? 1 : 0;
+
+    snapshot.voice_online =
+        session.voice_synthesis && session.voice_backend.tts_online ? 1 : 0;
+
+    snapshot.mt_online =
+        session.voice_translation && session.voice_backend.mt_online ? 1 : 0;
+
+    for (const play::player &member : session.players) {
+        if (snapshot.count >= net::max_players) {
+            break;
+        }
+
+        snapshot.players[snapshot.count++] = member.info;
+    }
+
+    return snapshot;
+}
+
+map_assets build_map_assets(const net::session &session) {
+    map_assets result;
+    const play::map &room_map = session.map;
+
+    const std::string map_id =
+        room_map.id.empty() ? session.map_id : room_map.id;
+
+    map_definition &definition = result.definition;
+
+    definition.id = map_id;
+    definition.name = room_map.name.empty() ? session.map_name : room_map.name;
+    definition.spawn_scene = room_map.spawn_scene;
+
+    definition.thumbnail =
+        add_map_asset(session, map_id, room_map.thumbnail, result.copies);
+
+    definition.scenes.reserve(room_map.scenes.size());
+
+    for (const play::scene &source : room_map.scenes) {
+        scene_definition scene;
+        scene.name = source.name;
+
+        scene.image =
+            add_map_asset(session, map_id, source.image, result.copies);
+
+        scene.position = source.position;
+        scene.yaw = source.yaw;
+        scene.indoor_echo = source.indoor_echo;
+        scene.adjacent = source.adjacent;
+        scene.music_id = source.music_id;
+        definition.scenes.push_back(std::move(scene));
+    }
+
+    definition.musics.reserve(room_map.musics.size());
+
+    for (const play::music &source : room_map.musics) {
+        music_definition music;
+        music.id = source.id;
+        music.name = source.name;
+        music.rel = add_map_asset(session, map_id, source.path, result.copies);
+        music.gain = source.gain;
+        music.global = source.global;
+        definition.musics.push_back(std::move(music));
+    }
+
+    if (!map_id.empty()) {
+        const std::string rel = "maps/" + map_id + "/map.json";
+        const std::string source(net::resource_path(session, 0, rel));
+
+        if (source.empty()) {
+            warn_missing(rel);
+        } else {
+            add_copy(result.copies, source, rel);
+        }
+    }
+
+    return result;
+}
+
+character_assets build_character_assets(const net::session &session,
+                                        const play::character &character,
+                                        std::uint32_t owner) {
+    character_assets result;
+    character_definition &definition = result.definition;
+
+    definition.id = character.id;
+    definition.name = character.name;
+    definition.color = character.color;
+    definition.expressions.reserve(character.expressions.size());
+
+    for (const play::expression &source : character.expressions) {
+        play::expression expression;
+        expression.name = source.name;
+
+        if (!source.path.empty()) {
+            expression.rel = !source.rel.empty()
+                                 ? source.rel
+                                 : "characters/" + character.id + "/" +
+                                       file_name_of(source.path);
+
+            add_copy(result.copies, source.path, expression.rel);
+        }
+
+        definition.expressions.push_back(std::move(expression));
+    }
+
+    if (!character.voice.empty()) {
+        const std::string rel = !character.voice_rel.empty()
+                                    ? character.voice_rel
+                                    : "characters/" + character.id + "/" +
+                                          file_name_of(character.voice);
+
+        add_copy(result.copies, character.voice, rel);
+    }
+
+    const std::string rel = "characters/" + character.id + "/character.json";
+    const std::string source(net::resource_path(session, owner, rel));
+
+    if (source.empty()) {
+        warn_missing(rel);
+    } else {
+        add_copy(result.copies, source, rel);
+    }
+
+    return result;
+}
+
+void copy_asset(const std::string &recording_directory,
+                const asset_copy &copy) {
+    if (copy.source.empty() || copy.rel.empty()) {
+        return;
+    }
+
+    if (!file::exists(copy.source)) {
+        warn_missing(copy.rel);
+        return;
+    }
+
+    const std::string target = asset_path(recording_directory, copy.rel);
+
+    make_directories(parent_directory_of(target));
+
+    if (!copy_file(copy.source, target)) {
+        warn_copy_failed(copy.rel);
+    }
+}
+
+} // namespace mano::game::recording::recorder_detail

@@ -1,0 +1,72 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "mano/game/net/protocol.h"
+
+namespace mano::game::recording {
+
+/** The kinds of event a recording journal carries, in wire order. `Unknown`
+    lets a newer format's events be skipped without rejecting the journal. */
+enum class event_kind { Room = 0, Chat, Voice, VoiceStatus, Music, Unknown };
+
+/** One complete room snapshot, exactly as the server broadcast it. */
+struct room_event {
+    net::message_room_state state{};
+};
+
+/** One utterance, timed at the moment its text appeared. */
+struct chat_event {
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+    std::string text;
+};
+
+/** One completed voice clip, timed at its first streamed chunk. */
+struct voice_event {
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+    std::uint32_t utterance = 0;
+
+    /** Milliseconds from the recording start to the first audible sample. */
+    std::uint64_t start_ms = 0;
+
+    std::uint64_t duration_ms = 0;
+
+    /** File path relative to the recording's voices directory. */
+    std::string file;
+};
+
+/** The voice work stage of one utterance. */
+struct voice_status_event {
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+    std::uint32_t phase = 0;
+};
+
+/** The host-published global playlist ordinal at this point in the session. */
+struct music_event {
+    std::uint32_t index = net::no_music_index;
+};
+
+/** One timestamped journal entry. */
+struct event {
+    std::uint64_t time_ms = 0;
+    event_kind kind = event_kind::Room;
+
+    room_event room;
+    chat_event chat;
+    voice_event voice;
+    voice_status_event status;
+    music_event music;
+};
+
+/** Encodes one event as a single JSON line ending with a newline. */
+std::string encode_event(const event &value);
+
+/** Decodes one journal line; false when the line is malformed. */
+bool decode_event(std::string_view line, event &out);
+
+} // namespace mano::game::recording

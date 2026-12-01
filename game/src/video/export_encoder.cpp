@@ -1,0 +1,302 @@
+#include "export_internal.h"
+
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <fstream>
+#include <mutex>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "mano/engine/platform/file.h"
+
+namespace mano::game::video {
+
+namespace {
+
+constexpr int export_sample_rate = 48000;
+constexpr std::size_t queue_limit = 4;
+
+} // namespace
+
+struct encoder_worker::impl {
+    encode_settings settings;
+    std::thread thread;
+    mutable std::mutex mutex;
+    std::condition_variable wake;
+    std::deque<std::vector<std::uint8_t>> queue;
+    bool finish_requested = false;
+    bool cancel_requested = false;
+    std::atomic<bool> finished{false};
+    std::atomic<bool> failed{false};
+    std::atomic<bool> unsupported{false};
+    std::atomic<std::size_t> encoded{0};
+
+    std::atomic<int> error{
+        static_cast<int>(engine::video::encoder_error::None)};
+
+    void run();
+    bool stop_requested();
+
+    void stop(engine::video::encoder &encoder, bool opened,
+              engine::video::encoder_error cause);
+};
+
+bool encoder_worker::impl::stop_requested() {
+    std::lock_guard lock(mutex);
+    return cancel_requested;
+}
+
+void encoder_worker::impl::stop(engine::video::encoder &encoder, bool opened,
+                                engine::video::encoder_error cause) {
+    if (opened) {
+        encoder.cancel();
+    }
+
+    error.store(static_cast<int>(cause));
+    unsupported.store(cause == engine::video::encoder_error::Unsupported);
+    failed.store(cause != engine::video::encoder_error::None);
+    finished.store(true);
+}
+
+void encoder_worker::impl::run() {
+    engine::video::encoder encoder;
+
+    if (stop_requested()) {
+        stop(encoder, false, engine::video::encoder_error::None);
+        return;
+    }
+
+    if (!encoder.open(engine::video::encoder::config{
+            settings.path, settings.width, settings.height,
+            settings.frame_rate})) {
+        stop(encoder, false, encoder.error());
+        return;
+    }
+
+    const int frames_per_second = settings.frame_rate;
+    const int samples_per_frame = export_sample_rate / frames_per_second;
+
+    if (samples_per_frame <= 0 || settings.width <= 0 || settings.height <= 0) {
+        stop(encoder, true, engine::video::encoder_error::OpenFailed);
+        return;
+    }
+
+    std::ifstream pcm(engine::platform::file::native_path(settings.pcm_path),
+                      std::ios::binary);
+
+    if (!pcm) {
+        stop(encoder, true, engine::video::encoder_error::AudioFailed);
+        return;
+    }
+
+    std::vector<std::int16_t> audio(
+        static_cast<std::size_t>(samples_per_frame) * 2u);
+
+    const auto write_audio = [&](std::size_t frames) {
+        const std::size_t wanted = frames * 2u;
+        std::size_t read = 0;
+
+        if (pcm) {
+            pcm.read(
+                reinterpret_cast<char *>(audio.data()),
+                static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
+
+            read =
+                static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
+        }
+
+        std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read),
+                  audio.end(), std::int16_t{0});
+
+        return encoder.write_audio(audio.data(), frames);
+    };
+
+    const auto write_video = [&](const std::vector<std::uint8_t> &frame) {
+        return encoder.write_video(frame.data());
+    };
+
+    for (;;) {
+        std::vector<std::uint8_t> frame;
+        bool draining = false;
+
+        {
+            std::unique_lock lock(mutex);
+
+            wake.wait(lock, [this] {
+                return cancel_requested || finish_requested || !queue.empty();
+            });
+
+            if (!cancel_requested) {
+                if (!queue.empty()) {
+                    frame = std::move(queue.front());
+                    queue.pop_front();
+                } else {
+                    draining = true;
+                }
+            }
+        }
+
+        if (stop_requested()) {
+            stop(encoder, true, engine::video::encoder_error::None);
+            return;
+        }
+
+        if (!frame.empty()) {
+            if (!write_audio(static_cast<std::size_t>(samples_per_frame)) ||
+                !write_video(frame)) {
+                stop(encoder, true,
+                     encoder.error() == engine::video::encoder_error::None
+                         ? engine::video::encoder_error::VideoFailed
+                         : encoder.error());
+
+                return;
+            }
+
+            encoded.fetch_add(1);
+            continue;
+        }
+
+        if (!draining) {
+            continue;
+        }
+
+        const std::size_t wanted =
+            static_cast<std::size_t>(samples_per_frame) * 2u;
+
+        while (pcm) {
+            pcm.read(
+                reinterpret_cast<char *>(audio.data()),
+                static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
+
+            const std::size_t read =
+                static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
+
+            if (read == 0) {
+                break;
+            }
+
+            std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read),
+                      audio.end(), std::int16_t{0});
+
+            if (!encoder.write_audio(audio.data(), static_cast<std::size_t>(
+                                                       samples_per_frame))) {
+                stop(encoder, true, encoder.error());
+                return;
+            }
+
+            if (read < wanted) {
+                break;
+            }
+        }
+
+        if (!encoder.finish()) {
+            stop(encoder, true, encoder.error());
+            return;
+        }
+
+        stop(encoder, false, engine::video::encoder_error::None);
+        return;
+    }
+}
+
+encoder_worker::encoder_worker() : impl_(std::make_unique<impl>()) {}
+
+encoder_worker::~encoder_worker() { cancel(); }
+
+bool encoder_worker::start(const encode_settings &settings) {
+    impl_->settings = settings;
+    impl_->finished.store(false);
+    impl_->failed.store(false);
+    impl_->unsupported.store(false);
+    impl_->encoded.store(0);
+    impl_->error.store(static_cast<int>(engine::video::encoder_error::None));
+
+    try {
+        impl_->thread = std::thread([this] { impl_->run(); });
+    } catch (...) {
+        impl_->finished.store(true);
+        impl_->failed.store(true);
+
+        impl_->error.store(
+            static_cast<int>(engine::video::encoder_error::OpenFailed));
+
+        return false;
+    }
+
+    return true;
+}
+
+bool encoder_worker::can_push() const {
+    if (impl_->finished.load() || impl_->failed.load()) {
+        return false;
+    }
+
+    std::lock_guard lock(impl_->mutex);
+
+    return !impl_->cancel_requested && !impl_->finish_requested &&
+           impl_->queue.size() < queue_limit;
+}
+
+bool encoder_worker::push(std::vector<std::uint8_t> rgba) {
+    {
+        std::lock_guard lock(impl_->mutex);
+
+        if (impl_->cancel_requested || impl_->finish_requested ||
+            impl_->queue.size() >= queue_limit) {
+            return false;
+        }
+
+        impl_->queue.push_back(std::move(rgba));
+    }
+
+    impl_->wake.notify_one();
+    return true;
+}
+
+void encoder_worker::finish() {
+    {
+        std::lock_guard lock(impl_->mutex);
+        impl_->finish_requested = true;
+    }
+
+    impl_->wake.notify_all();
+}
+
+void encoder_worker::cancel() {
+    {
+        std::lock_guard lock(impl_->mutex);
+
+        if (impl_->cancel_requested) {
+            return;
+        }
+
+        impl_->cancel_requested = true;
+        impl_->finish_requested = true;
+        impl_->queue.clear();
+    }
+
+    impl_->wake.notify_all();
+
+    if (impl_->thread.joinable()) {
+        impl_->thread.join();
+    }
+}
+
+bool encoder_worker::finished() const { return impl_->finished.load(); }
+
+bool encoder_worker::failed() const { return impl_->failed.load(); }
+
+bool encoder_worker::unsupported() const { return impl_->unsupported.load(); }
+
+engine::video::encoder_error encoder_worker::error() const {
+    return static_cast<engine::video::encoder_error>(impl_->error.load());
+}
+
+std::size_t encoder_worker::encoded() const { return impl_->encoded.load(); }
+
+} // namespace mano::game::video

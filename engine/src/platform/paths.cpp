@@ -1,0 +1,100 @@
+#include "mano/engine/platform/paths.h"
+
+#include <stdexcept>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/file.h"
+
+namespace mano::engine::platform {
+
+namespace {
+
+bool directory_exists(const std::string &path) {
+    SDL_PathInfo info;
+
+    return SDL_GetPathInfo(path.c_str(), &info) &&
+           info.type == SDL_PATHTYPE_DIRECTORY;
+}
+
+std::string find_assets(const std::string &base) {
+    static const char *const suffixes[] = {
+        "assets",
+        "../assets",
+        "../../assets",
+        "../../../assets",
+    };
+
+    for (const char *suffix : suffixes) {
+        const std::string candidate = file::join(base, suffix);
+
+        if (directory_exists(candidate)) {
+            return candidate;
+        }
+    }
+
+    return {};
+}
+
+} // namespace
+
+std::string pref_directory() {
+    char *user = SDL_GetPrefPath("Manotete", "Manotete");
+
+    if (user == nullptr) {
+        return {};
+    }
+
+    std::string result = user;
+    SDL_free(user);
+    return result;
+}
+
+struct paths::impl {
+    std::string user;
+    std::string assets;
+};
+
+paths::paths() : impl_(std::make_unique<impl>()) {
+    impl_->user = pref_directory();
+
+    if (impl_->user.empty()) {
+        throw std::runtime_error(std::string("failed to resolve user data "
+                                             "directory: ") +
+                                 SDL_GetError());
+    }
+
+    const char *base = SDL_GetBasePath();
+    impl_->assets = base != nullptr ? find_assets(base) : std::string();
+
+    if (impl_->assets.empty()) {
+        impl_->assets = "assets";
+    }
+
+    static const char *const directories[] = {
+        "characters",    "maps",    "cache",       "cache/blobs",
+        "cache/digests", "session", "voiceprints",
+    };
+
+    for (const char *directory : directories) {
+        file::make_dir(file::join(impl_->user, directory));
+    }
+
+    core::log_info(i18n::key::logUserDataDirectory, impl_->user.c_str());
+
+    core::log_info(i18n::key::logAssetsDirectory, impl_->assets.c_str());
+}
+
+paths::~paths() = default;
+
+const std::string &paths::user() const { return impl_->user; }
+
+const std::string &paths::assets() const { return impl_->assets; }
+
+std::string paths::user_join(std::string_view path) const {
+    return file::join(impl_->user, path);
+}
+
+} // namespace mano::engine::platform

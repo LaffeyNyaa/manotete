@@ -1,0 +1,83 @@
+#include "mano/game/ui/error_report.h"
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/ui/state.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::platform::file::file_failure;
+using engine::platform::file::file_operation;
+
+std::string format_path(std::string_view text, const std::string &path) {
+    char buffer[4096];
+
+    SDL_snprintf(buffer, sizeof(buffer), text.data(), path.c_str());
+    return buffer;
+}
+
+std::string_view failure_message_key(file_operation operation) {
+    switch (operation) {
+    case file_operation::Write:
+        return engine::i18n::key::errFileWrite;
+    case file_operation::Remove:
+        return engine::i18n::key::errFileRemove;
+    case file_operation::MakeDir:
+        return engine::i18n::key::errFileMkdir;
+    case file_operation::Copy:
+        return engine::i18n::key::errFileCopy;
+    }
+
+    return engine::i18n::key::errFileOperation;
+}
+
+} // namespace
+
+void show_error(core::state &game, std::string title, std::string message) {
+    if (game.overlays == nullptr) {
+        game.overlays = std::make_unique<overlay_state>();
+    }
+
+    overlay_state &state = *game.overlays;
+
+    switch (admit_error(game.error_open, state.error.current > 0.0f,
+                        state.error_queue.size())) {
+    case error_admission::Drop:
+        return;
+    case error_admission::Queue:
+        state.error_queue.push_back({std::move(title), std::move(message)});
+        return;
+    case error_admission::Show:
+        state.error_title = std::move(title);
+        state.error_message = std::move(message);
+        game.error_open = true;
+        return;
+    }
+}
+
+void pump_file_failures(core::state &game) {
+    while (const std::optional<file_failure> failure =
+               engine::platform::file::take_failure()) {
+        show_error(
+            game,
+            std::string(engine::i18n::tr(engine::i18n::key::errFileOperation)),
+            format_path(
+                engine::i18n::tr(failure_message_key(failure->operation)),
+                failure->path));
+    }
+}
+
+} // namespace mano::game::ui

@@ -1,0 +1,51 @@
+#pragma once
+
+#include <cstddef>
+#include <string>
+
+namespace mano::game::core {
+struct state;
+}
+
+namespace mano::game::data {
+struct map;
+struct script_line;
+} // namespace mano::game::data
+
+namespace mano::game::ui {
+
+struct script_state;
+
+namespace script_edit {
+
+/** Starts and stops the stage preview, and steps it to the next line. */
+void begin_script_preview(core::state &game, bool scene_only);
+
+/** Begins the closing mask; the preview resets itself once the mask revealed
+    the editor again. */
+void end_script_preview(core::state &game);
+
+void advance_script_preview(core::state &game);
+
+/** Draws the full-screen black mask of a preview above the editor. */
+void draw_script_preview_black(core::state &game);
+
+/** Advances the mask through its cover, hold and reveal phases. */
+void update_preview_black(core::state &game, script_state &state, float delta);
+
+/** Plays a line's track, reusing the running playback when the track is the
+    same; also used when the editor's music selection changes. */
+void play_line_music(core::state &game, script_state &state,
+                     const data::map *map, const data::script_line *line);
+
+/** Starts the music and voice of one previewed line. */
+void start_preview_line(core::state &game, script_state &state,
+                        const data::map *map, std::size_t scene,
+                        const data::script_line *line);
+
+/** Cross-fades the stage to the next scene while keeping the old frame. */
+void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
+                      bool line_valid, const std::string &background);
+
+} // namespace script_edit
+} // namespace mano::game::ui

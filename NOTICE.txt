@@ -1,0 +1,15 @@
+Manotete
+Copyright (C) 2026 LaffeyNyaa
+
+This project is licensed under the GNU Affero General Public License,
+version 3 or (at your option) any later version; see LICENSE.txt.
+
+The complete corresponding source of the distributed binary is offered in
+SOURCE-OFFER.md in the repository root and in the published source of every
+release; it also carries the offer required for the LGPL part the binary
+links. The About the Game screen of every build shows this license, the
+texts of all third-party parts and the written source offer.
+
+This binary links the LAME MP3 encoder library; that library and its use
+in this program are covered by the GNU Library General Public License
+version 2, whose text is in licenses/lame.txt of the repository.

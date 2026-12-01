@@ -1,0 +1,434 @@
+#include "mano/engine/platform/file.h"
+
+#include <deque>
+#include <filesystem>
+#include <mutex>
+#include <stdexcept>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
+
+#include "file_failure.h"
+
+namespace mano::engine::platform::file {
+
+namespace {
+
+constexpr std::size_t max_recorded_failures = 8;
+
+std::mutex &failure_mutex() {
+    static std::mutex value;
+
+    return value;
+}
+
+std::deque<file_failure> &failures() {
+    static std::deque<file_failure> value;
+
+    return value;
+}
+
+std::string last_error() {
+    const char *text = SDL_GetError();
+
+    return text == nullptr ? std::string() : std::string(text);
+}
+
+/** Queues one failure for the game's error dialog and logs it here, because
+    doing both in one place keeps the visible and recorded reasons identical. */
+void report_failure(file_operation operation, const std::string &path,
+                    const std::string &detail) {
+    {
+        const std::lock_guard<std::mutex> lock(failure_mutex());
+
+        if (failures().size() >= max_recorded_failures) {
+            failures().pop_front();
+        }
+
+        failures().push_back(file_failure{operation, path, detail});
+    }
+
+    switch (operation) {
+    case file_operation::Write:
+        core::log_error(i18n::key::logFileWriteFailed, path.c_str(),
+                        detail.c_str());
+
+        break;
+    case file_operation::Remove:
+        core::log_error(i18n::key::logFileRemoveFailed, path.c_str(),
+                        detail.c_str());
+
+        break;
+    case file_operation::MakeDir:
+        core::log_error(i18n::key::logFileMkdirFailed, path.c_str(),
+                        detail.c_str());
+
+        break;
+    case file_operation::Copy:
+        core::log_error(i18n::key::logFileCopyFailed, path.c_str(),
+                        detail.c_str());
+
+        break;
+    }
+}
+
+#ifdef SDL_PLATFORM_ANDROID
+// Android's ContentResolver only accepts modes without the stdio "b" suffix,
+// and SDL_LoadFile/SDL_SaveFile always append it.
+constexpr char input_mode[] = "r";
+constexpr char output_mode[] = "w";
+
+bool content_uri(const std::string &path) {
+    return path.rfind("content://", 0) == 0;
+}
+#else
+constexpr char input_mode[] = "rb";
+constexpr char output_mode[] = "wb";
+#endif
+
+} // namespace
+
+void record_failure(file_operation operation, const std::string &path,
+                    const std::string &detail) {
+    report_failure(operation, path, detail);
+}
+
+std::filesystem::path native_path(const std::string &utf8) {
+#ifdef _WIN32
+    const int units =
+        MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+
+    if (units <= 0) {
+        return {};
+    }
+
+    std::wstring wide(static_cast<std::size_t>(units), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, wide.data(), units);
+    wide.resize(static_cast<std::size_t>(units) - 1);
+    return std::filesystem::path(std::move(wide));
+#else
+    return std::filesystem::path(utf8);
+#endif
+}
+
+bool exists(const std::string &path) {
+    SDL_PathInfo info;
+
+    return SDL_GetPathInfo(path.c_str(), &info) &&
+           info.type == SDL_PATHTYPE_FILE;
+}
+
+std::optional<std::size_t> size(const std::string &path) {
+    SDL_PathInfo info;
+
+    if (!SDL_GetPathInfo(path.c_str(), &info) ||
+        info.type != SDL_PATHTYPE_FILE) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(info.size);
+}
+
+std::optional<std::int64_t> modified(const std::string &path) {
+    SDL_PathInfo info;
+
+    if (!SDL_GetPathInfo(path.c_str(), &info) ||
+        info.type != SDL_PATHTYPE_FILE) {
+        return std::nullopt;
+    }
+
+    return info.modify_time;
+}
+
+std::vector<std::uint8_t> read(const std::string &path) {
+#ifdef SDL_PLATFORM_ANDROID
+    if (content_uri(path)) {
+        SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), input_mode);
+
+        if (stream == nullptr) {
+            throw std::runtime_error("failed to read " + path + ": " +
+                                     SDL_GetError());
+        }
+
+        std::vector<std::uint8_t> result;
+        std::uint8_t buffer[64 * 1024];
+
+        for (;;) {
+            const std::size_t count =
+                SDL_ReadIO(stream, buffer, sizeof(buffer));
+
+            if (count == 0) {
+                break;
+            }
+
+            result.insert(result.end(), buffer, buffer + count);
+        }
+
+        const bool failed = SDL_GetIOStatus(stream) == SDL_IO_STATUS_ERROR;
+
+        SDL_CloseIO(stream);
+
+        if (failed) {
+            throw std::runtime_error("failed to read " + path + ": " +
+                                     SDL_GetError());
+        }
+
+        return result;
+    }
+#endif
+
+    std::size_t size = 0;
+    void *data = SDL_LoadFile(path.c_str(), &size);
+
+    if (data == nullptr) {
+        throw std::runtime_error("failed to read " + path + ": " +
+                                 SDL_GetError());
+    }
+
+    std::vector<std::uint8_t> result(static_cast<std::uint8_t *>(data),
+                                     static_cast<std::uint8_t *>(data) + size);
+
+    SDL_free(data);
+    return result;
+}
+
+std::string read_text(const std::string &path) {
+    const std::vector<std::uint8_t> data = read(path);
+    return std::string(data.begin(), data.end());
+}
+
+bool write(const std::string &path, const void *data, std::size_t size) {
+#ifdef SDL_PLATFORM_ANDROID
+    if (content_uri(path)) {
+        SDL_ClearError();
+        SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), output_mode);
+
+        if (stream == nullptr) {
+            report_failure(file_operation::Write, path, last_error());
+            return false;
+        }
+
+        const std::size_t written = SDL_WriteIO(stream, data, size);
+        std::string detail = last_error();
+        const bool failed = SDL_GetIOStatus(stream) == SDL_IO_STATUS_ERROR;
+        const bool closed = SDL_CloseIO(stream);
+
+        if (written != size || failed || !closed) {
+            if (detail.empty()) {
+                detail = last_error();
+            }
+
+            report_failure(file_operation::Write, path, detail);
+            return false;
+        }
+
+        return true;
+    }
+#endif
+
+    SDL_ClearError();
+
+    if (!SDL_SaveFile(path.c_str(), data, size)) {
+        report_failure(file_operation::Write, path, last_error());
+        return false;
+    }
+
+    return true;
+}
+
+bool write_text(const std::string &path, std::string_view text) {
+    return write(path, text.data(), text.size());
+}
+
+bool copy(const std::string &source, const std::string &destination) {
+    return copy_stream(source, destination);
+}
+
+bool copy_stream(const std::string &source, const std::string &destination) {
+    SDL_ClearError();
+
+    SDL_IOStream *input = SDL_IOFromFile(source.c_str(), input_mode);
+
+    if (input == nullptr) {
+        report_failure(file_operation::Copy, source, last_error());
+        return false;
+    }
+
+    SDL_ClearError();
+
+    SDL_IOStream *output = SDL_IOFromFile(destination.c_str(), output_mode);
+
+    if (output == nullptr) {
+        const std::string detail = last_error();
+        SDL_CloseIO(input);
+        report_failure(file_operation::Copy, destination, detail);
+        return false;
+    }
+
+    std::vector<std::uint8_t> buffer(64u * 1024u);
+    std::string failed_path;
+    std::string detail;
+    bool ok = true;
+
+    for (;;) {
+        SDL_ClearError();
+
+        const std::size_t count =
+            SDL_ReadIO(input, buffer.data(), buffer.size());
+
+        if (count == 0) {
+            if (SDL_GetIOStatus(input) == SDL_IO_STATUS_ERROR) {
+                ok = false;
+                failed_path = source;
+                detail = last_error();
+            }
+
+            break;
+        }
+
+        SDL_ClearError();
+
+        if (SDL_WriteIO(output, buffer.data(), count) != count) {
+            ok = false;
+            failed_path = destination;
+            detail = last_error();
+            break;
+        }
+    }
+
+    SDL_ClearError();
+    const bool closed = SDL_CloseIO(output);
+
+    if (ok && !closed) {
+        ok = false;
+        failed_path = destination;
+        detail = last_error();
+    }
+
+    SDL_CloseIO(input);
+
+    if (!ok) {
+        report_failure(file_operation::Copy, failed_path, detail);
+    }
+
+    return ok;
+}
+
+bool remove(const std::string &path) {
+    SDL_ClearError();
+
+    if (SDL_RemovePath(path.c_str())) {
+        return true;
+    }
+
+    const std::string detail = last_error();
+    SDL_PathInfo info;
+
+    if (!SDL_GetPathInfo(path.c_str(), &info)) {
+        return true;
+    }
+
+    report_failure(file_operation::Remove, path, detail);
+    return false;
+}
+
+bool remove_tree(const std::string &path) {
+    SDL_PathInfo info;
+
+    if (!SDL_GetPathInfo(path.c_str(), &info)) {
+        return true;
+    }
+
+    std::error_code error;
+    std::filesystem::remove_all(native_path(path), error);
+
+    if (error) {
+        report_failure(file_operation::Remove, path, error.message());
+        return false;
+    }
+
+    return true;
+}
+
+bool rename(const std::string &from, const std::string &to) {
+    SDL_ClearError();
+
+    if (SDL_RenamePath(from.c_str(), to.c_str())) {
+        return true;
+    }
+
+    core::log_warning(i18n::key::logFileRenameFailed, from.c_str(),
+                      last_error().c_str());
+
+    return false;
+}
+
+bool make_dir(const std::string &path) {
+    if (path.empty()) {
+        return false;
+    }
+
+    std::string buffer = path;
+
+    for (std::size_t index = 1; index < buffer.size(); ++index) {
+        const char saved = buffer[index];
+
+        if (saved != '/' && saved != '\\') {
+            continue;
+        }
+
+        buffer[index] = '\0';
+        SDL_CreateDirectory(buffer.c_str());
+        buffer[index] = saved;
+    }
+
+    SDL_ClearError();
+
+    if (SDL_CreateDirectory(buffer.c_str())) {
+        return true;
+    }
+
+    report_failure(file_operation::MakeDir, path, last_error());
+    return false;
+}
+
+std::optional<file_failure> take_failure() {
+    const std::lock_guard<std::mutex> lock(failure_mutex());
+
+    if (failures().empty()) {
+        return std::nullopt;
+    }
+
+    file_failure failure = std::move(failures().front());
+    failures().pop_front();
+    return failure;
+}
+
+std::string join(std::string_view directory, std::string_view name) {
+    const bool needs_separator = !directory.empty() &&
+                                 directory.back() != '/' &&
+                                 directory.back() != '\\';
+
+    std::string result;
+    result.reserve(directory.size() + name.size() + 1);
+    result.append(directory);
+
+    if (needs_separator) {
+        result.push_back('/');
+    }
+
+    result.append(name);
+    return result;
+}
+
+} // namespace mano::engine::platform::file

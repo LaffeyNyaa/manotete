@@ -1,0 +1,453 @@
+#include "audio_state.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <thread>
+#include <utility>
+
+#include <SDL3/SDL.h>
+
+#include "audio_codec.h"
+
+namespace mano::engine::media::audio_detail {
+
+namespace {
+
+/** One resampled stereo frame from an interleaved clip. */
+struct stereo_frame {
+    float left = 0.0f;
+    float right = 0.0f;
+};
+
+stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
+                         double fraction, std::uint64_t available) {
+    const std::size_t capacity = stream.capacity();
+
+    const auto value = [&stream, capacity](std::uint64_t index,
+                                           std::size_t channel) {
+        const std::size_t slot = static_cast<std::size_t>(index % capacity);
+        return stream.data[slot * 2U + channel];
+    };
+
+    const auto linear = [&value, frame, available,
+                         fraction](std::size_t channel) {
+        const float first = value(frame, channel);
+
+        const float second =
+            frame + 1U < available ? value(frame + 1U, channel) : first;
+
+        const float weight = static_cast<float>(fraction);
+
+        return first * (1.0f - weight) + second * weight;
+    };
+
+    return stereo_frame{linear(0U), linear(1U)};
+}
+
+/** The fade that moves from `gain` to `target` across exactly `fade_seconds`; a
+    zero length moves it in one step, so asking for a cut never divides by
+    zero. */
+music_fade envelope_to(float gain, float target, float fade_seconds) {
+    const float distance = std::fabs(target - gain);
+
+    const float step =
+        fade_seconds > 0.0f
+            ? distance / (fade_seconds * static_cast<float>(audio_rate))
+            : distance;
+
+    return music_fade{gain, target, step};
+}
+
+/** Advances the envelope by one output frame and returns the gain that frame
+    plays at, so the ramp never steps at block boundaries. */
+float next_fade_gain(music_fade &envelope) {
+    const float gain = envelope.gain;
+
+    if (gain < envelope.target) {
+        envelope.gain = std::min(gain + envelope.step, envelope.target);
+    } else {
+        envelope.gain = std::max(gain - envelope.step, envelope.target);
+    }
+
+    return gain;
+}
+
+/** True when `track_path` is the recording `path` in the requested looping
+    mode. */
+bool same_track(const std::string &track_path, const music_ring &ring,
+                const std::string &path, bool loop) {
+    return track_path == path &&
+           ring.loop.load(std::memory_order_acquire) == loop;
+}
+
+/** True while a switch or a stop waits for the outgoing track to fade out. */
+bool music_interrupted(const audio_state &state) {
+    return state.music_next.stream != nullptr || state.music_stopping;
+}
+
+void clear_flags(audio_state &state) {
+    state.music_end_flag.store(false, std::memory_order_relaxed);
+    state.music_fail_flag.store(false, std::memory_order_relaxed);
+}
+
+/** Cancels and drops the waiting switch; the caller holds the lock. */
+void cancel_request(audio_state &state) {
+    if (state.music_next.stream != nullptr) {
+        state.music_next.stream->cancel.store(true, std::memory_order_release);
+    }
+
+    state.music_next = music_request{};
+}
+
+/** Cancels and drops the track that plays; the caller holds the lock. */
+void release_music(audio_state &state) {
+    if (state.music.stream != nullptr) {
+        state.music.stream->cancel.store(true, std::memory_order_release);
+    }
+
+    state.music = music_playback{};
+}
+
+/** Installs `request` as the track that plays, fading it in from silence; the
+    caller holds the lock. */
+void start_music(audio_state &state, music_request request) {
+    state.music = music_playback{};
+    state.music.stream = std::move(request.stream);
+    state.music.path = std::move(request.path);
+    state.music.source_gain = request.source_gain;
+    state.music_envelope = envelope_to(0.0f, 1.0f, request.fade_seconds);
+}
+
+/** True when the current track no longer produces sound, so a deferred switch
+    or stop may run at once instead of waiting for the envelope. An envelope
+    still heading up never counts, or the silence at the start of a fade-in
+    would read as a finished fade. */
+bool music_silent(const audio_state &state) {
+    const music_playback &music = state.music;
+
+    if (music.stream == nullptr || music.finished ||
+        music.stream->failed.load(std::memory_order_acquire)) {
+        return true;
+    }
+
+    return state.music_envelope.target <= 0.0f &&
+           state.music_envelope.gain <= 0.0f;
+}
+
+enum class music_action { Keep, Resume, Switch };
+
+/** Mixes at most one block of the current track starting at `start`; returns
+    how many frames it produced, which is zero while the track has no decoded
+    samples yet. */
+std::size_t mix_music_block(audio_state &state, float *buffer,
+                            std::size_t start, std::size_t frames) {
+    music_playback &music = state.music;
+    const std::shared_ptr<music_ring> &ring = music.stream;
+
+    if (ring == nullptr || music.finished) {
+        return 0;
+    }
+
+    if (ring->failed.load(std::memory_order_acquire)) {
+        music.finished = true;
+
+        if (state.music_envelope.target > 0.0f) {
+            state.music_fail_flag.store(true, std::memory_order_relaxed);
+        }
+
+        return 0;
+    }
+
+    const int source_rate = ring->sample_rate.load(std::memory_order_acquire);
+
+    if (source_rate <= 0) {
+        return 0;
+    }
+
+    const float base_gain =
+        music_playback_gain(music.source_gain, state.music_volume);
+
+    const double ratio =
+        static_cast<double>(source_rate) / static_cast<double>(audio_rate);
+
+    const std::uint64_t first = ring->read.load(std::memory_order_acquire);
+
+    std::uint64_t last = first;
+    std::size_t frame = start;
+
+    while (frame < frames) {
+        const std::uint64_t source_frame =
+            static_cast<std::uint64_t>(music.position);
+
+        const std::uint64_t available =
+            ring->write.load(std::memory_order_acquire);
+
+        const double fraction =
+            music.position - static_cast<double>(source_frame);
+
+        if (source_frame < first || source_frame >= available ||
+            (fraction > 0.0 && source_frame + 1U >= available &&
+             !ring->ended.load(std::memory_order_acquire))) {
+            break;
+        }
+
+        const stereo_frame value =
+            sample_ring(*ring, source_frame, fraction, available);
+
+        float *destination =
+            buffer + frame * static_cast<std::size_t>(audio_channels);
+
+        const float gain = base_gain * next_fade_gain(state.music_envelope);
+
+        destination[0] += value.left * gain;
+        destination[1] += value.right * gain;
+
+        music.position += ratio;
+        last = source_frame;
+        ++frame;
+    }
+
+    if (last > first) {
+        ring->read.store(last, std::memory_order_release);
+    }
+
+    if (frame < frames && ring->ended.load(std::memory_order_acquire) &&
+        static_cast<std::uint64_t>(music.position) + 1U >=
+            ring->write.load(std::memory_order_acquire)) {
+        music.finished = true;
+
+        if (state.music_envelope.target > 0.0f) {
+            if (ring->failed.load(std::memory_order_acquire)) {
+                state.music_fail_flag.store(true, std::memory_order_relaxed);
+            } else {
+                state.music_end_flag.store(true, std::memory_order_relaxed);
+            }
+        }
+    }
+
+    return frame - start;
+}
+
+/** Runs the switch or stop that waited for the outgoing fade; returns true when
+    it changed what plays, which lets the mix fill the rest of the block with
+    the new track instead of leaving a silent hole in it. */
+bool advance_music_transition(audio_state &state) {
+    if (!music_interrupted(state)) {
+        return false;
+    }
+
+    if (!music_silent(state)) {
+        return false;
+    }
+
+    music_request request = std::move(state.music_next);
+
+    state.music_next = music_request{};
+    release_music(state);
+    state.music_stopping = false;
+
+    if (request.stream != nullptr) {
+        start_music(state, std::move(request));
+
+        return true;
+    }
+
+    state.music_envelope = music_fade{};
+
+    return true;
+}
+
+} // namespace
+
+void set_music_volume(audio_state &state, float volume) {
+    SDL_LockMutex(state.lock);
+    state.music_volume = SDL_clamp(volume, 0.0f, 1.0f);
+    SDL_UnlockMutex(state.lock);
+}
+
+void play_music(audio_state &state, const std::string &path, float gain,
+                bool loop, float fade_seconds) {
+    music_action action = music_action::Switch;
+
+    SDL_LockMutex(state.lock);
+
+    const bool matches_current =
+        state.music.stream != nullptr &&
+        same_track(state.music.path, *state.music.stream, path, loop);
+
+    const bool matches_next =
+        state.music_next.stream != nullptr &&
+        same_track(state.music_next.path, *state.music_next.stream, path, loop);
+
+    const bool interrupted = music_interrupted(state);
+    const bool drained = state.music.finished;
+
+    if (matches_next || (matches_current && !interrupted && !drained)) {
+        action = music_action::Keep;
+    } else if (matches_current && !music_silent(state)) {
+        action = music_action::Resume;
+    }
+
+    if (action == music_action::Resume) {
+        cancel_request(state);
+        state.music_stopping = false;
+
+        state.music_envelope =
+            envelope_to(state.music_envelope.gain, 1.0f, fade_seconds);
+
+        clear_flags(state);
+    }
+
+    SDL_UnlockMutex(state.lock);
+
+    if (action != music_action::Switch) {
+        return;
+    }
+
+    auto stream = std::make_shared<music_ring>(music_ring_frames);
+
+    stream->loop.store(loop, std::memory_order_release);
+
+    std::thread(stream_ogg_music, stream, path).detach();
+
+    music_request request;
+    request.stream = stream;
+    request.path = path;
+    request.source_gain = gain;
+    request.fade_seconds = fade_seconds;
+
+    SDL_LockMutex(state.lock);
+
+    cancel_request(state);
+    clear_flags(state);
+    state.music_stopping = false;
+
+    if (music_silent(state) || fade_seconds <= 0.0f) {
+        release_music(state);
+        start_music(state, std::move(request));
+    } else {
+        state.music_next = std::move(request);
+
+        state.music_envelope =
+            envelope_to(state.music_envelope.gain, 0.0f, fade_seconds);
+    }
+
+    SDL_UnlockMutex(state.lock);
+}
+
+void stop_music(audio_state &state, float fade_seconds) {
+    SDL_LockMutex(state.lock);
+
+    cancel_request(state);
+    clear_flags(state);
+
+    if (music_silent(state) || fade_seconds <= 0.0f) {
+        release_music(state);
+        state.music_stopping = false;
+        state.music_envelope = music_fade{};
+    } else {
+        state.music_stopping = true;
+
+        state.music_envelope =
+            envelope_to(state.music_envelope.gain, 0.0f, fade_seconds);
+    }
+
+    SDL_UnlockMutex(state.lock);
+}
+
+void set_music_loop(audio_state &state, bool loop) {
+    std::string path;
+    float gain = 1.0f;
+    bool restart = false;
+
+    SDL_LockMutex(state.lock);
+
+    const music_playback &music = state.music;
+
+    if (music.stream != nullptr) {
+        music.stream->loop.store(loop, std::memory_order_release);
+    }
+
+    if (state.music_next.stream != nullptr) {
+        state.music_next.stream->loop.store(loop, std::memory_order_release);
+    }
+
+    restart =
+        loop && music.stream != nullptr && !music.path.empty() &&
+        state.music_next.stream == nullptr &&
+        !music.stream->failed.load(std::memory_order_acquire) &&
+        (music.finished || music.stream->ended.load(std::memory_order_acquire));
+
+    if (restart) {
+        path = music.path;
+        gain = music.source_gain;
+    }
+
+    SDL_UnlockMutex(state.lock);
+
+    if (!restart) {
+        return;
+    }
+
+    auto stream = std::make_shared<music_ring>(music_ring_frames);
+
+    stream->loop.store(true, std::memory_order_release);
+
+    std::thread(stream_ogg_music, stream, path).detach();
+
+    music_request request;
+    request.stream = stream;
+    request.path = path;
+    request.source_gain = gain;
+
+    SDL_LockMutex(state.lock);
+
+    clear_flags(state);
+    state.music_stopping = false;
+
+    state.music_next = std::move(request);
+
+    state.music_envelope =
+        envelope_to(state.music_envelope.gain, 0.0f, music_fade_seconds);
+
+    SDL_UnlockMutex(state.lock);
+}
+
+void mix_music(audio_state &state, float *buffer, std::size_t frames) {
+    std::size_t offset = 0;
+
+    while (offset < frames) {
+        offset += mix_music_block(state, buffer, offset, frames);
+
+        if (!advance_music_transition(state)) {
+            break;
+        }
+    }
+}
+
+bool music_active(audio_state &state) {
+    SDL_LockMutex(state.lock);
+
+    const bool active =
+        !state.music_stopping &&
+        (state.music_next.stream != nullptr ||
+         (state.music.stream != nullptr && !state.music.finished));
+
+    SDL_UnlockMutex(state.lock);
+
+    return active;
+}
+
+bool take_music_ended(audio_state &state) {
+    return state.music_end_flag.exchange(false, std::memory_order_acq_rel);
+}
+
+bool take_music_failed(audio_state &state) {
+    return state.music_fail_flag.exchange(false, std::memory_order_acq_rel);
+}
+
+} // namespace mano::engine::media::audio_detail

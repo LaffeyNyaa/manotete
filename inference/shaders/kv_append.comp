@@ -1,0 +1,57 @@
+#version 440
+/*
+ * Key value cache append for one decode or prefill step group: copies k and v
+ * rows [n_kv_head, seq, head_dim] into caches [n_kv_head, max_seq, head_dim]
+ * starting at row n_kv.
+ *
+ * Dispatch: x = ceil(head_dim / 64), y = seq, z = n_kv_head,
+ * workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = seq, u_dim = head_dim, u_out = n_kv_head
+ *     u_aux0 = n_kv (current cache row count), u_aux1 = max_seq
+ *   binding 1: k source f32 buffer [n_kv_head, seq, head_dim]
+ *   binding 2: v source f32 buffer [n_kv_head, seq, head_dim]
+ *   binding 5: k cache f32 buffer [n_kv_head, max_seq, head_dim]
+ *   binding 6: v cache f32 buffer [n_kv_head, max_seq, head_dim]
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_k_src { float mano_k_src_data[]; };
+layout(std430, binding = 2) buffer mano_v_src { float mano_v_src_data[]; };
+layout(std430, binding = 5) buffer mano_k_cache { float mano_k_cache_data[]; };
+layout(std430, binding = 6) buffer mano_v_cache { float mano_v_cache_data[]; };
+
+void main() {
+    uint d = gl_GlobalInvocationID.x;
+    uint t = gl_GlobalInvocationID.y;
+    uint h = gl_GlobalInvocationID.z;
+
+    if (d >= u_dim || t >= u_rows || h >= u_out) {
+        return;
+    }
+
+    uint src = (h * u_rows + t) * u_dim + d;
+    uint dst = (h * u_aux1 + u_aux0 + t) * u_dim + d;
+    mano_k_cache_data[dst] = mano_k_src_data[src];
+    mano_v_cache_data[dst] = mano_v_src_data[src];
+}

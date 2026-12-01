@@ -1,0 +1,361 @@
+#include "mano/game/recording/replay_state.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/net/protocol.h"
+#include "mano/game/play/presentation.h"
+#include "mano/game/play/room.h"
+#include "mano/game/recording/definition.h"
+#include "mano/game/recording/journal.h"
+#include "mano/game/recording/paths.h"
+
+namespace mano::game::recording {
+
+namespace {
+
+std::string resolve_asset(const std::string &directory,
+                          const std::string &rel) {
+    return rel.empty() ? std::string{} : asset_path(directory, rel);
+}
+
+play::map make_map(const std::string &directory,
+                   const map_definition &definition) {
+    play::map result;
+    result.id = definition.id;
+    result.name = definition.name;
+    result.thumbnail = resolve_asset(directory, definition.thumbnail);
+    result.spawn_scene = definition.spawn_scene;
+    result.scenes.reserve(definition.scenes.size());
+
+    for (const scene_definition &source : definition.scenes) {
+        play::scene converted;
+        converted.name = source.name;
+        converted.image = resolve_asset(directory, source.image);
+        converted.position = source.position;
+        converted.yaw = source.yaw;
+        converted.indoor_echo = source.indoor_echo;
+        converted.adjacent = source.adjacent;
+        converted.music_id = source.music_id;
+        result.scenes.push_back(std::move(converted));
+    }
+
+    result.musics.reserve(definition.musics.size());
+
+    for (const music_definition &source : definition.musics) {
+        play::music converted;
+        converted.id = source.id;
+        converted.name = source.name;
+        converted.path = resolve_asset(directory, source.rel);
+        converted.gain = source.gain;
+        converted.global = source.global;
+        result.musics.push_back(std::move(converted));
+    }
+
+    return result;
+}
+
+play::character make_character(const std::string &directory,
+                               const character_definition &definition) {
+    play::character result;
+    result.id = definition.id;
+    result.name = definition.name;
+    result.color = definition.color;
+    result.loaded = true;
+    result.expressions.reserve(definition.expressions.size());
+
+    for (const play::expression &source : definition.expressions) {
+        play::expression converted;
+        converted.name = source.name;
+        converted.rel = source.rel;
+        converted.path = resolve_asset(directory, source.rel);
+        result.expressions.push_back(std::move(converted));
+    }
+
+    return result;
+}
+
+int spawn_listener_scene(const play::map &room_map) {
+    if (room_map.scenes.empty()) {
+        return -1;
+    }
+
+    if (room_map.spawn_scene >= 0 &&
+        static_cast<std::size_t>(room_map.spawn_scene) <
+            room_map.scenes.size()) {
+        return room_map.spawn_scene;
+    }
+
+    return 0;
+}
+
+std::string recorded_character_id(const play::player &member) {
+    return std::string(
+        net::wire_text(member.info.character_id, net::id_capacity));
+}
+
+} // namespace
+
+bool load_replay_source(const std::string &directory, replay_source &out,
+                        std::string &error) {
+    map_definition map_recorded;
+
+    if (!read_map_definition(directory, map_recorded, error)) {
+        return false;
+    }
+
+    std::vector<character_definition> characters_recorded;
+
+    if (!read_character_definitions(directory, characters_recorded, error)) {
+        return false;
+    }
+
+    std::vector<event> events_recorded;
+
+    if (!read_events(engine::platform::file::join(directory, events_name),
+                     events_recorded, error)) {
+        return false;
+    }
+
+    out = replay_source{};
+    out.directory = directory;
+    out.map = make_map(directory, map_recorded);
+    out.characters.reserve(characters_recorded.size());
+
+    for (const character_definition &definition : characters_recorded) {
+        out.characters.push_back(make_character(directory, definition));
+    }
+
+    out.events = std::move(events_recorded);
+
+    if (!out.events.empty()) {
+        out.duration_ms = out.events.back().time_ms;
+    }
+
+    return true;
+}
+
+const play::character *find_character(const replay_source &source,
+                                      const std::string &id) {
+    for (const play::character &candidate : source.characters) {
+        if (candidate.id == id) {
+            return &candidate;
+        }
+    }
+
+    return nullptr;
+}
+
+play::room base_room(const replay_source &source) {
+    play::room target;
+    target.map = source.map;
+    target.map_id = source.map.id;
+    target.map_name = source.map.name;
+    target.map_loaded = !source.map.scenes.empty();
+    target.observer = true;
+    target.self_id = 0;
+    target.listener_scene = spawn_listener_scene(source.map);
+    return target;
+}
+
+void attach_characters(play::room &target,
+                       const std::vector<play::character> &characters) {
+    for (play::player &member : target.players) {
+        const std::string id = recorded_character_id(member);
+
+        if (id.empty() ||
+            (member.character.loaded && member.character.id == id)) {
+            continue;
+        }
+
+        for (const play::character &candidate : characters) {
+            if (candidate.id == id) {
+                member.character = candidate;
+                break;
+            }
+        }
+    }
+}
+
+void apply_event(play::room &target, const event &value,
+                 const std::vector<play::character> &characters,
+                 replay_cursor &cursor) {
+    switch (value.kind) {
+    case event_kind::Room:
+        play::apply_room_state(target, value.room.state, true);
+
+        target.self_id = 0;
+        target.observer = true;
+        attach_characters(target, characters);
+        break;
+
+    case event_kind::Chat: {
+        const std::uint32_t generation = target.dialog_generation;
+
+        play::handle_chat(target, value.chat.speaker, value.chat.text);
+
+        if (target.dialog_generation != generation) {
+            cursor.dialog_time_ms = value.time_ms;
+        }
+
+        break;
+    }
+
+    case event_kind::Voice:
+        break;
+
+    case event_kind::Music:
+        target.global_music_index = value.music.index;
+        break;
+
+    case event_kind::Unknown:
+        break;
+
+    case event_kind::VoiceStatus: {
+        const int highest =
+            static_cast<int>(net::voice_status_phase::Synthesizing);
+
+        const int phase =
+            std::clamp(static_cast<int>(value.status.phase), 0, highest);
+
+        target.voice_status.speaker = value.status.speaker;
+        target.voice_status.scene = value.status.scene;
+        target.voice_status.phase = static_cast<net::voice_status_phase>(phase);
+        break;
+    }
+    }
+}
+
+void apply_events_up_to(play::room &target, const replay_source &source,
+                        std::uint64_t time_ms, replay_cursor &cursor) {
+    if (cursor.next_event > source.events.size()) {
+        cursor.next_event = source.events.size();
+    }
+
+    while (cursor.next_event < source.events.size() &&
+           source.events[cursor.next_event].time_ms <= time_ms) {
+        const std::size_t index = cursor.next_event;
+        apply_event(target, source.events[index], source.characters, cursor);
+        cursor.next_event = index + 1;
+    }
+}
+
+play::room derive_room(const replay_source &source, int camera_scene,
+                       bool voice_synthesis, std::uint64_t time_ms,
+                       replay_cursor &cursor) {
+    play::room target = base_room(source);
+    cursor = replay_cursor{};
+
+    if (camera_scene >= 0 &&
+        static_cast<std::size_t>(camera_scene) < source.map.scenes.size()) {
+        target.listener_scene = camera_scene;
+    }
+
+    target.voice_synthesis = voice_synthesis;
+
+    // The journal carries the music ordinal only when it changed, so a room
+    // derived before the first change would otherwise start silent.
+    target.global_music_index = music_index_at(source, time_ms);
+
+    apply_events_up_to(target, source, time_ms, cursor);
+    target.notices.clear();
+    return target;
+}
+
+std::uint32_t music_index_at(const replay_source &source,
+                             std::uint64_t time_ms) {
+    std::uint32_t index = net::no_music_index;
+
+    for (const event &value : source.events) {
+        if (value.time_ms > time_ms) {
+            break;
+        }
+
+        if (value.kind == event_kind::Music) {
+            index = value.music.index;
+        }
+    }
+
+    return index;
+}
+
+std::vector<std::size_t> voices_at(const std::vector<event> &events,
+                                   std::uint64_t time_ms) {
+    std::vector<std::size_t> result;
+
+    for (std::size_t index = 0; index < events.size(); ++index) {
+        const event &value = events[index];
+
+        if (value.kind != event_kind::Voice || time_ms < value.voice.start_ms) {
+            continue;
+        }
+
+        if (time_ms - value.voice.start_ms < value.voice.duration_ms) {
+            result.push_back(index);
+        }
+    }
+
+    return result;
+}
+
+const voice_event *spanning_voice(const std::vector<event> &events,
+                                  std::uint64_t time_ms) {
+    for (const event &value : events) {
+        if (value.kind != event_kind::Voice || time_ms < value.voice.start_ms) {
+            continue;
+        }
+
+        if (time_ms - value.voice.start_ms < value.voice.duration_ms) {
+            return &value.voice;
+        }
+    }
+
+    return nullptr;
+}
+
+std::uint64_t seek_time_ms(double seconds, std::uint64_t duration_ms) {
+    if (!(seconds > 0.0)) {
+        return 0;
+    }
+
+    const double duration = static_cast<double>(duration_ms) / 1000.0;
+
+    if (seconds >= duration) {
+        return duration_ms;
+    }
+
+    return static_cast<std::uint64_t>(seconds * 1000.0);
+}
+
+engine::media::clip trim_voice(const engine::media::clip &clip,
+                               std::uint64_t from_ms) {
+    if (from_ms == 0 || clip.sample_rate <= 0) {
+        return clip;
+    }
+
+    const std::uint64_t rate = static_cast<std::uint64_t>(clip.sample_rate);
+
+    const std::uint64_t frames =
+        from_ms / 1000 * rate + from_ms % 1000 * rate / 1000;
+
+    if (frames >= clip.samples.size()) {
+        return engine::media::clip{};
+    }
+
+    engine::media::clip result;
+    result.sample_rate = clip.sample_rate;
+
+    result.samples.assign(clip.samples.begin() +
+                              static_cast<std::ptrdiff_t>(frames),
+                          clip.samples.end());
+
+    return result;
+}
+
+} // namespace mano::game::recording

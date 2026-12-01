@@ -1,0 +1,54 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/inference/model/gguf.h"
+
+namespace mano::inference::text {
+
+/** The token vocabulary and merge table of a byte level BPE tokenizer. */
+class bpe_vocab {
+  public:
+    bpe_vocab();
+
+    /** Loads the vocabulary and merge list described by the model metadata. */
+    explicit bpe_vocab(const model::gguf &gguf);
+
+    ~bpe_vocab();
+
+    bpe_vocab(bpe_vocab &&other) noexcept;
+    bpe_vocab &operator=(bpe_vocab &&other) noexcept;
+
+    bpe_vocab(const bpe_vocab &) = delete;
+    bpe_vocab &operator=(const bpe_vocab &) = delete;
+
+    /** Number of vocabulary tokens. */
+    std::uint32_t size() const;
+
+    /** Text of a token, empty when out of range. */
+    std::string_view text(std::uint32_t id) const;
+
+    /** Whether a token is reserved for control or unknown content. */
+    bool is_control(std::uint32_t id) const;
+
+    /** Special token ids, ordered by descending text length. */
+    const std::vector<std::uint32_t> &specials() const;
+
+    /** Encodes one word and appends its token ids to out. */
+    void encode_word(const char *text, std::uint64_t offset,
+                     std::uint64_t length,
+                     std::vector<std::uint32_t> &out) const;
+
+    /** Appends the text a token stands for to out. */
+    void append_piece(std::uint32_t id, bool special, std::string &out) const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::inference::text

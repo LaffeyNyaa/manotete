@@ -1,0 +1,494 @@
+#include "mano/game/ui/screens.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <numbers>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "mano/engine/core/anim.h"
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
+#include "mano/game/editor/editor.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/screen_assets.h"
+#include "mano/game/ui/state.h"
+
+#include "scene_edit_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::i18n::tr;
+using engine::ui::corners;
+using engine::ui::widget_id;
+using engine::ui::widget_key;
+
+constexpr float pi = std::numbers::pi_v<float>;
+
+constexpr float body_top_gap = 16.0f;
+constexpr float panel_padding = 16.0f;
+constexpr float panel_radius = 12.0f;
+constexpr float scrollbar_width = 10.0f;
+
+constexpr float preview_width = 384.0f;
+constexpr float preview_height = 216.0f;
+constexpr float preview_radius = 10.0f;
+constexpr float preview_fit_width = 382.0f;
+constexpr float preview_fit_height = 214.0f;
+constexpr float import_height = 38.0f;
+constexpr float checkbox_size = 24.0f;
+
+constexpr float section_gap = 20.0f;
+
+struct scene_layout {
+    rect panel;
+    rect inner;
+    rect scroll;
+    float content_x = 0.0f;
+    float content_w = 0.0f;
+    float content_top = 0.0f;
+};
+
+scene_layout measure_layout(const frame_state &frame) {
+    const rect area = page_area(frame);
+    const float top = area.y + header_height + body_top_gap;
+    const float height = area.h - header_height - body_top_gap;
+
+    scene_layout layout;
+    layout.panel = {area.x, top, area.w, height};
+    layout.inner = layout.panel.inset(engine::ui::theme::stroke);
+    layout.content_x = layout.inner.x + panel_padding;
+    layout.content_w = layout.inner.w - panel_padding * 2.0f - scrollbar_width;
+    layout.content_top = layout.inner.y + panel_padding;
+
+    layout.scroll = {layout.content_x, layout.inner.y - 2.0f,
+                     layout.inner.right() - layout.content_x,
+                     layout.inner.h + 1.0f};
+
+    return layout;
+}
+
+float parse_axis(const char *text) { return std::strtof(text, nullptr); }
+
+void sync_fields(scene_state &view, const data::scene &item) {
+    store_text(view.name.data(), view.name.size(), item.name);
+
+    std::snprintf(view.x.data(), view.x.size(), "%.2f",
+                  static_cast<double>(item.position[0]));
+
+    std::snprintf(view.y.data(), view.y.size(), "%.2f",
+                  static_cast<double>(item.position[1]));
+
+    std::snprintf(view.z.data(), view.z.size(), "%.2f",
+                  static_cast<double>(item.position[2]));
+
+    std::snprintf(view.yaw.data(), view.yaw.size(), "%.1f",
+                  static_cast<double>(item.yaw * 180.0f / pi));
+}
+
+void apply_position(core::state &game, data::map &map_data, data::scene &item,
+                    std::size_t axis, const char *text) {
+    const float value = parse_axis(text);
+
+    if (!(std::fabs(value - item.position[axis]) > 0.0001f)) {
+        return;
+    }
+
+    item.position[axis] = value;
+    game.data->map_save(map_data);
+    game.map_editor.has_floor = false;
+}
+
+void apply_yaw(core::state &game, data::map &map_data, data::scene &item,
+               const char *text) {
+    const float degrees = parse_axis(text);
+
+    if (!(std::fabs(degrees - item.yaw * 180.0f / pi) > 0.0001f)) {
+        return;
+    }
+
+    item.yaw = degrees * pi / 180.0f;
+    game.data->map_save(map_data);
+}
+
+std::vector<std::string> music_labels(const data::map &map_data) {
+    std::vector<std::string> labels;
+    labels.reserve(map_data.musics.size() + 1);
+    labels.emplace_back(tr(engine::i18n::key::musicGlobal));
+
+    for (const data::music_track &track : map_data.musics) {
+        labels.push_back(track.name);
+    }
+
+    return labels;
+}
+
+int music_selected(const data::map &map_data, const data::scene &item) {
+    const std::size_t index = map_data.music_index(item.music_id);
+
+    if (index == SIZE_MAX) {
+        return 0;
+    }
+
+    return static_cast<int>(index) + 1;
+}
+
+void draw_preview(core::state &game, frame_state &frame, scene_state &view,
+                  const rect &box, const data::scene &item) {
+    frame.draw->fill_rounded(box, engine::ui::theme::surface,
+                             corners{preview_radius});
+
+    frame.draw->stroke(box, engine::ui::theme::border, corners{preview_radius},
+                       engine::ui::theme::stroke);
+
+    const rect inner = box.inset(engine::ui::theme::stroke);
+
+    if (!view.preview_ready) {
+        label(frame, inner, tr(engine::i18n::key::loadingTitle), 18,
+              engine::ui::theme::secondary, text_align::Center);
+
+        return;
+    }
+
+    const engine::gpu::texture_id texture =
+        editor::resolve_texture(game, item.image.c_str());
+
+    if (texture == engine::gpu::texture_none) {
+        return;
+    }
+
+    const auto [image_width, image_height] = game.gpu->texture_size(texture);
+
+    if (image_width <= 0 || image_height <= 0) {
+        return;
+    }
+
+    const float aspect =
+        static_cast<float>(image_width) / static_cast<float>(image_height);
+
+    const float scale = std::min(preview_fit_width / image_width,
+                                 preview_fit_height / image_height);
+
+    const float image_w = std::max(1.0f, std::round(image_width * scale));
+    const float image_h = std::max(1.0f, std::round(image_height * scale));
+
+    const rect target{inner.x + std::round((inner.w - image_w) * 0.5f),
+                      inner.y + std::round((inner.h - image_h) * 0.5f), image_w,
+                      image_h};
+
+    engine::ui::image_style style;
+    style.cover = false;
+
+    style.tint =
+
+        color{255, 255, 255,
+              static_cast<std::uint8_t>(view.preview_fade.current * 255.0f)};
+
+    frame.draw->image(texture, target, style, aspect);
+}
+
+void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
+                    data::map &map_data, data::scene &item, const rect &area,
+                    float top, panel_block &covered) {
+    const row_boxes row = split_row(area, top);
+    field_caption(frame, row.label, tr(engine::i18n::key::sceneMusic));
+
+    const std::vector<std::string> labels = music_labels(map_data);
+    dropdown_state state{view.music_open, music_selected(map_data, item)};
+
+    covered.cover(state.open, row.control, labels.size());
+
+    dropdown_field(
+        frame, widget_key("dd-music"), row.control, labels, state,
+        [&game, &map_data, &item](int picked) {
+            std::string id;
+
+            if (picked > 0 &&
+                static_cast<std::size_t>(picked) <= map_data.musics.size()) {
+                id = map_data.musics[static_cast<std::size_t>(picked) - 1].id;
+            }
+
+            if (item.music_id != id) {
+                item.music_id = id;
+                game.data->map_save(map_data);
+            }
+        });
+
+    view.music_open = state.open;
+}
+
+void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
+                   data::scene &item, const rect &area, float top) {
+    const row_boxes row = split_row(area, top);
+    field_caption(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho));
+
+    const rect row_box{area.x, top, area.w, engine::ui::row_height};
+    const widget_id row_id = widget_key("scene-indoor-echo-row");
+
+    if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
+                              true)) {
+        item.indoor_echo = !item.indoor_echo;
+        game.data->map_save(map_data);
+    }
+
+    const rect box{row.control.x,
+                   row.control.y + (row.control.h - checkbox_size) * 0.5f,
+                   checkbox_size, checkbox_size};
+
+    engine::ui::checkbox(frame, widget_key("scene-indoor-echo"), box,
+                         item.indoor_echo);
+}
+
+} // namespace
+
+void draw_scene_edit(core::state &game) {
+    frame_state &frame = game.ui->frame();
+    core::map_editor_state &editor = game.map_editor;
+    data::map *map_data = editor::current_map(game);
+    data::scene *item = editor::current_scene(game);
+
+    if (map_data == nullptr || item == nullptr) {
+        frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+        core::set_screen(game, core::screen::MapEdit);
+
+        return;
+    }
+
+    if (!game.scene_view) {
+        game.scene_view = std::make_unique<scene_state>();
+    }
+
+    scene_state &view = *game.scene_view;
+    const scene_layout layout = measure_layout(frame);
+
+    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+
+    const bool scene_changed = view.synced_scene != editor.scene_index;
+
+    if (scene_changed) {
+        view.synced_scene = editor.scene_index;
+        view.preview_ready = false;
+        view.preview_fade.current = 0.0f;
+        view.preview_fade.target = 0.0f;
+        view.adjacent = {};
+        view.adjacent_open = false;
+        sync_fields(view, *item);
+    }
+
+    if (!scene_changed && !view.preview_ready) {
+        view.preview_ready = screen_assets_ready(game, core::screen::SceneEdit);
+    }
+
+    view.preview_fade.target = view.preview_ready ? 1.0f : 0.0f;
+    advance_fade(frame, view.preview_fade);
+
+    view.adjacent_modal.target = editor.adjacent_add_open ? 1.0f : 0.0f;
+    advance_fade(frame, view.adjacent_modal);
+
+    const bool blocking =
+        editor.adjacent_add_open || view.adjacent_modal.current > 0.0f;
+
+    if (!frame.blocked && consume_escape(frame)) {
+        if (frame.focus_id != 0) {
+            frame.focus_id = 0;
+        } else if (blocking) {
+            close_adjacent_dialog(game, view);
+        } else if (view.music_open || view.adjacent_open) {
+            view.music_open = false;
+            view.adjacent_open = false;
+        } else {
+            view.adjacent = {};
+            editor.adjacent_add_open = false;
+            editor.adjacent_add_index = 0;
+            core::set_screen(game, core::screen::MapEdit);
+        }
+    }
+
+    if (blocking) {
+        view.adjacent = {};
+    }
+
+    std::optional<input_block> guard;
+
+    if (blocking) {
+        guard.emplace(frame);
+    }
+
+    if (page_header(frame, tr(engine::i18n::key::sceneEdit))) {
+        view.adjacent = {};
+        view.music_open = false;
+        editor.adjacent_add_open = false;
+        editor.adjacent_add_index = 0;
+        core::set_screen(game, core::screen::MapEdit);
+    }
+
+    frame.draw->fill_rounded(layout.panel, engine::ui::theme::panel,
+                             corners{panel_radius});
+
+    frame.draw->stroke(layout.panel, engine::ui::theme::border,
+                       corners{panel_radius}, engine::ui::theme::stroke);
+
+    std::optional<input_block> outside;
+
+    if (!layout.panel.contains(frame.mouse)) {
+        outside.emplace(frame);
+    }
+
+    const std::string message = editor.message.data();
+    const text_style text_message_style = message_style();
+
+    const float message_height =
+        message.empty() ? 0.0f
+                        : frame.text->measure_height(
+                              message, text_message_style, layout.content_w);
+
+    const float name_top = row_gap;
+
+    const float image_section_top =
+        name_top + engine::ui::row_height + section_gap;
+
+    const float preview_top =
+        image_section_top + section_height + std::max(section_after, row_gap);
+
+    const float preview_box_height =
+        preview_height + engine::ui::theme::stroke * 2.0f;
+
+    const float import_top = preview_top + preview_box_height + row_gap;
+    const float message_top = import_top + import_height + row_gap;
+
+    const float position_section_top =
+        message_top + message_height + section_gap;
+
+    const float x_top = position_section_top + section_height +
+                        std::max(section_after, row_gap);
+
+    const float y_top = x_top + engine::ui::row_height + row_gap;
+    const float z_top = y_top + engine::ui::row_height + row_gap;
+    const float yaw_top = z_top + engine::ui::row_height + row_gap;
+    const float music_top = yaw_top + engine::ui::row_height + row_gap;
+
+    const float reverb_section_top =
+        music_top + engine::ui::row_height + section_gap;
+
+    const float echo_top =
+        reverb_section_top + section_height + std::max(section_after, row_gap);
+
+    const float adjacent_section_top =
+        echo_top + engine::ui::row_height + section_gap;
+
+    const float content_height = adjacent_section_top +
+                                 adjacent_panel_height(frame, *item) +
+                                 panel_padding * 2.0f;
+
+    const float offset = engine::ui::scroll_area(
+        frame, widget_key("scene-scroll"), layout.scroll, content_height);
+
+    const rect area{layout.content_x, 0.0f, layout.content_w, 0.0f};
+    const float origin = layout.content_top - offset;
+
+    const row_boxes name_row = split_row(area, origin + name_top);
+    field_caption(frame, name_row.label, tr(engine::i18n::key::sceneName));
+    text_field(frame, widget_key("scene-name"), name_row.control, view.name);
+
+    const std::string name = buffer_text(view.name.data(), view.name.size());
+
+    if (name != item->name) {
+        item->name = name;
+        game.data->map_save(*map_data);
+    }
+
+    section_title(frame, area, origin + image_section_top,
+                  tr(engine::i18n::key::sceneImage));
+
+    const rect preview_box{layout.content_x, origin + preview_top,
+                           preview_width + engine::ui::theme::stroke * 2.0f,
+                           preview_box_height};
+
+    draw_preview(game, frame, view, preview_box, *item);
+
+    const rect import_box{layout.content_x, origin + import_top, preview_width,
+                          import_height};
+
+    if (engine::ui::button(frame, widget_key("scene-import"), import_box,
+                           tr(engine::i18n::key::importImage))) {
+        core::open_dialog(game, core::dialog_kind::SceneImage,
+                          engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
+    }
+
+    if (!message.empty()) {
+        const rect message_box{layout.content_x, origin + message_top,
+                               layout.content_w, message_height};
+
+        text_style style = text_message_style;
+        style.wrap = true;
+        frame.text->draw(*frame.draw, message, message_box, style);
+    }
+
+    section_title(frame, area, origin + position_section_top,
+                  tr(engine::i18n::key::scenePosition));
+
+    const row_boxes x_row = split_row(area, origin + x_top);
+    field_caption(frame, x_row.label, tr(engine::i18n::key::scenePositionX));
+    text_field(frame, widget_key("scene-x"), x_row.control, view.x);
+
+    const row_boxes y_row = split_row(area, origin + y_top);
+    field_caption(frame, y_row.label, tr(engine::i18n::key::scenePositionY));
+    text_field(frame, widget_key("scene-y"), y_row.control, view.y);
+
+    const row_boxes z_row = split_row(area, origin + z_top);
+    field_caption(frame, z_row.label, tr(engine::i18n::key::scenePositionZ));
+    text_field(frame, widget_key("scene-z"), z_row.control, view.z);
+
+    const row_boxes yaw_row = split_row(area, origin + yaw_top);
+    field_caption(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing));
+    text_field(frame, widget_key("scene-yaw"), yaw_row.control, view.yaw);
+
+    apply_position(game, *map_data, *item, 0, view.x.data());
+    apply_position(game, *map_data, *item, 1, view.y.data());
+    apply_position(game, *map_data, *item, 2, view.z.data());
+    apply_yaw(game, *map_data, *item, view.yaw.data());
+
+    {
+        panel_block covered(frame);
+
+        draw_music_row(game, frame, view, *map_data, *item, area,
+                       origin + music_top, covered);
+
+        section_title(frame, area, origin + reverb_section_top,
+                      tr(engine::i18n::key::sceneSoundReverb));
+
+        draw_echo_row(game, frame, *map_data, *item, area, origin + echo_top);
+
+        draw_adjacent_panel(game, frame, view, *map_data, *item, area,
+                            origin + adjacent_section_top);
+    }
+
+    engine::ui::scroll_area_end(frame, widget_key("scene-scroll"),
+                                layout.scroll, content_height, offset);
+
+    outside.reset();
+    guard.reset();
+
+    if (view.adjacent_modal.current > 0.0f) {
+        draw_adjacent_modal(game, frame, view);
+    }
+}
+
+} // namespace mano::game::ui

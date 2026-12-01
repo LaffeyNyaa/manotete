@@ -1,0 +1,66 @@
+#version 440
+/*
+ * Softmax along a strided axis, applied in place. Row r covers elements
+ * x[off + r * stride + i] for i in [0, count). With stride = 1 it is a row
+ * softmax; with stride = channel count it is the column softmax used by the
+ * speaker encoder attention pooling. Each row is handled by one thread with a
+ * fixed sequential order, so results are deterministic across runs.
+ *
+ * Dispatch: x = ceil(rows / 64), y = z = 1, workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = rows, u_dim = count
+ *     u_aux0 = element offset of row 0, u_aux1 = stride between rows
+ *   binding 1: x f32 buffer (read and written in place)
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+
+    if (row >= u_rows) {
+        return;
+    }
+
+    uint base = u_aux0 + row * u_aux1;
+    float m = mano_x_data[base];
+
+    for (uint i = 1u; i < u_dim; ++i) {
+        m = max(m, mano_x_data[base + i]);
+    }
+
+    float sum = 0.0;
+
+    for (uint i = 0u; i < u_dim; ++i) {
+        float e = exp(mano_x_data[base + i] - m);
+        mano_x_data[base + i] = e;
+        sum += e;
+    }
+
+    float inv = 1.0 / sum;
+
+    for (uint i = 0u; i < u_dim; ++i) {
+        mano_x_data[base + i] *= inv;
+    }
+}

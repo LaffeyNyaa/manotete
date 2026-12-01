@@ -1,0 +1,248 @@
+# UI Toolkit
+
+The game renders its interface with the immediate-mode toolkit in
+`engine/include/mano/engine/ui`. Nothing of the interface is loaded from
+documents: every frame a screen recomputes its layout in `dp`, draws its
+widgets and handles the input the widgets consume.
+
+## Frame
+
+`engine::ui::context` owns the toolkit state. One frame looks like this:
+
+1. `context::begin_frame(width, height, pixel_width, pixel_height, delta)`
+   resolves the `dp` scale, fills the frame state and consumes the input queued
+   by `context::handle_event`.
+2. The game draws the current screen with the helpers from
+   `mano/engine/ui/widgets.h`.
+3. `context::end_frame()` runs the popups queued by the screen, hands the frame
+   to the platform text input, clears the focus when the click landed elsewhere,
+   fills the transition cover and then runs the readouts queued above it.
+4. `context::render()` submits the batched geometry to the GPU.
+
+The application draws and presents every frame with vertical sync on; there is no
+idle skip, so animations, the caret and the frame-rate overlay advance without a
+screen having to report that it is animating.
+
+The frame state (`frame_state`) exposes the mouse in `dp`, the pressed and
+released edges, the right and middle buttons, the wheel, recognized touch
+gestures, the modifier keys, the key presses of this frame, the typed text and
+the input composition. Touch input tracks stable finger ids: one finger becomes
+a tap or a pan after an 8 dp threshold, two fingers report a midpoint-anchored
+zoom scale, and an unmoving finger becomes a long press after 500 ms. A drag,
+pinch or long press suppresses the synthetic click, while a long press also
+reports the frame's right-press edge. Its input gates are:
+
+- `frame.interactive` - controls drawn while it is false still paint but take no
+  pointer input, which is how content under a modal or an open dropdown is kept
+  quiet.
+- `frame.blocked` - set by the application while a transition covers the screen,
+  so nothing reacts during a fade.
+
+`frame.popups` collects the draw calls of everything that must paint above the
+content drawn so far, such as a dropdown panel, a context menu or a modal. A
+popup is queued with `frame.popups.push_back([&] { ... });`; `end_frame` draws
+each queued layer in order with input enabled again, so the widgets inside a
+popup stay usable while the content below them is blocked. A popup may queue
+further popups, which then paint as the next layer, so a panel inside a modal
+lands above the modal instead of inside it.
+
+`frame.readouts` collects draw calls for what must stay visible over the
+transition cover, such as the frame counter in the top-right corner. They run
+after the cover is filled and take no pointer input.
+
+`frame.popup_wheel_area` holds the box of an open dropdown panel. A scroll area
+leaves the wheel alone while the pointer is inside it, so a dropdown under the
+pointer scrolls instead of the list behind it.
+
+## Layout
+
+All sizes are `dp` against a 1280x720 reference. `rect` has `right()`,
+`bottom()`, `center_x()`, `center_y()`, `contains()`, `empty()`, `inset()`,
+`offset()`, `intersect()`, `take_top()` and `take_left()`; `take_top(height)`
+and `take_left(width)` advance the rect past the taken strip and return the
+strip, which keeps a vertical or horizontal layout readable.
+
+Text is drawn through `frame.text->draw()` and measured with
+`frame.text->measure()`, `measure_height()` and `elide()`; a `text_style` holds
+the size, the face (`Body` or `Title`), the tint, the alignment, wrapping, the
+ellipsis flag, the line height and the reveal count. A negative `reveal` shows
+the whole run; otherwise it counts code points and scales the tint of every
+glyph from its own position, so a typewriter can reveal a line character by
+character with the newest character fading in and the layout never reflowing.
+Never hardcode a width for a label: a button gets its width from
+`engine::ui::button` only when the caller passes a box, so compute it with the
+game-side `button_width()` helper.
+
+Every glyph the interface uses must exist in the system font family; the toolkit
+picks the body, title and fallback faces from the installed fonts and bakes the
+glyphs it needs into distance-field atlas pages once, so any `dp` scale samples
+the same field instead of rasterizing again.
+
+## Widgets
+
+`widgets.h` provides pressable, button, checkbox, slider, text input, tab,
+dropdown value and panel, progress bar, card, modal backdrop, modal panel, scroll
+area and page title. Every widget takes a `widget_id` built with
+`widget_key(name)` or `widget_key(name, index)`; the id keeps the hover, press,
+scroll, drag, caret and open state of that widget between frames. Ids must stay
+stable for the whole life of a screen.
+
+A control completes a press only when the release lands inside its own box, so a
+control in a layer below that shares the id cannot consume the popup's click;
+popups and dialogs drawn above a screen that already shows the shared footer ids
+pass their own ids through `dialog_footer`, so the hidden footer neither
+animates nor eats the popup's press.
+
+Widgets report interaction through their return value. A button returns true on
+the frame it was clicked, a card returns its pressed and deleted flags, a text
+input returns whether the text changed, whether the player submitted it and
+whether it holds the focus. Screens act on those values right after drawing the
+widget; hit-testing follows draw order, so draw stacked controls in the order
+they should be hit.
+
+Hover, press, focus, caret and dropdown reveal are per-widget animation values
+that the widgets advance themselves, so a screen only stores the logical state
+(open, selected, focused) and never an alpha. The caret eases between visible
+and invisible instead of switching at a fixed half-period, restarts fully
+visible on focus, clicks and text changes, and eases out after blur. A dropdown
+separates the two jobs that used to be one call: `dropdown_panel_pick` runs
+while the screen is drawn, so the picked index reaches the screen with its own
+state still valid, and `dropdown_panel` only paints the panel from a popup, so
+a capture-free copy is enough and the panel still lands above later rows.
+
+A dropdown panel scrolls when its options do not fit: the wheel, a one-finger
+pan over the panel and its draggable scrollbar all move it, and a scroll area
+below leaves the wheel to the open panel, even when every option fits. The
+wheel moves a target offset that the panel eases toward, so a step settles
+smoothly; the pan and the scrollbar follow the pointer 1:1. Every generic
+`scroll_area` uses the same glide, while its pan and scrollbar stay immediate.
+`dropdown_panel(frame, id, value_box, options, selected, reveal, opacity)`
+takes the dropdown's own `id`, so the panel keeps its target and eased
+offsets between frames, and an `opacity` that fades it with the chrome around
+it. Picking uses the eased offset, so a click lands on the row the player sees
+while the list is still settling. The hot row is a rounded highlight: its top
+corners follow the panel radius on the first visible row and its bottom corners
+do on the last, so no square corner shows over the rounded panel. Holding an
+option eases its highlight toward the pressed color, so the press reads as part
+of the animation rather than an instant swap. The selected row is never filled,
+because its color would equal the panel background.
+
+A button, dropdown or checkbox that becomes usable or unusable blends between
+the disabled colors and its own face, stroke and text over about 150 ms instead
+of switching, while a fully disabled control still paints exactly the disabled
+triple. The `button_style::danger` flag paints destructive actions, such as the
+script editor's delete and voice buttons, in the deep accent.
+
+## Text input
+
+The focused text field reports itself on the frame state with `text_focus_id`,
+its box, the caret offset and the caret rectangle; `context::end_frame` turns
+that into `SDL_StartTextInput`/`SDL_SetTextInputArea` so the platform input
+method opens and follows the caret. A screen never starts or stops text input
+itself, and the composition string is drawn at the caret while the input method
+is composing.
+
+Typing and pasting both go through `text_insert`: it replaces the selected range
+before checking the length limit, so a full field can be retyped after selecting
+its contents, and it filters only the incoming characters, never the text the
+field already holds. A `text_charset::Digits` field keeps only ASCII digits this
+way, which is how the player-limit and UDP-port rows reject letters. Losing the
+focus collapses the caret onto the anchor, so a stale selection neither stays
+highlighted on an idle field nor comes back when the field is focused again.
+
+On a device with an on-screen keyboard the window itself never shrinks: Android
+keeps the fullscreen surface and only reports how much of it the input method
+covers. `context` therefore polls `engine::platform::on_screen_keyboard_height`,
+pans the whole frame up until `text_focus_caret` sits above the keyboard, and
+shifts the pointer by the same pan, so the interface a player sees is exactly the
+interface that receives the clicks. The pan is animated in and out so the
+keyboard never snaps the screen.
+
+## Text
+
+No font files ship with the game; `engine::ui::font_set` searches the system
+font directories once at construction and reads each file it picks once, and
+every rasterizer — the one on the drawing thread and one per bake worker — opens
+its faces on those same bytes, so the expensive font search never runs per
+worker. FreeType rasterizes each glyph once at a fixed
+48 pixels per em into a signed distance field, which the engine copies into a
+2048x2048 page of one single-channel `R8` texture that is uploaded once and then
+patched with one `texture_update_r8` per glyph. The field carries six texels of
+spread and one texel of padding, and the shader turns it into coverage, so a
+glyph keeps its edges at any size and any window scale.
+
+The atlas grows to eight pages of 4 MiB each. When a glyph that a fresh page
+could hold still finds no room — the eight pages are full, or creating a page
+failed — the failure is remembered, and `text_engine::begin_frame` reopens the
+atlas at the start of the next frame, before the frame records any geometry that
+refers to the old pages: every page is dropped, the glyph cache is cleared and
+the queued code points bake again in the background. A glyph larger than a page
+never triggers a rebuild, because it could not fit one.
+
+Baking every glyph takes a second or so, so the loading screen bakes its own text
+first and only then appears: `context::begin_splash_text` bakes the two stage
+titles and the percentage in both faces, `context::begin_font_prebake` queues
+every code point the text tables use plus the ASCII range and the interface
+symbols, and the queued glyphs then rasterize on background threads while the
+loading screen is up. `context::splash_frame(phase, progress, done)` draws one
+panel for both stages with the title chosen by `phase` and the composed
+`progress`, and packs what the threads finished within its per-frame budget; the
+game draws the queued glyphs on the next screen without waiting for anything.
+
+A glyph outside the queued set never stalls a frame either: the drawing thread
+takes its advance from the font metrics alone and queues the image, and
+`text_engine::begin_frame` packs the finished glyphs within a small per-frame
+budget, so the character appears a frame or two later instead of the frame that
+first prints it waiting for FreeType and a texture upload.
+
+Wrapped layouts are cached per text, style and width. Every `begin_frame`
+resolves the scale from the window's pixel size: `target_ui_scale` returns the
+1280x720 ratio clamped to `0.6~3.0`, and the context recomputes the `dp` size as
+the pixel size divided by that scale and hands the scale to
+`text_engine::set_scale`. Nothing marks the frame dirty, because screens rebuild
+their draw list every frame, so the first frame after a resize is already drawn
+at the new size and the new `dp` size. Glyphs and distance fields are scale
+independent, so `set_scale` only records the float; the layout cache survives the
+resize.
+
+## Theme
+
+`theme.h` holds the palette and metrics. Draw hierarchy with the color steps, the
+1 dp strokes and the two-stop gradients; no shadows, glows or filters exist.
+Colors are straight alpha and the toolkit premultiplies them on upload, which
+lets a screen fade anything by scaling its tint alpha.
+
+`engine/include/mano/engine/ui/draw_list.h` is the escape hatch for shapes the
+widgets do not cover: `fill`, `fill_rounded`, `fill_gradient`, `stroke`,
+`image` and a rectangular `push_clip`/`pop_clip`. Rounded
+rectangles carry their box and corner radii in the vertex stream and the shader
+covers them with a rounded-box distance field, so corners and strokes are
+anti-aliased at any scale and cost the same as a plain quad.
+
+## Game helpers
+
+`game/include/mano/game/ui/screen.h` builds the shared page shell on top of the
+toolkit: the page padding, the back button and title header, label-sized buttons,
+the asset image cache bridge and the char-array text field bridges.
+
+`game/include/mano/game/ui/form.h` holds the form vocabulary: split rows, section
+titles, dropdown fields that queue their panel as a popup, dialog panels and
+footers, a scope that blocks input, and an image box that keeps its aspect.
+
+A fading dialog passes one opacity to every helper it draws with:
+`modal_backdrop`, `dialog_panel`, `dialog_footer`, `dropdown_field`,
+`dropdown_animated`, `text_input`, `checkbox`, `scroll_area_end` and
+`button_style::alpha` all take it, so the panel, labels, controls, option panels
+and scrollbar fade as one; a screen never fades the backdrop alone. The dialog
+stays blocked, its own footer and dropdowns included, until the fade in settles,
+and keeps drawing while it fades out.
+
+`game/include/mano/game/ui/cards.h` holds the card grids used by the character,
+map and sprite lists: measuring and drawing a wrapped grid, drag reordering, the
+plus card, the delete cross and its confirmation dialogs.
+
+## Verification
+
+`tests/src/test_ui_widgets.cpp` covers the toolkit's layout, wrapping and
+hit-testing logic. Screens were ported against reference captures of the old UI
+at 1280x720, kept locally in `build/ui-shots/baseline`.

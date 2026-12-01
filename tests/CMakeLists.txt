@@ -1,0 +1,60 @@
+find_package(Catch2 CONFIG REQUIRED)
+include(Catch)
+
+add_executable(
+    mano_tests
+    src/test_about_document.cpp
+    src/test_base64.cpp
+    src/test_data.cpp
+    src/test_data_io.cpp
+    src/test_data_names.cpp
+    src/test_data_package.cpp
+    src/test_digest_memo.cpp
+    src/test_file.cpp
+    src/test_locales.cpp
+    src/test_log.cpp
+    src/test_map_floor.cpp
+    src/test_map_links.cpp
+    src/test_music.cpp
+    src/test_music_audio.cpp
+    src/test_moderation.cpp
+    src/test_online_voice.cpp
+    src/test_protocol.cpp
+    src/test_recording_journal.cpp
+    src/test_recording_package.cpp
+    src/test_recording_library.cpp
+    src/test_recording_replay.cpp
+    src/test_resource_store.cpp
+    src/test_room_notices.cpp
+    src/test_room_people.cpp
+    src/test_scene_adjacency.cpp
+    src/test_scene_echo.cpp
+    src/test_script_model.cpp
+    src/test_script_package.cpp
+    src/test_script_voice_generation.cpp
+    src/test_settings.cpp
+    src/test_sha256.cpp
+    src/test_sse.cpp
+    src/test_stage_layout.cpp
+    src/test_temp_dir.cpp
+    src/test_typewriter.cpp
+    src/test_ui_dialogs.cpp
+    src/test_ui_scale.cpp
+    src/test_ui_touch.cpp
+    src/test_ui_widgets.cpp
+    src/test_video_timeline.cpp
+    src/test_voice_gains.cpp
+    src/test_voice_reverb.cpp
+    src/test_voice_tail.cpp
+    src/test_voiceprint.cpp)
+
+target_include_directories(
+    mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                       ${PROJECT_SOURCE_DIR}/engine/src/ui)
+
+target_link_libraries(mano_tests PRIVATE mano_engine mano_game
+                                         Catch2::Catch2WithMain)
+
+mano_engine_configure_target(mano_tests)
+
+catch_discover_tests(mano_tests)

@@ -1,0 +1,384 @@
+#include "mano/game/about/document.h"
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+namespace mano::game::about {
+
+namespace {
+
+/** Printed where the device font has no glyph for a typographic symbol. The
+    rasterizer substitutes a question mark for a missing glyph, so folding is
+    what keeps legal prose about quotes, dashes and copyright signs readable
+    without touching the stored files. */
+struct glyph_fold {
+    char32_t from;
+    std::string_view to;
+};
+
+constexpr glyph_fold glyph_folds[] = {
+    {U'\u00A0', " "},  {U'\u00A7', "Sec. "}, {U'\u00A9', "(c)"},
+    {U'\u00AB', "\""}, {U'\u00AE', "(r)"},   {U'\u00B0', "deg"},
+    {U'\u00B7', "*"},  {U'\u00BB', "\""},    {U'\u00D7', "x"},
+    {U'\u2002', " "},  {U'\u2003', " "},     {U'\u2007', " "},
+    {U'\u2008', " "},  {U'\u2009', " "},     {U'\u200A', " "},
+    {U'\u200B', ""},   {U'\u200C', ""},      {U'\u200D', ""},
+    {U'\u2010', "-"},  {U'\u2011', "-"},     {U'\u2012', "-"},
+    {U'\u2013', "-"},  {U'\u2014', " - "},   {U'\u2015', "-"},
+    {U'\u2018', "'"},  {U'\u2019', "'"},     {U'\u201A', ","},
+    {U'\u201B', "'"},  {U'\u201C', "\""},    {U'\u201D', "\""},
+    {U'\u201E', "\""}, {U'\u2026', "..."},   {U'\u202F', " "},
+    {U'\u205F', " "},  {U'\u2060', ""},      {U'\u2122', "(tm)"},
+    {U'\u2212', "-"},  {U'\uFEFF', ""},
+};
+
+/** Decodes the code point at `offset` and returns the offset just past it, so
+    the caller always advances; a truncated sequence yields its leading byte. */
+std::size_t decode_codepoint(std::string_view text, std::size_t offset,
+                             char32_t &codepoint) {
+    const auto lead = static_cast<unsigned char>(text[offset]);
+
+    std::size_t length = 1;
+    char32_t value = lead;
+
+    if ((lead & 0xE0u) == 0xC0u) {
+        length = 2;
+        value = lead & 0x1Fu;
+    } else if ((lead & 0xF0u) == 0xE0u) {
+        length = 3;
+        value = lead & 0x0Fu;
+    } else if ((lead & 0xF8u) == 0xF0u) {
+        length = 4;
+        value = lead & 0x07u;
+    }
+
+    if (offset + length > text.size()) {
+        codepoint = lead;
+
+        return offset + 1;
+    }
+
+    for (std::size_t index = 1; index < length; ++index) {
+        const auto byte = static_cast<unsigned char>(text[offset + index]);
+
+        if ((byte & 0xC0u) != 0x80u) {
+            codepoint = lead;
+
+            return offset + 1;
+        }
+
+        value = (value << 6u) | (byte & 0x3Fu);
+    }
+
+    codepoint = value;
+
+    return offset + length;
+}
+
+/** A symbol with no entry falls out of the text instead of reaching the
+    rasterizer: a dropped symbol always beats a page full of question marks. */
+void append_folded(std::string &out, std::string_view text) {
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        char32_t codepoint = 0;
+        const std::size_t next = decode_codepoint(text, offset, codepoint);
+
+        if (codepoint < 0x80u) {
+            out.push_back(static_cast<char>(codepoint));
+        } else {
+            for (const glyph_fold &fold : glyph_folds) {
+                if (fold.from == codepoint) {
+                    out.append(fold.to);
+
+                    break;
+                }
+            }
+        }
+
+        offset = next;
+    }
+}
+
+/** A line of one repeated punctuation character is a divider the upstream used
+    between license blocks; merged into the text around it the run would turn
+    into a stray line of dashes, so it keeps a paragraph of its own. */
+bool is_separator_line(std::string_view line) {
+    if (line.size() < 3) {
+        return false;
+    }
+
+    const char glyph = line.front();
+
+    const bool prose = (glyph >= 'A' && glyph <= 'Z') ||
+                       (glyph >= 'a' && glyph <= 'z') ||
+                       (glyph >= '0' && glyph <= '9') || glyph == ' ';
+
+    if (prose) {
+        return false;
+    }
+
+    for (const char character : line) {
+        if (character != glyph) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/** License files wrap at the upstream's own column, which would leave ragged
+    short lines and split words across the pane; a blank line starts a
+    paragraph, the hard wraps inside one are rejoined, and the pane then wraps
+    the whole paragraph to its own width. */
+void append_reflowed(std::string &out, std::string_view text) {
+    std::string paragraph;
+    bool started = false;
+
+    const auto emit = [&out, &started](std::string_view block) {
+        if (block.empty()) {
+            return;
+        }
+
+        if (started) {
+            out.append("\n\n");
+        }
+
+        out.append(block);
+        started = true;
+    };
+
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        const std::size_t break_at = text.find('\n', offset);
+
+        const std::size_t line_end =
+            break_at == std::string_view::npos ? text.size() : break_at;
+
+        std::string_view line = text.substr(offset, line_end - offset);
+
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
+                                 line.back() == '\t')) {
+            line.remove_suffix(1);
+        }
+
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+            line.remove_prefix(1);
+        }
+
+        if (line.empty() || is_separator_line(line)) {
+            emit(paragraph);
+            paragraph.clear();
+
+            if (!line.empty()) {
+                emit(line);
+            }
+        } else {
+            if (!paragraph.empty()) {
+                paragraph.push_back(' ');
+            }
+
+            paragraph.append(line);
+        }
+
+        if (break_at == std::string_view::npos) {
+            break;
+        }
+
+        offset = break_at + 1;
+    }
+
+    emit(paragraph);
+}
+
+/** Folds one Markdown line to the plain prose the pane shows: code spans and
+    emphasis lose their markers, and a link keeps its text, carrying the
+    address only when it points at the web rather than into the repository. */
+void append_markup_folded(std::string &out, std::string_view line) {
+    std::size_t index = 0;
+
+    while (index < line.size()) {
+        const char character = line[index];
+
+        if (character == '`') {
+            ++index;
+            continue;
+        }
+
+        if (character == '*' && index + 1 < line.size() &&
+            line[index + 1] == '*') {
+            index += 2;
+            continue;
+        }
+
+        if (character == '[') {
+            const std::size_t close = line.find(']', index + 1);
+
+            if (close != std::string_view::npos && close + 1 < line.size() &&
+                line[close + 1] == '(') {
+                const std::size_t end = line.find(')', close + 2);
+
+                if (end != std::string_view::npos) {
+                    append_markup_folded(
+                        out, line.substr(index + 1, close - index - 1));
+
+                    const std::string_view target =
+                        line.substr(close + 2, end - close - 2);
+
+                    if (target.starts_with("http://") ||
+                        target.starts_with("https://")) {
+                        out.append(" (");
+                        out.append(target);
+                        out.push_back(')');
+                    }
+
+                    index = end + 1;
+                    continue;
+                }
+            }
+        }
+
+        out.push_back(character);
+        ++index;
+    }
+}
+
+/** Turns the Markdown structure into the pane's paragraph stream: a heading is
+    a block of its own, a bullet keeps one line, and a quote merges into its
+    paragraph, so the written offer reads like the license pages beside it. */
+void append_markdown_folded(std::string &out, std::string_view text) {
+    std::string paragraph;
+    bool started = false;
+
+    const auto emit = [&out, &started](std::string_view block) {
+        if (block.empty()) {
+            return;
+        }
+
+        if (started) {
+            out.append("\n\n");
+        }
+
+        out.append(block);
+        started = true;
+    };
+
+    const auto flush = [&emit, &paragraph] {
+        emit(paragraph);
+        paragraph.clear();
+    };
+
+    const auto append_line = [&paragraph](std::string_view line) {
+        if (!paragraph.empty()) {
+            paragraph.push_back(' ');
+        }
+
+        append_markup_folded(paragraph, line);
+    };
+
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        const std::size_t break_at = text.find('\n', offset);
+
+        const std::size_t line_end =
+            break_at == std::string_view::npos ? text.size() : break_at;
+
+        std::string_view line = text.substr(offset, line_end - offset);
+
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
+                                 line.back() == '\t')) {
+            line.remove_suffix(1);
+        }
+
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+            line.remove_prefix(1);
+        }
+
+        if (line.empty()) {
+            flush();
+        } else if (line.front() == '#') {
+            flush();
+
+            std::size_t hashes = 0;
+
+            while (hashes < line.size() && line[hashes] == '#') {
+                ++hashes;
+            }
+
+            line.remove_prefix(hashes);
+
+            if (!line.empty() && line.front() == ' ') {
+                line.remove_prefix(1);
+            }
+
+            std::string heading;
+            append_markup_folded(heading, line);
+            emit(heading);
+        } else if (line.size() >= 2 &&
+                   (line.front() == '-' || line.front() == '*' ||
+                    line.front() == '+') &&
+                   line[1] == ' ') {
+            flush();
+            paragraph.assign("- ");
+            append_markup_folded(paragraph, line.substr(2));
+        } else if (line.front() == '>') {
+            line.remove_prefix(1);
+
+            if (!line.empty() && line.front() == ' ') {
+                line.remove_prefix(1);
+            }
+
+            append_line(line);
+        } else {
+            append_line(line);
+        }
+
+        if (break_at == std::string_view::npos) {
+            break;
+        }
+
+        offset = break_at + 1;
+    }
+
+    flush();
+}
+
+} // namespace
+
+std::string format_license(std::string_view text) {
+    std::string folded;
+    folded.reserve(text.size());
+
+    append_folded(folded, text);
+
+    std::string reflowed;
+    reflowed.reserve(folded.size());
+
+    append_reflowed(reflowed, folded);
+
+    return reflowed;
+}
+
+std::string format_markdown(std::string_view text) {
+    std::string folded;
+    folded.reserve(text.size());
+
+    append_folded(folded, text);
+
+    std::string flattened;
+    flattened.reserve(folded.size());
+
+    append_markdown_folded(flattened, folded);
+
+    std::string reflowed;
+    reflowed.reserve(flattened.size());
+
+    append_reflowed(reflowed, flattened);
+
+    return reflowed;
+}
+
+} // namespace mano::game::about

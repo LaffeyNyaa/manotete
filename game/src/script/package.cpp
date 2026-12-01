@@ -1,0 +1,664 @@
+#include "mano/game/script/package.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <random>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/archive.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/data/model.h"
+#include "mano/game/data/script.h"
+
+namespace mano::game::script {
+
+namespace {
+
+namespace fs = std::filesystem;
+
+using json = nlohmann::ordered_json;
+using engine::platform::file::native_path;
+
+constexpr int package_version = 1;
+constexpr const char *manifest_name = "manifest.json";
+constexpr const char *asset_prefix = "assets/";
+
+struct pending_write {
+    std::string path;
+    bool had_original = false;
+    std::vector<std::uint8_t> original;
+};
+
+package_result fail(std::string_view key) {
+    package_result result;
+    result.error = std::string(engine::i18n::tr(key));
+    return result;
+}
+
+std::string random_token() {
+    static std::mt19937_64 rng{std::random_device{}()};
+    return std::to_string(rng());
+}
+
+bool ensure_parent(const std::string &file_path) {
+    std::error_code error;
+    fs::create_directories(native_path(file_path).parent_path(), error);
+    return !error;
+}
+
+bool write_bytes(const std::string &path,
+                 const std::vector<std::uint8_t> &bytes) {
+    if (!ensure_parent(path)) {
+        return false;
+    }
+
+    return engine::platform::file::write(path, bytes.data(), bytes.size());
+}
+
+json script_to_json(const data::script_document &script) {
+    json root;
+    root["id"] = script.id;
+    root["name"] = script.name;
+    root["map_id"] = script.map_id;
+
+    json scenes = json::array();
+
+    for (const data::script_scene_entry &entry : script.scenes) {
+        json scene_item;
+        scene_item["name"] = entry.name;
+        scene_item["map_scene"] = entry.map_scene;
+
+        json lines = json::array();
+
+        for (const data::script_line &line : entry.lines) {
+            json line_item;
+            line_item["text"] = line.text;
+            line_item["speaker"] = line.speaker;
+            line_item["spoken_text"] = line.spoken_text;
+            line_item["voice"] = line.voice;
+            line_item["voice_ready"] = line.voice_ready;
+            line_item["music_id"] = line.music_id;
+
+            json actors = json::array();
+
+            for (const data::script_actor &actor : line.actors) {
+                json actor_item;
+                actor_item["character_id"] = actor.character_id;
+                actor_item["expression"] = actor.expression;
+                actor_item["position"] = actor.position;
+                actors.push_back(std::move(actor_item));
+            }
+
+            line_item["actors"] = std::move(actors);
+            lines.push_back(std::move(line_item));
+        }
+
+        scene_item["lines"] = std::move(lines);
+        scenes.push_back(std::move(scene_item));
+    }
+
+    root["scenes"] = std::move(scenes);
+    return root;
+}
+
+json map_to_json(const data::map *map_data) {
+    json root = json::object();
+
+    if (map_data == nullptr) {
+        return root;
+    }
+
+    root["id"] = map_data->id;
+    root["name"] = map_data->name;
+    root["thumbnail"] = map_data->thumbnail;
+    root["spawn_scene"] = map_data->spawn_scene;
+
+    json scenes = json::array();
+
+    for (const data::scene &scene_data : map_data->scenes) {
+        json item;
+        item["name"] = scene_data.name;
+        item["image"] = scene_data.image;
+
+        item["position"] =
+
+            json::array({scene_data.position[0], scene_data.position[1],
+                         scene_data.position[2]});
+
+        item["yaw"] = scene_data.yaw;
+        item["indoor_echo"] = scene_data.indoor_echo;
+        item["adjacent"] = scene_data.adjacent;
+        item["music_id"] = scene_data.music_id;
+        scenes.push_back(std::move(item));
+    }
+
+    root["scenes"] = std::move(scenes);
+
+    json musics = json::array();
+
+    for (const data::music_track &music : map_data->musics) {
+        json item;
+        item["id"] = music.id;
+        item["name"] = music.name;
+        item["rel"] = music.rel;
+        item["gain"] = music.gain;
+        item["global"] = music.global;
+        musics.push_back(std::move(item));
+    }
+
+    root["musics"] = std::move(musics);
+    return root;
+}
+
+const data::map *find_map(const data::store &data, const std::string &id) {
+    for (const data::map &map_data : data.maps()) {
+        if (map_data.id == id) {
+            return &map_data;
+        }
+    }
+
+    return nullptr;
+}
+
+bool script_from_json(const json &root, data::script_document &out) {
+    if (!root.is_object()) {
+        return false;
+    }
+
+    data::script_document result;
+    result.name = std::string(engine::i18n::tr(engine::i18n::key::scriptNew));
+
+    if (const auto it = root.find("id"); it != root.end() && it->is_string()) {
+        result.id = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("name");
+        it != root.end() && it->is_string()) {
+        result.name = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("map_id");
+        it != root.end() && it->is_string()) {
+        result.map_id = it->get<std::string>();
+    }
+
+    const auto scenes = root.find("scenes");
+
+    if (scenes != root.end() && scenes->is_array()) {
+        for (const json &scene_item : *scenes) {
+            if (!scene_item.is_object()) {
+                continue;
+            }
+
+            std::string scene_name(
+                engine::i18n::tr(engine::i18n::key::labelScene));
+
+            if (const auto name = scene_item.find("name");
+                name != scene_item.end() && name->is_string()) {
+                scene_name = name->get<std::string>();
+            }
+
+            int map_scene = -1;
+
+            if (const auto index = scene_item.find("map_scene");
+                index != scene_item.end() && index->is_number()) {
+                map_scene = index->get<int>();
+
+                if (map_scene < -1) {
+                    map_scene = -1;
+                }
+            }
+
+            const int scene_index =
+                result.scene_add(std::move(scene_name), map_scene);
+
+            data::script_scene_entry &entry =
+                result.scenes[static_cast<std::size_t>(scene_index)];
+
+            const auto lines = scene_item.find("lines");
+
+            if (lines == scene_item.end() || !lines->is_array()) {
+                continue;
+            }
+
+            for (const json &line_item : *lines) {
+                if (!line_item.is_object()) {
+                    continue;
+                }
+
+                std::string text_value;
+
+                if (const auto text_field = line_item.find("text");
+                    text_field != line_item.end() && text_field->is_string()) {
+                    text_value = text_field->get<std::string>();
+                }
+
+                const int line_index =
+                    result.line_add(static_cast<std::size_t>(scene_index),
+                                    std::move(text_value));
+
+                data::script_line &line =
+                    entry.lines[static_cast<std::size_t>(line_index)];
+
+                if (const auto music_id = line_item.find("music_id");
+                    music_id != line_item.end() && music_id->is_string()) {
+                    line.music_id = music_id->get<std::string>();
+                }
+
+                if (const auto speaker = line_item.find("speaker");
+                    speaker != line_item.end() && speaker->is_string()) {
+                    line.speaker = speaker->get<std::string>();
+                }
+
+                if (const auto spoken = line_item.find("spoken_text");
+                    spoken != line_item.end() && spoken->is_string()) {
+                    line.spoken_text = spoken->get<std::string>();
+                }
+
+                if (const auto voice = line_item.find("voice");
+                    voice != line_item.end() && voice->is_string()) {
+                    line.voice = voice->get<std::string>();
+                }
+
+                if (const auto ready = line_item.find("voice_ready");
+                    ready != line_item.end() && ready->is_boolean()) {
+                    line.voice_ready = ready->get<bool>();
+                }
+
+                const auto actors = line_item.find("actors");
+
+                if (actors == line_item.end() || !actors->is_array()) {
+                    continue;
+                }
+
+                for (const json &actor_item : *actors) {
+                    if (line.actors.size() >= data::script_actor_limit) {
+                        break;
+                    }
+
+                    if (!actor_item.is_object()) {
+                        continue;
+                    }
+
+                    const auto character_id = actor_item.find("character_id");
+                    const auto expression = actor_item.find("expression");
+
+                    if (character_id == actor_item.end() ||
+                        !character_id->is_string() ||
+                        expression == actor_item.end() ||
+                        !expression->is_string()) {
+                        continue;
+                    }
+
+                    data::script_actor actor;
+                    actor.character_id = character_id->get<std::string>();
+                    actor.expression = expression->get<std::string>();
+
+                    if (const auto position = actor_item.find("position");
+                        position != actor_item.end() && position->is_number()) {
+                        actor.position = std::clamp(position->get<int>(), 0, 2);
+                    }
+
+                    line.actors.push_back(std::move(actor));
+                }
+            }
+        }
+    }
+
+    out = std::move(result);
+    return true;
+}
+
+std::string unique_script_id(const data::store &data,
+                             const std::string &preferred) {
+    auto used = [&data](const std::string &candidate) {
+        for (const data::script_document &script : data.scripts()) {
+            if (script.id == candidate) {
+                return true;
+            }
+        }
+
+        const std::string directory = engine::platform::file::join(
+            data.user_dir(), "scripts/" + candidate);
+
+        return engine::platform::file::exists(directory);
+    };
+
+    if (!preferred.empty() && !used(preferred)) {
+        return preferred;
+    }
+
+    for (std::size_t candidate = 1;; ++candidate) {
+        char buffer[data::id_capacity];
+        std::snprintf(buffer, sizeof(buffer), "script_%03zu", candidate);
+
+        if (!used(buffer)) {
+            return buffer;
+        }
+    }
+}
+
+std::string rewrite_script_prefix(const std::string &value,
+                                  const std::string &from_id,
+                                  const std::string &to_id) {
+    const std::string prefix = "scripts/" + from_id + "/";
+
+    if (from_id.empty() || value.rfind(prefix, 0) != 0) {
+        return value;
+    }
+
+    return "scripts/" + to_id + "/" + value.substr(prefix.size());
+}
+
+void rollback_writes(std::vector<pending_write> &writes) {
+    for (auto it = writes.rbegin(); it != writes.rend(); ++it) {
+        std::error_code error;
+
+        if (it->had_original) {
+            engine::platform::file::write(it->path, it->original.data(),
+                                          it->original.size());
+        } else {
+            fs::remove(native_path(it->path), error);
+        }
+    }
+}
+
+} // namespace
+
+package_result export_script(const data::store &data,
+                             const data::script_document &script,
+                             const std::string &output_path) {
+    const std::vector<std::string> assets = data::script_assets(script, data);
+
+    std::vector<engine::platform::archive::entry> entries;
+    json asset_list = json::array();
+
+    for (const std::string &relative : assets) {
+        std::vector<std::uint8_t> bytes;
+
+        try {
+            bytes = engine::platform::file::read(data.path(relative));
+        } catch (const std::exception &) {
+            return fail(engine::i18n::key::scriptErrorAsset);
+        }
+
+        entries.push_back(
+            {std::string(asset_prefix) + relative, std::move(bytes)});
+
+        asset_list.push_back(relative);
+    }
+
+    json manifest;
+    manifest["version"] = package_version;
+    manifest["script"] = script_to_json(script);
+    manifest["map"] = map_to_json(find_map(data, script.map_id));
+    manifest["assets"] = std::move(asset_list);
+
+    const std::string manifest_text = manifest.dump(4);
+    std::vector<engine::platform::archive::entry> package_entries;
+
+    package_entries.push_back(
+
+        {manifest_name, std::vector<std::uint8_t>(manifest_text.begin(),
+                                                  manifest_text.end())});
+
+    for (engine::platform::archive::entry &entry : entries) {
+        package_entries.push_back(std::move(entry));
+    }
+
+    const fs::path output = native_path(output_path);
+    const std::size_t slash = output_path.find_last_of("/\\");
+
+    const std::string parent_text = slash == std::string::npos
+                                        ? std::string()
+                                        : output_path.substr(0, slash);
+
+    const std::string filename = slash == std::string::npos
+                                     ? output_path
+                                     : output_path.substr(slash + 1);
+
+    fs::path parent = native_path(parent_text);
+
+    if (parent.empty()) {
+        parent = fs::current_path();
+    }
+
+    const std::string parent_prefix =
+        parent_text.empty() ? std::string() : parent_text + "/";
+
+    const std::string temporary =
+        parent_prefix + "." + filename + ".tmp_" + random_token();
+
+    if (!engine::platform::archive::write(temporary, package_entries)) {
+        std::error_code error;
+        fs::remove(native_path(temporary), error);
+        return fail(engine::i18n::key::scriptErrorSave);
+    }
+
+    std::error_code error;
+    fs::create_directories(parent, error);
+    error.clear();
+    fs::remove(output, error);
+    error.clear();
+    fs::rename(native_path(temporary), output, error);
+
+    if (error) {
+        std::error_code cleanup;
+        fs::remove(native_path(temporary), cleanup);
+        return fail(engine::i18n::key::scriptErrorSave);
+    }
+
+    package_result result;
+    result.ok = true;
+    return result;
+}
+
+package_result import_script(data::store &data, const std::string &package_path,
+                             std::string &imported_id) {
+    std::vector<engine::platform::archive::entry> entries;
+
+    if (!engine::platform::archive::read(package_path, entries)) {
+        return fail(engine::i18n::key::scriptErrorInvalidPackage);
+    }
+
+    const auto manifest_entry =
+        std::find_if(entries.begin(), entries.end(),
+                     [](const engine::platform::archive::entry &entry) {
+                         return entry.name == manifest_name;
+                     });
+
+    if (manifest_entry == entries.end()) {
+        return fail(engine::i18n::key::scriptErrorInvalidPackage);
+    }
+
+    json manifest;
+
+    try {
+        manifest = json::parse(manifest_entry->bytes.begin(),
+                               manifest_entry->bytes.end());
+    } catch (const std::exception &) {
+        return fail(engine::i18n::key::scriptErrorInvalidPackage);
+    }
+
+    const auto version = manifest.find("version");
+    const auto script_json = manifest.find("script");
+    const auto map_json = manifest.find("map");
+    const auto assets_json = manifest.find("assets");
+
+    if (!manifest.is_object() || version == manifest.end() ||
+        !version->is_number() || version->get<int>() != package_version ||
+        script_json == manifest.end() || !script_json->is_object() ||
+        map_json == manifest.end() || !map_json->is_object() ||
+        assets_json == manifest.end() || !assets_json->is_array()) {
+        return fail(engine::i18n::key::scriptErrorInvalidPackage);
+    }
+
+    data::script_document imported;
+
+    if (!script_from_json(*script_json, imported)) {
+        return fail(engine::i18n::key::scriptErrorInvalidPackage);
+    }
+
+    if (!data::script_name_trim(imported.name).empty() &&
+        !data::script_name_available(data, imported.name)) {
+        return fail(engine::i18n::key::scriptErrorNameTaken);
+    }
+
+    std::vector<std::string> asset_paths;
+    std::vector<std::pair<std::string, std::vector<std::uint8_t>>> payloads;
+
+    for (const json &item : *assets_json) {
+        if (!item.is_string()) {
+            return fail(engine::i18n::key::scriptErrorInvalidPackage);
+        }
+
+        const std::string relative = item.get<std::string>();
+
+        if (!engine::platform::archive::safe_relative(relative)) {
+            return fail(engine::i18n::key::scriptErrorInvalidPackage);
+        }
+
+        if (std::find(asset_paths.begin(), asset_paths.end(), relative) !=
+            asset_paths.end()) {
+            continue;
+        }
+
+        const std::string entry_name = std::string(asset_prefix) + relative;
+
+        const auto asset = std::find_if(
+            entries.begin(), entries.end(),
+            [&entry_name](const engine::platform::archive::entry &e) {
+                return e.name == entry_name;
+            });
+
+        if (asset == entries.end()) {
+            return fail(engine::i18n::key::scriptErrorInvalidPackage);
+        }
+
+        asset_paths.push_back(relative);
+        payloads.push_back({relative, asset->bytes});
+    }
+
+    const std::string old_id = imported.id;
+    const std::string new_id = unique_script_id(data, old_id);
+    imported.id = new_id;
+
+    for (data::script_scene_entry &scene : imported.scenes) {
+        for (data::script_line &line : scene.lines) {
+            line.voice = rewrite_script_prefix(line.voice, old_id, new_id);
+        }
+    }
+
+    for (auto &payload : payloads) {
+        payload.first = rewrite_script_prefix(payload.first, old_id, new_id);
+    }
+
+    const std::string temporary_dir = engine::platform::file::join(
+        data.user_dir(), ".manoscript_import_" + random_token());
+
+    if (!engine::platform::file::make_dir(temporary_dir)) {
+        return fail(engine::i18n::key::scriptErrorLoad);
+    }
+
+    bool assembled = true;
+
+    for (const auto &payload : payloads) {
+        if (!write_bytes(
+                engine::platform::file::join(temporary_dir, payload.first),
+                payload.second)) {
+            assembled = false;
+            break;
+        }
+    }
+
+    json stored = script_to_json(imported);
+    const std::string stored_text = stored.dump(4);
+
+    if (assembled &&
+        !write_bytes(engine::platform::file::join(
+                         temporary_dir, "scripts/" + new_id + "/script.json"),
+                     std::vector<std::uint8_t>(stored_text.begin(),
+                                               stored_text.end()))) {
+        assembled = false;
+    }
+
+    if (!assembled) {
+        std::error_code error;
+        fs::remove_all(native_path(temporary_dir), error);
+        return fail(engine::i18n::key::scriptErrorLoad);
+    }
+
+    std::vector<pending_write> writes;
+    bool committed = true;
+
+    auto stage = [&data, &temporary_dir, &writes,
+                  &committed](const std::string &relative) {
+        if (!committed) {
+            return;
+        }
+
+        const std::string final_path = data.path(relative);
+        pending_write write;
+        write.path = final_path;
+
+        try {
+            if (engine::platform::file::exists(final_path)) {
+                write.had_original = true;
+                write.original = engine::platform::file::read(final_path);
+            }
+        } catch (const std::exception &) {
+            committed = false;
+            return;
+        }
+
+        std::vector<std::uint8_t> bytes;
+
+        try {
+            bytes = engine::platform::file::read(
+                engine::platform::file::join(temporary_dir, relative));
+        } catch (const std::exception &) {
+            committed = false;
+            return;
+        }
+
+        if (!write_bytes(final_path, bytes)) {
+            committed = false;
+            return;
+        }
+
+        writes.push_back(std::move(write));
+    };
+
+    for (const auto &payload : payloads) {
+        stage(payload.first);
+    }
+
+    stage("scripts/" + new_id + "/script.json");
+
+    if (!committed) {
+        rollback_writes(writes);
+        std::error_code error;
+        fs::remove_all(native_path(temporary_dir), error);
+        return fail(engine::i18n::key::scriptErrorSave);
+    }
+
+    std::error_code error;
+    fs::remove_all(native_path(temporary_dir), error);
+
+    data.scripts().push_back(std::move(imported));
+    imported_id = new_id;
+
+    package_result result;
+    result.ok = true;
+    return result;
+}
+
+} // namespace mano::game::script

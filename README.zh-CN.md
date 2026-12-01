@@ -1,0 +1,32 @@
+# Manotete
+
+[English](README.md) | 简体中文
+
+Manotete（缩写 `mano`）是一款使用 C++20 编写的多人在线视觉小说游戏。所有创作都在游戏内完成：玩家创建带语音样本的角色、绘制地图与场景、在脚本编辑器里撰写台词，然后进入联网房间一起游玩——声音以 3D 空间播放，每一场游戏都会被自动录制并可回放。
+
+## 特性
+
+- 角色、地图与脚本全部在游戏内创作；房间通过 ENet 建立与加入。
+- 声音在 3D 空间中播放：随距离衰减，楼层完全阻隔，隔墙低沉并带室内回声。
+- 语音合成与翻译，既可使用可选的本地推理模块，也可使用在线 API。
+- 每场游戏自动录制，可从任意观察者位置回放；录制还能作为主菜单背景播放。
+- 支持 Windows（DirectX 11.1）、Linux（OpenGL 4.4）与 Android（GLES 3.1），另有用于专用服务器的无头模式。
+
+## 构建
+
+需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C++20 工具链（MSVC、Clang 或 GCC）。然后执行：
+
+```
+python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference]
+```
+
+构建产物位于 `build/<工具链>-<配置>/dist`。`--inference` 会额外构建本地推理库并从 HuggingFace 下载 GGUF 模型。Android 构建还需要 Android SDK/NDK 与 JDK，并使用 `ANDROID_KEYSTORE_PATH` 和 `ANDROID_KEYSTORE_PASSWORD` 指定的密钥签名。
+
+## 文档
+
+- [`docs/`](docs/) —— 游戏概念、界面、大厅、录制、命令行与发布流程。
+- [`AGENTS.md`](AGENTS.md) —— 编码、构建与渲染规范。
+
+## 许可证
+
+Manotete 以 GNU Affero 通用公共许可证第 3 版或更新版本（AGPL-3.0-or-later）授权，见 [`LICENSE.txt`](LICENSE.txt)。第三方组件及其完整的许可证文本列于 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) 与 [`licenses/`](licenses/)，简要致谢见 [`CREDITS.md`](CREDITS.md)；AGPL/LGPL 源码的书面要约见 [`SOURCE-OFFER.md`](SOURCE-OFFER.md)。

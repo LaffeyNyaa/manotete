@@ -1,0 +1,299 @@
+#version 440
+/*
+ * Causal grouped query attention against a persistent key value cache. One
+ * workgroup of 64 lanes computes one (head, query) output row. The score pass
+ * spreads key positions over the lanes and the output pass spreads head dims,
+ * so no single lane ever walks the whole cache on its own. Two selectable modes
+ * via u_flags bit 0:
+ *   plain (bit 0 = 0): f32 scores scaled after the dot product, stable softmax
+ *     with a scratch pass, matching the CPU attention_kv semantics.
+ *   fa (bit 0 = 1): faithful reproduction of the CPU flash attention variant,
+ *     blockwise with mano_lanes key blocks, fp16 round trips on q * scale, k
+ *     rows, v rows and p values, the 3.0 * 0.6931 row max offset and the online
+ *     rescaling, matching attention_kv_fa semantics.
+ * Every value keeps the reference accumulation order: a score sums head dims
+ * ascending, softmax sums and output rows sum key indices ascending, and the
+ * flash path still rescales in blocks of mano_lanes keys. Results are therefore
+ * bit identical to the serial layout and deterministic across runs.
+ *
+ * Dispatch: x = n_q_head, y = seq, z = 1, workgroup 64x1x1.
+ * head_dim must not exceed mano_dim_max. Lanes exchange values only through
+ * shared memory, so workgroup barriers are enough to order them.
+ *   binding 0: mano_inference_params
+ *     u_rows = seq (query rows), u_dim = head_dim, u_out = n_q_head
+ *     u_aux0 = n_kv (current cache row count), u_aux1 = max_seq,
+ *     u_aux2 = n_kv_head
+ *     u_flags bit 0: fa mode
+ *     u_scale = attention scale, host computed 1 / sqrt(head_dim)
+ *   binding 1: q f32 buffer [n_q_head, seq, head_dim]
+ *   binding 2: k cache f32 buffer [n_kv_head, max_seq, head_dim]
+ *   binding 3: v cache f32 buffer [n_kv_head, max_seq, head_dim]
+ *   binding 5: out f32 buffer [n_q_head, seq, head_dim]
+ *   binding 7: scores scratch f32 buffer [n_q_head, seq, max_seq] (plain only)
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_q { float mano_q_data[]; };
+layout(std430, binding = 2) buffer mano_k { float mano_k_data[]; };
+layout(std430, binding = 3) buffer mano_v { float mano_v_data[]; };
+layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+layout(std430, binding = 7) buffer mano_scratch { float mano_scratch_data[]; };
+
+const uint mano_lanes = 64u;
+const uint mano_dim_max = 256u;
+
+shared float mano_scores[mano_lanes];
+shared float mano_row[mano_dim_max];
+shared float mano_acc[mano_dim_max];
+shared float mano_bcast[1];
+
+uint mano_float_to_half(float value) {
+    float scale_to_inf = uintBitsToFloat(0x77800000u);
+    float scale_to_zero = uintBitsToFloat(0x08800000u);
+    float base = (abs(value) * scale_to_inf) * scale_to_zero;
+    uint w = floatBitsToUint(value);
+    uint shl1_w = w + w;
+    uint sign = w & 0x80000000u;
+    uint bias = shl1_w & 0xFF000000u;
+
+    if (bias < 0x71000000u) {
+        bias = 0x71000000u;
+    }
+
+    base = uintBitsToFloat((bias >> 1) + 0x07800000u) + base;
+    uint bits = floatBitsToUint(base);
+    uint exp_bits = (bits >> 13) & 0x00007C00u;
+    uint mantissa_bits = bits & 0x00000FFFu;
+    uint nonsign = exp_bits + mantissa_bits;
+    return (sign >> 16) | ((shl1_w > 0xFF000000u) ? 0x7E00u : nonsign);
+}
+
+float mano_fa_f16(float value) {
+    uint h = mano_float_to_half(value);
+    uint sign = (h & 0x8000u) << 16;
+    uint expo = (h >> 10) & 0x1Fu;
+    uint mant = h & 0x3FFu;
+
+    if (expo == 0u) {
+        float v = float(mant) * uintBitsToFloat(0x33800000u);
+        return sign != 0u ? -v : v;
+    }
+
+    return uintBitsToFloat(sign | ((expo + 112u) << 23) | (mant << 13));
+}
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint t = gl_WorkGroupID.y;
+
+    if (h >= u_out || t >= u_rows) {
+        return;
+    }
+
+    uint lane = gl_LocalInvocationID.x;
+    uint hd = u_dim;
+    uint group = u_out / u_aux2;
+    uint kv_h = h / group;
+    uint kv_base = u_aux0 - u_rows;
+    uint kv_len = kv_base + t + 1u;
+    uint q_base = (h * u_rows + t) * hd;
+    uint kv_off = kv_h * u_aux1 * hd;
+
+    if ((u_flags & 1u) == 0u) {
+        uint sc_base = (h * u_rows + t) * u_aux1;
+
+        for (uint d = lane; d < hd; d += mano_lanes) {
+            mano_row[d] = mano_q_data[q_base + d];
+        }
+
+        barrier();
+
+        float m = 0.0;
+
+        for (uint base = 0u; base < kv_len; base += mano_lanes) {
+            uint count = min(mano_lanes, kv_len - base);
+
+            if (lane < count) {
+                uint p = base + lane;
+                float a = 0.0;
+
+                for (uint d = 0u; d < hd; ++d) {
+                    a += mano_row[d] * mano_k_data[kv_off + p * hd + d];
+                }
+
+                float score = a * u_scale;
+                mano_scores[lane] = score;
+                mano_scratch_data[sc_base + p] = score;
+            }
+
+            barrier();
+
+            for (uint c = 0u; c < count; ++c) {
+                float score = mano_scores[c];
+
+                if (base + c == 0u || score > m) {
+                    m = score;
+                }
+            }
+
+            barrier();
+        }
+
+        float sum = 0.0;
+
+        for (uint base = 0u; base < kv_len; base += mano_lanes) {
+            uint count = min(mano_lanes, kv_len - base);
+
+            if (lane < count) {
+                uint p = base + lane;
+                float e = exp(mano_scratch_data[sc_base + p] - m);
+                mano_scratch_data[sc_base + p] = e;
+                mano_scores[lane] = e;
+            }
+
+            barrier();
+
+            for (uint c = 0u; c < count; ++c) {
+                sum += mano_scores[c];
+            }
+
+            barrier();
+        }
+
+        float inv = 1.0 / sum;
+
+        for (uint d = lane; d < hd; d += mano_lanes) {
+            mano_acc[d] = 0.0;
+        }
+
+        for (uint base = 0u; base < kv_len; base += mano_lanes) {
+            uint count = min(mano_lanes, kv_len - base);
+
+            if (lane < count) {
+                uint p = base + lane;
+                mano_scores[lane] = mano_scratch_data[sc_base + p] * inv;
+            }
+
+            barrier();
+
+            for (uint c = 0u; c < count; ++c) {
+                float w = mano_scores[c];
+
+                for (uint d = lane; d < hd; d += mano_lanes) {
+                    mano_acc[d] += w * mano_v_data[kv_off + (base + c) * hd + d];
+                }
+            }
+
+            barrier();
+        }
+
+        for (uint d = lane; d < hd; d += mano_lanes) {
+            mano_out_data[q_base + d] = mano_acc[d];
+        }
+    } else {
+        for (uint d = lane; d < hd; d += mano_lanes) {
+            mano_row[d] = mano_fa_f16(mano_q_data[q_base + d] * u_scale);
+            mano_acc[d] = 0.0;
+        }
+
+        float m = -1.70141184e38;
+        float l = 0.0;
+
+        barrier();
+
+        for (uint base = 0u; base < kv_len; base += mano_lanes) {
+            uint count = min(mano_lanes, kv_len - base);
+
+            if (lane < count) {
+                uint p = base + lane;
+                float a = 0.0;
+
+                for (uint d = 0u; d < hd; ++d) {
+                    a += mano_row[d] * mano_fa_f16(mano_k_data[kv_off + p * hd + d]);
+                }
+
+                mano_scores[lane] = a;
+            }
+
+            barrier();
+
+            if (lane == 0u) {
+                float rowmax = -1.70141184e38;
+
+                for (uint c = 0u; c < count; ++c) {
+                    if (mano_scores[c] > rowmax) {
+                        rowmax = mano_scores[c];
+                    }
+                }
+
+                rowmax += 2.0793;
+                float mold = m;
+                m = rowmax > mold ? rowmax : mold;
+                float em = exp(mold - m);
+                l *= em;
+                mano_bcast[0] = em;
+            }
+
+            barrier();
+
+            float em = mano_bcast[0];
+
+            for (uint d = lane; d < hd; d += mano_lanes) {
+                mano_acc[d] *= em;
+            }
+
+            if (lane == 0u) {
+                for (uint c = 0u; c < count; ++c) {
+                    float e = mano_fa_f16(exp(mano_scores[c] - m));
+                    mano_scores[c] = e;
+                    l += e;
+                }
+            }
+
+            barrier();
+
+            for (uint c = 0u; c < count; ++c) {
+                float w = mano_scores[c];
+
+                for (uint d = lane; d < hd; d += mano_lanes) {
+                    mano_acc[d] +=
+                        w * mano_fa_f16(mano_v_data[kv_off + (base + c) * hd + d]);
+                }
+            }
+
+            barrier();
+        }
+
+        if (lane == 0u) {
+            mano_bcast[0] = l == 0.0 ? 0.0 : 1.0 / l;
+        }
+
+        barrier();
+
+        float lrcp = mano_bcast[0];
+
+        for (uint d = lane; d < hd; d += mano_lanes) {
+            mano_out_data[q_base + d] = mano_acc[d] * lrcp;
+        }
+    }
+}

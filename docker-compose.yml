@@ -1,0 +1,16 @@
+services:
+  manotete:
+    image: ghcr.io/laffeynyaa/manotete:${MANO_TAG:-latest}
+    container_name: manotete
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      XDG_DATA_HOME: /data
+    user: "${MANO_UID:-1000}:${MANO_GID:-1000}"
+    ports:
+      - "${MANO_PORT:-13131}:${MANO_PORT:-13131}/udp"
+    volumes:
+      - ./data:/data
+      - ./maps:/maps:ro
+      - ./characters:/characters:ro

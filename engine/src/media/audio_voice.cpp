@@ -1,0 +1,373 @@
+#include "mano/engine/media/audio.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/media/audio_normalize.h"
+
+#include "audio_state.h"
+
+namespace mano::engine::media {
+
+namespace {
+
+/** Soft-clips one already-scaled sample above voice_clip_knee, rounding off
+    only the slice that would exceed full scale. The int16 and float voice
+    normalizers share it so their loudness rules cannot drift apart. */
+float limit_voice_sample(float value) {
+    constexpr float headroom = 1.0f - voice_clip_knee;
+
+    const float magnitude = std::fabs(value);
+
+    if (magnitude > voice_clip_knee) {
+        const float sign = value < 0.0f ? -1.0f : 1.0f;
+        const float excess = magnitude - voice_clip_knee;
+
+        value =
+            sign * (voice_clip_knee + headroom * std::tanh(excess / headroom));
+    }
+
+    return std::clamp(value, -1.0f, 1.0f);
+}
+
+} // namespace
+
+bool voice_floor_blocked(const std::array<float, 3> &source_position,
+                         const std::array<float, 3> &listener_position) {
+    return std::lroundf(source_position[1] / voice_floor_height) !=
+           std::lroundf(listener_position[1] / voice_floor_height);
+}
+
+voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
+                                const std::array<float, 3> &listener_position,
+                                float listener_yaw, float volume) {
+    if (voice_floor_blocked(source_position, listener_position)) {
+        return voice_gains{};
+    }
+
+    const float dx = source_position[0] - listener_position[0];
+    const float dy = source_position[1] - listener_position[1];
+    const float dz = source_position[2] - listener_position[2];
+
+    const float sine = std::sin(listener_yaw);
+    const float cosine = std::cos(listener_yaw);
+    const float right = dx * cosine - dz * sine;
+
+    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+
+    const float attenuation =
+        SDL_clamp(1.0f - distance / voice_max_distance, 0.0f, 1.0f);
+
+    const float pan = SDL_clamp(right / (std::fabs(right) + 1.5f), -1.0f, 1.0f);
+
+    return voice_gains{std::sqrt((1.0f - pan) * 0.5f) * attenuation * volume,
+                       std::sqrt((1.0f + pan) * 0.5f) * attenuation * volume};
+}
+
+float voice_loudness_gain(float rms) {
+    if (rms <= 0.0f) {
+        return 1.0f;
+    }
+
+    return std::clamp(voice_target_rms / rms, voice_min_gain, voice_max_gain);
+}
+
+float pcm16_rms(const std::int16_t *samples, std::size_t count) {
+    if (samples == nullptr || count == 0U) {
+        return 0.0f;
+    }
+
+    constexpr float scale = 32767.0f;
+
+    double sum_squares = 0.0;
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const float value = static_cast<float>(samples[index]) / scale;
+
+        sum_squares += static_cast<double>(value) * value;
+    }
+
+    return std::sqrt(
+        static_cast<float>(sum_squares / static_cast<double>(count)));
+}
+
+void apply_loudness_gain(std::int16_t *samples, std::size_t count, float gain) {
+    if (samples == nullptr) {
+        return;
+    }
+
+    constexpr float scale = 32767.0f;
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const float value = limit_voice_sample(
+            static_cast<float>(samples[index]) / scale * gain);
+
+        samples[index] = static_cast<std::int16_t>(value * scale);
+    }
+}
+
+float normalize_voice_clip(std::int16_t *samples, std::size_t count) {
+    const float rms = pcm16_rms(samples, count);
+
+    if (rms <= voice_gate_rms) {
+        return 1.0f;
+    }
+
+    const float gain = voice_loudness_gain(rms);
+    apply_loudness_gain(samples, count, gain);
+    return gain;
+}
+
+void normalize_voice_clip(float *samples, std::size_t count) {
+    if (samples == nullptr || count == 0U) {
+        return;
+    }
+
+    double sum_squares = 0.0;
+
+    for (std::size_t index = 0; index < count; ++index) {
+        sum_squares += static_cast<double>(samples[index]) * samples[index];
+    }
+
+    const float rms =
+        std::sqrt(static_cast<float>(sum_squares / static_cast<double>(count)));
+
+    if (rms <= voice_gate_rms) {
+        return;
+    }
+
+    const float gain = voice_loudness_gain(rms);
+
+    for (std::size_t index = 0; index < count; ++index) {
+        samples[index] = limit_voice_sample(samples[index] * gain);
+    }
+}
+
+namespace audio_detail {
+
+namespace {
+
+reverb_send select_reverb(const audio_state &state,
+                          const voice_utterance &utterance) {
+    if (utterance.source_scene >= 0 && state.listener_scene >= 0 &&
+        utterance.source_scene != state.listener_scene) {
+        return utterance.source_indoor_echo ? reverb_send::WallIndoor
+                                            : reverb_send::Wall;
+    }
+
+    if (utterance.source_scene >= 0 &&
+        utterance.source_scene == state.listener_scene &&
+        state.listener_indoor_echo) {
+        return reverb_send::Indoor;
+    }
+
+    return reverb_send::Dry;
+}
+
+bool render_voice_frame(audio_state &state, voice_channel &channel,
+                        float *destination) {
+    while (!channel.utterances.empty()) {
+        voice_utterance &utterance = channel.utterances.front();
+
+        const std::size_t available = utterance.samples.size();
+
+        const std::size_t source_frame =
+            static_cast<std::size_t>(utterance.position);
+
+        if (utterance.ended && source_frame >= available) {
+            channel.utterances.pop_front();
+            continue;
+        }
+
+        if (!utterance.ended && source_frame + 1U >= available) {
+            return false;
+        }
+
+        utterance.gain_left += (utterance.target.left - utterance.gain_left) *
+                               voice_gain_smoothing;
+
+        utterance.gain_right +=
+            (utterance.target.right - utterance.gain_right) *
+            voice_gain_smoothing;
+
+        const double ratio = static_cast<double>(utterance.sample_rate) /
+                             static_cast<double>(audio_rate);
+
+        float sample = 0.0f;
+        bool closing = false;
+
+        if (source_frame + 1U >= available) {
+            sample = utterance.samples[source_frame];
+            closing = true;
+        } else {
+            // Catmull-Rom (cubic) interpolation. The earlier linear
+            // interpolator rolled off high frequencies whenever the source
+            // rate differed from the 48 kHz device (e.g. 24 kHz speech
+            // resampled 2x), making voice sound muffled and lowering its
+            // perceived quality. Cubic passes exactly through the
+            // neighbouring samples, so at a 1:1 ratio (48 kHz sources) it
+            // is bit-identical to the original samples.
+            const float s1 = utterance.samples[source_frame];
+            const float s2 = utterance.samples[source_frame + 1U];
+
+            const float s0 =
+                source_frame > 0U ? utterance.samples[source_frame - 1U] : s1;
+
+            const float s3 = source_frame + 2U < available
+                                 ? utterance.samples[source_frame + 2U]
+                                 : s2;
+
+            const float t = static_cast<float>(
+                utterance.position - static_cast<double>(source_frame));
+
+            const float t2 = t * t;
+            const float t3 = t2 * t;
+
+            sample = 0.5f * ((2.0f * s1) + (-s0 + s2) * t +
+                             (2.0f * s0 - 5.0f * s1 + 4.0f * s2 - s3) * t2 +
+                             (-s0 + 3.0f * s1 - 3.0f * s2 + s3) * t3);
+        }
+
+        utterance.position += ratio;
+
+        const reverb_send mode = select_reverb(state, utterance);
+
+        const float mono_gain =
+            0.5f * (utterance.gain_left + utterance.gain_right);
+
+        const float mixed =
+            state.reverb.send(sample, mode, utterance.filter, mono_gain);
+
+        destination[0] += mixed * utterance.gain_left;
+        destination[1] += mixed * utterance.gain_right;
+
+        if (closing) {
+            channel.utterances.pop_front();
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
+} // namespace
+
+void set_voice_volume(audio_state &state, float volume) {
+    state.voice_volume = SDL_clamp(volume, 0.0f, 1.0f);
+}
+
+void set_listener(audio_state &state, const float position[3], float yaw,
+                  int listener_scene, bool listener_indoor_echo) {
+    SDL_LockMutex(state.lock);
+    state.listener_position = {position[0], position[1], position[2]};
+    state.listener_yaw = yaw;
+    state.listener_scene = listener_scene;
+    state.listener_indoor_echo = listener_indoor_echo;
+    SDL_UnlockMutex(state.lock);
+}
+
+void append_voice(audio_state &state, std::uint32_t speaker,
+                  std::uint32_t utterance, const clip &chunk,
+                  const float source_position[3], bool last, int source_scene,
+                  bool source_indoor_echo) {
+    if (state.stream == nullptr || (chunk.samples.empty() && !last)) {
+        return;
+    }
+
+    SDL_LockMutex(state.lock);
+
+    voice_channel *channel = nullptr;
+
+    for (voice_channel &candidate : state.channels) {
+        if (candidate.speaker == speaker) {
+            channel = &candidate;
+            break;
+        }
+    }
+
+    if (chunk.samples.empty()) {
+        if (channel != nullptr && !channel->utterances.empty()) {
+            voice_utterance &newest = channel->utterances.back();
+
+            if (newest.id == utterance && !newest.ended) {
+                newest.ended = true;
+            }
+        }
+
+        SDL_UnlockMutex(state.lock);
+        return;
+    }
+
+    if (channel == nullptr) {
+        state.channels.push_back({speaker, {}});
+        channel = &state.channels.back();
+    }
+
+    voice_utterance *newest =
+        channel->utterances.empty() ? nullptr : &channel->utterances.back();
+
+    if (newest != nullptr && newest->id == utterance && !newest->ended) {
+        newest->samples.insert(newest->samples.end(), chunk.samples.begin(),
+                               chunk.samples.end());
+
+        newest->ended = last;
+    } else {
+        voice_utterance created;
+        created.id = utterance;
+        created.samples = chunk.samples;
+        created.sample_rate = chunk.sample_rate;
+        created.source_scene = source_scene;
+        created.source_indoor_echo = source_indoor_echo;
+
+        created.source_position = {source_position[0], source_position[1],
+                                   source_position[2]};
+
+        created.target = compute_voice_gains(
+            created.source_position, state.listener_position,
+            state.listener_yaw, state.voice_volume);
+
+        created.ended = last;
+        channel->utterances.push_back(std::move(created));
+    }
+
+    SDL_UnlockMutex(state.lock);
+}
+
+void stop_voices(audio_state &state) {
+    SDL_LockMutex(state.lock);
+    state.channels.clear();
+    state.reverb.reset();
+    SDL_UnlockMutex(state.lock);
+}
+
+void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
+    for (voice_channel &channel : state.channels) {
+        for (voice_utterance &utterance : channel.utterances) {
+            utterance.target = compute_voice_gains(
+                utterance.source_position, state.listener_position,
+                state.listener_yaw, state.voice_volume);
+        }
+    }
+
+    for (std::size_t frame = 0; frame < frames; ++frame) {
+        float *destination =
+            buffer + frame * static_cast<std::size_t>(audio_channels);
+
+        for (voice_channel &channel : state.channels) {
+            render_voice_frame(state, channel, destination);
+        }
+
+        state.reverb.frame(destination[0], destination[1]);
+    }
+}
+
+} // namespace audio_detail
+
+} // namespace mano::engine::media

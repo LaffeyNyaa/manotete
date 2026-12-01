@@ -1,0 +1,55 @@
+#pragma once
+
+#include <string>
+
+#include "mano/game/data/model.h"
+
+namespace mano::game::data {
+
+enum class package_kind { Map, Character };
+
+/** Result of a package operation; the error is already localized. */
+struct package_result {
+    bool ok = false;
+    std::string error;
+};
+
+/** Identity of the entity described by a package. */
+struct package_info {
+    package_kind kind = package_kind::Map;
+    std::string id;
+    std::string name;
+};
+
+/** Result of reading a package manifest without writing anything. */
+struct package_probe_result {
+    bool ok = false;
+    package_info info;
+    std::string error;
+};
+
+/** Reads only the manifest of a package. */
+package_probe_result probe_package(const std::string &package_path);
+
+/** Writes a map and its assets into a package. */
+package_result export_map(const store &data, const map &target,
+                          const std::string &output_path);
+
+/** Writes a character and its assets into a package. */
+package_result export_character(const store &data, const character &target,
+                                const std::string &output_path);
+
+/** Imports a map package, replacing an existing map only when allowed. */
+package_result import_map(const store &data, const std::string &package_path,
+                          bool overwrite, std::string &imported_id);
+
+/** Imports a character package, replacing an existing character only when
+    allowed. */
+package_result import_character(const store &data,
+                                const std::string &package_path, bool overwrite,
+                                std::string &imported_id);
+
+inline constexpr const char *map_package_extension = ".manomap";
+inline constexpr const char *character_package_extension = ".manocharacter";
+
+} // namespace mano::game::data

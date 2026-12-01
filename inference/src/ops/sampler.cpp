@@ -1,0 +1,362 @@
+#include "mano/inference/ops/sampler.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <random>
+#include <stdexcept>
+#include <vector>
+
+namespace mano::inference::ops {
+
+namespace {
+
+template <typename candidate>
+bool compare_candidate(const candidate &left, const candidate &right) {
+    if (left.logit != right.logit) {
+        return left.logit > right.logit;
+    }
+
+    return left.id < right.id;
+}
+
+bool penalties_disabled(const sampler_params &params) {
+    return params.penalty_last_n == 0 ||
+           (params.penalty_repeat == 1.0f && params.penalty_freq == 0.0f &&
+            params.penalty_present == 0.0f);
+}
+
+} // namespace
+
+struct sampler::impl {
+    struct candidate {
+        std::int32_t id;
+        float logit;
+        float p;
+    };
+
+    explicit impl(const sampler_params &init_params)
+        : params(init_params), rng(init_params.seed),
+          candidates(init_params.vocab_size),
+          counts(init_params.vocab_size, 0u), penalized(init_params.vocab_size),
+          stamps(init_params.vocab_size, 0u) {
+        if (init_params.penalty_last_n > 0) {
+            ring.resize(static_cast<std::size_t>(init_params.penalty_last_n));
+        }
+    }
+
+    void apply_penalties();
+    void apply_top_k(const float *logits);
+    void apply_top_p();
+    void apply_temp();
+    void apply_dist();
+    double uniform();
+
+    sampler_params params;
+    std::mt19937 rng;
+    std::vector<candidate> candidates;
+    std::vector<std::uint32_t> counts;
+    std::vector<float> penalized;
+    std::vector<std::uint32_t> stamps;
+    std::uint32_t stamp_epoch = 0;
+    std::vector<std::int32_t> ring;
+    std::size_t ring_head = 0;
+    std::size_t ring_count = 0;
+    std::uint32_t size = 0;
+    std::int32_t selected = -1;
+};
+
+sampler::sampler(const sampler_params &params) {
+    if (params.vocab_size == 0 || params.penalty_last_n < 0 ||
+        params.top_k < 0) {
+        throw std::invalid_argument("invalid sampler parameters");
+    }
+
+    impl_ = std::make_unique<impl>(params);
+}
+
+sampler::~sampler() = default;
+
+sampler::sampler(sampler &&other) noexcept = default;
+sampler &sampler::operator=(sampler &&other) noexcept = default;
+
+void sampler::reset() {
+    impl &chain = *impl_;
+    std::fill(chain.counts.begin(), chain.counts.end(), 0u);
+    chain.ring_head = 0;
+    chain.ring_count = 0;
+    chain.selected = -1;
+    chain.rng.seed(chain.params.seed);
+}
+
+double sampler::impl::uniform() {
+    const std::uint64_t first = rng();
+    const std::uint64_t second = rng();
+    const std::uint64_t combined = (second << 21) + (first >> 11);
+    return static_cast<double>(combined) * 0x1.0p-53;
+}
+
+void sampler::impl::apply_penalties() {
+    if (++stamp_epoch == 0u) {
+        std::fill(stamps.begin(), stamps.end(), 0u);
+        stamp_epoch = 1u;
+    }
+
+    const std::size_t capacity = ring.size();
+
+    for (std::size_t i = 0; i < ring_count; ++i) {
+        const std::int32_t token = ring[(ring_head + i) % capacity];
+        const std::size_t index = static_cast<std::size_t>(token);
+
+        if (stamps[index] == stamp_epoch) {
+            continue;
+        }
+
+        stamps[index] = stamp_epoch;
+
+        const std::uint32_t count = counts[index];
+
+        if (penalized[index] <= 0.0f) {
+            penalized[index] *= params.penalty_repeat;
+        } else {
+            penalized[index] /= params.penalty_repeat;
+        }
+
+        penalized[index] -=
+            static_cast<float>(count) * params.penalty_freq +
+            static_cast<float>(count > 0) * params.penalty_present;
+    }
+}
+
+void sampler::impl::apply_top_k(const float *logits) {
+    const std::uint32_t vocab_size = params.vocab_size;
+
+    if (params.top_k <= 0) {
+        for (std::uint32_t i = 0; i < vocab_size; ++i) {
+            candidates[i] =
+                candidate{static_cast<std::int32_t>(i), logits[i], 0.0f};
+        }
+
+        size = vocab_size;
+        return;
+    }
+
+    std::uint32_t k = static_cast<std::uint32_t>(params.top_k);
+
+    if (k > vocab_size) {
+        k = vocab_size;
+    }
+
+    for (std::uint32_t i = 0; i < k; ++i) {
+        candidates[i] =
+            candidate{static_cast<std::int32_t>(i), logits[i], 0.0f};
+    }
+
+    candidate *begin = candidates.data();
+    candidate *end = begin + k;
+
+    std::make_heap(begin, end, compare_candidate<candidate>);
+
+    for (std::uint32_t i = k; i < vocab_size; ++i) {
+        const candidate next{static_cast<std::int32_t>(i), logits[i], 0.0f};
+
+        if (compare_candidate(next, *begin)) {
+            std::pop_heap(begin, end, compare_candidate<candidate>);
+            end[-1] = next;
+            std::push_heap(begin, end, compare_candidate<candidate>);
+        }
+    }
+
+    std::sort_heap(begin, end, compare_candidate<candidate>);
+    size = k;
+}
+
+void sampler::impl::apply_top_p() {
+    if (params.top_p >= 1.0f || size == 0) {
+        return;
+    }
+
+    candidate *chain = candidates.data();
+    const std::uint32_t limit = size;
+
+    float max = chain[0].logit;
+
+    for (std::uint32_t i = 1; i < limit; ++i) {
+        if (chain[i].logit > max) {
+            max = chain[i].logit;
+        }
+    }
+
+    float cum_sum = 0.0f;
+
+    for (std::uint32_t i = 0; i < limit; ++i) {
+        chain[i].p = std::exp(chain[i].logit - max);
+        cum_sum += chain[i].p;
+    }
+
+    for (std::uint32_t i = 0; i < limit; ++i) {
+        chain[i].p /= cum_sum;
+    }
+
+    std::sort(chain, chain + limit, compare_candidate<candidate>);
+
+    float sum = 0.0f;
+    std::uint32_t last_idx = limit;
+
+    for (std::uint32_t i = 0; i < limit; ++i) {
+        sum += chain[i].p;
+
+        if (sum >= params.top_p && i + 1 >= params.top_p_min_keep) {
+            last_idx = i + 1;
+            break;
+        }
+    }
+
+    size = last_idx;
+}
+
+void sampler::impl::apply_temp() {
+    if (params.temperature <= 0.0f) {
+        std::uint32_t max_i = 0;
+        float max_l = candidates[0].logit;
+
+        for (std::uint32_t i = 1; i < size; ++i) {
+            if (candidates[i].logit > max_l) {
+                candidates[max_i].logit = -INFINITY;
+                max_i = i;
+                max_l = candidates[i].logit;
+            } else {
+                candidates[i].logit = -INFINITY;
+            }
+        }
+
+        return;
+    }
+
+    for (std::uint32_t i = 0; i < size; ++i) {
+        candidates[i].logit /= params.temperature;
+    }
+}
+
+void sampler::impl::apply_dist() {
+    candidate *chain = candidates.data();
+    const std::uint32_t limit = size;
+
+    if (limit == 0) {
+        selected = -1;
+        return;
+    }
+
+    selected = 0;
+
+    if (limit == 1) {
+        (void)uniform();
+        chain[0].p = 1.0f;
+        return;
+    }
+
+    float max_l = chain[0].logit;
+
+    for (std::uint32_t i = 1; i < limit; ++i) {
+        if (chain[i].logit > max_l) {
+            max_l = chain[i].logit;
+        }
+    }
+
+    double sum_cum = 0.0;
+
+    for (std::uint32_t i = 0; i < limit; ++i) {
+        const float p = std::exp(chain[i].logit - max_l);
+        chain[i].p = p;
+        sum_cum += p;
+    }
+
+    const double rnd = uniform();
+    const double sum_tgt = sum_cum * rnd;
+
+    double sum_run = 0.0;
+    int found = 0;
+
+    for (std::uint32_t i = 0; i < limit; ++i) {
+        if (!found) {
+            sum_run += chain[i].p;
+
+            if (sum_run >= sum_tgt) {
+                selected = static_cast<std::int32_t>(i);
+                found = 1;
+            }
+        }
+
+        chain[i].p =
+            static_cast<float>(static_cast<double>(chain[i].p) / sum_cum);
+    }
+
+    if (!found) {
+        selected = static_cast<std::int32_t>(limit) - 1;
+    }
+}
+
+void sampler::apply(const float *logits) {
+    impl &chain = *impl_;
+
+    if (logits == nullptr || chain.params.vocab_size == 0) {
+        throw std::invalid_argument("invalid logits");
+    }
+
+    const std::uint32_t vocab_size = chain.params.vocab_size;
+    const float *source = logits;
+
+    if (!penalties_disabled(chain.params)) {
+        std::memcpy(chain.penalized.data(), logits,
+                    static_cast<std::size_t>(vocab_size) * sizeof(float));
+
+        chain.apply_penalties();
+        source = chain.penalized.data();
+    }
+
+    chain.selected = -1;
+
+    chain.apply_top_k(source);
+    chain.apply_top_p();
+
+    if (chain.size > 0) {
+        chain.apply_temp();
+        chain.apply_dist();
+    }
+}
+
+std::int32_t sampler::token() const {
+    if (impl_->selected < 0) {
+        return -1;
+    }
+
+    return impl_->candidates[impl_->selected].id;
+}
+
+void sampler::accept(std::int32_t token) {
+    impl &chain = *impl_;
+
+    if (chain.params.penalty_last_n == 0 || token < 0 ||
+        static_cast<std::uint32_t>(token) >= chain.params.vocab_size) {
+        return;
+    }
+
+    const std::size_t capacity =
+        static_cast<std::size_t>(chain.params.penalty_last_n);
+
+    if (chain.ring_count >= capacity) {
+        const std::int32_t old = chain.ring[chain.ring_head];
+        chain.counts[old]--;
+        chain.ring_head = (chain.ring_head + 1) % capacity;
+        chain.ring_count--;
+    }
+
+    chain.ring[(chain.ring_head + chain.ring_count) % capacity] = token;
+    chain.counts[token]++;
+    chain.ring_count++;
+}
+
+} // namespace mano::inference::ops

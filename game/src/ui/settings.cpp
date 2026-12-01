@@ -1,0 +1,358 @@
+#include "mano/game/ui/screens.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/i18n/locale.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+
+namespace theme = engine::ui::theme;
+
+constexpr int tab_count = 3;
+constexpr int display_mode_count = 2;
+constexpr float tab_gap = 6.0f;
+constexpr float tab_row_gap = 12.0f;
+constexpr float content_gap = 28.0f;
+constexpr float label_share = 0.34f;
+constexpr float tab_fade_speed = 9.0f;
+constexpr float volume_max = 1.0f;
+constexpr float checkbox_size = 24.0f;
+constexpr std::size_t volume_text_capacity = 96;
+
+constexpr std::string_view tab_keys[tab_count] = {
+    engine::i18n::key::tabVideo,
+    engine::i18n::key::tabAudio,
+    engine::i18n::key::menuSettings,
+};
+
+constexpr std::string_view display_mode_keys[display_mode_count] = {
+    engine::i18n::key::settingsFullscreen,
+    engine::i18n::key::settingsWindowed,
+};
+
+std::string volume_label(std::string_view key, float value) {
+    char text[volume_text_capacity] = {};
+
+    const std::string_view format =
+        engine::i18n::tr(engine::i18n::key::settingsVolumeValue);
+
+    SDL_snprintf(text, sizeof(text), format.data(),
+                 engine::i18n::tr(key).data(),
+                 static_cast<double>(value * 100.0f));
+
+    return text;
+}
+
+rect tab_row_box(const frame_state &frame) {
+    const rect body = page_area(frame);
+
+    return {body.x, body.y + header_height + tab_row_gap, body.w,
+            header_height};
+}
+
+rect tab_box(const frame_state &frame, int index) {
+    const rect row = tab_row_box(frame);
+    const float width = (row.w - tab_gap * (tab_count - 1)) / tab_count;
+
+    return {row.x + static_cast<float>(index) * (width + tab_gap), row.y, width,
+            row.h};
+}
+
+/** The area a tab page draws its rows into. */
+rect content_box(const frame_state &frame) {
+    const rect row = tab_row_box(frame);
+
+    return {row.x, row.bottom() + content_gap, row.w,
+            page_area(frame).bottom() - row.bottom() - content_gap};
+}
+
+void draw_tabs(core::state &game, settings_state &state, bool enabled) {
+    frame_state &frame = game.ui->frame();
+
+    for (int index = 0; index < tab_count; ++index) {
+        const bool selected = index == state.tab;
+
+        if (engine::ui::tab(frame, widget_key("settings-tab", index),
+                            tab_box(frame, index),
+                            engine::i18n::tr(tab_keys[index]), selected) &&
+            !selected && enabled) {
+            state.pending_tab = index;
+            state.display_open = false;
+            state.language_open = false;
+        }
+    }
+}
+
+/** Fades the current page out, swaps to the pending tab, then fades it in. */
+void advance_tab_fade(frame_state &frame, settings_state &state) {
+    const float step = frame.dt * tab_fade_speed;
+
+    if (state.pending_tab >= 0) {
+        state.tab_fade = std::max(0.0f, state.tab_fade - step);
+
+        if (state.tab_fade <= 0.0f) {
+            state.tab = state.pending_tab;
+            state.pending_tab = -1;
+        }
+    } else if (state.tab_fade < 1.0f) {
+        state.tab_fade = std::min(1.0f, state.tab_fade + step);
+    }
+}
+
+void draw_video(core::state &game, settings_state &state, const rect &content,
+                panel_block &panels) {
+    frame_state &frame = game.ui->frame();
+    const row_boxes row = split_row(content, content.y + row_gap, label_share);
+
+    std::vector<std::string> labels;
+    labels.reserve(display_mode_count);
+
+    for (std::string_view key : display_mode_keys) {
+        labels.emplace_back(engine::i18n::tr(key));
+    }
+
+    dropdown_state view{
+        state.display_open,
+        std::clamp(game.settings.display_mode, 0, display_mode_count - 1)};
+
+    panels.cover(view.open, row.control, labels.size());
+
+    field_label(frame, row.label,
+                engine::i18n::tr(engine::i18n::key::settingsDisplayMode));
+
+#ifdef __ANDROID__
+    const bool enabled = false;
+#else
+    const bool enabled = true;
+#endif
+
+    dropdown_field(
+        frame, widget_key("settings-display-mode"), row.control, labels, view,
+        [&game](int index) {
+            if (index == game.settings.display_mode) {
+                return;
+            }
+
+            game.settings.display_mode = index;
+            core::apply_display_mode(game, index);
+            core::save_settings(game);
+        },
+
+        enabled);
+
+    state.display_open = view.open;
+}
+
+void draw_audio(core::state &game, const rect &content) {
+    frame_state &frame = game.ui->frame();
+    row_boxes row = split_row(content, content.y + row_gap, label_share);
+
+    field_label(frame, row.label,
+                volume_label(engine::i18n::key::settingsMusicVolume,
+                             game.settings.music_volume));
+
+    if (engine::ui::slider(frame, widget_key("settings-music-volume"),
+                           row.control, game.settings.music_volume, 0.0f,
+                           volume_max)) {
+        game.audio->set_music_volume(game.settings.music_volume);
+        core::save_settings(game);
+    }
+
+    row = split_row(content, row.control.bottom() + row_gap, label_share);
+
+    field_label(frame, row.label,
+                volume_label(engine::i18n::key::settingsVoiceVolume,
+                             game.settings.voice_volume));
+
+    if (engine::ui::slider(frame, widget_key("settings-voice-volume"),
+                           row.control, game.settings.voice_volume, 0.0f,
+                           volume_max)) {
+        game.audio->set_voice_volume(game.settings.voice_volume);
+        core::save_settings(game);
+    }
+}
+
+struct game_rows {
+    row_boxes nickname;
+    row_boxes fps;
+    row_boxes language;
+};
+
+game_rows game_layout(const rect &content) {
+    game_rows rows;
+
+    rows.nickname = split_row(content, content.y + row_gap, label_share);
+
+    rows.fps = split_row(content, rows.nickname.control.bottom() + row_gap,
+                         label_share);
+
+    rows.language =
+        split_row(content, rows.fps.control.bottom() + row_gap, label_share);
+
+    return rows;
+}
+
+void draw_game(core::state &game, settings_state &state, const rect &content,
+               panel_block &panels) {
+    frame_state &frame = game.ui->frame();
+    const game_rows rows = game_layout(content);
+
+    const std::vector<engine::i18n::language_option> languages =
+        engine::i18n::available_languages();
+
+    std::vector<std::string> labels;
+    labels.reserve(languages.size());
+
+    for (const engine::i18n::language_option &option : languages) {
+        labels.push_back(option.name);
+    }
+
+    dropdown_state view{state.language_open, 0};
+
+    for (std::size_t index = 0; index < languages.size(); ++index) {
+        if (languages[index].code == game.settings.language) {
+            view.selected = static_cast<int>(index);
+            break;
+        }
+    }
+
+    panels.cover(view.open, rows.language.control, labels.size());
+
+    field_label(frame, rows.nickname.label,
+                engine::i18n::tr(engine::i18n::key::settingsPlayerName));
+
+    text_field(frame, widget_key("settings-nickname"), rows.nickname.control,
+               game.nickname_buffer);
+
+    field_label(frame, rows.fps.label,
+                engine::i18n::tr(engine::i18n::key::settingsShowFps));
+
+    const widget_id row_id = widget_key("settings-fps-row");
+
+    const rect row_box{content.x, rows.fps.label.y, content.w,
+                       rows.fps.label.h};
+
+    if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
+                              true)) {
+        game.settings.show_fps = !game.settings.show_fps;
+        core::save_settings(game);
+    }
+
+    const rect box{rows.fps.control.x,
+                   rows.fps.control.y +
+                       (rows.fps.control.h - checkbox_size) * 0.5f,
+                   checkbox_size, checkbox_size};
+
+    engine::ui::checkbox(frame, widget_key("settings-fps"), box,
+                         game.settings.show_fps);
+
+    field_label(frame, rows.language.label,
+                engine::i18n::tr(engine::i18n::key::settingsLanguage));
+
+    dropdown_field(
+        frame, widget_key("settings-language"), rows.language.control, labels,
+        view, [&game](int index) {
+            const std::vector<engine::i18n::language_option> options =
+                engine::i18n::available_languages();
+
+            if (index < 0 ||
+                static_cast<std::size_t>(index) >= options.size()) {
+                return;
+            }
+
+            const std::string &code =
+                options[static_cast<std::size_t>(index)].code;
+
+            if (code == game.settings.language) {
+                return;
+            }
+
+            game.settings.language = code;
+            engine::i18n::set_language(code);
+            core::apply_title(game);
+            core::save_settings(game);
+            game.language_changed = true;
+        });
+
+    state.language_open = view.open;
+}
+
+} // namespace
+
+void draw_settings(core::state &game) {
+    frame_state &frame = game.ui->frame();
+
+    frame.draw->fill(frame.viewport, theme::backdrop);
+
+    if (game.settings_view == nullptr) {
+        game.settings_view = std::make_unique<settings_state>();
+    }
+
+    settings_state &state = *game.settings_view;
+
+    advance_tab_fade(frame, state);
+
+    const bool settled = state.pending_tab < 0 && state.tab_fade >= 1.0f;
+
+    if (!settled) {
+        frame.interactive = false;
+    }
+
+    if (frame.interactive && escape_pressed(frame)) {
+        if (frame.focus_id != 0) {
+            consume_escape(frame);
+            frame.focus_id = 0;
+        } else if (state.display_open || state.language_open) {
+            consume_escape(frame);
+            state.display_open = false;
+            state.language_open = false;
+        }
+    }
+
+    if (page_header(frame, engine::i18n::tr(engine::i18n::key::menuSettings))) {
+        core::save_settings(game);
+        core::set_screen(game, core::screen::Menu);
+    }
+
+    draw_tabs(game, state, settled);
+
+    const rect content = content_box(frame);
+    panel_block panels(frame);
+
+    switch (state.tab) {
+    case 1:
+        draw_audio(game, content);
+        break;
+
+    case 2:
+        draw_game(game, state, content, panels);
+        break;
+
+    default:
+        draw_video(game, state, content, panels);
+        break;
+    }
+
+    if (state.tab_fade < 1.0f) {
+        frame.draw->fill(content,
+                         theme::backdrop.with_alpha(static_cast<std::uint8_t>(
+                             (1.0f - state.tab_fade) * 255.0f)));
+    }
+}
+
+} // namespace mano::game::ui

@@ -1,0 +1,10 @@
+.git
+.github
+build
+out
+assets/models
+data
+maps
+characters
+.env
+**/__pycache__

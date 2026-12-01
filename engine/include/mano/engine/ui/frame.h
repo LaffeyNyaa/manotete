@@ -1,0 +1,166 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/ui/draw_list.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/types.h"
+
+namespace mano::engine::ui {
+
+class text_engine;
+
+/** One key press delivered to the UI this frame. */
+struct key_event {
+    std::uint32_t keycode = 0;
+    std::uint16_t modifiers = 0;
+    bool repeat = false;
+};
+
+/** State a widget keeps between frames, such as its hover animation or the
+    caret of a text field. */
+struct widget_state {
+    float hover = 0.0f;
+    float press = 0.0f;
+
+    /** Blends the disabled colors into the enabled ones when a control becomes
+        usable. */
+    float enabled = 1.0f;
+
+    bool enabled_known = false;
+    float focus = 0.0f;
+    float reveal = 0.0f;
+    float caret_phase = 0.0f;
+    float caret_opacity = 0.0f;
+    bool caret_focused = false;
+    bool hovered = false;
+    float scroll = 0.0f;
+
+    /** The eased offset the dropdown panel paints, while `scroll` stays the
+        wheel target, so a wheel step glides there instead of jumping. */
+    float scroll_shown = 0.0f;
+
+    bool dragging = false;
+    std::size_t caret = 0;
+    std::size_t anchor = 0;
+};
+
+/** Touch gestures recognized for the current frame, in dp. */
+struct touch_gesture {
+    point pan_delta{};
+    float zoom_scale = 1.0f;
+    point zoom_anchor{};
+    point long_press_position{};
+    bool panning = false;
+    bool pinching = false;
+    bool long_pressed = false;
+    bool suppress_click = false;
+    bool tap_pending = false;
+};
+
+/** The per-frame drawing and input state every widget reads and writes. */
+struct frame_state {
+    gpu::renderer *gpu = nullptr;
+    draw_list *draw = nullptr;
+    text_engine *text = nullptr;
+
+    float scale = 1.0f;
+    int dp_width = 0;
+    int dp_height = 0;
+    int pixel_width = 0;
+    int pixel_height = 0;
+    rect viewport;
+    float dt = 0.0f;
+
+    point mouse;
+    bool mouse_down = false;
+    bool mouse_pressed = false;
+    bool mouse_released = false;
+    bool right_pressed = false;
+    bool middle_pressed = false;
+    bool middle_down = false;
+    float wheel = 0.0f;
+    bool wheel_used = false;
+
+    /** The area of an open dropdown panel, so the wheel is left to the popup.
+     */
+    rect popup_wheel_area{};
+
+    touch_gesture touch;
+
+    std::vector<key_event> keys;
+    std::string text_input;
+    std::string composition;
+
+    /** Controls drawn while false still paint but take no pointer input. */
+    bool interactive = true;
+
+    /** A screen fade or menu keeps every control from reacting. */
+    bool blocked = false;
+
+    widget_id pressed_id = 0;
+    widget_id focus_id = 0;
+    bool focus_clicked = false;
+
+    /** The text field that owns the platform text input this frame; zero stops
+        text input and hides the on-screen keyboard. */
+    widget_id text_focus_id = 0;
+
+    rect text_focus_box;
+    float text_focus_cursor = 0.0f;
+
+    /** Where the caret sits, so the interface lifts only as far as the
+        on-screen keyboard needs to keep the caret visible. */
+    rect text_focus_caret;
+
+    std::unordered_map<widget_id, widget_state> widgets;
+
+    /** Popups such as dropdown panels, drawn after the screen they belong to.
+     */
+    std::vector<std::function<void()>> popups;
+
+    /** Callbacks drawn above the screen cover, so a readout such as the frame
+        counter stays visible while a transition blackens everything else. */
+    std::vector<std::function<void()>> readouts;
+
+    widget_state &state(widget_id id) { return widgets[id]; }
+
+    bool hot(const rect &area) const {
+        return interactive && !blocked && !area.empty() && area.contains(mouse);
+    }
+
+    /** Advances a hover or press animation toward its target; reports whether
+        the value still changes. */
+    bool approach(float &value, float target, float speed);
+
+    /** Consumes the first non-repeated press of one key. */
+    bool consume_key(std::uint32_t keycode);
+};
+
+/** Draws one control and reports whether the player activated it this frame. */
+struct button_style {
+    bool primary = false;
+
+    /** Paints a destructive action, such as deleting or removing a voice. */
+    bool danger = false;
+
+    bool disabled = false;
+    int font_size = 18;
+    text_align align = text_align::Center;
+    float alpha = 1.0f;
+};
+
+/** What a text field reports after it has consumed this frame's input. */
+struct text_input_result {
+    bool changed = false;
+    bool submitted = false;
+    bool focused = false;
+};
+
+} // namespace mano::engine::ui

@@ -1,0 +1,343 @@
+#include "mano/engine/ui/widgets.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <string_view>
+
+#include "mano/engine/ui/text_engine.h"
+
+#include "widget_common.h"
+
+namespace mano::engine::ui {
+
+using namespace widget_detail;
+
+bool frame_state::approach(float &value, float target, float speed) {
+    if (value == target) {
+        return false;
+    }
+
+    const float step = dt * speed;
+
+    if (value < target) {
+        value = std::min(target, value + step);
+    } else {
+        value = std::max(target, value - step);
+    }
+
+    return true;
+}
+
+bool frame_state::consume_key(std::uint32_t keycode) {
+    const auto found = std::find_if(
+        keys.begin(), keys.end(), [keycode](const key_event &event) {
+            return !event.repeat && event.keycode == keycode;
+        });
+
+    if (found == keys.end()) {
+        return false;
+    }
+
+    keys.erase(found);
+    return true;
+}
+
+float caret_opacity(frame_state &frame, widget_state &state, bool focused,
+                    bool selecting, bool restart) {
+    constexpr float period = 1.0f;
+    constexpr float fade_speed = 5.0f;
+    constexpr float tau = 2.0f * std::numbers::pi_v<float>;
+
+    if (!focused) {
+        state.caret_focused = false;
+        state.caret_phase = 0.0f;
+        frame.approach(state.caret_opacity, 0.0f, fade_speed);
+
+        return state.caret_opacity;
+    }
+
+    if (!state.caret_focused) {
+        state.caret_phase = 0.0f;
+    }
+
+    state.caret_focused = true;
+
+    if (selecting || restart) {
+        state.caret_phase = 0.0f;
+        state.caret_opacity = 1.0f;
+
+        return 1.0f;
+    }
+
+    state.caret_phase = std::fmod(state.caret_phase + frame.dt, period);
+
+    const float target = 0.5f + 0.5f * std::cos(tau * state.caret_phase);
+
+    state.caret_opacity = target;
+
+    return state.caret_opacity;
+}
+
+bool pressable(frame_state &frame, widget_id id, const rect &box,
+               widget_state &state, bool enabled) {
+    if (!state.enabled_known) {
+        state.enabled = enabled ? 1.0f : 0.0f;
+        state.enabled_known = true;
+    }
+
+    frame.approach(state.enabled, enabled ? 1.0f : 0.0f, 6.5f);
+
+    const bool hot = frame.hot(box) && enabled;
+
+    state.hovered = hot;
+
+    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+
+    const bool held = frame.mouse_down && frame.pressed_id == id;
+
+    frame.approach(state.press, held && enabled ? 1.0f : 0.0f, press_speed);
+
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = id;
+    }
+
+    if (frame.mouse_released && frame.pressed_id == id) {
+        // Only the control under the release may finish the click: a control in
+        // a layer below can share the id, and stealing the release there would
+        // leave the popup button dead while the hidden one pulses instead.
+        if (!box.contains(frame.mouse)) {
+            return false;
+        }
+
+        frame.pressed_id = 0;
+
+        return hot;
+    }
+
+    return false;
+}
+
+bool button(frame_state &frame, widget_id id, const rect &box,
+            std::string_view label, const button_style &style) {
+    widget_state &state = frame.state(id);
+    const bool activated = pressable(frame, id, box, state, !style.disabled);
+
+    color face = theme::control;
+    color line = theme::border;
+    color text = theme::body_text;
+
+    if (style.primary) {
+        face = with_state(theme::accent, theme::accent_hover,
+                          theme::accent_press, state.hover, state.press);
+
+        line = mix(with_state(theme::accent, theme::accent_hover,
+                              theme::accent_press, state.hover, state.press),
+                   theme::accent_press, 0.0f);
+
+        text = theme::on_accent;
+    } else if (style.danger) {
+        face = with_state(theme::accent_deep, theme::accent_press,
+                          theme::accent_deep, state.hover, state.press);
+
+        line = theme::accent_deep;
+        text = theme::body_text;
+    } else {
+        face = with_state(theme::control, theme::control_hover,
+                          theme::control_press, state.hover, state.press);
+
+        line = with_state(theme::border, theme::border_hover,
+                          theme::border_press, state.hover, state.press);
+
+        text = mix(theme::body_text, theme::body_text_hover, state.hover);
+    }
+
+    const float on = std::clamp(state.enabled, 0.0f, 1.0f);
+
+    face = mix(theme::control_disabled, face, on);
+    line = mix(theme::border_disabled, line, on);
+    text = mix(theme::disabled_text, text, on);
+
+    const float alpha = std::clamp(style.alpha, 0.0f, 1.0f);
+
+    const corners radius{theme::control_radius};
+
+    frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
+    frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
+
+    label_centered(frame, box.inset(theme::stroke, 0.0f, theme::stroke, 0.0f),
+                   label, style.font_size, text.scaled_alpha(alpha));
+
+    return activated;
+}
+
+bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
+              bool enabled, float opacity) {
+    widget_state &state = frame.state(id);
+
+    if (pressable(frame, id, box, state, enabled)) {
+        checked = !checked;
+    }
+
+    const corners radius{theme::control_radius};
+
+    color face;
+
+    if (!checked) {
+        face = with_state(theme::control, theme::control_hover,
+                          theme::control_press, state.hover, state.press);
+    } else {
+        face = with_state(theme::accent, theme::accent_hover,
+                          theme::accent_press, state.hover, state.press);
+    }
+
+    color line = theme::border;
+
+    if (checked) {
+        line = face;
+    }
+
+    if (state.hover > 0.0f && !checked) {
+        line = mix(theme::border, theme::border_hover, state.hover);
+    }
+
+    const float on = std::clamp(state.enabled, 0.0f, 1.0f);
+
+    face = mix(theme::control_disabled, face, on);
+    line = mix(theme::border_disabled, line, on);
+
+    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+
+    frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
+    frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
+
+    if (checked) {
+        label_centered(frame, box, "\xE2\x88\x9A",
+                       static_cast<int>(box.h * 0.66f),
+                       mix(theme::disabled_text, theme::on_accent, on)
+                           .scaled_alpha(alpha));
+    }
+
+    return checked;
+}
+
+bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
+            float minimum, float maximum) {
+    widget_state &state = frame.state(id);
+    const bool hot = frame.hot(box);
+    const float track_height = 4.0f;
+    const float thumb_size = 18.0f;
+
+    const rect track{box.x, box.y + (box.h - track_height) * 0.5f, box.w,
+                     track_height};
+
+    const float span = maximum - minimum;
+
+    const float fraction =
+        span > 0.0f ? std::clamp((value - minimum) / span, 0.0f, 1.0f) : 0.0f;
+
+    const float thumb_x = track.x + fraction * track.w;
+
+    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+
+    const bool held = frame.mouse_down && frame.pressed_id == id;
+
+    frame.approach(state.press, held ? 1.0f : 0.0f, press_speed);
+
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = id;
+    }
+
+    bool changed = false;
+
+    if (frame.pressed_id == id && frame.mouse_down && track.w > 0.0f) {
+        const float position =
+            std::clamp((frame.mouse.x - track.x) / track.w, 0.0f, 1.0f);
+
+        const float candidate = minimum + position * span;
+
+        if (candidate != value) {
+            value = candidate;
+            changed = true;
+        }
+    }
+
+    if (frame.mouse_released && frame.pressed_id == id) {
+        frame.pressed_id = 0;
+    }
+
+    const color track_color =
+        with_state(theme::control_hover, theme::border_strong,
+                   theme::control_press, state.hover, state.press);
+
+    frame.draw->fill_rounded(
+
+        {track.x, track.y, std::max(0.0f, thumb_x - track.x + 2.0f),
+         track_height},
+
+        with_state(theme::accent, theme::accent_hover, theme::accent_press,
+                   state.hover, state.press),
+        corners{track_height * 0.5f});
+
+    frame.draw->fill_rounded(track, track_color, corners{track_height * 0.5f});
+
+    frame.draw->fill_rounded(
+
+        {track.x, track.y, std::max(0.0f, thumb_x - track.x - 1.0f),
+         track_height},
+
+        with_state(theme::accent, theme::accent_hover, theme::accent_press,
+                   state.hover, state.press),
+        corners{track_height * 0.5f});
+
+    frame.draw->fill_rounded(
+
+        {thumb_x - 1.0f, box.y + (box.h - thumb_size) * 0.5f, thumb_size,
+         thumb_size},
+
+        with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
+                   state.press),
+        corners{thumb_size * 0.5f});
+
+    return changed;
+}
+
+bool tab(frame_state &frame, widget_id id, const rect &box,
+         std::string_view label, bool selected) {
+    widget_state &state = frame.state(id);
+    const bool activated = pressable(frame, id, box, state, true);
+    const corners radius{theme::control_radius};
+
+    color face = theme::control;
+
+    if (selected) {
+        face = theme::tab_selected;
+    } else {
+        face = with_state(theme::control, theme::control_hover,
+                          theme::control_press, state.hover, state.press);
+    }
+
+    const color line =
+        selected ? theme::accent_soft
+                 : with_state(theme::border, theme::border_hover,
+                              theme::border_press, state.hover, state.press);
+
+    frame.draw->fill_rounded(box, face, radius);
+    frame.draw->stroke(box, line, radius, theme::stroke);
+
+    label_centered(
+        frame, box.inset(theme::stroke, 0.0f, theme::stroke, 0.0f), label, 18,
+        selected ? theme::body_text_hover
+                 : mix(theme::body_text, theme::body_text_hover, state.hover));
+
+    if (selected) {
+        frame.draw->fill_rounded(
+            {box.x + 8.0f, box.bottom() - 3.0f, box.w - 16.0f, 3.0f},
+
+            theme::accent, corners{1.5f});
+    }
+
+    return activated;
+}
+
+} // namespace mano::engine::ui

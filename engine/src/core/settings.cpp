@@ -1,0 +1,250 @@
+#include "mano/engine/core/settings.h"
+
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include <nlohmann/json.hpp>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/online/dashscope.h"
+#include "mano/engine/platform/file.h"
+
+#include "locales_embedded.h"
+
+namespace mano::engine::core {
+
+namespace {
+
+using json = nlohmann::ordered_json;
+
+void fill_online_defaults(settings &target) {
+    if (target.online_tts_provider.empty()) {
+        target.online_tts_provider = online::dashscope_provider_id;
+    }
+
+    if (target.online_tts_model.empty()) {
+        target.online_tts_model = online::dashscope_tts_model_id;
+    }
+
+    if (target.online_mt_provider.empty()) {
+        target.online_mt_provider = online::dashscope_provider_id;
+    }
+
+    if (target.online_mt_model.empty()) {
+        target.online_mt_model = online::dashscope_mt_model_id;
+    }
+}
+
+} // namespace
+
+settings defaults() {
+    settings result;
+    result.language = i18n::detect();
+    i18n::set_language(result.language);
+    result.nickname = std::string{i18n::tr(i18n::key::defaultNickname)};
+    fill_online_defaults(result);
+    return result;
+}
+
+bool load(settings &target, const std::string &path) {
+    std::string text;
+
+    try {
+        text = platform::file::read_text(path);
+    } catch (const std::runtime_error &) {
+        return false;
+    }
+
+    const json root = json::parse(text, nullptr, false);
+
+    if (root.is_discarded()) {
+        return false;
+    }
+
+    if (const auto it = root.find("display_mode");
+        it != root.end() && it->is_number()) {
+        target.display_mode = it->get<int>();
+    }
+
+    if (const auto it = root.find("music_volume");
+        it != root.end() && it->is_number()) {
+        target.music_volume = static_cast<float>(it->get<double>());
+    }
+
+    if (const auto it = root.find("voice_volume");
+        it != root.end() && it->is_number()) {
+        target.voice_volume = static_cast<float>(it->get<double>());
+    }
+
+    if (const auto it = root.find("nickname");
+        it != root.end() && it->is_string()) {
+        target.nickname = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("show_fps");
+        it != root.end() && it->is_boolean()) {
+        target.show_fps = it->get<bool>();
+    }
+
+    if (const auto it = root.find("language");
+        it != root.end() && it->is_string()) {
+        target.language = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("voice_synthesis");
+        it != root.end() && it->is_boolean()) {
+        target.voice_synthesis = it->get<bool>();
+    }
+
+    if (const auto it = root.find("voice_translation");
+        it != root.end() && it->is_boolean()) {
+        target.voice_translation = it->get<bool>();
+    }
+
+    if (const auto it = root.find("lobby_room_name");
+        it != root.end() && it->is_string()) {
+        target.lobby_room_name = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("lobby_capacity");
+        it != root.end() && it->is_number()) {
+        target.lobby_capacity = it->get<int>();
+    }
+
+    if (const auto it = root.find("lobby_admin_password");
+        it != root.end() && it->is_string()) {
+        target.lobby_admin_password = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("lobby_port");
+        it != root.end() && it->is_number()) {
+        target.lobby_port = it->get<int>();
+    }
+
+    if (const auto it = root.find("lobby_character_id");
+        it != root.end() && it->is_string()) {
+        target.lobby_character_id = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("lobby_host_roles");
+        it != root.end() && it->is_boolean()) {
+        target.lobby_host_roles = it->get<bool>();
+    }
+
+    if (const auto it = root.find("online_tts");
+        it != root.end() && it->is_boolean()) {
+        target.online_tts = it->get<bool>();
+    }
+
+    if (const auto it = root.find("online_mt");
+        it != root.end() && it->is_boolean()) {
+        target.online_mt = it->get<bool>();
+    }
+
+    if (const auto it = root.find("online_tts_provider");
+        it != root.end() && it->is_string()) {
+        target.online_tts_provider = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("online_tts_model");
+        it != root.end() && it->is_string()) {
+        target.online_tts_model = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("online_tts_key");
+        it != root.end() && it->is_string()) {
+        target.online_tts_key = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("online_mt_provider");
+        it != root.end() && it->is_string()) {
+        target.online_mt_provider = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("online_mt_model");
+        it != root.end() && it->is_string()) {
+        target.online_mt_model = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("online_mt_key");
+        it != root.end() && it->is_string()) {
+        target.online_mt_key = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("lobby_roles");
+        it != root.end() && it->is_array()) {
+        target.lobby_roles.clear();
+
+        for (const json &item : *it) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto id = item.find("character_id");
+
+            if (id == item.end() || !id->is_string()) {
+                continue;
+            }
+
+            lobby_role entry;
+            entry.character_id = id->get<std::string>();
+
+            const auto unique = item.find("unique");
+
+            if (unique != item.end() && unique->is_boolean()) {
+                entry.unique = unique->get<bool>();
+            }
+
+            target.lobby_roles.push_back(std::move(entry));
+        }
+    }
+
+    fill_online_defaults(target);
+
+    return true;
+}
+
+bool save(const settings &source, const std::string &path) {
+    try {
+        json root;
+        root["display_mode"] = source.display_mode;
+        root["music_volume"] = source.music_volume;
+        root["voice_volume"] = source.voice_volume;
+        root["nickname"] = source.nickname;
+        root["show_fps"] = source.show_fps;
+        root["language"] = source.language;
+        root["voice_synthesis"] = source.voice_synthesis;
+        root["voice_translation"] = source.voice_translation;
+        root["lobby_room_name"] = source.lobby_room_name;
+        root["lobby_capacity"] = source.lobby_capacity;
+        root["lobby_admin_password"] = source.lobby_admin_password;
+        root["lobby_port"] = source.lobby_port;
+        root["lobby_character_id"] = source.lobby_character_id;
+        root["lobby_host_roles"] = source.lobby_host_roles;
+        root["online_tts"] = source.online_tts;
+        root["online_mt"] = source.online_mt;
+        root["online_tts_provider"] = source.online_tts_provider;
+        root["online_tts_model"] = source.online_tts_model;
+        root["online_tts_key"] = source.online_tts_key;
+        root["online_mt_provider"] = source.online_mt_provider;
+        root["online_mt_model"] = source.online_mt_model;
+        root["online_mt_key"] = source.online_mt_key;
+
+        json roles = json::array();
+
+        for (const lobby_role &entry : source.lobby_roles) {
+            json item;
+            item["character_id"] = entry.character_id;
+            item["unique"] = entry.unique;
+            roles.push_back(item);
+        }
+
+        root["lobby_roles"] = roles;
+        return platform::file::write_text(path, root.dump(4));
+    } catch (const nlohmann::json::exception &) {
+        return false;
+    }
+}
+
+} // namespace mano::engine::core

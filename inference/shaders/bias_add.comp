@@ -1,0 +1,49 @@
+#version 440
+/*
+ * Row broadcast add, out[out_off + r * dim + c] = x[x_off + r * dim + c] +
+ * b[b_off + c]. Adds linear or conv transpose biases to a [rows, dim] tensor.
+ *
+ * Dispatch: x = ceil(rows * dim / 64), y = z = 1, workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = rows, u_dim = dim
+ *     u_aux0 = x offset, u_aux1 = bias offset, u_aux2 = out offset
+ *   binding 1: x f32 buffer
+ *   binding 2: bias f32 buffer
+ *   binding 5: out f32 buffer (may alias x)
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+layout(std430, binding = 2) buffer mano_b { float mano_b_data[]; };
+layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= u_rows * u_dim) {
+        return;
+    }
+
+    uint c = idx % u_dim;
+    mano_out_data[u_aux2 + idx] = mano_x_data[u_aux0 + idx] + mano_b_data[u_aux1 + c];
+}

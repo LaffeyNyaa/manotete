@@ -1,0 +1,166 @@
+#include "touch_input.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace mano::engine::ui::touch_detail {
+
+namespace {
+
+float distance(point first, point second) {
+    return std::hypot(first.x - second.x, first.y - second.y);
+}
+
+point midpoint(point first, point second) {
+    return {(first.x + second.x) * 0.5f, (first.y + second.y) * 0.5f};
+}
+
+std::size_t find_finger(const state &value, std::uint64_t id) {
+    for (std::size_t index = 0; index < value.count; ++index) {
+        if (value.fingers[index].id == id) {
+            return index;
+        }
+    }
+
+    return value.count;
+}
+
+void remove_finger(state &value, std::size_t index) {
+    for (std::size_t next = index + 1; next < value.count; ++next) {
+        value.fingers[next - 1] = value.fingers[next];
+    }
+
+    --value.count;
+    value.fingers[value.count] = {};
+}
+
+void update_pinch(state &value) {
+    if (value.count < 2) {
+        value.pinching = false;
+        value.pinch_distance = 0.0f;
+        return;
+    }
+
+    const point center =
+        midpoint(value.fingers[0].position, value.fingers[1].position);
+
+    const float separation =
+        distance(value.fingers[0].position, value.fingers[1].position);
+
+    value.zoom_anchor = center;
+
+    if (value.pinching && value.pinch_distance > 0.0f && separation > 0.0f) {
+        value.zoom_scale *= separation / value.pinch_distance;
+    }
+
+    value.pinch_center = center;
+    value.pinch_distance = separation;
+    value.pinching = true;
+    value.suppress_click = true;
+    value.long_press_fired = true;
+}
+
+} // namespace
+
+void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
+    output = {};
+    output.pan_delta = value.pan_delta;
+    output.zoom_scale = value.zoom_scale;
+    output.zoom_anchor = value.zoom_anchor;
+    output.panning = value.panning;
+    output.pinching = value.pinching;
+    output.suppress_click = value.suppress_click;
+    output.tap_pending = value.tap_pending;
+
+    value.pan_delta = {};
+    value.zoom_scale = 1.0f;
+
+    if (value.count == 1 && !value.panning && !value.pinching &&
+        !value.long_press_fired &&
+        now_ms - value.fingers[0].started_ms >= long_press_ms) {
+        value.long_press_fired = true;
+        value.suppress_click = true;
+        output.long_pressed = true;
+        output.long_press_position = value.fingers[0].position;
+        output.suppress_click = true;
+    }
+}
+
+void down(state &value, std::uint64_t id, point position,
+          std::uint64_t now_ms) {
+    if (value.count == maximum_fingers ||
+        find_finger(value, id) != value.count) {
+        return;
+    }
+
+    if (value.count == 0) {
+        value = {};
+    }
+
+    finger &active = value.fingers[value.count++];
+    active.id = id;
+    active.position = position;
+    active.start = position;
+    active.started_ms = now_ms;
+
+    if (value.count >= 2) {
+        value.panning = false;
+        update_pinch(value);
+    }
+}
+
+void move(state &value, std::uint64_t id, point position) {
+    const std::size_t index = find_finger(value, id);
+
+    if (index == value.count) {
+        return;
+    }
+
+    finger &active = value.fingers[index];
+    const point previous = active.position;
+    active.position = position;
+
+    if (value.count >= 2) {
+        update_pinch(value);
+        return;
+    }
+
+    if (distance(position, active.start) > drag_threshold) {
+        value.panning = true;
+        value.suppress_click = true;
+        value.long_press_fired = true;
+    }
+
+    if (value.panning) {
+        value.pan_delta.x += position.x - previous.x;
+        value.pan_delta.y += position.y - previous.y;
+    }
+}
+
+void up(state &value, std::uint64_t id) {
+    const std::size_t index = find_finger(value, id);
+
+    if (index == value.count) {
+        return;
+    }
+
+    const bool was_single = value.count == 1;
+    remove_finger(value, index);
+
+    if (was_single) {
+        value.tap_pending = !value.suppress_click;
+        value.panning = false;
+        return;
+    }
+
+    value.suppress_click = true;
+    value.tap_pending = false;
+    update_pinch(value);
+}
+
+void cancel(state &value) {
+    value = {};
+    value.suppress_click = true;
+}
+
+} // namespace mano::engine::ui::touch_detail

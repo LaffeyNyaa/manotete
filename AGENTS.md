@@ -1,0 +1,239 @@
+# Project
+
+`Manotete`, abbreviated `mano` — a multiplayer online visual novel game written in C++.
+
+- Before changing any game feature, logic or UI, consult the relevant document under `docs/`: it describes how that part works and must be kept in sync with the code.
+- `README.md` and `README.zh-CN.md` are the English and Chinese README, cross-linked at the top; update both together.
+- Name documents under `docs/` in SCREAMING_SNAKE_CASE, e.g. `GAME_CONCEPT.md`.
+- Manotete itself is licensed under AGPL-3.0-or-later; see `LICENSE.txt`.
+
+# Coding conventions
+
+- Public classes, structs, functions and variables get a brief English doc comment only where it helps, and it explains why the thing exists or when to use it instead of restating what the code does.
+- No comments anywhere other than doc comments, except a non-doc comment in English may be preserved when it records a pitfall or hard-won lesson.
+- Do not write restating comments: a comment must say why, not merely repeat what the code says.
+- Follow the single responsibility principle: extract shared logic and split large source files.
+- Keep a single source file under roughly 800 lines, except pure data tables.
+- Keep `AGENTS.md` concise: key information only, no technical details.
+- Follow `C++20` and use modern C++ syntax wherever possible, but not modules.
+- snake_case for classes, structs, enum classes, functions and variables.
+- snake_case also for variables qualified with const and constexpr.
+- PascalCase for enumerators.
+- Namespace form `<project abbreviation>::<module>::<submodule if any>`, e.g. `mano::engine`.
+- Include headers in this order, with a blank line between each group: the current source file's own header, standard library headers, third-party headers, other modules' headers in this project, other headers in this module.
+- Use only `#pragma once` for header guards.
+- `.h` for headers, `.cpp` for sources.
+- Headers go in `include`, sources in `src`.
+- Wrap third-party headers in angle brackets.
+- Always include project headers as `#include "<project abbreviation>/<module>/<submodule if any>/<header>.h"`.
+- Stateful types are classes; PODs are structs.
+- At most one class per header; multiple PODs are allowed.
+- Class headers expose no private details. Use single-TU Pimpl uniformly: the `impl` struct is defined in exactly one source file, and no `::impl` type appears in the header.
+- When a class implementation genuinely spans several source files, split it into internal classes (each still single-TU Pimpl), or switch to a POD state struct plus free functions.
+- Internal types shared across source files get their own header by responsibility. Do not stuff them into an existing header, and do not use `_impl.h` naming.
+- Treat the `impl` struct as an internal data block: its members take no trailing underscore. Underscores are only for private class members.
+- Enable exceptions, use them, and guarantee exception safety.
+- Read and write fixed-length network fields through `net::wire_text` and `net::wire_copy`; never copy raw char arrays directly.
+- Private variable names take a trailing underscore.
+- Declare a member whose name equals its type with the elaborated specifier (`struct map map;`); GCC rejects the bare form.
+- Indent C++ with four spaces per level; JSON with two.
+
+# Modules
+
+- `engine` directory — base functionality lands here first, then the game calls it.
+- `game` directory — game-specific code. The play screen draws from a shared room model fed either by the live network session or by a recording playback, so keep new room state and play rules in that shared model rather than in the session. A player joins the room by entering character selection, one list decides who is in it, and a room admits remote players only once the host has entered it; the admission, joining and player-list rules live in `docs/LOBBY.md`. Global music is host-authoritative: the host's server holds the playlist position and publishes only the index, never a playback position, and a scene's own music still wins while it plays. Downloaded resources live only in the machine's content-addressed cache, never in its `characters` or `maps` library folders.
+- `game/recording` — session recording, its self-contained packages, the replay playback, and the recording manager's library; the layout, limits and menu-background rules live in `docs/RECORDING.md`. Anything that touches recorded media, the journal, package I/O, playback loading or seeking belongs on a worker thread. Recordings under three minutes are pruned on launch and on returning to the menu, never while in use.
+- `apps` directory — per-platform entry points; the desktop one also runs the headless `--import` and `--map` modes (see `docs/COMMAND_LINE.md`).
+- `inference` directory — shipped as a dynamic library; the game enables inference based on whether the library and model files are present.
+- `third_party` directory — upstream files verbatim, never modified.
+
+# Build
+
+- `scripts` holds the build and format scripts plus any other tooling; `cmake` holds build helper modules. Each script is a thin entry point (`scripts/build.py`, `scripts/format.py`) whose implementation lives in the matching `scripts/build/` and `scripts/format/` packages; keep the entry commands unchanged.
+- Build with the single script `python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference]`; all environment variables are expected to be configured already. ctest runs automatically afterwards.
+- CMake must support GCC, Clang and MSVC with LTO and all recommended warnings, covering all project code with no blanket suppression. It lists every source file explicitly: register new files in the matching `MANO_*_SOURCES`, and platform-specific files only in that platform's branch.
+- Tests use Catch2 v3 in `tests/src` and cover only pure logic of the three modules (no GPU, window or network I/O). `MANO_BUILD_TESTS` defaults on and is off for Android. Shared test helpers: headers in `tests/include`, implementations in `tests/src`.
+- Dependencies link statically on Windows through `x64-windows-static-md` and on Linux through the project triplet `x64-linux-static` in `cmake/triplets`, and `mano_inference.dll` is the only runtime library shipped with the game. Enable only the features each dependency needs and disable everything else: SDL3 builds through the overlay port `cmake/overlay-ports/sdl3` with rendering, gamepads, haptics, HIDAPI, sensors, power, camera and DirectX disabled, while OpenGL support must stay.
+- Everything needed to run goes to `dist` inside the build directory (e.g. `build/clang-debug/dist`): executable, and, when inference is enabled, `mano_inference.dll` and `models`. Run the program straight from `dist`. The default native build excludes inference: no dll and no models. `python scripts/build.py --inference` builds the dll and downloads missing models from HuggingFace into the gitignored `assets/models`, then syncs them into `dist/models` after the build.
+- The version number is written once, in the CMake `project` declaration, and injected at build time as `MANO_PROJECT_VERSION`; both the UI display and the asset-extraction check read it. Android's `versionName` is maintained by Gradle itself.
+- Third-party license texts live in `licenses/<component>.txt`, one complete upstream file per component as the resolved version publishes it, never shared, trimmed or re-wrapped (a component whose upstream license really is several files joins them in upstream order, byte for byte); per-component copyright statements, versions and source URLs go in `THIRD-PARTY-NOTICES.md`, brief acknowledgements in `CREDITS.md`, and the AGPL/LGPL written offer in `SOURCE-OFFER.md`, which the About screen shows as its own `Source Offer` row. No package ships separate license files: every binary compiles the texts into its About screen, and each release publishes the complete source of the same tag. Update all four together when adding or removing dependencies, swapping models, or changing `third_party`.
+- Format with the single script `python scripts/format.py`, no arguments: clang-format for C/C++, cmake-format for CMake, black for Python, `npx --yes prettier` for JSON/Markdown/YAML. Shaders (`.vert`, `.frag`, `.comp`) get no external formatter. The last step guarantees every text file ends with one newline, and a missing `npx`, clang-format, cmake-format or black is a hard error.
+- Every statement-bearing format runs the same multiline-statement rule: one blank line above and below a wrapped statement or a control block such as `if`/`foreach`. A bare `{` scope block with no keyword counts as a multiline statement too. No blank line when it sits at the start or end of the enclosing level, and extra blank lines at the start or end of a control block are removed. Definition bodies (function, class, namespace, `function`/`macro`, `def`/`class`) keep their leading and trailing blank lines. Blank lines only land between statements, never inside the continuation of one statement. Pure data containers (JSON, Markdown, YAML) do not get the rule. Shaders follow the C/C++ rule.
+
+## Android
+
+- Fixed to arm64-v8a, minimum API 28, package `com.laffeynyaa.manotete`. The signing key comes from `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`, alias `manotete`.
+- A custom vcpkg triplet links dependencies dynamically; a TLS library comes with the APK's libcurl too (Mbed TLS on Android, OpenSSL on Linux), so its license text is compiled into the binary like every other and shown by the About screen.
+- The APK packs no separate license files: the About screen shows the embedded texts, and the complete source ships with the distribution.
+- Never builds the inference module and never packages `assets/models`; combining `--android` with `--inference` is an error. First launch extracts the APK's assets into the app's private directory and then reads them as ordinary files, re-extracting automatically when the version changes.
+- SDL's official Java layer lives verbatim in `third_party/sdl3/android/java`, pointed back to by the app module's Gradle `sourceSets`.
+
+# Release
+
+- `.github/workflows/release.yml` runs only on a `v<version>` tag that equals the CMake project version: it builds Windows (Clang), Linux and the signed Android APK without inference or models, publishes the GitHub Release, and pushes the headless server image `ghcr.io/laffeynyaa/manotete` for `linux/amd64`. The secret setup and the container usage live in `docs/RELEASE.md`. No package carries license files: the About screen shows every text and the release's source archives carry the corresponding source.
+- The Android job signs with the keystore from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; alias `manotete`, key password equal to the store password.
+- `docker/` holds the self-building server image; `docker-compose.yml`, `.env.example` and the runtime `data`, `maps` and `characters` folders sit at the repository root: the entrypoint rewrites `settings.json` from the environment, imports map and character packages from `/maps` and `/characters`, replacing an imported copy only when the package contents changed, and then serves `--map`.
+
+# Rendering
+
+- One graphics API per platform, and only that backend is compiled in: Windows DX 11.1, Linux OpenGL 4.4, Android GLES 3.1. Vulkan is no longer used.
+- The interface is drawn only through the immediate-mode toolkit in `engine::ui`: a screen records a `ui::draw_list` once per frame with `ui::context`, and the GPU uploads that stream as one pass.
+- Game screens in `game/src/ui` build their frame from the toolkit on every frame and keep only state between frames; they never own widgets or handles.
+- Premultiply vertex colors and textures before upload so alpha is not applied twice.
+- Use `dp` for all layout and sizes.
+- Rebuild the depth/stencil buffer when the swap chain resizes, always taking the size from the back buffer itself rather than the recorded window size: a stencil buffer smaller than the render target makes the device drop every draw, so the whole UI disappears and reappears when the window shrinks.
+- The toolkit lays out in dp; `ui::context` exposes the scale and the dp size of the frame.
+- The on-screen keyboard never resizes the game: the toolkit pans the whole frame up until the focused caret clears it, and shifts the pointer by the same pan, so no screen relayouts and controls stay under the finger.
+- Hit-testing follows draw order: draw interactive widgets in the order they stack, and clear `frame.interactive` for content under a modal or popup, which is drawn from `frame.popups` afterwards.
+- A list that reorders while dragging draws the held item last, so it floats above the remaining rows.
+- Draw an image into a rectangle whose corners follow the surrounding card or bar radius, so no square corner shows over the filled shape.
+
+# Audio
+
+- Music always fades: `0.5` s in on start, out on stop, and a switch fades the old track out before the new one in. Never pass `0`.
+- A track loops until an explicit stop or switch instruction arrives; only the host's server lets the global track end, so the global playlist can advance. Replay, the menu backdrop and the script editor preview always loop.
+- Only the owner that started the audible track or voices may stop them, so a teardown never cuts what another owner just started.
+- A voice never crosses floors: a ceiling blocks it completely, so the utterance is imperceptible everywhere — no audio, no dialog text, no history and no notice. A voice heard through a wall from a scene that echoes keeps its muffle and gains that scene's indoor echo.
+
+# Language
+
+- Every glyph used in the UI must be a code point the device font actually covers; prefer common blocks for symbols such as arrows (`▲`/`▼`) and avoid obscure ones.
+- The game supports Chinese and English. All visible text, including status, hints and error messages, goes through localization; never hardcode a single language.
+- Localization IDs are `lowerCamelCase`; only IDs referenced by code or UI are allowed.
+- Every language must define its own `language`-prefixed label key (`languageZh`, `languageEn`) for the language dropdown; the build enforces their presence.
+- All visible text goes through `i18n::tr(i18n::key::id)`; code never holds visible text or a literal format string.
+- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. The four bottom-left buttons of the recording manager are the one exception: they share a width that fills the column, growing past their share only if a label would clip. A button is drawn alone in its own row and never inherits the height of a previous row.
+- Buttons, inputs and dropdowns on the same row share one height, and the toolkit centers a button's text in its box; do not give one widget on a row a different height.
+
+# Logging
+
+- The engine provides one logging module. Every line starts with `[time ms] [INFO|WARN|ERROR] ` and goes to both console and log file with identical content. Multiline bodies are split into one prefixed record per line; bare lines are not allowed.
+- Game logs and command-line errors both go through the logging module, never SDL's logger or raw stderr. SDL and third-party logs are taken over by the logging module, prefixed `[SDL:category]`, and reach both outputs; no warning may be silently lost.
+- Only three levels: `ERROR` when result correctness is affected, `WARN` when degraded but still usable, `INFO` for diagnostics and timings.
+- Log bodies are always localized and emitted in the game's current language. Log files go to `logs` under the user data directory, named by launch time, keeping only the most recent few.
+- The inference module reports only a level, a stage code and numbers; the engine maps them to localized text. Never assemble sentences inside the dll.
+
+# Windows console
+
+- The Windows build ships one windowed executable: it never opens a console window, and its logs reach a terminal only when the game was started from one. Ctrl+C, Ctrl+Break and closing that terminal quit the game gracefully instead of killing it; see `docs/WINDOWS_CONSOLE.md`.
+- Never call `AllocConsole`, and keep every terminal control handler in `apps`: the engine only logs.
+
+# Theme
+
+- Express hierarchy only through color steps, 1dp strokes and vertical gradient fills (pure vertex color); no box shadow, text shadow, filter or other decoration is available. The sole exception is text over uncontrolled footage: the menu backdrop subtitle and the replay clock paint a 1dp black offset copy at a share of the line's opacity.
+- Every screen draws on the pure-black backdrop with no vignette, glow or other decoration on top; the main game has no page backdrop.
+- Interpolate between two opaque colors on hover and press; clickable controls keep the system default arrow cursor, never `pointer`.
+- Disabled controls stop hover and press animation uniformly inside the widgets; do not add separate graying styles at the screen layer.
+- The text input owns its caret and focus; use vertical padding so the content box equals the line height and the caret does not touch the border. Typing and pasting replace the selection before the length limit is checked, and a digits field filters only the incoming characters.
+
+## Cards
+
+- Cards never have padding; the image reaches the card edge and keeps its ratio. They animate hover and press color, and the change must show over the image too, overlaying it.
+- The bar and a card-filling image follow the card's corner radius; no square corners may show.
+- The `plus card` (character and map cards) is always shown last.
+- Character cards on the character-selection screen, map cards on the map-selection screen, and sprite cards in the expression list always show a red delete button (a cross) in the top-right; confirming also deletes the files on disk.
+
+# Local inference
+
+- At runtime always resolve the library and models relative to the executable's directory, never the working directory; the only public surface is the C ABI in `inference/include/mano/inference/api.h`.
+- Reads and multiplies of the mmproj RVQ tensors must follow the actual type in the GGUF metadata, never a hardcoded Q4_K based on file name or historical layout.
+- Keep model files' upstream names; no semantic renaming.
+- Declare the device before the models and release it last; one session shares one GPU device, and unloading a model reclaims only its own buffers.
+- VRAM goes to models first; reserve 256 MiB for the renderer when planning the translation model's GPU layer count.
+- Auto-translation and loading the translation model are allowed only when `Speech synthesis` is checked.
+- Bump the encoder version when swapping models or changing encoder numerics so old embedding caches die.
+- The wait for an embedding to be ready is not silent: log `WARN` at fixed intervals for starting and continuing to wait, with the reason.
+- Changing the conv1d tiling requires changing both `conv1_frame_groups` and `conv1_channel_groups` in `gpu_code2wav_net.cpp`.
+
+## Waveform baselines
+
+- No micro-benchmark shaders or profiling probes; judge performance only by the real `generated` and `waveform decoded` timings in the log.
+- Launch with `MANO_WAVE_PARITY=1` and speak with a character that has a voice sample to get the `wave digest` regression reference.
+- All non-warm-up baseline entries are void and must be re-recorded with `MANO_WAVE_PARITY=1` before trusting new comparisons.
+- Do not compare against digests from before the rope position fix or before mmproj moved to F16 RVQ tensors.
+- Do not iterate on rows=1 GEMV directions again (vectorized loads, ILP unrolling, k-split, intra-workgroup splitting, merging two GEMVs into one dispatch).
+- After prefill, `bb.pos` must advance to the prompt row count.
+- Only accept performance comparisons that interleave both modes within one process, at least 6 repetitions, taking the median and discarding the first sample.
+- Measured no gain or already reverted; do not retry: embedding-front-end lookup tables, tiling matmul by seq, further kernel fusion.
+- Before changing any numeric path, confirm both `wave digest` segments (`codes`/`pcm`) are unchanged; the sampler's stable ordering and the `std::sort` order in `ops/sampler.cpp` must not move.
+
+# Online speech synthesis
+
+- Never silently fall back between backends; an incomplete online configuration disables that stage with a `WARN`.
+
+# Screens
+
+## General conventions
+
+- The back button goes in the top-left, and every screen and region scrolls when content does not fit. Every Back action also responds to Escape and Android Back; the topmost layer consumes it first, and returning from gameplay to the main menu requires confirmation.
+- Dialog footers always put `Confirm`/`Delete` on the left and `Cancel` on the right; the title bar shows the localized title and the body does not repeat it. Esc closes a dialog and the title bar stays draggable, but clicking blank space outside neither closes nor hides it.
+- A dialog keeps the title and text it opened with for its whole life including the fade out; a new error waits in a bounded queue while one is visible or fading, and a screen transition drops the confirmations and finished results of the screen just left while running jobs and the shared error dialog survive.
+- While a modal or full-screen translucent panel is open, controls underneath neither respond to clicks nor keep hover highlights.
+- File imports always run on a background thread without blocking the main thread.
+- No input is accepted during a fade or while the screen is black.
+- A screen that fades in over images keeps the transition black until those images are in VRAM, so nothing pops in after the fade.
+- A click that starts a screen fade must still draw the outgoing screen on that frame; returning right after `set_screen` leaves the frame blank and flashes black.
+- A teardown that drops textures waits until the transition covers the frame; destroying one the outgoing screen still draws makes that image vanish or flash white instead of fading out with the screen.
+- A player dropped from a room returns to the main menu at once, with the reason in a dialog that fades in and out; the host returning to the menu closes the room for everyone, after telling each player why.
+
+## Main menu
+
+- The backdrop plays a random recording and never repeats one until the rotation runs out.
+
+## About
+
+- Every dependency shows the license text of its own upstream file byte for byte, with the component name and its SPDX identifier above it; the stored text is never rewritten, and a symbol the interface font cannot draw is folded to ASCII only while drawing. The `Source Offer` row shows the written offer of `SOURCE-OFFER.md`, English only and without an SPDX identifier, its Markdown folded to prose (bullets keep one line each) only while drawing.
+- Picking another row dissolves the document pane out and back in on the recording manager's cadence (`0.3` s out, `0.25` s in), swapping the document only at full transparency.
+
+## Character editor
+
+- Voice sample imports accept `.wav`/`.mp3`, convert non-mp3 to `.mp3`, then reject if over 10 MiB, below 16 kHz, or outside `5~60 s`.
+- The expression grid fades in after its images load.
+- Names are unique per kind: trimmed and compared without ASCII case, a colliding rename is rejected with a localized error instead of saving, a new character takes the next free numbered default name, and a package whose name another id already uses is rejected while the same id still asks to overwrite.
+
+## Map editor
+
+- Floor restoration must not sit inside the map-metadata cache guard, or re-entering an unchanged map skips it and no scene cards show.
+- The map and scene editors share one texture set: opening or closing the scene editor must not release it, only leaving both screens does.
+- `Map name` follows the character name rule and reports its own localized error in the message line.
+
+## Script editor
+
+- Every control hidden with the chrome, including disabled buttons, must fade out with it; gaps between chrome panels count as chrome so crossing them does not flicker.
+- Dropdowns use the shared animated, scrollable engine panel; a press on an option must never reach the dialogue text area behind it.
+- Stage sprites fade, cross-fade expressions and slide with the same constants as the played stage.
+- A dialogue holds at most three speaking characters; the add button stays visible below the scrolling cards until the third.
+- A lone speaking character is always centered and its position dropdown is disabled; two characters offer only left/right at the closer pair positions and may overlap, while three use left/center/right at the wider trio positions.
+- The dialogue box has a fixed height; overflow scrolls inside it with the wheel or a one-finger drag.
+- Scene fades hide sprites by full black, and the new cast fades in with the outgoing black.
+- A preview holds black until its images are in VRAM (the current scene for Preview Scene, the whole script for Preview Script), then fades in the stage and dialog box while the text types in; a stage click completes the current line first and a further click advances.
+
+## Loading screen
+
+- Shader compilation and font baking share one startup loading screen that shows a single progress bar; do not bring back a splash per stage.
+- During loading, the main thread only uploads textures within a per-frame budget so the frame rate does not collapse.
+
+## Main game
+
+- Standing, move and expression menus always end with a `Close menu` row.
+- The dialog box keeps a fixed height; overflowing text scrolls with the wheel or a one-finger drag.
+- The dialog text types in with the newest character fading in, and a new utterance restarts the reveal from the first character.
+- A status text change (such as `Translating` to `Synthesizing`) fades the old text out first and then fades the new text in; never swap directly.
+- When processing utterances, the host must prevent two players speaking in the same scene at the same time from clearing each other.
+- Top notices fade in, hold for 3 s and fade out; several stack downward from the top, at most five at once.
+- Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history. Presence notices name the character, and player join or disconnect is reported in every scene.
+
+### Utterance moderation
+
+- Host-authoritative: runs only on the host, clients execute no moderation logic, and it is always on with no toggle.
+- The host logs one `WARN` with the speaker's nickname and the blocked category.
+
+### Standing
+
+- At most three characters stand together.
+
+### Character sprites
+
+- The sprite never goes half-transparent as a whole.
+- Existing characters' movement is animated by a frame-rate-independent critically damped spring that is never interrupted.
+- The side-by-side sprite group is fixed at the moment of the utterance and is not recomposed by later standing changes; only the next utterance replaces it.

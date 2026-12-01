@@ -1,0 +1,72 @@
+#version 440
+/*
+ * RMS normalization over rows of length dim, written to a separate buffer:
+ * out = x / sqrt(mean(x^2) + eps) * weight. One workgroup of 64 threads owns
+ * one row; the sum of squares is a strided partial sum per thread followed by
+ * a fixed pairwise tree reduction, so results are deterministic across runs.
+ * Source rows start at src_off elements and stay dim apart, output is dense.
+ *
+ * Dispatch: x = rows, y = z = 1, workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = rows, u_dim = dim, u_eps = epsilon, u_aux0 = src_off
+ *   binding 1: x f32 buffer
+ *   binding 2: weight f32 buffer
+ *   binding 5: out f32 buffer
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+layout(std430, binding = 2) buffer mano_w { float mano_w_data[]; };
+layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+
+shared float mano_red[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint lid = gl_LocalInvocationID.x;
+    uint src = u_aux0 + row * u_dim;
+    uint dst = row * u_dim;
+    float part = 0.0;
+
+    for (uint i = lid; i < u_dim; i += 64u) {
+        float v = mano_x_data[src + i];
+        part += v * v;
+    }
+
+    mano_red[lid] = part;
+    barrier();
+
+    for (uint step = 32u; step > 0u; step >>= 1u) {
+        if (lid < step) {
+            mano_red[lid] += mano_red[lid + step];
+        }
+
+        barrier();
+    }
+
+    float scale = 1.0 / sqrt(mano_red[0] / float(u_dim) + u_eps);
+
+    for (uint i = lid; i < u_dim; i += 64u) {
+        mano_out_data[dst + i] = mano_x_data[src + i] * scale * mano_w_data[i];
+    }
+}

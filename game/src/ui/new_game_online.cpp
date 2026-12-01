@@ -1,0 +1,71 @@
+#include "mano/game/ui/new_game_online.h"
+
+#include "mano/game/core/state.h"
+
+namespace mano::game::ui {
+
+bool sync_voice_options(core::state &game, voice_row_state &rows) {
+    bool changed = false;
+
+    if (!game.settings.voice_synthesis && game.settings.voice_translation) {
+        game.settings.voice_translation = false;
+        changed = true;
+    }
+
+    const bool tts_online =
+        game.settings.online_tts || !game.inference_available;
+
+    const bool mt_online =
+        game.settings.online_mt || !game.translation_available;
+
+    rows.tts_checked = game.settings.voice_synthesis;
+    rows.tts_online_checked = tts_online;
+
+    rows.tts_online_enabled =
+        game.settings.voice_synthesis && game.inference_available;
+
+    rows.tts_config_enabled = tts_online;
+
+    rows.mt_checked = game.settings.voice_translation;
+    rows.mt_enabled = game.settings.voice_synthesis;
+    rows.mt_online_checked = mt_online;
+
+    rows.mt_online_enabled =
+        game.settings.voice_translation && game.translation_available;
+
+    rows.mt_config_enabled = mt_online;
+
+    return changed;
+}
+
+void toggle_voice_row(core::state &game, online_config_dialog dialog) {
+    if (dialog == online_config_dialog::Tts) {
+        game.settings.voice_synthesis = !game.settings.voice_synthesis;
+    } else {
+        game.settings.voice_translation = !game.settings.voice_translation;
+    }
+
+    voice_row_state rows;
+    sync_voice_options(game, rows);
+    core::save_settings(game);
+}
+
+void toggle_voice_online(core::state &game, online_config_dialog dialog) {
+    online_api_dialog::toggle_online(game, dialog);
+}
+
+void open_online_config(core::state &game, new_game_state &state,
+                        online_config_dialog dialog) {
+    online_api_dialog::open_config(game, state.online, dialog);
+}
+
+void draw_online_modals(core::state &game, new_game_state &state) {
+    online_api_dialog::draw(game, state.online,
+                            online_api_dialog::new_game_voices_screen);
+}
+
+void close_online_voices(new_game_state &state) {
+    online_api_dialog::cancel(state.online);
+}
+
+} // namespace mano::game::ui

@@ -1,0 +1,379 @@
+#include "mano/game/ui/screens.h"
+
+#include <cstddef>
+#include <memory>
+#include <string_view>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+#include "mano/game/net/lobby.h"
+#include "mano/game/net/session.h"
+#include "mano/game/play/rules.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/state.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::widget_id;
+
+namespace theme = engine::ui::theme;
+
+constexpr float summary_gap = 14.0f;
+constexpr float summary_line = 26.0f;
+constexpr float summary_spacing = 24.0f;
+constexpr float scroll_gap = 16.0f;
+constexpr float scroll_padding = 16.0f;
+constexpr float scroll_radius = 12.0f;
+constexpr float card_width = 160.0f;
+constexpr float card_height = 240.0f;
+constexpr float card_margin = 12.0f;
+constexpr float name_bar_height = 28.0f;
+constexpr int summary_size = 18;
+constexpr int empty_gap = 24;
+constexpr float observer_button_height = 46.0f;
+constexpr float observer_button_gap = 12.0f;
+constexpr int observer_button_size = 18;
+
+engine::ui::text_style summary_style() {
+    engine::ui::text_style style;
+
+    style.size = summary_size;
+    style.tint = theme::secondary;
+    style.line_height = summary_line;
+
+    return style;
+}
+
+void draw_summary(frame_state &frame, const net::session &current, float top,
+                  float left) {
+    char players_text[32] = {};
+
+    SDL_snprintf(players_text, sizeof(players_text), "%u/%u",
+                 static_cast<unsigned>(current.people_count()),
+                 static_cast<unsigned>(current.capacity));
+
+    const std::string_view values[] = {current.room_name, current.map_name,
+                                       players_text};
+
+    const engine::ui::text_style style = summary_style();
+    const float right = left + 1240.0f;
+
+    float x = left;
+
+    for (const std::string_view &value : values) {
+        if (x >= right) {
+            break;
+        }
+
+        frame.text->draw(*frame.draw, value, {x, top, right - x, summary_line},
+                         style);
+        x += frame.text->measure(value, style) + summary_spacing;
+    }
+}
+
+/** The colour a role card tints its name with. */
+engine::ui::color role_tint(const net::playable_role &role) {
+    return {role.color[0], role.color[1], role.color[2], 255};
+}
+
+/** Draws one role card with its image contained inside the card; returns
+    whether it was clicked. */
+bool draw_role_card(frame_state &frame, widget_id id, const rect &box,
+                    const image &asset, std::string_view name,
+                    const engine::ui::color &tint, bool disabled) {
+    engine::ui::widget_state &state = frame.state(id);
+    const engine::ui::corners radius{theme::card_radius};
+    const bool hot = !disabled && frame.hot(box);
+    frame.approach(state.hover, hot ? 1.0f : 0.0f, 8.0f);
+    const bool held = !disabled && frame.mouse_down && frame.pressed_id == id;
+
+    frame.approach(state.press, held ? 1.0f : 0.0f,
+                   engine::ui::card_press_speed);
+
+    bool pressed = false;
+
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = id;
+    }
+
+    if (frame.mouse_released && frame.pressed_id == id) {
+        frame.pressed_id = 0;
+        pressed = frame.hot(box);
+    }
+
+    engine::ui::color line = theme::border;
+
+    if (disabled) {
+        line = engine::ui::rgb(0x24242B);
+    } else if (state.press > 0.0f) {
+        line = engine::ui::mix(line, theme::accent_deep, state.press);
+    } else {
+        line = engine::ui::mix(line, theme::border_hover, state.hover);
+    }
+
+    const rect content = box.inset(theme::stroke);
+
+    frame.draw->fill_gradient(content, theme::card_top, theme::surface, radius);
+
+    if (asset.texture != engine::gpu::texture_none) {
+        engine::ui::image_style picture;
+
+        picture.radius =
+            engine::ui::corners{theme::card_radius - theme::stroke};
+
+        picture.cover = false;
+        picture.tint = engine::ui::color{255, 255, 255, 255};
+
+        frame.draw->image(asset.texture, contain_box(content, asset.aspect()),
+                          picture, 0.0f);
+    }
+
+    if (state.hover > 0.0f) {
+        frame.draw->fill_rounded(
+            content,
+
+            engine::ui::color{255, 255, 255,
+                              static_cast<std::uint8_t>(state.hover * 40.0f)},
+
+            radius);
+    }
+
+    if (state.press > 0.0f) {
+        frame.draw->fill_rounded(
+            content,
+
+            engine::ui::color{0, 0, 0,
+                              static_cast<std::uint8_t>(state.press * 61.0f)},
+
+            radius);
+    }
+
+    const float bar_top = content.bottom() - name_bar_height;
+
+    const engine::ui::corners bar_radius{0.0f, 0.0f,
+                                         theme::card_radius - theme::stroke,
+                                         theme::card_radius - theme::stroke};
+
+    frame.draw->fill_rounded({content.x, bar_top, content.w, name_bar_height},
+                             theme::card_bar, bar_radius);
+
+    frame.draw->fill(
+        {content.x, bar_top - theme::stroke, content.w, theme::stroke},
+
+        theme::card_bar_line);
+
+    engine::ui::text_style name_style;
+    name_style.size = theme::card_name_size;
+    name_style.tint = tint;
+    name_style.align = text_align::Center;
+    name_style.line_height = name_bar_height;
+
+    frame.text->draw(
+        *frame.draw, name,
+        {content.x + 4.0f, bar_top, content.w - 8.0f, name_bar_height},
+
+        name_style);
+
+    if (disabled) {
+        frame.draw->fill_rounded(content, engine::ui::color{0, 0, 0, 140},
+                                 radius);
+    }
+
+    frame.draw->stroke(box, line, radius, theme::stroke);
+
+    return pressed;
+}
+
+/** The texture of a role preview, empty until it is uploaded. */
+image role_image(core::state &game, const net::playable_role &role) {
+    image result;
+
+    if (role.preview.empty()) {
+        return result;
+    }
+
+    result.texture = game.assets->texture(role.preview);
+
+    if (result.texture == engine::gpu::texture_none) {
+        return result;
+    }
+
+    const std::pair<int, int> size = game.gpu->texture_size(result.texture);
+    result.width = size.first;
+    result.height = size.second;
+
+    return result;
+}
+
+void claim(core::state &game, const net::playable_role &role) {
+    if (!net::claim_role(game, role)) {
+        return;
+    }
+
+    play::reset(game);
+    core::set_screen(game, core::screen::Loading);
+}
+
+} // namespace
+
+void draw_role_select(core::state &game) {
+    frame_state &frame = game.ui->frame();
+    net::session *current = game.session.get();
+    bool leaving = false;
+
+    frame.draw->fill(frame.viewport, theme::backdrop);
+
+    if (current == nullptr) {
+        core::set_screen(game, core::screen::Menu);
+
+        return;
+    }
+
+    if (current->current_stage != net::stage::Closed) {
+        net::enter_room(game);
+    }
+
+    if (current->current_stage == net::stage::Playing) {
+        play::reset(game);
+        core::set_screen(game, core::screen::PlayState);
+        leaving = true;
+    } else if (current->claim_requested &&
+               current->current_stage != net::stage::Preview) {
+        core::set_screen(game, core::screen::Loading);
+        leaving = true;
+    }
+
+    if (leaving) {
+        frame.interactive = false;
+    }
+
+    if (game.role_view == nullptr) {
+        game.role_view = std::make_unique<role_select_state>();
+    }
+
+    if (page_header(frame,
+                    engine::i18n::tr(engine::i18n::key::roleSelectTitle)) &&
+        !leaving) {
+        core::set_screen(game, core::screen::Menu);
+    }
+
+    if (!leaving && escape_pressed(frame)) {
+        core::set_screen(game, core::screen::Menu);
+    }
+
+    const rect body = page_area(frame);
+    const float summary_top = body.y + header_height + summary_gap;
+
+    draw_summary(frame, *current, summary_top, body.x);
+
+    const rect scroll{body.x, summary_top + summary_line + scroll_gap, body.w,
+                      body.bottom() - summary_top - summary_line - scroll_gap -
+                          observer_button_height - observer_button_gap};
+
+    frame.draw->fill_rounded(scroll, theme::panel,
+                             engine::ui::corners{scroll_radius});
+
+    frame.draw->stroke(scroll, theme::border,
+                       engine::ui::corners{scroll_radius}, theme::stroke);
+
+    const rect content{scroll.x + theme::stroke + scroll_padding,
+                       scroll.y + theme::stroke + scroll_padding,
+                       scroll.w - (theme::stroke + scroll_padding) * 2.0f,
+                       scroll.h - (theme::stroke + scroll_padding) * 2.0f};
+
+    const std::vector<net::playable_role> roles = net::playable_roles(game);
+    const float card_outer = card_width + theme::stroke * 2.0f;
+    const float card_outer_height = card_height + theme::stroke * 2.0f;
+    const float step_x = card_outer + card_margin;
+    const float step_y = card_outer_height + card_margin;
+
+    int columns = static_cast<int>(content.w / step_x);
+
+    if (columns < 1) {
+        columns = 1;
+    }
+
+    const int rows =
+        roles.empty()
+            ? 0
+            : (static_cast<int>(roles.size()) + columns - 1) / columns;
+
+    const float grid_height = static_cast<float>(rows) * step_y;
+
+    const engine::ui::widget_id scroll_id = widget_key("role-scroll");
+
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, scroll, grid_height);
+
+    for (std::size_t index = 0; index < roles.size(); ++index) {
+        const int column = static_cast<int>(index) % columns;
+        const int row = static_cast<int>(index) / columns;
+
+        const rect card{content.x + static_cast<float>(column) * step_x,
+                        content.y + static_cast<float>(row) * step_y - offset,
+                        card_outer, card_outer_height};
+
+        if (card.bottom() < content.y || card.y > content.bottom()) {
+            continue;
+        }
+
+        const net::playable_role &role = roles[index];
+
+        if (draw_role_card(frame, widget_key("role-card", index), card,
+                           role_image(game, role), role.name, role_tint(role),
+                           role.taken)) {
+            claim(game, role);
+        }
+    }
+
+    if (roles.empty()) {
+        label(frame,
+
+              {content.x, content.y + static_cast<float>(empty_gap), content.w,
+               summary_line},
+
+              engine::i18n::tr(engine::i18n::key::roleSelectEmpty),
+              summary_size, theme::secondary, text_align::Center);
+    }
+
+    engine::ui::scroll_area_end(frame, scroll_id, scroll, grid_height, offset);
+
+    const std::string_view observer_label =
+        engine::i18n::tr(engine::i18n::key::roleSelectObserver);
+
+    const float observer_width = std::max(
+        260.0f, button_width(frame, observer_label, observer_button_size));
+
+    const rect observer_box{body.right() - observer_width,
+                            body.bottom() - observer_button_height,
+                            observer_width, observer_button_height};
+
+    engine::ui::button_style observer_style;
+    observer_style.font_size = observer_button_size;
+
+    if (!leaving &&
+        engine::ui::button(frame, widget_key("role-observer"), observer_box,
+                           observer_label, observer_style)) {
+        if (net::observe_room(game)) {
+            play::reset(game);
+            core::set_screen(game, core::screen::Loading);
+        }
+    }
+}
+
+} // namespace mano::game::ui

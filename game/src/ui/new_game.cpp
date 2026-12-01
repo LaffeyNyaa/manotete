@@ -1,0 +1,596 @@
+#include "mano/game/ui/screens.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/net/lobby.h"
+#include "mano/game/net/protocol.h"
+#include "mano/game/play/rules.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/new_game_online.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/screen_assets.h"
+
+#include "new_game_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::button_style;
+using engine::ui::color;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::text_charset;
+using engine::ui::text_style;
+using engine::ui::widget_id;
+using engine::ui::widget_key;
+
+namespace i18n = engine::i18n;
+namespace theme = engine::ui::theme;
+
+constexpr float content_gap = 16.0f;
+constexpr float panel_gap = 20.0f;
+constexpr float panel_padding = 16.0f;
+constexpr float left_share = 0.42f;
+constexpr float wide_label_share = 0.56f;
+constexpr float start_width = 210.0f;
+constexpr float map_card_size = 148.0f;
+constexpr float map_card_gap = 12.0f;
+constexpr float map_grid_gap = 4.0f;
+constexpr float map_empty_height = 22.0f;
+constexpr float config_padding = 10.0f;
+constexpr float checkbox_inset = 6.0f;
+constexpr float control_gap = 8.0f;
+constexpr int footer_size = 18;
+constexpr int online_label_size = 14;
+constexpr int minimum_fitted_size = 11;
+
+int fitted_font_size(frame_state &frame, std::string_view text, float width,
+                     int preferred, float padding) {
+    for (int size = preferred; size > minimum_fitted_size; --size) {
+        text_style style;
+        style.size = size;
+
+        if (frame.text->measure(text, style) + padding * 2.0f <= width) {
+            return size;
+        }
+    }
+
+    return minimum_fitted_size;
+}
+
+void draw_panel(frame_state &frame, const rect &box, const color &fill) {
+    const engine::ui::corners radius{theme::panel_radius};
+
+    frame.draw->fill_rounded(box, fill, radius);
+    frame.draw->stroke(box, theme::border, radius, theme::stroke);
+}
+
+void sync_form(core::state &game, new_game_state &state) {
+    state.room_text = game.lobby.room_name.data();
+    state.capacity_text = std::to_string(game.lobby.capacity);
+    state.password_text = game.lobby.admin_password.data();
+    state.port_text = std::to_string(game.lobby.port);
+}
+
+void store_form(core::state &game, new_game_state &state) {
+    play::utf8_prefix(state.room_text.c_str(),
+                      std::numeric_limits<std::size_t>::max(),
+                      game.lobby.room_name.data(), game.lobby.room_name.size());
+
+    game.lobby.capacity = std::clamp(SDL_atoi(state.capacity_text.c_str()), 1,
+                                     static_cast<int>(net::max_players));
+
+    play::utf8_prefix(
+        state.password_text.c_str(), std::numeric_limits<std::size_t>::max(),
+        game.lobby.admin_password.data(), game.lobby.admin_password.size());
+
+    game.lobby.port = std::clamp(SDL_atoi(state.port_text.c_str()), 1, 65535);
+}
+
+void draw_text_row(frame_state &frame, const rect &area, float top,
+                   std::string_view label_text, widget_id id,
+                   std::string &value, std::size_t max_length, bool masked,
+                   text_charset charset = text_charset::Any) {
+    const row_boxes boxes = split_row(area, top);
+
+    field_label(frame,
+                {boxes.label.x, top, boxes.label.w, engine::ui::row_height},
+
+                label_text);
+
+    if (masked) {
+        password_field(frame, id, boxes.control, value, max_length);
+    } else {
+        engine::ui::text_input(frame, id, boxes.control, value, max_length,
+                               false, 1.0f, charset);
+    }
+}
+
+void draw_voice_row(frame_state &frame, core::state &game,
+                    new_game_state &state, online_config_dialog dialog,
+                    bool checked, bool online_checked, bool online_enabled,
+                    bool config_enabled, bool primary_enabled, float main_x,
+                    std::string_view label_text, std::string_view online_text,
+                    std::string_view config_text, widget_id main_id,
+                    widget_id online_id, widget_id config_id, const rect &area,
+                    float top) {
+    const float label_width = area.w * wide_label_share;
+
+    field_label(frame, {area.x, top, label_width, engine::ui::row_height},
+                label_text);
+
+    const rect main_box{area.x + main_x, top + checkbox_inset, checkbox_size,
+                        checkbox_size};
+
+    if (engine::ui::checkbox(frame, main_id, main_box, checked,
+                             primary_enabled) != checked) {
+        toggle_voice_row(game, dialog);
+    }
+
+    const float online_left = main_x + checkbox_size + control_gap;
+
+    const rect online_label{
+        area.x + online_left, top,
+        std::max(0.0f, label_width - online_left - control_gap),
+        engine::ui::row_height};
+
+    if (online_label.w > 0.0f) {
+        frame.text->draw(*frame.draw, online_text, online_label,
+                         make_text_style(online_label_size, theme::secondary,
+                                         text_align::Right,
+                                         engine::ui::row_height));
+    }
+
+    const rect online_box{area.x + label_width, top + checkbox_inset,
+                          checkbox_size, checkbox_size};
+
+    if (engine::ui::checkbox(frame, online_id, online_box, online_checked,
+                             online_enabled) != online_checked) {
+        toggle_voice_online(game, dialog);
+    }
+
+    const float config_x = area.x + label_width + checkbox_size + control_gap;
+    const float config_available = std::max(0.0f, area.right() - config_x);
+    const float config_padding_total = (config_padding + theme::stroke) * 2.0f;
+
+    const int config_size =
+        fitted_font_size(frame, config_text, config_available,
+                         small_button_size, config_padding + theme::stroke);
+
+    const text_style config_style =
+        make_text_style(config_size, theme::body_text, text_align::Center,
+                        engine::ui::row_height);
+
+    const float config_width = std::min(
+        config_available,
+        frame.text->measure(config_text, config_style) + config_padding_total);
+
+    button_style style;
+    style.disabled = !config_enabled;
+    style.font_size = config_size;
+
+    if (engine::ui::button(frame, config_id,
+
+                           {config_x, top, std::max(1.0f, config_width),
+                            engine::ui::row_height},
+
+                           config_text, style)) {
+        open_online_config(game, state, dialog);
+    }
+}
+
+void draw_host_form(frame_state &frame, core::state &game,
+                    new_game_state &state, const rect &panel,
+                    const voice_row_state &rows) {
+    const rect interior = panel.inset(theme::stroke);
+
+    const float form_height = section_height + row_gap +
+                              7.0f * (engine::ui::row_height + row_gap) -
+                              row_gap;
+
+    const float scroll_height = form_height + panel_padding * 2.0f;
+
+    const float offset = engine::ui::scroll_area(frame, widget_key("new-form"),
+                                                 interior, scroll_height);
+
+    const rect inner = interior.inset(panel_padding);
+    float top = inner.y + section_height + row_gap - offset;
+
+    section_title(frame, inner, inner.y - offset,
+                  i18n::tr(i18n::key::hostSettings));
+
+    draw_text_row(frame, inner, top, i18n::tr(i18n::key::roomName),
+                  widget_key("new-room"), state.room_text,
+                  net::name_capacity - 1, false);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_text_row(frame, inner, top, i18n::tr(i18n::key::roomPlayerLimit),
+                  widget_key("new-capacity"), state.capacity_text, 3, false,
+                  text_charset::Digits);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_text_row(frame, inner, top, i18n::tr(i18n::key::roomAdminPassword),
+                  widget_key("new-password"), state.password_text,
+                  net::password_capacity - 1, true);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_text_row(frame, inner, top, i18n::tr(i18n::key::roomUdpPort),
+                  widget_key("new-port"), state.port_text, 5, false,
+                  text_charset::Digits);
+
+    top += engine::ui::row_height + row_gap;
+
+    const text_style voice_label_style = make_text_style(
+        label_size, theme::secondary, text_align::Left, engine::ui::row_height);
+
+    const float voice_main_x =
+        std::max(frame.text->measure(i18n::tr(i18n::key::roomTts),
+                                     voice_label_style),
+                 frame.text->measure(i18n::tr(i18n::key::roomTtsAutoTranslate),
+                                     voice_label_style)) +
+        control_gap;
+
+    draw_voice_row(frame, game, state, online_config_dialog::Tts,
+                   rows.tts_checked, rows.tts_online_checked,
+                   rows.tts_online_enabled, rows.tts_config_enabled, true,
+                   voice_main_x, i18n::tr(i18n::key::roomTts),
+                   i18n::tr(i18n::key::roomUseOnlineApi),
+                   i18n::tr(i18n::key::roomConfigureOnlineApi),
+                   widget_key("new-voice"), widget_key("new-voice-online"),
+                   widget_key("new-voice-config"), inner, top);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_voice_row(
+        frame, game, state, online_config_dialog::Mt, rows.mt_checked,
+        rows.mt_online_checked, rows.mt_online_enabled, rows.mt_config_enabled,
+        rows.mt_enabled, voice_main_x,
+        i18n::tr(i18n::key::roomTtsAutoTranslate),
+        i18n::tr(i18n::key::roomUseOnlineApi),
+        i18n::tr(i18n::key::roomConfigureOnlineApi),
+        widget_key("new-translation"), widget_key("new-translation-online"),
+        widget_key("new-translation-config"), inner, top);
+
+    top += engine::ui::row_height + row_gap;
+
+    const float label_width = inner.w * wide_label_share;
+
+    const text_style button_text =
+        make_text_style(small_button_size, theme::body_text, text_align::Center,
+                        engine::ui::row_height);
+
+    const float list_width =
+        frame.text->measure(i18n::tr(i18n::key::roomRoleList), button_text) +
+        (wide_button_padding + theme::stroke) * 2.0f;
+
+    field_label(frame, {inner.x, top, label_width, engine::ui::row_height},
+                i18n::tr(i18n::key::roomHostRoles));
+
+    const rect roles_box{inner.x + label_width, top + checkbox_inset,
+                         checkbox_size, checkbox_size};
+
+    game.lobby.host_roles = engine::ui::checkbox(
+        frame, widget_key("new-host-roles"), roles_box, game.lobby.host_roles);
+
+    button_style list_style;
+    list_style.disabled = !game.lobby.host_roles;
+    list_style.font_size = small_button_size;
+
+    if (engine::ui::button(frame, widget_key("new-role-list"),
+
+                           {inner.x + label_width + checkbox_size + control_gap,
+                            top, list_width, engine::ui::row_height},
+
+                           i18n::tr(i18n::key::roomRoleList), list_style)) {
+        open_role_modal(game, state);
+    }
+
+    engine::ui::scroll_area_end(frame, widget_key("new-form"), interior,
+                                scroll_height, offset);
+}
+
+void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
+                    bool assets_ready) {
+    const rect interior = panel.inset(theme::stroke);
+    const rect inner = interior.inset(panel_padding);
+    const std::vector<data::map> &maps = game.data->maps();
+
+    std::size_t columns = 1;
+
+    if (inner.w > map_card_size) {
+        columns = static_cast<std::size_t>((inner.w + map_card_gap) /
+                                           (map_card_size + map_card_gap));
+    }
+
+    columns = std::max<std::size_t>(columns, 1);
+
+    const std::size_t rows = (maps.size() + columns - 1) / columns;
+
+    const float grid_height =
+        rows == 0 ? 0.0f
+                  : static_cast<float>(rows) * (map_card_size + map_card_gap) -
+                        map_card_gap;
+
+    const float content_height =
+        section_height + map_grid_gap + grid_height + panel_padding * 2.0f;
+
+    const float offset = engine::ui::scroll_area(frame, widget_key("new-maps"),
+                                                 interior, content_height);
+
+    section_title(frame, inner, inner.y - offset, i18n::tr(i18n::key::pickMap));
+
+    const float hint_top = inner.y + section_height + map_grid_gap - offset;
+
+    if (maps.empty()) {
+        field_label(frame, {inner.x, hint_top, inner.w, map_empty_height},
+                    i18n::tr(i18n::key::hintCreateMapFirst));
+    } else if (!assets_ready) {
+        field_label(frame, {inner.x, hint_top, inner.w, map_empty_height},
+                    i18n::tr(i18n::key::loadingTitle));
+    } else {
+        for (std::size_t index = 0; index < maps.size(); ++index) {
+            const std::size_t column = index % columns;
+            const std::size_t row = index / columns;
+
+            const rect box{inner.x + static_cast<float>(column) *
+                                         (map_card_size + map_card_gap),
+                           hint_top + static_cast<float>(row) *
+                                          (map_card_size + map_card_gap),
+                           map_card_size, map_card_size};
+
+            const image cover = load_image(game, maps[index].thumbnail);
+
+            engine::ui::card_style style;
+            style.image = cover.texture;
+            style.image_aspect = cover.aspect();
+            style.name = maps[index].name;
+
+            style.selected =
+                game.lobby.map_selected && game.lobby.map_index == index;
+
+            const engine::ui::card_result result = engine::ui::card(
+                frame, widget_key("map-card", index), box, style);
+
+            if (result.pressed) {
+                game.lobby.map_index = index;
+                game.lobby.map_selected = true;
+            }
+        }
+    }
+
+    engine::ui::scroll_area_end(frame, widget_key("new-maps"), interior,
+                                content_height, offset);
+}
+
+void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
+                     bool map_selected, bool map_has_scenes,
+                     const rect &message_box) {
+    std::string_view hint;
+
+    if (lobby.message[0] == '\0') {
+        if (!map_selected) {
+            hint = i18n::tr(i18n::key::hintSelectMap);
+        } else if (!map_has_scenes) {
+            hint = i18n::tr(i18n::key::hintMapNoScenes);
+        }
+    }
+
+    if (!hint.empty()) {
+        label(frame, message_box, hint, footer_size, theme::secondary);
+    }
+}
+
+/** Drops both role windows at once for a path that leaves the screen, so their
+    fades never outlive the page they belong to. */
+void drop_role_modals(core::state &game, new_game_state &state) {
+    state.role_add_open = false;
+    state.role_add_index = 0;
+    state.role_add_dropdown_open = false;
+    state.role_add_modal.current = 0.0f;
+    state.role_add_modal.target = 0.0f;
+    state.role_list_modal.current = 0.0f;
+    state.role_list_modal.target = 0.0f;
+    state.role_list_cancelled = false;
+    game.lobby.role_list_open = false;
+}
+
+void draw_footer(frame_state &frame, core::state &game, const rect &footer,
+                 bool map_selected, bool map_has_scenes, bool ready) {
+    std::string_view message;
+
+    if (game.lobby.message[0] != '\0') {
+        message = game.lobby.message.data();
+    }
+
+    const rect hint_box{footer.x, footer.y,
+                        footer.w - start_width - content_gap, footer.h};
+
+    if (!message.empty()) {
+        label(frame, hint_box, message, footer_size, theme::error);
+    } else {
+        draw_start_hint(frame, game.lobby, map_selected, map_has_scenes,
+                        hint_box);
+    }
+
+    button_style style;
+    style.primary = true;
+    style.disabled = !ready;
+    style.font_size = 18;
+
+    const rect start{footer.right() - start_width, footer.y, start_width,
+                     footer_height};
+
+    if (engine::ui::button(frame, widget_key("new-start"), start,
+                           i18n::tr(i18n::key::commonStart), style)) {
+        new_game_state &state = *game.new_view;
+
+        drop_role_modals(game, state);
+        close_online_voices(state);
+        net::start_host(game);
+    }
+}
+
+void handle_escape(frame_state &frame, core::state &game,
+                   new_game_state &state) {
+    if (!consume_escape(frame)) {
+        return;
+    }
+
+    if (frame.focus_id != 0) {
+        frame.focus_id = 0;
+        return;
+    }
+
+    if (state.role_add_open && state.role_add_dropdown_open) {
+        state.role_add_dropdown_open = false;
+        return;
+    }
+
+    if (online_api_dialog::dropdown_open(state.online,
+                                         online_config_dialog::Tts) ||
+        online_api_dialog::dropdown_open(state.online,
+                                         online_config_dialog::Mt)) {
+        online_api_dialog::close_dropdowns(state.online,
+                                           online_config_dialog::Tts);
+
+        online_api_dialog::close_dropdowns(state.online,
+                                           online_config_dialog::Mt);
+
+        return;
+    }
+
+    if (state.floor_open) {
+        state.floor_open = false;
+        return;
+    }
+
+    if (state.role_add_open) {
+        close_role_add_modal(state);
+
+        return;
+    }
+
+    if (game.lobby.role_list_open) {
+        cancel_role_modal(game);
+
+        return;
+    }
+
+    if (online_api_dialog::is_open(state.online)) {
+        online_api_dialog::close(state.online);
+
+        return;
+    }
+
+    core::set_screen(game, core::screen::Menu);
+}
+
+} // namespace
+
+void draw_new(core::state &game) {
+    frame_state &frame = game.ui->frame();
+
+    frame.draw->fill(frame.viewport, theme::backdrop);
+
+    if (game.new_view == nullptr) {
+        game.new_view = std::make_unique<new_game_state>();
+    }
+
+    new_game_state &state = *game.new_view;
+
+    if (!state.synced) {
+        sync_form(game, state);
+        state.synced = true;
+    }
+
+    prune_missing_roles(game);
+    store_form(game, state);
+    handle_escape(frame, game, state);
+
+    voice_row_state rows;
+    const bool options_changed = sync_voice_options(game, rows);
+
+    if (options_changed) {
+        core::save_settings(game);
+    }
+
+    const bool modal_open =
+        game.lobby.role_list_open || online_api_dialog::is_open(state.online);
+
+    bool assets_ready = state.maps_ready;
+
+    if (!assets_ready) {
+        assets_ready = screen_assets_ready(game, core::screen::NewGame);
+        state.maps_ready = assets_ready;
+    }
+
+    const std::vector<data::map> &maps = game.data->maps();
+
+    const bool map_selected =
+        game.lobby.map_selected && game.lobby.map_index < maps.size();
+
+    const bool map_has_scenes =
+        map_selected && !maps[game.lobby.map_index].scenes.empty();
+
+    const bool ready = assets_ready && map_selected && map_has_scenes &&
+                       game.lobby.room_name[0] != '\0';
+
+    {
+        std::optional<input_block> block;
+
+        if (modal_open) {
+            block.emplace(frame);
+        }
+
+        if (page_header(frame, i18n::tr(i18n::key::menuNewGame))) {
+            drop_role_modals(game, state);
+            close_online_voices(state);
+            core::set_screen(game, core::screen::Menu);
+        }
+
+        const rect body = page_area(frame);
+        const float panels_top = body.y + header_height + content_gap;
+        const float footer_top = body.bottom() - footer_height;
+        const float panels_height = footer_top - content_gap - panels_top;
+        const float left_width = body.w * left_share;
+        const rect left_panel{body.x, panels_top, left_width, panels_height};
+
+        const rect right_panel{body.x + left_width + panel_gap, panels_top,
+                               body.w - left_width - panel_gap, panels_height};
+
+        draw_panel(frame, left_panel, theme::surface);
+        draw_panel(frame, right_panel, theme::panel);
+
+        draw_host_form(frame, game, state, left_panel, rows);
+        draw_map_panel(frame, game, right_panel, assets_ready);
+
+        draw_footer(frame, game, {body.x, footer_top, body.w, footer_height},
+                    map_selected, map_has_scenes, ready);
+    }
+
+    if (game.lobby.role_list_open) {
+        draw_role_modal(frame, game, state);
+        draw_role_add_modal(frame, game, state);
+    }
+
+    draw_online_modals(game, state);
+}
+
+} // namespace mano::game::ui

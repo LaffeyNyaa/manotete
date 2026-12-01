@@ -1,0 +1,191 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <vector>
+
+#include "mano/game/data/model.h"
+#include "mano/game/net/protocol.h"
+
+namespace mano::game::play {
+
+/** One expression of a runtime character. */
+struct expression {
+    std::string name;
+    std::string rel;
+    std::string path;
+};
+
+/** A character as the room runtime sees it. */
+struct character {
+    std::string id;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    data::gender_kind gender = data::gender_kind::Female;
+    data::tts_language speech_language = data::tts_language::Original;
+    std::vector<expression> expressions;
+    std::vector<data::term> terms;
+    std::string voice_rel;
+    std::string voice;
+    bool loaded = false;
+};
+
+/** One music track of the runtime map. */
+struct music {
+    std::string id;
+    std::string name;
+    std::string path;
+    float gain = 1.0f;
+    bool global = false;
+};
+
+/** One scene of the runtime map. */
+struct scene {
+    std::string name;
+    std::string image;
+    std::array<float, 3> position{};
+    float yaw = 0.0f;
+    bool indoor_echo = false;
+    std::vector<int> adjacent;
+    std::string music_id;
+};
+
+/** The runtime map of a room or a recording. */
+struct map {
+    std::string id;
+    std::string name;
+    std::string thumbnail;
+    int spawn_scene = 0;
+    std::vector<scene> scenes;
+    std::vector<music> musics;
+};
+
+/** One player of the room, including its animated sprite state. */
+struct player {
+    net::message_player info{};
+    struct character character;
+    float alpha = 0.0f;
+    float target_alpha = 0.0f;
+    float x = 0.0f;
+    float target_x = 0.0f;
+    float x_velocity = 0.0f;
+    float expression_fade = 0.0f;
+    std::uint32_t previous_expression = 0;
+    bool previous_valid = false;
+};
+
+/** An already-localized notice for the top of the screen. */
+struct notice {
+    std::uint64_t generation = 0;
+    std::string text;
+};
+
+/** One utterance retained in the history panel. */
+struct history_line {
+    std::uint32_t speaker = 0;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    std::string text;
+
+    /** Marks an utterance heard from a scene other than the local one. */
+    bool distant = false;
+};
+
+/** The standing group whose sprites stay on screen, frozen when somebody
+    speaks. */
+struct shown {
+    bool active = false;
+
+    /** The group identity of the speaker at the moment of the speech. */
+    std::uint32_t anchor = 0;
+
+    /** The scene the speaker stood in at the moment of the speech. */
+    std::int32_t scene = -1;
+
+    /** The local scene the display was latched for. */
+    std::int32_t self_scene = -1;
+};
+
+/** The voice work stage of one utterance. */
+struct voice_status {
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+    net::voice_status_phase phase = net::voice_status_phase::Clear;
+};
+
+/** Whether `member` counts as a member of the room, which decides every player
+    list and the room's people count: a peer becomes one by entering character
+    selection, while the presence a room-owned unplayed role keeps in the map
+    never does. */
+bool listed(const player &member);
+
+/** Every piece of room state the play screen draws, independent of how the
+    room is fed: a live network session or a recording playback. */
+struct room {
+    std::string room_name;
+    std::string map_id;
+    std::string map_name;
+    std::uint32_t capacity = 0;
+    std::uint32_t self_id = 0;
+
+    /** The local player watches without playing a character. */
+    bool observer = false;
+
+    /** Host-authoritative global playlist ordinal, shared by live and replay
+        rooms so both resolve the same track. */
+    std::uint32_t global_music_index = net::no_music_index;
+
+    bool voice_synthesis = false;
+    bool voice_translation = false;
+    bool admin_logged = false;
+
+    /** The scene the listener is in when the local player has no player entry,
+        which is the case while watching a recording. */
+    std::int32_t listener_scene = -1;
+
+    std::vector<player> players;
+    struct map map;
+    bool map_loaded = false;
+    std::vector<history_line> history;
+    std::deque<notice> notices;
+    std::uint64_t notice_generation = 0;
+
+    std::string dialog_speaker_name;
+    std::array<std::uint8_t, 3> dialog_color{};
+    std::string dialog_text;
+    std::uint32_t dialog_generation = 0;
+    bool dialog_active = false;
+    bool dialog_voice = false;
+
+    struct voice_status voice_status;
+    struct shown shown;
+    std::array<std::uint64_t, net::max_scenes> cooldown_until{};
+    std::string moderation_notice;
+    std::uint64_t moderation_notice_ticks = 0;
+
+    player *player_by_id(std::uint32_t id);
+    const player *player_by_id(std::uint32_t id) const;
+    player *self();
+    const player *self() const;
+
+    /** The scene the local listener is in; -1 while it has none. */
+    std::int32_t current_scene() const;
+
+    /** How many real people the room holds: everybody who joined, whether
+        playing, watching or still choosing. The room-owned presence of an
+        unplayed role is not a person, so it never pads this count. */
+    std::uint32_t people_count() const;
+
+    /** Resolves a scene image, empty for an invalid scene. */
+    const char *scene_image(int scene_index) const;
+
+    bool group_key(const player &member, std::uint32_t *out_key) const;
+    bool same_group(const player &first, const player &second) const;
+    std::size_t group_size(std::uint32_t key) const;
+    std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
+};
+
+} // namespace mano::game::play

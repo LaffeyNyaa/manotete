@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+def keystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def hasKeystore = keystorePath != null && keystorePassword != null &&
+        new File(keystorePath).isFile()
+
+android {
+    namespace 'com.laffeynyaa.manotete'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.laffeynyaa.manotete'
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        mano {
+            if (hasKeystore) {
+                storeFile file(keystorePath)
+                storePassword keystorePassword
+                keyAlias 'manotete'
+                keyPassword keystorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasKeystore) {
+                signingConfig signingConfigs.mano
+            }
+        }
+        debug {
+            if (hasKeystore) {
+                signingConfig signingConfigs.mano
+            }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    sourceSets.main {
+        jniLibs.srcDir 'libs'
+        java.srcDir project.findProperty('manoSdlJavaDir')
+                ?: '../../../third_party/sdl3/android/java'
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+}

@@ -1,0 +1,115 @@
+#include "mano/engine/media/audio.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
+
+#include "audio_codec.h"
+#include "audio_state.h"
+
+namespace mano::engine::media {
+
+struct audio::impl {
+    audio_detail::audio_state state;
+};
+
+audio::audio() : impl_(std::make_unique<impl>()) {
+    impl_->state.lock = SDL_CreateMutex();
+
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        core::log_warning(i18n::key::logAudioInitFailed, SDL_GetError());
+
+        return;
+    }
+
+    const SDL_AudioSpec spec = {.format = SDL_AUDIO_F32,
+                                .channels = audio_detail::audio_channels,
+                                .freq = audio_detail::audio_rate};
+
+    impl_->state.stream =
+        SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
+                                  audio_detail::mix_audio, &impl_->state);
+
+    if (impl_->state.stream != nullptr) {
+        SDL_ResumeAudioStreamDevice(impl_->state.stream);
+
+        const SDL_AudioDeviceID device =
+            SDL_GetAudioStreamDevice(impl_->state.stream);
+
+        const char *name = SDL_GetAudioDeviceName(device);
+
+        core::log_info(i18n::key::logAudioDevice, name != nullptr ? name : "",
+                       audio_detail::audio_rate, audio_detail::audio_channels);
+    } else {
+        core::log_warning(i18n::key::logAudioNoDevice, SDL_GetError());
+    }
+}
+
+audio::~audio() {
+    audio_detail::stop_music(impl_->state, 0.0f);
+    audio_detail::stop_voices(impl_->state);
+
+    if (impl_->state.stream != nullptr) {
+        SDL_DestroyAudioStream(impl_->state.stream);
+    }
+
+    if (impl_->state.lock != nullptr) {
+        SDL_DestroyMutex(impl_->state.lock);
+    }
+}
+
+void audio::set_music_volume(float volume) {
+    audio_detail::set_music_volume(impl_->state, volume);
+}
+
+void audio::set_voice_volume(float volume) {
+    audio_detail::set_voice_volume(impl_->state, volume);
+}
+
+void audio::set_listener(const float position[3], float yaw, int listener_scene,
+                         bool listener_indoor_echo) {
+    audio_detail::set_listener(impl_->state, position, yaw, listener_scene,
+                               listener_indoor_echo);
+}
+
+void audio::append_voice(std::uint32_t speaker, std::uint32_t utterance,
+                         const clip &chunk, const float source_position[3],
+                         bool last, int source_scene, bool source_indoor_echo) {
+    audio_detail::append_voice(impl_->state, speaker, utterance, chunk,
+                               source_position, last, source_scene,
+                               source_indoor_echo);
+}
+
+void audio::stop_voices() { audio_detail::stop_voices(impl_->state); }
+
+void audio::play_music(const std::string &path, float gain, bool loop,
+                       float fade_seconds) {
+    audio_detail::play_music(impl_->state, path, gain, loop, fade_seconds);
+}
+
+void audio::stop_music(float fade_seconds) {
+    audio_detail::stop_music(impl_->state, fade_seconds);
+}
+
+void audio::set_music_loop(bool loop) {
+    audio_detail::set_music_loop(impl_->state, loop);
+}
+
+bool audio::music_ended() {
+    return audio_detail::take_music_ended(impl_->state);
+}
+
+bool audio::music_active() const {
+    return audio_detail::music_active(impl_->state);
+}
+
+bool audio::music_failed() {
+    return audio_detail::take_music_failed(impl_->state);
+}
+
+} // namespace mano::engine::media

@@ -1,0 +1,63 @@
+#version 440
+/*
+ * Rotary position embedding over head split tensors [n_head, seq, head_dim],
+ * applied in place with a single position per token. The angle for pair j is
+ * pos[t] * theta_scale^j built by repeated multiplication to mirror the CPU.
+ *
+ * Dispatch: x = ceil(head_dim / 2 / 64), y = seq, z = n_head,
+ * workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = seq, u_dim = head_dim, u_out = n_head
+ *     u_scale = theta_scale, host computed pow(freq_base, -2 / head_dim)
+ *   binding 1: x f32 buffer [n_head, seq, head_dim] (read and written)
+ *   binding 2: positions u32 buffer [seq]
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+layout(std430, binding = 2) buffer mano_pos { uint mano_pos_data[]; };
+
+void main() {
+    uint j = gl_GlobalInvocationID.x;
+    uint t = gl_GlobalInvocationID.y;
+    uint h = gl_GlobalInvocationID.z;
+    uint half_dim = u_dim >> 1;
+
+    if (j >= half_dim || t >= u_rows || h >= u_out) {
+        return;
+    }
+
+    float angle = float(mano_pos_data[t]);
+
+    for (uint it = 0u; it < j; ++it) {
+        angle *= u_scale;
+    }
+
+    float c = cos(angle);
+    float s = sin(angle);
+    uint base = (h * u_rows + t) * u_dim;
+    float x0 = mano_x_data[base + j];
+    float x1 = mano_x_data[base + half_dim + j];
+    mano_x_data[base + j] = x0 * c - x1 * s;
+    mano_x_data[base + half_dim + j] = x0 * s + x1 * c;
+}

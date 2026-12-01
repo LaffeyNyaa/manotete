@@ -1,0 +1,74 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "mano/game/play/room.h"
+
+namespace mano::game::recording {
+
+/** One scene of a recorded map; every asset path is relative to the
+    recording's assets directory. */
+struct scene_definition {
+    std::string name;
+    std::string image;
+    std::array<float, 3> position{};
+    float yaw = 0.0f;
+    bool indoor_echo = false;
+    std::vector<int> adjacent;
+    std::string music_id;
+};
+
+/** One music track of a recorded map. */
+struct music_definition {
+    std::string id;
+    std::string name;
+    std::string rel;
+    float gain = 1.0f;
+    bool global = false;
+};
+
+/** The map a recording was played on, with asset paths relative to the
+    recording's assets directory. */
+struct map_definition {
+    std::string id;
+    std::string name;
+    std::string thumbnail;
+    int spawn_scene = 0;
+    std::vector<scene_definition> scenes;
+    std::vector<music_definition> musics;
+};
+
+/** One character seen during a recording. Expression sprites are relative to
+    the recording's assets directory. */
+struct character_definition {
+    std::string id;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    std::vector<play::expression> expressions;
+};
+
+/** Resolves a path relative to the recording's assets directory. */
+std::string asset_path(const std::string &directory, const std::string &rel);
+
+/** Resolves one recorded voice file. */
+std::string voice_path(const std::string &directory, const std::string &rel);
+
+bool read_map_definition(const std::string &directory, map_definition &out,
+                         std::string &error);
+
+bool write_map_definition(const std::string &directory,
+                          const map_definition &value, std::string &error);
+
+/** Appends one character definition to the recording's definition log. */
+bool append_character_definition(const std::string &directory,
+                                 const character_definition &value,
+                                 std::string &error);
+
+bool read_character_definitions(const std::string &directory,
+                                std::vector<character_definition> &out,
+                                std::string &error);
+
+} // namespace mano::game::recording

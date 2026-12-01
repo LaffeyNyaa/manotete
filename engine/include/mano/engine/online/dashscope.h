@@ -1,0 +1,91 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/engine/inference/bridge.h"
+
+namespace mano::engine::online {
+
+/** One enrolled voice known to the voice customization service. */
+struct dashscope_voice_entry {
+    std::string voice_id;
+    std::string target_model;
+    std::string status;
+};
+
+/** Provider id of the only supported online speech vendor. */
+inline constexpr std::string_view dashscope_provider_id =
+    "dashscope-cn-beijing";
+
+/** Default model of the online speech service. */
+inline constexpr std::string_view dashscope_tts_model_id =
+    "cosyvoice-v3.5-plus";
+
+/** Alternative model of the online speech service. */
+inline constexpr std::string_view dashscope_tts_alt_model_id =
+    "qwen-audio-3.1-tts-plus";
+
+/** Model of the online translation service. */
+inline constexpr std::string_view dashscope_mt_model_id = "qwen-mt-plus";
+
+/** Returns the stored key, falling back to the provider's default environment
+    variable when the stored key is empty. An empty provider counts as the
+    only supported vendor, so the environment variable is still consulted. */
+std::string resolve_api_key(const std::string &provider,
+                            const std::string &key);
+
+/** Client for the online speech synthesis, translation and voice enrollment
+    services. */
+class dashscope_client {
+  public:
+    dashscope_client();
+
+    ~dashscope_client();
+    dashscope_client(const dashscope_client &) = delete;
+    dashscope_client &operator=(const dashscope_client &) = delete;
+
+    /** Streams speech synthesis and hands every decoded PCM chunk to
+        `on_chunk`. Returns false when cancelled, on failure or when no audio
+        arrived; never throws. */
+    bool tts_stream(const std::string &api_key, const std::string &model,
+                    const std::string &text, const std::string &voice,
+                    const std::function<bool()> &cancelled,
+                    const std::function<void(const std::int16_t *, std::size_t,
+                                             std::uint32_t)> &on_chunk) const;
+
+    /** Translates text with optional glossary terms; returns false when
+        cancelled or on failure; never throws. */
+    bool translate(const std::string &api_key, const std::string &model,
+                   const std::string &text, const std::string &target_language,
+                   const engine::inference::term *terms, std::size_t term_count,
+                   const std::function<bool()> &cancelled,
+                   std::string &out_text) const;
+
+    /** Enrolls a voice from WAV sample bytes and returns its id; throws
+        std::runtime_error on failure. */
+    std::string voice_create(const std::string &api_key,
+                             const std::string &target_model,
+                             const std::string &prefix,
+                             std::string_view wav_bytes) const;
+
+    /** Lists every enrolled voice matching the prefix; throws
+        std::runtime_error on failure. */
+    std::vector<dashscope_voice_entry>
+    voice_list(const std::string &api_key, const std::string &prefix) const;
+
+    /** Deletes an enrolled voice; throws std::runtime_error on failure. */
+    void voice_delete(const std::string &api_key,
+                      const std::string &voice_id) const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::engine::online

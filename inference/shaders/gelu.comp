@@ -1,0 +1,58 @@
+#version 440
+/*
+ * GELU activation with erf, applied in place over a contiguous range:
+ * out = 0.5 * x * (1 + erf(x * 0.70710678)). GLSL has no erf builtin, so the
+ * Abramowitz Stegun 7.1.26 rational approximation (absolute error below
+ * 1.5e-7) is used; it is deterministic and far inside the C5 tolerance.
+ *
+ * Dispatch: x = ceil(count / 64), y = z = 1, workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = count, u_aux0 = offset
+ *   binding 1: x f32 buffer (read and written in place)
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+
+float mano_erf(float x) {
+    float sign = x < 0.0 ? -1.0 : 1.0;
+    float ax = abs(x);
+    float t = 1.0 / (1.0 + 0.3275911 * ax);
+
+    float y = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t -
+                0.284496736) * t + 0.254829592) * t;
+
+    return sign * (1.0 - y * exp(-ax * ax));
+}
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= u_rows) {
+        return;
+    }
+
+    uint at = u_aux0 + idx;
+    float v = mano_x_data[at];
+    mano_x_data[at] = 0.5 * v * (1.0 + mano_erf(v * 0.70710678));
+}

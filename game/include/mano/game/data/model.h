@@ -1,0 +1,232 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/game/data/script.h"
+
+namespace mano::game::data {
+
+class store;
+
+inline constexpr std::size_t id_capacity = 32;
+inline constexpr std::size_t name_capacity = 64;
+inline constexpr std::size_t path_capacity = 512;
+inline constexpr std::size_t term_capacity = 32;
+
+/** Vertical distance in metres covered by one storey of a map. */
+inline constexpr float floor_height = 3.0f;
+
+enum class gender_kind { Male, Female, Other };
+
+/** Target language for speech synthesis of an utterance. */
+enum class tts_language {
+    Original,
+    Zh,
+    En,
+    De,
+    It,
+    Pt,
+    Es,
+    Ja,
+    Ko,
+    Fr,
+    Ru,
+    Count
+};
+
+struct expression {
+    std::string name;
+    std::string sprite;
+};
+
+/** A single translation term applied before speech synthesis. */
+struct term {
+    std::string source;
+    std::string target;
+};
+
+struct character {
+    std::string id;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    gender_kind gender = gender_kind::Female;
+    tts_language speech_language = tts_language::Original;
+    std::string voice;
+    std::vector<expression> expressions;
+    std::vector<term> terms;
+
+    expression &expression_add(const std::string &name,
+                               const std::string &sprite);
+
+    void expression_remove(std::size_t index);
+    void expression_move(std::size_t from, std::size_t to);
+
+    /** Adds an empty translation term; null when the limit is reached. */
+    term *term_add();
+
+    void term_remove(std::size_t index);
+};
+
+/** An imported background music track. */
+struct music_track {
+    std::string id;
+    std::string name;
+    std::string rel;
+    float gain = 1.0f;
+    bool global = false;
+};
+
+struct scene {
+    std::string name;
+    std::string image;
+    std::array<float, 3> position{};
+    float yaw = 0.0f;
+
+    /** Whether voices spoken inside this scene carry a short indoor echo. */
+    bool indoor_echo = false;
+
+    std::vector<int> adjacent;
+    std::string music_id;
+
+    void add_adjacent(std::size_t other);
+    void remove_adjacent(std::size_t other);
+    void move_adjacent(std::size_t from, std::size_t to);
+    bool is_adjacent(std::size_t other) const;
+};
+
+struct map {
+    std::string id;
+    std::string name;
+    std::string thumbnail;
+    int spawn_scene = 0;
+    std::vector<scene> scenes;
+    std::vector<music_track> musics;
+
+    int scene_add(const std::string &name, float x, float y, float z,
+                  float yaw);
+
+    void scene_remove(std::size_t index);
+
+    /** Links two scenes in both directions; ignored when already linked. */
+    void scene_add_adjacent(std::size_t scene_index, std::size_t other_index);
+
+    /** Unlinks two scenes in both directions. */
+    void scene_remove_adjacent(std::size_t scene_index,
+                               std::size_t other_index);
+
+    void scene_move_adjacent(std::size_t scene_index, std::size_t from,
+                             std::size_t to);
+
+    bool scene_is_adjacent(std::size_t scene_index,
+                           std::size_t other_index) const;
+
+    /** Collects the distinct storeys, snapped to whole storeys. */
+    std::vector<float> floors() const;
+
+    /** Adds a track and returns its index; the caller assigns id/rel/name/gain.
+     */
+    int music_add(const music_track &track);
+
+    void music_remove(std::size_t index);
+
+    /** Returns the index of a track id, or SIZE_MAX. */
+    std::size_t music_index(const std::string &id) const;
+};
+
+/** Deletes an expression and its sprite file when no longer referenced. */
+bool expression_delete(store &owner, character &target, std::size_t index);
+
+const char *tts_code(tts_language lang);
+
+/** Returns the speech synthesis language name for translation. */
+const char *tts_name(tts_language lang);
+
+/** Returns the localized display label of a speech synthesis language. */
+const char *tts_label(tts_language lang);
+
+/** Writes the storey name for a vertical position, e.g. `1F` or `B2F`. */
+std::string floor_label(float y);
+
+/** Trims ASCII whitespace from both ends of a name. */
+std::string name_trim(std::string_view name);
+
+/** Folds a name for uniqueness comparison: trimmed, with ASCII letters
+    lowercased. */
+std::string name_folded(std::string_view name);
+
+/** Owns the characters and maps stored under the user directory. */
+class store {
+  public:
+    /** Loads all characters and maps; throws std::runtime_error on failure. */
+    explicit store(const std::string &user_dir);
+
+    ~store();
+
+    store(const store &) = delete;
+    store &operator=(const store &) = delete;
+
+    /** The directory holding all stored characters and maps. */
+    const std::string &user_dir() const;
+
+    /** The loaded characters, modifiable in place. */
+    std::vector<character> &characters();
+
+    const std::vector<character> &characters() const;
+
+    /** The loaded maps, modifiable in place. */
+    std::vector<map> &maps();
+
+    const std::vector<map> &maps() const;
+
+    /** The loaded scripts, modifiable in place. */
+    std::vector<script_document> &scripts();
+
+    const std::vector<script_document> &scripts() const;
+
+    character &character_create();
+    void character_save(const character &character);
+    bool character_delete(std::size_t index);
+
+    map &map_create();
+    void map_save(const map &map);
+    bool map_delete(std::size_t index);
+
+    /** Whether another character already carries this name; `except_id` names
+        the character itself, which never counts against its own name. */
+    bool character_name_taken(std::string_view name,
+                              std::string_view except_id = {}) const;
+
+    /** Whether another map already carries this name; `except_id` names the map
+        itself, which never counts against its own name. */
+    bool map_name_taken(std::string_view name,
+                        std::string_view except_id = {}) const;
+
+    /** Reloads one character from disk, keeping its position when present. */
+    std::size_t character_reload(const std::string &id);
+
+    /** Reloads one map from disk, keeping its position when present. */
+    std::size_t map_reload(const std::string &id);
+
+    script_document &script_create();
+    void script_save(const script_document &script);
+    bool script_delete(std::size_t index);
+
+    /** Resolves a relative asset path under the user directory. */
+    std::string path(const std::string &relative) const;
+
+    std::string character_dir(const character &character) const;
+    std::string map_dir(const map &map) const;
+    std::string script_dir(const script_document &script) const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::game::data

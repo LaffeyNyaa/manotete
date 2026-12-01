@@ -1,0 +1,71 @@
+#version 440
+/*
+ * Per channel mean and standard deviation over the time dimension of a
+ * [frames, channels] tensor. One thread owns one channel and walks the time
+ * axis in ascending order. Unweighted statistics divide the plain sums by the
+ * frame count; weighted statistics use per (frame, channel) weights that
+ * already sum to one (softmax output). Writes mean to out_mean_off + c and
+ * std = sqrt(var + eps) to out_std_off + c.
+ *
+ * Dispatch: x = ceil(channels / 64), y = z = 1, workgroup 64x1x1.
+ *   binding 0: mano_inference_params
+ *     u_rows = channels, u_dim = frames, u_eps = epsilon (1e-12)
+ *     u_flags bit 0: weights present
+ *     u_aux1 = out mean offset, u_aux2 = out std offset
+ *   binding 1: x f32 buffer [frames, channels]
+ *   binding 2: weights f32 buffer [frames, channels]
+ *   binding 5: out f32 buffer
+ */
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std140, binding = 0) uniform mano_inference_params {
+    uint u_rows;
+    uint u_dim;
+    uint u_out;
+    uint u_aux0;
+    uint u_aux1;
+    uint u_aux2;
+    uint u_aux3;
+    uint u_aux4;
+    uint u_aux5;
+    uint u_flags;
+    uint u_aux6;
+    uint u_aux7;
+    float u_eps;
+    float u_scale;
+    float u_f0;
+    float u_f1;
+};
+
+layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+layout(std430, binding = 2) buffer mano_ws { float mano_ws_data[]; };
+layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+
+void main() {
+    uint c = gl_GlobalInvocationID.x;
+
+    if (c >= u_rows) {
+        return;
+    }
+
+    bool weighted = (u_flags & 1u) != 0u;
+    float sum = 0.0;
+
+    for (uint t = 0u; t < u_dim; ++t) {
+        float v = mano_x_data[t * u_rows + c];
+        sum += weighted ? mano_ws_data[t * u_rows + c] * v : v;
+    }
+
+    float mean = weighted ? sum : sum / float(u_dim);
+    float var = 0.0;
+
+    for (uint t = 0u; t < u_dim; ++t) {
+        float v = mano_x_data[t * u_rows + c] - mean;
+        float w = weighted ? mano_ws_data[t * u_rows + c] : 1.0;
+        var += w * v * v;
+    }
+
+    mano_out_data[u_aux1 + c] = mean;
+    mano_out_data[u_aux2 + c] = sqrt(var + u_eps);
+}

@@ -1,0 +1,354 @@
+#include "mano/engine/core/log.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdio>
+#include <ctime>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/file.h"
+
+#include "locales_embedded.h"
+
+namespace mano::engine::core {
+
+namespace {
+
+constexpr std::size_t max_log_files = 8;
+constexpr const char *log_subdirectory = "logs";
+
+struct calendar {
+    int year = 1970;
+    int month = 1;
+    int day = 1;
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
+    int millisecond = 0;
+};
+
+calendar now_calendar() {
+    const auto instant = std::chrono::system_clock::now();
+    const std::time_t seconds = std::chrono::system_clock::to_time_t(instant);
+
+    const long long epoch_milliseconds =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            instant.time_since_epoch())
+            .count();
+
+    std::tm broken{};
+
+#ifdef _WIN32
+    localtime_s(&broken, &seconds);
+#else
+    localtime_r(&seconds, &broken);
+#endif
+
+    calendar result;
+    result.year = broken.tm_year + 1900;
+    result.month = broken.tm_mon + 1;
+    result.day = broken.tm_mday;
+    result.hour = broken.tm_hour;
+    result.minute = broken.tm_min;
+    result.second = broken.tm_sec;
+    result.millisecond = static_cast<int>(epoch_milliseconds % 1000);
+    return result;
+}
+
+std::string log_head(log_level level, const calendar &stamp) {
+    char head[64];
+
+    SDL_snprintf(head, sizeof(head),
+                 "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] ", stamp.year,
+                 stamp.month, stamp.day, stamp.hour, stamp.minute, stamp.second,
+                 stamp.millisecond, log_level_name(level));
+
+    return head;
+}
+
+std::string log_directory() {
+    char *raw = SDL_GetPrefPath("Manotete", "Manotete");
+
+    if (raw == nullptr) {
+        return {};
+    }
+
+    const std::string directory = platform::file::join(raw, log_subdirectory);
+    SDL_free(raw);
+    return directory;
+}
+
+std::string log_file_name(const calendar &stamp) {
+    char name[64];
+
+    SDL_snprintf(name, sizeof(name), "%04d%02d%02d-%02d%02d%02d.log",
+                 stamp.year, stamp.month, stamp.day, stamp.hour, stamp.minute,
+                 stamp.second);
+
+    return name;
+}
+
+/** Removes every log file older than the newest `max_log_files` of them. */
+void prune_logs(const std::string &directory, const std::string &current) {
+    int count = 0;
+    char **found = SDL_GlobDirectory(directory.c_str(), "*.log", 0, &count);
+
+    if (found == nullptr) {
+        return;
+    }
+
+    std::vector<std::string> names;
+
+    for (int index = 0; index < count; ++index) {
+        if (found[index] != nullptr) {
+            names.emplace_back(found[index]);
+        }
+    }
+
+    SDL_free(found);
+
+    if (names.size() <= max_log_files) {
+        return;
+    }
+
+    std::sort(names.begin(), names.end(),
+              [](const std::string &left, const std::string &right) {
+                  return left > right;
+              });
+
+    for (std::size_t index = max_log_files; index < names.size(); ++index) {
+        if (names[index] == current) {
+            continue;
+        }
+
+        platform::file::remove(platform::file::join(directory, names[index]));
+    }
+}
+
+/** Writes one composed line straight to the console. The game's own lines
+    never pass through SDL's logger, so the console shows them exactly as the
+    log file does, without a duplicated priority prefix. */
+void console_write(log_level level, const std::string &line) {
+    std::FILE *out = level == log_level::Info ? stdout : stderr;
+
+    std::fprintf(out, "%s\n", line.c_str());
+    std::fflush(out);
+}
+
+void print_console(log_level level, const std::vector<std::string> &lines) {
+    for (const std::string &line : lines) {
+        console_write(level, line);
+    }
+}
+
+void append_line(SDL_IOStream *stream, const std::string &line) {
+    SDL_WriteIO(stream, line.data(), line.size());
+    SDL_WriteIO(stream, "\n", 1);
+    SDL_FlushIO(stream);
+}
+
+/** Routes the messages other SDL users log into the same console and file, so
+    nothing the engine libraries report can silently disappear. */
+void SDLCALL sdl_log_output(void *userdata, int category,
+                            SDL_LogPriority priority, const char *message) {
+    (void)userdata;
+
+    if (message == nullptr) {
+        return;
+    }
+
+    log_level level = log_level::Info;
+
+    if (priority == SDL_LOG_PRIORITY_WARN) {
+        level = log_level::Warning;
+    } else if (priority == SDL_LOG_PRIORITY_ERROR ||
+               priority == SDL_LOG_PRIORITY_CRITICAL) {
+        level = log_level::Error;
+    }
+
+    char tagged[1024];
+
+    SDL_snprintf(tagged, sizeof(tagged), "[SDL:%d] %s", category, message);
+
+    log_write(level, tagged);
+}
+
+class log_state {
+  public:
+    void write(log_level level, const char *text) {
+        if (text == nullptr) {
+            return;
+        }
+
+        try {
+            const std::lock_guard<std::recursive_mutex> lock(mutex_);
+
+            if (!routed_) {
+                routed_ = true;
+                SDL_SetLogOutputFunction(sdl_log_output, nullptr);
+            }
+
+            const std::vector<std::string> lines =
+                log_format_lines(level, std::string_view(text));
+
+            print_console(level, lines);
+
+            if (!attempted_) {
+                attempted_ = true;
+                open_ = open_file(now_calendar());
+
+                if (!open_) {
+                    warn_open_failure();
+                }
+            }
+
+            if (open_ && stream_ != nullptr) {
+                for (const std::string &line : lines) {
+                    append_line(stream_, line);
+                }
+            }
+        } catch (const std::exception &) {
+        } catch (...) {
+        }
+    }
+
+    void close() {
+        try {
+            const std::lock_guard<std::recursive_mutex> lock(mutex_);
+            closed_ = true;
+
+            if (stream_ != nullptr) {
+                SDL_FlushIO(stream_);
+                SDL_CloseIO(stream_);
+                stream_ = nullptr;
+            }
+
+            open_ = false;
+        } catch (const std::exception &) {
+        } catch (...) {
+        }
+    }
+
+  private:
+    bool open_file(const calendar &stamp) {
+        if (closed_) {
+            return false;
+        }
+
+        const std::string directory = log_directory();
+
+        if (directory.empty() || !platform::file::make_dir(directory)) {
+            return false;
+        }
+
+        const std::string name = log_file_name(stamp);
+        const std::string path = platform::file::join(directory, name);
+
+        stream_ = SDL_IOFromFile(path.c_str(), "a");
+
+        if (stream_ == nullptr) {
+            return false;
+        }
+
+        prune_logs(directory, name);
+        return true;
+    }
+
+    /** Reports a failed open once, on the console only. */
+    void warn_open_failure() {
+        if (warned_) {
+            return;
+        }
+
+        warned_ = true;
+
+        char text[512];
+
+        SDL_snprintf(text, sizeof(text),
+                     i18n::tr(i18n::key::logFileUnavailable).data(),
+                     SDL_GetError());
+
+        print_console(log_level::Warning,
+                      log_format_lines(log_level::Warning, text));
+    }
+
+    /** Recursive because a failed log-directory creation is itself logged, so
+        that record re-enters `write` on the same thread while the first one
+        still holds the lock. */
+    std::recursive_mutex mutex_;
+
+    SDL_IOStream *stream_ = nullptr;
+    bool attempted_ = false;
+    bool open_ = false;
+    bool closed_ = false;
+    bool warned_ = false;
+    bool routed_ = false;
+};
+
+log_state &state() {
+    static log_state instance;
+    return instance;
+}
+
+} // namespace
+
+const char *log_level_name(log_level level) {
+    switch (level) {
+    case log_level::Info:
+        return "INFO";
+    case log_level::Warning:
+        return "WARN";
+    case log_level::Error:
+        return "ERROR";
+    }
+
+    return "INFO";
+}
+
+std::vector<std::string> log_format_lines(log_level level,
+                                          std::string_view text) {
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) {
+        text.remove_suffix(1);
+    }
+
+    const std::string head = log_head(level, now_calendar());
+    std::vector<std::string> lines;
+
+    for (std::size_t start = 0;;) {
+        const std::size_t break_at = text.find('\n', start);
+
+        const std::size_t stop =
+            break_at == std::string_view::npos ? text.size() : break_at;
+
+        std::string line(text.substr(start, stop - start));
+
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+
+        lines.push_back(head + line);
+
+        if (break_at == std::string_view::npos) {
+            break;
+        }
+
+        start = break_at + 1;
+    }
+
+    return lines;
+}
+
+void log_write(log_level level, const char *text) {
+    state().write(level, text);
+}
+
+void log_close() { state().close(); }
+
+} // namespace mano::engine::core

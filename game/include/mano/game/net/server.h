@@ -1,0 +1,316 @@
+#pragma once
+
+#include "mano/game/net/boot_digests.h"
+#include "mano/game/net/session.h"
+
+namespace mano::game::net {
+
+inline constexpr std::uint32_t server_chunks_per_frame = 24;
+inline constexpr std::uint32_t server_chat_cooldown_ms = 5000;
+
+inline constexpr std::uint64_t server_ping_interval_ms = 5000;
+inline constexpr std::uint64_t server_kick_delay_ms = 200;
+inline constexpr std::uint32_t server_max_group = 3;
+
+/** How often the host repeats in the log why a peer has not entered yet. */
+inline constexpr std::uint64_t server_accept_log_interval_ms = 5000;
+
+/** Ids at or above this belong to a room-owned role presence instead of a
+    connected peer. */
+inline constexpr std::uint32_t virtual_role_id_base = 0x80000000u;
+
+/** How many lines a unique role keeps on the host for its next player. */
+inline constexpr std::size_t server_history_limit = 256;
+
+/** How many connections the server keeps besides its player capacity. A peer
+    counts only once it enters the room, so players who are still on the join
+    screen need a connection of their own to wait for a free slot. */
+inline constexpr std::size_t lobby_viewer_slots = 8;
+
+struct server_catalog_entry {
+    std::array<std::uint8_t, hash_size> hash{};
+    std::uint32_t size = 0;
+    std::uint32_t owner = 0;
+    std::uint32_t provider = 0;
+    std::uint8_t kind = 0;
+    std::string rel;
+};
+
+struct server_resource {
+    std::array<std::uint8_t, hash_size> hash{};
+    std::uint32_t size = 0;
+    std::string rel;
+    std::string path;
+    bool available = false;
+    std::vector<std::uint8_t> incoming;
+    std::uint32_t incoming_chunks = 0;
+    std::uint32_t incoming_chunk_count = 0;
+};
+
+struct server_peer {
+    std::uint32_t id = 0;
+    bool hello = false;
+
+    /** This peer entered the room through the join screen, so it counts as a
+        player in every room snapshot and against the capacity. */
+    bool joined = false;
+
+    bool entered = false;
+    bool ready = false;
+    bool ingame = false;
+    bool admin = false;
+    bool observer = false;
+    bool manifest_done = false;
+    bool uploads_complete = false;
+    std::uint32_t missing = 0;
+    std::uint64_t ping_sent = 0;
+    std::uint32_t ping_token = 0;
+    std::uint64_t disconnect_at = 0;
+
+    /** When this peer started waiting for its voice print; zero once it is in
+        the room. */
+    std::uint64_t voice_gate_ticks = 0;
+
+    /** The wait status last sent to this client, so an unchanged one is not
+        repeated on every server update. */
+    bool wait_sent = false;
+
+    accept_wait wait_reason = accept_wait::None;
+    std::uint32_t wait_player = 0;
+    std::uint32_t wait_missing = 0;
+
+    message_player info{};
+    std::vector<std::uint8_t> download_data;
+    std::array<std::uint8_t, hash_size> download_hash{};
+    std::array<std::uint8_t, hash_size> pending_hash{};
+    std::uint32_t download_size = 0;
+    std::uint32_t download_index = 0;
+    std::uint32_t download_chunk_count = 0;
+};
+
+/** A resource file whose bytes are being read and re-verified on a worker
+    thread; only bytes that still hash to the requested digest are sent. */
+struct resource_read {
+    std::uint32_t peer = 0;
+    std::array<std::uint8_t, hash_size> hash{};
+    std::array<std::uint8_t, hash_size> actual{};
+    std::string rel;
+    std::string path;
+    std::shared_ptr<std::vector<std::uint8_t>> data;
+    bool matched = false;
+};
+
+/** One line of a unique role's conversation, retained on the host. */
+struct server_history_line {
+    std::string name;
+    std::string text;
+    std::array<std::uint8_t, 3> color{};
+};
+
+/** A playable role the room provides. A unique role keeps a room-owned
+    presence in the map so its position and history outlive its player. */
+struct server_role {
+    std::string character_id;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    std::array<std::uint8_t, hash_size> preview{};
+    bool has_preview = false;
+    bool unique = false;
+
+    /** The peer playing this role; zero while nobody is, and always zero for a
+     * shared role. */
+    std::uint32_t holder = 0;
+
+    /** The id this role's room-owned presence is listed under. */
+    std::uint32_t virtual_id = 0;
+
+    message_player info{};
+    std::vector<server_history_line> history;
+};
+
+struct server_state {
+    server_state(session &session, const boot_digests &digests);
+
+    void send(std::uint32_t peer, msg type, const void *data, std::size_t size);
+
+    void send_bulk(std::uint32_t peer, msg type, const void *data,
+                   std::size_t size);
+
+    void broadcast(msg type, const void *data, std::size_t size,
+                   bool ingame_only);
+
+    server_catalog_entry *catalog_add(const message_upload_offer &offer);
+    server_resource *resource_find(const std::uint8_t hash[hash_size]);
+
+    server_resource *resource_ensure(const std::uint8_t hash[hash_size],
+                                     std::uint32_t size, std::string_view rel);
+
+    void service_uploads();
+    void send_catalog(std::uint32_t peer_id);
+
+    void handle_upload_part(server_peer &peer,
+                            const message_resource_part &part,
+                            std::size_t size);
+
+    void handle_upload_done(server_peer &peer);
+
+    void handle_resource_need(server_peer &peer,
+                              const message_resource_need &need);
+
+    void collect_reads();
+    void update_downloads();
+
+    session *owner = nullptr;
+    std::vector<server_catalog_entry> catalog;
+    std::vector<server_resource> resources;
+    std::vector<server_peer> peers;
+    std::array<std::uint64_t, max_scenes> cooldown_until{};
+    std::vector<server_role> roles;
+
+    /** This room plays with its own role list instead of each player's. */
+    bool host_characters = false;
+
+    /** The room admits players: the host reached the role cards, or a served
+        room finished preparing. Before that only the local client may connect
+        so the host can fill the room before the first guest appears. */
+    bool room_open = false;
+
+    /** The global playlist ordinal the room is currently playing, with the
+        tick it started at; the host owns it because only the host's tracks
+        reach their end. */
+    std::uint32_t music_index = no_music_index;
+
+    std::uint64_t music_started_ticks = 0;
+    std::uint64_t music_length_ms = 0;
+    std::uint64_t music_probe_token = 0;
+    bool music_clock_running = false;
+
+    bool uploading = false;
+    std::uint32_t uploading_peer = 0;
+
+    /** The last time the log reported why a peer is still held outside. */
+    std::uint64_t accept_log_ticks = 0;
+
+    std::array<std::uint8_t, hash_size> uploading_hash{};
+    std::uint64_t ping_ticks = 0;
+    std::array<std::uint8_t, hash_size> thumbnail_hash{};
+    bool has_thumbnail = false;
+    std::mutex reads_mutex;
+    std::vector<std::shared_ptr<resource_read>> reads_done;
+    std::vector<std::shared_ptr<resource_read>> reads_running;
+};
+
+} // namespace mano::game::net
+
+namespace mano::game::net {
+
+std::unique_ptr<server_state> create(session &session,
+                                     const boot_digests &digests);
+
+void client_connected(server_state &state, std::uint32_t peer);
+void client_disconnected(server_state &state, std::uint32_t peer);
+
+void receive(server_state &state, std::uint32_t peer, std::uint32_t type,
+             const void *data, std::size_t size);
+
+void update(server_state &state);
+void refresh_room(server_state &state);
+
+/** Admits players to the room, which is what lets a guest stay connected; the
+    host calls it when it reaches the role cards, a served room when it finished
+    preparing, and repeating the call changes nothing. */
+void open_room(server_state &state);
+
+/** Tells every peer why the room is going away before the host drops them, so
+    each client can name the reason instead of only reporting a lost
+    connection; `reason_key` is a localization key, and closing a closed room
+    changes nothing. */
+void close_room(server_state &state, std::string_view reason_key);
+
+/** Puts the global music clock on the room's current track. The host owns that
+    clock because only its tracks are allowed to end, so the playlist advances
+    nowhere else. */
+void start_room_music(server_state &state);
+
+/** Moves the global playlist on when the current track ended on the host. */
+void advance_room_music(server_state &state);
+
+/** Drops the global music clock when the room stops playing. */
+void stop_room_music(server_state &state);
+
+/** Reports one utterance's stage to the peers in the speaker's scene. */
+void broadcast_voice_status(server_state &state, std::uint32_t speaker,
+                            std::int32_t scene, voice_status_phase phase);
+
+/** Sends EnterAccepted to every peer whose wait reason is None, and reports
+    the explicit reason to every peer that still waits. A client leaves the
+    loading screen as soon as its own reason is None. */
+void try_accept(server_state &state);
+
+/** Whether some client has entered but has not been let into the room yet. */
+bool accept_pending(const server_state &state);
+
+/** Reports a cooldown that applies to one peer's current scene. */
+void send_cooldown(server_state &state, std::uint32_t peer_id,
+                   std::int32_t scene);
+
+/** Finds the peer with the given id, or nullptr when there is none. */
+server_peer *peer_find(server_state &state, std::uint32_t id);
+
+/** A peer pending its disconnect grace still counts as a room member. */
+bool holds_slot(const server_peer &peer);
+
+/** Returns the selected map from the local data directory. */
+const data::map *server_map(const server_state &state);
+
+/** Sends the current room state to every peer holding a slot. */
+void broadcast_room(server_state &state);
+
+/** Removes the peer at `index` and cleans up everything it owned. */
+void remove_peer(server_state &state, std::size_t index);
+
+/** The group identity of a room presence. */
+std::uint32_t group_key(const message_player &player);
+
+/** Counts the presences standing together in `scene`. */
+std::uint32_t group_members(const server_state &state, std::uint32_t key,
+                            std::int32_t scene);
+
+/** The scene a player is dropped into when it enters the map. */
+std::int32_t spawn_scene(const server_state &state);
+
+/** Builds the room's role list from the host's prepared characters. */
+void roles_build(server_state &state, const boot_digests &digests);
+
+/** Sends the room's role list to one peer, or to everyone holding a slot. */
+void roles_send(server_state &state, std::uint32_t peer_id);
+
+void roles_broadcast(server_state &state);
+
+/** The role with the given character id. */
+server_role *role_find(server_state &state, std::string_view character_id);
+
+/** The role a peer is currently playing. */
+server_role *role_of_peer(server_state &state, std::uint32_t peer_id);
+
+/** The role whose room-owned presence is listed under `id`. */
+server_role *role_of_virtual(server_state &state, std::uint32_t id);
+
+/** Binds a role to its new player, hands over its retained history and hides
+    its presence. */
+void roles_hold(server_state &state, server_role &role, server_peer &peer);
+
+/** Lets go of a role and returns its presence to the map. */
+void roles_release(server_state &state, server_role &role);
+
+/** Keeps a unique role's presence where its player stands. */
+void roles_mirror(server_state &state, const server_peer &peer);
+
+/** Retains what a unique role's player says for its next player. */
+void roles_remember(server_state &state, const server_peer &peer,
+                    std::string_view text);
+
+/** Appends the room-owned presences nobody plays to a room snapshot. */
+void roles_fill_room(const server_state &state, message_room_state &room);
+
+} // namespace mano::game::net

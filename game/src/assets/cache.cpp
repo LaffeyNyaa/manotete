@@ -1,0 +1,334 @@
+#include "mano/game/assets/cache.h"
+
+#include <deque>
+#include <exception>
+#include <mutex>
+#include <optional>
+#include <utility>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/core/task.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/media/image.h"
+
+namespace mano::game::assets {
+
+namespace {
+
+constexpr int worker_count = 3;
+constexpr std::size_t in_flight = 4;
+constexpr std::uint32_t uploads_per_frame = 4;
+constexpr std::uint64_t upload_budget_us = 4000;
+constexpr std::uint8_t max_attempts = 3;
+constexpr std::uint64_t retry_ms = 500;
+
+struct asset_entry {
+    std::string path;
+    engine::gpu::texture_id texture = engine::gpu::texture_none;
+    std::uint8_t attempts = 0;
+    bool queued = false;
+    std::uint64_t retry_ticks = 0;
+    std::uint32_t serial = 0;
+};
+
+struct asset_job {
+    std::string path;
+    std::uint32_t serial = 0;
+    engine::media::image image;
+    bool ok = false;
+};
+
+using asset_job_ptr = std::shared_ptr<asset_job>;
+
+bool retryable(const asset_entry &entry) {
+    if (entry.queued || entry.attempts >= max_attempts) {
+        return false;
+    }
+
+    return entry.attempts == 0 || SDL_GetTicks() >= entry.retry_ticks;
+}
+
+void failed(asset_entry &entry) {
+    ++entry.attempts;
+
+    entry.retry_ticks =
+        SDL_GetTicks() + static_cast<std::uint64_t>(retry_ms) * entry.attempts;
+
+    if (entry.attempts >= max_attempts) {
+        engine::core::log_warning(engine::i18n::key::logImageLoadFailed,
+                                  entry.path.c_str(), SDL_GetError());
+    }
+}
+
+} // namespace
+
+struct cache::impl {
+    engine::gpu::renderer *gpu = nullptr;
+    std::vector<asset_entry> entries;
+    std::uint32_t serial_counter = 1;
+    std::deque<asset_job_ptr> waiting;
+    std::uint32_t in_flight = 0;
+    std::mutex done_mutex;
+    std::deque<asset_job_ptr> done;
+
+    /** Declared last so it is destroyed first: the pool joins its workers while
+        the mutex and queue they push into are still alive. */
+    std::unique_ptr<engine::core::task_pool> tasks;
+
+    const asset_entry *find(const std::string &path) const {
+        for (const asset_entry &entry : entries) {
+            if (entry.path == path) {
+                return &entry;
+            }
+        }
+
+        return nullptr;
+    }
+
+    asset_entry *find(const std::string &path) {
+        return const_cast<asset_entry *>(std::as_const(*this).find(path));
+    }
+
+    asset_entry &insert(const std::string &path) {
+        asset_entry entry;
+        entry.path = path;
+        entry.serial = serial_counter++;
+        entries.push_back(std::move(entry));
+        return entries.back();
+    }
+
+    bool enqueue(asset_entry &entry) {
+        auto job = std::make_shared<asset_job>();
+        job->path = entry.path;
+        job->serial = entry.serial;
+        entry.queued = true;
+        waiting.push_back(std::move(job));
+        return true;
+    }
+
+    void finish(const asset_job &job) {
+        asset_entry *entry = find(job.path);
+
+        if (entry != nullptr && entry->queued && entry->serial == job.serial) {
+            entry->queued = false;
+            ++entry->serial;
+
+            engine::gpu::texture_id texture = engine::gpu::texture_none;
+
+            if (job.ok) {
+                texture = gpu->texture_create_rgba8(
+                    job.image.pixels.data(),
+                    static_cast<std::uint32_t>(job.image.width),
+                    static_cast<std::uint32_t>(job.image.height));
+            }
+
+            if (texture == engine::gpu::texture_none) {
+                failed(*entry);
+            } else {
+                if (entry->texture != engine::gpu::texture_none) {
+                    gpu->texture_destroy(entry->texture);
+                }
+
+                entry->texture = texture;
+                entry->attempts = max_attempts;
+            }
+        }
+    }
+};
+
+cache::cache(engine::gpu::renderer &gpu) : impl_(std::make_unique<impl>()) {
+    impl_->gpu = &gpu;
+    impl_->tasks = std::make_unique<engine::core::task_pool>(worker_count);
+}
+
+cache::~cache() { clear(); }
+
+engine::gpu::texture_id cache::texture(const std::string &path) {
+    if (path.empty()) {
+        return engine::gpu::texture_none;
+    }
+
+    asset_entry *entry = impl_->find(path);
+
+    if (entry == nullptr) {
+        entry = &impl_->insert(path);
+    }
+
+    if (retryable(*entry) && !impl_->enqueue(*entry)) {
+        failed(*entry);
+    }
+
+    return entry->texture;
+}
+
+void cache::prefetch(const std::string &path) { texture(path); }
+
+void cache::pump() {
+    const std::uint64_t started = SDL_GetPerformanceCounter();
+    const std::uint64_t frequency = SDL_GetPerformanceFrequency();
+
+    for (std::uint32_t index = 0; index < uploads_per_frame; ++index) {
+        if (impl_->in_flight == 0) {
+            break;
+        }
+
+        if (!impl_->tasks->poll()) {
+            break;
+        }
+
+        --impl_->in_flight;
+
+        asset_job_ptr job;
+
+        {
+            std::lock_guard<std::mutex> lock(impl_->done_mutex);
+            job = std::move(impl_->done.front());
+            impl_->done.pop_front();
+        }
+
+        impl_->finish(*job);
+
+        const std::uint64_t elapsed =
+            (SDL_GetPerformanceCounter() - started) * 1000000 / frequency;
+
+        if (elapsed >= upload_budget_us) {
+            break;
+        }
+    }
+
+    while (!impl_->waiting.empty() && impl_->in_flight < in_flight) {
+        asset_job_ptr job = std::move(impl_->waiting.front());
+        impl_->waiting.pop_front();
+
+        const asset_entry *entry = impl_->find(job->path);
+
+        if (entry == nullptr || !entry->queued ||
+            entry->serial != job->serial) {
+            continue;
+        }
+
+        const asset_job_ptr captured = job;
+
+        const bool submitted = impl_->tasks->submit(
+            [this, captured]() {
+                try {
+                    std::optional<engine::media::image> image =
+                        engine::media::image::load(captured->path);
+
+                    captured->ok = image.has_value();
+
+                    if (captured->ok) {
+                        captured->image = std::move(*image);
+                        captured->image.premultiply_alpha();
+                    }
+                } catch (const std::exception &) {
+                    // The decode still owes one result, or the node it leaves
+                    // behind makes pump() take another job off the empty queue.
+                    captured->ok = false;
+                }
+
+                std::lock_guard<std::mutex> lock(impl_->done_mutex);
+                impl_->done.push_back(captured);
+            },
+
+            []() {});
+
+        if (submitted) {
+            ++impl_->in_flight;
+            continue;
+        }
+
+        asset_entry *owner = impl_->find(job->path);
+
+        if (owner != nullptr && owner->queued && owner->serial == job->serial) {
+            owner->queued = false;
+            failed(*owner);
+        }
+    }
+
+    for (asset_entry &entry : impl_->entries) {
+        if (retryable(entry) && !impl_->enqueue(entry)) {
+            failed(entry);
+        }
+    }
+}
+
+std::uint32_t cache::pending() const {
+    std::uint32_t count = impl_->in_flight;
+
+    for (const asset_job_ptr &job : impl_->waiting) {
+        const asset_entry *entry = impl_->find(job->path);
+
+        if (entry != nullptr && entry->queued && entry->serial == job->serial) {
+            ++count;
+        }
+    }
+
+    return count;
+}
+
+bool cache::loaded(const std::string &path) const {
+    for (const asset_entry &entry : impl_->entries) {
+        if (entry.path == path) {
+            return entry.texture != engine::gpu::texture_none;
+        }
+    }
+
+    return false;
+}
+
+bool cache::settled(const std::string &path) const {
+    const asset_entry *entry = impl_->find(path);
+
+    if (entry == nullptr) {
+        return true;
+    }
+
+    return entry->texture != engine::gpu::texture_none ||
+           (!entry->queued && entry->attempts >= max_attempts);
+}
+
+void cache::invalidate(const std::string &path) {
+    asset_entry *entry = impl_->find(path);
+
+    if (entry == nullptr) {
+        return;
+    }
+
+    entry->attempts = 0;
+    entry->queued = false;
+    entry->retry_ticks = 0;
+    ++entry->serial;
+}
+
+void cache::drop(const std::string &path) {
+    for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
+        asset_entry &entry = impl_->entries[index];
+
+        if (entry.path != path) {
+            continue;
+        }
+
+        if (entry.texture != engine::gpu::texture_none) {
+            impl_->gpu->texture_destroy(entry.texture);
+        }
+
+        impl_->entries.erase(impl_->entries.begin() + static_cast<long>(index));
+        return;
+    }
+}
+
+void cache::clear() {
+    for (asset_entry &entry : impl_->entries) {
+        if (entry.texture != engine::gpu::texture_none) {
+            impl_->gpu->texture_destroy(entry.texture);
+        }
+    }
+
+    impl_->entries.clear();
+    impl_->waiting.clear();
+}
+
+} // namespace mano::game::assets

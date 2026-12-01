@@ -1,0 +1,32 @@
+# Manotete
+
+English | [简体中文](README.zh-CN.md)
+
+Manotete (`mano`) is a multiplayer online visual novel game written in C++20. Everything is authored inside the game: players create characters with voice samples, draw maps and scenes, write the dialogues in a script editor, and then gather in a networked room where speech is heard in 3D and every session is recorded for replay.
+
+## Features
+
+- Characters, maps and scripts authored in-game; rooms hosted or joined over ENet.
+- Voice played in 3D space: attenuation with distance, floors that block speech completely, muffled walls and indoor echo.
+- Speech synthesis and translation, either locally through the optional inference module or through online APIs.
+- Every session recorded automatically and replayable from any observer position; recordings can also run as the menu backdrop.
+- Windows (DirectX 11.1), Linux (OpenGL 4.4) and Android (GLES 3.1), plus a headless mode for dedicated hosting.
+
+## Building
+
+You need Python 3, CMake, a C++20 toolchain (MSVC, Clang or GCC) and vcpkg with `VCPKG_ROOT` configured. Then run:
+
+```
+python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference]
+```
+
+The game lands in `build/<toolchain>-<configuration>/dist`. `--inference` additionally builds the local inference library and downloads its GGUF models from HuggingFace. Android builds also need the Android SDK/NDK and a JDK, and are signed with the key named by `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`.
+
+## Documentation
+
+- [`docs/`](docs/) — game concept, screens, lobby, recording, command line and release process.
+- [`AGENTS.md`](AGENTS.md) — coding, build and rendering conventions.
+
+## License
+
+Manotete is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later); see [`LICENSE.txt`](LICENSE.txt). Third-party components and their exact license texts are listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and [`licenses/`](licenses/), with brief acknowledgements in [`CREDITS.md`](CREDITS.md); the written offer for AGPL/LGPL sources is in [`SOURCE-OFFER.md`](SOURCE-OFFER.md).

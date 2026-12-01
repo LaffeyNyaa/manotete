@@ -1,0 +1,325 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare tag with CMake version
+        id: read
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(awk '/^project\(/ { project = 1 } project && $1 == "VERSION" { print $2; exit }' CMakeLists.txt)"
+          if [ -z "$version" ]; then
+            echo "error: no VERSION line found in CMakeLists.txt" >&2
+            exit 1
+          fi
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "error: tag $GITHUB_REF_NAME does not match CMake version $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows x64
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # The MSVC STL of VS 18 rejects a Clang older than 22, so the build
+      # uses a pinned LLVM instead of the runner's bundled Clang 20.
+      - name: Install LLVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="23.1.6"
+          archive="$RUNNER_TEMP/llvm.tar.xz"
+          curl -fsSL --retry 10 --retry-all-errors --retry-delay 5 -o "$archive" "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/clang+llvm-$version-x86_64-pc-windows-msvc.tar.xz"
+          "C:/Program Files/7-Zip/7z.exe" x -y "$archive" -o"$RUNNER_TEMP/llvm" > /dev/null
+          tarball="$(ls "$RUNNER_TEMP"/llvm/*.tar)"
+          "C:/Program Files/7-Zip/7z.exe" x -y "$tarball" -o"$RUNNER_TEMP/llvm" > /dev/null
+          echo "$(ls -d "$RUNNER_TEMP"/llvm/clang+llvm-*/bin)" >> "$GITHUB_PATH"
+      - name: Set up vcpkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
+          # The runner image ships a bootstrapped vcpkg; downloading the release
+          # asset has failed with a nonstandard HTTP 618, so prefer the image's
+          # binary and only fall back to the bootstrap download.
+          if [ -n "${VCPKG_INSTALLATION_ROOT:-}" ] && [ -x "$VCPKG_INSTALLATION_ROOT/vcpkg.exe" ]; then
+            cp "$VCPKG_INSTALLATION_ROOT/vcpkg.exe" "$RUNNER_TEMP/vcpkg/vcpkg.exe"
+          else
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          fi
+          : > "$RUNNER_TEMP/vcpkg/vcpkg.disable-metrics"
+          mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg/downloads
+            ${{ runner.temp }}/vcpkg-binary-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-windows-
+      - name: Build
+        shell: bash
+        run: python scripts/build.py --clang --release
+      - name: Package
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          name="manotete-${VERSION}-windows-x64"
+          mkdir -p "staging/${name}"
+          cp build/clang-release/dist/manotete.exe "staging/${name}/"
+          (cd staging && "C:/Program Files/7-Zip/7z.exe" a -tzip "../${name}.zip" "${name}")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: manotete-*-windows-x64.zip
+          retention-days: 7
+
+  linux:
+    name: Linux x64
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          # GitHub-hosted runners cannot reliably reach Canonical's public
+          # archive hosts; apt runs against the Azure mirror first and falls
+          # back to the default mirror on the last attempt.
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          sudo sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu/?#http://azure.archive.ubuntu.com/ubuntu/#g' "$sources"
+          for attempt in 1 2 3; do
+            if sudo apt-get update \
+                && sudo apt-get install -y --no-install-recommends \
+                  build-essential clang lld llvm cmake ninja-build git curl zip unzip \
+                  tar file pkg-config autoconf autoconf-archive automake libtool libltdl-dev \
+                  bison flex python3 python3-venv perl patchelf libx11-dev libxext-dev \
+                  libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
+                  libxtst-dev libxkbcommon-dev libwayland-dev libwayland-bin \
+                  wayland-protocols libegl1-mesa-dev libgl1-mesa-dev \
+                  libgles2-mesa-dev libibus-1.0-dev libdbus-1-dev; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              exit 1
+            fi
+            sleep 15
+            sudo rm -rf /var/lib/apt/lists/*
+            if [ "$attempt" = 2 ]; then
+              sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' "$sources"
+            fi
+          done
+      - name: Set up vcpkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
+          # The runner image ships a bootstrapped vcpkg; downloading the release
+          # asset has failed with a nonstandard HTTP 618, so prefer the image's
+          # binary and only fall back to the bootstrap download.
+          if [ -n "${VCPKG_INSTALLATION_ROOT:-}" ] && [ -x "$VCPKG_INSTALLATION_ROOT/vcpkg" ]; then
+            cp "$VCPKG_INSTALLATION_ROOT/vcpkg" "$RUNNER_TEMP/vcpkg/vcpkg"
+          else
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          : > "$RUNNER_TEMP/vcpkg/vcpkg.disable-metrics"
+          mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg/downloads
+            ${{ runner.temp }}/vcpkg-binary-cache
+          key: vcpkg-linux-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-linux-
+      - name: Build
+        shell: bash
+        run: python3 scripts/build.py --clang --release
+      - name: Package
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          name="manotete-${VERSION}-linux-x64"
+          mkdir -p "staging/${name}"
+          cp build/clang-release/dist/manotete "staging/${name}/"
+          tar -czf "${name}.tar.gz" -C staging "${name}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: manotete-*-linux-x64.tar.gz
+          retention-days: 7
+
+  android:
+    name: Android arm64
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Set up vcpkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
+          # The runner image ships a bootstrapped vcpkg; downloading the release
+          # asset has failed with a nonstandard HTTP 618, so prefer the image's
+          # binary and only fall back to the bootstrap download.
+          if [ -n "${VCPKG_INSTALLATION_ROOT:-}" ] && [ -x "$VCPKG_INSTALLATION_ROOT/vcpkg" ]; then
+            cp "$VCPKG_INSTALLATION_ROOT/vcpkg" "$RUNNER_TEMP/vcpkg/vcpkg"
+          else
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          : > "$RUNNER_TEMP/vcpkg/vcpkg.disable-metrics"
+          mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg/downloads
+            ${{ runner.temp }}/vcpkg-binary-cache
+          key: vcpkg-android-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-android-
+      - name: Decode signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/manotete.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build
+        shell: bash
+        run: python3 scripts/build.py --android --release
+      - name: Package
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp build/android-release/dist/manotete-release.apk "manotete-${VERSION}-android-arm64.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: manotete-*-android-arm64.apk
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Read vcpkg baseline
+        id: baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
+          echo "commit=$baseline" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            VCPKG_COMMIT=${{ steps.baseline.outputs.commit }}
+          tags: |
+            ghcr.io/laffeynyaa/manotete:${{ needs.version.outputs.version }}
+            ghcr.io/laffeynyaa/manotete:latest
+          cache-from: type=gha,scope=docker
+          cache-to: type=gha,scope=docker,mode=max
+
+  release:
+    name: Publish release
+    needs: [version, windows, linux, android]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          files=(artifacts/*/*)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "${files[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$tag" \
+              --generate-notes
+          fi
