@@ -174,6 +174,48 @@ void swap_menu_background(state &game) {
     game.menu_background_failed.clear();
 }
 
+/** The recordings a sweep must leave alone because the menu or a replay is
+    playing them right now. */
+std::vector<std::string> protected_recordings(const state &game) {
+    std::vector<std::string> directories;
+
+    if (!game.menu_background_directory.empty()) {
+        directories.push_back(game.menu_background_directory);
+    }
+
+    if (game.playback != nullptr) {
+        directories.push_back(game.playback->directory());
+    }
+
+    return directories;
+}
+
+/** Queues the worker sweep that removes finished recordings shorter than three
+    minutes. */
+void queue_short_sweep(state &game) {
+    if (game.recordings != nullptr) {
+        game.recordings->prune_short(protected_recordings(game));
+    }
+}
+
+/** Runs the sweep and rescan the menu deferred while its session recording was
+    still finalizing, so the menu stops covering itself only once the too-short
+    recording is gone and the library lists the survivors. */
+void update_menu_library_cleanup(state &game) {
+    if (!game.menu_cleanup_pending || game.recorder != nullptr) {
+        return;
+    }
+
+    game.menu_cleanup_pending = false;
+
+    if (game.recordings == nullptr) {
+        return;
+    }
+
+    queue_short_sweep(game);
+    game.recordings->refresh();
+}
+
 } // namespace
 
 play::room *active_play_room(state &game) { return game.active_room; }
@@ -248,6 +290,17 @@ void sync_menu_background_library(state &game) {
 }
 
 void refresh_menu_background(state &game) {
+    const bool finalizing = game.recorder != nullptr;
+
+    if (finalizing) {
+        // The session recording still writes its manifest and done marker; a
+        // sweep now would skip it forever, and a scan would mistake it for an
+        // interrupted session and finalize it behind the recorder's back.
+        game.menu_cleanup_pending = true;
+    } else {
+        queue_short_sweep(game);
+    }
+
     if (game.menu_background_started) {
         return;
     }
@@ -256,7 +309,7 @@ void refresh_menu_background(state &game) {
     game.menu_background_failed.clear();
     game.menu_cover = 1.0f;
 
-    if (game.recordings != nullptr) {
+    if (game.recordings != nullptr && !finalizing) {
         game.recordings->refresh();
     }
 
@@ -293,11 +346,11 @@ void update_menu_background(state &game) {
             game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
     }
 
-    const bool scanning =
-        game.recordings != nullptr && game.recordings->scanning();
+    const bool library_busy =
+        game.recordings != nullptr && game.recordings->busy();
 
     if (game.menu_background_started && game.menu_background == nullptr &&
-        !scanning) {
+        !library_busy && !game.menu_cleanup_pending) {
         const recording::recording_info *entry = take_queued_recording(game);
 
         if (entry != nullptr) {
@@ -305,8 +358,7 @@ void update_menu_background(state &game) {
                 std::make_unique<ui::menu_background>(game, entry->directory);
 
             game.menu_background_directory = entry->directory;
-        } else if (game.recordings != nullptr && !game.recordings->busy() &&
-                   menu_visible) {
+        } else if (game.recordings != nullptr && menu_visible) {
             game.menu_cover = engine::core::approach(
                 game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
         }
@@ -428,6 +480,7 @@ void update_recording_flow(state &game) {
     }
 
     recording::update_recording(game);
+    update_menu_library_cleanup(game);
     update_menu_background(game);
 }
 

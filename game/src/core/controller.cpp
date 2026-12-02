@@ -154,8 +154,6 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
         recording::recover_recordings(recordings_root);
     });
 
-    game.recordings->prune_short({});
-
     game.audio->set_music_volume(game.settings.music_volume);
     game.audio->set_voice_volume(game.settings.voice_volume);
 

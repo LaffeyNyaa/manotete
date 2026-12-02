@@ -545,6 +545,28 @@ TEST_CASE("prune_short removes only completed recordings under three minutes",
     REQUIRE(library.consume_changed());
 }
 
+TEST_CASE("a queued refresh lists the library after an earlier sweep",
+          "[recording]") {
+    temp_root env;
+    mano::engine::core::task_pool pool(1);
+
+    const std::string short_one =
+        make_recording(env.root, seed_of("short", 1000, 1000));
+
+    const std::string long_one =
+        make_recording(env.root, seed_of("long", 2000, 180000));
+
+    recording::library library(env.root, pool);
+    library.prune_short({});
+    library.refresh();
+    wait_idle(library);
+
+    REQUIRE_FALSE(directory_exists(short_one));
+    REQUIRE(directory_exists(long_one));
+    REQUIRE(index_of(library.entries(), "short") == library.entries().size());
+    REQUIRE(index_of(library.entries(), "long") < library.entries().size());
+}
+
 TEST_CASE("recording library validates and applies renames", "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);

@@ -412,6 +412,11 @@ struct state {
 
     bool menu_background_started = false;
 
+    /** Set when the menu was entered while the session recording was still
+        finalizing: the short-recording sweep and the rescan wait for it, so a
+        recording that is about to be deleted is never listed or played. */
+    bool menu_cleanup_pending = false;
+
     /** The controller applies this cover to every screen, so a menu-only
         loading state must not darken a normal screen. */
     float menu_cover = 0.0f;
@@ -495,8 +500,11 @@ void request_replay_pause_toggle(state &game);
 void stop_recording_playback(state &game);
 
 /** Starts the random recording that fills the main menu background, if any
-    recording is playable. Runs its listing and loading on worker threads;
-    returning from a normal screen keeps the recording already playing. */
+    recording is playable, and queues the short-recording cleanup. While the
+    session recording is still finalizing, the cleanup and the listing both wait
+    for it and the menu stays covered until they settle. Runs its listing and
+    loading on worker threads; returning from a normal screen keeps the
+    recording already playing. */
 void refresh_menu_background(state &game);
 
 /** Advances the menu backdrop on every screen: audio, playback and scene

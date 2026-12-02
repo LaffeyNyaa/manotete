@@ -1,9 +1,5 @@
 #include "screen_flow.h"
 
-#include <string>
-#include <utility>
-#include <vector>
-
 #include <SDL3/SDL.h>
 
 #include "mano/engine/core/anim.h"
@@ -14,7 +10,6 @@
 #include "mano/game/net/lobby.h"
 #include "mano/game/play/music.h"
 #include "mano/game/recording/library.h"
-#include "mano/game/recording/playback.h"
 #include "mano/game/ui/recording_manager.h"
 #include "mano/game/ui/screen_assets.h"
 #include "mano/game/ui/state.h"
@@ -81,24 +76,6 @@ void update_transition(core::state &game) {
             ui::clear_departed_screen_dialogs(game);
             leave_session_screen(game, from, to);
 
-            if (to == screen::Menu) {
-                std::vector<std::string> protected_dirs;
-
-                if (!game.menu_background_directory.empty()) {
-                    protected_dirs.push_back(game.menu_background_directory);
-                }
-
-                if (game.playback != nullptr) {
-                    protected_dirs.push_back(game.playback->directory());
-                }
-
-                if (game.recordings != nullptr) {
-                    game.recordings->prune_short(std::move(protected_dirs));
-                }
-
-                core::refresh_menu_background(game);
-            }
-
             if (to == screen::Loading || to == screen::PlayState ||
                 to == screen::Replay || to == screen::ScriptEdit) {
                 core::stop_menu_background(game);
@@ -108,6 +85,10 @@ void update_transition(core::state &game) {
                 core::begin_session_recording(game);
             } else if (from == screen::PlayState) {
                 core::end_session_recording(game);
+            }
+
+            if (to == screen::Menu) {
+                core::refresh_menu_background(game);
             }
 
             if (to == screen::RecordingManager) {
