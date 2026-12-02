@@ -16,8 +16,7 @@
 
 #include "mano/game/data/model.h"
 #include "mano/game/data/naming.h"
-
-#include "package_shared.h"
+#include "mano/game/data/package_shared.h"
 
 namespace mano::game::data {
 

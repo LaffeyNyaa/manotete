@@ -1,4 +1,4 @@
-#include "script_modal.h"
+#include "mano/game/ui/script_modal.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -10,9 +10,8 @@
 #include "mano/game/data/script.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_document.h"
 
 namespace mano::game::ui {
 

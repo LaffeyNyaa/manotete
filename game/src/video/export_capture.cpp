@@ -1,4 +1,4 @@
-#include "export_capture.h"
+#include "mano/game/video/export_capture.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -12,12 +12,10 @@
 #include "mano/engine/ui/theme.h"
 
 #include "mano/game/core/state.h"
-
-#include "../ui/script_edit_preview.h"
-#include "../ui/script_edit_stage.h"
-
-#include "export_job_state.h"
-#include "export_view_swap.h"
+#include "mano/game/ui/script_edit_preview.h"
+#include "mano/game/ui/script_edit_stage.h"
+#include "mano/game/video/export_job_state.h"
+#include "mano/game/video/export_view_swap.h"
 
 namespace mano::game::video::export_detail {
 

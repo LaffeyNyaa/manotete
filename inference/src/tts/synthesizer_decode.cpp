@@ -1,4 +1,4 @@
-#include "synthesizer_state.h"
+#include "mano/inference/tts/synthesizer_state.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -1,4 +1,4 @@
-#include "loading_splash.h"
+#include "mano/apps/loading_splash.h"
 
 #include <cstdint>
 

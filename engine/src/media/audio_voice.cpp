@@ -10,8 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "mano/engine/media/audio_normalize.h"
-
-#include "audio_state.h"
+#include "mano/engine/media/audio_state.h"
 
 namespace mano::engine::media {
 

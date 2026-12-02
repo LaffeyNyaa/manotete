@@ -8,9 +8,8 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
-#include "audio_codec.h"
-#include "audio_state.h"
+#include "mano/engine/media/audio_codec.h"
+#include "mano/engine/media/audio_state.h"
 
 namespace mano::engine::media {
 

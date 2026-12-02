@@ -5,8 +5,8 @@
 #include <cstdint>
 #include <memory>
 
-#include "code2wav_window.h"
 #include "mano/inference/log.h"
+#include "mano/inference/tts/code2wav_window.h"
 #include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/state.h"
 #include "mano/inference/tts/weights.h"

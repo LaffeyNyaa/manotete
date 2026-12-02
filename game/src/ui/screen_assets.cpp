@@ -10,9 +10,8 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/new_game_online.h"
 #include "mano/game/ui/online_api_dialog.h"
+#include "mano/game/ui/script_assets.h"
 #include "mano/game/ui/script_voice.h"
-
-#include "script_assets.h"
 
 namespace mano::game::ui {
 

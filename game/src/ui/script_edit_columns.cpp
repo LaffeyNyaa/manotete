@@ -1,4 +1,4 @@
-#include "script_edit_panels.h"
+#include "mano/game/ui/script_edit_panels.h"
 
 #include <algorithm>
 #include <array>
@@ -14,12 +14,11 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
+#include "mano/game/ui/script_edit_chrome.h"
+#include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_preview.h"
+#include "mano/game/ui/script_edit_text_area.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_chrome.h"
-#include "script_edit_document.h"
-#include "script_edit_preview.h"
-#include "script_edit_text_area.h"
 
 namespace mano::game::ui::script_edit {
 

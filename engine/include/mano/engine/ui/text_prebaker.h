@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <memory>
 
+#include "mano/engine/ui/text_rasterizer.h"
 #include "mano/engine/ui/types.h"
-#include "text_rasterizer.h"
 
 namespace mano::engine::ui {
 

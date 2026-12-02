@@ -33,9 +33,8 @@
 #include "mano/game/recording/definition.h"
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
+#include "mano/game/recording/playback_audio.h"
 #include "mano/game/recording/replay_state.h"
-
-#include "playback_audio.h"
 
 namespace mano::game::recording {
 

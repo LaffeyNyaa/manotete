@@ -15,10 +15,9 @@
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/room.h"
 #include "mano/game/ui/dialogue.h"
+#include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
-
-#include "play_shared.h"
 
 namespace mano::game::ui {
 

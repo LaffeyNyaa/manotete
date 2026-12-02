@@ -1,4 +1,4 @@
-#include "script_edit_chrome.h"
+#include "mano/game/ui/script_edit_chrome.h"
 
 #include <algorithm>
 #include <functional>

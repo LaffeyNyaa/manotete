@@ -1,4 +1,4 @@
-#include "encoder_platform.h"
+#include "mano/engine/video/encoder_platform.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -17,8 +17,7 @@
 #include <mfreadwrite.h>
 
 #include "mano/engine/platform/file.h"
-
-#include "video_bitrate.h"
+#include "mano/engine/video/video_bitrate.h"
 
 namespace mano::engine::video::video_detail {
 

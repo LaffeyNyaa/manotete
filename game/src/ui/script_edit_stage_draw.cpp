@@ -1,4 +1,4 @@
-#include "script_edit_stage_draw.h"
+#include "mano/game/ui/script_edit_stage_draw.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,9 +15,8 @@
 #include "mano/game/editor/editor.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
+#include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_document.h"
 
 namespace mano::game::ui::script_edit {
 

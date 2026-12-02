@@ -1,4 +1,4 @@
-#include "new_game_roles.h"
+#include "mano/game/ui/new_game_roles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,11 +15,10 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/new_game_metrics.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
-
-#include "new_game_metrics.h"
 
 namespace mano::game::ui {
 

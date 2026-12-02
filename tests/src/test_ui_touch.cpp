@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "touch_input.h"
+#include "mano/engine/ui/touch_input.h"
 
 namespace {
 

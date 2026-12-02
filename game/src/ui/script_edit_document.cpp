@@ -1,4 +1,4 @@
-#include "script_edit_document.h"
+#include "mano/game/ui/script_edit_document.h"
 
 #include <algorithm>
 #include <cstdint>

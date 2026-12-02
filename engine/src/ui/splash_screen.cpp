@@ -1,4 +1,4 @@
-#include "splash_screen.h"
+#include "mano/engine/ui/splash_screen.h"
 
 #include <algorithm>
 #include <cstdio>

@@ -1,4 +1,4 @@
-#include "d3d11_capture.h"
+#include "mano/engine/gpu/d3d11_capture.h"
 
 #include <cstddef>
 #include <cstring>
@@ -8,9 +8,8 @@
 #include <d3d11.h>
 
 #include "mano/engine/core/log.h"
+#include "mano/engine/gpu/d3d11_common.h"
 #include "mano/engine/i18n/locale.h"
-
-#include "d3d11_common.h"
 
 namespace mano::engine::gpu::d3d11_detail {
 

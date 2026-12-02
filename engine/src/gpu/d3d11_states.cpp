@@ -14,9 +14,9 @@
 #include <windows.h>
 
 #include "mano/engine/core/log.h"
+#include "mano/engine/gpu/d3d11_common.h"
 #include "mano/engine/i18n/locale.h"
 
-#include "d3d11_common.h"
 #include "shaders_embedded.h"
 
 namespace mano::engine::gpu {

@@ -468,6 +468,10 @@ if(ANDROID)
         apps/desktop/src/loading_splash.cpp)
 
     target_link_libraries(main PRIVATE mano_game)
+
+    target_include_directories(
+        main PRIVATE ${PROJECT_SOURCE_DIR}/apps/desktop/include)
+
     mano_engine_configure_target(main)
 
     set_target_properties(main PROPERTIES LIBRARY_OUTPUT_DIRECTORY
@@ -490,6 +494,9 @@ else()
         ${MANO_DESKTOP_PLATFORM_SOURCES})
 
     target_link_libraries(manotete PRIVATE mano_game)
+
+    target_include_directories(
+        manotete PRIVATE ${PROJECT_SOURCE_DIR}/apps/desktop/include)
 
     if(WIN32)
         set_target_properties(manotete PROPERTIES WIN32_EXECUTABLE TRUE)

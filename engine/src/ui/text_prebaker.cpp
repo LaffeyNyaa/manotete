@@ -1,4 +1,4 @@
-#include "text_prebaker.h"
+#include "mano/engine/ui/text_prebaker.h"
 
 #include <condition_variable>
 #include <cstddef>
@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "font_set.h"
-#include "glyph_key.h"
+#include "mano/engine/ui/font_set.h"
+#include "mano/engine/ui/glyph_key.h"
 
 namespace mano::engine::ui {
 

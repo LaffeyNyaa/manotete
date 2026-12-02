@@ -1,4 +1,4 @@
-#include "scene_edit_adjacent.h"
+#include "mano/game/ui/scene_edit_adjacent.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -19,10 +19,9 @@
 #include "mano/game/ui/drag_list.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/scene_adjacency.h"
+#include "mano/game/ui/scene_edit_form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
-
-#include "scene_edit_form.h"
 
 namespace mano::game::ui {
 

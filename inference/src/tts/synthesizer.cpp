@@ -15,9 +15,8 @@
 
 #include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/state.h"
+#include "mano/inference/tts/synthesizer_state.h"
 #include "mano/inference/tts/weights.h"
-
-#include "synthesizer_state.h"
 
 namespace mano::inference::tts {
 

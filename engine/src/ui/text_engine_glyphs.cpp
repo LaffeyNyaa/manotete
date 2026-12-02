@@ -1,4 +1,4 @@
-#include "text_engine_state.h"
+#include "mano/engine/ui/text_engine_state.h"
 
 #include <algorithm>
 #include <chrono>
@@ -11,8 +11,7 @@
 #include <vector>
 
 #include "mano/engine/core/utf8.h"
-
-#include "glyph_key.h"
+#include "mano/engine/ui/glyph_key.h"
 
 namespace mano::engine::ui::text_detail {
 

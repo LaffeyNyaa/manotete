@@ -9,8 +9,7 @@
 
 #include "mano/engine/core/anim.h"
 #include "mano/engine/ui/text_engine.h"
-
-#include "widget_common.h"
+#include "mano/engine/ui/widget_common.h"
 
 namespace mano::engine::ui {
 

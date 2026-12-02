@@ -16,11 +16,10 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/recording/playback.h"
+#include "mano/game/ui/menu_background_stage.h"
+#include "mano/game/ui/menu_background_subtitle.h"
+#include "mano/game/ui/menu_scene_choice.h"
 #include "mano/game/ui/state.h"
-
-#include "menu_background_stage.h"
-#include "menu_background_subtitle.h"
-#include "menu_scene_choice.h"
 
 namespace mano::game::ui {
 

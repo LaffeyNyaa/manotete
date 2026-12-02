@@ -49,9 +49,8 @@ add_executable(
     src/test_voice_tail.cpp
     src/test_voiceprint.cpp)
 
-target_include_directories(
-    mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-                       ${PROJECT_SOURCE_DIR}/engine/src/ui)
+target_include_directories(mano_tests
+                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 target_link_libraries(mano_tests PRIVATE mano_engine mano_game
                                          Catch2::Catch2WithMain)

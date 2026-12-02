@@ -12,10 +12,9 @@
 #include <zlib.h>
 
 #include "mano/engine/core/bytes.h"
+#include "mano/engine/platform/archive_format.h"
 #include "mano/engine/platform/file.h"
-
-#include "archive_format.h"
-#include "file_failure.h"
+#include "mano/engine/platform/file_failure.h"
 
 namespace mano::engine::platform::archive::detail {
 

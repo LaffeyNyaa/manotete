@@ -1,4 +1,4 @@
-#include "script_edit_stage.h"
+#include "mano/game/ui/script_edit_stage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,14 +14,13 @@
 #include "mano/game/data/script.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/script_edit_dialogue.h"
+#include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_preview.h"
+#include "mano/game/ui/script_edit_stage_draw.h"
+#include "mano/game/ui/script_edit_voice_preview.h"
 #include "mano/game/ui/state.h"
 #include "mano/game/video/timeline.h"
-
-#include "script_edit_dialogue.h"
-#include "script_edit_document.h"
-#include "script_edit_preview.h"
-#include "script_edit_stage_draw.h"
-#include "script_edit_voice_preview.h"
 
 namespace mano::game::ui::script_edit {
 

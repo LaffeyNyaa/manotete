@@ -12,10 +12,9 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/keyboard.h"
 #include "mano/engine/ui/scale_policy.h"
+#include "mano/engine/ui/splash_screen.h"
 #include "mano/engine/ui/theme.h"
-
-#include "splash_screen.h"
-#include "touch_input.h"
+#include "mano/engine/ui/touch_input.h"
 
 namespace mano::engine::ui {
 

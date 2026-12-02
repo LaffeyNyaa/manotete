@@ -1,4 +1,4 @@
-#include "export_advance.h"
+#include "mano/game/video/export_advance.h"
 
 #include <algorithm>
 #include <chrono>
@@ -10,16 +10,14 @@
 #include "mano/engine/gpu/renderer.h"
 
 #include "mano/game/core/state.h"
+#include "mano/game/ui/script_assets.h"
 #include "mano/game/ui/state.h"
 #include "mano/game/video/export.h"
+#include "mano/game/video/export_capture.h"
+#include "mano/game/video/export_encoder_worker.h"
+#include "mano/game/video/export_job_state.h"
+#include "mano/game/video/export_teardown.h"
 #include "mano/game/video/timeline.h"
-
-#include "../ui/script_assets.h"
-
-#include "export_capture.h"
-#include "export_encoder_worker.h"
-#include "export_job_state.h"
-#include "export_teardown.h"
 
 namespace mano::game::video::export_detail {
 

@@ -1,4 +1,4 @@
-#include "command_line.h"
+#include "mano/apps/command_line.h"
 
 #include <optional>
 #include <string_view>

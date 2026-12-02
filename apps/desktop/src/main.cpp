@@ -10,13 +10,13 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 
-#include "command_line.h"
-#include "headless.h"
-#include "startup.h"
-#include "windowed.h"
+#include "mano/apps/command_line.h"
+#include "mano/apps/headless.h"
+#include "mano/apps/startup.h"
+#include "mano/apps/windowed.h"
 
 #ifdef _WIN32
-#include "console_attach.h"
+#include "mano/apps/console_attach.h"
 #endif
 
 int main(int argc, char *argv[]) {

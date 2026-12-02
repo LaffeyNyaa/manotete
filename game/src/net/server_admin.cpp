@@ -8,7 +8,7 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 
-#include "server_internal.h"
+#include "mano/game/net/server_internal.h"
 
 namespace mano::game::net {
 namespace server_detail {

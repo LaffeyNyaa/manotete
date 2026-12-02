@@ -25,14 +25,13 @@
 #include "mano/game/data/model.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/room.h"
+#include "mano/game/recording/capture_journal.h"
 #include "mano/game/recording/definition.h"
 #include "mano/game/recording/event.h"
 #include "mano/game/recording/journal.h"
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
-
-#include "capture_journal.h"
-#include "recorder_assets.h"
+#include "mano/game/recording/recorder_assets.h"
 
 namespace mano::game::recording {
 

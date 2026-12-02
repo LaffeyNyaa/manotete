@@ -9,10 +9,9 @@
 #include <SDL3/SDL.h>
 
 #include "mano/engine/media/audio.h"
+#include "mano/engine/media/audio_music.h"
+#include "mano/engine/media/audio_voice.h"
 #include "mano/engine/media/reverb.h"
-
-#include "audio_music.h"
-#include "audio_voice.h"
 
 namespace mano::engine::media::audio_detail {
 

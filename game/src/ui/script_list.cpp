@@ -17,10 +17,9 @@
 #include "mano/game/script/package.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_flow.h"
+#include "mano/game/ui/script_list_modals.h"
+#include "mano/game/ui/script_modal.h"
 #include "mano/game/ui/state.h"
-
-#include "script_list_modals.h"
-#include "script_modal.h"
 
 namespace mano::game::ui {
 

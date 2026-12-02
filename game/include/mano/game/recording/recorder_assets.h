@@ -7,8 +7,7 @@
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/room.h"
 #include "mano/game/recording/definition.h"
-
-#include "recording_io.h"
+#include "mano/game/recording/recording_io.h"
 
 namespace mano::game::net {
 struct session;

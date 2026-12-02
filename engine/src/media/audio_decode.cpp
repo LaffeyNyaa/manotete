@@ -9,9 +9,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/media/audio_codec.h"
 #include "mano/engine/platform/file.h"
-
-#include "audio_codec.h"
 
 namespace mano::engine::media {
 

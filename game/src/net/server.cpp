@@ -16,8 +16,7 @@
 #include "mano/game/data/model.h"
 
 #include "mano/game/net/resource_store.h"
-
-#include "server_internal.h"
+#include "mano/game/net/server_internal.h"
 
 namespace mano::game::net {
 namespace {

@@ -1,4 +1,4 @@
-#include "windowed.h"
+#include "mano/apps/windowed.h"
 
 #include <exception>
 #include <memory>
@@ -15,10 +15,10 @@
 
 #include "mano/game/core/controller.h"
 
-#include "loading_splash.h"
+#include "mano/apps/loading_splash.h"
 
 #ifdef _WIN32
-#include "console_attach.h"
+#include "mano/apps/console_attach.h"
 #endif
 
 namespace mano::apps {

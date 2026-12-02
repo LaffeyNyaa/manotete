@@ -1,4 +1,4 @@
-#include "script_edit_voice_preview.h"
+#include "mano/game/ui/script_edit_voice_preview.h"
 
 #include <string>
 #include <string_view>
@@ -9,9 +9,8 @@
 #include "mano/engine/ui/widgets.h"
 
 #include "mano/game/data/script.h"
+#include "mano/game/ui/script_edit_chrome.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_chrome.h"
 
 namespace mano::game::ui::script_edit {
 

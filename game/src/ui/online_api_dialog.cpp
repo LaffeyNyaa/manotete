@@ -7,9 +7,8 @@
 #include "mano/engine/ui/frame.h"
 
 #include "mano/game/core/state.h"
-
-#include "online_config_fields.h"
-#include "online_dialog_shared.h"
+#include "mano/game/ui/online_config_fields.h"
+#include "mano/game/ui/online_dialog_shared.h"
 
 namespace mano::game::ui {
 

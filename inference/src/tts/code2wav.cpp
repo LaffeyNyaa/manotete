@@ -9,9 +9,9 @@
 #include <format>
 #include <string>
 
-#include "code2wav_window.h"
 #include "mano/inference/log.h"
 #include "mano/inference/tts/code2wav_net.h"
+#include "mano/inference/tts/code2wav_window.h"
 #include "mano/inference/tts/gpu_pipeline.h"
 
 namespace mano::inference::tts {

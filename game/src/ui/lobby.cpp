@@ -15,10 +15,9 @@
 #include "mano/game/net/lobby.h"
 #include "mano/game/net/session.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/lobby_panel.h"
+#include "mano/game/ui/room_count.h"
 #include "mano/game/ui/screen.h"
-
-#include "lobby_panel.h"
-#include "room_count.h"
 
 namespace mano::game::ui {
 

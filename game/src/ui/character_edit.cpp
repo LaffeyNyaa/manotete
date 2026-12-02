@@ -17,14 +17,13 @@
 #include "mano/game/data/package.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/cards.h"
+#include "mano/game/ui/character_edit_expressions.h"
+#include "mano/game/ui/character_edit_form.h"
+#include "mano/game/ui/character_edit_layout.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
 #include "mano/game/ui/state.h"
-
-#include "character_edit_expressions.h"
-#include "character_edit_form.h"
-#include "character_edit_layout.h"
 
 namespace mano::game::ui {
 

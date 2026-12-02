@@ -16,8 +16,7 @@
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/recording/paths.h"
-
-#include "recording_io.h"
+#include "mano/game/recording/recording_io.h"
 
 namespace mano::game::recording {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "command_line.h"
+#include "mano/apps/command_line.h"
 
 namespace mano::apps {
 

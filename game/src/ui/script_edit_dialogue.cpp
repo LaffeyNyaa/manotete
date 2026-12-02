@@ -1,4 +1,4 @@
-#include "script_edit_dialogue.h"
+#include "mano/game/ui/script_edit_dialogue.h"
 
 #include <string_view>
 
@@ -9,8 +9,7 @@
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/dialogue.h"
-
-#include "script_edit_document.h"
+#include "mano/game/ui/script_edit_document.h"
 
 namespace mano::game::ui::script_edit {
 

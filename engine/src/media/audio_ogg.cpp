@@ -19,10 +19,9 @@
 #include <vorbis/vorbisenc.h>
 #include <vorbis/vorbisfile.h>
 
+#include "mano/engine/media/audio_codec.h"
+#include "mano/engine/media/audio_pcm.h"
 #include "mano/engine/platform/file.h"
-
-#include "audio_codec.h"
-#include "audio_pcm.h"
 
 namespace mano::engine::media {
 

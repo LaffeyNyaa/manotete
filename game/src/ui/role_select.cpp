@@ -19,10 +19,9 @@
 #include "mano/game/net/session.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/room_count.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
-
-#include "room_count.h"
 
 namespace mano::game::ui {
 

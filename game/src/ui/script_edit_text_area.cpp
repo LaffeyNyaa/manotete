@@ -1,4 +1,4 @@
-#include "script_edit_text_area.h"
+#include "mano/game/ui/script_edit_text_area.h"
 
 #include <algorithm>
 #include <cstddef>

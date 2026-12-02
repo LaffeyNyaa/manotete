@@ -1,4 +1,4 @@
-#include "map_edit_actions.h"
+#include "mano/game/ui/map_edit_actions.h"
 
 #include <algorithm>
 #include <cmath>

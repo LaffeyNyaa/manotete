@@ -19,10 +19,9 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/dialogue.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
-
-#include "play_shared.h"
 
 namespace mano::game::ui {
 

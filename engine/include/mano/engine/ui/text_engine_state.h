@@ -8,12 +8,11 @@
 #include <vector>
 
 #include "mano/engine/gpu/renderer.h"
-
-#include "font_set.h"
-#include "text_atlas.h"
-#include "text_layout.h"
-#include "text_prebaker.h"
-#include "text_rasterizer.h"
+#include "mano/engine/ui/font_set.h"
+#include "mano/engine/ui/text_atlas.h"
+#include "mano/engine/ui/text_layout.h"
+#include "mano/engine/ui/text_prebaker.h"
+#include "mano/engine/ui/text_rasterizer.h"
 
 namespace mano::engine::ui::text_detail {
 

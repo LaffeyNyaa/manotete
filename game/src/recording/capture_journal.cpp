@@ -1,4 +1,4 @@
-#include "capture_journal.h"
+#include "mano/game/recording/capture_journal.h"
 
 #include <atomic>
 #include <chrono>
@@ -25,8 +25,7 @@
 #include "mano/game/recording/journal.h"
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
-
-#include "recording_io.h"
+#include "mano/game/recording/recording_io.h"
 
 namespace mano::game::recording::recorder_detail {
 

@@ -1,4 +1,4 @@
-#include "map_edit_canvas.h"
+#include "mano/game/ui/map_edit_canvas.h"
 
 #include <algorithm>
 #include <bit>

@@ -1,4 +1,4 @@
-#include "text_layout.h"
+#include "mano/engine/ui/text_layout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,9 +11,8 @@
 
 #include "mano/engine/core/hash.h"
 #include "mano/engine/core/utf8.h"
-
-#include "text_engine_state.h"
-#include "text_unicode.h"
+#include "mano/engine/ui/text_engine_state.h"
+#include "mano/engine/ui/text_unicode.h"
 
 namespace mano::engine::ui::text_detail {
 

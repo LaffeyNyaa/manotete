@@ -16,9 +16,8 @@
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
+#include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/state.h"
-
-#include "play_shared.h"
 
 namespace mano::game::ui {
 

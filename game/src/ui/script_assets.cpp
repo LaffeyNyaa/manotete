@@ -1,4 +1,4 @@
-#include "script_assets.h"
+#include "mano/game/ui/script_assets.h"
 
 #include <algorithm>
 #include <string>
@@ -9,8 +9,7 @@
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/screen_assets.h"
-
-#include "script_edit_document.h"
+#include "mano/game/ui/script_edit_document.h"
 
 namespace mano::game::ui::script_assets {
 

@@ -13,8 +13,7 @@
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/data/entity_paths.h"
-
-#include "storage_json.h"
+#include "mano/game/data/storage_json.h"
 
 namespace mano::game::data {
 

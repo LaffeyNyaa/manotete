@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "map_edit_layout.h"
+#include "mano/game/ui/map_edit_layout.h"
 
 namespace mano::engine::ui {
 

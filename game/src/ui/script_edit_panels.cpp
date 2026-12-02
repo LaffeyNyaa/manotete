@@ -1,14 +1,13 @@
-#include "script_edit_panels.h"
+#include "mano/game/ui/script_edit_panels.h"
 
 #include <array>
 #include <string>
 
 #include "mano/game/core/state.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/script_voice_panel.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_document.h"
 
 namespace mano::game::ui::script_edit {
 

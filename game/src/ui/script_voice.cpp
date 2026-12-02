@@ -28,9 +28,8 @@
 #include "mano/game/assets/voice.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
-
-#include "script_voice_eligibility.h"
-#include "script_voice_plan.h"
+#include "mano/game/ui/script_voice_eligibility.h"
+#include "mano/game/ui/script_voice_plan.h"
 
 namespace mano::game::ui::script_voice {
 

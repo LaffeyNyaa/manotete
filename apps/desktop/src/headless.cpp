@@ -1,4 +1,4 @@
-#include "headless.h"
+#include "mano/apps/headless.h"
 
 #include <cstdint>
 #include <string>
@@ -12,7 +12,7 @@
 #include "mano/game/core/headless.h"
 
 #ifdef _WIN32
-#include "console_attach.h"
+#include "mano/apps/console_attach.h"
 #endif
 
 namespace mano::apps {

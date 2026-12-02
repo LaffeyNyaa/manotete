@@ -16,6 +16,8 @@
 #include "mano/engine/platform/paths.h"
 
 #include "mano/game/assets/cache.h"
+#include "mano/game/core/file_dialogs.h"
+#include "mano/game/core/screen_flow.h"
 #include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/net/session.h"
@@ -26,12 +28,8 @@
 #include "mano/game/ui/error_report.h"
 #include "mano/game/ui/recording_manager.h"
 #include "mano/game/ui/screens.h"
+#include "mano/game/ui/script_export.h"
 #include "mano/game/ui/state.h"
-
-#include "file_dialogs.h"
-#include "screen_flow.h"
-
-#include "../ui/script_export.h"
 
 namespace mano::game::core {
 

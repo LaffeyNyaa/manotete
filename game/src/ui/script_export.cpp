@@ -1,4 +1,4 @@
-#include "script_export.h"
+#include "mano/game/ui/script_export.h"
 
 #include <algorithm>
 #include <array>
@@ -26,13 +26,12 @@
 #include "mano/game/data/script.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/error_report.h"
+#include "mano/game/ui/export_result.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/state.h"
 #include "mano/game/video/export.h"
-
-#include "export_result.h"
-#include "script_edit_document.h"
 
 namespace mano::game::ui::script_export {
 

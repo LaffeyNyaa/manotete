@@ -1,4 +1,4 @@
-#include "menu_scene_choice.h"
+#include "mano/game/ui/menu_scene_choice.h"
 
 #include <array>
 #include <cstddef>

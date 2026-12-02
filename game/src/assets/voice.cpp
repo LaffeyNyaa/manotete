@@ -15,8 +15,8 @@
 #include "mano/engine/inference/bridge.h"
 #include "mano/engine/online/dashscope.h"
 
+#include "mano/game/assets/voice_pipeline.h"
 #include "mano/game/assets/voiceprint_cache.h"
-#include "voice_pipeline.h"
 
 namespace mano::game::assets {
 

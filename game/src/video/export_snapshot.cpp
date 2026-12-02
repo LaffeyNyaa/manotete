@@ -1,4 +1,4 @@
-#include "export_snapshot.h"
+#include "mano/game/video/export_snapshot.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +9,9 @@
 
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
+#include "mano/game/ui/script_edit_document.h"
+#include "mano/game/video/export_teardown.h"
 #include "mano/game/video/timeline.h"
-
-#include "../ui/script_edit_document.h"
-
-#include "export_teardown.h"
 
 namespace mano::game::video::export_detail {
 

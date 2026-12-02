@@ -18,12 +18,11 @@
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/new_game_metrics.h"
 #include "mano/game/ui/new_game_online.h"
+#include "mano/game/ui/new_game_roles.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
-
-#include "new_game_metrics.h"
-#include "new_game_roles.h"
 
 namespace mano::game::ui {
 

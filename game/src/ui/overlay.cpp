@@ -12,9 +12,8 @@
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screens.h"
+#include "mano/game/ui/script_export.h"
 #include "mano/game/ui/state.h"
-
-#include "script_export.h"
 
 namespace mano::game::ui {
 

@@ -4,16 +4,15 @@
 
 #include "mano/game/ui/online_api_dialog.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_panels.h"
+#include "mano/game/ui/script_edit_preview.h"
+#include "mano/game/ui/script_edit_stage.h"
+#include "mano/game/ui/script_export.h"
 #include "mano/game/ui/script_flow.h"
+#include "mano/game/ui/script_modal.h"
 #include "mano/game/ui/script_voice.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_document.h"
-#include "script_edit_panels.h"
-#include "script_edit_preview.h"
-#include "script_edit_stage.h"
-#include "script_export.h"
-#include "script_modal.h"
 
 namespace mano::game::ui {
 

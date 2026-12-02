@@ -1,4 +1,4 @@
-#include "text_atlas.h"
+#include "mano/engine/ui/text_atlas.h"
 
 #include <algorithm>
 #include <cstddef>

@@ -25,14 +25,13 @@
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/map_edit_actions.h"
+#include "mano/game/ui/map_edit_canvas.h"
+#include "mano/game/ui/map_edit_layout.h"
 #include "mano/game/ui/map_links.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
 #include "mano/game/ui/state.h"
-
-#include "map_edit_actions.h"
-#include "map_edit_canvas.h"
-#include "map_edit_layout.h"
 
 namespace mano::game::ui {
 

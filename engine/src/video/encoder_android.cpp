@@ -1,4 +1,4 @@
-#include "encoder_platform.h"
+#include "mano/engine/video/encoder_platform.h"
 
 #include <algorithm>
 #include <array>
@@ -19,11 +19,10 @@
 
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
-
-#include "codec_input_layout.h"
-#include "pending_samples.h"
-#include "video_bitrate.h"
-#include "yuv420.h"
+#include "mano/engine/video/codec_input_layout.h"
+#include "mano/engine/video/pending_samples.h"
+#include "mano/engine/video/video_bitrate.h"
+#include "mano/engine/video/yuv420.h"
 
 namespace mano::engine::video::video_detail {
 

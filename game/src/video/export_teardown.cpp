@@ -1,4 +1,4 @@
-﻿#include "export_teardown.h"
+﻿#include "mano/game/video/export_teardown.h"
 
 #include <string>
 #include <utility>
@@ -6,12 +6,10 @@
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
 
+#include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/state.h"
 #include "mano/game/video/export.h"
-
-#include "../ui/script_edit_preview.h"
-
-#include "export_view_swap.h"
+#include "mano/game/video/export_view_swap.h"
 
 namespace mano::game::video::export_detail {
 

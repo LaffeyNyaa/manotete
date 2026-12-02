@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "recording_io.h"
+#include "mano/game/recording/recording_io.h"
 
 namespace mano::game::recording {
 

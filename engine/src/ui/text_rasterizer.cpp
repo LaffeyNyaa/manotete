@@ -1,4 +1,4 @@
-#include "text_rasterizer.h"
+#include "mano/engine/ui/text_rasterizer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,8 +12,8 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
-#include "font_set.h"
-#include "sdf_field.h"
+#include "mano/engine/ui/font_set.h"
+#include "mano/engine/ui/sdf_field.h"
 
 namespace mano::engine::ui {
 

@@ -1,4 +1,4 @@
-#include "recorder_assets.h"
+#include "mano/game/recording/recorder_assets.h"
 
 #include <cstddef>
 #include <cstdint>

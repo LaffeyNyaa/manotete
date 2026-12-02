@@ -1,4 +1,4 @@
-#include "android_assets.h"
+#include "mano/apps/android_assets.h"
 
 #include <cstdint>
 #include <exception>

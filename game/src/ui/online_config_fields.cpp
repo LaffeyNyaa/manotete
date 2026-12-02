@@ -1,4 +1,4 @@
-#include "online_config_fields.h"
+#include "mano/game/ui/online_config_fields.h"
 
 #include <algorithm>
 #include <cstddef>

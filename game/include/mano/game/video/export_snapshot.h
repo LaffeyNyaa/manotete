@@ -1,8 +1,7 @@
 #pragma once
 
 #include "mano/game/core/state.h"
-
-#include "export_job_state.h"
+#include "mano/game/video/export_job_state.h"
 
 namespace mano::game::video::export_detail {
 

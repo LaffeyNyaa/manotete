@@ -3,13 +3,12 @@
 #include <memory>
 
 #include "mano/game/core/state.h"
+#include "mano/game/ui/script_assets.h"
+#include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_preview.h"
+#include "mano/game/ui/script_modal.h"
 #include "mano/game/ui/script_voice.h"
 #include "mano/game/ui/state.h"
-
-#include "script_assets.h"
-#include "script_edit_document.h"
-#include "script_edit_preview.h"
-#include "script_modal.h"
 
 namespace mano::game::ui::script_flow {
 

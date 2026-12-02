@@ -4,10 +4,9 @@
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
+#include "mano/game/ui/character_edit_layout.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/state.h"
-
-#include "character_edit_layout.h"
 
 namespace mano::game::ui {
 

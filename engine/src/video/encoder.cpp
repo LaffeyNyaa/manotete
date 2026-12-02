@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "encoder_platform.h"
+#include "mano/engine/video/encoder_platform.h"
 
 namespace mano::engine::video {
 

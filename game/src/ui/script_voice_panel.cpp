@@ -11,14 +11,13 @@
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/online_api_dialog.h"
+#include "mano/game/ui/script_edit_chrome.h"
+#include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_panels.h"
+#include "mano/game/ui/script_edit_voice_preview.h"
 #include "mano/game/ui/script_voice.h"
+#include "mano/game/ui/script_voice_eligibility.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_chrome.h"
-#include "script_edit_document.h"
-#include "script_edit_panels.h"
-#include "script_edit_voice_preview.h"
-#include "script_voice_eligibility.h"
 
 namespace mano::game::ui::script_edit {
 

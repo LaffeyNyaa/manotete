@@ -9,9 +9,8 @@
 #include "mano/game/core/state.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/rules.h"
+#include "mano/game/ui/lobby_panel.h"
 #include "mano/game/ui/screen.h"
-
-#include "lobby_panel.h"
 
 namespace mano::game::ui {
 

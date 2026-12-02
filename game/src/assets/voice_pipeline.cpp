@@ -1,4 +1,4 @@
-#include "voice_pipeline.h"
+#include "mano/game/assets/voice_pipeline.h"
 
 #include <algorithm>
 #include <cstddef>

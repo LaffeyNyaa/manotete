@@ -1,4 +1,4 @@
-#include "library_worker.h"
+#include "mano/game/recording/library_worker.h"
 
 #include <algorithm>
 #include <cstddef>

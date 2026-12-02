@@ -1,4 +1,4 @@
-#include "startup.h"
+#include "mano/apps/startup.h"
 
 #include <string>
 
@@ -8,11 +8,11 @@
 #include "mano/engine/i18n/locale.h"
 
 #ifdef __ANDROID__
-#include "android_assets.h"
+#include "mano/apps/android_assets.h"
 #endif
 
 #ifdef _WIN32
-#include "console_attach.h"
+#include "mano/apps/console_attach.h"
 #endif
 
 namespace mano::apps {

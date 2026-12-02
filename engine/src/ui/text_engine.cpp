@@ -9,9 +9,8 @@
 #include <string_view>
 
 #include "mano/engine/core/utf8.h"
-
-#include "text_engine_state.h"
-#include "text_layout.h"
+#include "mano/engine/ui/text_engine_state.h"
+#include "mano/engine/ui/text_layout.h"
 
 namespace mano::engine::ui {
 

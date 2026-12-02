@@ -27,12 +27,11 @@
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/scene_edit_adjacent.h"
+#include "mano/game/ui/scene_edit_form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
 #include "mano/game/ui/state.h"
-
-#include "scene_edit_adjacent.h"
-#include "scene_edit_form.h"
 
 namespace mano::game::ui {
 

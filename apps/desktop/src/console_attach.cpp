@@ -1,4 +1,4 @@
-#include "console_attach.h"
+#include "mano/apps/console_attach.h"
 
 #include <atomic>
 #include <cstdio>

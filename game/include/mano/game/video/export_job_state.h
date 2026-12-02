@@ -12,9 +12,8 @@
 
 #include "mano/game/ui/state.h"
 #include "mano/game/video/export.h"
+#include "mano/game/video/export_encoder_worker.h"
 #include "mano/game/video/timeline.h"
-
-#include "export_encoder_worker.h"
 
 namespace mano::game::video::export_detail {
 
