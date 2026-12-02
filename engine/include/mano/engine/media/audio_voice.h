@@ -33,8 +33,11 @@ struct voice_utterance {
     bool ended = false;
 };
 
+/** One speaker's queue under one owner; a channel is keyed by both, so a
+    teardown that stops one owner leaves another owner's voices alone. */
 struct voice_channel {
     std::uint32_t speaker = 0;
+    const void *owner = nullptr;
     std::deque<voice_utterance> utterances;
 };
 
@@ -42,15 +45,21 @@ struct voice_channel {
     the lock. */
 void mix_voices(audio_state &state, float *buffer, std::size_t frames);
 
-/** Appends one chunk to the speaker's newest utterance, or queues a new one;
-    the caller must not hold the lock. `source_scene` is negative when the
-    speaking player's scene is unknown. */
+/** Appends one chunk to the newest utterance that `speaker` queued under
+    `owner`, or queues a new one; the caller must not hold the lock.
+    `source_scene` is negative when the speaking player's scene is unknown. A
+    channel belongs to one speaker and one owner, so stopping one owner never
+    silences another owner's voice. */
 void append_voice(audio_state &state, std::uint32_t speaker,
                   std::uint32_t utterance, const clip &chunk,
-                  const float source_position[3], bool last,
-                  int source_scene = -1, bool source_indoor_echo = false);
+                  const float source_position[3], bool last, int source_scene,
+                  bool source_indoor_echo, const void *owner);
 
-void stop_voices(audio_state &state);
+/** Erases the channels queued under `owner`, or every channel for a null
+    owner; the reverb resets only once no voice remains. A teardown must never
+    silence another owner's voice, and a null owner is reserved for tearing the
+    audio device down. */
+void stop_voices(audio_state &state, const void *owner);
 
 /** Takes the mixer lock, because the callback reads the volume while mixing. */
 void set_voice_volume(audio_state &state, float volume);

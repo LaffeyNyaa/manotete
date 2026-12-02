@@ -317,9 +317,17 @@ void lobby_leave(core::state &game) {
                    engine::i18n::key::netRoomClosed);
     }
 
+    if (game.session != nullptr) {
+        if (game.audio != nullptr) {
+            game.audio->stop_voices(game.session.get());
+        }
+
+        if (game.assets != nullptr && !game.session->thumbnail_path.empty()) {
+            game.assets->drop(game.session->thumbnail_path);
+        }
+    }
+
     game.session.reset();
-    game.audio->stop_voices();
-    game.assets_release_pending = true;
     game.play_view.reset();
 }
 

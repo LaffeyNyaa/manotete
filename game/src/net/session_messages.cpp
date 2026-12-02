@@ -427,7 +427,8 @@ void handle_client_message(session &session_data, std::uint32_t type,
 
         session_data.game->audio->append_voice(
             message->speaker, message->utterance, clip, source.position.data(),
-            last, message->scene, source.indoor_echo);
+            last, message->scene, source.indoor_echo,
+            session_data.game->session.get());
 
         break;
     }

@@ -11,6 +11,7 @@
 #include "mano/game/ui/new_game_online.h"
 #include "mano/game/ui/online_api_dialog.h"
 #include "mano/game/ui/script_assets.h"
+#include "mano/game/ui/script_edit_voice_preview.h"
 #include "mano/game/ui/script_voice.h"
 
 namespace mano::game::ui {
@@ -168,6 +169,7 @@ void reset_screen_view(core::state &game, core::screen from) {
         script_voice::cancel(game);
 
         if (game.script_view) {
+            script_edit::stop_voice_preview(game, *game.script_view);
             online_api_dialog::cancel(game.script_view->online_api);
 
             game.script_view->preview_active = false;
@@ -216,7 +218,7 @@ bool screen_paths_ready(core::state &game,
 
 void release_screen_assets(core::state &game, core::screen from) {
     // The in-game server panel still shows the room thumbnail, so it stays
-    // cached until the session teardown clears the whole cache.
+    // cached while the session runs; leaving the session drops it.
     if (from != core::screen::JoinGame || game.session == nullptr) {
         for (const std::string &relative : screen_textures(game, from)) {
             game.assets->drop(screen_path(game, relative));

@@ -28,7 +28,10 @@ bool start_join(core::state &game);
 
 bool start_host(core::state &game);
 
-/** Releases the session, the voices and the loaded assets. */
+/** Leaves the running session and releases only what that session started: its
+    voices and its room thumbnail. The menu backdrop therefore keeps its audio
+    and loaded textures; the whole texture cache is cleared only once no
+    backdrop is running, which is after the game's loading or play screen. */
 void lobby_leave(core::state &game);
 
 } // namespace mano::game::net

@@ -124,17 +124,23 @@ class audio {
                       int listener_scene = -1,
                       bool listener_indoor_echo = false);
 
-    /** Queues one chunk of `utterance` for `speaker`. Chunks play in arrival
-        order, a speaker's utterances play one after another while different
-        speakers mix, and `last` or an empty chunk closes the utterance. A voice
-        from another scene is heard through a wall; `source_indoor_echo` keeps
-        that muffle and adds the source scene's indoor reverb. */
+    /** Queues one chunk of `utterance` for `speaker` under `owner`. Chunks play
+        in arrival order, a speaker's utterances play one after another while
+        different speakers mix, and `last` or an empty chunk closes the
+        utterance. A voice from another scene is heard through a wall;
+        `source_indoor_echo` keeps that muffle and adds the source scene's
+        indoor reverb. Only the token that queued a voice may stop it, so a
+        teardown never silences another owner's voice. */
     void append_voice(std::uint32_t speaker, std::uint32_t utterance,
                       const clip &chunk, const float source_position[3],
-                      bool last, int source_scene = -1,
-                      bool source_indoor_echo = false);
+                      bool last, int source_scene, bool source_indoor_echo,
+                      const void *owner);
 
-    void stop_voices();
+    /** Stops the voices queued under `owner` and leaves every other owner's
+        voices sounding, so a teardown never silences what it did not start. A
+        null owner stops every voice and belongs only to tearing the audio
+        device down. */
+    void stop_voices(const void *owner);
 
     /** Replaces background music; `gain` is the normalized source gain.
        Decoding runs in the background, a track already playing is left

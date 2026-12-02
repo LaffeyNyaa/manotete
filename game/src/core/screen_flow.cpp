@@ -33,6 +33,13 @@ void leave_session_screen(core::state &game, screen from, screen to) {
     if (screen_has_session(from) && !screen_has_session(to)) {
         stop_music(game);
         net::lobby_leave(game);
+
+        // The menu backdrop keeps its textures in the shared cache while it
+        // runs, so the cache is released only once it is stopped; the game's
+        // loading and play screens are the ones that stop it.
+        if (!game.menu_background_started) {
+            game.assets_release_pending = true;
+        }
     }
 }
 

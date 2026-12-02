@@ -48,15 +48,6 @@ std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
     return std::min(time_ms - voice.start_ms, voice.duration_ms);
 }
 
-/** The voice track that started the clips audible right now. Two recordings
-    overlap while the menu backdrop hands the stage over to a replay or to the
-    next recording, and the one torn down later must not silence the voices the
-    newcomer already started. */
-const void *&voice_owner() {
-    static const void *owner = nullptr;
-    return owner;
-}
-
 /** Decoded voice clips by file path; the bound keeps a replay from holding
     every utterance of a long recording in memory. */
 struct replay_voice_cache {
@@ -451,9 +442,7 @@ void playback_audio::impl::start_clip(const play::room &room,
     }
 
     audio->append_voice(voice.speaker, voice.utterance, *chunk, origin, true,
-                        voice.scene, indoor_echo);
-
-    voice_owner() = this;
+                        voice.scene, indoor_echo, this);
 }
 
 bool playback_audio::impl::submit(std::size_t event, const std::string &path,
@@ -499,13 +488,11 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
     impl_->sink->cache = std::make_shared<replay_voice_cache>();
 }
 
-/** Releases the voices this track started, and leaves those of a track that
-    took the audio over since then alone. */
+/** Stops only the voices this track started; those started by a replay or
+    backdrop that took the audio over keep sounding. */
 playback_audio::~playback_audio() {
-    if (impl_->audio != nullptr && voice_owner() == impl_.get()) {
-        impl_->audio->stop_voices();
-
-        voice_owner() = nullptr;
+    if (impl_->audio != nullptr) {
+        impl_->audio->stop_voices(impl_.get());
     }
 }
 
@@ -584,10 +571,8 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
 }
 
 void playback_audio::stop() {
-    if (impl_->audio != nullptr && voice_owner() == impl_.get()) {
-        impl_->audio->stop_voices();
-
-        voice_owner() = nullptr;
+    if (impl_->audio != nullptr) {
+        impl_->audio->stop_voices(impl_.get());
     }
 
     ++impl_->epoch;

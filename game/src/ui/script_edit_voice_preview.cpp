@@ -21,6 +21,8 @@ namespace {
 
 constexpr std::uint32_t preview_speaker = 0xFFFF0001u;
 
+constexpr char preview_voice_owner = 0;
+
 } // namespace
 
 /** One in-flight decode shared with its worker; `done` publishes the result. */
@@ -79,7 +81,7 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
         job->done.store(true, std::memory_order_release);
     }).detach();
 
-    game.audio->stop_voices();
+    game.audio->stop_voices(&preview_voice_owner);
 
     const float position[3] = {0.0f, 0.0f, 0.0f};
 
@@ -131,7 +133,8 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
 
             game.audio->append_voice(
                 preview_speaker, static_cast<std::uint32_t>(state.voice_token),
-                job->clip, position, true, state.voice_source_scene);
+                job->clip, position, true, state.voice_source_scene, false,
+                &preview_voice_owner);
 
             state.voice_remaining =
                 static_cast<float>(job->clip.frame_count()) /
@@ -172,7 +175,7 @@ void stop_voice_preview(core::state &game, script_state &state) {
     state.voice_source_scene = -1;
 
     if (game.audio != nullptr && !state.export_mode) {
-        game.audio->stop_voices();
+        game.audio->stop_voices(&preview_voice_owner);
     }
 }
 

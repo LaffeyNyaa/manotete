@@ -271,7 +271,7 @@ void set_listener(audio_state &state, const float position[3], float yaw,
 void append_voice(audio_state &state, std::uint32_t speaker,
                   std::uint32_t utterance, const clip &chunk,
                   const float source_position[3], bool last, int source_scene,
-                  bool source_indoor_echo) {
+                  bool source_indoor_echo, const void *owner) {
     if (state.stream == nullptr || (chunk.samples.empty() && !last)) {
         return;
     }
@@ -281,7 +281,7 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     voice_channel *channel = nullptr;
 
     for (voice_channel &candidate : state.channels) {
-        if (candidate.speaker == speaker) {
+        if (candidate.speaker == speaker && candidate.owner == owner) {
             channel = &candidate;
             break;
         }
@@ -300,7 +300,7 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     }
 
     if (channel == nullptr) {
-        state.channels.push_back({speaker, {}});
+        state.channels.push_back({speaker, owner, {}});
         channel = &state.channels.back();
     }
 
@@ -338,11 +338,27 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     }
 }
 
-void stop_voices(audio_state &state) {
+void stop_voices(audio_state &state, const void *owner) {
     const state_guard guard = lock_state(state);
 
-    state.channels.clear();
-    state.reverb.reset();
+    if (owner == nullptr) {
+        state.channels.clear();
+        state.reverb.reset();
+
+        return;
+    }
+
+    state.channels.erase(std::remove_if(state.channels.begin(),
+                                        state.channels.end(),
+                                        [owner](const voice_channel &channel) {
+                                            return channel.owner == owner;
+                                        }),
+
+                         state.channels.end());
+
+    if (state.channels.empty()) {
+        state.reverb.reset();
+    }
 }
 
 void mix_voices(audio_state &state, float *buffer, std::size_t frames) {

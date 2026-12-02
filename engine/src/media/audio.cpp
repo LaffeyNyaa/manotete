@@ -59,7 +59,7 @@ audio::audio() : impl_(std::make_unique<impl>()) {
 
 audio::~audio() {
     audio_detail::stop_music(impl_->state, 0.0f);
-    audio_detail::stop_voices(impl_->state);
+    audio_detail::stop_voices(impl_->state, nullptr);
 
     if (impl_->state.stream != nullptr) {
         SDL_DestroyAudioStream(impl_->state.stream);
@@ -86,13 +86,16 @@ void audio::set_listener(const float position[3], float yaw, int listener_scene,
 
 void audio::append_voice(std::uint32_t speaker, std::uint32_t utterance,
                          const clip &chunk, const float source_position[3],
-                         bool last, int source_scene, bool source_indoor_echo) {
+                         bool last, int source_scene, bool source_indoor_echo,
+                         const void *owner) {
     audio_detail::append_voice(impl_->state, speaker, utterance, chunk,
                                source_position, last, source_scene,
-                               source_indoor_echo);
+                               source_indoor_echo, owner);
 }
 
-void audio::stop_voices() { audio_detail::stop_voices(impl_->state); }
+void audio::stop_voices(const void *owner) {
+    audio_detail::stop_voices(impl_->state, owner);
+}
 
 void audio::play_music(const std::string &path, float gain, bool loop,
                        float fade_seconds) {
