@@ -16,6 +16,7 @@
 - The preview's count is how many people are already in the room, so it never includes the viewer; a room only waiting for its host reads `1/13`. Room-owned presences of unplayed unique roles are not people and stay out of every count.
 - `Enter` opens the character-selection screen, and that screen is what joins the room: the player is a member from the moment it opens, appears in the player list and the count, and occupies one slot, even though a character has not been chosen yet.
 - `Cancel` on the preview leaves without joining.
+- The client's Hello carries both the protocol version and the full game version (`MANO_PROJECT_VERSION`). The room checks the protocol version first, then compares the game version strictly; either mismatch rejects the join with `Protocol version mismatch` or `Game version mismatch`, shown on the join screen. Both must match to enter.
 - A player who cannot connect, or whose room is still closed because the host has not entered it, sees the reason on the join screen instead of an empty preview.
 
 ## Who is in the room

@@ -734,6 +734,9 @@ void handle_net_event(session &session_data, bool from_server,
         wire_copy(hello.nickname, sizeof(hello.nickname),
                   session_data.game->settings.nickname);
 
+        wire_copy(hello.game_version, sizeof(hello.game_version),
+                  MANO_PROJECT_VERSION);
+
         client_send(session_data, msg::Hello, &hello, sizeof(hello));
         break;
     }

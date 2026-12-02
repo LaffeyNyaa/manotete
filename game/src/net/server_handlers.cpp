@@ -20,6 +20,14 @@
 namespace mano::game::net {
 namespace {
 
+/** An older hello ends after the protocol number, so a short packet is read
+    only as far as the version and never as the newer layout. */
+struct legacy_hello_version {
+    std::uint32_t version;
+};
+
+static_assert(sizeof(legacy_hello_version) == 4);
+
 std::string_view moderation_category_name(moderation_category category) {
     switch (category) {
     case moderation_category::ProhibitedWord:
@@ -75,6 +83,11 @@ void handle_hello(server_state &state, server_peer &peer,
 
     if (hello.version != protocol_version) {
         reject_peer(state, peer, engine::i18n::key::netVersionMismatch);
+        return;
+    }
+
+    if (!game_version_matches(hello, MANO_PROJECT_VERSION)) {
+        reject_peer(state, peer, engine::i18n::key::netGameVersionMismatch);
         return;
     }
 
@@ -769,6 +782,22 @@ void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
     }
 
     const auto kind = static_cast<msg>(type);
+
+    if (kind == msg::Hello && size < sizeof(message_hello)) {
+        if (peer->disconnect_at == 0 && size >= sizeof(legacy_hello_version)) {
+            const auto *legacy =
+                static_cast<const legacy_hello_version *>(data);
+
+            if (legacy->version != protocol_version) {
+                reject_peer(state, *peer,
+                            engine::i18n::key::netVersionMismatch);
+
+                return;
+            }
+        }
+
+        return;
+    }
 
     if (size < message_min_size(kind)) {
         return;

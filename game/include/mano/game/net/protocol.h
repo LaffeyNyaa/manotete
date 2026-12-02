@@ -8,10 +8,11 @@
 
 namespace mano::game::net {
 
-inline constexpr std::uint32_t protocol_version = 9u;
+inline constexpr std::uint32_t protocol_version = 10u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
+inline constexpr std::size_t game_version_capacity = 32;
 inline constexpr std::size_t id_capacity = 64;
 inline constexpr std::size_t rel_capacity = 512;
 inline constexpr std::size_t chat_capacity = 512;
@@ -126,14 +127,17 @@ struct message_player {
 
 static_assert(sizeof(message_player) == 224);
 
-/** A connecting client carries no character; roles are claimed later. */
+/** A connecting client carries no character; roles are claimed later. The
+    game version travels with the protocol number so a build can reject a peer
+    whose protocol happens to match but whose build does not. */
 struct message_hello {
     std::uint32_t version;
     char nickname[name_capacity];
+    char game_version[game_version_capacity];
     std::uint8_t padding[4];
 };
 
-static_assert(sizeof(message_hello) == 72);
+static_assert(sizeof(message_hello) == 104);
 
 /** The role a client claims, sent with `msg::Enter`. */
 struct message_claim {
@@ -551,6 +555,13 @@ inline std::string_view wire_text(const char *field, std::size_t capacity) {
     return std::string_view(field, end != nullptr
                                        ? static_cast<std::size_t>(end - field)
                                        : capacity);
+}
+
+/** Compares the whole game version of a hello with the local build; a field
+    clipped on the wire can never pass as the longer version it came from. */
+inline bool game_version_matches(const message_hello &hello,
+                                 std::string_view expected) {
+    return wire_text(hello.game_version, game_version_capacity) == expected;
 }
 
 /** Stores `text` in a fixed wire buffer, always leaving a terminating NUL. */

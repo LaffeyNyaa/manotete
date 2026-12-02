@@ -370,6 +370,7 @@
   "netConnectionFailed": "Connection failed",
   "netDisconnected": "Disconnected",
   "netEnteringRoom": "Entering the room",
+  "netGameVersionMismatch": "Game version mismatch",
   "netHostPreparing": "The host has not entered the room yet; try again later",
   "netKicked": "Kicked out by the host",
   "netLoadingTranslateModel": "Loading translation model",

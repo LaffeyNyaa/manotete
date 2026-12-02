@@ -15,7 +15,7 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 9u);
+    REQUIRE(protocol_version == 10u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);
@@ -23,6 +23,7 @@ TEST_CASE("protocol constants keep their wire values", "[protocol]") {
     REQUIRE(hash_hex_size == 65);
     REQUIRE(chunk_size == 16384);
     REQUIRE(name_capacity == 64);
+    REQUIRE(game_version_capacity == 32);
     REQUIRE(id_capacity == 64);
     REQUIRE(rel_capacity == 512);
     REQUIRE(chat_capacity == 512);
@@ -104,7 +105,7 @@ TEST_CASE("resource kinds keep their wire identifiers", "[protocol]") {
 
 TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
     STATIC_REQUIRE(sizeof(message_player) == 224);
-    STATIC_REQUIRE(sizeof(message_hello) == 72);
+    STATIC_REQUIRE(sizeof(message_hello) == 104);
     STATIC_REQUIRE(sizeof(message_claim) == 132);
     STATIC_REQUIRE(sizeof(message_welcome) == 240);
     STATIC_REQUIRE(sizeof(message_reject) == 128);
@@ -195,6 +196,31 @@ TEST_CASE("wire copy truncates and always terminates", "[protocol]") {
 
     wire_copy(field, 0, "ignored");
     REQUIRE(wire_text(nullptr, 8).empty());
+}
+
+TEST_CASE("a hello compares its whole game version", "[protocol]") {
+    message_hello hello{};
+
+    wire_copy(hello.game_version, game_version_capacity, "0.1.0");
+    REQUIRE(game_version_matches(hello, "0.1.0"));
+    REQUIRE_FALSE(game_version_matches(hello, "0.1.0-rc1"));
+    REQUIRE_FALSE(game_version_matches(hello, "0.1.1"));
+    REQUIRE_FALSE(game_version_matches(hello, "0.1"));
+
+    const std::string oversized(game_version_capacity + 8, '9');
+    wire_copy(hello.game_version, game_version_capacity, oversized);
+    REQUIRE_FALSE(game_version_matches(hello, oversized));
+
+    REQUIRE(game_version_matches(
+        hello, oversized.substr(0, game_version_capacity - 1)));
+
+    std::fill(std::begin(hello.game_version), std::end(hello.game_version),
+              'x');
+
+    REQUIRE(
+        game_version_matches(hello, std::string(game_version_capacity, 'x')));
+
+    REQUIRE_FALSE(game_version_matches(hello, "x"));
 }
 
 TEST_CASE("a playable role encodes into its claim payload", "[protocol]") {

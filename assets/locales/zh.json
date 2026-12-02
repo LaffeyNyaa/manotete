@@ -370,6 +370,7 @@
   "netConnectionFailed": "连接失败",
   "netDisconnected": "已断开连接",
   "netEnteringRoom": "正在进入房间",
+  "netGameVersionMismatch": "游戏版本不一致",
   "netHostPreparing": "主机尚未进入房间，请稍后再试",
   "netKicked": "被主机踢出房间",
   "netLoadingTranslateModel": "正在加载翻译模型",
