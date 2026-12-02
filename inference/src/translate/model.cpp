@@ -1,6 +1,4 @@
-/* hunyuan-dense translation model: weights, forward pass and generation. */
-
-#include "mano/inference/translate/state.h"
+#include "mano/inference/translate/translator.h"
 
 #include <algorithm>
 #include <array>
@@ -26,9 +24,8 @@
 #include "mano/inference/ops/tensor.h"
 #include "mano/inference/ops/tensor_state.h"
 #include "mano/inference/ops/weights.h"
-
+#include "mano/inference/translate/generation.h"
 #include "mano/inference/translate/gpu_pipeline.h"
-#include "mano/inference/translate/translator.h"
 
 namespace mano::inference::translate {
 
@@ -45,6 +42,11 @@ constexpr std::uint32_t batch_tokens = 256u;
 constexpr float repeat_penalty = 1.05F;
 constexpr std::int32_t penalty_last_n = 64;
 constexpr std::uint32_t seed = 42;
+
+struct weight_entry {
+    const char *format;
+    packed_weight *weight;
+};
 
 std::uint32_t read_u32(model::gguf &ctx, const char *key) {
     const std::optional<std::uint32_t> value = ctx.get_u32(key);
@@ -79,20 +81,18 @@ struct translator::impl {
     float sampling_top_p;
     float sampling_temp;
     std::int32_t sampling_top_k;
-    packed_weight token_embd;
-    packed_weight output;
-    float *output_norm;
-    transformer_block *layers;
-    ops::kv_cache *caches;
+    packed_weight token_embd{};
+    packed_weight output{};
+    float *output_norm = nullptr;
+    transformer_block *layers = nullptr;
+    ops::kv_cache *caches = nullptr;
     ops::arena arena;
-    unsigned char *arena_buffer;
-    std::size_t arena_capacity;
-    float *logits;
-    std::size_t n_past;
+    unsigned char *arena_buffer = nullptr;
+    float *logits = nullptr;
+    std::size_t n_past = 0;
     std::vector<std::uint32_t> cached_tokens;
     gpu_state gpu;
 
-    /** Frees every allocation owned by the model. */
     void clear() {
         translate::gpu_detach(gpu);
         weight_destroy(token_embd);
@@ -137,7 +137,6 @@ struct translator::impl {
         logits = nullptr;
     }
 
-    /** Collects the model data the device pipeline reads. */
     model_view device_view() const {
         model_view view{};
         view.n_embd = n_embd;
@@ -431,14 +430,7 @@ struct translator::impl {
 
 translator::translator(const std::string &path)
     : impl_(std::make_unique<impl>()) {
-    impl_->token_embd = packed_weight{};
-    impl_->output = packed_weight{};
-    impl_->output_norm = nullptr;
-    impl_->layers = nullptr;
-    impl_->caches = nullptr;
-    impl_->arena_buffer = nullptr;
-    impl_->logits = nullptr;
-    impl_->n_past = 0;
+    constexpr std::size_t arena_bytes = 48U * 1024U * 1024U;
 
     try {
         model::gguf ctx(path);
@@ -540,10 +532,6 @@ translator::translator(const std::string &path)
         for (std::uint32_t i = 0; i < impl_->n_layer; ++i) {
             transformer_block &layer = impl_->layers[i];
             std::array<char, 64> name{};
-            struct weight_entry {
-                const char *format;
-                packed_weight *weight;
-            };
 
             const weight_entry entries[] = {
                 {"blk.%u.attn_norm.weight", &layer.attn_norm},
@@ -584,23 +572,14 @@ translator::translator(const std::string &path)
 
         impl_->n_ff =
             static_cast<std::uint32_t>(ctx.tensor(*ffn_index).dims[1]);
-    } catch (...) {
-        impl_->clear();
-        throw;
-    }
 
-    constexpr std::size_t capacity = 48U * 1024U * 1024U;
-
-    try {
-        impl_->arena_buffer = new unsigned char[capacity];
+        impl_->arena_buffer = new unsigned char[arena_bytes];
         impl_->logits = new float[impl_->vocab_size];
+        impl_->arena = ops::arena(impl_->arena_buffer, arena_bytes);
     } catch (...) {
         impl_->clear();
         throw;
     }
-
-    impl_->arena_capacity = capacity;
-    impl_->arena = ops::arena(impl_->arena_buffer, capacity);
 }
 
 translator::~translator() { impl_->clear(); }
@@ -681,6 +660,9 @@ std::string translator::translate(text::tokenizer &tok, std::string_view text,
                                   std::span<const term_view> terms,
                                   const ops::sampler_params *params,
                                   const std::function<bool()> &cancelled) {
+    // The chat template carries only the target language and the C API has no
+    // source language to pass, so the parameter stays unused until the ABI
+    // gains one.
     (void)source_language;
 
     ops::sampler_params chain_params;

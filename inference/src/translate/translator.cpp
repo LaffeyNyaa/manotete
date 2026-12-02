@@ -1,17 +1,16 @@
-/* Translation front end: chat template application and generation loop. */
-
 #include "mano/inference/translate/translator.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "mano/inference/text/tokenizer.h"
-
-#include "mano/inference/translate/state.h"
+#include "mano/inference/translate/generation.h"
 
 namespace mano::inference::translate {
 namespace {
@@ -46,7 +45,6 @@ constexpr std::string_view holder3_marker =
     "<\xEF\xBD\x9Chy_place\xE2\x96\x81holder\xE2\x96\x81no\xE2\x96\x81"
     "3\xEF\xBD\x9C>";
 
-/** Builds the prompt for a translation request. */
 std::string prompt_build(std::string_view text,
                          std::string_view target_language,
                          std::span<const term_view> terms) {
@@ -72,12 +70,12 @@ std::string prompt_build(std::string_view text,
     return prompt;
 }
 
-/** Reports whether the bracket starting at begin holds a hy_ marker. */
 bool is_marker(std::string_view bracket) {
     return bracket.find("hy_") != std::string_view::npos;
 }
 
-/** Erases hunyuan control markers that the model echoed in its output. */
+/** The model echoes hunyuan control markers into its output; they must not
+    reach the translated text. */
 std::string strip_markers(std::string_view text) {
     std::string clean;
     std::size_t pos = 0;
@@ -126,7 +124,11 @@ std::string trim(std::string_view text) {
     return std::string(text.substr(begin, end - begin));
 }
 
-/** Renders the chat template for one message. */
+struct message {
+    std::string_view role;
+    std::string_view content;
+};
+
 std::string apply_chat_template(std::string_view content, std::string_view role,
                                 bool first) {
     std::string prompt;
@@ -147,11 +149,8 @@ std::string apply_chat_template(std::string_view content, std::string_view role,
     return prompt;
 }
 
-} // namespace
-
 std::string chat_template(std::string_view template_text,
-                          std::span<const message> messages,
-                          bool /*add_assistant*/) {
+                          std::span<const message> messages) {
     const bool is_hunyuan =
         template_text == hunyuan_name ||
         (template_text.find(assistant_marker) != std::string_view::npos &&
@@ -171,6 +170,8 @@ std::string chat_template(std::string_view template_text,
     return prompt;
 }
 
+} // namespace
+
 std::string generate(translator &model, text::tokenizer &tok,
                      std::string_view text, std::string_view target_language,
                      std::span<const term_view> terms,
@@ -186,7 +187,7 @@ std::string generate(translator &model, text::tokenizer &tok,
     const message prompt_message{"user", prompt};
 
     const std::string chatml =
-        chat_template(hunyuan_name, std::span(&prompt_message, 1), true);
+        chat_template(hunyuan_name, std::span(&prompt_message, 1));
 
     std::string encoded(chatml);
     const std::int64_t bos_id = tok.bos_id();

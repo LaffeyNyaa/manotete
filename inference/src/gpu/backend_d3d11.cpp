@@ -33,17 +33,30 @@ struct d3d11 {
     unsigned long long adapter_memory;
 };
 
-const D3D_FEATURE_LEVEL feature_levels[] = {
+constexpr D3D_FEATURE_LEVEL feature_levels[] = {
     D3D_FEATURE_LEVEL_11_1,
 };
 
 constexpr std::size_t staging_granularity = 1u << 16;
 
+template <typename T> void release(T *&pointer) {
+    if (pointer != nullptr) {
+        pointer->Release();
+        pointer = nullptr;
+    }
+}
+
 template <typename Interface> const IID &iid_of() {
+#if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wlanguage-extension-token"
+#endif
+
     return __uuidof(Interface);
+
+#if defined(__clang__)
 #pragma clang diagnostic pop
+#endif
 }
 
 bool snapshot_adapter(d3d11 *d3d) {
@@ -73,17 +86,9 @@ bool snapshot_adapter(d3d11 *d3d) {
         d3d->adapter_description[sizeof(d3d->adapter_description) - 1] = '\0';
     }
 
-    if (adapter1 != nullptr) {
-        adapter1->Release();
-    }
-
-    if (adapter != nullptr) {
-        adapter->Release();
-    }
-
-    if (device != nullptr) {
-        device->Release();
-    }
+    release(adapter1);
+    release(adapter);
+    release(device);
 
     return d3d->adapter_total != 0;
 }
@@ -135,23 +140,13 @@ bool create_context(d3d11 *d3d) {
         ok = true;
     }
 
-    if (!ok && d3d->context != nullptr) {
-        d3d->context->Release();
-        d3d->context = nullptr;
+    if (!ok) {
+        release(d3d->context);
+        release(d3d->device);
     }
 
-    if (!ok && d3d->device != nullptr) {
-        d3d->device->Release();
-        d3d->device = nullptr;
-    }
-
-    if (adapter != nullptr) {
-        adapter->Release();
-    }
-
-    if (factory != nullptr) {
-        factory->Release();
-    }
+    release(adapter);
+    release(factory);
 
     if (!ok &&
         SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0,
@@ -161,14 +156,9 @@ bool create_context(d3d11 *d3d) {
         ok = true;
     }
 
-    if (!ok && d3d->context != nullptr) {
-        d3d->context->Release();
-        d3d->context = nullptr;
-    }
-
-    if (!ok && d3d->device != nullptr) {
-        d3d->device->Release();
-        d3d->device = nullptr;
+    if (!ok) {
+        release(d3d->context);
+        release(d3d->device);
     }
 
     if (d3d->device == nullptr || d3d->context == nullptr) {
@@ -185,10 +175,8 @@ bool create_context(d3d11 *d3d) {
     params.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
     if (FAILED(d3d->device->CreateBuffer(&params, nullptr, &d3d->params))) {
-        d3d->context->Release();
-        d3d->device->Release();
-        d3d->context = nullptr;
-        d3d->device = nullptr;
+        release(d3d->context);
+        release(d3d->device);
         return false;
     }
 
@@ -218,21 +206,10 @@ void backend_destroy(backend_state *state) {
         return;
     }
 
-    if (d3d->params != nullptr) {
-        d3d->params->Release();
-    }
-
-    if (d3d->staging != nullptr) {
-        d3d->staging->Release();
-    }
-
-    if (d3d->context != nullptr) {
-        d3d->context->Release();
-    }
-
-    if (d3d->device != nullptr) {
-        d3d->device->Release();
-    }
+    release(d3d->params);
+    release(d3d->staging);
+    release(d3d->context);
+    release(d3d->device);
 
     delete d3d;
     state->platform = nullptr;
@@ -302,10 +279,7 @@ bool buffer_create(backend_state *state, buffer *record) {
              : make_uav(d3d, buffer->buffer, desc.ByteWidth / 4, &buffer->uav));
 
     if (!ok) {
-        if (buffer->buffer != nullptr) {
-            buffer->buffer->Release();
-        }
-
+        release(buffer->buffer);
         delete buffer;
         return false;
     }
@@ -322,15 +296,9 @@ void buffer_destroy(backend_state *state, buffer *record) {
         return;
     }
 
-    if (buffer->uav != nullptr) {
-        buffer->uav->Release();
-    }
-
-    if (buffer->srv != nullptr) {
-        buffer->srv->Release();
-    }
-
-    buffer->buffer->Release();
+    release(buffer->uav);
+    release(buffer->srv);
+    release(buffer->buffer);
     delete buffer;
     record->backend = nullptr;
 }
@@ -375,8 +343,7 @@ bool ensure_staging(d3d11 *d3d, std::size_t bytes) {
     }
 
     if (d3d->staging != nullptr) {
-        d3d->staging->Release();
-        d3d->staging = nullptr;
+        release(d3d->staging);
         d3d->staging_bytes = 0;
     }
 
@@ -566,20 +533,20 @@ void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
 } // namespace
 
 const backend backend_ops = {
-    mano::inference::gpu::backend_create,
-    mano::inference::gpu::backend_destroy,
-    mano::inference::gpu::buffer_create,
-    mano::inference::gpu::buffer_destroy,
-    mano::inference::gpu::buffer_upload,
-    mano::inference::gpu::buffer_download,
-    mano::inference::gpu::kernel_compile,
-    mano::inference::gpu::kernel_destroy,
+    backend_create,
+    backend_destroy,
+    buffer_create,
+    buffer_destroy,
+    buffer_upload,
+    buffer_download,
+    kernel_compile,
+    kernel_destroy,
     nullptr,
     nullptr,
-    mano::inference::gpu::dispatch,
-    mano::inference::gpu::device_lost,
-    mano::inference::gpu::adapter_total_bytes,
-    mano::inference::gpu::fingerprint,
+    dispatch,
+    device_lost,
+    adapter_total_bytes,
+    fingerprint,
     false,
 };
 } // namespace mano::inference::gpu

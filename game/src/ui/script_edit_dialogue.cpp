@@ -1,6 +1,5 @@
 #include "script_edit_dialogue.h"
 
-#include <string>
 #include <string_view>
 
 #include "mano/engine/ui/theme.h"
@@ -11,6 +10,8 @@
 #include "mano/game/data/script.h"
 #include "mano/game/ui/dialogue.h"
 
+#include "script_edit_document.h"
+
 namespace mano::game::ui::script_edit {
 
 namespace {
@@ -20,19 +21,8 @@ constexpr float dialogue_bottom = 0.08f;
 constexpr float dialogue_width = 0.88f;
 constexpr float dialogue_height = 210.0f;
 
-const data::character *find_character(const core::state &game,
-                                      const std::string &id) {
-    for (const data::character &entry : game.data->characters()) {
-        if (entry.id == id) {
-            return &entry;
-        }
-    }
-
-    return nullptr;
-}
-
-/** The tint of a script speaker name: the character's configured theme color,
-    or the accent when the line names a character this project no longer has. */
+/** Accent keeps the speaker name readable when its character was deleted after
+    the script saved. */
 engine::ui::color character_tint(const data::character *speaker) {
     if (speaker == nullptr) {
         return engine::ui::theme::accent;
@@ -54,7 +44,7 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
     const float height = static_cast<float>(frame.dp_height);
 
     const data::character *speaker =
-        line->speaker.empty() ? nullptr : find_character(game, line->speaker);
+        line->speaker.empty() ? nullptr : character_by_id(game, line->speaker);
 
     const std::string_view name = speaker != nullptr
                                       ? std::string_view{speaker->name}

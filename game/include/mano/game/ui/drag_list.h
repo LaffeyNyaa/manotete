@@ -16,10 +16,8 @@ inline constexpr std::size_t no_slot = static_cast<std::size_t>(-1);
 void drag_list_begin(reorder_list_view &view, std::size_t index, float x,
                      float y, const engine::ui::rect &slot);
 
-/** Whether a slot is being dragged. */
 bool drag_list_active(const reorder_list_view &view);
 
-/** Index of the dragged slot. */
 std::size_t drag_list_dragged(const reorder_list_view &view);
 
 /** The box the dragged slot follows the pointer in. */

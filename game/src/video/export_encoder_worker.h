@@ -10,8 +10,7 @@
 
 namespace mano::game::video {
 
-/** What one export run hands to its encoder worker: the destination and the
-    interleaved 48 kHz stereo PCM the timeline mixer produced. */
+/** Destination and the interleaved 48 kHz stereo PCM the mixer produced. */
 struct encode_settings {
     std::string path;
     std::string pcm_path;
@@ -20,9 +19,8 @@ struct encode_settings {
     int frame_rate = 0;
 };
 
-/** Encodes captured frames on its own thread so the main thread only renders
-    and pushes them; the bounded queue applies back-pressure instead of dropping
-    frames, which would desync the fixed-frame-rate preview. */
+/** Encodes on its own thread; the bounded queue applies back-pressure instead
+    of dropping frames, which would desync the fixed-frame-rate preview. */
 class encoder_worker {
   public:
     encoder_worker();
@@ -31,15 +29,13 @@ class encoder_worker {
     encoder_worker(const encoder_worker &) = delete;
     encoder_worker &operator=(const encoder_worker &) = delete;
 
-    /** Opens the encoder and starts the thread; false when the thread could
-        not start. */
+    /** Opens the encoder and starts the worker thread. */
     bool start(const encode_settings &settings);
 
     /** True while the queue has room for another frame. */
     bool can_push() const;
 
-    /** Queues one tightly packed top-left RGBA8 frame; false when the worker
-        stopped or the queue is full. */
+    /** Queues one tightly packed top-left RGBA8 frame. */
     bool push(std::vector<std::uint8_t> rgba);
 
     /** Stops capturing; the worker drains the queue, writes the remaining

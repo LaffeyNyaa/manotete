@@ -18,26 +18,48 @@ position make_position(float x, float y, float z) { return {x, y, z}; }
 
 } // namespace
 
-TEST_CASE("compute_voice_gains gives full equal-power gain at the listener",
+TEST_CASE("compute_voice_gains scales the equal-power gain by volume",
           "[voice_gains]") {
     const position listener = make_position(0.0f, 0.0f, 0.0f);
 
-    const voice_gains g = compute_voice_gains(listener, listener, 0.0f, 1.0f);
+    SECTION("full volume splits equally at the listener") {
+        const voice_gains g =
+            compute_voice_gains(listener, listener, 0.0f, 1.0f);
 
-    REQUIRE(g.left == Catch::Approx(std::sqrt(0.5f)).margin(1e-6f));
-    REQUIRE(g.right == Catch::Approx(std::sqrt(0.5f)).margin(1e-6f));
-    REQUIRE(g.left == Catch::Approx(g.right).margin(1e-6f));
+        REQUIRE(g.left == Catch::Approx(std::sqrt(0.5f)).margin(1e-6f));
+        REQUIRE(g.right == Catch::Approx(std::sqrt(0.5f)).margin(1e-6f));
+        REQUIRE(g.left == Catch::Approx(g.right).margin(1e-6f));
+    }
+
+    SECTION("half volume halves both channels") {
+        const voice_gains g =
+            compute_voice_gains(listener, listener, 0.0f, 0.5f);
+
+        REQUIRE(g.left == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
+        REQUIRE(g.right == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
+    }
 }
 
 TEST_CASE("compute_voice_gains attenuates linearly with distance",
           "[voice_gains]") {
     const position listener = make_position(0.0f, 0.0f, 0.0f);
-    const position source = make_position(0.0f, 0.0f, 2.5f);
 
-    const voice_gains g = compute_voice_gains(source, listener, 0.0f, 1.0f);
+    SECTION("horizontal separation") {
+        const position source = make_position(0.0f, 0.0f, 2.5f);
 
-    REQUIRE(g.left == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
-    REQUIRE(g.right == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
+        const voice_gains g = compute_voice_gains(source, listener, 0.0f, 1.0f);
+
+        REQUIRE(g.left == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
+        REQUIRE(g.right == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
+    }
+
+    SECTION("vertical separation counts too") {
+        const voice_gains g = compute_voice_gains(
+            make_position(0.0f, 1.0f, 0.0f), listener, 0.0f, 1.0f);
+
+        REQUIRE(g.left == Catch::Approx(0.8f * std::sqrt(0.5f)).margin(1e-6f));
+        REQUIRE(g.right == Catch::Approx(0.8f * std::sqrt(0.5f)).margin(1e-6f));
+    }
 }
 
 TEST_CASE("compute_voice_gains is silent at and beyond the maximum distance",
@@ -61,19 +83,6 @@ TEST_CASE("compute_voice_gains is silent at and beyond the maximum distance",
     }
 }
 
-TEST_CASE("compute_voice_gains includes vertical separation in distance",
-          "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
-
-    SECTION("one metre on the y axis attenuates linearly") {
-        const voice_gains g = compute_voice_gains(
-            make_position(0.0f, 1.0f, 0.0f), listener, 0.0f, 1.0f);
-
-        REQUIRE(g.left == Catch::Approx(0.8f * std::sqrt(0.5f)).margin(1e-6f));
-        REQUIRE(g.right == Catch::Approx(0.8f * std::sqrt(0.5f)).margin(1e-6f));
-    }
-}
-
 TEST_CASE("voice_floor_blocked sorts both positions into floors",
           "[voice_gains]") {
     SECTION("a position rounding up sits on the floor above") {
@@ -87,11 +96,11 @@ TEST_CASE("voice_floor_blocked sorts both positions into floors",
     }
 }
 
-TEST_CASE("compute_voice_gains returns silence across a floor",
+TEST_CASE("compute_voice_gains is silent only across a floor change",
           "[voice_gains]") {
     const position listener = make_position(0.0f, 0.0f, 0.0f);
 
-    SECTION("one floor above") {
+    SECTION("one floor above is silent") {
         const voice_gains g = compute_voice_gains(
             make_position(0.0f, 3.0f, 0.0f), listener, 0.0f, 1.0f);
 
@@ -99,7 +108,7 @@ TEST_CASE("compute_voice_gains returns silence across a floor",
         REQUIRE(g.right == 0.0f);
     }
 
-    SECTION("one floor below") {
+    SECTION("one floor below is silent") {
         const voice_gains g = compute_voice_gains(
             make_position(0.0f, -3.0f, 0.0f), listener, 0.0f, 1.0f);
 
@@ -107,18 +116,13 @@ TEST_CASE("compute_voice_gains returns silence across a floor",
         REQUIRE(g.right == 0.0f);
     }
 
-    SECTION("two floors above") {
+    SECTION("two floors above are silent") {
         const voice_gains g = compute_voice_gains(
             make_position(0.0f, 6.0f, 0.0f), listener, 0.0f, 1.0f);
 
         REQUIRE(g.left == 0.0f);
         REQUIRE(g.right == 0.0f);
     }
-}
-
-TEST_CASE("compute_voice_gains keeps a voice on the listener's floor",
-          "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
 
     SECTION("just inside the same floor stays audible") {
         const voice_gains g = compute_voice_gains(
@@ -136,15 +140,6 @@ TEST_CASE("compute_voice_gains keeps a voice on the listener's floor",
         REQUIRE(g.left > 0.0f);
         REQUIRE(g.right > 0.0f);
     }
-}
-
-TEST_CASE("compute_voice_gains scales with volume", "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
-
-    const voice_gains g = compute_voice_gains(listener, listener, 0.0f, 0.5f);
-
-    REQUIRE(g.left == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
-    REQUIRE(g.right == Catch::Approx(0.5f * std::sqrt(0.5f)).margin(1e-6f));
 }
 
 TEST_CASE("compute_voice_gains pans toward the source side", "[voice_gains]") {

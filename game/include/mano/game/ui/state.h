@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -18,8 +17,10 @@
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/dialogue.h"
+#include "mano/game/ui/fade.h"
 #include "mano/game/ui/map_links.h"
 #include "mano/game/ui/online_api_dialog.h"
+#include "mano/game/ui/play_view.h"
 
 namespace mano::game::video {
 class export_job;
@@ -40,7 +41,6 @@ struct preview_voice_job;
     stage at once, and closes the same way when the preview ends. */
 enum class preview_black_phase { None, Cover, Hold, Reveal };
 
-/** The black mask of a script preview and its progress. */
 struct preview_black {
     preview_black_phase phase = preview_black_phase::None;
     float alpha = 0.0f;
@@ -71,33 +71,11 @@ struct stage_fade {
 
     std::size_t scene = SIZE_MAX;
     std::size_t line = SIZE_MAX;
-    bool line_valid = false;
     std::string background;
 };
 
 /** What requested the current asynchronous voice decode. */
 enum class voice_preview_mode { None, Line, Audition };
-
-/** Linear opacity approach used by view fades. */
-struct fade {
-    float current = 0.0f;
-    float target = 0.0f;
-    float speed = 6.0f;
-
-    /** Whether the value already reached its target. */
-    bool settled() const { return current == target; }
-
-    /** Advances the value toward its target. */
-    void advance(float delta) {
-        const float step = speed * delta;
-
-        if (std::fabs(target - current) <= step) {
-            current = target;
-        } else {
-            current += target > current ? step : -step;
-        }
-    }
-};
 
 /** The About page's view state; its fields are defined in `ui/about.h`. */
 struct about_state;
@@ -111,7 +89,6 @@ struct settings_state {
     bool display_open = false;
 };
 
-/** The join-game window, including its connecting state. */
 struct join_state {
     int variant = 0;
 
@@ -124,14 +101,12 @@ struct join_state {
     bool focus_pending = true;
 };
 
-/** The new-game screen: host form and map picker. */
 struct new_game_state {
     online_api_state online;
 
     /** The host form has been filled from the stored lobby options. */
     bool synced = false;
 
-    /** The texts of the host form fields. */
     std::string room_text;
 
     std::string password_text;
@@ -201,7 +176,6 @@ struct reorder_list_view {
     std::vector<engine::ui::rect> slots;
 };
 
-/** The character edit screen's own view data. */
 struct character_state {
     std::size_t synced_character = SIZE_MAX;
 
@@ -236,7 +210,6 @@ struct character_state {
     bool tts_open = false;
 };
 
-/** The map edit screen's own view data. */
 struct map_state {
     std::size_t synced_map = SIZE_MAX;
 
@@ -277,7 +250,6 @@ struct map_state {
     std::string package_message_text;
 };
 
-/** The scene edit screen's own view data. */
 struct scene_state {
     std::size_t synced_scene = SIZE_MAX;
     reorder_list_view adjacent;
@@ -329,7 +301,6 @@ struct script_stage_actor {
     int previous_height = 0;
 };
 
-/** The video export settings dialog and the background job it starts. */
 struct video_export_session {
     bool settings_open = false;
 
@@ -373,7 +344,6 @@ struct video_export_session {
     fade overwrite{0.0f, 0.0f, 8.0f};
 };
 
-/** The script editor's chrome, selection, preview and voice generation. */
 struct script_state {
     std::size_t synced_script = SIZE_MAX;
     std::size_t scene_index = 0;
@@ -425,12 +395,10 @@ struct script_state {
     int preview_voice_frames = 0;
     int preview_delay_frames = 0;
 
-    /** The video export dialog and the running background job. */
     video_export_session video_export;
 
     float preview_timer = 0.0f;
 
-    /** The black mask that opens and closes the preview. */
     preview_black black;
 
     /** The cache keys the mask keeps black until they settled, so a preview
@@ -499,7 +467,6 @@ struct script_state {
     std::size_t voice_done = 0;
     std::string voice_status;
 
-    /** Which editor dropdown is open. */
     bool music_open = false;
 
     bool scene_open = false;
@@ -528,7 +495,6 @@ struct script_state {
     float saved_hold = 0.0f;
     int delete_target = 0;
 
-    /** Playback bookkeeping of the preview stage. */
     std::size_t played_token = SIZE_MAX;
 
     std::string preview_music_path;
@@ -538,161 +504,6 @@ struct script_state {
     float chrome_mouse_x = 0.0f;
 
     float chrome_mouse_y = 0.0f;
-};
-
-/** One texture the play stage draws and the size it decoded to, so an image
-    that did not change is not measured again. */
-struct stage_image {
-    engine::gpu::texture_id texture = engine::gpu::texture_none;
-    float width = 0.0f;
-    float height = 0.0f;
-};
-
-/** One standing sprite frozen for the scene transition, with the position and
-    opacity it had on the last frame before the switch. */
-struct play_sprite_snapshot {
-    std::string path;
-    float x = 0.5f;
-    float alpha = 1.0f;
-};
-
-/** The stage image and sprites of one frame, kept so a scene switch can fade
-    the outgoing frame out instead of cutting to black. */
-struct play_stage_snapshot {
-    int scene = -1;
-    std::string background;
-    std::vector<play_sprite_snapshot> sprites;
-};
-
-enum class play_scene_fade { None, In, Out };
-
-/** The black mask the play stage fades in and out around a scene switch; it
-    only covers the background and sprites, never the interface. */
-struct play_scene_transition {
-    play_scene_fade phase = play_scene_fade::None;
-    float alpha = 0.0f;
-    play_stage_snapshot outgoing;
-};
-
-/** Seconds a play option menu fades in and out, matched to the scene switch
-    mask so the options stay visible for the whole move transition. */
-inline constexpr float menu_fade_seconds = 0.35f;
-
-/** Derived from the duration so the fade speed cannot drift away from it. */
-inline constexpr float menu_fade_speed = 1.0f / menu_fade_seconds;
-
-/** One row of a play option menu, owning its label so the row stays valid
-    after the scene or character data behind it changes mid-fade. */
-struct menu_option_row {
-    std::string label;
-    engine::ui::widget_id id = 0;
-    bool enabled = true;
-    int kind = 0;
-    std::uint32_t value = 0;
-};
-
-/** A top-screen notice; `y` survives between frames so the stack glides into
-    its new places when an older notice leaves instead of snapping there. */
-struct play_notice {
-    std::string text;
-    float alpha = 0.0f;
-    float hold = 0.0f;
-    float y = 0.0f;
-    bool y_known = false;
-    enum class phase { FadeIn, Hold, FadeOut, Done };
-    phase current_phase = phase::FadeIn;
-};
-
-/** Which play panels and menus are open, and the view data they need. */
-struct play_state {
-    /** The two top preview buttons of the script editor. */
-    bool history_open = false;
-
-    bool characters_open = false;
-    bool server_open = false;
-    bool admin_open = false;
-    bool admin_modal_open = false;
-    bool kick_modal_open = false;
-    bool move_menu_open = false;
-    bool stand_menu_open = false;
-    bool expression_menu_open = false;
-    bool teleport_menu_open = false;
-
-    /** The replay timeline strip dragged by the pointer. */
-    bool timeline_dragging = false;
-
-    bool timeline_was_paused = false;
-
-    /** The background image of the stage and the path it was resolved from. */
-    std::string background_src;
-
-    stage_image background;
-
-    /** Both standing expression images of each player, current first and
-        previous second, by player id. */
-    std::unordered_map<std::uint32_t, std::array<stage_image, 2>> sprites;
-
-    /** The last live stage frame and the last scene it showed, so a scene
-        switch can fade the outgoing frame before revealing the new one. */
-    int stage_scene = -1;
-
-    play_stage_snapshot stage_snapshot;
-    play_scene_transition transition;
-
-    /** The character card images of the character panel, by player id, with the
-        size each decoded to. */
-    std::unordered_map<std::uint32_t, stage_image> portraits;
-
-    fade history{0.0f, 0.0f, 5.0f};
-    fade characters{0.0f, 0.0f, 8.0f};
-    fade server{0.0f, 0.0f, 8.0f};
-    fade admin{0.0f, 0.0f, 8.0f};
-    fade admin_login{0.0f, 0.0f, 8.0f};
-    fade kick{0.0f, 0.0f, 8.0f};
-    fade menus{0.0f, 0.0f, menu_fade_speed};
-
-    /** The option menu kept on screen while its fade runs out, so closing a
-        menu fades its buttons instead of dropping them at once. */
-    int menus_kind = 0;
-
-    /** Rows captured once on open and held until the fade ends, so a scene
-        change cannot swap the options the player is still looking at. */
-    std::vector<menu_option_row> menu_rows;
-
-    fade voice_status{0.0f, 0.0f, 8.0f};
-    fade moderation_notice{0.0f, 0.0f, 6.0f};
-    std::string voice_status_text;
-    std::string voice_status_next;
-    bool voice_status_swapping = false;
-    bool login_was_open = false;
-
-    /** The typed chat line, the typed admin password and the notice text. */
-    std::string chat;
-
-    std::string admin_password;
-    std::string moderation_notice_text;
-
-    /** The dialog and menu labels, rebuilt into reused buffers every frame. */
-    std::string expression_label;
-
-    std::string send_label;
-    std::string elided_label;
-
-    /** The typewriter of the shown utterance and the utterance it belongs to,
-        so a new line restarts the reveal even when its text repeats. */
-    typewriter dialog_typer;
-
-    std::uint32_t dialog_generation = 0;
-
-    /** The generation of the newest net notice already consumed into
-        `notices`, so a later pass over the event deque shows nothing twice. */
-    std::uint64_t notice_cursor = 0;
-
-    std::vector<play_notice> notices;
-
-    /** The formatted ping readout of the server table and the kick dialog,
-        reused so no row formats its own string every frame. */
-    std::array<char, 32> ping_text{};
 };
 
 /** One error waiting behind the visible dialog, shown once the previous one

@@ -1,20 +1,13 @@
 #include "script_edit_panels.h"
 
 #include <array>
-#include <cstddef>
 #include <string>
-#include <string_view>
-#include <vector>
-
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
 
 #include "mano/game/core/state.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_voice_panel.h"
 #include "mano/game/ui/state.h"
 
-#include "script_edit_chrome.h"
 #include "script_edit_document.h"
 
 namespace mano::game::ui::script_edit {
@@ -41,21 +34,22 @@ void sync_line_text(script_state &state, data::script_line *line) {
 } // namespace
 
 bool close_dropdowns(script_state &state, const bool *keep) {
-    std::vector<bool *> flags{&state.music_open, &state.scene_open,
-                              &state.speaker_open};
-
     bool closed = false;
+
+    const auto close = [&closed, keep](bool &flag) {
+        if (&flag != keep && flag) {
+            flag = false;
+            closed = true;
+        }
+    };
+
+    close(state.music_open);
+    close(state.scene_open);
+    close(state.speaker_open);
 
     for (std::array<bool, actor_fields> &row : state.actor_open) {
         for (bool &item : row) {
-            flags.push_back(&item);
-        }
-    }
-
-    for (bool *flag : flags) {
-        if (flag != keep && *flag) {
-            *flag = false;
-            closed = true;
+            close(item);
         }
     }
 
@@ -105,7 +99,7 @@ void draw_script_edit_panels(core::state &game) {
     frame_state &frame = game.ui->frame();
     script_state &state = *game.script_view;
 
-    const engine::ui::rect block_area = state.dropdown_area;
+    const rect block_area = state.dropdown_area;
 
     state.dropdown_area = {};
 
@@ -130,8 +124,8 @@ void draw_script_edit_panels(core::state &game) {
     const rect left_column = editor_left_column(frame);
     const rect right_column = editor_right_column(frame);
 
-    // The gap between the bars and the columns belongs to the chrome: moving
-    // through it must not hide the panels the pointer is heading toward.
+    // The strip between the operation bars and the columns counts as chrome:
+    // crossing it must not hide the panels the pointer is heading toward.
     const rect chrome_bridge{0.0f, 0.0f, static_cast<float>(frame.dp_width),
                              left_column.y};
 

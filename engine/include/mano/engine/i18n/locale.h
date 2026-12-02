@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,5 +39,23 @@ std::vector<std::uint32_t> codepoints();
 
 /** Every code point `text` contains, sorted and unique. */
 std::vector<std::uint32_t> codepoints_of(std::string_view text);
+
+/** Formats the localized template of `key` with printf-style arguments. The key
+    owns the template, so code never holds a visible format string, and the
+    result is sized exactly, so a long nickname cannot truncate the line. */
+template <typename... Args>
+std::string format(std::string_view key, Args... args) {
+    const std::string text{tr(key)};
+    const int needed = std::snprintf(nullptr, 0, text.c_str(), args...);
+
+    if (needed <= 0) {
+        return text;
+    }
+
+    std::vector<char> buffer(static_cast<std::size_t>(needed) + 1, '\0');
+    std::snprintf(buffer.data(), buffer.size(), text.c_str(), args...);
+
+    return std::string{buffer.data(), static_cast<std::size_t>(needed)};
+}
 
 } // namespace mano::engine::i18n

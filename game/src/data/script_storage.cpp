@@ -1,8 +1,10 @@
 #include "mano/game/data/storage.h"
 
 #include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
 
-#include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/i18n/locale.h"
@@ -11,24 +13,13 @@
 #include "mano/game/data/entity_paths.h"
 #include "mano/game/data/model.h"
 
+#include "storage_json.h"
+
 namespace mano::game::data {
 
 namespace {
 
 using json = nlohmann::ordered_json;
-
-/** SDL_GlobDirectory returns filesystem order, which differs between NTFS and
-    ext4; sorting keeps the loaded ids in one order on every filesystem. */
-void sort_entries(char **entries, int count) {
-    if (entries == nullptr) {
-        return;
-    }
-
-    std::sort(entries, entries + count,
-              [](const char *left, const char *right) {
-                  return SDL_strcmp(left, right) < 0;
-              });
-}
 
 script_document reset_script(const std::string &id) {
     script_document script_data;
@@ -42,29 +33,16 @@ script_document reset_script(const std::string &id) {
 
 bool parse_script(store &data, const std::string &directory,
                   const std::string &dir_id) {
-    const std::string json_path =
-        engine::platform::file::join(directory, "script.json");
+    const std::optional<json> document =
+        storage_detail::read_document(directory, "script.json");
 
-    if (!engine::platform::file::exists(json_path)) {
+    if (!document) {
         return false;
     }
 
-    std::string text;
+    const json &root = *document;
 
-    try {
-        text = engine::platform::file::read_text(json_path);
-    } catch (const std::exception &) {
-        return false;
-    }
-
-    const json root = json::parse(text, nullptr, false);
-
-    if (root.is_discarded()) {
-        return false;
-    }
-
-    script_document &script_data = data.scripts().emplace_back();
-    script_data = reset_script(dir_id);
+    script_document script_data = reset_script(dir_id);
 
     std::string stored_id;
 
@@ -210,6 +188,7 @@ bool parse_script(store &data, const std::string &directory,
         data.script_save(script_data);
     }
 
+    data.scripts().push_back(std::move(script_data));
     return true;
 }
 
@@ -219,23 +198,12 @@ void load_scripts(store &data) {
     const std::string directory =
         engine::platform::file::join(data.user_dir(), "scripts");
 
-    int entry_count = 0;
-    char **entries = SDL_GlobDirectory(directory.c_str(), "*", 0, &entry_count);
-    sort_entries(entries, entry_count);
-
-    for (int index = 0; entries != nullptr && index < entry_count; ++index) {
-        const std::string entry_path =
-            engine::platform::file::join(directory, entries[index]);
-
-        SDL_PathInfo info;
-
-        if (SDL_GetPathInfo(entry_path.c_str(), &info) &&
-            info.type == SDL_PATHTYPE_DIRECTORY) {
-            parse_script(data, entry_path, entries[index]);
-        }
+    for (const std::string &entry : engine::platform::file::entries(
+             directory, "*",
+             engine::platform::file::entry_filter::Directories)) {
+        parse_script(data, engine::platform::file::join(directory, entry),
+                     entry);
     }
-
-    SDL_free(entries);
 }
 
 } // namespace mano::game::data

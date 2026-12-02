@@ -65,21 +65,18 @@ class device {
     void buffer_upload(buffer_id id, const void *data, std::size_t bytes,
                        std::size_t offset);
 
-    /** Copies buffer bytes back to the host. */
     void buffer_download(buffer_id id, void *data, std::size_t bytes,
                          std::size_t offset);
 
-    /** Takes an activation buffer from the arena pool. */
     buffer_id arena_alloc(std::size_t bytes, buffer_owner owner);
 
-    /** Returns every arena buffer of the owner to its pool. */
     void arena_reset(buffer_owner owner);
 
-    /** Compiles the named kernel on first use and dispatches it. */
     void dispatch(std::string_view kernel_name, std::uint32_t groups_x,
                   std::uint32_t groups_y, std::uint32_t groups_z,
                   const param_block &params, std::span<const binding> bindings);
 
+    /** True while this launch still has to compile its kernels. */
     bool shader_cache_pending() const;
 
     /** True once the device or context is gone; no further work can run. */

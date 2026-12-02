@@ -1,9 +1,7 @@
 #include "mano/game/script/package.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
-#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -46,18 +44,9 @@ package_result fail(std::string_view key) {
 
 /** Fills the single `%s` of a localized message with an entity name. */
 package_result fail_named(std::string_view key, const std::string &name) {
-    const std::string format(engine::i18n::tr(key));
-    char buffer[512];
-    std::snprintf(buffer, sizeof(buffer), format.c_str(), name.c_str());
-
     package_result result;
-    result.error = buffer;
+    result.error = engine::i18n::format(key, name.c_str());
     return result;
-}
-
-std::string random_token() {
-    static std::mt19937_64 rng{std::random_device{}()};
-    return std::to_string(rng());
 }
 
 bool ensure_parent(const std::string &file_path) {
@@ -72,7 +61,13 @@ bool write_bytes(const std::string &path,
         return false;
     }
 
-    return engine::platform::file::write(path, bytes.data(), bytes.size());
+    try {
+        engine::platform::file::write_atomic(path, bytes.data(), bytes.size());
+    } catch (const std::exception &) {
+        return false;
+    }
+
+    return true;
 }
 
 json script_to_json(const data::script_document &script) {
@@ -331,13 +326,16 @@ bool script_from_json(const json &root, data::script_document &out) {
 
 void rollback_writes(std::vector<pending_write> &writes) {
     for (auto it = writes.rbegin(); it != writes.rend(); ++it) {
-        std::error_code error;
-
         if (it->had_original) {
-            engine::platform::file::write(it->path, it->original.data(),
-                                          it->original.size());
+            try {
+                engine::platform::file::write_atomic(
+                    it->path, it->original.data(), it->original.size());
+            } catch (const std::exception &) {
+                // The engine already reported this restore, and the remaining
+                // files still need theirs, so the rollback keeps going.
+            }
         } else {
-            fs::remove(native_path(it->path), error);
+            engine::platform::file::remove(it->path);
         }
     }
 }
@@ -386,44 +384,21 @@ package_result export_script(const data::store &data,
     }
 
     const fs::path output = native_path(output_path);
-    const std::size_t slash = output_path.find_last_of("/\\");
+    std::error_code error;
+    fs::create_directories(output.parent_path(), error);
 
-    const std::string parent_text = slash == std::string::npos
-                                        ? std::string()
-                                        : output_path.substr(0, slash);
-
-    const std::string filename = slash == std::string::npos
-                                     ? output_path
-                                     : output_path.substr(slash + 1);
-
-    fs::path parent = native_path(parent_text);
-
-    if (parent.empty()) {
-        parent = fs::current_path();
-    }
-
-    const std::string parent_prefix =
-        parent_text.empty() ? std::string() : parent_text + "/";
-
+    // Staged next to the target and renamed over it, so an interrupted write
+    // keeps the previous package instead of truncating it.
     const std::string temporary =
-        parent_prefix + "." + filename + ".tmp_" + random_token();
+        engine::platform::file::temp_path(output_path);
 
     if (!engine::platform::archive::write(temporary, package_entries)) {
-        std::error_code error;
-        fs::remove(native_path(temporary), error);
+        engine::platform::file::remove(temporary);
         return fail(engine::i18n::key::scriptErrorSave);
     }
 
-    std::error_code error;
-    fs::create_directories(parent, error);
-    error.clear();
-    fs::remove(output, error);
-    error.clear();
-    fs::rename(native_path(temporary), output, error);
-
-    if (error) {
-        std::error_code cleanup;
-        fs::remove(native_path(temporary), cleanup);
+    if (!engine::platform::file::rename(temporary, output_path)) {
+        engine::platform::file::remove(temporary);
         return fail(engine::i18n::key::scriptErrorSave);
     }
 
@@ -432,8 +407,10 @@ package_result export_script(const data::store &data,
     return result;
 }
 
-package_result import_script(data::store &data, const std::string &package_path,
-                             std::string &imported_id) {
+package_result stage_script_import(const data::store &data,
+                                   const std::string &package_path,
+                                   data::script_document &document,
+                                   std::string &imported_id) {
     std::vector<engine::platform::archive::entry> entries;
 
     if (!engine::platform::archive::read(package_path, entries)) {
@@ -543,7 +520,8 @@ package_result import_script(data::store &data, const std::string &package_path,
         }
 
         asset_paths.push_back(relative);
-        payloads.push_back({relative, asset->bytes});
+
+        payloads.push_back({relative, std::move(asset->bytes)});
     }
 
     const std::string old_id = imported.id;
@@ -576,7 +554,8 @@ package_result import_script(data::store &data, const std::string &package_path,
     }
 
     const std::string temporary_dir = engine::platform::file::join(
-        data.user_dir(), ".manoscript_import_" + random_token());
+        data.user_dir(),
+        ".manoscript_import_" + engine::platform::file::random_token(16));
 
     if (!engine::platform::file::make_dir(temporary_dir)) {
         return fail(engine::i18n::key::scriptErrorLoad);
@@ -606,12 +585,13 @@ package_result import_script(data::store &data, const std::string &package_path,
     }
 
     if (!assembled) {
-        std::error_code error;
-        fs::remove_all(native_path(temporary_dir), error);
+        engine::platform::file::remove_tree(temporary_dir);
         return fail(engine::i18n::key::scriptErrorLoad);
     }
 
     std::vector<pending_write> writes;
+    writes.reserve(payloads.size() + 1U);
+
     bool committed = true;
 
     auto stage = [&data, &temporary_dir, &writes,
@@ -644,12 +624,12 @@ package_result import_script(data::store &data, const std::string &package_path,
             return;
         }
 
+        // Recorded before the write so a partial file is rolled back too.
+        writes.push_back(std::move(write));
+
         if (!write_bytes(final_path, bytes)) {
             committed = false;
-            return;
         }
-
-        writes.push_back(std::move(write));
     };
 
     for (const auto &payload : payloads) {
@@ -660,19 +640,31 @@ package_result import_script(data::store &data, const std::string &package_path,
 
     if (!committed) {
         rollback_writes(writes);
-        std::error_code error;
-        fs::remove_all(native_path(temporary_dir), error);
+        engine::platform::file::remove_tree(temporary_dir);
         return fail(engine::i18n::key::scriptErrorSave);
     }
 
-    std::error_code error;
-    fs::remove_all(native_path(temporary_dir), error);
+    engine::platform::file::remove_tree(temporary_dir);
 
-    data.scripts().push_back(std::move(imported));
+    document = std::move(imported);
     imported_id = destination;
 
     package_result result;
     result.ok = true;
+    return result;
+}
+
+package_result import_script(data::store &data, const std::string &package_path,
+                             std::string &imported_id) {
+    data::script_document imported;
+
+    const package_result result =
+        stage_script_import(data, package_path, imported, imported_id);
+
+    if (result.ok) {
+        data.scripts().push_back(std::move(imported));
+    }
+
     return result;
 }
 

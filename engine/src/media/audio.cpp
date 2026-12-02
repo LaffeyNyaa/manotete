@@ -21,6 +21,14 @@ struct audio::impl {
 audio::audio() : impl_(std::make_unique<impl>()) {
     impl_->state.lock = SDL_CreateMutex();
 
+    if (impl_->state.lock == nullptr) {
+        // Every entry point locks this mutex, so stay silent instead of
+        // crashing on a null lock.
+        core::log_warning(i18n::key::logAudioInitFailed, SDL_GetError());
+
+        return;
+    }
+
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         core::log_warning(i18n::key::logAudioInitFailed, SDL_GetError());
 

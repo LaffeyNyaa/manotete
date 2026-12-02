@@ -1,6 +1,7 @@
 #include "script_edit_text_area.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,9 +12,8 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
 
+#include "mano/game/text/utf8.h"
 #include "mano/game/ui/state.h"
-
-#include "script_edit_chrome.h"
 
 namespace mano::game::ui::script_edit {
 
@@ -21,7 +21,15 @@ namespace {
 
 using engine::core::utf8_next;
 using engine::core::utf8_previous;
+using engine::ui::color;
 using engine::ui::corners;
+using engine::ui::frame_state;
+using engine::ui::key_event;
+using engine::ui::make_text_style;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::text_style;
+using engine::ui::widget_id;
 using engine::ui::widget_state;
 
 constexpr float text_area_padding_x = 12.0f;
@@ -83,146 +91,132 @@ std::string clipboard_text() {
     return value;
 }
 
-} // namespace
+/** Pins both edit offsets to the text: the editor can swap in a shorter line
+    while the widget keeps the caret of the old one, and a stale offset would
+    make the next edit throw. */
+void clamp_offsets(widget_state &state, std::size_t length) {
+    state.caret = std::min(state.caret, length);
+    state.anchor = std::min(state.anchor, length);
+}
 
-bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
-                      script_state &editor, bool enabled, float alpha) {
-    widget_state &state = frame.state(id);
-    std::string &text = editor.line_text;
-    const bool hot = frame.hot(box) && enabled;
-    bool clicked = false;
+/** `value` cut to `room` bytes without splitting a code point, with the
+    carriage returns other platforms paste dropped. */
+std::string insertable(std::string_view value, std::size_t room) {
+    const std::size_t limit = text::utf8_prefix_length(value, room);
 
-    const bool focused =
-        enabled && frame.focus_id == id && frame.interactive && !frame.blocked;
+    std::string cleaned;
+    cleaned.reserve(limit);
 
-    const rect content =
-        box.inset(engine::ui::theme::stroke + text_area_padding_x,
-                  engine::ui::theme::stroke + text_area_padding_y,
-                  engine::ui::theme::stroke + text_area_padding_x,
-                  engine::ui::theme::stroke + text_area_padding_y);
-
-    text_style style =
-        make_style(18, faded(engine::ui::theme::body_text, alpha),
-                   text_align::Left, text_area_line);
-
-    style.wrap = true;
-
-    if (frame.mouse_pressed && frame.pressed_id == 0 && !hot &&
-        frame.focus_id == id) {
-        frame.focus_id = 0;
+    for (const char item : value.substr(0, limit)) {
+        if (item != '\r') {
+            cleaned.push_back(item);
+        }
     }
 
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-        frame.focus_id = id;
-        frame.focus_clicked = true;
-        clicked = true;
+    return cleaned;
+}
 
-        const std::vector<std::size_t> &starts = line_starts_of(editor);
-        std::size_t line = 0;
-        float top = content.y - state.scroll;
+void place_caret(const frame_state &frame, const rect &content,
+                 const text_style &style, const std::string &text,
+                 const std::vector<std::size_t> &starts, widget_state &state) {
+    std::size_t line = 0;
+    float top = content.y - state.scroll;
 
-        while (line + 1 < starts.size()) {
-            const float height = frame.text->measure_height(
-                line_text(text, starts, line), style, content.w);
+    while (line + 1 < starts.size()) {
+        const float height = frame.text->measure_height(
+            line_text(text, starts, line), style, content.w);
 
-            if (frame.mouse.y < top + height) {
-                break;
-            }
-
-            top += height;
-            ++line;
+        if (frame.mouse.y < top + height) {
+            break;
         }
 
-        const std::size_t column = frame.text->caret_index(
-            line_text(text, starts, line), style, frame.mouse.x - content.x);
-
-        state.caret = starts[line] + column;
-        state.anchor = state.caret;
-        state.dragging = false;
+        top += height;
+        ++line;
     }
 
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
-    }
+    state.caret = starts[line] +
+                  frame.text->caret_index(line_text(text, starts, line), style,
+                                          frame.mouse.x - content.x);
 
+    state.anchor = state.caret;
+}
+
+bool edit_text(frame_state &frame, script_state &editor,
+               const text_style &style, widget_state &state) {
+    std::string &text = editor.line_text;
     bool changed = false;
 
-    if (focused) {
-        auto erase_selection = [&] {
-            const std::size_t begin = std::min(state.caret, state.anchor);
-            const std::size_t end = std::max(state.caret, state.anchor);
+    auto erase_selection = [&] {
+        const std::size_t begin = std::min(state.caret, state.anchor);
+        const std::size_t end = std::max(state.caret, state.anchor);
 
-            if (begin == end) {
-                return false;
-            }
+        if (begin == end) {
+            return false;
+        }
 
-            text.erase(begin, end - begin);
-            state.caret = begin;
-            state.anchor = begin;
-            changed = true;
+        text.erase(begin, end - begin);
+        state.caret = begin;
+        state.anchor = begin;
+        changed = true;
 
-            return true;
-        };
+        return true;
+    };
 
-        auto insert = [&](std::string_view value) {
-            if (value.empty()) {
-                return;
-            }
+    auto insert = [&](std::string_view value) {
+        if (value.empty()) {
+            return;
+        }
 
-            erase_selection();
+        erase_selection();
 
-            const std::size_t room = text.size() < text_area_capacity
-                                         ? text_area_capacity - text.size()
-                                         : 0;
+        const std::size_t room = text.size() < text_area_capacity
+                                     ? text_area_capacity - text.size()
+                                     : 0;
 
-            std::string cleaned;
+        const std::string cleaned = insertable(value, room);
 
-            for (char item : value.substr(0, std::min(room, value.size()))) {
-                if (item != '\r') {
-                    cleaned.push_back(item);
-                }
-            }
+        text.insert(state.caret, cleaned);
+        state.caret += cleaned.size();
+        state.anchor = state.caret;
+        changed = true;
+    };
 
-            text.insert(state.caret, cleaned);
-            state.caret += cleaned.size();
-            state.anchor = state.caret;
-            changed = true;
-        };
-
-        for (const engine::ui::key_event &key : frame.keys) {
-            if (!frame.composition.empty()) {
-                break;
-            }
-
+    // The input method owns the keys while it is composing.
+    if (frame.composition.empty()) {
+        for (const key_event &key : frame.keys) {
             const bool select = (key.modifiers & SDL_KMOD_SHIFT) != 0;
             const bool command = (key.modifiers & SDL_KMOD_CTRL) != 0;
+
             const std::vector<std::size_t> &starts = line_starts_of(editor);
             const std::size_t line = line_of(starts, state.caret);
 
             switch (key.keycode) {
             case SDLK_BACKSPACE:
                 if (!erase_selection() && state.caret > 0) {
-                    const std::size_t from = utf8_previous(text, state.caret);
+                    const std::size_t begin = utf8_previous(text, state.caret);
 
-                    text.erase(from, state.caret - from);
-                    state.caret = from;
-                    state.anchor = from;
+                    text.erase(begin, state.caret - begin);
+                    state.caret = begin;
+                    state.anchor = begin;
                     changed = true;
                 }
 
                 break;
             case SDLK_DELETE:
                 if (!erase_selection() && state.caret < text.size()) {
-                    const std::size_t to = utf8_next(text, state.caret);
-                    text.erase(state.caret, to - state.caret);
+                    const std::size_t end = utf8_next(text, state.caret);
+
+                    text.erase(state.caret, end - state.caret);
                     changed = true;
                 }
 
                 break;
             case SDLK_LEFT:
-                state.caret =
-                    command ? starts[line] : utf8_previous(text, state.caret);
+                if (command) {
+                    state.caret = starts[line];
+                } else {
+                    state.caret = utf8_previous(text, state.caret);
+                }
 
                 if (!select) {
                     state.anchor = state.caret;
@@ -230,10 +224,13 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
 
                 break;
             case SDLK_RIGHT:
-                state.caret =
-                    command ? (line + 1 < starts.size() ? starts[line + 1] - 1
-                                                        : text.size())
-                            : utf8_next(text, state.caret);
+                if (command) {
+                    state.caret = line + 1 < starts.size()
+                                      ? starts[line + 1] - 1
+                                      : text.size();
+                } else {
+                    state.caret = utf8_next(text, state.caret);
+                }
 
                 if (!select) {
                     state.anchor = state.caret;
@@ -285,14 +282,6 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
                 }
 
                 break;
-            case SDLK_RETURN:
-            case SDLK_KP_ENTER:
-                erase_selection();
-                text.insert(state.caret, 1, '\n');
-                ++state.caret;
-                state.anchor = state.caret;
-                changed = true;
-                break;
             case SDLK_A:
                 if (command) {
                     state.anchor = 0;
@@ -301,27 +290,17 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
 
                 break;
             case SDLK_C:
-                if (command) {
-                    const std::string selected =
-                        text.substr(std::min(state.caret, state.anchor),
-                                    std::max(state.caret, state.anchor) -
-                                        std::min(state.caret, state.anchor));
-
-                    if (!selected.empty()) {
-                        SDL_SetClipboardText(selected.c_str());
-                    }
-                }
-
-                break;
             case SDLK_X:
-                if (command) {
-                    const std::string selected =
-                        text.substr(std::min(state.caret, state.anchor),
-                                    std::max(state.caret, state.anchor) -
-                                        std::min(state.caret, state.anchor));
+                if (command && state.caret != state.anchor) {
+                    const std::size_t begin =
+                        std::min(state.caret, state.anchor);
 
-                    if (!selected.empty()) {
-                        SDL_SetClipboardText(selected.c_str());
+                    const std::size_t end = std::max(state.caret, state.anchor);
+
+                    SDL_SetClipboardText(
+                        std::string(text.substr(begin, end - begin)).c_str());
+
+                    if (key.keycode == SDLK_X) {
                         erase_selection();
                     }
                 }
@@ -333,18 +312,87 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
                 }
 
                 break;
+            case SDLK_RETURN:
+            case SDLK_KP_ENTER:
+                erase_selection();
+
+                if (text.size() < text_area_capacity) {
+                    text.insert(state.caret, 1, '\n');
+                    ++state.caret;
+                    state.anchor = state.caret;
+                    changed = true;
+                }
+
+                break;
             default:
                 break;
             }
         }
+    }
 
-        if (!frame.text_input.empty()) {
-            insert(frame.text_input);
-            frame.text_input.clear();
-        }
+    if (!frame.text_input.empty()) {
+        insert(frame.text_input);
+        frame.text_input.clear();
+    }
 
-        state.caret = std::min(state.caret, text.size());
-        state.anchor = std::min(state.anchor, text.size());
+    return changed;
+}
+
+} // namespace
+
+bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
+                      script_state &editor, bool enabled, float alpha) {
+    widget_state &state = frame.state(id);
+    std::string &text = editor.line_text;
+    const bool hot = frame.hot(box) && enabled;
+    bool clicked = false;
+
+    const bool focused =
+        enabled && frame.focus_id == id && frame.interactive && !frame.blocked;
+
+    const rect content =
+        box.inset(engine::ui::theme::stroke + text_area_padding_x,
+                  engine::ui::theme::stroke + text_area_padding_y,
+                  engine::ui::theme::stroke + text_area_padding_x,
+                  engine::ui::theme::stroke + text_area_padding_y);
+
+    text_style style =
+        make_text_style(18, engine::ui::theme::body_text.scaled_alpha(alpha),
+                        text_align::Left, text_area_line);
+
+    style.wrap = true;
+
+    clamp_offsets(state, text.size());
+
+    // An unfocused field drops its selection, or a click elsewhere leaves a
+    // hidden range to erase on the next edit.
+    if (!focused && state.caret != state.anchor) {
+        state.anchor = state.caret;
+    }
+
+    if (frame.mouse_pressed && frame.pressed_id == 0 && !hot &&
+        frame.focus_id == id) {
+        frame.focus_id = 0;
+    }
+
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = id;
+        frame.focus_id = id;
+        frame.focus_clicked = true;
+        clicked = true;
+
+        place_caret(frame, content, style, text, line_starts_of(editor), state);
+    }
+
+    if (frame.mouse_released && frame.pressed_id == id) {
+        frame.pressed_id = 0;
+    }
+
+    bool changed = false;
+
+    if (focused) {
+        changed = edit_text(frame, editor, style, state);
+        clamp_offsets(state, text.size());
     }
 
     const bool selecting = focused && state.caret != state.anchor;
@@ -371,9 +419,9 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
 
     const corners radius{engine::ui::theme::input_radius};
 
-    frame.draw->fill_rounded(box, faded(face, alpha), radius);
+    frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
 
-    frame.draw->stroke(box, faded(line, alpha), radius,
+    frame.draw->stroke(box, line.scaled_alpha(alpha), radius,
                        engine::ui::theme::stroke);
 
     frame.draw->push_clip(content);
@@ -405,12 +453,14 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
     const float maximum = std::max(0.0f, total - content.h);
 
     if (focused) {
-        if (caret_top - state.scroll < content.y) {
-            state.scroll = caret_top - content.y;
-        }
+        const float caret_bottom = caret_top + text_area_line;
 
-        if (caret_top - state.scroll + text_area_line > content.bottom()) {
-            state.scroll = caret_top - content.y + text_area_line - content.h;
+        // `caret_top` already carries the current scroll, so only the part that
+        // falls outside the box moves the scroll offset.
+        if (caret_top < content.y) {
+            state.scroll -= content.y - caret_top;
+        } else if (caret_bottom > content.bottom()) {
+            state.scroll += caret_bottom - content.bottom();
         }
     }
 
@@ -443,7 +493,7 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
         frame.draw->fill(
             {content.x + x, caret_top - state.scroll, 1.0f, text_area_line},
 
-            faded(engine::ui::theme::body_text, alpha * blink));
+            engine::ui::theme::body_text.scaled_alpha(alpha * blink));
     }
 
     frame.draw->pop_clip();

@@ -8,35 +8,10 @@
 #include <vector>
 
 #include "mano/inference/cancel.h"
-#include "mano/inference/gpu/device.h"
 #include "mano/inference/log.h"
 #include "mano/inference/session.h"
 #include "mano/inference/text/tokenizer.h"
 #include "mano/inference/translate/translator.h"
-
-namespace mano::inference {
-
-std::uint32_t translation_plan(const mano_inference &inference,
-                               const translate::translator &model) {
-    const std::size_t fixed = model.gpu_fixed_bytes();
-
-    const std::size_t used =
-        inference.gpu ? inference.gpu->allocated_bytes() : 0;
-
-    const std::size_t available =
-        inference.vram_budget > used ? inference.vram_budget - used : 0;
-
-    const std::size_t reserve = fixed + translation_compute_bytes;
-
-    if (available <= reserve) {
-        return 0;
-    }
-
-    return static_cast<std::uint32_t>(
-        model.gpu_plan_layers(available - reserve, nullptr));
-}
-
-} // namespace mano::inference
 
 mano_inference *mano_inference_create_translation(
     const char *model_path, std::int32_t gpu_layers,

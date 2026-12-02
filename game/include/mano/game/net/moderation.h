@@ -18,8 +18,6 @@ struct moderation_result {
     moderation_category category = moderation_category::None;
 };
 
-/** Reviews one chat message against the built-in word list and contact rules.
- */
 moderation_result review_chat(std::string_view text);
 
 } // namespace mano::game::net

@@ -1,15 +1,15 @@
 #include "mano/inference/api.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <memory>
 #include <optional>
-#include <span>
 #include <vector>
 
 #include "mano/inference/cancel.h"
-#include "mano/inference/gpu/device.h"
 #include "mano/inference/gpu/vram.h"
 #include "mano/inference/log.h"
 #include "mano/inference/session.h"
@@ -17,6 +17,9 @@
 #include "mano/inference/tts/synthesizer.h"
 
 namespace {
+
+using mano::inference::speaker_embedding;
+using mano::inference::speaker_inject;
 
 constexpr std::int32_t warmup_frames = 2;
 constexpr std::uint32_t seed = 42;
@@ -26,82 +29,6 @@ constexpr float seconds_per_latin_char = 0.12f;
 constexpr float budget_margin = 2.0f;
 constexpr std::int32_t budget_min_frames = 32;
 constexpr std::int32_t budget_max_frames = 480;
-
-std::uint64_t speaker_hash(const void *data, std::size_t size) {
-    const unsigned char *cursor = static_cast<const unsigned char *>(data);
-    std::uint64_t hash = 1469598103934665603ULL;
-
-    while (size >= sizeof(std::uint64_t)) {
-        std::uint64_t word;
-        std::memcpy(&word, cursor, sizeof(word));
-        hash = (hash ^ word) * 1099511628211ULL;
-        cursor += sizeof(std::uint64_t);
-        size -= sizeof(std::uint64_t);
-    }
-
-    for (std::size_t index = 0; index < size; ++index) {
-        hash = (hash ^ cursor[index]) * 1099511628211ULL;
-    }
-
-    return hash;
-}
-
-const mano_inference_speaker *speaker_find(const mano_inference &inference,
-                                           std::uint64_t hash) {
-    for (const mano_inference_speaker &speaker : inference.speakers) {
-        if (speaker.hash == hash && !speaker.embedding.empty()) {
-            return &speaker;
-        }
-    }
-
-    return nullptr;
-}
-
-mano_inference_speaker *speaker_reserve(mano_inference &inference) {
-    mano_inference_speaker &speaker =
-        inference.speakers[inference.speaker_cursor];
-
-    inference.speaker_cursor =
-        (inference.speaker_cursor + 1) % mano::inference::speaker_cache_size;
-
-    speaker.embedding.clear();
-    speaker.hash = 0;
-    return &speaker;
-}
-
-const mano_inference_speaker *
-speaker_embedding(mano_inference &inference, const void *speaker_data,
-                  std::size_t speaker_size, bool (*cancelled)(void *userdata),
-                  void *cancelled_userdata) {
-    const std::uint64_t hash = speaker_hash(speaker_data, speaker_size);
-    const mano_inference_speaker *cached = speaker_find(inference, hash);
-
-    if (cached != nullptr) {
-        return cached;
-    }
-
-    if (cancelled != nullptr && cancelled(cancelled_userdata)) {
-        return nullptr;
-    }
-
-    const std::uint64_t encode_started = mano::inference::now_ms();
-
-    std::vector<float> embedding = inference.tts->encode_speaker(
-        std::span(static_cast<const std::byte *>(speaker_data), speaker_size));
-
-    mano::inference::log_elapsed(mano_log_level::Info,
-                                 mano_log_stage::SpeakerEmbeddingElapsed,
-                                 encode_started);
-
-    if (cancelled != nullptr && cancelled(cancelled_userdata)) {
-        return nullptr;
-    }
-
-    mano_inference_speaker *entry = speaker_reserve(inference);
-    entry->embedding = std::move(embedding);
-    entry->hash = hash;
-    return entry;
-}
 
 std::int32_t frame_budget(const char *text) {
     std::size_t wide_chars = 0;
@@ -179,50 +106,6 @@ void warmup(mano_inference &inference, bool (*cancelled)(void *userdata),
 }
 
 } // namespace
-
-namespace mano::inference {
-
-bool device_lost(mano_inference &inference) {
-    if (!inference.gpu || !inference.gpu->lost()) {
-        return false;
-    }
-
-    if (!inference.gpu_lost_reported) {
-        inference.gpu_lost_reported = true;
-
-        log_record(mano_log_level::Error, mano_log_stage::DeviceLost);
-    }
-
-    return true;
-}
-
-std::size_t prepare_device(mano_inference &inference, std::int32_t gpu_layers) {
-    const std::optional<gpu::vram> probed = gpu::probe_vram();
-
-    if (gpu_layers != 0) {
-        try {
-            inference.gpu = std::make_unique<gpu::device>();
-        } catch (const std::exception &error) {
-            log_record(mano_log_level::Warning, mano_log_stage::GpuAttachError,
-                       error.what());
-        }
-    }
-
-    std::size_t budget = probed ? gpu::vram_usable(*probed) : 0;
-
-    if (!probed && inference.gpu) {
-        const std::size_t total = inference.gpu->adapter_total_bytes();
-
-        budget = total > gpu::reserve_bytes ? total - gpu::reserve_bytes : 0;
-    }
-
-    log_record(mano_log_level::Info, mano_log_stage::VramBudget,
-               static_cast<std::int64_t>(budget));
-
-    return budget;
-}
-
-} // namespace mano::inference
 
 void mano_inference_set_log(mano_log_callback callback, void *userdata) {
     mano::inference::set_log_callback(callback, userdata);
@@ -600,9 +483,9 @@ bool mano_inference_inject_speaker(mano_inference *inference,
             return false;
         }
 
-        mano_inference_speaker *entry = speaker_reserve(*inference);
-        entry->embedding.assign(embedding, embedding + float_count);
-        entry->hash = speaker_hash(speaker_data, speaker_size);
+        speaker_inject(*inference, embedding, float_count, speaker_data,
+                       speaker_size);
+
         return true;
     } catch (const std::exception &error) {
         mano::inference::log_record(mano_log_level::Error,

@@ -1,6 +1,8 @@
 #include "mano/inference/translate/gpu_pipeline.h"
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
 
@@ -21,6 +23,11 @@ constexpr int fallback = 1;
 constexpr int error = -1;
 
 std::uint32_t groups(std::uint32_t count) { return (count + 63u) / 64u; }
+
+std::size_t kv_cache_bytes(const model_view &model) {
+    return static_cast<std::size_t>(model.n_kv_head) * model.head_dim *
+           model.context_size * sizeof(float);
+}
 
 gpu::buffer_id push_buffer(gpu::device &device, const void *data,
                            std::size_t bytes, gpu::buffer_kind kind) {
@@ -46,8 +53,8 @@ void upload_block(gpu_state &state, const model_view &model,
     const std::uint32_t q_rows = model.n_head * model.head_dim;
     const std::uint32_t kv_rows = model.n_kv_head * model.head_dim;
 
-    const std::uint32_t kv_bytes = kv_rows * model.context_size *
-                                   static_cast<std::uint32_t>(sizeof(float));
+    const std::uint32_t kv_bytes =
+        static_cast<std::uint32_t>(kv_cache_bytes(model));
 
     if (layer.attn_norm.type != ops::weight_type::F32 ||
         layer.ffn_norm.type != ops::weight_type::F32) {
@@ -219,7 +226,6 @@ gpu::buffer_id x_slot(gpu::device &device, pass_state &pass, std::uint32_t slot,
 
 std::size_t gpu_fixed_bytes(const model_view &model) {
     const std::uint32_t in_dim = model.n_embd;
-    const std::uint32_t kv_rows = model.n_kv_head * model.head_dim;
 
     std::size_t bytes =
         weight_bytes(model.token_embd, in_dim, model.vocab_size);
@@ -230,8 +236,7 @@ std::size_t gpu_fixed_bytes(const model_view &model) {
 
     bytes += static_cast<std::size_t>(in_dim) * 4u;
 
-    bytes += static_cast<std::size_t>(kv_rows) * model.context_size *
-             static_cast<std::size_t>(sizeof(float)) * 2u * model.n_layer;
+    bytes += kv_cache_bytes(model) * 2u * model.n_layer;
 
     return bytes;
 }

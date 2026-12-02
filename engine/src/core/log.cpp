@@ -14,6 +14,7 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
+#include "mano/engine/platform/paths.h"
 
 #include "locales_embedded.h"
 
@@ -74,15 +75,13 @@ std::string log_head(log_level level, const calendar &stamp) {
 }
 
 std::string log_directory() {
-    char *raw = SDL_GetPrefPath("Manotete", "Manotete");
+    const std::string base = platform::pref_directory();
 
-    if (raw == nullptr) {
+    if (base.empty()) {
         return {};
     }
 
-    const std::string directory = platform::file::join(raw, log_subdirectory);
-    SDL_free(raw);
-    return directory;
+    return platform::file::join(base, log_subdirectory);
 }
 
 std::string log_file_name(const calendar &stamp) {

@@ -1,0 +1,108 @@
+#include "script_edit_preview.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+#include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
+#include "mano/game/data/script.h"
+#include "mano/game/ui/state.h"
+
+#include "script_edit_voice_preview.h"
+
+namespace mano::game::ui::script_edit {
+
+namespace {
+
+int frame_count_for(double seconds, int frame_rate) {
+    return std::max(1, static_cast<int>(std::ceil(seconds * frame_rate)));
+}
+
+} // namespace
+
+void play_line_music(core::state &game, script_state &state,
+                     const data::map *map, const data::script_line *line) {
+    if (state.export_mode) {
+        return;
+    }
+
+    std::string wanted;
+    float gain = 1.0f;
+
+    if (map != nullptr && line != nullptr) {
+        const std::size_t music = map->music_index(line->music_id);
+
+        if (music != SIZE_MAX) {
+            wanted = game.data->path(map->musics[music].rel);
+            gain = map->musics[music].gain;
+        }
+    }
+
+    if (wanted == state.preview_music_path) {
+        return;
+    }
+
+    if (game.audio == nullptr) {
+        return;
+    }
+
+    state.preview_music_path = wanted;
+
+    if (wanted.empty()) {
+        game.audio->stop_music();
+    } else {
+        game.audio->play_music(wanted, gain, true);
+    }
+}
+
+void start_preview_line(core::state &game, script_state &state,
+                        const data::map *map, std::size_t scene,
+                        const data::script_line *line) {
+    stop_voice_preview(game, state);
+
+    state.preview_timer = 0.0f;
+    state.voice_mode = voice_preview_mode::None;
+    state.voice_pending = false;
+    state.voice_finished = false;
+    state.voice_remaining = 0.0f;
+    state.preview_delay_frames = 0;
+    state.preview_typer_frames = 0;
+    state.preview_voice_frames = 0;
+
+    if (state.export_mode) {
+        if (state.export_voice_durations != nullptr &&
+            state.preview_line < state.export_voice_durations->size()) {
+            const double seconds =
+                (*state.export_voice_durations)[state.preview_line];
+
+            if (seconds > 0.0) {
+                state.voice_mode = voice_preview_mode::Line;
+
+                state.preview_voice_frames =
+                    frame_count_for(seconds, state.export_frame_rate);
+
+                state.voice_remaining = static_cast<float>(seconds);
+                state.voice_finished = state.preview_voice_frames <= 0;
+            }
+        }
+
+        return;
+    }
+
+    play_line_music(game, state, map, line);
+
+    if (line == nullptr || !line->voice_ready || line->voice.empty()) {
+        return;
+    }
+
+    state.voice_mode = voice_preview_mode::Line;
+
+    if (request_voice_preview(game, state, line->voice,
+                              scene_of(game, scene)) == 0) {
+        state.voice_mode = voice_preview_mode::None;
+    }
+}
+
+} // namespace mano::game::ui::script_edit

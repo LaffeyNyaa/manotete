@@ -241,8 +241,11 @@ bool save(const settings &source, const std::string &path) {
         }
 
         root["lobby_roles"] = roles;
-        return platform::file::write_text(path, root.dump(4));
+        platform::file::write_atomic_text(path, root.dump(4));
+        return true;
     } catch (const nlohmann::json::exception &) {
+        return false;
+    } catch (const std::runtime_error &) {
         return false;
     }
 }

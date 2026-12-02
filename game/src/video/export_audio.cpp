@@ -22,9 +22,8 @@ constexpr int export_audio_rate = 48000;
 constexpr std::size_t export_block_frames = 4800U;
 constexpr float export_pcm_scale = 32767.0f;
 
-/** The duration pass decodes every referenced voice before the mix streams the
-    soundtrack, so it takes a fixed small share of the preparation bar and the
-    mix owns the rest. */
+/** The duration pass decodes every voice up front, so it owns a fixed small
+    share of the preparation bar and the streaming mix owns the rest. */
 constexpr float export_decode_progress_share = 0.30f;
 
 enum class mix_status {
@@ -32,10 +31,8 @@ enum class mix_status {
     Cancelled,
 };
 
-/** Streams the whole soundtrack block by block so long scripts never keep more
-    than one decoded voice, one music track and two blocks in memory, and stores
-    the written fraction after each block so the preparation bar keeps moving.
- */
+/** Streams block by block so a long script never keeps a whole soundtrack in
+    memory, and reports progress after each block. */
 mix_status mix_soundtrack(const export_plan &plan,
                           const export_timeline &timeline,
                           std::ofstream &output, bool &write_failed,

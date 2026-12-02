@@ -74,31 +74,24 @@ double channel_correlation(const stereo_clip &decoded,
 
 } // namespace
 
-TEST_CASE("loudness_gain clamps quiet signals to sixteen", "[music_audio]") {
-    const std::array<float, 4> samples{0.0001f, -0.0001f, 0.0001f, -0.0001f};
-
-    REQUIRE(loudness_gain(samples.data(), samples.size()) <= 16.0f);
-    REQUIRE(loudness_gain(samples.data(), samples.size()) == 16.0f);
-}
-
-TEST_CASE("loudness_gain clamps loud signals to 0.30", "[music_audio]") {
-    const std::array<float, 4> samples{1.0f, 1.0f, 1.0f, 1.0f};
-
-    REQUIRE(loudness_gain(samples.data(), samples.size()) >= 0.30f);
-
-    REQUIRE(loudness_gain(samples.data(), samples.size()) ==
-            Catch::Approx(0.30f));
-}
-
-TEST_CASE("loudness_gain maps a mid signal to the reference ratio",
+TEST_CASE("loudness_gain clamps and scales to the playback reference",
           "[music_audio]") {
-    const std::array<float, 4> samples{0.12f, -0.12f, 0.12f, -0.12f};
+    const std::array<float, 4> quiet{0.0001f, -0.0001f, 0.0001f, -0.0001f};
 
-    REQUIRE(loudness_gain(samples.data(), samples.size()) ==
+    REQUIRE(loudness_gain(quiet.data(), quiet.size()) <= 16.0f);
+    REQUIRE(loudness_gain(quiet.data(), quiet.size()) == 16.0f);
+
+    const std::array<float, 4> loud{1.0f, 1.0f, 1.0f, 1.0f};
+
+    REQUIRE(loudness_gain(loud.data(), loud.size()) >= 0.30f);
+
+    REQUIRE(loudness_gain(loud.data(), loud.size()) == Catch::Approx(0.30f));
+
+    const std::array<float, 4> mid{0.12f, -0.12f, 0.12f, -0.12f};
+
+    REQUIRE(loudness_gain(mid.data(), mid.size()) ==
             Catch::Approx(audio_reference_rms / 0.12f).margin(1e-5f));
-}
 
-TEST_CASE("loudness_gain returns one for an empty input", "[music_audio]") {
     REQUIRE(loudness_gain(nullptr, 0U) == 1.0f);
 }
 
@@ -227,24 +220,20 @@ TEST_CASE("mp3 encode and decode keeps the source loudness", "[music_audio]") {
     mano::tests::remove_temp_dir(directory);
 }
 
-TEST_CASE("decode_ogg_stereo rejects a non-ogg file", "[music_audio]") {
+TEST_CASE("format decoders reject a file of the other format",
+          "[music_audio]") {
     const std::string directory = mano::tests::make_temp_dir();
-    const std::string path = join(directory, "not_ogg.ogg");
+    const std::string not_ogg = join(directory, "not_ogg.ogg");
 
-    REQUIRE(write_text(path, "not an ogg stream"));
-    REQUIRE_THROWS_AS(decode_ogg_stereo(path, 0), std::runtime_error);
-    REQUIRE_THROWS_AS(ogg_loudness_gain(path), std::runtime_error);
+    REQUIRE(write_text(not_ogg, "not an ogg stream"));
+    REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
+    REQUIRE_THROWS_AS(ogg_loudness_gain(not_ogg), std::runtime_error);
 
-    mano::tests::remove_temp_dir(directory);
-}
-
-TEST_CASE("decode_mp3_stereo rejects an ogg file", "[music_audio]") {
-    const std::string directory = mano::tests::make_temp_dir();
-    const std::string path = join(directory, "music.ogg");
+    const std::string ogg = join(directory, "music.ogg");
     const std::vector<float> source = make_stereo_sine();
 
-    encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate);
-    REQUIRE_THROWS_AS(decode_mp3_stereo(path, 0), std::runtime_error);
+    encode_ogg(ogg, source.data(), ogg_test_frames, ogg_test_rate);
+    REQUIRE_THROWS_AS(decode_mp3_stereo(ogg, 0), std::runtime_error);
 
     mano::tests::remove_temp_dir(directory);
 }

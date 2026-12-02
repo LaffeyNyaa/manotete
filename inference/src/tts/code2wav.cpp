@@ -1,19 +1,16 @@
-/* Code to waveform decoder: batch orchestration and public entries. */
-
 #include "mano/inference/tts/state.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <format>
 #include <string>
-#include <vector>
 
+#include "code2wav_window.h"
 #include "mano/inference/log.h"
-
 #include "mano/inference/tts/code2wav_net.h"
 #include "mano/inference/tts/gpu_pipeline.h"
 
@@ -34,8 +31,8 @@ std::uint64_t digest_hash(const void *data, std::size_t bytes) {
     return hash;
 }
 
-/** Reports a digest of the decoded waveform, so two builds given the same
-    codes can be compared for bit equality. Set MANO_WAVE_PARITY to enable. */
+/** Logs the code and PCM digests that pin waveform parity; gated by
+    MANO_WAVE_PARITY. */
 void report_wave_digest(const std::int32_t *codes, int frame_count,
                         const float *device_pcm) {
     const std::size_t count = static_cast<std::size_t>(frame_count) *
@@ -66,8 +63,8 @@ void report_wave_digest(const std::int32_t *codes, int frame_count,
                            std::sqrt(energy / static_cast<double>(count))));
 }
 
-} // namespace
-
+/** Decodes one emitted window into PCM; persistence carries the convolution
+    tails into the next window. */
 int batch(decoder &weights, persistence &state, ops::arena &memory,
           const std::int32_t *codes, int emit_frames, float *pcm) {
     if (emit_frames <= 0 || emit_frames > window_frames) {
@@ -349,6 +346,8 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
     return 0;
 }
 
+} // namespace
+
 void code2wav_reset(decoder &weights, persistence &state, runtime &execution) {
     if (execution.gpu != nullptr && execution.gpu->waveform != nullptr) {
         gpu_code2wav_reset(weights, *execution.gpu);
@@ -416,45 +415,14 @@ int code2wav_decode(decoder &weights, persistence &state, runtime &execution,
         return result;
     }
 
-    std::array<std::int32_t, codebooks * window_frames> padded{};
-
     ops::arena &memory = *execution.scratch;
 
-    std::vector<float> batch_pcm(static_cast<std::size_t>(window_frames) *
-                                 samples_per_frame);
-
-    std::size_t written = 0;
-
-    for (int start = 0; start < frame_count; start += window_frames) {
-        int frames = frame_count - start;
-
-        if (frames > window_frames) {
-            frames = window_frames;
-        }
-
-        std::memset(padded.data(), 0, padded.size() * sizeof(std::int32_t));
-
-        for (int g = 0; g < codebooks; ++g) {
-            std::memcpy(
-                padded.data() + static_cast<std::size_t>(g) * window_frames,
-                codes_group_major + static_cast<std::size_t>(g) * frame_count +
-                    start,
-                static_cast<std::size_t>(frames) * sizeof(std::int32_t));
-        }
-
-        if (batch(weights, state, memory, padded.data(), frames,
-                  batch_pcm.data()) != 0) {
-            return -1;
-        }
-
-        std::memcpy(out_pcm + written, batch_pcm.data(),
-                    static_cast<std::size_t>(frames) * samples_per_frame *
-                        sizeof(float));
-
-        written += static_cast<std::size_t>(frames) * samples_per_frame;
-    }
-
-    return 0;
+    return decode_windows(
+        codes_group_major, frame_count, out_pcm,
+        [&](const std::int32_t *window_codes, int frames, float *window_pcm) {
+            return batch(weights, state, memory, window_codes, frames,
+                         window_pcm);
+        });
 }
 
 } // namespace mano::inference::tts

@@ -259,10 +259,6 @@ play::room derive_room(const replay_source &source, int camera_scene,
 
     target.voice_synthesis = voice_synthesis;
 
-    // The journal carries the music ordinal only when it changed, so a room
-    // derived before the first change would otherwise start silent.
-    target.global_music_index = music_index_at(source, time_ms);
-
     apply_events_up_to(target, source, time_ms, cursor);
     target.notices.clear();
     return target;

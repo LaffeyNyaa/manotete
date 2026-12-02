@@ -42,6 +42,7 @@ struct session;
 
 namespace mano::game::play {
 class driver;
+class music_director;
 struct room;
 } // namespace mano::game::play
 
@@ -133,6 +134,19 @@ struct package_export_job {
     std::string path;
     bool ok = false;
     std::string error;
+    std::atomic<bool> finished = false;
+};
+
+/** One script package import or export carried out off the main thread.
+    The import writes files only; the changed screen adds the returned document
+    to the store, because a worker must never touch the store's script list the
+    main thread reads while drawing. */
+struct script_package_job {
+    bool importing = true;
+    bool ok = false;
+    std::string error;
+    std::string imported_id;
+    data::script_document document;
     std::atomic<bool> finished = false;
 };
 
@@ -282,6 +296,10 @@ struct state {
 
     play::driver *active_driver = nullptr;
 
+    /** The one music owner of this game instance; every screen that starts or
+        stops audio goes through it so an owner change never cuts a track. */
+    std::unique_ptr<play::music_director> music;
+
     /** The replay timeline readout the play screen draws, refreshed from the
         playback engine every frame. */
     bool play_loading = false;
@@ -362,6 +380,7 @@ struct state {
     bool package_busy = false;
     std::unique_ptr<package_export_job> package_export;
     bool package_export_busy = false;
+    std::unique_ptr<script_package_job> script_package;
     package_modal package_modal_active = package_modal::None;
     std::string package_message;
     std::string package_overwrite_text;
@@ -441,6 +460,15 @@ void poll_package_export(state &game);
 
 /** Writes a map or character package to the chosen path. */
 void export_package(state &game, const std::string &path, dialog_kind kind);
+
+/** Starts a script package import or export on the worker pool, so a big
+    package never freezes the frame it was picked from. */
+void import_script_package(state &game, const std::string &path);
+
+void export_script_package(state &game, const std::string &path);
+
+/** Collects a finished script package job and shows its result. */
+void poll_script_package(state &game);
 
 /** The room the play screen draws: the live session or the recording
     playback, whichever is running. */

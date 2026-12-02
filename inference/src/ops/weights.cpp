@@ -1,5 +1,3 @@
-/* Byte layout and row access of packed weight tensors. */
-
 #include "mano/inference/ops/weights.h"
 
 #include <cstring>

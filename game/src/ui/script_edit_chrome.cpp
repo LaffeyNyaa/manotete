@@ -40,8 +40,8 @@ color faded(const color &value, float alpha) {
 
 float chrome_button_width(frame_state &frame, std::string_view label, int size,
                           float padding) {
-    const text_style style =
-        make_style(size, engine::ui::theme::body_text, text_align::Left);
+    const text_style style = engine::ui::make_text_style(
+        size, engine::ui::theme::body_text, text_align::Left);
 
     return frame.text->measure(label, style) +
            (padding + engine::ui::theme::stroke) * 2.0f;
@@ -128,14 +128,16 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
             ? std::string_view(options[static_cast<std::size_t>(selected)])
             : std::string_view();
 
-    frame.text->draw(*frame.draw, shown, text_box,
-                     make_style(18, faded(text, alpha), align, text_box.h));
+    frame.text->draw(
+        *frame.draw, shown, text_box,
+        engine::ui::make_text_style(18, faded(text, alpha), align, text_box.h));
 
     frame.text->draw(
         *frame.draw, "\xE2\x96\xBC",
         {box.right() - arrow_right - arrow_width, box.y, arrow_width, box.h},
 
-        make_style(16, faded(arrow, alpha), text_align::Center, box.h));
+        engine::ui::make_text_style(16, faded(arrow, alpha), text_align::Center,
+                                    box.h));
 
     if (open && frame.mouse_pressed && !box.contains(frame.mouse) &&
         !engine::ui::dropdown_panel_box(frame, box, options.size(),
@@ -184,11 +186,9 @@ float chrome_section_title(frame_state &frame, const rect &box,
     frame.draw->fill({box.x, box.y + offset, 3.0f, 24.0f},
                      faded(engine::ui::theme::accent, alpha));
 
-    text_style style =
-        make_style(20, faded(engine::ui::theme::body_text, alpha),
-                   text_align::Left, box.h);
-
-    style.face = engine::ui::font_face::Title;
+    text_style style = engine::ui::make_text_style(
+        20, faded(engine::ui::theme::body_text, alpha), text_align::Left, box.h,
+        engine::ui::font_face::Title);
 
     frame.text->draw(*frame.draw, title,
                      {box.x + 13.0f, box.y, box.w - 13.0f, box.h}, style);
@@ -235,13 +235,13 @@ bool chrome_checkbox(frame_state &frame, widget_id id, const rect &box,
                        engine::ui::theme::stroke);
 
     if (checked) {
-        frame.text->draw(
-            *frame.draw, "\xE2\x88\x9A", box,
-            make_style(static_cast<int>(box.h * 0.66f),
-                       faded(engine::ui::mix(engine::ui::theme::disabled_text,
-                                             engine::ui::theme::on_accent, on),
-                             alpha),
-                       text_align::Center, box.h));
+        const color mark = engine::ui::mix(engine::ui::theme::disabled_text,
+                                           engine::ui::theme::on_accent, on);
+
+        frame.text->draw(*frame.draw, "\xE2\x88\x9A", box,
+                         engine::ui::make_text_style(
+                             static_cast<int>(box.h * 0.66f),
+                             faded(mark, alpha), text_align::Center, box.h));
     }
 
     return checked;

@@ -1,11 +1,11 @@
-/* Weight loading for the backbone, predictor, waveform decoder and speaker
- * encoder archives. */
-
 #include "mano/inference/tts/state.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 

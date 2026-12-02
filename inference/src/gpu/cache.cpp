@@ -1,4 +1,4 @@
-#include "mano/inference/gpu/backend.h"
+#include "mano/inference/gpu/cache.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +13,8 @@
 #else
 #include <sys/stat.h>
 #endif
+
+#include "mano/inference/gpu/backend.h"
 
 namespace mano::inference::gpu {
 

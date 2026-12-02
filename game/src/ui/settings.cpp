@@ -45,6 +45,44 @@ constexpr std::string_view display_mode_keys[display_mode_count] = {
     engine::i18n::key::settingsWindowed,
 };
 
+/** Localized dropdown labels. The dropdown panel takes string vectors, so the
+    names are cached and rebuilt only when the language changes; the option
+    sets themselves are fixed. */
+struct localized_labels {
+    std::string language;
+    std::vector<std::string> display_modes;
+    std::vector<std::string> languages;
+};
+
+const localized_labels &dropdown_labels() {
+    static localized_labels cache;
+
+    const std::string_view language = engine::i18n::language();
+
+    if (cache.language == language) {
+        return cache;
+    }
+
+    cache.language = language;
+    cache.display_modes.clear();
+    cache.languages.clear();
+
+    for (std::string_view key : display_mode_keys) {
+        cache.display_modes.emplace_back(engine::i18n::tr(key));
+    }
+
+    const std::vector<engine::i18n::language_option> &options =
+        engine::i18n::available_languages();
+
+    cache.languages.reserve(options.size());
+
+    for (const engine::i18n::language_option &option : options) {
+        cache.languages.push_back(option.name);
+    }
+
+    return cache;
+}
+
 std::string volume_label(std::string_view key, float value) {
     char text[volume_text_capacity] = {};
 
@@ -59,10 +97,9 @@ std::string volume_label(std::string_view key, float value) {
 }
 
 rect tab_row_box(const frame_state &frame) {
-    const rect body = page_area(frame);
+    const rect body = page_body(frame, tab_row_gap);
 
-    return {body.x, body.y + header_height + tab_row_gap, body.w,
-            header_height};
+    return {body.x, body.y, body.w, header_height};
 }
 
 rect tab_box(const frame_state &frame, int index) {
@@ -76,9 +113,10 @@ rect tab_box(const frame_state &frame, int index) {
 /** The area a tab page draws its rows into. */
 rect content_box(const frame_state &frame) {
     const rect row = tab_row_box(frame);
+    const rect body = page_body(frame, tab_row_gap);
 
     return {row.x, row.bottom() + content_gap, row.w,
-            page_area(frame).bottom() - row.bottom() - content_gap};
+            body.bottom() - row.bottom() - content_gap};
 }
 
 void draw_tabs(core::state &game, settings_state &state, bool enabled) {
@@ -119,12 +157,7 @@ void draw_video(core::state &game, settings_state &state, const rect &content,
     frame_state &frame = game.ui->frame();
     const row_boxes row = split_row(content, content.y + row_gap, label_share);
 
-    std::vector<std::string> labels;
-    labels.reserve(display_mode_count);
-
-    for (std::string_view key : display_mode_keys) {
-        labels.emplace_back(engine::i18n::tr(key));
-    }
+    const std::vector<std::string> &labels = dropdown_labels().display_modes;
 
     dropdown_state view{
         state.display_open,
@@ -212,15 +245,10 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
     frame_state &frame = game.ui->frame();
     const game_rows rows = game_layout(content);
 
-    const std::vector<engine::i18n::language_option> languages =
+    const std::vector<engine::i18n::language_option> &languages =
         engine::i18n::available_languages();
 
-    std::vector<std::string> labels;
-    labels.reserve(languages.size());
-
-    for (const engine::i18n::language_option &option : languages) {
-        labels.push_back(option.name);
-    }
+    const std::vector<std::string> &labels = dropdown_labels().languages;
 
     dropdown_state view{state.language_open, 0};
 
@@ -267,7 +295,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
     dropdown_field(
         frame, widget_key("settings-language"), rows.language.control, labels,
         view, [&game](int index) {
-            const std::vector<engine::i18n::language_option> options =
+            const std::vector<engine::i18n::language_option> &options =
                 engine::i18n::available_languages();
 
             if (index < 0 ||

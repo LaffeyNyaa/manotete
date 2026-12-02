@@ -42,7 +42,8 @@ class host {
     /** Sends queued packets and keeps the connection alive. */
     void flush();
 
-    /** Sends a message on a channel; false when the peer is unknown. */
+    /** Sends a message on a channel; false when the peer is unknown, the
+        payload is too large, or the channel does not exist. */
     bool send(std::uint32_t peer, std::uint32_t type, const void *data,
               std::size_t size, std::uint32_t channel);
 

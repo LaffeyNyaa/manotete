@@ -17,9 +17,8 @@ inline constexpr float zoom_ease_rate = 14.0f;
 inline constexpr float scene_card_width = 160.0f;
 inline constexpr float scene_card_height = 96.0f;
 
-/** Card label metrics at zoom 1, in dp. Layout is baked once at zoom_max, so
-    these are multiplied by zoom_max when a card is created and the whole canvas
-    is then scaled down as the camera zooms; labels stay crisp on downscale. */
+/** Card label metrics at zoom 1 in dp: layout is baked at zoom_max and the
+    canvas scales down, keeping labels crisp on downscale. */
 inline constexpr float card_label_size = 18.0f;
 
 inline constexpr float card_label_bar = 28.0f;
@@ -55,8 +54,6 @@ std::string unique_file(const char *directory, const char *prefix,
 /** Builds the relative asset path for an imported file. */
 std::string relative_path(const char *category, const char *id,
                           const char *absolute);
-
-bool extension_is(const char *path, const char *extension);
 
 /** Drops the cached texture of a relative asset path. */
 void forget_texture(core::state &game, const std::string &relative);

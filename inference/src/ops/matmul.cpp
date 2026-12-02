@@ -6,7 +6,6 @@
 #include <cstring>
 
 #include "mano/inference/ops/quant.h"
-
 #include "mano/inference/ops/tensor_state.h"
 
 namespace mano::inference::ops {
@@ -44,6 +43,14 @@ int matmul_row_block(int in_dim) {
     }
 
     return rows;
+}
+
+bool matmul_args_valid(const float *x, const void *weights, const float *out,
+                       weight_type type, int seq, int in_dim, int out_dim) {
+    return x != nullptr && weights != nullptr && out != nullptr && seq > 0 &&
+           in_dim > 0 && out_dim > 0 &&
+           static_cast<unsigned>(type) <=
+               static_cast<unsigned>(weight_type::Q6K);
 }
 
 void matmul_rows(const float *x, const float *w, int seq, int in_dim,
@@ -97,7 +104,7 @@ void matmul_rows(const float *x, const float *w, int seq, int in_dim,
 int matmul_nearest_int(float value) {
     float rounded = value + 12582912.0f;
     int bits;
-    memcpy(&bits, &rounded, sizeof(bits));
+    std::memcpy(&bits, &rounded, sizeof(bits));
     return (bits & 0x007fffff) - 0x00400000;
 }
 
@@ -210,10 +217,6 @@ int linear_quant(const float *x, const void *weights, weight_type type, int seq,
         arena.alloc(static_cast<std::size_t>(seq) *
                     static_cast<std::size_t>(nb) * sizeof(q8_k_block)));
 
-    if (xb == nullptr) {
-        return -2;
-    }
-
     for (int s = 0; s < seq; ++s) {
         for (int b = 0; b < nb; ++b) {
             matmul_quantize_q8_k(x +
@@ -276,8 +279,8 @@ int weight_dequant_rows(const void *weights, weight_type type,
 
     switch (type) {
     case weight_type::F32:
-        memcpy(dst, static_cast<const float *>(weights) + start,
-               static_cast<std::size_t>(end - start) * sizeof(float));
+        std::memcpy(dst, static_cast<const float *>(weights) + start,
+                    static_cast<std::size_t>(end - start) * sizeof(float));
 
         return 0;
 
@@ -313,8 +316,8 @@ int weight_dequant_rows(const void *weights, weight_type type,
             const std::uint64_t lo = block_begin < start ? start : block_begin;
             const std::uint64_t hi = block_end < end ? block_end : end;
 
-            memcpy(dst + (lo - start), tmp + (lo - block_begin),
-                   static_cast<std::size_t>(hi - lo) * sizeof(float));
+            std::memcpy(dst + (lo - start), tmp + (lo - block_begin),
+                        static_cast<std::size_t>(hi - lo) * sizeof(float));
         }
 
         return 0;
@@ -326,9 +329,7 @@ int weight_dequant_rows(const void *weights, weight_type type,
 
 int linear(const float *x, const void *weights, weight_type type, int seq,
            int in_dim, int out_dim, float *out, arena &arena) {
-    if (x == nullptr || weights == nullptr || out == nullptr || seq <= 0 ||
-        in_dim <= 0 || out_dim <= 0 ||
-        static_cast<unsigned>(type) > static_cast<unsigned>(weight_type::Q6K)) {
+    if (!matmul_args_valid(x, weights, out, type, seq, in_dim, out_dim)) {
         return -1;
     }
 
@@ -342,9 +343,7 @@ int linear(const float *x, const void *weights, weight_type type, int seq,
 
 int linear_f16(const float *x, const void *weights, weight_type type, int seq,
                int in_dim, int out_dim, float *out, arena &arena) {
-    if (x == nullptr || weights == nullptr || out == nullptr || seq <= 0 ||
-        in_dim <= 0 || out_dim <= 0 ||
-        static_cast<unsigned>(type) > static_cast<unsigned>(weight_type::Q6K)) {
+    if (!matmul_args_valid(x, weights, out, type, seq, in_dim, out_dim)) {
         return -1;
     }
 
@@ -356,22 +355,16 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
             arena.alloc(static_cast<std::size_t>(rows) *
                         static_cast<std::size_t>(in_dim) * sizeof(float)));
 
-        if (ws == nullptr) {
-            return -2;
-        }
-
         if (type == weight_type::F16) {
             float *xr = static_cast<float *>(
                 arena.alloc(static_cast<std::size_t>(seq) *
                             static_cast<std::size_t>(in_dim) * sizeof(float)));
 
-            if (xr == nullptr) {
-                return -2;
-            }
-
             const std::size_t count = static_cast<std::size_t>(seq) *
                                       static_cast<std::size_t>(in_dim);
 
+            // The cooperative fp16 GEMM multiplies fp16 activations, so
+            // rounding here is what keeps this path bit-identical to it.
             for (std::size_t i = 0; i < count; ++i) {
                 xr[i] = fp16_to_fp32(fp32_to_fp16(x[i]));
             }
@@ -405,13 +398,10 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
         arena.alloc(static_cast<std::size_t>(seq) *
                     static_cast<std::size_t>(in_dim) * sizeof(float)));
 
-    if (ws == nullptr || xf == nullptr) {
-        return -2;
-    }
-
     const std::size_t xcount =
         static_cast<std::size_t>(seq) * static_cast<std::size_t>(in_dim);
 
+    // Both operands enter the cooperative fp16 GEMM rounded, so both round.
     for (std::size_t i = 0; i < xcount; ++i) {
         xf[i] = fp16_to_fp32(fp32_to_fp16(x[i]));
     }
@@ -441,9 +431,7 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 
 int linear_f32(const float *x, const void *weights, weight_type type, int seq,
                int in_dim, int out_dim, float *out, arena &arena) {
-    if (x == nullptr || weights == nullptr || out == nullptr || seq <= 0 ||
-        in_dim <= 0 || out_dim <= 0 ||
-        static_cast<unsigned>(type) > static_cast<unsigned>(weight_type::Q6K)) {
+    if (!matmul_args_valid(x, weights, out, type, seq, in_dim, out_dim)) {
         return -1;
     }
 
@@ -452,10 +440,6 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
     float *ws = static_cast<float *>(
         arena.alloc(static_cast<std::size_t>(rows) *
                     static_cast<std::size_t>(in_dim) * sizeof(float)));
-
-    if (ws == nullptr) {
-        return -2;
-    }
 
     for (int o0 = 0; o0 < out_dim; o0 += rows) {
         const int rc = rows < out_dim - o0 ? rows : out_dim - o0;

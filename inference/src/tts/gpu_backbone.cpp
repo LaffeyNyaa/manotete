@@ -18,6 +18,8 @@ gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
                                   gpu::buffer_owner::Speech);
 }
 
+/** Runs one layer over `rows`; `appending` is the KV position the cache already
+    holds, so a continued prompt reads the prefix and only appends new rows. */
 bool layer_forward(const backbone &bb, pipeline &tg, const layer &blk,
                    std::uint32_t *current, std::uint32_t seq,
                    std::uint32_t appending) {
@@ -115,6 +117,8 @@ std::size_t prefix_elements(const backbone &bb, int prefix_rows) {
            prefix_stride(bb, prefix_rows);
 }
 
+/** Moves the whole cached prefix through one compact buffer, so a reuse costs
+    two transfers per side instead of one per layer. */
 bool prefix_transfer(pipeline &tg, const backbone &bb, gpu::buffer_id compact,
                      int prefix_rows, int side, bool restore) {
     const std::uint32_t heads = static_cast<std::uint32_t>(bb.n_head_kv);
@@ -157,6 +161,7 @@ prefix_slot *prefix_find(prompt_cache &cache, const float *rows,
     return nullptr;
 }
 
+/** Reuses the least recently used slot once the cache is full. */
 prefix_slot &prefix_acquire(prompt_cache &cache) {
     if (cache.slots.size() < prompt_cache_slots) {
         cache.slots.emplace_back();
@@ -169,6 +174,7 @@ prefix_slot &prefix_acquire(prompt_cache &cache) {
                              });
 }
 
+/** Runs `seq` prompt rows whose positions continue from `offset`. */
 int prefix_batch(backbone &bb, pipeline &tg, const float *rows, int seq,
                  int offset, float *out_state, float *logits) {
     std::array<std::int32_t, prompt_batch> positions{};

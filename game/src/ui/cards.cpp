@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
@@ -42,6 +43,10 @@ constexpr float name_bar_inset = 4.0f;
 constexpr float plus_mark_size = 56.0f;
 constexpr int card_name_size = 18;
 
+constexpr float dialog_panel_width = 460.0f;
+constexpr float dialog_text_gap = 8.0f;
+constexpr float dialog_footer_gap = 16.0f;
+
 const color plus_mark_color = engine::ui::rgb(0xB23A46);
 const color delete_active = engine::ui::rgb(0x5E0A10);
 const color disabled_border = engine::ui::rgb(0x24242B);
@@ -77,13 +82,8 @@ rect card_slot(const rect &area, std::size_t index, std::size_t columns,
 }
 
 text_style name_style(const color &tint) {
-    text_style style;
-    style.size = card_name_size;
-    style.tint = tint;
-    style.align = text_align::Center;
-    style.line_height = name_bar_height;
-
-    return style;
+    return engine::ui::make_text_style(card_name_size, tint, text_align::Center,
+                                       name_bar_height);
 }
 
 rect contain_rect(const rect &content, float aspect) {
@@ -193,11 +193,9 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
     frame.draw->stroke(box, fade_color(engine::ui::theme::accent_deep, opacity),
                        radius, engine::ui::theme::stroke);
 
-    text_style style;
-    style.size = 19;
-    style.tint = fade_color(cross, opacity);
-    style.align = text_align::Center;
-    style.line_height = box.h;
+    text_style style = engine::ui::make_text_style(
+        19, fade_color(cross, opacity), text_align::Center, box.h);
+
     frame.text->draw(*frame.draw, "\xC3\x97", box, style);
 }
 
@@ -254,11 +252,10 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
     draw_name_bar(frame, box, card, opacity);
 
     if (plus) {
-        text_style style;
-        style.size = static_cast<int>(plus_mark_size);
-        style.tint = fade_color(plus_mark_color, opacity);
-        style.align = text_align::Center;
-        style.line_height = box.h;
+        text_style style = engine::ui::make_text_style(
+            static_cast<int>(plus_mark_size),
+            fade_color(plus_mark_color, opacity), text_align::Center, box.h);
+
         frame.text->draw(*frame.draw, "+", box, style);
     }
 
@@ -267,41 +264,34 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
 }
 
 text_style dialog_text_style() {
-    text_style style;
-    style.size = 18;
-    style.tint = engine::ui::theme::body_text;
+    text_style style = engine::ui::make_text_style(
+        18, engine::ui::theme::body_text, text_align::Left, 24.0f);
+
     style.wrap = true;
-    style.line_height = 24;
 
     return style;
 }
 
 float dialog_panel_height(frame_state &frame, std::string_view text) {
-    constexpr float panel_width = 460.0f;
-    constexpr float text_gap = 8.0f;
-    constexpr float footer_gap = 16.0f;
-    constexpr float footer_height = 40.0f;
     constexpr float inset = dialog_padding + engine::ui::theme::stroke;
-    const float content_width = panel_width - inset * 2.0f;
+    const float content_width = dialog_panel_width - inset * 2.0f;
 
     const float text_height =
         frame.text->measure_height(text, dialog_text_style(), content_width);
 
-    return inset + dialog_title_height + 10.0f + engine::ui::theme::stroke +
-           text_gap + text_height + footer_gap + footer_height + inset;
+    return dialog_content_top + dialog_text_gap + text_height +
+           dialog_footer_gap + engine::ui::theme::modal_footer_height + inset;
 }
 
 card_dialog_action draw_dialog(frame_state &frame, float opacity,
                                bool interactive, std::string_view title,
                                std::string_view text, std::string_view confirm,
                                bool cancel, bool confirm_primary) {
-    constexpr float panel_width = 460.0f;
-    constexpr float footer_height = 40.0f;
-
     const float height = dialog_panel_height(frame, text);
 
-    const rect box{(frame.dp_width - panel_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, panel_width, height};
+    const rect box{(frame.dp_width - dialog_panel_width) * 0.5f,
+                   (frame.dp_height - height) * 0.5f, dialog_panel_width,
+                   height};
 
     frame.draw->fill(
         frame.viewport,
@@ -322,13 +312,16 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
     const float text_height =
         frame.text->measure_height(text, style, content.w);
 
-    frame.text->draw(*frame.draw, text,
-                     {content.x, content.y + 8.0f, content.w, text_height},
+    frame.text->draw(
+        *frame.draw, text,
+        {content.x, content.y + dialog_text_gap, content.w, text_height},
 
-                     style);
+        style);
 
-    const rect footer{content.x, content.y + 8.0f + text_height + 16.0f,
-                      content.w, footer_height};
+    const rect footer{content.x,
+                      content.y + dialog_text_gap + text_height +
+                          dialog_footer_gap,
+                      content.w, engine::ui::theme::modal_footer_height};
 
     if (!cancel) {
         engine::ui::button_style primary;
@@ -429,13 +422,14 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
         dragging ? drag_list_dragged(*reorder) : no_card;
 
     std::vector<rect> cells;
-    cells.reserve(cards.size());
-
-    for (std::size_t slot = 0; slot < cards.size(); ++slot) {
-        cells.push_back(card_slot(area, slot, layout.columns, style));
-    }
 
     if (dragging) {
+        cells.resize(cards.size());
+
+        for (std::size_t slot = 0; slot < cards.size(); ++slot) {
+            cells[slot] = card_slot(area, slot, layout.columns, style);
+        }
+
         for (std::size_t index = 0; index < cards.size(); ++index) {
             if (index == dragged) {
                 continue;
@@ -461,7 +455,11 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
         }
 
         const card_view &card = cards[index];
-        const rect box = dragging ? reorder->slots[index] : cells[index];
+
+        const rect box = dragging
+                             ? reorder->slots[index]
+                             : card_slot(area, index, layout.columns, style);
+
         const rect content = box.inset(engine::ui::theme::stroke);
 
         const widget_id body_id =

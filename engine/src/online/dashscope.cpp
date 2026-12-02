@@ -208,6 +208,7 @@ bool dashscope_client::tts_stream(
         sse_decoder decoder;
         std::vector<sse_event> events;
         std::vector<std::int16_t> samples;
+        std::string decoded;
         std::uint8_t pending_byte = 0;
         bool has_pending = false;
         bool aborted = false;
@@ -245,44 +246,43 @@ bool dashscope_client::tts_stream(
                 return;
             }
 
-            const std::string audio_data = audio["data"].get<std::string>();
+            const std::string &audio_data =
+                audio["data"].get_ref<const std::string &>();
 
             if (audio_data.empty()) {
                 return;
             }
 
-            std::string bytes;
-
-            if (!base64_decode(audio_data, bytes)) {
+            if (!base64_decode(audio_data, decoded)) {
                 aborted = true;
                 return;
             }
 
             std::size_t offset = 0;
 
-            if (has_pending && !bytes.empty()) {
+            if (has_pending && !decoded.empty()) {
                 const std::uint16_t value = static_cast<std::uint16_t>(
                     pending_byte |
                     static_cast<std::uint16_t>(
-                        static_cast<std::uint8_t>(bytes[0]) << 8));
+                        static_cast<std::uint8_t>(decoded[0]) << 8));
 
                 samples.push_back(static_cast<std::int16_t>(value));
                 offset = 1;
                 has_pending = false;
             }
 
-            while (offset + 1 < bytes.size()) {
+            while (offset + 1 < decoded.size()) {
                 const std::uint16_t value = static_cast<std::uint16_t>(
-                    static_cast<std::uint8_t>(bytes[offset]) |
+                    static_cast<std::uint8_t>(decoded[offset]) |
                     static_cast<std::uint16_t>(
-                        static_cast<std::uint8_t>(bytes[offset + 1]) << 8));
+                        static_cast<std::uint8_t>(decoded[offset + 1]) << 8));
 
                 samples.push_back(static_cast<std::int16_t>(value));
                 offset += 2;
             }
 
-            if (offset < bytes.size()) {
-                pending_byte = static_cast<std::uint8_t>(bytes[offset]);
+            if (offset < decoded.size()) {
+                pending_byte = static_cast<std::uint8_t>(decoded[offset]);
                 has_pending = true;
             }
 
@@ -299,6 +299,10 @@ bool dashscope_client::tts_stream(
 
             for (const sse_event &event : events) {
                 handle_event(event);
+
+                if (aborted) {
+                    break;
+                }
             }
         };
 

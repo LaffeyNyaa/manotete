@@ -7,8 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include <SDL3/SDL.h>
-
+#include "mano/engine/core/bytes.h"
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
@@ -35,36 +34,6 @@ constexpr std::size_t voiceprint_size(std::size_t floats) {
     return record_size + floats * float_size;
 }
 
-void put_u32(std::uint8_t *cursor, std::uint32_t value) {
-    cursor[0] = static_cast<std::uint8_t>(value & 0xFFU);
-    cursor[1] = static_cast<std::uint8_t>((value >> 8) & 0xFFU);
-    cursor[2] = static_cast<std::uint8_t>((value >> 16) & 0xFFU);
-    cursor[3] = static_cast<std::uint8_t>((value >> 24) & 0xFFU);
-}
-
-std::uint32_t get_u32(const std::uint8_t *cursor) {
-    return static_cast<std::uint32_t>(cursor[0]) |
-           (static_cast<std::uint32_t>(cursor[1]) << 8) |
-           (static_cast<std::uint32_t>(cursor[2]) << 16) |
-           (static_cast<std::uint32_t>(cursor[3]) << 24);
-}
-
-std::size_t extension_length() { return sizeof(voiceprint_extension) - 1; }
-
-std::string stem_of(const std::string &name) {
-    if (name.size() <= extension_length()) {
-        return {};
-    }
-
-    const std::size_t cut = name.size() - extension_length();
-
-    if (name.compare(cut, std::string::npos, voiceprint_extension) != 0) {
-        return {};
-    }
-
-    return name.substr(0, cut);
-}
-
 } // namespace
 
 std::string voiceprint_file_name(const engine::core::sha256_digest &sample) {
@@ -78,7 +47,7 @@ std::vector<std::uint8_t> voiceprint_encode(const voiceprint_entry &entry) {
     std::memcpy(cursor, voiceprint_magic, magic_size);
     cursor += magic_size;
 
-    put_u32(cursor, entry.revision);
+    engine::core::put_u32_le(cursor, entry.revision);
     cursor += revision_size;
 
     std::memcpy(cursor, entry.sample.data(), digest_size);
@@ -87,7 +56,9 @@ std::vector<std::uint8_t> voiceprint_encode(const voiceprint_entry &entry) {
     std::memcpy(cursor, entry.model.data(), digest_size);
     cursor += digest_size;
 
-    put_u32(cursor, static_cast<std::uint32_t>(entry.embedding.size()));
+    engine::core::put_u32_le(
+        cursor, static_cast<std::uint32_t>(entry.embedding.size()));
+
     cursor += count_size;
 
     if (!entry.embedding.empty()) {
@@ -111,7 +82,7 @@ std::optional<voiceprint_entry> voiceprint_decode(const std::uint8_t *data,
     const std::uint8_t *cursor = data + magic_size;
 
     voiceprint_entry entry;
-    entry.revision = get_u32(cursor);
+    entry.revision = engine::core::get_u32_le(cursor);
     cursor += revision_size;
 
     std::memcpy(entry.sample.data(), cursor, digest_size);
@@ -120,7 +91,7 @@ std::optional<voiceprint_entry> voiceprint_decode(const std::uint8_t *data,
     std::memcpy(entry.model.data(), cursor, digest_size);
     cursor += digest_size;
 
-    const std::uint32_t floats = get_u32(cursor);
+    const std::uint32_t floats = engine::core::get_u32_le(cursor);
     cursor += count_size;
 
     if (floats == 0 || floats > max_embedding_floats ||
@@ -178,21 +149,11 @@ void voiceprint_cache::impl::build_index() {
     indexed = true;
     index.keys.clear();
 
-    int count = 0;
-    char **found = SDL_GlobDirectory(directory.c_str(), "*.bin", 0, &count);
-
-    if (found == nullptr) {
-        return;
-    }
-
     std::vector<std::pair<std::int64_t, std::string>> entries;
 
-    for (int position = 0; position < count; ++position) {
-        if (found[position] == nullptr) {
-            continue;
-        }
-
-        const std::string key = stem_of(found[position]);
+    for (const std::string &name : engine::platform::file::entries(
+             directory, "*.bin", engine::platform::file::entry_filter::Files)) {
+        const std::string key = engine::platform::file::stem(name);
 
         if (key.empty()) {
             continue;
@@ -203,8 +164,6 @@ void voiceprint_cache::impl::build_index() {
 
         entries.emplace_back(modified.value_or(0), key);
     }
-
-    SDL_free(found);
 
     std::sort(entries.begin(), entries.end());
 
@@ -307,11 +266,10 @@ void voiceprint_cache::store(const engine::core::sha256_digest &sample,
     const std::string temporary = destination + ".writing";
 
     const bool written =
-        engine::platform::file::write(temporary, bytes.data(), bytes.size());
+        engine::platform::file::write(temporary, bytes.data(), bytes.size()) &&
+        engine::platform::file::rename(temporary, destination);
 
-    engine::platform::file::remove(destination);
-
-    if (!written || !engine::platform::file::rename(temporary, destination)) {
+    if (!written) {
         engine::platform::file::remove(temporary);
         impl_->warn();
         return;

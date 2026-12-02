@@ -7,51 +7,11 @@
 #include "mano/game/ui/state.h"
 
 #include "script_assets.h"
+#include "script_edit_document.h"
 #include "script_edit_preview.h"
+#include "script_modal.h"
 
 namespace mano::game::ui::script_flow {
-
-namespace {
-
-bool close_modal(script_state &state) {
-    if (state.message_modal.target > 0.0f) {
-        state.message_modal.target = 0.0f;
-
-        return true;
-    }
-
-    if (state.delete_modal.target > 0.0f) {
-        state.delete_modal.target = 0.0f;
-
-        return true;
-    }
-
-    if (state.create_modal.target > 0.0f) {
-        state.create_modal.target = 0.0f;
-        state.create_map_open = false;
-
-        return true;
-    }
-
-    if (state.rename_modal.target > 0.0f) {
-        state.rename_modal.target = 0.0f;
-
-        return true;
-    }
-
-    return false;
-}
-
-void save_current(core::state &game) {
-    const std::size_t index = game.script_editor.script_index;
-    auto &scripts = game.data->scripts();
-
-    if (index < scripts.size()) {
-        game.data->script_save(scripts[index]);
-    }
-}
-
-} // namespace
 
 void enter_list(core::state &game) {
     if (game.script_view == nullptr) {
@@ -95,11 +55,11 @@ bool escape(core::state &game) {
             return true;
         }
 
-        if (close_modal(state)) {
+        if (close_script_dialogs(state)) {
             return true;
         }
 
-        save_current(game);
+        script_edit::save_script(game);
         script_voice::cancel(game);
         core::set_screen(game, core::screen::ScriptList);
 
@@ -107,7 +67,8 @@ bool escape(core::state &game) {
     }
 
     if (game.current_screen == core::screen::ScriptList) {
-        if (game.script_view != nullptr && close_modal(*game.script_view)) {
+        if (game.script_view != nullptr &&
+            close_script_dialogs(*game.script_view)) {
             return true;
         }
 

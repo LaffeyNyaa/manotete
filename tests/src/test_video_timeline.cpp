@@ -46,7 +46,7 @@ export_plan make_plan(int frame_rate, std::vector<export_line> lines) {
 
 } // namespace
 
-TEST_CASE("build_export_timeline holds a one-character line for five seconds",
+TEST_CASE("build_export_timeline holds a line for five seconds",
           "[video_timeline]") {
     const export_plan plan = make_plan(30, {make_line("a"), make_line("")});
 
@@ -59,6 +59,18 @@ TEST_CASE("build_export_timeline holds a one-character line for five seconds",
         timeline.lines[1].start_frame - timeline.lines[0].start_frame;
 
     REQUIRE(gap == 150);
+
+    const export_plan single = make_plan(30, {make_line("")});
+
+    const export_timeline single_timeline =
+        build_export_timeline(single, {0.0});
+
+    REQUIRE(single_timeline.frame_count == 150);
+
+    REQUIRE(single_timeline.frame_count ==
+            single_timeline.lines.back().start_frame + 150);
+
+    REQUIRE(single_timeline.duration == Catch::Approx(5.0).margin(1e-9));
 }
 
 TEST_CASE("build_export_timeline waits for typing before the silent delay",
@@ -129,17 +141,6 @@ TEST_CASE("build_export_timeline keeps multi-line continuity",
     REQUIRE(timeline.lines[2].start_frame == 212);
     REQUIRE(timeline.frame_count == 400);
     REQUIRE(timeline.duration == Catch::Approx(400.0 / 30.0).margin(1e-9));
-}
-
-TEST_CASE("build_export_timeline ends on the final line's advance frame",
-          "[video_timeline]") {
-    const export_plan plan = make_plan(30, {make_line("")});
-
-    const export_timeline timeline = build_export_timeline(plan, {0.0});
-
-    REQUIRE(timeline.frame_count == 150);
-    REQUIRE(timeline.frame_count == timeline.lines.back().start_frame + 150);
-    REQUIRE(timeline.duration == Catch::Approx(5.0).margin(1e-9));
 }
 
 TEST_CASE("render_export_audio writes one PCM frame per video frame",

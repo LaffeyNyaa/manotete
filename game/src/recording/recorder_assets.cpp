@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -11,6 +13,7 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/net/resource_store.h"
@@ -121,20 +124,10 @@ void make_directories(const std::string &directory) {
         return;
     }
 
-    std::string buffer = directory;
+    std::error_code code;
 
-    for (std::size_t index = 1; index < buffer.size(); ++index) {
-        if (buffer[index] != '/' && buffer[index] != '\\') {
-            continue;
-        }
-
-        const char saved = buffer[index];
-        buffer[index] = '\0';
-        SDL_CreateDirectory(buffer.c_str());
-        buffer[index] = saved;
-    }
-
-    SDL_CreateDirectory(buffer.c_str());
+    std::filesystem::create_directories(
+        engine::platform::file::native_path(directory), code);
 }
 
 bool copy_file(const std::string &source, const std::string &target) {
@@ -324,6 +317,11 @@ character_assets build_character_assets(const net::session &session,
 void copy_asset(const std::string &recording_directory,
                 const asset_copy &copy) {
     if (copy.source.empty() || copy.rel.empty()) {
+        return;
+    }
+
+    if (!engine::platform::archive::safe_relative(copy.rel)) {
+        warn_missing(copy.rel);
         return;
     }
 

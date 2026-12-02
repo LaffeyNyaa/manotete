@@ -27,7 +27,6 @@ using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-/** Height of the page header row and the padding around a page. */
 inline constexpr float header_height = 40.0f;
 
 inline constexpr float page_padding_x = 20.0f;
@@ -37,29 +36,33 @@ inline constexpr float page_padding_y = 18.0f;
     keeping the frame rate readout of the corner clear. */
 inline constexpr float header_action_margin = 96.0f;
 
-/** The area a page draws its content into, inset by the page padding. */
 rect page_area(const frame_state &frame);
 
-/** Width a button needs to show `label` without clipping it. */
+/** The page area below the header row, with `gap` between the two. */
+rect page_body(const frame_state &frame, float gap);
+
+/** The box of a right-aligned header action of `width`, kept clear of the frame
+    rate readout in the corner. */
+rect header_action_box(const frame_state &frame, float width);
+
 float button_width(const frame_state &frame, std::string_view label,
                    int size = 18);
 
-/** The box of a label-sized button anchored at `at`. */
 rect button_box(const frame_state &frame, engine::ui::point at,
                 std::string_view label, int size = 18, float height = 36.0f,
                 float padding = 12.0f);
 
-/** Draws the page header and reports whether the back button was pressed. */
+/** Returns whether the back button was pressed; Escape goes through the same
+    path once the screen below has not consumed it. */
 bool page_header(frame_state &frame, std::string_view title,
                  bool back_enabled = true, float alpha = 1.0f);
 
-/** Draws one line of text with the given style; returns the height used. */
+/** Draws one line of text and returns the height it used. */
 float label(frame_state &frame, const rect &box, std::string_view text,
             int size = 18,
             const engine::ui::color &tint = engine::ui::theme::body_text,
             engine::ui::text_align align = engine::ui::text_align::Left);
 
-/** Draws the muted label of a setting row. */
 void field_label(frame_state &frame, const rect &box, std::string_view text,
                  float alpha = 1.0f);
 
@@ -81,15 +84,13 @@ image load_image(core::state &game, std::string_view relative);
 void draw_image(frame_state &frame, const image &asset, const rect &box,
                 const engine::ui::image_style &style = {});
 
-/** Copies a null terminated char buffer into a string. */
+/** The first `capacity` bytes of `data` up to its null terminator. */
 std::string buffer_text(const char *data, std::size_t capacity);
 
 /** Writes `value` into a fixed char buffer, truncating it and keeping the null
     terminator. */
 void store_text(char *data, std::size_t capacity, std::string_view value);
 
-/** Draws a text field bound to a fixed char buffer, faded with the panel
-    around it by `opacity`. */
 template <std::size_t N>
 engine::ui::text_input_result
 text_field(frame_state &frame, widget_id id, const rect &box,
@@ -113,10 +114,8 @@ bool escape_pressed(const frame_state &frame);
 /** Consumes Escape or Android Back for the topmost layer handling it. */
 bool consume_escape(frame_state &frame);
 
-/** Whether Return or keypad Enter was pressed this frame. */
 bool enter_pressed(const frame_state &frame);
 
-/** Advances a fade from 0 to 1 and reports whether it is still running. */
 void advance_fade(frame_state &frame, fade &value);
 
 } // namespace mano::game::ui

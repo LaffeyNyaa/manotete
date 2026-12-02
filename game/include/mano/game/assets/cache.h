@@ -15,9 +15,8 @@ class cache {
     cache(const cache &) = delete;
     cache &operator=(const cache &) = delete;
 
-    /** Returns the cached texture. Unknown paths are decoded on a worker thread
-        and uploaded on the main thread, so this returns no texture until that
-        finishes. */
+    /** Unknown paths decode on a worker thread and upload on the main thread,
+        so this returns no texture until that finishes. */
     engine::gpu::texture_id texture(const std::string &path);
 
     /** Starts loading a path without waiting for the texture. */

@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/core/hash.h"
 #include "mano/engine/core/log.h"
 #include "mano/engine/gpu/gl_api.h"
 #include "mano/engine/gpu/shader_cache.h"
@@ -26,6 +27,8 @@ constexpr const char *shader_cache_format = "manoglsl2";
 
 constexpr int max_capture_dimension = 8192;
 
+constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
+
 constexpr vertex warmup_vertices[4] = {
     {0.0f, 0.0f, 0.0f, 0.0f, {255, 255, 255, 0}},
     {800.0f, 0.0f, 1.0f, 0.0f, {255, 255, 255, 0}},
@@ -33,19 +36,6 @@ constexpr vertex warmup_vertices[4] = {
     {0.0f, 600.0f, 0.0f, 1.0f, {255, 255, 255, 0}}};
 
 constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
-
-std::uint64_t hash_data(const void *data, std::size_t size,
-                        std::uint64_t seed) {
-    const auto *bytes = static_cast<const std::uint8_t *>(data);
-    std::uint64_t hash = seed;
-
-    for (std::size_t index = 0; index < size; ++index) {
-        hash ^= bytes[index];
-        hash *= 0x100000001b3ull;
-    }
-
-    return hash;
-}
 
 std::uint32_t internal_format(texture_format format) {
     return format == texture_format::R8 ? gl::r8 : gl::rgba8;
@@ -259,7 +249,10 @@ class gl_backend final : public backend {
     void begin_frame(state &frame_state, int pixel_width,
                      int pixel_height) override {
         use_frame(frame_state, pixel_width, pixel_height);
-        gl_.clear_color(0.086f, 0.071f, 0.122f, 1.0f);
+
+        gl_.clear_color(clear_color[0], clear_color[1], clear_color[2],
+                        clear_color[3]);
+
         gl_.clear(gl::color_buffer_bit);
     }
 
@@ -382,7 +375,10 @@ class gl_backend final : public backend {
 
         capture_frame_active_ = true;
         use_frame(frame_state, capture_width_, capture_height_);
-        gl_.clear_color(0.086f, 0.071f, 0.122f, 1.0f);
+
+        gl_.clear_color(clear_color[0], clear_color[1], clear_color[2],
+                        clear_color[3]);
+
         gl_.clear(gl::color_buffer_bit);
         return true;
     }
@@ -716,17 +712,18 @@ class gl_backend final : public backend {
         const char *renderer_info = gl_.get_string(gl::renderer_name);
         version = version != nullptr ? version : "";
         renderer_info = renderer_info != nullptr ? renderer_info : "";
-        std::uint64_t hash = 0xcbf29ce484222325ull;
 
-        hash = hash_data(shader_cache_format, std::strlen(shader_cache_format),
-                         hash);
+        std::uint64_t hash =
+            core::fnv1a(shader_cache_format, std::strlen(shader_cache_format));
 
-        hash = hash_data(shaders::ui_vert, std::strlen(shaders::ui_vert), hash);
+        hash =
+            core::fnv1a(shaders::ui_vert, std::strlen(shaders::ui_vert), hash);
 
-        hash = hash_data(shaders::ui_frag, std::strlen(shaders::ui_frag), hash);
+        hash =
+            core::fnv1a(shaders::ui_frag, std::strlen(shaders::ui_frag), hash);
 
-        hash = hash_data(version, std::strlen(version), hash);
-        hash = hash_data(renderer_info, std::strlen(renderer_info), hash);
+        hash = core::fnv1a(version, std::strlen(version), hash);
+        hash = core::fnv1a(renderer_info, std::strlen(renderer_info), hash);
         return hash;
     }
 

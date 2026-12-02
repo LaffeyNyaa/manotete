@@ -23,8 +23,8 @@ namespace mano::game::recording {
 struct replay_source;
 
 /** The voice track of one replay: it decodes recorded utterances ahead of their
-    start on the playback's worker pool, keeps a bounded cache of clips so a
-    seek does not decode the same file again, and starts them on the main
+    recorded start on the playback's worker pool, keeps a bounded cache of clips
+    so a seek does not decode the same file again, and starts them on the main
     thread. */
 class playback_audio {
   public:
@@ -38,29 +38,26 @@ class playback_audio {
     playback_audio(const playback_audio &) = delete;
     playback_audio &operator=(const playback_audio &) = delete;
 
-    /** Hands over the loaded recording; the first call enables scheduling. */
+    /** Hands over the loaded recording; from then on the voices follow the
+        start times the recording stored, never a later journal stamp. */
     void attach(std::shared_ptr<const replay_source> source);
 
-    /** Collects finished decodes and starts the voices whose turn came.
-        `next_event` is the first journal event the room derivation has not
-        applied yet. */
-    void update(const play::room &room, std::uint64_t time_ms,
-                std::size_t next_event);
+    /** Collects finished decodes and starts the voices the playhead reached. */
+    void update(const play::room &room, std::uint64_t time_ms);
 
-    /** Starts the voices still sounding at a seek target; `next_event` resets
-        the applied-event cursor to the newly derived room. */
+    /** Starts the voices still sounding at a seek target and schedules the rest
+        after it; `voices` comes from `voices_at`. */
     void resume(const play::room &room, std::uint64_t time_ms,
-                const std::vector<std::size_t> &voices, std::size_t next_event);
+                const std::vector<std::size_t> &voices);
 
     /** Discards every schedule and stops the audible voices this track
-        started, remembering how far the room derivation has applied the
-        journal. Voices a later track started are left sounding. */
-    void stop(std::size_t next_event);
+        started. Voices a later track started are left sounding. */
+    void stop();
 
     /** True while a seek still waits for a clip it must start. */
     bool busy() const;
 
-    /** True while the playhead is before the end of a scheduled voice. */
+    /** True while the playhead is inside a voice's recorded window. */
     bool active(std::uint64_t time_ms) const;
 
   private:

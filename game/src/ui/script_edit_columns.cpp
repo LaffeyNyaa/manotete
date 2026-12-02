@@ -1,12 +1,11 @@
 #include "script_edit_panels.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include <SDL3/SDL.h>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
@@ -27,6 +26,7 @@ namespace mano::game::ui::script_edit {
 namespace {
 
 using engine::ui::corners;
+using engine::ui::make_text_style;
 using engine::ui::row_height;
 
 constexpr float arrow_margin_tight = 2.0f;
@@ -78,12 +78,13 @@ float left_content_height(core::state &game) {
 }
 
 std::vector<std::string> music_options(core::state &game) {
+    const data::map *map = bound_map(game);
     std::vector<std::string> options;
+
+    options.reserve(map == nullptr ? 1 : map->musics.size() + 1);
 
     options.push_back(
         std::string(engine::i18n::tr(engine::i18n::key::scriptMusicNone)));
-
-    const data::map *map = bound_map(game);
 
     if (map != nullptr) {
         for (const data::music_track &track : map->musics) {
@@ -111,8 +112,8 @@ int music_selected(core::state &game, const data::script_line *line) {
 }
 
 std::vector<std::string> scene_options(core::state &game) {
-    std::vector<std::string> options;
     const data::map *map = bound_map(game);
+    std::vector<std::string> options;
 
     if (map == nullptr || map->scenes.empty()) {
         options.push_back(
@@ -120,6 +121,8 @@ std::vector<std::string> scene_options(core::state &game) {
 
         return options;
     }
+
+    options.reserve(map->scenes.size());
 
     for (const data::scene &entry : map->scenes) {
         options.push_back(entry.name);
@@ -141,12 +144,15 @@ int scene_selected(core::state &game) {
 }
 
 std::vector<std::string> speaker_options(core::state &game) {
+    const std::vector<data::character> &characters = game.data->characters();
     std::vector<std::string> options;
+
+    options.reserve(characters.size() + 1);
 
     options.push_back(
         std::string(engine::i18n::tr(engine::i18n::key::scriptNone)));
 
-    for (const data::character &character : game.data->characters()) {
+    for (const data::character &character : characters) {
         options.push_back(character.name);
     }
 
@@ -177,8 +183,8 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
     const float dropdown_width = content.right() - dropdown_x;
 
     const text_style label_style =
-        make_style(16, faded(engine::ui::theme::secondary, alpha),
-                   text_align::Left, row_height);
+        make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
+                        text_align::Left, row_height);
 
     const rect music_label{content.x, y, label_column, row_height};
 
@@ -225,6 +231,9 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
     const rect scene_box{dropdown_x, y, dropdown_width, row_height};
     const bool scene_was = state.scene_open;
 
+    const data::map *map = bound_map(game);
+    const bool scene_pickable = map != nullptr && !map->scenes.empty();
+
     chrome_dropdown(
         frame, widget_key("script-scene"), scene_box, scene_options(game),
         scene_selected(game), state.scene_open, alpha,
@@ -239,7 +248,8 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
             save_script(game);
         },
 
-        true, true, 10.0f, 26.0f, arrow_margin_tight, &state.dropdown_area);
+        scene_pickable, true, 10.0f, 26.0f, arrow_margin_tight,
+        &state.dropdown_area);
 
     if (!scene_was && state.scene_open) {
         close_dropdowns(state, &state.scene_open);
@@ -284,12 +294,12 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
 
     y += row_height + props_margin_bottom;
 
-    frame.text->draw(*frame.draw,
-                     engine::i18n::tr(engine::i18n::key::scriptDialogueText),
-                     {content.x, y, content.w, text_label_height},
+    frame.text->draw(
+        *frame.draw, engine::i18n::tr(engine::i18n::key::scriptDialogueText),
+        {content.x, y, content.w, text_label_height},
 
-                     make_style(16, faded(engine::ui::theme::secondary, alpha),
-                                text_align::Left, text_label_height));
+        make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
+                        text_align::Left, text_label_height));
 
     y += text_label_height + text_label_gap;
 
@@ -326,17 +336,78 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
         save_script(game);
     }
 
+    std::vector<std::string> character_options;
+    std::vector<std::string> position_options;
+
+    std::array<std::string_view, actor_fields> field_labels{
+        engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter),
+        engine::i18n::tr(engine::i18n::key::scriptSpeakerExpression),
+        engine::i18n::tr(engine::i18n::key::scriptSpeakerPosition)};
+
+    std::array<float, actor_fields> field_label_widths{};
+
+    const text_style field_label_style =
+        make_text_style(14, engine::ui::theme::secondary.scaled_alpha(alpha),
+                        text_align::Left, card_field_height);
+
+    if (actors > 0) {
+        character_options.reserve(game.data->characters().size() + 1);
+
+        character_options.push_back(std::string(
+            engine::i18n::tr(engine::i18n::key::scriptSelectCharacter)));
+
+        for (const data::character &character : game.data->characters()) {
+            character_options.push_back(character.name);
+        }
+
+        position_options.reserve(3);
+
+        if (actors <= 1) {
+            position_options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSpeakerCenter)));
+        } else if (actors == 2) {
+            position_options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSpeakerLeft)));
+
+            position_options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSpeakerRight)));
+        } else {
+            position_options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSpeakerCenter)));
+
+            position_options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSpeakerLeft)));
+
+            position_options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSpeakerRight)));
+        }
+
+        for (std::size_t field = 0; field < actor_fields; ++field) {
+            field_label_widths[field] =
+                std::max(label_column, frame.text->measure(field_labels[field],
+                                                           field_label_style));
+        }
+    }
+
+    const std::string_view remove_label =
+        engine::i18n::tr(engine::i18n::key::commonDelete);
+
+    const float remove_width = chrome_button_width(frame, remove_label, 18, 10);
+
+    const text_style title_style = make_text_style(
+        16, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+        card_header_height, engine::ui::font_face::Title);
+
+    const corners card_radius{10.0f};
+
     for (std::size_t row = 0; row < actors; ++row) {
         const rect card{content.x, y, content.w, actor_card_height()};
 
-        frame.draw->fill_rounded(card,
-                                 faded(engine::ui::theme::surface.with_alpha(
-                                           engine::ui::theme::surface.a),
-                                       alpha),
-                                 corners{10.0f});
+        frame.draw->fill_rounded(
+            card, engine::ui::theme::surface.scaled_alpha(alpha), card_radius);
 
-        frame.draw->stroke(card, faded(engine::ui::theme::border, alpha),
-                           corners{10.0f}, engine::ui::theme::stroke);
+        frame.draw->stroke(card, engine::ui::theme::border.scaled_alpha(alpha),
+                           card_radius, engine::ui::theme::stroke);
 
         const rect inner =
             card.inset(card_padding_x + engine::ui::theme::stroke,
@@ -344,27 +415,16 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
                        card_padding_x + engine::ui::theme::stroke,
                        card_padding_bottom + engine::ui::theme::stroke);
 
-        text_style title_style =
-            make_style(16, faded(engine::ui::theme::body_text, alpha),
-                       text_align::Left, card_header_height);
+        std::string title{
+            engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter)};
 
-        title_style.face = engine::ui::font_face::Title;
-
-        const std::string title =
-            std::string(
-                engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter)) +
-            " " + std::to_string(row + 1);
+        title += ' ';
+        title += std::to_string(row + 1);
 
         frame.text->draw(*frame.draw, title,
                          {inner.x, inner.y, inner.w, card_header_height},
 
                          title_style);
-
-        const std::string remove_label =
-            std::string(engine::i18n::tr(engine::i18n::key::commonDelete));
-
-        const float remove_width =
-            chrome_button_width(frame, remove_label, 18, 10);
 
         const rect remove_box{inner.right() - remove_width, inner.y,
                               remove_width, card_header_height};
@@ -390,23 +450,9 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
         for (std::size_t field = 0; field < actor_fields; ++field) {
             const rect field_box{inner.x, field_y, inner.w, card_field_height};
 
-            const std::string_view field_label =
-                field == 0   ? engine::i18n::tr(
-                                   engine::i18n::key::scriptSpeakerCharacter)
-                : field == 1 ? engine::i18n::tr(
-                                   engine::i18n::key::scriptSpeakerExpression)
-                             : engine::i18n::tr(
-                                   engine::i18n::key::scriptSpeakerPosition);
+            const float field_label_width = field_label_widths[field];
 
-            const text_style field_label_style =
-                make_style(14, faded(engine::ui::theme::secondary, alpha),
-                           text_align::Left, card_field_height);
-
-            const float field_label_width =
-                std::max(label_column,
-                         frame.text->measure(field_label, field_label_style));
-
-            frame.text->draw(*frame.draw, field_label,
+            frame.text->draw(*frame.draw, field_labels[field],
 
                              {field_box.x, field_box.y, field_label_width,
                               card_field_height},
@@ -417,25 +463,20 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
                 field_box.x + field_label_width + label_gap, field_box.y,
                 field_box.w - field_label_width - label_gap, card_field_height};
 
-            const data::script_actor &actor =
-                line->actors[static_cast<std::size_t>(row)];
+            const data::script_actor &actor = line->actors[row];
 
-            std::vector<std::string> options;
+            std::vector<std::string> expression_options;
             int selected = 0;
 
             if (field == 0) {
-                options.push_back(std::string(engine::i18n::tr(
-                    engine::i18n::key::scriptSelectCharacter)));
-
                 const std::vector<data::character> &characters =
                     game.data->characters();
 
                 for (std::size_t index = 0; index < characters.size();
                      ++index) {
-                    options.push_back(characters[index].name);
-
                     if (characters[index].id == actor.character_id) {
                         selected = static_cast<int>(index) + 1;
+                        break;
                     }
                 }
             } else if (field == 1) {
@@ -443,9 +484,12 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
                     character_by_id(game, actor.character_id);
 
                 if (character != nullptr) {
+                    expression_options.reserve(character->expressions.size());
+
                     for (std::size_t index = 0;
                          index < character->expressions.size(); ++index) {
-                        options.push_back(character->expressions[index].name);
+                        expression_options.push_back(
+                            character->expressions[index].name);
 
                         if (character->expressions[index].name ==
                             actor.expression) {
@@ -454,32 +498,14 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
                     }
                 }
             } else {
-                if (actors <= 1) {
-                    options.push_back(std::string(engine::i18n::tr(
-                        engine::i18n::key::scriptSpeakerCenter)));
-
-                    selected = 0;
-                } else if (actors == 2) {
-                    options.push_back(std::string(engine::i18n::tr(
-                        engine::i18n::key::scriptSpeakerLeft)));
-
-                    options.push_back(std::string(engine::i18n::tr(
-                        engine::i18n::key::scriptSpeakerRight)));
-
-                    selected = actor.position == 2 ? 1 : 0;
-                } else {
-                    options.push_back(std::string(engine::i18n::tr(
-                        engine::i18n::key::scriptSpeakerCenter)));
-
-                    options.push_back(std::string(engine::i18n::tr(
-                        engine::i18n::key::scriptSpeakerLeft)));
-
-                    options.push_back(std::string(engine::i18n::tr(
-                        engine::i18n::key::scriptSpeakerRight)));
-
-                    selected = std::clamp(actor.position, 0, 2);
-                }
+                selected = actors == 2 ? (actor.position == 2 ? 1 : 0)
+                                       : std::clamp(actor.position, 0, 2);
             }
+
+            const std::vector<std::string> &options =
+                field == 0   ? character_options
+                : field == 1 ? expression_options
+                             : position_options;
 
             bool &open = state.actor_open[row][field];
             const bool was = open;
@@ -545,10 +571,11 @@ void draw_left_column(core::state &game, frame_state &frame,
     const corners radius{engine::ui::theme::panel_radius};
 
     frame.draw->fill_rounded(
-        panel, faded(engine::ui::theme::panel.with_alpha(0xF0), alpha), radius);
+        panel, engine::ui::theme::panel.with_alpha(0xF0).scaled_alpha(alpha),
+        radius);
 
-    frame.draw->stroke(panel, faded(engine::ui::theme::border, alpha), radius,
-                       engine::ui::theme::stroke);
+    frame.draw->stroke(panel, engine::ui::theme::border.scaled_alpha(alpha),
+                       radius, engine::ui::theme::stroke);
 
     const rect view = panel.inset(engine::ui::theme::stroke);
 

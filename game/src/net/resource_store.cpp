@@ -325,6 +325,8 @@ void resource_store::pump() {
         done.swap(api.sink->done);
     }
 
+    bool gained = false;
+
     for (cache_check &check : done) {
         /** A download that finished meanwhile already proved the bytes; its
             verdict replaces anything a check read before the write. */
@@ -332,12 +334,18 @@ void resource_store::pump() {
             continue;
         }
 
+        gained = gained || check.valid;
+
         api.checked.insert_or_assign(check.path, std::move(check));
     }
 
     if (api.workers != nullptr) {
         while (api.workers->poll()) {
         }
+    }
+
+    if (!gained) {
+        return;
     }
 
     for (resource_entry &entry : entries) {

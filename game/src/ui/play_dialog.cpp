@@ -1,0 +1,293 @@
+#include "mano/game/ui/screens.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/play/driver.h"
+#include "mano/game/play/room.h"
+#include "mano/game/play/rules.h"
+#include "mano/game/ui/dialogue.h"
+#include "mano/game/ui/state.h"
+
+#include "play_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::button_style;
+using engine::ui::text_style;
+
+constexpr float dialog_padding_x = 22.0f;
+constexpr float dialog_padding_top = 10.0f;
+constexpr float dialog_padding_bottom = 16.0f;
+constexpr float dialog_radius = 14.0f;
+constexpr float dialog_scroll_gutter = 10.0f;
+constexpr float speaker_height = 34.0f;
+constexpr float voice_hint_height = 20.0f;
+constexpr float chat_height = 38.0f;
+constexpr float chat_gap = 8.0f;
+constexpr float chat_margin = 10.0f;
+constexpr float chat_padding = 8.0f;
+constexpr float chat_minimum_width = 120.0f;
+constexpr float expression_minimum = 112.0f;
+constexpr float expression_maximum = 240.0f;
+constexpr float send_minimum = 110.0f;
+constexpr int chat_label_size = 18;
+
+/** The expression switch label, built into the play state buffer so the
+    dialog does not allocate a string for it every frame. */
+const std::string &self_expression_label(core::state &game, play_state &state) {
+    std::string &label = state.expression_label;
+
+    label.assign(engine::i18n::tr(engine::i18n::key::playExpressionSwitch));
+
+    const play::room *room = core::active_play_room(game);
+
+    if (room == nullptr || core::active_play_driver(game)->observer_mode()) {
+        return label;
+    }
+
+    const play::player *self = room->self();
+
+    if (self == nullptr || self->character.expressions.empty()) {
+        return label;
+    }
+
+    const std::string &name = self->character
+                                  .expressions[static_cast<std::size_t>(
+                                      play::current_expression(*self))]
+                                  .name;
+
+    if (!name.empty()) {
+        label = name;
+    }
+
+    return label;
+}
+
+/** The speak button label, including the cooldown countdown, built into the
+    play state buffer so it is not formatted into a new string every frame. */
+const std::string &send_label(core::state &game, play_state &state) {
+    std::string &label = state.send_label;
+
+    label.assign(engine::i18n::tr(engine::i18n::key::playSpeak));
+
+    const play::room *room = core::active_play_room(game);
+
+    if (room == nullptr) {
+        return label;
+    }
+
+    const std::uint32_t remaining =
+        core::active_play_driver(game)->cooldown_remaining(
+            static_cast<std::uint64_t>(SDL_GetTicks()));
+
+    if (remaining == 0) {
+        return label;
+    }
+
+    char cooldown[32] = {};
+
+    SDL_snprintf(cooldown, sizeof(cooldown),
+                 engine::i18n::tr(engine::i18n::key::playSpeakCooldown).data(),
+                 static_cast<int>((remaining + 999) / 1000));
+
+    label += cooldown;
+
+    return label;
+}
+
+} // namespace
+
+void draw_play_dialog(core::state &game, frame_state &frame,
+                      play_state &state) {
+    play::room &room = *core::active_play_room(game);
+
+    const rect box = play_dialogue_box(frame);
+
+    dialogue_style style;
+    style.radius = dialog_radius;
+    style.padding_x = dialog_padding_x;
+    style.padding_top = dialog_padding_top;
+    style.padding_bottom = dialog_padding_bottom;
+    style.name_gap = 0.0f;
+    style.name_height = speaker_height;
+    style.name_size = 24;
+    style.name_line_height = speaker_height;
+    style.text_size = 20;
+    style.text_line_height = 26.0f;
+    style.scroll_gutter = dialog_scroll_gutter;
+    style.fill = play_dialog_fill;
+    style.border = engine::ui::theme::border;
+
+    const engine::ui::color speaker_tint{
+        room.dialog_color[0], room.dialog_color[1], room.dialog_color[2], 255};
+
+    style.speaker_tint = speaker_tint;
+    style.opacity = 1.0f;
+
+    const rect content = dialogue_panel(frame, box, style);
+    const bool observer = core::active_play_driver(game)->observer_mode();
+
+    const float text_area_bottom =
+        observer ? content.bottom()
+                 : content.bottom() -
+                       (chat_height + chat_padding + engine::ui::theme::stroke);
+
+    float text_bottom = text_area_bottom - chat_margin;
+
+    if (!observer) {
+        const float divider_y = text_area_bottom;
+
+        frame.draw->fill(
+            {content.x, divider_y, content.w, engine::ui::theme::stroke},
+
+            play_chat_divider);
+    }
+
+    if (room.dialog_voice) {
+        const rect hint_box{content.x, text_bottom - voice_hint_height,
+                            content.w, voice_hint_height};
+
+        text_style hint_style;
+        hint_style.size = 15;
+        hint_style.tint = engine::ui::theme::secondary;
+        hint_style.line_height = voice_hint_height;
+
+        frame.text->draw(*frame.draw,
+                         engine::i18n::tr(engine::i18n::key::playAiVoiceNotice),
+                         hint_box, hint_style);
+
+        text_bottom = hint_box.y;
+    }
+
+    const engine::ui::widget_id scroll_id =
+        engine::ui::widget_key("play-dialog-scroll");
+
+    if (!room.dialog_active) {
+        if (state.dialog_generation != 0 || state.dialog_typer.length != 0) {
+            state.dialog_generation = 0;
+            state.dialog_typer.reset(0);
+            frame.state(scroll_id).scroll = 0.0f;
+            frame.state(scroll_id).scroll_shown = 0.0f;
+        }
+    } else {
+        if (state.dialog_generation != room.dialog_generation) {
+            state.dialog_generation = room.dialog_generation;
+
+            state.dialog_typer.reset(
+                play::utf8_count(room.dialog_text.c_str()));
+
+            frame.state(scroll_id).scroll = 0.0f;
+            frame.state(scroll_id).scroll_shown = 0.0f;
+        }
+
+        state.dialog_typer.advance(frame.dt);
+    }
+
+    const std::string_view speaker =
+        room.dialog_active ? std::string_view(room.dialog_speaker_name)
+                           : std::string_view{};
+
+    const std::string_view utterance = room.dialog_active
+                                           ? std::string_view(room.dialog_text)
+                                           : std::string_view{};
+
+    dialogue_body(frame, content, text_bottom, speaker, utterance,
+                  &state.dialog_typer, style, scroll_id);
+
+    if (observer) {
+        return;
+    }
+
+    const float row_top =
+        text_area_bottom + engine::ui::theme::stroke + chat_padding;
+
+    const std::string &expression_label = self_expression_label(game, state);
+
+    const float expression_text_width =
+        frame.text->measure(expression_label, measure_style(chat_label_size));
+
+    const float expression_width = std::clamp(
+        expression_text_width + engine::ui::theme::stroke * 2.0f + 24.0f,
+        expression_minimum, expression_maximum);
+
+    const float expression_label_width =
+        expression_width - engine::ui::theme::stroke * 2.0f - 24.0f;
+
+    const std::string &speak = send_label(game, state);
+
+    const float send_text_width =
+        frame.text->measure(speak, measure_style(chat_label_size));
+
+    const float send_width =
+        std::max(send_minimum,
+                 send_text_width + engine::ui::theme::stroke * 2.0f + 24.0f);
+
+    const float send_label_width =
+        send_width - engine::ui::theme::stroke * 2.0f - 24.0f;
+
+    const float input_width =
+        std::max(chat_minimum_width,
+                 content.w - chat_gap * 2.0f - expression_width - send_width);
+
+    const rect input_box{content.x, row_top, input_width, chat_height};
+
+    const rect expression_box{input_box.right() + chat_gap, row_top,
+                              expression_width, chat_height};
+
+    const rect send_box{expression_box.right() + chat_gap, row_top, send_width,
+                        chat_height};
+
+    engine::ui::text_input(frame, widget_key("play-chat"), input_box,
+                           state.chat, 0);
+
+    button_style expression_style;
+    expression_style.font_size = chat_label_size;
+
+    const std::string_view expression_shown =
+        expression_text_width <= expression_label_width
+            ? std::string_view(expression_label)
+            : elided(frame, expression_label, chat_label_size,
+                     expression_label_width, state.elided_label);
+
+    if (engine::ui::button(frame, widget_key("play-expression"), expression_box,
+                           expression_shown, expression_style)) {
+        play::close_menus(state);
+        state.expression_menu_open = true;
+    }
+
+    button_style speak_style;
+    speak_style.primary = true;
+
+    speak_style.disabled =
+        state.chat.empty() ||
+        play::utf8_count(state.chat.c_str()) > play_chat_max_characters ||
+        !core::active_play_driver(game)->can_speak();
+
+    const std::string_view speak_shown =
+        send_text_width <= send_label_width
+            ? std::string_view(speak)
+            : elided(frame, speak, chat_label_size, send_label_width,
+                     state.elided_label);
+
+    if (engine::ui::button(frame, widget_key("play-send"), send_box,
+                           speak_shown, speak_style)) {
+        send_play_chat(game, state);
+    }
+}
+
+} // namespace mano::game::ui

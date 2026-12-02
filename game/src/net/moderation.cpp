@@ -1,11 +1,11 @@
 #include "mano/game/net/moderation.h"
 
-#include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
+
+#include "mano/engine/core/utf8.h"
 
 namespace mano::game::net {
 namespace {
@@ -51,55 +51,15 @@ constexpr std::string_view link_domains[] = {
     "top", "xyz", "vip", "gg",  "link", "shop", "site", "app",
 };
 
+/** Malformed bytes decode as U+FFFD, which moderation has always skipped; a
+    real U+FFFD arrives as a three-byte sequence and is kept. */
 std::uint32_t decode_utf8(std::string_view text, std::size_t &index) {
-    const unsigned char lead = static_cast<unsigned char>(text[index]);
+    const engine::core::utf8_codepoint unit =
+        engine::core::utf8_decode(text, index);
 
-    if (lead < 0x80) {
-        ++index;
+    index += unit.length;
 
-        return lead;
-    }
-
-    std::uint32_t length = 0;
-    std::uint32_t codepoint = 0;
-
-    if (lead >= 0xC2 && lead <= 0xDF) {
-        length = 2;
-        codepoint = lead & 0x1F;
-    } else if (lead >= 0xE0 && lead <= 0xEF) {
-        length = 3;
-        codepoint = lead & 0x0F;
-    } else if (lead >= 0xF0 && lead <= 0xF4) {
-        length = 4;
-        codepoint = lead & 0x07;
-    } else {
-        ++index;
-
-        return 0;
-    }
-
-    if (index + length > text.size()) {
-        ++index;
-
-        return 0;
-    }
-
-    for (std::uint32_t offset = 1; offset < length; ++offset) {
-        const unsigned char next =
-            static_cast<unsigned char>(text[index + offset]);
-
-        if ((next & 0xC0) != 0x80) {
-            ++index;
-
-            return 0;
-        }
-
-        codepoint = (codepoint << 6) | (next & 0x3F);
-    }
-
-    index += length;
-
-    return codepoint;
+    return unit.length == 1 && unit.code == U'\uFFFD' ? 0 : unit.code;
 }
 
 void append_utf8(std::string &out, std::uint32_t codepoint) {

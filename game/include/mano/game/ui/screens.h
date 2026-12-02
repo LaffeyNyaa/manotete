@@ -19,7 +19,8 @@ void draw_script_list(core::state &game);
 void draw_script_edit(core::state &game);
 void draw_play(core::state &game);
 
-/** Draws the frame rate readout and the blocking import dialogs. */
+/** Draws the frame rate readout and the dialogs that sit above every screen,
+    including the import progress and the shared error dialog. */
 void draw_overlays(core::state &game);
 
 /** Whether a blocking overlay owns the input, so the screen below takes none.

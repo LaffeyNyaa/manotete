@@ -28,6 +28,8 @@ std::uint32_t conv1_frame_groups(std::uint32_t frames) {
     return (frames + 63u) / 64u;
 }
 
+/* The conv1d shader's workgroup is one 64 frame by 16 channel tile, so both
+   group helpers have to match it and must change together. */
 std::uint32_t conv1_channel_groups(std::uint32_t count) {
     return (count + 15u) / 16u;
 }
@@ -320,6 +322,8 @@ void transformer_forward(const decoder &cw, pipeline &tg, code2wav_decoder &dev,
                  (head * total_kv + prefix) * head_dim, head_dim, head_dim));
     }
 
+    /* The first window has no history yet, so early queries skip the empty part
+       of the prefix instead of attending padding. */
     const int warm =
         static_cast<int>(static_cast<float>(prefix) - 0.5f - base) + 1;
 
@@ -399,6 +403,9 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
 
     float drain_scratch[16] = {};
 
+    /* Arena slots are reused by the next step, so a token download is what
+       makes the device finish with them; there is no per-step fence otherwise.
+     */
     auto drain = [&]() {
         device.buffer_download(dev.pcm, drain_scratch, sizeof(drain_scratch),
                                0);

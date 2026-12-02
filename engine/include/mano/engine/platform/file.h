@@ -14,6 +14,10 @@ namespace mano::engine::platform::file {
  */
 enum class file_operation { Write = 0, Remove, MakeDir, Copy };
 
+/** Which directory entries a scan reports; the libraries hold both packages and
+    folders, and every caller needs one kind only. */
+enum class entry_filter { All = 0, Files, Directories };
+
 /** One failed filesystem change, queued for the game's shared error dialog.
     `detail` carries the platform error text for the log and never reaches the
     dialog, whose body stays localized. */
@@ -33,6 +37,19 @@ std::filesystem::path native_path(const std::string &utf8);
 
 bool exists(const std::string &path);
 
+/** Tells a folder from a same-named file; `exists` only accepts files. */
+bool is_directory(const std::string &path);
+
+/** Sorted names inside `directory` matching `pattern` so ids keep one order on
+    every filesystem; a missing folder yields none because it starts empty. */
+std::vector<std::string> entries(const std::string &directory,
+                                 const char *pattern = "*",
+                                 entry_filter filter = entry_filter::All);
+
+/** Android delivers picked files as content:// URIs, which no stdio path API
+    can open; every caller that stages or copies one must check first. */
+bool is_content_uri(std::string_view path);
+
 /** Returns std::nullopt when the path is not a readable file. */
 std::optional<std::size_t> size(const std::string &path);
 
@@ -48,6 +65,28 @@ std::string read_text(const std::string &path);
 
 bool write(const std::string &path, const void *data, std::size_t size);
 bool write_text(const std::string &path, std::string_view text);
+
+/** A sibling temporary file keeps an interrupted save from truncating the
+    previous copy; a failed write or rename throws with the path. */
+void write_atomic(const std::string &path, const void *data, std::size_t size);
+
+/** The string overload of `write_atomic` for manifests and documents. */
+void write_atomic_text(const std::string &path, std::string_view text);
+
+/** A unique hidden sibling of `path`; staging there keeps the replacing rename
+    on one filesystem, where it cannot fail halfway across devices. */
+std::string temp_path(const std::string &path);
+
+/** Lowercase hex for temporary suffixes and copied import ids. */
+std::string random_token(std::size_t length);
+
+/** Case-insensitive extension check with the dot optional, because package
+    export applies it to text the user typed. */
+bool has_extension(const std::string &path, std::string_view extension);
+
+/** File name without its directory or extension, for display and stored ids. */
+std::string stem(const std::string &path);
+
 bool copy(const std::string &source, const std::string &destination);
 
 /** Streams a copy through SDL IO, including Android content URIs. */

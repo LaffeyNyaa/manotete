@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -13,8 +14,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-
-#include <SDL3/SDL.h>
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/task.h"
@@ -31,6 +30,7 @@
 #include "mano/game/data/script.h"
 
 #include "script_voice_eligibility.h"
+#include "script_voice_plan.h"
 
 namespace mano::game::ui::script_voice {
 
@@ -92,6 +92,13 @@ struct manager {
     std::atomic<int> phase{static_cast<int>(phase::Idle)};
     std::size_t failed = 0;
     std::size_t asset_failed = 0;
+
+    /** Last stage line handed to the editor, so a redraw only reformats the
+        status when the worker moved to another step or the count changed. */
+    int status_phase = -1;
+
+    std::size_t status_line = 0;
+    std::size_t status_total = 0;
 };
 
 manager &voice_manager() {
@@ -122,42 +129,11 @@ std::string_view phase_key(phase value) {
     }
 }
 
-/** Guesses the language of `text` from the first identifying codepoint. */
-std::string sniff_language(const std::string &text) {
-    const char *cursor = text.c_str();
-    std::size_t remaining = text.size();
-
-    while (remaining > 0) {
-        const Uint32 codepoint = SDL_StepUTF8(&cursor, &remaining);
-
-        if (codepoint == 0) {
-            break;
-        }
-
-        if ((codepoint >= 0x3400 && codepoint <= 0x4DBF) ||
-            (codepoint >= 0x4E00 && codepoint <= 0x9FFF) ||
-            (codepoint >= 0xF900 && codepoint <= 0xFAFF) ||
-            (codepoint >= 0x20000 && codepoint <= 0x3FA1F)) {
-            return "zh";
-        }
-
-        if (codepoint >= 0x3040 && codepoint <= 0x30FF) {
-            return "ja";
-        }
-
-        if ((codepoint >= 0x1100 && codepoint <= 0x11FF) ||
-            (codepoint >= 0x3130 && codepoint <= 0x318F) ||
-            (codepoint >= 0xA960 && codepoint <= 0xA97F) ||
-            (codepoint >= 0xAC00 && codepoint <= 0xD7AF)) {
-            return "ko";
-        }
-
-        if (codepoint >= 0x400 && codepoint <= 0x4FF) {
-            return "ru";
-        }
-    }
-
-    return "en";
+/** The pool that runs `job`: online and translation work never waits behind
+    local inference. */
+engine::core::task_pool *job_pool(core::state &game, const voice_job &job) {
+    return job.tts_online || job.mt_online ? game.online_tasks.get()
+                                           : game.tasks.get();
 }
 
 assets::voice_online_config online_config_of(const core::state &game) {
@@ -180,30 +156,36 @@ std::shared_ptr<voice_job>
 make_job(core::state &game, const data::script_document &script,
          std::size_t scene_index, std::size_t line_index,
          const std::shared_ptr<std::atomic<bool>> &cancelled) {
-    auto job = std::make_shared<voice_job>();
-
     const data::script_line &line =
         script.scenes[scene_index].lines[line_index];
+
+    const std::string voice_name =
+        data::script_voice_name(scene_index, line_index);
+
+    auto job = std::make_shared<voice_job>();
 
     job->scene_index = scene_index;
     job->line_index = line_index;
     job->script_id = script.id;
     job->text = line.text;
 
-    job->voice_rel = "scripts/" + script.id + "/voices/" +
-                     data::script_voice_name(scene_index, line_index);
+    job->voice_rel = engine::platform::file::join(
+        engine::platform::file::join("scripts", script.id),
+        engine::platform::file::join("voices", voice_name));
 
-    job->voice_abs = game.data->path(job->voice_rel);
-    job->voice_dir_abs = game.data->path("scripts/" + script.id + "/voices");
+    job->voice_dir_abs =
+        engine::platform::file::join(game.data->script_dir(script), "voices");
+
+    job->voice_abs =
+        engine::platform::file::join(job->voice_dir_abs, voice_name);
+
     job->tts_online = game.settings.online_tts || !game.inference_available;
-
     job->mt_online = game.settings.online_mt || !game.translation_available;
+    job->cancelled = cancelled;
 
     if (job->tts_online || job->mt_online) {
         job->online_config = online_config_of(game);
     }
-
-    job->cancelled = cancelled;
 
     const data::character *character = speaker_character(game, line);
 
@@ -214,32 +196,12 @@ make_job(core::state &game, const data::script_document &script,
 
     job->voice_sample = game.data->path(character->voice);
 
-    const std::string sniffed = sniff_language(line.text);
-    const data::tts_language language = character->speech_language;
+    speech_plan plan = plan_speech(*character, line.text);
 
-    if (language > data::tts_language::Original &&
-        language < data::tts_language::Count) {
-        const char *code = data::tts_code(language);
+    job->language = std::move(plan.language);
+    job->target_language = std::move(plan.target_language);
+    job->terms = std::move(plan.terms);
 
-        if (code != nullptr && sniffed != code) {
-            const char *name = data::tts_name(language);
-
-            job->language = code;
-            job->target_language = name != nullptr ? name : code;
-
-            for (const data::term &term : character->terms) {
-                if (!term.source.empty() &&
-                    line.text.find(term.source) != std::string::npos) {
-                    job->terms.push_back(
-                        engine::inference::term{term.source, term.target});
-                }
-            }
-
-            return job;
-        }
-    }
-
-    job->language = sniffed;
     return job;
 }
 
@@ -266,6 +228,196 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
                               sample_rate);
 }
 
+/** Loads or reuses the local session the job needs, keeping a translation-only
+    session alive while speech runs online instead of reloading the speech
+    models. */
+bool prepare_local_bridge(manager &state, voice_job &job,
+                          const std::function<bool()> &cancelled) {
+    const bool translation = !job.target_language.empty();
+    const bool local_translation = translation && !job.mt_online;
+    const bool local_speech = !job.tts_online;
+
+    if (!local_speech && !local_translation) {
+        return true;
+    }
+
+    const bool replace_partial_bridge = state.local_bridge != nullptr &&
+                                        local_speech &&
+                                        state.bridge_translation_only;
+
+    if (state.local_bridge != nullptr && !replace_partial_bridge) {
+        return true;
+    }
+
+    state.local_bridge.reset();
+    state.bridge_translation_only = false;
+
+    if (local_speech) {
+        set_phase(state, phase::LoadModel);
+
+        auto bridge = std::make_unique<engine::inference::bridge>();
+
+        if (!bridge->load_model(cancelled)) {
+            job.error = failure::Backend;
+            return false;
+        }
+
+        state.local_bridge = std::move(bridge);
+        return true;
+    }
+
+    set_phase(state, phase::LoadTranslation);
+
+    state.local_bridge = engine::inference::bridge::translation_only(cancelled);
+
+    if (state.local_bridge == nullptr) {
+        job.error = failure::Backend;
+        return false;
+    }
+
+    state.bridge_translation_only = true;
+    return true;
+}
+
+/** Translates `job.text` into `speech`; returns false after setting the job's
+    failure when the backend could not produce a translation. */
+bool translate_speech(manager &state, voice_job &job,
+                      const std::function<bool()> &cancelled,
+                      std::string &speech) {
+    set_phase(state, phase::Translate);
+
+    std::string translated;
+
+    if (job.mt_online) {
+        if (!assets::translate_online(*state.online_client, job.online_config,
+                                      job.text, job.target_language,
+                                      job.terms.data(), job.terms.size(),
+                                      cancelled, translated)) {
+            job.error = failure::Backend;
+            return false;
+        }
+    } else {
+        engine::inference::bridge &bridge = *state.local_bridge;
+
+        if (!bridge.translation_ready()) {
+            set_phase(state, phase::LoadTranslation);
+
+            if (!bridge.load_translation(cancelled)) {
+                job.error = failure::Backend;
+                return false;
+            }
+
+            set_phase(state, phase::Translate);
+        }
+
+        if (!bridge.translate(job.text, job.target_language, job.terms.data(),
+                              job.terms.size(), cancelled, translated) ||
+            translated.empty()) {
+            job.error = failure::Backend;
+            return false;
+        }
+    }
+
+    speech = std::move(translated);
+    return true;
+}
+
+/** Clones the sample into the configured online voice and streams the speech
+    back; reports the failure through the job. */
+bool synthesize_online(manager &state, voice_job &job,
+                       const std::string &speech,
+                       const std::function<bool()> &cancelled,
+                       std::vector<std::int16_t> &pcm, int &sample_rate) {
+    std::string reason;
+
+    const std::string voice_id = assets::ensure_online_voice(
+        *state.online_client, job.online_config, job.voice_sample,
+        state.online_voices, cancelled, &reason);
+
+    if (voice_id.empty()) {
+        if (!cancelled()) {
+            if (reason.empty()) {
+                engine::core::log_warning(
+                    engine::i18n::key::logVoiceCloneFailed,
+                    job.voice_sample.c_str());
+            } else {
+                engine::core::log_warning(
+                    engine::i18n::key::logVoiceCloneFailedReason,
+                    job.voice_sample.c_str(), reason.c_str());
+            }
+        }
+
+        job.error = failure::Asset;
+        return false;
+    }
+
+    set_phase(state, phase::Synthesize);
+
+    const bool ok = assets::synthesize_online(
+        *state.online_client, job.online_config, speech, voice_id, cancelled,
+        [&pcm, &sample_rate](std::vector<std::int16_t> chunk,
+                             std::uint32_t rate) {
+            if (sample_rate == 0) {
+                sample_rate = static_cast<int>(rate);
+            }
+
+            pcm.insert(pcm.end(), chunk.begin(), chunk.end());
+        });
+
+    if (!ok || cancelled()) {
+        job.error = failure::Backend;
+        return false;
+    }
+
+    return true;
+}
+
+/** Prepares the speaker in the local session and streams the speech back;
+    reports the failure through the job. */
+bool synthesize_local(manager &state, voice_job &job, const std::string &speech,
+                      const std::function<bool()> &cancelled,
+                      std::vector<std::int16_t> &pcm, int &sample_rate) {
+    engine::inference::bridge &bridge = *state.local_bridge;
+
+    if (!bridge.prepare_speaker(job.voice_sample, cancelled)) {
+        job.error = failure::Asset;
+        return false;
+    }
+
+    set_phase(state, phase::Synthesize);
+
+    const bool ok = bridge.synthesize_stream(
+        speech, job.language, job.voice_sample, cancelled,
+        [&pcm, &sample_rate, &cancelled](
+            const float *samples, std::size_t frames, std::int32_t rate) {
+            if (cancelled() || samples == nullptr || frames == 0 || rate <= 0) {
+                return;
+            }
+
+            sample_rate = static_cast<int>(rate);
+            pcm.reserve(pcm.size() + frames);
+
+            for (std::size_t index = 0; index < frames; ++index) {
+                float value = samples[index];
+
+                if (value > 1.0f) {
+                    value = 1.0f;
+                } else if (value < -1.0f) {
+                    value = -1.0f;
+                }
+
+                pcm.push_back(static_cast<std::int16_t>(value * 32767.0f));
+            }
+        });
+
+    if (!ok || cancelled()) {
+        job.error = failure::Backend;
+        return false;
+    }
+
+    return true;
+}
+
 /** Runs one synthesis entirely on a worker; never touches shared game data. */
 void run_job(manager &state, voice_job &job) {
     const auto cancelled = [&job]() { return job.cancelled->load(); };
@@ -276,47 +428,10 @@ void run_job(manager &state, voice_job &job) {
 
     try {
         const std::lock_guard<std::mutex> lock(state.backend_mutex);
-        std::vector<std::int16_t> pcm;
-        int sample_rate = 0;
-        std::string speech = job.text;
-
         const bool translation = !job.target_language.empty();
-        const bool local_translation = translation && !job.mt_online;
-        const bool local_speech = !job.tts_online;
 
-        const bool replace_partial_bridge = state.local_bridge != nullptr &&
-                                            local_speech &&
-                                            state.bridge_translation_only;
-
-        if (state.local_bridge == nullptr || replace_partial_bridge) {
-            state.local_bridge.reset();
-            state.bridge_translation_only = false;
-
-            if (local_speech) {
-                set_phase(state, phase::LoadModel);
-
-                state.local_bridge =
-                    std::make_unique<engine::inference::bridge>();
-
-                if (!state.local_bridge->load_model(cancelled)) {
-                    state.local_bridge.reset();
-                    job.error = failure::Backend;
-                    return;
-                }
-            } else if (local_translation) {
-                set_phase(state, phase::LoadTranslation);
-
-                state.local_bridge =
-                    engine::inference::bridge::translation_only(cancelled);
-
-                state.bridge_translation_only = true;
-
-                if (state.local_bridge == nullptr) {
-                    state.bridge_translation_only = false;
-                    job.error = failure::Backend;
-                    return;
-                }
-            }
+        if (!prepare_local_bridge(state, job, cancelled)) {
+            return;
         }
 
         if (job.tts_online || (translation && job.mt_online)) {
@@ -326,130 +441,25 @@ void run_job(manager &state, voice_job &job) {
             }
         }
 
-        if (translation) {
-            std::string translated;
+        std::string speech = job.text;
 
-            set_phase(state, phase::Translate);
-
-            if (job.mt_online) {
-                if (!assets::translate_online(
-                        *state.online_client, job.online_config, job.text,
-                        job.target_language, job.terms.data(), job.terms.size(),
-                        cancelled, translated)) {
-                    job.error = failure::Backend;
-                    return;
-                }
-            } else {
-                engine::inference::bridge &bridge = *state.local_bridge;
-
-                if (!bridge.translation_ready()) {
-                    set_phase(state, phase::LoadTranslation);
-
-                    if (!bridge.load_translation(cancelled)) {
-                        job.error = failure::Backend;
-                        return;
-                    }
-
-                    set_phase(state, phase::Translate);
-                }
-
-                if (!bridge.translate(job.text, job.target_language,
-                                      job.terms.data(), job.terms.size(),
-                                      cancelled, translated) ||
-                    translated.empty()) {
-                    job.error = failure::Backend;
-                    return;
-                }
-            }
-
-            speech = std::move(translated);
+        if (translation && !translate_speech(state, job, cancelled, speech)) {
+            return;
         }
 
         set_phase(state, phase::Prepare);
 
-        if (job.tts_online) {
-            std::string reason;
+        std::vector<std::int16_t> pcm;
+        int sample_rate = 0;
 
-            const std::string voice_id = assets::ensure_online_voice(
-                *state.online_client, job.online_config, job.voice_sample,
-                state.online_voices, cancelled, &reason);
+        const bool synthesized =
+            job.tts_online ? synthesize_online(state, job, speech, cancelled,
+                                               pcm, sample_rate)
+                           : synthesize_local(state, job, speech, cancelled,
+                                              pcm, sample_rate);
 
-            if (voice_id.empty()) {
-                if (!cancelled()) {
-                    if (reason.empty()) {
-                        engine::core::log_warning(
-                            engine::i18n::key::logVoiceCloneFailed,
-                            job.voice_sample.c_str());
-                    } else {
-                        engine::core::log_warning(
-                            engine::i18n::key::logVoiceCloneFailedReason,
-                            job.voice_sample.c_str(), reason.c_str());
-                    }
-                }
-
-                job.error = failure::Asset;
-                return;
-            }
-
-            set_phase(state, phase::Synthesize);
-
-            const bool ok = assets::synthesize_online(
-                *state.online_client, job.online_config, speech, voice_id,
-                cancelled,
-                [&pcm, &sample_rate](std::vector<std::int16_t> chunk,
-                                     std::uint32_t rate) {
-                    if (sample_rate == 0) {
-                        sample_rate = static_cast<int>(rate);
-                    }
-
-                    pcm.insert(pcm.end(), chunk.begin(), chunk.end());
-                });
-
-            if (!ok || cancelled()) {
-                job.error = failure::Backend;
-                return;
-            }
-        } else {
-            engine::inference::bridge &bridge = *state.local_bridge;
-
-            if (!bridge.prepare_speaker(job.voice_sample, cancelled)) {
-                job.error = failure::Asset;
-                return;
-            }
-
-            set_phase(state, phase::Synthesize);
-
-            const bool ok = bridge.synthesize_stream(
-                speech, job.language, job.voice_sample, cancelled,
-                [&pcm, &sample_rate, &cancelled](const float *samples,
-                                                 std::size_t frames,
-                                                 std::int32_t rate) {
-                    if (cancelled() || samples == nullptr || frames == 0 ||
-                        rate <= 0) {
-                        return;
-                    }
-
-                    sample_rate = static_cast<int>(rate);
-                    pcm.reserve(pcm.size() + frames);
-
-                    for (std::size_t index = 0; index < frames; ++index) {
-                        float value = samples[index];
-
-                        if (value > 1.0f) {
-                            value = 1.0f;
-                        } else if (value < -1.0f) {
-                            value = -1.0f;
-                        }
-
-                        pcm.push_back(
-                            static_cast<std::int16_t>(value * 32767.0f));
-                    }
-                });
-
-            if (!ok || cancelled()) {
-                job.error = failure::Backend;
-                return;
-            }
+        if (!synthesized) {
+            return;
         }
 
         job.spoken_text = std::move(speech);
@@ -489,9 +499,7 @@ void submit_job(core::state &game, manager &state,
         state.running.push_back(job);
     }
 
-    engine::core::task_pool *pool = job->tts_online || job->mt_online
-                                        ? game.online_tasks.get()
-                                        : game.tasks.get();
+    engine::core::task_pool *pool = job_pool(game, *job);
 
     if (pool == nullptr || !pool->submit([&state, job]() {
             run_job(state, *job);
@@ -506,6 +514,7 @@ void begin_batch(manager &state, ui::script_state &view, std::size_t total) {
     state.cancelled = std::make_shared<std::atomic<bool>>(false);
     state.failed = 0;
     state.asset_failed = 0;
+    state.status_phase = -1;
     set_phase(state, phase::Idle);
     view.voice_busy = true;
     view.voice_total = total;
@@ -515,18 +524,26 @@ void begin_batch(manager &state, ui::script_state &view, std::size_t total) {
         std::string(engine::i18n::tr(engine::i18n::key::scriptVoiceBusy));
 }
 
-void set_stage_status(ui::script_state &view, phase value, std::size_t line,
-                      std::size_t total) {
-    char buffer[256];
+/** Rebuilds the stage line only when its step or count changed, since the
+    editor redraws every frame while the batch runs. */
+void set_stage_status(manager &state, ui::script_state &view, phase value,
+                      std::size_t line, std::size_t total) {
+    const int step = static_cast<int>(value);
 
-    SDL_snprintf(
-        buffer, sizeof(buffer),
-        engine::i18n::tr(engine::i18n::key::scriptVoiceStepProgress).data(),
-        engine::i18n::tr(phase_key(value)).data(),
-        static_cast<unsigned long long>(line),
-        static_cast<unsigned long long>(total));
+    if (state.status_phase == step && state.status_line == line &&
+        state.status_total == total) {
+        return;
+    }
 
-    view.voice_status = buffer;
+    state.status_phase = step;
+    state.status_line = line;
+    state.status_total = total;
+
+    view.voice_status =
+        engine::i18n::format(engine::i18n::key::scriptVoiceStepProgress,
+                             engine::i18n::tr(phase_key(value)).data(),
+                             static_cast<unsigned long long>(line),
+                             static_cast<unsigned long long>(total));
 }
 
 } // namespace
@@ -643,9 +660,7 @@ void update(core::state &game) {
     }
 
     for (const std::shared_ptr<voice_job> &job : finished) {
-        engine::core::task_pool *pool = job->tts_online || job->mt_online
-                                            ? game.online_tasks.get()
-                                            : game.tasks.get();
+        engine::core::task_pool *pool = job_pool(game, *job);
 
         if (pool != nullptr) {
             pool->poll();
@@ -714,7 +729,7 @@ void update(core::state &game) {
 
     if (running) {
         set_stage_status(
-            view,
+            state, view,
             static_cast<phase>(state.phase.load(std::memory_order_relaxed)),
             std::min(view.voice_done + 1, view.voice_total), view.voice_total);
     }
@@ -734,6 +749,7 @@ void cancel(core::state &game) {
         state.finished.wait(lock, [&state]() { return state.running.empty(); });
         state.done.clear();
         state.cancelled.reset();
+        state.status_phase = -1;
     }
 
     if (game.online_tasks != nullptr) {

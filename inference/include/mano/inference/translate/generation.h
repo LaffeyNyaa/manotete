@@ -11,10 +11,6 @@
 
 namespace mano::inference::translate {
 
-/**
- * Tokenizes the request, runs the generation loop and postprocesses the
- * result through the model public interface.
- */
 std::string generate(translator &model, text::tokenizer &tok,
                      std::string_view text, std::string_view target_language,
                      std::span<const term_view> terms,

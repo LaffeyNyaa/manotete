@@ -1,0 +1,36 @@
+#pragma once
+
+#include "mano/engine/ui/frame.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/state.h"
+
+#include "character_edit_layout.h"
+
+namespace mano::game::ui {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+
+/** Fills the view buffers from the character the editor opened. */
+void sync_character(core::state &game, character_state &view,
+                    const data::character &entry);
+
+/** Draws the character fields above the expression cards. */
+void draw_fields(core::state &game, frame_state &frame, character_state &view,
+                 data::character &entry, const rect &content,
+                 const edit_metrics &metrics, panel_block &panel);
+
+/** Draws the voice sample row and the edit message below the expression
+    cards. */
+void draw_voice_sample(core::state &game, frame_state &frame,
+                       const data::character &entry, const rect &content,
+                       const edit_metrics &metrics);
+
+/** Draws the modal that edits the translation terms of the character. */
+void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
+                      bool interactive);
+
+} // namespace mano::game::ui

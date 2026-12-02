@@ -2,17 +2,14 @@
 
 namespace mano::apps::console {
 
-/** Hands the process the terminal it was launched from, so logs reach it and
-    Ctrl+C, Ctrl+Break or closing it ask the game to quit instead of killing
-    it. A windowed build owns no console, which is why a launch from Explorer
-    keeps the terminal silent and leaves the log file as the only output.
-    Call once at the start of main(), before SDL initializes. */
+/** A windowed build owns no console; this is what lets logs reach the
+    terminal and turns Ctrl+C or closing it into a quit. Call it first. */
 void attach();
 
 /** True once a terminal control event asked the game to quit. */
 bool interrupted();
 
-/** Ends the wait of a terminal that is currently closing. */
+/** Releases a terminal that is closing and waiting for this process. */
 void finish_shutdown();
 
 } // namespace mano::apps::console

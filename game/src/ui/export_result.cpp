@@ -1,6 +1,5 @@
 #include "export_result.h"
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 
@@ -17,19 +16,6 @@ namespace mano::game::ui::script_export {
 namespace {
 
 namespace key = engine::i18n::key;
-
-/** Formats the localized text of `key_text`; translating here instead of at
-    every call site keeps a caller from handing the key id to printf as the
-    format string, which paints the raw id into the message. */
-template <typename... Args>
-std::string format_text(std::string_view key_text, const Args &...args) {
-    char buffer[1024];
-
-    std::snprintf(buffer, sizeof(buffer), engine::i18n::tr(key_text).data(),
-                  args...);
-
-    return buffer;
-}
 
 } // namespace
 
@@ -51,7 +37,9 @@ void report_result(core::state &game) {
         const std::string path = job.chosen().path;
         engine::core::log_info(key::logVideoExportFinished, path.c_str());
 
-        state.message = format_text(key::videoExportDone, path.c_str());
+        state.message =
+            engine::i18n::format(key::videoExportDone, path.c_str());
+
         state.message_modal.target = 1.0f;
         return;
     }

@@ -2,9 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/types.h"
 
 #include "mano/game/core/state.h"
@@ -17,6 +19,8 @@ namespace mano::game::ui {
 using engine::ui::color;
 using engine::ui::frame_state;
 using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
@@ -82,21 +86,48 @@ inline bool play_present_character(const play::room &room,
            !play_observer_role(player) && player.info.scene == scene;
 }
 
+/** A style that only carries the size the labels are measured with. */
+inline text_style measure_style(int size) {
+    text_style style;
+    style.size = size;
+
+    return style;
+}
+
+/** The label shortened to `width` and cached in `out`, so a label that already
+    fits the button is not copied into a new string every frame. */
+inline std::string_view elided(frame_state &frame, std::string_view text,
+                               int size, float width, std::string &out) {
+    frame.text->elide(text, measure_style(size), width, out);
+
+    return out;
+}
+
+/** The character name a player is listed with, or the localized `None` while
+    the player has not picked a character yet. */
+std::string_view display_character_name(const play::player &player);
+
 /** The name a player is listed with; points into the room data. */
-std::string_view play_player_name(const play::player &player);
+std::string_view display_player_name(const play::player &player);
 
-/** The character name a player is listed with; points into the room data. */
-std::string_view play_character_name(const play::player &player);
-
-/** The localized round-trip time of a player, formatted into the ping buffer of
-    `state` so no row builds a string every frame. */
-std::string_view play_ping_text(std::uint32_t ping, play_state &state);
+/** The area a play panel draws into, below the page header. */
+rect overlay_body(const frame_state &frame);
 
 /** Sends the typed chat line and clears it, when it may be sent. */
 void send_play_chat(core::state &game, play_state &state);
 
 /** Draws the scene image and the standing sprites. */
 void draw_play_stage(core::state &game, frame_state &frame, play_state &state);
+
+/** Draws the dialog box, the chat row and the hud. */
+void draw_play_dialog(core::state &game, frame_state &frame, play_state &state);
+
+/** Draws the voice status and the host moderation notice. */
+void draw_play_status(core::state &game, frame_state &frame, play_state &state);
+
+/** Draws the option menus and captures their rows when one opens. */
+void draw_play_options(core::state &game, frame_state &frame,
+                       play_state &state);
 
 /** Draws the hud, the dialog, the voice status and the option menus. */
 void draw_play_menus(core::state &game, frame_state &frame, play_state &state);
@@ -107,5 +138,22 @@ void draw_play_panels(core::state &game, frame_state &frame, play_state &state);
 /** Draws the top notice stack over the panels without taking any input. */
 void draw_play_notices(core::state &game, frame_state &frame,
                        play_state &state);
+
+/** Draws the server panel with its player table. */
+void draw_server(core::state &game, frame_state &frame, play_state &state,
+                 float opacity);
+
+/** Draws the admin panel with its login and kick entries. */
+void draw_admin(core::state &game, frame_state &frame, play_state &state,
+                float opacity);
+
+/** Draws the admin login modal while it fades; `focus_input` focuses the
+    password field on the frame the modal opens. */
+void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
+                      bool open, bool focus_input);
+
+/** Draws the kick player modal while it fades. */
+void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
+                     bool open);
 
 } // namespace mano::game::ui

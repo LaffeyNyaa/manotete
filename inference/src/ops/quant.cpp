@@ -7,23 +7,23 @@
 
 #include "mano/inference/ops/tensor_state.h"
 
+namespace mano::inference::ops {
+
 namespace {
 
 float quant_fp32_from_bits(std::uint32_t bits) {
     float value;
-    memcpy(&value, &bits, sizeof(value));
+    std::memcpy(&value, &bits, sizeof(value));
     return value;
 }
 
 std::uint32_t quant_fp32_to_bits(float value) {
     std::uint32_t bits;
-    memcpy(&bits, &value, sizeof(bits));
+    std::memcpy(&bits, &value, sizeof(bits));
     return bits;
 }
 
 } // namespace
-
-namespace mano::inference::ops {
 
 float fp16_to_fp32(std::uint16_t value) {
     const std::uint32_t w = static_cast<std::uint32_t>(value) << 16;
@@ -100,8 +100,8 @@ int dequantize_f32(const void *data, std::uint64_t element_count, float *out) {
     }
 
     if (data != out) {
-        memcpy(out, data,
-               static_cast<std::size_t>(element_count) * sizeof(float));
+        std::memcpy(out, data,
+                    static_cast<std::size_t>(element_count) * sizeof(float));
     }
 
     return 0;
@@ -146,14 +146,12 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
         std::uint8_t m;
 
         for (int j = 0; j < quant_group_size; j += 64) {
-            mano::inference::ops::quant_scale_min_k4(is + 0, block.scales, &sc,
-                                                     &m);
+            quant_scale_min_k4(is + 0, block.scales, &sc, &m);
 
             const float d1 = d * sc;
             const float m1 = min * m;
 
-            mano::inference::ops::quant_scale_min_k4(is + 1, block.scales, &sc,
-                                                     &m);
+            quant_scale_min_k4(is + 1, block.scales, &sc, &m);
 
             const float d2 = d * sc;
             const float m2 = min * m;

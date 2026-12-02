@@ -1,5 +1,3 @@
-/* Code to waveform decoder primitives: convolutions and network layers. */
-
 #include "mano/inference/tts/code2wav_net.h"
 
 #include <array>
@@ -7,7 +5,6 @@
 #include <cstring>
 
 #include "mano/inference/ops/tensor_state.h"
-
 #include "mano/inference/tts/state.h"
 
 namespace mano::inference::tts {
@@ -90,6 +87,7 @@ void gelu(float *x, std::size_t count) {
 
 void state_alloc(float **slot, std::size_t count) {
     delete[] *slot;
+    *slot = nullptr;
     *slot = new float[count]();
 }
 
@@ -396,6 +394,8 @@ int transformer_layer_forward(decoder &weights, persistence &state,
             static_cast<std::size_t>(frames) * head_dim * sizeof(float));
     }
 
+    /* The first window has no history yet, so early queries skip the empty part
+       of the prefix instead of attending padding. */
     const int warm =
         static_cast<int>(static_cast<float>(prefix) - 0.5F - base) + 1;
 

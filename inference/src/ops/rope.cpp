@@ -14,10 +14,6 @@ int rope_apply(float *x, const std::int32_t *const pos[3],
     float *cache =
         static_cast<float *>(arena.alloc(rope_workspace_size(head_dim)));
 
-    if (cache == nullptr) {
-        return -2;
-    }
-
     const int half = head_dim / 2;
 
     const float theta_scale =

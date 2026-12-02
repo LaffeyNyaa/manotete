@@ -1,0 +1,254 @@
+#include "recording_manager_shared.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <string_view>
+#include <vector>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/recording/library.h"
+#include "mano/game/recording/paths.h"
+#include "mano/game/ui/screen.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::corners;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::widget_id;
+using engine::ui::widget_key;
+
+namespace key = engine::i18n::key;
+namespace theme = engine::ui::theme;
+
+bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
+                   const recording::recording_info &entry, bool selected) {
+    engine::ui::widget_state &widget = frame.state(id);
+
+    const bool pressed = engine::ui::pressable(frame, id, box, widget, true);
+
+    engine::ui::color face =
+        selected ? theme::control_hover
+                 : engine::ui::mix(theme::control, theme::control_hover,
+                                   widget.hover);
+
+    face = engine::ui::mix(face, theme::control_press, widget.press);
+
+    const engine::ui::color line =
+        selected
+            ? theme::accent
+            : engine::ui::mix(theme::border, theme::border_hover, widget.hover);
+
+    const corners radius{theme::control_radius};
+
+    frame.draw->fill_rounded(box, face, radius);
+    frame.draw->stroke(box, line, radius, theme::stroke);
+
+    const float line_top =
+        box.y + (list_row_height - row_first_line - row_second_line) * 0.5f;
+
+    const float text_width = box.w - row_text_padding * 2.0f;
+    const float map_width = text_width * 0.42f;
+    const float room_width = text_width - map_width - action_gap;
+
+    const std::string_view room = entry.meta.room_name.empty()
+                                      ? std::string_view(entry.name)
+                                      : std::string_view(entry.meta.room_name);
+
+    engine::ui::text_style room_style = engine::ui::make_text_style(
+        18, theme::body_text, text_align::Left, row_first_line);
+
+    room_style.ellipsis = true;
+
+    frame.text->draw(
+        *frame.draw, room,
+        {box.x + row_text_padding, line_top, room_width, row_first_line},
+
+        room_style);
+
+    engine::ui::text_style map_style = engine::ui::make_text_style(
+        16, theme::secondary, text_align::Right, row_first_line);
+
+    map_style.ellipsis = true;
+
+    frame.text->draw(*frame.draw, entry.meta.map_name,
+
+                     {box.x + row_text_padding + room_width + action_gap,
+                      line_top, map_width, row_first_line},
+
+                     map_style);
+
+    frame.text->draw(*frame.draw, wall_clock(entry.meta.start_ms),
+
+                     {box.x + row_text_padding, line_top + row_first_line,
+                      text_width, row_second_line},
+
+                     engine::ui::make_text_style(16, theme::secondary,
+                                                 text_align::Left,
+                                                 row_second_line));
+
+    return pressed;
+}
+
+/** Draws the four library actions with one shared width: filling the column
+    takes priority over per-label measurement, except when a label would clip.
+ */
+void draw_actions(core::state &game, frame_state &frame,
+                  recording_manager_state &state, const rect &content,
+                  float top) {
+    const std::array<std::string_view, 4> labels{
+        engine::i18n::tr(key::recordingActionRename),
+        engine::i18n::tr(key::commonDelete),
+        engine::i18n::tr(key::commonImport),
+        engine::i18n::tr(key::commonExport)};
+
+    const std::array<widget_id, 4> ids{
+        widget_key("recording-rename"), widget_key("recording-delete"),
+        widget_key("recording-import"), widget_key("recording-export")};
+
+    const std::size_t count = game.recordings->entries().size();
+    const bool busy = game.recordings->scanning() || game.recordings->busy();
+    const bool selected = count > 0 && state.selected < count;
+
+    const std::array<bool, 4> enabled{selected && !busy, selected && !busy,
+                                      !busy, selected && !busy};
+
+    float measured = 0.0f;
+
+    for (const std::string_view label : labels) {
+        measured = std::max(measured, button_width(frame, label));
+    }
+
+    const float width =
+        std::max((content.w - action_gap * 3.0f) / 4.0f, measured);
+
+    float x = content.x;
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        engine::ui::button_style style;
+        style.disabled = !enabled[index];
+
+        const rect box{x, top, width, engine::ui::row_height};
+
+        const bool pressed =
+            engine::ui::button(frame, ids[index], box, labels[index], style);
+
+        x += width + action_gap;
+
+        if (!pressed || !enabled[index]) {
+            continue;
+        }
+
+        switch (index) {
+        case 0:
+            store_text(state.name.data(), state.name.size(),
+                       game.recordings->entries()[state.selected].name);
+
+            state.name_focus = true;
+            state.rename_open = true;
+            state.rename_modal.target = 1.0f;
+
+            break;
+        case 1:
+            state.delete_open = true;
+            state.delete_modal.target = 1.0f;
+            break;
+        case 2:
+            state.pending_action = recording_manager_state::action::Import;
+
+            core::open_dialog(game, core::dialog_kind::RecordingImport,
+                              key::recordingFilter, "manorecord");
+
+            break;
+        case 3:
+            state.pending_action = recording_manager_state::action::Export;
+            game.recording_export_index = state.selected;
+
+            core::open_save_dialog(
+                game, core::dialog_kind::RecordingExport, key::recordingFilter,
+                "manorecord",
+
+                game.recordings->entries()[state.selected].name +
+                    recording::package_extension);
+
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+} // namespace
+
+void draw_list_column(core::state &game, frame_state &frame,
+                      recording_manager_state &state,
+                      const column_boxes &boxes) {
+    const corners panel_radius{theme::panel_radius};
+
+    frame.draw->fill_rounded(boxes.left_panel, theme::panel, panel_radius);
+
+    frame.draw->stroke(boxes.left_panel, theme::border, panel_radius,
+                       theme::stroke);
+
+    const std::vector<recording::recording_info> &entries =
+        game.recordings->entries();
+
+    const std::size_t count = entries.size();
+    const bool scanning = game.recordings->scanning();
+
+    if (scanning || count == 0) {
+        const std::string_view text = engine::i18n::tr(
+            scanning ? key::recordingListLoading : key::recordingListEmpty);
+
+        label(frame, boxes.list, text, 18, theme::secondary,
+              text_align::Center);
+    } else {
+        const float step = list_row_height + list_row_gap;
+
+        const float content_height =
+            static_cast<float>(count) * step - list_row_gap;
+
+        if (state.reveal_selection) {
+            reveal_selection(frame, state, boxes.list, content_height);
+            state.reveal_selection = false;
+        }
+
+        const float offset = engine::ui::scroll_area(
+            frame, widget_key("recording-list"), boxes.list, content_height);
+
+        state.list_scroll = offset;
+
+        for (std::size_t index = 0; index < count; ++index) {
+            const rect row{boxes.list.x,
+                           boxes.list.y - offset +
+                               static_cast<float>(index) * step,
+                           boxes.list.w, list_row_height};
+
+            if (row.bottom() < boxes.list.y || row.y > boxes.list.bottom()) {
+                continue;
+            }
+
+            if (draw_list_row(frame, widget_key("recording-row", index), row,
+                              entries[index], index == state.selected)) {
+                state.selected = index;
+            }
+        }
+
+        engine::ui::scroll_area_end(frame, widget_key("recording-list"),
+                                    boxes.list, content_height, offset);
+    }
+
+    draw_actions(game, frame, state, boxes.left_content, boxes.actions_top);
+}
+
+} // namespace mano::game::ui

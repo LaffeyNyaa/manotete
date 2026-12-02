@@ -17,7 +17,7 @@ namespace mano::engine::media::audio_detail {
 
 namespace {
 
-/** One resampled stereo frame from an interleaved clip. */
+/** One resampled stereo frame from the ring. */
 struct stereo_frame {
     float left = 0.0f;
     float right = 0.0f;
@@ -264,45 +264,52 @@ bool advance_music_transition(audio_state &state) {
 } // namespace
 
 void set_music_volume(audio_state &state, float volume) {
-    SDL_LockMutex(state.lock);
+    const state_guard guard = lock_state(state);
+
     state.music_volume = SDL_clamp(volume, 0.0f, 1.0f);
-    SDL_UnlockMutex(state.lock);
 }
 
 void play_music(audio_state &state, const std::string &path, float gain,
                 bool loop, float fade_seconds) {
+    if (state.stream == nullptr) {
+        // Without a device the mixer never drains the ring, so a decode thread
+        // would fill it and then poll forever; stay silent instead.
+        return;
+    }
+
     music_action action = music_action::Switch;
 
-    SDL_LockMutex(state.lock);
+    {
+        const state_guard guard = lock_state(state);
 
-    const bool matches_current =
-        state.music.stream != nullptr &&
-        same_track(state.music.path, *state.music.stream, path, loop);
+        const bool matches_current =
+            state.music.stream != nullptr &&
+            same_track(state.music.path, *state.music.stream, path, loop);
 
-    const bool matches_next =
-        state.music_next.stream != nullptr &&
-        same_track(state.music_next.path, *state.music_next.stream, path, loop);
+        const bool matches_next =
+            state.music_next.stream != nullptr &&
+            same_track(state.music_next.path, *state.music_next.stream, path,
+                       loop);
 
-    const bool interrupted = music_interrupted(state);
-    const bool drained = state.music.finished;
+        const bool interrupted = music_interrupted(state);
+        const bool drained = state.music.finished;
 
-    if (matches_next || (matches_current && !interrupted && !drained)) {
-        action = music_action::Keep;
-    } else if (matches_current && !music_silent(state)) {
-        action = music_action::Resume;
+        if (matches_next || (matches_current && !interrupted && !drained)) {
+            action = music_action::Keep;
+        } else if (matches_current && !music_silent(state)) {
+            action = music_action::Resume;
+        }
+
+        if (action == music_action::Resume) {
+            cancel_request(state);
+            state.music_stopping = false;
+
+            state.music_envelope =
+                envelope_to(state.music_envelope.gain, 1.0f, fade_seconds);
+
+            clear_flags(state);
+        }
     }
-
-    if (action == music_action::Resume) {
-        cancel_request(state);
-        state.music_stopping = false;
-
-        state.music_envelope =
-            envelope_to(state.music_envelope.gain, 1.0f, fade_seconds);
-
-        clear_flags(state);
-    }
-
-    SDL_UnlockMutex(state.lock);
 
     if (action != music_action::Switch) {
         return;
@@ -320,27 +327,27 @@ void play_music(audio_state &state, const std::string &path, float gain,
     request.source_gain = gain;
     request.fade_seconds = fade_seconds;
 
-    SDL_LockMutex(state.lock);
+    {
+        const state_guard guard = lock_state(state);
 
-    cancel_request(state);
-    clear_flags(state);
-    state.music_stopping = false;
+        cancel_request(state);
+        clear_flags(state);
+        state.music_stopping = false;
 
-    if (music_silent(state) || fade_seconds <= 0.0f) {
-        release_music(state);
-        start_music(state, std::move(request));
-    } else {
-        state.music_next = std::move(request);
+        if (music_silent(state) || fade_seconds <= 0.0f) {
+            release_music(state);
+            start_music(state, std::move(request));
+        } else {
+            state.music_next = std::move(request);
 
-        state.music_envelope =
-            envelope_to(state.music_envelope.gain, 0.0f, fade_seconds);
+            state.music_envelope =
+                envelope_to(state.music_envelope.gain, 0.0f, fade_seconds);
+        }
     }
-
-    SDL_UnlockMutex(state.lock);
 }
 
 void stop_music(audio_state &state, float fade_seconds) {
-    SDL_LockMutex(state.lock);
+    const state_guard guard = lock_state(state);
 
     cancel_request(state);
     clear_flags(state);
@@ -355,8 +362,6 @@ void stop_music(audio_state &state, float fade_seconds) {
         state.music_envelope =
             envelope_to(state.music_envelope.gain, 0.0f, fade_seconds);
     }
-
-    SDL_UnlockMutex(state.lock);
 }
 
 void set_music_loop(audio_state &state, bool loop) {
@@ -364,30 +369,31 @@ void set_music_loop(audio_state &state, bool loop) {
     float gain = 1.0f;
     bool restart = false;
 
-    SDL_LockMutex(state.lock);
+    {
+        const state_guard guard = lock_state(state);
 
-    const music_playback &music = state.music;
+        const music_playback &music = state.music;
 
-    if (music.stream != nullptr) {
-        music.stream->loop.store(loop, std::memory_order_release);
+        if (music.stream != nullptr) {
+            music.stream->loop.store(loop, std::memory_order_release);
+        }
+
+        if (state.music_next.stream != nullptr) {
+            state.music_next.stream->loop.store(loop,
+                                                std::memory_order_release);
+        }
+
+        restart = loop && music.stream != nullptr && !music.path.empty() &&
+                  state.music_next.stream == nullptr &&
+                  !music.stream->failed.load(std::memory_order_acquire) &&
+                  (music.finished ||
+                   music.stream->ended.load(std::memory_order_acquire));
+
+        if (restart) {
+            path = music.path;
+            gain = music.source_gain;
+        }
     }
-
-    if (state.music_next.stream != nullptr) {
-        state.music_next.stream->loop.store(loop, std::memory_order_release);
-    }
-
-    restart =
-        loop && music.stream != nullptr && !music.path.empty() &&
-        state.music_next.stream == nullptr &&
-        !music.stream->failed.load(std::memory_order_acquire) &&
-        (music.finished || music.stream->ended.load(std::memory_order_acquire));
-
-    if (restart) {
-        path = music.path;
-        gain = music.source_gain;
-    }
-
-    SDL_UnlockMutex(state.lock);
 
     if (!restart) {
         return;
@@ -404,17 +410,17 @@ void set_music_loop(audio_state &state, bool loop) {
     request.path = path;
     request.source_gain = gain;
 
-    SDL_LockMutex(state.lock);
+    {
+        const state_guard guard = lock_state(state);
 
-    clear_flags(state);
-    state.music_stopping = false;
+        clear_flags(state);
+        state.music_stopping = false;
 
-    state.music_next = std::move(request);
+        state.music_next = std::move(request);
 
-    state.music_envelope =
-        envelope_to(state.music_envelope.gain, 0.0f, music_fade_seconds);
-
-    SDL_UnlockMutex(state.lock);
+        state.music_envelope =
+            envelope_to(state.music_envelope.gain, 0.0f, music_fade_seconds);
+    }
 }
 
 void mix_music(audio_state &state, float *buffer, std::size_t frames) {
@@ -430,14 +436,12 @@ void mix_music(audio_state &state, float *buffer, std::size_t frames) {
 }
 
 bool music_active(audio_state &state) {
-    SDL_LockMutex(state.lock);
+    const state_guard guard = lock_state(state);
 
     const bool active =
         !state.music_stopping &&
         (state.music_next.stream != nullptr ||
          (state.music.stream != nullptr && !state.music.finished));
-
-    SDL_UnlockMutex(state.lock);
 
     return active;
 }

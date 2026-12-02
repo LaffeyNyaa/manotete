@@ -143,7 +143,7 @@ TEST_CASE("leaving a screen clears its transient dialogs", "[ui]") {
     REQUIRE(game.error_open);
 }
 
-TEST_CASE("a package decision waiting for an answer survives a screen change",
+TEST_CASE("a package decision or running import survives a screen change",
           "[ui]") {
     state game;
 
@@ -154,10 +154,6 @@ TEST_CASE("a package decision waiting for an answer survives a screen change",
 
     REQUIRE(game.package_modal_active == package_modal::Overwrite);
     REQUIRE(game.package_overwrite_text == "overwrite?");
-}
-
-TEST_CASE("a running package import survives a screen change", "[ui]") {
-    state game;
 
     game.package_job = std::make_unique<package_import_job>();
     game.package_job->stage = package_stage::Import;

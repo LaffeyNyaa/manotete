@@ -107,10 +107,12 @@ std::size_t next_available(const std::vector<std::size_t> &playlist,
     return no_index;
 }
 
-/** Measures the track at `ordinal` on the hashing pool. The clock stays stopped
-    until the answer arrives, so a track is never given time its file did not
-    define and the switch to the next one waits until this one really ended. */
-void request_probe(server_state &state, std::size_t ordinal) {
+/** Measures the track at `map_index` on the hashing pool. The clock stays
+    stopped until the answer arrives, so a track is never given time its file
+   did not define and the switch to the next one waits until this one really
+   ended. The wire ordinal is the playlist position, which is not the map index
+   once the playlist skips non-global tracks. */
+void request_probe(server_state &state, std::size_t map_index) {
     session &session_data = *state.owner;
 
     state.music_length_ms = 0;
@@ -118,7 +120,7 @@ void request_probe(server_state &state, std::size_t ordinal) {
     state.music_clock_running = false;
     state.music_probe_token += 1;
 
-    const std::string path = session_data.map.musics[ordinal].path;
+    const std::string path = session_data.map.musics[map_index].path;
 
     length_probe &probe = active_probe();
     probe.token = state.music_probe_token;
@@ -175,7 +177,7 @@ void start_room_music(server_state &state) {
 
     state.music_index = static_cast<std::uint32_t>(ordinal);
     broadcast_global_music(session_data, state.music_index);
-    request_probe(state, ordinal);
+    request_probe(state, playlist[ordinal]);
 }
 
 void advance_room_music(server_state &state) {
@@ -250,7 +252,7 @@ void advance_room_music(server_state &state) {
     engine::core::log_info(engine::i18n::key::logGlobalMusicAdvanced,
                            static_cast<unsigned long long>(state.music_index));
 
-    request_probe(state, ordinal);
+    request_probe(state, playlist[ordinal]);
 }
 
 void stop_room_music(server_state &state) {
@@ -260,6 +262,20 @@ void stop_room_music(server_state &state) {
     state.music_clock_running = false;
 
     discard_probe(state);
+}
+
+void broadcast_global_music(session &session_data, std::uint32_t index) {
+    apply_global_music(session_data, index);
+
+    if (session_data.server_state == nullptr) {
+        return;
+    }
+
+    message_global_music message{};
+    message.index = index;
+
+    session_data.server_state->broadcast(msg::GlobalMusic, &message,
+                                         sizeof(message), false);
 }
 
 } // namespace mano::game::net

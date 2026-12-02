@@ -29,19 +29,6 @@ constexpr double import_max_seconds = 60.0;
 constexpr int import_min_rate = 16000;
 constexpr float import_quality = 90.0f;
 
-/** File name of `path` without its directories or extension. */
-std::string path_stem(std::string_view path) {
-    const std::size_t slash = path.find_last_of("/\\");
-
-    const std::string_view base =
-        slash == std::string_view::npos ? path : path.substr(slash + 1);
-
-    const std::size_t dot = base.find_last_of('.');
-
-    return std::string(dot == std::string_view::npos ? base
-                                                     : base.substr(0, dot));
-}
-
 /** Short random id used as the stored stem of an imported music file. */
 std::string random_music_id() {
     std::random_device device;
@@ -65,6 +52,17 @@ void show_import_error(core::state &game, std::string_view reason) {
     ui::show_error(game, title, message);
 }
 
+/** Swaps a converted temporary file in as `target`, so a rejected conversion
+    never truncates or deletes the file it would have replaced. */
+bool commit_import(const std::string &staged, const std::string &target) {
+    if (engine::platform::file::rename(staged, target)) {
+        return true;
+    }
+
+    engine::platform::file::remove(staged);
+    return false;
+}
+
 void import_image(import_job &job) {
     std::optional<engine::media::image> image =
         engine::media::image::load(job.source);
@@ -83,11 +81,16 @@ void import_image(import_job &job) {
         image->scale_to_fit(import_sprite_edge);
     }
 
-    if (image->save_webp(job.target, import_quality)) {
-        job.ok = true;
-    } else {
+    const std::string staged = engine::platform::file::temp_path(job.target);
+
+    if (!image->save_webp(staged, import_quality) ||
+        !commit_import(staged, job.target)) {
+        engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
+        return;
     }
+
+    job.ok = true;
 }
 
 void import_voice(import_job &job) {
@@ -107,36 +110,34 @@ void import_voice(import_job &job) {
                                       static_cast<double>(clip.sample_rate)
                                 : 0.0;
 
-    const bool written =
-        extension_is(job.source.c_str(), "mp3")
-            ? engine::platform::file::copy(job.source, job.target)
-            : [&]() {
-                  try {
-                      engine::media::encode_mp3(job.target, clip.samples.data(),
-                                                clip.samples.size(),
-                                                clip.sample_rate);
+    const std::string staged = engine::platform::file::temp_path(job.target);
+    bool written = false;
 
-                      return true;
-                  } catch (const std::exception &) {
-                      return false;
-                  }
-              }();
+    if (engine::platform::file::has_extension(job.source, "mp3")) {
+        written = engine::platform::file::copy(job.source, staged);
+    } else {
+        try {
+            engine::media::encode_mp3(staged, clip.samples.data(),
+                                      clip.samples.size(), clip.sample_rate);
+
+            written = true;
+        } catch (const std::exception &) {
+            written = false;
+        }
+    }
 
     if (!written) {
+        engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
         return;
     }
 
-    SDL_PathInfo info;
-
-    const unsigned long long size =
-        SDL_GetPathInfo(job.target.c_str(), &info)
-            ? static_cast<unsigned long long>(info.size)
-            : 0ULL;
+    const std::optional<std::size_t> size =
+        engine::platform::file::size(staged);
 
     std::string_view reason;
 
-    if (size == 0ULL || size > max_voice_bytes ||
+    if (!size.has_value() || *size == 0U || *size > max_voice_bytes ||
         duration < import_min_seconds || duration > import_max_seconds) {
         reason = engine::i18n::key::errVoiceSpec;
     } else if (sample_rate < import_min_rate) {
@@ -144,20 +145,25 @@ void import_voice(import_job &job) {
     }
 
     if (!reason.empty()) {
-        engine::platform::file::remove(job.target);
+        engine::platform::file::remove(staged);
         job.failure = reason;
+        return;
+    }
+
+    if (!commit_import(staged, job.target)) {
+        job.failure = engine::i18n::key::errSaveFailed;
         return;
     }
 
     job.ok = true;
 }
 
-/** Converts any supported voice file to the line's mp3 without duration or
-    sample-rate limits; the editor is allowed to import long recordings. The
-    decoded clip is normalized to the shared voice reference loudness, so the
-    Voice volume setting treats an imported voice like a synthesized one. */
+/** Converts a supported voice file to the line's mp3 at any length, normalized
+    to the shared reference loudness so it matches a synthesized voice. */
 void import_voice_custom(import_job &job) {
-    const bool source_ogg = extension_is(job.source.c_str(), "ogg");
+    const bool source_ogg =
+        engine::platform::file::has_extension(job.source, "ogg");
+
     engine::media::clip clip;
 
     try {
@@ -191,10 +197,18 @@ void import_voice_custom(import_job &job) {
     engine::media::normalize_voice_clip(clip.samples.data(),
                                         clip.samples.size());
 
+    const std::string staged = engine::platform::file::temp_path(job.target);
+
     try {
-        engine::media::encode_mp3(job.target, clip.samples.data(),
+        engine::media::encode_mp3(staged, clip.samples.data(),
                                   clip.samples.size(), clip.sample_rate);
     } catch (const std::exception &) {
+        engine::platform::file::remove(staged);
+        job.failure = engine::i18n::key::errSaveFailed;
+        return;
+    }
+
+    if (!commit_import(staged, job.target)) {
         job.failure = engine::i18n::key::errSaveFailed;
         return;
     }
@@ -203,8 +217,11 @@ void import_voice_custom(import_job &job) {
 }
 
 void import_music(import_job &job) {
-    const bool source_ogg = extension_is(job.source.c_str(), "ogg");
-    const bool source_mp3 = extension_is(job.source.c_str(), "mp3");
+    const bool source_ogg =
+        engine::platform::file::has_extension(job.source, "ogg");
+
+    const bool source_mp3 =
+        engine::platform::file::has_extension(job.source, "mp3");
 
     if (!source_ogg && !source_mp3) {
         job.failure = engine::i18n::key::errMusicSpec;
@@ -219,6 +236,8 @@ void import_music(import_job &job) {
         return;
     }
 
+    const std::string staged = engine::platform::file::temp_path(job.target);
+
     if (source_ogg) {
         try {
             job.gain = engine::media::ogg_loudness_gain(job.source);
@@ -227,7 +246,13 @@ void import_music(import_job &job) {
             return;
         }
 
-        if (!engine::platform::file::copy(job.source, job.target)) {
+        if (!engine::platform::file::copy(job.source, staged)) {
+            engine::platform::file::remove(staged);
+            job.failure = engine::i18n::key::errSaveFailed;
+            return;
+        }
+
+        if (!commit_import(staged, job.target)) {
             job.failure = engine::i18n::key::errSaveFailed;
             return;
         }
@@ -246,18 +271,24 @@ void import_music(import_job &job) {
     }
 
     try {
-        engine::media::encode_ogg(job.target, clip.samples.data(),
+        engine::media::encode_ogg(staged, clip.samples.data(),
                                   clip.frame_count(), clip.sample_rate);
     } catch (const std::exception &) {
+        engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
         return;
     }
 
     try {
-        job.gain = engine::media::ogg_loudness_gain(job.target);
+        job.gain = engine::media::ogg_loudness_gain(staged);
     } catch (const std::exception &) {
-        engine::platform::file::remove(job.target);
+        engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errMusicSpec;
+        return;
+    }
+
+    if (!commit_import(staged, job.target)) {
+        job.failure = engine::i18n::key::errSaveFailed;
         return;
     }
 
@@ -405,7 +436,7 @@ void apply_import(core::state &game, import_job &job) {
 
     if (music) {
         data::music_track track;
-        track.id = path_stem(job.target);
+        track.id = engine::platform::file::stem(job.target);
         track.name = job.label;
         track.rel = "maps/" + map_data->id + "/music/" + track.id + ".ogg";
         track.gain = job.gain;
@@ -565,7 +596,7 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         generated_name = random_music_id() + ".ogg";
         name = generated_name.c_str();
         job->owner_index = map_editor.map_index;
-        job->label = path_stem(path);
+        job->label = engine::platform::file::stem(path);
         break;
     }
     case core::dialog_kind::ScriptImport:

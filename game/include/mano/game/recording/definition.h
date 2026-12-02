@@ -62,7 +62,8 @@ bool read_map_definition(const std::string &directory, map_definition &out,
 bool write_map_definition(const std::string &directory,
                           const map_definition &value, std::string &error);
 
-/** Appends one character definition to the recording's definition log. */
+/** Appends one character definition to the recording's definition log; a failed
+    append leaves the log unchanged. */
 bool append_character_definition(const std::string &directory,
                                  const character_definition &value,
                                  std::string &error);

@@ -7,8 +7,8 @@
 namespace mano::inference::ops {
 
 /**
- * Per layer key value cache. Buffers are laid out as
- * [n_kv_head, max_seq, head_dim] and owned by the cache.
+ * Buffers are laid out as [n_kv_head, max_seq, head_dim] and owned by the
+ * cache.
  */
 class kv_cache {
   public:
@@ -26,8 +26,7 @@ class kv_cache {
     void destroy();
 
     /**
-     * Appends seq tokens of [n_kv_head, seq, head_dim] rows and advances the
-     * cache position.
+     * Appends [n_kv_head, seq, head_dim] rows and advances the cache position.
      */
     int append(const float *k, const float *v, int seq);
 
@@ -52,7 +51,7 @@ class kv_cache {
 int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
                  float *out, arena &arena);
 
-/** Same as attention_kv, reproducing the llama.cpp flash attention path. */
+/** Reproduces the llama.cpp flash attention path. */
 int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
                     int seq_q, float *out, arena &arena);
 

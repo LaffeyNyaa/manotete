@@ -1,5 +1,3 @@
-/* Per-thread cancellation check consulted by the long model loading loops. */
-
 #include "mano/inference/cancel.h"
 
 namespace mano::inference {

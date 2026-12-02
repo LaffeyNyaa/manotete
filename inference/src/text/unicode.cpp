@@ -6,6 +6,11 @@ namespace mano::inference::text {
 
 bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
                            std::uint64_t *offset, std::uint32_t *out) {
+    if (*offset >= length) {
+        *out = 0xFFFDu;
+        return false;
+    }
+
     std::uint8_t first = static_cast<std::uint8_t>(text[*offset]);
     std::uint32_t value = 0;
     std::uint64_t used = 1;

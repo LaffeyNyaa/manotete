@@ -1,12 +1,13 @@
-#include "mano/inference/tts/gpu_pipeline.h"
+#include "mano/inference/tts/gpu_code2wav.h"
 
 #include <cmath>
-#include <cstring>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
-#include <vector>
 
+#include "code2wav_window.h"
 #include "mano/inference/log.h"
-#include "mano/inference/tts/gpu_code2wav.h"
+#include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/state.h"
 #include "mano/inference/tts/weights.h"
 
@@ -89,7 +90,6 @@ void gpu_code2wav_reset(const decoder &cw, pipeline &tg) {
         }
 
         const std::vector<float> zeros(state_max, 0.0f);
-        bool ok = true;
         zero(device, dev.pre_conv_state, zeros.data(), 2u * n_embd);
         zero(device, dev.dac_entry_state, zeros.data(), 6u * ch);
 
@@ -97,7 +97,7 @@ void gpu_code2wav_reset(const decoder &cw, pipeline &tg) {
              6u * static_cast<std::size_t>(
                       cw.dac_out_channels[cw.dac_n_block - 1]));
 
-        for (int l = 0; l < cw.transformer_n_layer && ok; ++l) {
+        for (int l = 0; l < cw.transformer_n_layer; ++l) {
             zero(device, dev.transformer[l].state, zeros.data(),
                  prefix * kv_ch);
 
@@ -105,11 +105,11 @@ void gpu_code2wav_reset(const decoder &cw, pipeline &tg) {
                  prefix * kv_ch);
         }
 
-        for (int i = 0; i < cw.up_n_block && ok; ++i) {
+        for (int i = 0; i < cw.up_n_block; ++i) {
             zero(device, dev.up[i].dw_state, zeros.data(), 6u * ch);
         }
 
-        for (int i = 0; i < cw.dac_n_block && ok; ++i) {
+        for (int i = 0; i < cw.dac_n_block; ++i) {
             const std::size_t oc =
                 static_cast<std::size_t>(cw.dac_out_channels[i]);
 
@@ -118,7 +118,7 @@ void gpu_code2wav_reset(const decoder &cw, pipeline &tg) {
 
             zero(device, dev.dac[i].tail, zeros.data(), stride * oc);
 
-            for (int r = 0; r < cw.dac_n_res && ok; ++r) {
+            for (int r = 0; r < cw.dac_n_res; ++r) {
                 const std::size_t dilation =
                     static_cast<std::size_t>(dilations[r]);
 
@@ -174,41 +174,15 @@ int gpu_code2wav_decode(const decoder &cw, pipeline &tg,
     }
 
     try {
-        std::int32_t padded[codebooks * window_frames];
+        return decode_windows(codes_group_major, frame_count, out_pcm,
+                              [&](const std::int32_t *window_codes, int frames,
+                                  float *window_pcm) {
+                                  batch(cw, tg, window_codes,
+                                        static_cast<std::uint32_t>(frames),
+                                        window_pcm);
 
-        std::vector<float> batch_pcm(static_cast<std::size_t>(window_frames) *
-                                     samples_per_frame);
-
-        std::size_t written = 0;
-
-        for (int start = 0; start < frame_count; start += window_frames) {
-            int frames = frame_count - start;
-
-            if (frames > window_frames) {
-                frames = window_frames;
-            }
-
-            std::memset(padded, 0, sizeof(padded));
-
-            for (int g = 0; g < codebooks; ++g) {
-                std::memcpy(
-                    padded + static_cast<std::size_t>(g) * window_frames,
-                    codes_group_major +
-                        static_cast<std::size_t>(g) * frame_count + start,
-                    static_cast<std::size_t>(frames) * sizeof(std::int32_t));
-            }
-
-            batch(cw, tg, padded, static_cast<std::uint32_t>(frames),
-                  batch_pcm.data());
-
-            std::memcpy(out_pcm + written, batch_pcm.data(),
-                        static_cast<std::size_t>(frames) * samples_per_frame *
-                            sizeof(float));
-
-            written += static_cast<std::size_t>(frames) * samples_per_frame;
-        }
-
-        return 0;
+                                  return 0;
+                              });
     } catch (...) {
         return -1;
     }

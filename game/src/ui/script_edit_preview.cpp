@@ -1,15 +1,13 @@
 #include "script_edit_preview.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <string>
 
 #include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
 
 #include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/state.h"
 
@@ -28,10 +26,6 @@ constexpr float preview_black_fade = 0.5f;
     deliberate transition rather than a flash. */
 constexpr float preview_black_hold = 1.0f;
 
-int frame_count_for(double seconds, int frame_rate) {
-    return std::max(1, static_cast<int>(std::ceil(seconds * frame_rate)));
-}
-
 std::size_t total_lines(const data::script_document &script) {
     std::size_t total = 0;
 
@@ -44,91 +38,6 @@ std::size_t total_lines(const data::script_document &script) {
 
 float preview_black_alpha(const preview_black &black) {
     return std::clamp(black.alpha, 0.0f, 1.0f);
-}
-
-} // namespace
-
-void play_line_music(core::state &game, script_state &state,
-                     const data::map *map, const data::script_line *line) {
-    if (state.export_mode) {
-        return;
-    }
-
-    std::string wanted;
-    float gain = 1.0f;
-
-    if (map != nullptr && line != nullptr) {
-        const std::size_t music = map->music_index(line->music_id);
-
-        if (music != SIZE_MAX) {
-            wanted = game.data->path(map->musics[music].rel);
-            gain = map->musics[music].gain;
-        }
-    }
-
-    if (wanted == state.preview_music_path) {
-        return;
-    }
-
-    state.preview_music_path = wanted;
-
-    if (game.audio == nullptr) {
-        return;
-    }
-
-    if (wanted.empty()) {
-        game.audio->stop_music();
-    } else {
-        game.audio->play_music(wanted, gain, true);
-    }
-}
-
-void start_preview_line(core::state &game, script_state &state,
-                        const data::map *map, std::size_t scene,
-                        const data::script_line *line) {
-    stop_voice_preview(game, state);
-
-    state.preview_timer = 0.0f;
-    state.voice_mode = voice_preview_mode::None;
-    state.voice_pending = false;
-    state.voice_finished = false;
-    state.voice_remaining = 0.0f;
-    state.preview_delay_frames = 0;
-    state.preview_typer_frames = 0;
-    state.preview_voice_frames = 0;
-
-    if (state.export_mode) {
-        if (state.export_voice_durations != nullptr &&
-            state.preview_line < state.export_voice_durations->size()) {
-            const double seconds =
-                (*state.export_voice_durations)[state.preview_line];
-
-            if (seconds > 0.0) {
-                state.voice_mode = voice_preview_mode::Line;
-
-                state.preview_voice_frames =
-                    frame_count_for(seconds, state.export_frame_rate);
-
-                state.voice_remaining = static_cast<float>(seconds);
-                state.voice_finished = state.preview_voice_frames <= 0;
-            }
-        }
-
-        return;
-    }
-
-    play_line_music(game, state, map, line);
-
-    if (line == nullptr || !line->voice_ready || line->voice.empty()) {
-        return;
-    }
-
-    state.voice_mode = voice_preview_mode::Line;
-
-    if (request_voice_preview(game, state, line->voice,
-                              scene_of(game, scene)) == 0) {
-        state.voice_mode = voice_preview_mode::None;
-    }
 }
 
 void begin_preview_closing(core::state &game, script_state &state) {
@@ -172,66 +81,24 @@ void finish_preview_content(core::state &game, script_state &state) {
     }
 }
 
-void update_preview_black(core::state &game, script_state &state, float delta) {
-    preview_black &black = state.black;
+} // namespace
 
-    switch (black.phase) {
-    case preview_black_phase::Cover:
-        black.alpha += delta / preview_black_fade;
+bool preview_available(core::state &game, bool scene_only) {
+    data::script_document *script = current_script(game);
 
-        if (black.alpha < 1.0f) {
-            break;
-        }
-
-        black.alpha = 1.0f;
-        black.phase = preview_black_phase::Hold;
-        black.held = 0.0f;
-
-        if (black.closing) {
-            finish_preview_content(game, state);
-        }
-
-        break;
-    case preview_black_phase::Hold:
-        black.held += delta;
-
-        if (black.held < preview_black_hold) {
-            break;
-        }
-
-        if (!black.closing &&
-            !script_assets::ready(game, state.preview_assets)) {
-            break;
-        }
-
-        black.phase = preview_black_phase::Reveal;
-        break;
-    case preview_black_phase::Reveal:
-        black.alpha -= delta / preview_black_fade;
-
-        if (black.alpha > 0.0f) {
-            break;
-        }
-
-        black.alpha = 0.0f;
-        black.phase = preview_black_phase::None;
-        black.closing = false;
-
-        break;
-    default:
-        break;
+    if (script == nullptr) {
+        return false;
     }
-}
 
-void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
-                      bool line_valid, const std::string &background) {
-    state.stage_fade.phase = stage_fade_phase::In;
-    state.stage_fade.frames = 0;
-    state.stage_fade.alpha = 0.0f;
-    state.stage_fade.scene = scene;
-    state.stage_fade.line = line;
-    state.stage_fade.line_valid = line_valid;
-    state.stage_fade.background = background;
+    if (!scene_only) {
+        return total_lines(*script) > 0;
+    }
+
+    const std::size_t scene =
+        game.script_view != nullptr ? game.script_view->scene_index : 0;
+
+    return scene < script->scenes.size() &&
+           !script->scenes[scene].lines.empty();
 }
 
 void begin_script_preview(core::state &game, bool scene_only) {
@@ -336,6 +203,7 @@ void advance_script_preview(core::state &game) {
 
     if (state.preview_line + 1 >= state.preview_end) {
         end_script_preview(game);
+
         return;
     }
 
@@ -372,6 +240,67 @@ void draw_script_preview_black(core::state &game) {
         engine::ui::color{
             0, 0, 0,
             static_cast<std::uint8_t>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f)});
+}
+
+void update_preview_black(core::state &game, script_state &state, float delta) {
+    preview_black &black = state.black;
+
+    switch (black.phase) {
+    case preview_black_phase::Cover:
+        black.alpha += delta / preview_black_fade;
+
+        if (black.alpha < 1.0f) {
+            break;
+        }
+
+        black.alpha = 1.0f;
+        black.phase = preview_black_phase::Hold;
+        black.held = 0.0f;
+
+        if (black.closing) {
+            finish_preview_content(game, state);
+        }
+
+        break;
+    case preview_black_phase::Hold:
+        black.held += delta;
+
+        if (black.held < preview_black_hold) {
+            break;
+        }
+
+        if (!black.closing &&
+            !script_assets::ready(game, state.preview_assets)) {
+            break;
+        }
+
+        black.phase = preview_black_phase::Reveal;
+        break;
+    case preview_black_phase::Reveal:
+        black.alpha -= delta / preview_black_fade;
+
+        if (black.alpha > 0.0f) {
+            break;
+        }
+
+        black.alpha = 0.0f;
+        black.phase = preview_black_phase::None;
+        black.closing = false;
+
+        break;
+    default:
+        break;
+    }
+}
+
+void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
+                      const std::string &background) {
+    state.stage_fade.phase = stage_fade_phase::In;
+    state.stage_fade.frames = 0;
+    state.stage_fade.alpha = 0.0f;
+    state.stage_fade.scene = scene;
+    state.stage_fade.line = line;
+    state.stage_fade.background = background;
 }
 
 } // namespace mano::game::ui::script_edit

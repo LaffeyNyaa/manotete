@@ -1,6 +1,8 @@
 #include "script_edit_panels.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -26,6 +28,7 @@ namespace mano::game::ui::script_edit {
 
 namespace {
 
+using engine::ui::make_text_style;
 using engine::ui::row_height;
 
 constexpr float top_padding_right = 110.0f;
@@ -36,23 +39,12 @@ constexpr float nav_height = 38.0f;
 constexpr float readout_indent = -3.0f;
 constexpr float bar_row_indent = -3.0f;
 
-std::string scene_readout(const script_state &state,
-                          const data::script_document &script) {
-    const std::size_t total = script.scenes.size();
-    const std::size_t shown = total == 0 ? 0 : state.scene_index + 1;
+std::string bar_readout(std::size_t index, std::size_t total,
+                        std::string_view label) {
+    const std::size_t shown = total == 0 ? 0 : index + 1;
 
     return std::to_string(shown) + "/" + std::to_string(total) + " " +
-           std::string(engine::i18n::tr(engine::i18n::key::scriptSceneLabel));
-}
-
-std::string line_readout(const script_state &state,
-                         const data::script_scene_entry *scene) {
-    const std::size_t total = scene == nullptr ? 0 : scene->lines.size();
-    const std::size_t shown = total == 0 ? 0 : state.line_index + 1;
-
-    return std::to_string(shown) + "/" + std::to_string(total) + " " +
-           std::string(
-               engine::i18n::tr(engine::i18n::key::scriptDialogueLabel));
+           std::string(engine::i18n::tr(label));
 }
 
 void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
@@ -74,13 +66,11 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
         engine::i18n::tr(engine::i18n::key::scriptEditorTitle);
 
     frame.draw->fill({title_left, back_box.y, 3.0f, back_box.h},
-                     faded(engine::ui::theme::accent, alpha));
+                     engine::ui::theme::accent.scaled_alpha(alpha));
 
-    text_style style =
-        make_style(26, faded(engine::ui::theme::body_text, alpha),
-                   text_align::Left, back_box.h);
-
-    style.face = engine::ui::font_face::Title;
+    const text_style style = make_text_style(
+        26, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+        back_box.h, engine::ui::font_face::Title);
 
     const float title_width = frame.text->measure(title, style);
 
@@ -100,10 +90,14 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     std::string readout;
 
     if (scene_row) {
-        readout =
-            script == nullptr ? std::string() : scene_readout(state, *script);
+        readout = script == nullptr
+                      ? std::string()
+                      : bar_readout(state.scene_index, script->scenes.size(),
+                                    engine::i18n::key::scriptSceneLabel);
     } else {
-        readout = line_readout(state, scene);
+        readout = bar_readout(state.line_index,
+                              scene == nullptr ? 0 : scene->lines.size(),
+                              engine::i18n::key::scriptDialogueLabel);
     }
 
     const std::size_t scene_count =
@@ -113,13 +107,13 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     const std::size_t index = scene_row ? state.scene_index : state.line_index;
     const std::size_t count = scene_row ? scene_count : line_count;
 
-    const std::array<std::string, 6> op_labels{
-        std::string(engine::i18n::tr(engine::i18n::key::commonAdd)),
-        std::string(engine::i18n::tr(engine::i18n::key::scriptInsert)),
-        std::string(engine::i18n::tr(engine::i18n::key::scriptActionDuplicate)),
-        std::string(engine::i18n::tr(engine::i18n::key::commonDelete)),
-        std::string(engine::i18n::tr(engine::i18n::key::scriptMoveUp)),
-        std::string(engine::i18n::tr(engine::i18n::key::scriptMoveDown))};
+    const std::array<std::string_view, 6> op_labels{
+        engine::i18n::tr(engine::i18n::key::commonAdd),
+        engine::i18n::tr(engine::i18n::key::scriptInsert),
+        engine::i18n::tr(engine::i18n::key::scriptActionDuplicate),
+        engine::i18n::tr(engine::i18n::key::commonDelete),
+        engine::i18n::tr(engine::i18n::key::scriptMoveUp),
+        engine::i18n::tr(engine::i18n::key::scriptMoveDown)};
 
     const std::array<edit_op, 6> ops{edit_op::Add,       edit_op::Insert,
                                      edit_op::Duplicate, edit_op::Delete,
@@ -145,15 +139,20 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
     const float nav_width = chrome_button_width(frame, "<", 18, 10);
 
-    const float readout_width = frame.text->measure(
-        readout,
-        make_style(18, engine::ui::theme::body_text, text_align::Left));
+    const text_style readout_style = make_text_style(
+        18, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+        bar_height, engine::ui::font_face::Title);
+
+    const float readout_width = frame.text->measure(readout, readout_style);
+
+    std::array<float, 6> op_widths{};
 
     float total =
         6.0f + nav_width + 6.0f + readout_width + 12.0f + 6.0f + nav_width;
 
-    for (const std::string &label : op_labels) {
-        total += chrome_button_width(frame, label, 15, 10) + 6.0f;
+    for (std::size_t item = 0; item < op_labels.size(); ++item) {
+        op_widths[item] = chrome_button_width(frame, op_labels[item], 15, 10);
+        total += op_widths[item] + 6.0f;
     }
 
     float x = (static_cast<float>(frame.dp_width) - total) * 0.5f + 6.0f +
@@ -177,20 +176,15 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
     x += nav_width + 6.0f;
 
-    text_style readout_style =
-        make_style(18, faded(engine::ui::theme::body_text, alpha),
-                   text_align::Left, bar_height);
-
-    readout_style.face = engine::ui::font_face::Title;
-
     frame.text->draw(*frame.draw, readout,
                      {x + readout_indent, y + 3.0f, readout_width, bar_height},
 
                      readout_style);
+
     x += readout_width + 12.0f;
 
     for (std::size_t item = 0; item < op_labels.size(); ++item) {
-        const float width = chrome_button_width(frame, op_labels[item], 15, 10);
+        const float width = op_widths[item];
 
         const widget_id id =
             widget_key("script-op", item + (scene_row ? 0u : 8u));
@@ -232,20 +226,20 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     const rect bar = editor_top_bar(frame);
     const float width = bar.w;
 
-    frame.draw->fill(bar,
-                     faded(engine::ui::theme::panel.with_alpha(0xE8), alpha));
+    frame.draw->fill(
+        bar, engine::ui::theme::panel.with_alpha(0xE8).scaled_alpha(alpha));
 
     frame.draw->fill({bar.x, bar.bottom() - 1.0f, bar.w, 1.0f},
-                     faded(engine::ui::theme::border, alpha));
+                     engine::ui::theme::border.scaled_alpha(alpha));
 
     float right_edge = 0.0f;
     draw_back_and_title(game, frame, alpha, right_edge);
 
     const float buttons_left = right_edge + 12.0f + button_gap;
 
-    const text_style saved_style =
-        make_style(16, faded(engine::ui::theme::secondary, alpha),
-                   text_align::Left, row_height);
+    text_style saved_style =
+        make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
+                        text_align::Left, row_height);
 
     const std::string_view saved =
         engine::i18n::tr(engine::i18n::key::scriptSaved);
@@ -262,6 +256,11 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     const bool export_ready = !preview &&
                               !ui::script_export::settings_open(game) &&
                               state.video_export.job == nullptr;
+
+    const bool preview_scene_ready = !preview && preview_available(game, true);
+
+    const bool preview_script_ready =
+        !preview && preview_available(game, false);
 
     const std::string_view preview_scene_label =
         engine::i18n::tr(engine::i18n::key::scriptPreviewScene);
@@ -288,7 +287,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     const rect scene_button{buttons_left, 14.0f, preview_width, row_height};
 
     if (chrome_button(frame, widget_key("script-preview-scene"), scene_button,
-                      preview_scene_label, alpha, false, false, !preview)) {
+                      preview_scene_label, alpha, false, false,
+                      preview_scene_ready)) {
         begin_script_preview(game, true);
     }
 
@@ -296,7 +296,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
                              preview_width, row_height};
 
     if (chrome_button(frame, widget_key("script-preview-script"), script_button,
-                      preview_script_label, alpha, false, false, !preview)) {
+                      preview_script_label, alpha, false, false,
+                      preview_script_ready)) {
         begin_script_preview(game, false);
     }
 
@@ -326,24 +327,22 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
         }
     }
 
-    frame.text->draw(*frame.draw, saved,
-                     {saved_left, 14.0f, saved_width, row_height},
+    saved_style.tint =
+        engine::ui::theme::secondary.scaled_alpha(alpha * state.saved.current);
 
-                     make_style(16,
-                                faded(engine::ui::theme::secondary,
-                                      alpha * state.saved.current),
-                                text_align::Left, row_height));
+    frame.text->draw(*frame.draw, saved,
+                     {saved_left, 14.0f, saved_width, row_height}, saved_style);
 }
 
 void draw_bars(core::state &game, frame_state &frame, script_state &state,
                float alpha) {
     const rect bar = editor_bars(frame);
 
-    frame.draw->fill(bar,
-                     faded(engine::ui::theme::panel.with_alpha(0xE8), alpha));
+    frame.draw->fill(
+        bar, engine::ui::theme::panel.with_alpha(0xE8).scaled_alpha(alpha));
 
     frame.draw->fill({bar.x, bar.bottom() - 1.0f, bar.w, 1.0f},
-                     faded(engine::ui::theme::border, alpha));
+                     engine::ui::theme::border.scaled_alpha(alpha));
 
     draw_bar_row(game, frame, state, alpha, bar.y + 8.0f, true);
     draw_bar_row(game, frame, state, alpha, bar.y + 56.0f, false);

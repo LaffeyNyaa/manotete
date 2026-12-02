@@ -33,7 +33,10 @@ class tokenizer {
     /** Text of a vocabulary token, empty when out of range. */
     std::string_view token_text(std::uint32_t id) const;
 
-    /** Decodes tokens into UTF-8 text, skipping non textual tokens. */
+    /**
+     * Decodes tokens into UTF-8 text; tokens that are not plain text are
+     * skipped unless special is set.
+     */
     std::string decode(const std::vector<std::uint32_t> &tokens,
                        bool special) const;
 

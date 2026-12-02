@@ -2,8 +2,8 @@
 
 #include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <exception>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -12,6 +12,7 @@
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
+#include "mano/engine/media/wav.h"
 
 namespace mano::game::assets {
 
@@ -37,53 +38,19 @@ void set_error(std::string *error, std::string_view reason) {
 
 std::string encode_wav_pcm16(const float *samples, std::size_t count,
                              int sample_rate, std::size_t max_samples) {
+    if (samples == nullptr) {
+        count = 0;
+    }
+
     if (count > max_samples) {
         count = max_samples;
     }
 
-    std::string bytes;
-    bytes.resize(44 + count * 2);
+    const std::vector<std::uint8_t> wave = engine::media::wav_encode_mono16(
+        std::span<const float>(samples, count), sample_rate);
 
-    const auto write_u16 = [&bytes](std::size_t offset, std::uint16_t value) {
-        bytes[offset] = static_cast<char>(value & 0xffu);
-        bytes[offset + 1] = static_cast<char>((value >> 8) & 0xffu);
-    };
-
-    const auto write_u32 = [&bytes](std::size_t offset, std::uint32_t value) {
-        bytes[offset] = static_cast<char>(value & 0xffu);
-        bytes[offset + 1] = static_cast<char>((value >> 8) & 0xffu);
-        bytes[offset + 2] = static_cast<char>((value >> 16) & 0xffu);
-        bytes[offset + 3] = static_cast<char>((value >> 24) & 0xffu);
-    };
-
-    std::memcpy(bytes.data(), "RIFF", 4);
-    write_u32(4, static_cast<std::uint32_t>(36 + count * 2));
-    std::memcpy(bytes.data() + 8, "WAVE", 4);
-    std::memcpy(bytes.data() + 12, "fmt ", 4);
-    write_u32(16, 16);
-    write_u16(20, 1);
-    write_u16(22, 1);
-    write_u32(24, static_cast<std::uint32_t>(sample_rate));
-    write_u32(28, static_cast<std::uint32_t>(sample_rate) * 2u);
-    write_u16(32, 2);
-    write_u16(34, 16);
-    std::memcpy(bytes.data() + 36, "data", 4);
-    write_u32(40, static_cast<std::uint32_t>(count * 2));
-
-    for (std::size_t index = 0; index < count; ++index) {
-        float value = samples != nullptr ? samples[index] : 0.0f;
-
-        if (value > 1.0f) {
-            value = 1.0f;
-        } else if (value < -1.0f) {
-            value = -1.0f;
-        }
-
-        const auto pcm = static_cast<std::int16_t>(value * 32767.0f);
-        write_u16(44 + index * 2, static_cast<std::uint16_t>(pcm));
-    }
-
-    return bytes;
+    return std::string(reinterpret_cast<const char *>(wave.data()),
+                       wave.size());
 }
 
 std::string clone_online_voice(const engine::online::dashscope_client &client,
@@ -99,10 +66,8 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
         return {};
     }
 
-    // Enrollment runs at the sample's native rate. DashScope builds the clone
-    // at the enrollment rate, so a forced 16 kHz enrollment would cap the
-    // cloned voice's output bandwidth at ~8 kHz and make online speech sound
-    // duller than the local model.
+    // Enrollment runs at the sample's native rate: DashScope builds the clone
+    // at the enrollment rate, so a forced 16 kHz would cap output at ~8 kHz.
     const engine::media::clip sample = engine::media::decode(path);
 
     const float seconds = static_cast<float>(sample.samples.size()) /
@@ -113,9 +78,8 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
         return {};
     }
 
-    // The enrollment rate takes part in the fingerprint so a clone made in an
-    // older format is never reused; such voices remain listable and deletable
-    // through the cloned-voices window, which always queries without a prefix.
+    // The enrollment rate is part of the fingerprint so a clone made in an
+    // older format is never reused.
     const std::string digest =
         engine::core::sha256_hex(engine::core::sha256_file(path));
 

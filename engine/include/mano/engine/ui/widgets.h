@@ -119,13 +119,9 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
     dialog itself. */
 void modal_backdrop(frame_state &frame, float opacity = 1.0f);
 
-/** Draws the panel and title bar of a modal dialog and returns the content
-    rectangle between the title bar and the footer. */
-rect modal_panel(frame_state &frame, const rect &box, std::string_view title);
-
 /** Clips the contents of a scrolling region and scrolls it with the wheel. */
 float scroll_area(frame_state &frame, widget_id id, const rect &box,
-                  float content_height, float content_margin = 0.0f);
+                  float content_height);
 
 /** Ends a scrolling region and draws its scroll bar. */
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,

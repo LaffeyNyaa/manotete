@@ -9,10 +9,11 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/recording/paths.h"
+
+#include "recording_io.h"
 
 namespace mano::game::recording {
 
@@ -21,11 +22,7 @@ namespace {
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
-
-bool fail(std::string &error, std::string_view key) {
-    error = std::string(engine::i18n::tr(key));
-    return false;
-}
+using recorder_detail::fail;
 
 bool read_string(const json &root, const char *key, std::string &out) {
     const auto value = root.find(key);
@@ -166,7 +163,9 @@ bool write_manifest(const std::string &directory, const manifest &value,
     const std::string path =
         engine::platform::file::join(directory, manifest_name);
 
-    if (!engine::platform::file::write_text(path, root.dump(2))) {
+    try {
+        engine::platform::file::write_atomic_text(path, root.dump(2));
+    } catch (const std::exception &) {
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,15 +21,11 @@ using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-/** Vertical gap between two form rows. */
 inline constexpr float row_gap = 12.0f;
 
-/** Height of a form section title, its accent bar included. */
 inline constexpr float section_height = 26.0f;
 
-/** Inset of a modal panel and the line height of its title. */
 inline constexpr float dialog_padding = 20.0f;
-
 inline constexpr float dialog_title_height = 27.0f;
 
 /** Gap between the title line and the accent line under it. */
@@ -39,7 +36,6 @@ inline constexpr float dialog_content_top =
     dialog_padding + dialog_title_height + dialog_title_padding +
     engine::ui::theme::stroke * 2.0f;
 
-/** Label and control boxes of one form row. */
 struct row_boxes {
     rect label;
     rect control;
@@ -57,14 +53,12 @@ inline row_boxes split_row(const rect &area, float top,
              engine::ui::row_height}};
 }
 
-/** Draws the accent bar and the text of a form section title. */
 inline void section_title(frame_state &frame, const rect &area, float top,
                           std::string_view text) {
-    engine::ui::text_style style;
-    style.size = engine::ui::theme::section_size;
-    style.face = engine::ui::font_face::Title;
-    style.tint = engine::ui::theme::body_text;
-    style.line_height = section_height;
+    const engine::ui::text_style style = engine::ui::make_text_style(
+        engine::ui::theme::section_size, engine::ui::theme::body_text,
+        engine::ui::text_align::Left, section_height,
+        engine::ui::font_face::Title);
 
     frame.draw->fill({area.x, top, 3.0f, section_height},
                      engine::ui::theme::accent);
@@ -94,13 +88,11 @@ inline rect contain_box(const rect &box, float aspect) {
     return {box.x, box.y + (box.h - height) * 0.5f, box.w, height};
 }
 
-/** The open flag and shown option of one dropdown. */
 struct dropdown_state {
     bool open = false;
     int selected = 0;
 };
 
-/** Draws a masked text field that paints bullets instead of its text. */
 inline engine::ui::text_input_result
 password_field(frame_state &frame, widget_id id, const rect &box,
                std::string &text, std::size_t max_length = 0,
@@ -109,8 +101,7 @@ password_field(frame_state &frame, widget_id id, const rect &box,
                                   opacity);
 }
 
-/** Advances the open animation of a dropdown; reports its reveal from 0 closed
-    to 1 fully open. */
+/** Advances the open animation and returns the reveal, 0 closed to 1 open. */
 inline float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     engine::ui::widget_state &state = frame.state(id);
 
@@ -119,9 +110,10 @@ inline float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     return state.reveal;
 }
 
-/** Advances the panel of a dropdown the caller already drew a value button for,
-    queues it as a popup above everything else and reports the picked option, or
-    -1; `open` also closes on a press outside the panel. */
+/** Queues the option panel of a dropdown the caller already drew a value button
+    for, so it paints above everything else; reports the picked option, or -1.
+    A press outside the panel closes it and must not reach the control under
+    it. */
 inline int dropdown_animated(frame_state &frame, widget_id id,
                              const rect &value_box,
                              const std::vector<std::string> &options,
@@ -140,7 +132,6 @@ inline int dropdown_animated(frame_state &frame, widget_id id,
              .contains(frame.mouse)) {
         open = false;
 
-        // The press that closes the panel must not reach the control under it.
         frame.popups.push_back([&frame] { frame.pressed_id = 0; });
     }
 
@@ -168,9 +159,7 @@ inline int dropdown_animated(frame_state &frame, widget_id id,
     return picked;
 }
 
-/** Draws a dropdown value button whose option panel is queued as a popup, so
-    it paints above everything else the screen drew; `on_pick` runs with the
-    chosen index. */
+/** Draws a dropdown value button whose option panel is queued as a popup. */
 inline void dropdown_field(frame_state &frame, widget_id id,
                            const rect &value_box,
                            const std::vector<std::string> &options,
@@ -221,35 +210,26 @@ class input_block {
     rest of the screen still reacts, so an outside press can close it. */
 class panel_block {
   public:
-    explicit panel_block(frame_state &frame)
-        : frame_(frame), saved_(frame.interactive) {}
-
-    ~panel_block() {
-        if (blocked_) {
-            frame_.interactive = saved_;
-        }
-    }
+    explicit panel_block(frame_state &frame) : frame_(frame) {}
 
     panel_block(const panel_block &) = delete;
     panel_block &operator=(const panel_block &) = delete;
 
     /** Blocks input while the panel of an open dropdown covers the mouse. */
     void cover(bool open, const rect &value_box, std::size_t option_count) {
-        if (blocked_ || !open || !frame_.interactive) {
+        if (block_ || !open || !frame_.interactive) {
             return;
         }
 
         if (engine::ui::dropdown_panel_box(frame_, value_box, option_count)
                 .contains(frame_.mouse)) {
-            blocked_ = true;
-            frame_.interactive = false;
+            block_.emplace(frame_);
         }
     }
 
   private:
     frame_state &frame_;
-    bool saved_;
-    bool blocked_ = false;
+    std::optional<input_block> block_;
 };
 
 /** Draws a modal panel with its title bar and returns the area its content
@@ -272,11 +252,11 @@ inline rect dialog_panel(frame_state &frame, const rect &box,
     const float content_w = box.w - inset * 2.0f;
     const float title_top = box.y + inset;
 
-    engine::ui::text_style style;
-    style.size = engine::ui::theme::section_size;
-    style.face = engine::ui::font_face::Title;
-    style.tint = engine::ui::theme::body_text.scaled_alpha(alpha);
-    style.line_height = dialog_title_height;
+    engine::ui::text_style style = engine::ui::make_text_style(
+        engine::ui::theme::section_size,
+        engine::ui::theme::body_text.scaled_alpha(alpha),
+        engine::ui::text_align::Left, dialog_title_height,
+        engine::ui::font_face::Title);
 
     frame.text->draw(*frame.draw, title,
                      {content_x, title_top, content_w, dialog_title_height},
@@ -293,7 +273,6 @@ inline rect dialog_panel(frame_state &frame, const rect &box,
     return {content_x, top, content_w, box.bottom() - inset - top};
 }
 
-/** What the player chose in a dialog footer. */
 enum class dialog_action { None, Confirm, Cancel };
 
 /** Draws the confirm and cancel buttons of a dialog footer, confirm first. A

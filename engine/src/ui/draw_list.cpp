@@ -92,11 +92,11 @@ struct draw_list::impl {
     int pixel_width = 0;
     int pixel_height = 0;
     float vertical_pan = 0.0f;
+    bool submitted = false;
     std::vector<gpu::vertex> vertices;
     std::vector<std::uint32_t> indices;
     std::vector<batch> batches;
     std::vector<rect> clips;
-    std::vector<gpu::vertex> upload_vertices;
     std::vector<std::uint32_t> upload_indices;
     std::vector<chunk_part> parts;
 
@@ -105,6 +105,7 @@ struct draw_list::impl {
         indices.clear();
         batches.clear();
         clips.clear();
+        submitted = false;
     }
 
     rect current_clip() const {
@@ -336,18 +337,22 @@ bool draw_list::empty() const { return impl_->batches.empty(); }
 void draw_list::submit(gpu::renderer &gpu, float scale) {
     impl &state = *impl_;
 
+    // The recorded dp vertices are converted in place, so drawing the same
+    // frame twice would scale and pan them twice.
+    if (state.submitted) {
+        return;
+    }
+
+    state.submitted = true;
+
     if (state.batches.empty() || state.pixel_width <= 0 ||
         state.pixel_height <= 0) {
         return;
     }
 
-    state.upload_vertices.resize(state.vertices.size());
-
     const float pan = state.vertical_pan;
 
-    for (std::size_t index = 0; index < state.vertices.size(); ++index) {
-        gpu::vertex &target = state.upload_vertices[index];
-        target = state.vertices[index];
+    for (gpu::vertex &target : state.vertices) {
         target.x *= scale;
         target.y = (target.y - pan) * scale;
         target.shape[0] *= scale;
@@ -451,7 +456,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
         }
 
         if (!gpu.draw_ui_upload(
-                state.upload_vertices.data() + first_vertex,
+                state.vertices.data() + first_vertex,
                 vertex_count * sizeof(gpu::vertex), state.upload_indices.data(),
                 state.upload_indices.size() * sizeof(std::uint32_t))) {
             return;

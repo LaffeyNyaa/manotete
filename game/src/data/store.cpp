@@ -1,0 +1,481 @@
+#include "mano/game/data/model.h"
+
+#include <exception>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/file.h"
+
+#include "mano/game/data/migration.h"
+#include "mano/game/data/storage.h"
+
+namespace mano::game::data {
+
+namespace {
+
+template <typename entity>
+bool name_taken(const std::vector<entity> &items, std::string_view name,
+                std::string_view except_id) {
+    const std::string candidate = name_folded(name);
+
+    if (candidate.empty()) {
+        return false;
+    }
+
+    for (const entity &item : items) {
+        if (!except_id.empty() && item.id == except_id) {
+            continue;
+        }
+
+        if (name_folded(item.name) == candidate) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** The next free name for a new entity: `base`, then `base 2`, `base 3` and so
+    on, so repeated creation never writes a duplicate. */
+template <typename entity>
+std::string free_name(const std::vector<entity> &items,
+                      const std::string &base) {
+    std::string candidate = base;
+
+    if (!name_taken(items, candidate, {})) {
+        return candidate;
+    }
+
+    for (std::size_t suffix = 2;; ++suffix) {
+        candidate = base + ' ' + std::to_string(suffix);
+
+        if (!name_taken(items, candidate, {})) {
+            return candidate;
+        }
+    }
+}
+
+/** Replacing the document only after the new one hit the disk keeps an
+    interrupted save from truncating the previous copy. */
+bool write_document(const std::string &path,
+                    const nlohmann::ordered_json &root) {
+    try {
+        engine::platform::file::write_atomic_text(path, root.dump(4));
+    } catch (const std::exception &) {
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace
+
+struct store::impl {
+    std::string user_dir;
+    std::vector<character> characters;
+    std::vector<map> maps;
+    std::vector<script_document> scripts;
+    startup_renames load_renames;
+};
+
+store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
+    impl_->user_dir = user;
+    load_characters(*this);
+    load_maps(*this);
+    load_scripts(*this);
+    impl_->load_renames = migrate_store(*this);
+}
+
+store::~store() = default;
+
+const std::string &store::user_dir() const { return impl_->user_dir; }
+
+std::vector<character> &store::characters() { return impl_->characters; }
+
+const std::vector<character> &store::characters() const {
+    return impl_->characters;
+}
+
+std::vector<map> &store::maps() { return impl_->maps; }
+
+const std::vector<map> &store::maps() const { return impl_->maps; }
+
+std::vector<script_document> &store::scripts() { return impl_->scripts; }
+
+const std::vector<script_document> &store::scripts() const {
+    return impl_->scripts;
+}
+
+character &store::character_create() {
+    const std::string name = free_name(
+        impl_->characters,
+        std::string(engine::i18n::tr(engine::i18n::key::characterNew)));
+
+    character &created = impl_->characters.emplace_back();
+    created.id = name;
+    created.name = name;
+
+    created.color = {140, 160, 255};
+    created.gender = gender_kind::Other;
+    created.speech_language = tts_language::Original;
+
+    engine::platform::file::make_dir(character_dir(created));
+    character_save(created);
+    return created;
+}
+
+bool store::character_save(const character &character_data) {
+    nlohmann::ordered_json root;
+    root["id"] = character_data.id;
+    root["name"] = character_data.name;
+
+    root["color"] = nlohmann::ordered_json::array({character_data.color[0],
+                                                   character_data.color[1],
+                                                   character_data.color[2]});
+
+    root["gender"] = static_cast<int>(character_data.gender);
+    root["tts_language"] = static_cast<int>(character_data.speech_language);
+    root["voice"] = character_data.voice;
+
+    nlohmann::ordered_json expressions = nlohmann::ordered_json::array();
+
+    for (const expression &expression_data : character_data.expressions) {
+        nlohmann::ordered_json item;
+        item["name"] = expression_data.name;
+        item["sprite"] = expression_data.sprite;
+        expressions.push_back(std::move(item));
+    }
+
+    root["expressions"] = std::move(expressions);
+
+    nlohmann::ordered_json terms = nlohmann::ordered_json::array();
+
+    for (const term &term_data : character_data.terms) {
+        nlohmann::ordered_json item;
+        item["source"] = term_data.source;
+        item["target"] = term_data.target;
+        terms.push_back(std::move(item));
+    }
+
+    root["terms"] = std::move(terms);
+
+    const std::string path = engine::platform::file::join(
+        character_dir(character_data), "character.json");
+
+    return write_document(path, root);
+}
+
+bool store::character_delete(std::size_t index) {
+    if (index >= impl_->characters.size()) {
+        return false;
+    }
+
+    if (!engine::platform::file::remove_tree(
+            character_dir(impl_->characters[index]))) {
+        return false;
+    }
+
+    impl_->characters.erase(impl_->characters.begin() +
+                            static_cast<long>(index));
+
+    return true;
+}
+
+map &store::map_create() {
+    const std::string name = free_name(
+        impl_->maps, std::string(engine::i18n::tr(engine::i18n::key::mapNew)));
+
+    map &created = impl_->maps.emplace_back();
+    created.id = name;
+    created.name = name;
+    created.spawn_scene = -1;
+
+    engine::platform::file::make_dir(map_dir(created));
+    map_save(created);
+    return created;
+}
+
+bool store::map_save(const map &map_data) {
+    nlohmann::ordered_json root;
+    root["id"] = map_data.id;
+    root["name"] = map_data.name;
+    root["thumbnail"] = map_data.thumbnail;
+    root["spawn_scene"] = map_data.spawn_scene;
+
+    nlohmann::ordered_json scenes = nlohmann::ordered_json::array();
+
+    for (const scene &scene_data : map_data.scenes) {
+        nlohmann::ordered_json item;
+        item["name"] = scene_data.name;
+        item["image"] = scene_data.image;
+
+        item["position"] = nlohmann::ordered_json::array(
+
+            {scene_data.position[0], scene_data.position[1],
+             scene_data.position[2]});
+
+        item["yaw"] = scene_data.yaw;
+        item["indoor_echo"] = scene_data.indoor_echo;
+        item["adjacent"] = scene_data.adjacent;
+        item["music_id"] = scene_data.music_id;
+        scenes.push_back(std::move(item));
+    }
+
+    root["scenes"] = std::move(scenes);
+
+    nlohmann::ordered_json musics = nlohmann::ordered_json::array();
+
+    for (const music_track &music : map_data.musics) {
+        nlohmann::ordered_json item;
+        item["id"] = music.id;
+        item["name"] = music.name;
+        item["rel"] = music.rel;
+        item["gain"] = music.gain;
+        item["global"] = music.global;
+        musics.push_back(std::move(item));
+    }
+
+    root["musics"] = std::move(musics);
+
+    const std::string path =
+        engine::platform::file::join(map_dir(map_data), "map.json");
+
+    return write_document(path, root);
+}
+
+bool store::map_delete(std::size_t index) {
+    std::vector<map> &items = impl_->maps;
+
+    if (index >= items.size()) {
+        return false;
+    }
+
+    const std::string map_id = items[index].id;
+    const std::vector<script_document> scripts = impl_->scripts;
+    std::vector<std::size_t> affected;
+
+    for (std::size_t script_index = 0; script_index < impl_->scripts.size();
+         ++script_index) {
+        script_document &script = impl_->scripts[script_index];
+
+        if (script.map_id != map_id) {
+            continue;
+        }
+
+        script.map_id.clear();
+
+        for (script_scene_entry &entry : script.scenes) {
+            entry.map_scene = -1;
+        }
+
+        affected.push_back(script_index);
+    }
+
+    bool saved = true;
+
+    for (const std::size_t script_index : affected) {
+        saved = script_save(impl_->scripts[script_index]) && saved;
+    }
+
+    if (!saved) {
+        impl_->scripts = scripts;
+
+        for (const std::size_t script_index : affected) {
+            script_save(impl_->scripts[script_index]);
+        }
+
+        return false;
+    }
+
+    if (!engine::platform::file::remove_tree(map_dir(items[index]))) {
+        impl_->scripts = scripts;
+
+        for (const std::size_t script_index : affected) {
+            script_save(impl_->scripts[script_index]);
+        }
+
+        return false;
+    }
+
+    items.erase(items.begin() + static_cast<long>(index));
+    return true;
+}
+
+bool store::map_scene_remove(std::size_t map_index, std::size_t scene_index) {
+    std::vector<map> &items = impl_->maps;
+
+    if (map_index >= items.size()) {
+        return false;
+    }
+
+    map &target = items[map_index];
+
+    if (scene_index >= target.scenes.size()) {
+        return false;
+    }
+
+    const map original = target;
+    const std::string map_id = target.id;
+    const std::vector<script_document> scripts = impl_->scripts;
+    const int removed = static_cast<int>(scene_index);
+    std::vector<std::size_t> affected;
+
+    target.scene_remove(scene_index);
+
+    for (std::size_t script_index = 0; script_index < impl_->scripts.size();
+         ++script_index) {
+        script_document &script = impl_->scripts[script_index];
+
+        if (script.map_id != map_id) {
+            continue;
+        }
+
+        bool changed = false;
+
+        for (script_scene_entry &entry : script.scenes) {
+            if (entry.map_scene == removed) {
+                entry.map_scene = -1;
+                changed = true;
+            } else if (entry.map_scene > removed) {
+                --entry.map_scene;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            affected.push_back(script_index);
+        }
+    }
+
+    bool saved = map_save(target);
+
+    for (const std::size_t script_index : affected) {
+        saved = script_save(impl_->scripts[script_index]) && saved;
+    }
+
+    if (saved) {
+        return true;
+    }
+
+    items[map_index] = original;
+    map_save(original);
+    impl_->scripts = scripts;
+
+    for (const std::size_t script_index : affected) {
+        script_save(impl_->scripts[script_index]);
+    }
+
+    return false;
+}
+
+bool store::character_name_taken(std::string_view name,
+                                 std::string_view except_id) const {
+    return name_taken(impl_->characters, name, except_id);
+}
+
+bool store::map_name_taken(std::string_view name,
+                           std::string_view except_id) const {
+    return name_taken(impl_->maps, name, except_id);
+}
+
+script_document &store::script_create(const std::string &name) {
+    script_document &created = impl_->scripts.emplace_back();
+    created.id = name;
+    created.name = name;
+    return created;
+}
+
+bool store::script_save(const script_document &script_data) {
+    nlohmann::ordered_json root;
+    root["id"] = script_data.id;
+    root["name"] = script_data.name;
+    root["map_id"] = script_data.map_id;
+
+    nlohmann::ordered_json scenes = nlohmann::ordered_json::array();
+
+    for (const script_scene_entry &entry : script_data.scenes) {
+        nlohmann::ordered_json item;
+        item["name"] = entry.name;
+        item["map_scene"] = entry.map_scene;
+
+        nlohmann::ordered_json lines = nlohmann::ordered_json::array();
+
+        for (const script_line &line : entry.lines) {
+            nlohmann::ordered_json line_item;
+            line_item["text"] = line.text;
+            line_item["speaker"] = line.speaker;
+            line_item["spoken_text"] = line.spoken_text;
+            line_item["voice"] = line.voice;
+            line_item["voice_ready"] = line.voice_ready;
+            line_item["music_id"] = line.music_id;
+
+            nlohmann::ordered_json actors = nlohmann::ordered_json::array();
+
+            for (const script_actor &actor : line.actors) {
+                nlohmann::ordered_json actor_item;
+                actor_item["character_id"] = actor.character_id;
+                actor_item["expression"] = actor.expression;
+                actor_item["position"] = actor.position;
+                actors.push_back(std::move(actor_item));
+            }
+
+            line_item["actors"] = std::move(actors);
+            lines.push_back(std::move(line_item));
+        }
+
+        item["lines"] = std::move(lines);
+        scenes.push_back(std::move(item));
+    }
+
+    root["scenes"] = std::move(scenes);
+
+    const std::string directory = script_dir(script_data);
+    engine::platform::file::make_dir(directory);
+
+    const std::string path =
+        engine::platform::file::join(directory, "script.json");
+
+    return write_document(path, root);
+}
+
+bool store::script_delete(std::size_t index) {
+    if (index >= impl_->scripts.size()) {
+        return false;
+    }
+
+    if (!engine::platform::file::remove_tree(
+            script_dir(impl_->scripts[index]))) {
+        return false;
+    }
+
+    impl_->scripts.erase(impl_->scripts.begin() + static_cast<long>(index));
+    return true;
+}
+
+const startup_renames &store::load_renames() const {
+    return impl_->load_renames;
+}
+
+std::string store::path(const std::string &relative) const {
+    return engine::platform::file::join(impl_->user_dir, relative);
+}
+
+std::string store::character_dir(const character &character_data) const {
+    return path("characters/" + character_data.id);
+}
+
+std::string store::map_dir(const map &map_data) const {
+    return path("maps/" + map_data.id);
+}
+
+std::string store::script_dir(const script_document &script_data) const {
+    return path("scripts/" + script_data.id);
+}
+
+} // namespace mano::game::data

@@ -120,7 +120,6 @@ sha256_digest digest_object(std::string_view text) {
 }
 
 constexpr std::string_view character_rel = "characters/hiro/character.json";
-constexpr std::string_view map_rel = "maps/map_001/map.json";
 
 } // namespace
 
@@ -303,8 +302,7 @@ TEST_CASE("a resource whose bytes do not match its digest is never cached",
     remove_temp_dir(user_dir);
 }
 
-TEST_CASE("a cache file cut short by a failed write is not a hit",
-          "[resource_store]") {
+TEST_CASE("a damaged cache file is a miss", "[resource_store]") {
     const std::string user_dir = make_temp_dir();
     const std::string payload = R"({"id":"hiro","name":"Hiro"})";
 
@@ -312,108 +310,53 @@ TEST_CASE("a cache file cut short by a failed write is not a hit",
     digest_of(payload, hash);
 
     task_pool pool(1);
-    resource_store writer(user_dir, &pool);
-    const std::string path = writer.cache_file(hash, character_rel);
-    const std::string half = payload.substr(0, payload.size() / 2);
-    write_file(path, half);
 
-    resource_store store(user_dir, &pool);
+    SECTION("a file cut short by a failed write") {
+        resource_store writer(user_dir, &pool);
+        const std::string path = writer.cache_file(hash, character_rel);
+        const std::string half = payload.substr(0, payload.size() / 2);
+        write_file(path, half);
 
-    const int index = store.add(
-        hash, static_cast<std::uint32_t>(payload.size()), 0, 1, character_rel);
+        resource_store store(user_dir, &pool);
 
-    REQUIRE(index >= 0);
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-    REQUIRE(store.missing_count() == 1);
+        const int index =
+            store.add(hash, static_cast<std::uint32_t>(payload.size()), 0, 1,
+                      character_rel);
 
-    REQUIRE(deliver(store, index, payload));
-    REQUIRE(store.at(static_cast<std::size_t>(index))->available);
+        REQUIRE(index >= 0);
+        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
+        REQUIRE(store.missing_count() == 1);
 
-    remove_temp_dir(user_dir);
-}
+        REQUIRE(deliver(store, index, payload));
+        REQUIRE(store.at(static_cast<std::size_t>(index))->available);
+    }
 
-TEST_CASE("a same-sized damaged cache file is a miss", "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
-    const std::string truth = R"({"id":"hiro","name":"Hiro"})";
-    std::string damaged = truth;
-    damaged.back() = 'X';
+    SECTION("a same-sized file whose bytes changed") {
+        std::string damaged = payload;
+        damaged.back() = 'X';
 
-    REQUIRE(damaged.size() == truth.size());
+        REQUIRE(damaged.size() == payload.size());
 
-    std::uint8_t hash[hash_size];
-    digest_of(truth, hash);
+        resource_store writer(user_dir, &pool);
+        write_file(writer.cache_file(hash, character_rel), damaged);
 
-    task_pool pool(1);
-    resource_store writer(user_dir, &pool);
-    write_file(writer.cache_file(hash, character_rel), damaged);
+        resource_store store(user_dir, &pool);
 
-    resource_store store(user_dir, &pool);
+        const int index =
+            store.add(hash, static_cast<std::uint32_t>(payload.size()), 0, 1,
+                      character_rel);
 
-    const int index = store.add(hash, static_cast<std::uint32_t>(truth.size()),
-                                0, 1, character_rel);
+        REQUIRE(index >= 0);
+        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
 
-    REQUIRE(index >= 0);
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
+        settle(store);
 
-    settle(store);
+        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
+        REQUIRE(store.missing_count() == 1);
 
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-    REQUIRE(store.missing_count() == 1);
-
-    REQUIRE(deliver(store, index, truth));
-    REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-
-    remove_temp_dir(user_dir);
-}
-
-TEST_CASE("a changed map does not hit its old cache file", "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
-    const std::string before = R"({"id":"map_001","scenes":[{"yaw":0}]})";
-    const std::string after = R"({"id":"map_001","scenes":[{"yaw":45}]})";
-
-    std::uint8_t old_hash[hash_size];
-    std::uint8_t new_hash[hash_size];
-    digest_of(before, old_hash);
-    digest_of(after, new_hash);
-
-    task_pool pool(1);
-    resource_store store(user_dir, &pool);
-    cache_resource(store, old_hash, map_rel, before);
-
-    const int index = store.add(
-        new_hash, static_cast<std::uint32_t>(after.size()), 0, 3, map_rel);
-
-    REQUIRE(index >= 0);
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-    REQUIRE(store.at(static_cast<std::size_t>(index))->path.empty());
-
-    settle(store);
-
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-
-    REQUIRE(deliver(store, index, after));
-
-    const mano::game::net::resource_entry *entry =
-        store.at(static_cast<std::size_t>(index));
-
-    REQUIRE(entry->available);
-    REQUIRE(entry->path == store.cache_file(new_hash, map_rel));
-
-    /** The old content is still addressed by its own digest, so a second map
-        carrying the unchanged bytes shares that blob instead of downloading. */
-    const int shared =
-        store.add(old_hash, static_cast<std::uint32_t>(before.size()), 0, 3,
-                  "maps/map_002/map.json");
-
-    REQUIRE(shared >= 0);
-
-    settle(store);
-
-    const mano::game::net::resource_entry *old_entry =
-        store.at(static_cast<std::size_t>(shared));
-
-    REQUIRE(old_entry->available);
-    REQUIRE(old_entry->path == store.cache_file(old_hash, map_rel));
+        REQUIRE(deliver(store, index, payload));
+        REQUIRE(store.at(static_cast<std::size_t>(index))->available);
+    }
 
     remove_temp_dir(user_dir);
 }

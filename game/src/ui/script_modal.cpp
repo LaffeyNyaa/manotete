@@ -1,0 +1,145 @@
+#include "script_modal.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/data/script.h"
+#include "mano/game/ui/cards.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/state.h"
+
+#include "script_edit_document.h"
+
+namespace mano::game::ui {
+
+bool close_script_dialogs(script_state &state) {
+    if (state.message_modal.target > 0.0f) {
+        state.message_modal.target = 0.0f;
+
+        return true;
+    }
+
+    if (state.delete_modal.target > 0.0f) {
+        state.delete_modal.target = 0.0f;
+
+        return true;
+    }
+
+    if (state.create_modal.target > 0.0f) {
+        state.create_modal.target = 0.0f;
+        state.create_map_open = false;
+
+        return true;
+    }
+
+    if (state.rename_modal.target > 0.0f) {
+        state.rename_modal.target = 0.0f;
+
+        return true;
+    }
+
+    return false;
+}
+
+void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
+                        bool interactive) {
+    script_state &state = *game.script_view;
+
+    advance_fade(frame, state.delete_modal);
+
+    if (state.delete_modal.current <= 0.0f) {
+        return;
+    }
+
+    const bool scene_delete = state.delete_target == 0;
+
+    const std::string_view title = std::string_view(engine::i18n::tr(
+        scene_delete ? engine::i18n::key::scriptDeleteSceneTitle
+                     : engine::i18n::key::scriptDeleteLineTitle));
+
+    const std::string_view body = std::string_view(engine::i18n::tr(
+        scene_delete ? engine::i18n::key::scriptDeleteSceneConfirm
+                     : engine::i18n::key::scriptDeleteLineConfirm));
+
+    const card_dialog_action action = draw_package_modal(
+        frame, state.delete_modal.current, interactive, title, body,
+        engine::i18n::tr(engine::i18n::key::commonDelete), true);
+
+    if (action == card_dialog_action::None) {
+        return;
+    }
+
+    state.delete_modal.target = 0.0f;
+
+    if (action == card_dialog_action::Cancel) {
+        return;
+    }
+
+    data::script_document *script = script_edit::current_script(game);
+
+    if (script != nullptr) {
+        if (state.delete_target == 0 &&
+            state.scene_index < script->scenes.size()) {
+            script->scene_remove(state.scene_index);
+
+            state.scene_index = std::min(
+                state.scene_index,
+                script->scenes.empty() ? 0 : script->scenes.size() - 1);
+
+            // The removed scene took the old dialogue selection with it.
+            state.line_index = 0;
+            state.text_scene = SIZE_MAX;
+            state.text_line = SIZE_MAX;
+            script_edit::save_script(game);
+        } else if (state.delete_target == 1) {
+            data::script_scene_entry *scene = script_edit::selected_scene(game);
+
+            if (scene != nullptr && state.line_index < scene->lines.size()) {
+                script->line_remove(state.scene_index, state.line_index);
+
+                state.line_index = std::min(
+                    state.line_index,
+                    scene->lines.empty() ? 0 : scene->lines.size() - 1);
+
+                state.text_scene = SIZE_MAX;
+                state.text_line = SIZE_MAX;
+                script_edit::save_script(game);
+            }
+        }
+    }
+}
+
+void draw_script_message(core::state &game, engine::ui::frame_state &frame,
+                         bool interactive) {
+    script_state &state = *game.script_view;
+
+    if (!state.message.empty() && message_modal_closed(state.message_modal)) {
+        state.message_modal.target = 1.0f;
+    }
+
+    advance_fade(frame, state.message_modal);
+
+    if (message_modal_closed(state.message_modal)) {
+        state.message.clear();
+
+        return;
+    }
+
+    if (state.message_modal.current <= 0.0f) {
+        return;
+    }
+
+    const card_dialog_action action = draw_message_modal(
+        frame, state.message_modal.current, interactive,
+        engine::i18n::tr(engine::i18n::key::scriptEditorTitle), state.message);
+
+    if (action != card_dialog_action::None) {
+        state.message_modal.target = 0.0f;
+    }
+}
+
+} // namespace mano::game::ui

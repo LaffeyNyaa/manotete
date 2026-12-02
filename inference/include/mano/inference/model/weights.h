@@ -20,13 +20,15 @@ struct transformer_block {
     ops::packed_weight ffn_down;
 };
 
-/** Loads one tensor from the archive into out in its stored form. */
+/** Loads one tensor in its stored form; on failure out.data stays null so the
+    caller can destroy the weight safely. */
 void weight_load(gguf &ctx, const char *name, ops::packed_weight &out);
 
 /** Releases the buffer of one packed weight. */
 void weight_destroy(ops::packed_weight &weight);
 
-/** Loads one tensor from the archive as single precision floats. */
+/** Loads one tensor as single precision floats; the caller owns the result and
+    releases it with delete[]. */
 float *float_load(gguf &ctx, const char *name);
 
 } // namespace mano::inference::model

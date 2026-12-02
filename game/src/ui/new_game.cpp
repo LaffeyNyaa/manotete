@@ -22,7 +22,8 @@
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
 
-#include "new_game_shared.h"
+#include "new_game_metrics.h"
+#include "new_game_roles.h"
 
 namespace mano::game::ui {
 
@@ -54,7 +55,6 @@ constexpr float map_empty_height = 22.0f;
 constexpr float config_padding = 10.0f;
 constexpr float checkbox_inset = 6.0f;
 constexpr float control_gap = 8.0f;
-constexpr int footer_size = 18;
 constexpr int online_label_size = 14;
 constexpr int minimum_fitted_size = 11;
 
@@ -150,9 +150,9 @@ void draw_voice_row(frame_state &frame, core::state &game,
 
     if (online_label.w > 0.0f) {
         frame.text->draw(*frame.draw, online_text, online_label,
-                         make_text_style(online_label_size, theme::secondary,
-                                         text_align::Right,
-                                         engine::ui::row_height));
+                         engine::ui::make_text_style(
+                             online_label_size, theme::secondary,
+                             text_align::Right, engine::ui::row_height));
     }
 
     const rect online_box{area.x + label_width, top + checkbox_inset,
@@ -169,11 +169,11 @@ void draw_voice_row(frame_state &frame, core::state &game,
 
     const int config_size =
         fitted_font_size(frame, config_text, config_available,
-                         small_button_size, config_padding + theme::stroke);
+                         theme::small_size, config_padding + theme::stroke);
 
     const text_style config_style =
-        make_text_style(config_size, theme::body_text, text_align::Center,
-                        engine::ui::row_height);
+        engine::ui::make_text_style(config_size, theme::body_text,
+                                    text_align::Center, engine::ui::row_height);
 
     const float config_width = std::min(
         config_available,
@@ -237,8 +237,9 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     top += engine::ui::row_height + row_gap;
 
-    const text_style voice_label_style = make_text_style(
-        label_size, theme::secondary, text_align::Left, engine::ui::row_height);
+    const text_style voice_label_style =
+        engine::ui::make_text_style(theme::small_size, theme::secondary,
+                                    text_align::Left, engine::ui::row_height);
 
     const float voice_main_x =
         std::max(frame.text->measure(i18n::tr(i18n::key::roomTts),
@@ -273,8 +274,8 @@ void draw_host_form(frame_state &frame, core::state &game,
     const float label_width = inner.w * wide_label_share;
 
     const text_style button_text =
-        make_text_style(small_button_size, theme::body_text, text_align::Center,
-                        engine::ui::row_height);
+        engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                    text_align::Center, engine::ui::row_height);
 
     const float list_width =
         frame.text->measure(i18n::tr(i18n::key::roomRoleList), button_text) +
@@ -291,7 +292,7 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     button_style list_style;
     list_style.disabled = !game.lobby.host_roles;
-    list_style.font_size = small_button_size;
+    list_style.font_size = theme::small_size;
 
     if (engine::ui::button(frame, widget_key("new-role-list"),
 
@@ -393,7 +394,7 @@ void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
     }
 
     if (!hint.empty()) {
-        label(frame, message_box, hint, footer_size, theme::secondary);
+        label(frame, message_box, hint, theme::body_size, theme::secondary);
     }
 }
 
@@ -423,7 +424,7 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
                         footer.w - start_width - content_gap, footer.h};
 
     if (!message.empty()) {
-        label(frame, hint_box, message, footer_size, theme::error);
+        label(frame, hint_box, message, theme::body_size, theme::error);
     } else {
         draw_start_hint(frame, game.lobby, map_selected, map_has_scenes,
                         hint_box);
@@ -432,10 +433,10 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
     button_style style;
     style.primary = true;
     style.disabled = !ready;
-    style.font_size = 18;
+    style.font_size = theme::body_size;
 
     const rect start{footer.right() - start_width, footer.y, start_width,
-                     footer_height};
+                     theme::modal_footer_height};
 
     if (engine::ui::button(frame, widget_key("new-start"), start,
                            i18n::tr(i18n::key::commonStart), style)) {
@@ -567,7 +568,7 @@ void draw_new(core::state &game) {
 
         const rect body = page_area(frame);
         const float panels_top = body.y + header_height + content_gap;
-        const float footer_top = body.bottom() - footer_height;
+        const float footer_top = body.bottom() - theme::modal_footer_height;
         const float panels_height = footer_top - content_gap - panels_top;
         const float left_width = body.w * left_share;
         const rect left_panel{body.x, panels_top, left_width, panels_height};
@@ -581,7 +582,9 @@ void draw_new(core::state &game) {
         draw_host_form(frame, game, state, left_panel, rows);
         draw_map_panel(frame, game, right_panel, assets_ready);
 
-        draw_footer(frame, game, {body.x, footer_top, body.w, footer_height},
+        draw_footer(frame, game,
+                    {body.x, footer_top, body.w, theme::modal_footer_height},
+
                     map_selected, map_has_scenes, ready);
     }
 

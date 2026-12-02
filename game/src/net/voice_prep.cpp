@@ -29,7 +29,7 @@ assets::voice *worker(session &session_data) {
 }
 
 void submit(session &session_data, assets::voice &model,
-            const std::string &path) {
+            std::string_view path) {
     if (path.empty()) {
         return;
     }
@@ -41,14 +41,14 @@ void submit(session &session_data, assets::voice &model,
         return;
     }
 
-    session_data.voice_prep_paths.push_back(path);
-    model.prepare(path);
+    session_data.voice_prep_paths.emplace_back(path);
+    model.prepare(session_data.voice_prep_paths.back());
 }
 
 /** The local file of a character's voice sample, empty while the sample has
     not reached this machine. */
-std::string sample_path(const session &session_data,
-                        const session_player &player) {
+std::string_view sample_path(const session &session_data,
+                             const session_player &player) {
     if (!player.character.voice.empty()) {
         return player.character.voice;
     }
@@ -57,10 +57,8 @@ std::string sample_path(const session &session_data,
         return {};
     }
 
-    const char *path = resource_path(session_data, player.info.resource_owner,
-                                     player.character.voice_rel);
-
-    return path != nullptr ? std::string(path) : std::string();
+    return resource_path(session_data, player.info.resource_owner,
+                         player.character.voice_rel);
 }
 
 } // namespace
@@ -147,8 +145,8 @@ bool voice_prep_gate(session &session_data, const session_player &player,
     const bool known =
         player.character.loaded && player.character.id == character_id;
 
-    const std::string sample =
-        known ? sample_path(session_data, player) : std::string();
+    const std::string_view sample =
+        known ? sample_path(session_data, player) : std::string_view{};
 
     const bool has_sample = voice_gate_has_sample(known, sample);
 
@@ -157,8 +155,8 @@ bool voice_prep_gate(session &session_data, const session_player &player,
         .model_ready = model != nullptr,
         .role_known = known,
         .has_sample = has_sample,
-        .voice_print_ready =
-            model != nullptr && !sample.empty() && model->prepared(sample),
+        .voice_print_ready = model != nullptr && !sample.empty() &&
+                             model->prepared(std::string(sample)),
     };
 
     const voice_gate_block decision = voice_gate_block_of(inputs);

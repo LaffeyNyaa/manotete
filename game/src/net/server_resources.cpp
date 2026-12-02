@@ -14,6 +14,8 @@
 
 #include "mano/game/net/resource_store.h"
 
+#include "server_internal.h"
+
 namespace mano::game::net {
 namespace {
 
@@ -295,7 +297,8 @@ void server_state::handle_upload_part(server_peer &peer,
         (static_cast<std::uint64_t>(part.total_size) + chunk_size - 1) /
         chunk_size;
 
-    if (payload != part.bytes || part.chunk_index >= part.chunk_count ||
+    if (payload > chunk_size || payload != part.bytes ||
+        part.chunk_index >= part.chunk_count ||
         expected_chunks > max_transfer_chunks ||
         part.chunk_count != static_cast<std::uint32_t>(expected_chunks)) {
         return;
@@ -538,5 +541,65 @@ void server_state::update_downloads() {
         }
     }
 }
+
+namespace server_detail {
+
+void handle_offer(server_state &state, server_peer &peer,
+                  const message_upload_offer &offer) {
+    if (!peer.hello || wire_text(offer.rel, sizeof(offer.rel)).empty()) {
+        return;
+    }
+
+    message_upload_offer normalized = offer;
+
+    const std::uint32_t self_owner =
+        peer.info.resource_owner != 0 ? peer.info.resource_owner : peer.id;
+
+    const bool is_character =
+        normalized.kind ==
+            static_cast<std::uint8_t>(resource_kind::CharacterJson) ||
+        normalized.kind ==
+            static_cast<std::uint8_t>(resource_kind::CharacterSprite) ||
+        normalized.kind ==
+            static_cast<std::uint8_t>(resource_kind::CharacterVoice);
+
+    if (is_character) {
+        if (state.host_characters) {
+            if (peer.id != state.owner->self_id) {
+                return;
+            }
+
+            normalized.owner = 0;
+        } else {
+            normalized.owner = self_owner;
+        }
+    } else if (normalized.owner != 0) {
+        return;
+    }
+
+    server_catalog_entry *entry = state.catalog_add(normalized);
+
+    if (entry == nullptr) {
+        return;
+    }
+
+    entry->provider = peer.id;
+
+    state.resource_ensure(entry->hash.data(), entry->size, entry->rel);
+
+    if (peer.uploads_complete) {
+        peer.uploads_complete = false;
+    }
+
+    message_catalog_entry message{};
+    std::memcpy(message.hash, entry->hash.data(), hash_size);
+    message.size = entry->size;
+    message.owner = entry->owner;
+    message.kind = entry->kind;
+    wire_copy(message.rel, sizeof(message.rel), entry->rel);
+    state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
+}
+
+} // namespace server_detail
 
 } // namespace mano::game::net

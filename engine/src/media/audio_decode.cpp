@@ -47,6 +47,10 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
 
     const std::unique_ptr<std::uint8_t[], wav_buffer_closer> wav_data(decoded);
 
+    if (spec.channels <= 0 || spec.freq <= 0) {
+        throw std::runtime_error("unsupported wav format");
+    }
+
     std::vector<float> samples;
 
     if (spec.format == SDL_AUDIO_F32) {
@@ -155,11 +159,6 @@ std::vector<float> resample_mono(const std::vector<float> &samples, int rate,
     return out;
 }
 
-bool is_mp3_name(const std::string &path) {
-    return path.size() >= 4 &&
-           SDL_strcasecmp(path.c_str() + path.size() - 4, ".mp3") == 0;
-}
-
 } // namespace
 
 clip decode(const std::string &path) { return decode(path, 0); }
@@ -168,7 +167,7 @@ clip decode(const std::string &path, int sample_rate) {
     int rate = 0;
     clip result;
 
-    if (is_mp3_name(path)) {
+    if (platform::file::has_extension(path, "mp3")) {
         result.samples = audio_detail::decode_mp3(path, sample_rate, &rate);
     } else {
         const std::vector<std::uint8_t> data = platform::file::read(path);

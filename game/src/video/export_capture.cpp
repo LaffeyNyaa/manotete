@@ -1,0 +1,170 @@
+#include "export_capture.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <vector>
+
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/ui/context.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/theme.h"
+
+#include "mano/game/core/state.h"
+
+#include "../ui/script_edit_preview.h"
+#include "../ui/script_edit_stage.h"
+
+#include "export_job_state.h"
+#include "export_view_swap.h"
+
+namespace mano::game::video::export_detail {
+
+namespace {
+
+std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
+                                    int source_width, int source_height,
+                                    int width, int height) {
+    std::vector<std::uint8_t> target(static_cast<std::size_t>(width) *
+                                     static_cast<std::size_t>(height) * 4u);
+
+    const float x_ratio =
+        static_cast<float>(source_width) / static_cast<float>(width);
+
+    const float y_ratio =
+        static_cast<float>(source_height) / static_cast<float>(height);
+
+    for (int y = 0; y < height; ++y) {
+        const float source_y = (static_cast<float>(y) + 0.5f) * y_ratio - 0.5f;
+
+        const float clamped_y =
+            std::clamp(source_y, 0.0f, static_cast<float>(source_height - 1));
+
+        const int top = static_cast<int>(clamped_y);
+        const int bottom = std::min(top + 1, source_height - 1);
+        const float blend_y = clamped_y - static_cast<float>(top);
+
+        for (int x = 0; x < width; ++x) {
+            const float source_x =
+                (static_cast<float>(x) + 0.5f) * x_ratio - 0.5f;
+
+            const float clamped_x = std::clamp(
+                source_x, 0.0f, static_cast<float>(source_width - 1));
+
+            const int left = static_cast<int>(clamped_x);
+            const int right = std::min(left + 1, source_width - 1);
+            const float blend_x = clamped_x - static_cast<float>(left);
+
+            const std::size_t top_left =
+                (static_cast<std::size_t>(top) *
+                     static_cast<std::size_t>(source_width) +
+                 static_cast<std::size_t>(left)) *
+                4u;
+
+            const std::size_t top_right =
+                (static_cast<std::size_t>(top) *
+                     static_cast<std::size_t>(source_width) +
+                 static_cast<std::size_t>(right)) *
+                4u;
+
+            const std::size_t bottom_left =
+                (static_cast<std::size_t>(bottom) *
+                     static_cast<std::size_t>(source_width) +
+                 static_cast<std::size_t>(left)) *
+                4u;
+
+            const std::size_t bottom_right =
+                (static_cast<std::size_t>(bottom) *
+                     static_cast<std::size_t>(source_width) +
+                 static_cast<std::size_t>(right)) *
+                4u;
+
+            std::uint8_t *pixel =
+                target.data() +
+                (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                 static_cast<std::size_t>(x)) *
+                    4u;
+
+            for (std::size_t channel = 0; channel < 4u; ++channel) {
+                const float top_value =
+                    static_cast<float>(source[top_left + channel]) *
+                        (1.0f - blend_x) +
+                    static_cast<float>(source[top_right + channel]) * blend_x;
+
+                const float bottom_value =
+                    static_cast<float>(source[bottom_left + channel]) *
+                        (1.0f - blend_x) +
+                    static_cast<float>(source[bottom_right + channel]) *
+                        blend_x;
+
+                pixel[channel] = static_cast<std::uint8_t>(
+                    top_value * (1.0f - blend_y) + bottom_value * blend_y);
+            }
+        }
+    }
+
+    return target;
+}
+
+} // namespace
+
+bool render_frame(export_job_state &state, core::state &game) {
+    if (!game.gpu->capture_frame_begin()) {
+        return false;
+    }
+
+    bool ok = false;
+
+    try {
+        {
+            view_swap swap(game, state.preview.get());
+
+            engine::ui::context &ui = *game.ui;
+            const float delta = 1.0f / static_cast<float>(state.frame_rate);
+
+            ui.begin_frame(state.capture_width, state.capture_height,
+                           state.capture_width, state.capture_height, delta);
+
+            engine::ui::frame_state &frame = ui.frame();
+            frame.interactive = false;
+            frame.blocked = true;
+            frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+
+            ui::script_edit::draw_script_edit_stage(game);
+            ui::script_edit::draw_script_preview_black(game);
+
+            ui.end_frame();
+            ui.render();
+        }
+
+        int width = 0;
+        int height = 0;
+
+        const std::size_t expected =
+            static_cast<std::size_t>(state.capture_width) *
+            static_cast<std::size_t>(state.capture_height) * 4u;
+
+        ok = game.gpu->capture_read(state.captured, width, height) &&
+             width == state.capture_width && height == state.capture_height &&
+             state.captured.size() == expected;
+
+        if (ok && (state.capture_width != state.output_width ||
+                   state.capture_height != state.output_height)) {
+            state.captured = downscale(state.captured, state.capture_width,
+                                       state.capture_height, state.output_width,
+                                       state.output_height);
+        }
+    } catch (const std::exception &) {
+        ok = false;
+    } catch (...) {
+        ok = false;
+    }
+
+    // A bound capture frame left open would draw the next on-screen frame into
+    // the offscreen target, so the bracket closes on every exit path.
+    game.gpu->capture_frame_end();
+    return ok;
+}
+
+} // namespace mano::game::video::export_detail

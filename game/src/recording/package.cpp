@@ -6,7 +6,6 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,14 +13,17 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
 
 #include "mano/game/recording/paths.h"
 
+#include "recording_io.h"
+
 namespace mano::game::recording {
+
+using recorder_detail::fail;
 
 namespace {
 
@@ -31,7 +33,6 @@ using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::native_path;
 
-constexpr std::size_t chunk_size = 1u << 20;
 constexpr std::size_t manifest_limit = 1u << 20;
 
 class temp_file {
@@ -51,6 +52,10 @@ class temp_file {
 
     void set(std::string path) { path_ = std::move(path); }
 
+    /** Keeps the staged file at `path_`, which a successful rename moved away.
+     */
+    void release() { path_.clear(); }
+
     const std::string &path() const { return path_; }
 
   private:
@@ -59,23 +64,9 @@ class temp_file {
 
 enum class extract_status { Ok = 0, Invalid, Failed };
 
-bool fail(std::string &error, std::string_view key) {
-    error = std::string(engine::i18n::tr(key));
-    return false;
-}
-
-bool is_content_uri(const std::string &path) {
-    return path.rfind("content://", 0) == 0;
-}
-
-std::string random_token() {
-    std::random_device device;
-    return std::to_string(device()) + std::to_string(device());
-}
-
 std::string temporary_path(std::string_view prefix) {
-    return engine::platform::file::join(engine::platform::pref_directory(),
-                                        std::string(prefix) + random_token());
+    return engine::platform::file::temp_path(engine::platform::file::join(
+        engine::platform::pref_directory(), std::string(prefix)));
 }
 
 std::string path_text(const fs::path &path) {
@@ -253,20 +244,11 @@ bool extract_file(const archive_entry &item, const std::string &target) {
         return false;
     }
 
-    std::size_t offset = 0;
+    stream.write(reinterpret_cast<const char *>(item.bytes.data()),
+                 static_cast<std::streamsize>(item.bytes.size()));
 
-    while (offset < item.bytes.size()) {
-        const std::size_t take =
-            std::min(chunk_size, item.bytes.size() - offset);
-
-        stream.write(reinterpret_cast<const char *>(item.bytes.data() + offset),
-                     static_cast<std::streamsize>(take));
-
-        if (!stream) {
-            return false;
-        }
-
-        offset += take;
+    if (!stream) {
+        return false;
     }
 
     stream.close();
@@ -338,7 +320,7 @@ bool export_archive(const std::string &directory, const std::string &output,
         return fail(error, engine::i18n::key::packageErrorOpen);
     }
 
-    if (is_content_uri(output)) {
+    if (engine::platform::file::is_content_uri(output)) {
         temp_file temporary(temporary_path(".mano_uri_export_"));
 
         if (!write_archive(temporary.path(), directory)) {
@@ -362,11 +344,17 @@ bool export_archive(const std::string &directory, const std::string &output,
         }
     }
 
-    if (!write_archive(output, directory)) {
-        engine::platform::file::remove(output);
+    temp_file staged(engine::platform::file::temp_path(output));
+
+    if (!write_archive(staged.path(), directory)) {
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
+    if (!engine::platform::file::rename(staged.path(), output)) {
+        return fail(error, engine::i18n::key::packageErrorSave);
+    }
+
+    staged.release();
     return true;
 }
 
@@ -382,7 +370,7 @@ bool import_archive(const std::string &source, const std::string &root,
     temp_file temporary;
     std::string local = source;
 
-    if (is_content_uri(source)) {
+    if (engine::platform::file::is_content_uri(source)) {
         temporary.set(temporary_path(".mano_uri_import_"));
 
         if (!engine::platform::file::copy_stream(source, temporary.path())) {

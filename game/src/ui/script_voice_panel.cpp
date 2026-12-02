@@ -18,6 +18,7 @@
 #include "script_edit_document.h"
 #include "script_edit_panels.h"
 #include "script_edit_voice_preview.h"
+#include "script_voice_eligibility.h"
 
 namespace mano::game::ui::script_edit {
 
@@ -39,6 +40,11 @@ struct online_row_fit {
     float caption_width = 0.0f;
 };
 
+struct button_fit {
+    int size = 11;
+    float width = 0.0f;
+};
+
 online_row_fit fit_online_row(frame_state &frame, std::string_view label,
                               std::string_view caption, float width,
                               float alpha) {
@@ -46,13 +52,15 @@ online_row_fit fit_online_row(frame_state &frame, std::string_view label,
         const int caption_size = std::max(11, size - 2);
 
         const float label_width = frame.text->measure(
-            label, make_style(size, faded(engine::ui::theme::body_text, alpha),
-                              text_align::Right, online_check_size));
+            label, engine::ui::make_text_style(
+                       size, faded(engine::ui::theme::body_text, alpha),
+                       text_align::Right, online_check_size));
 
         const float caption_width = frame.text->measure(
             caption,
-            make_style(caption_size, faded(engine::ui::theme::secondary, alpha),
-                       text_align::Left, online_check_size));
+            engine::ui::make_text_style(
+                caption_size, faded(engine::ui::theme::secondary, alpha),
+                text_align::Left, online_check_size));
 
         if (online_check_size + 16.0f + label_width + caption_width <= width) {
             return {size, caption_size, label_width, caption_width};
@@ -62,22 +70,39 @@ online_row_fit fit_online_row(frame_state &frame, std::string_view label,
     online_row_fit fit;
 
     fit.label_width = frame.text->measure(
-        label,
-        make_style(fit.label_size, faded(engine::ui::theme::body_text, alpha),
+        label, engine::ui::make_text_style(
+                   fit.label_size, faded(engine::ui::theme::body_text, alpha),
                    text_align::Right, online_check_size));
 
     fit.caption_width = frame.text->measure(
         caption,
-        make_style(fit.caption_size, faded(engine::ui::theme::secondary, alpha),
-                   text_align::Left, online_check_size));
+        engine::ui::make_text_style(fit.caption_size,
+                                    faded(engine::ui::theme::secondary, alpha),
+                                    text_align::Left, online_check_size));
 
     return fit;
+}
+
+/** Both online rows draw the same config button in the same column width, so
+    its label is measured once per frame instead of twice. */
+button_fit fit_config_button(frame_state &frame, std::string_view label,
+                             float width) {
+    for (int size = 16; size > 11; --size) {
+        const float measured = chrome_button_width(frame, label, size, 8.0f);
+
+        if (measured <= width) {
+            return {size, measured};
+        }
+    }
+
+    return {11, std::min(width, chrome_button_width(frame, label, 11, 8.0f))};
 }
 
 void draw_online_row(frame_state &frame, core::state &game, float alpha,
                      online_api_state &online, const rect &content, float top,
                      online_config_dialog dialog, std::string_view label,
-                     widget_id check_id, widget_id config_id) {
+                     widget_id check_id, widget_id config_id,
+                     const button_fit &config, std::string_view config_label) {
     const std::string_view caption =
         engine::i18n::tr(engine::i18n::key::scriptVoiceOnline);
 
@@ -98,44 +123,136 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
         *frame.draw, caption,
         {check_box.right() + 8.0f, top, fit.caption_width, online_check_size},
 
-        make_style(fit.caption_size, faded(engine::ui::theme::secondary, alpha),
-                   text_align::Left, online_check_size));
+        engine::ui::make_text_style(fit.caption_size,
+                                    faded(engine::ui::theme::secondary, alpha),
+                                    text_align::Left, online_check_size));
 
-    frame.text->draw(*frame.draw, label,
+    frame.text->draw(
+        *frame.draw, label,
 
-                     {content.right() - fit.label_width, top, fit.label_width,
-                      online_check_size},
+        {content.right() - fit.label_width, top, fit.label_width,
+         online_check_size},
 
-                     make_style(fit.label_size,
-                                faded(engine::ui::theme::body_text, alpha),
-                                text_align::Right, online_check_size));
+        engine::ui::make_text_style(fit.label_size,
+                                    faded(engine::ui::theme::body_text, alpha),
+                                    text_align::Right, online_check_size));
 
-    const std::string_view config_label =
-        engine::i18n::tr(engine::i18n::key::roomConfigureOnlineApi);
-
-    int config_size = 16;
-    float config_width = 0.0f;
-
-    for (; config_size > 11; --config_size) {
-        config_width =
-            chrome_button_width(frame, config_label, config_size, 8.0f);
-
-        if (config_width <= content.w) {
-            break;
-        }
-    }
-
-    config_width = std::min(
-        content.w, chrome_button_width(frame, config_label, config_size, 8.0f));
-
-    const rect config_box{content.right() - config_width,
-                          top + online_check_size + 6.0f, config_width,
+    const rect config_box{content.right() - config.width,
+                          top + online_check_size + 6.0f, config.width,
                           row_height};
 
     if (chrome_button(frame, config_id, config_box, config_label, alpha, false,
-                      false, checked, config_size)) {
+                      false, checked, config.size)) {
         online_api_dialog::open_config(game, online, dialog);
     }
+}
+
+void draw_online_rows(frame_state &frame, core::state &game, float alpha,
+                      script_state &state, const rect &content, float top) {
+    const std::string_view config_label =
+        engine::i18n::tr(engine::i18n::key::roomConfigureOnlineApi);
+
+    const button_fit config = fit_config_button(frame, config_label, content.w);
+
+    draw_online_row(frame, game, alpha, state.online_api, content, top,
+                    online_config_dialog::Mt,
+                    engine::i18n::tr(engine::i18n::key::roomOnlineMtModel),
+                    widget_key("voice-online-mt"),
+                    widget_key("voice-config-online-mt"), config, config_label);
+
+    draw_online_row(frame, game, alpha, state.online_api, content,
+                    top + online_row_height, online_config_dialog::Tts,
+                    engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
+                    widget_key("voice-online-tts"),
+                    widget_key("voice-config-online-tts"), config,
+                    config_label);
+}
+
+/** The language the selected line's speaker synthesizes in, resolved through
+    the same speaker rule the generate buttons use. */
+std::string_view speaker_language(const core::state &game,
+                                  const data::script_line *line) {
+    if (line == nullptr) {
+        return engine::i18n::tr(engine::i18n::key::scriptNone);
+    }
+
+    const data::character *character =
+        script_voice::speaker_character(game, *line);
+
+    if (character == nullptr) {
+        return engine::i18n::tr(engine::i18n::key::scriptNone);
+    }
+
+    const char *label = data::tts_label(character->speech_language);
+
+    return label != nullptr ? std::string_view{label}
+                            : engine::i18n::tr(engine::i18n::key::scriptNone);
+}
+
+void draw_voice_buttons(core::state &game, frame_state &frame,
+                        script_state &state, data::script_line *line,
+                        const rect &content, float top, float alpha) {
+    const bool busy = state.voice_busy;
+    const bool has_line = line != nullptr;
+
+    const bool can_generate =
+        has_line && !busy &&
+        script_voice::generatable(game, state.scene_index, state.line_index);
+
+    if (chrome_button(frame, widget_key("voice-generate"),
+                      {content.x, top, content.w, row_height},
+
+                      engine::i18n::tr(engine::i18n::key::scriptVoiceGenerate),
+                      alpha, false, false, can_generate)) {
+        if (line != nullptr) {
+            script_voice::generate(game, state.scene_index, state.line_index);
+        }
+    }
+
+    top += row_height + 8.0f;
+
+    const bool can_generate_all = !busy && script_voice::any_generatable(game);
+
+    if (chrome_button(
+            frame, widget_key("voice-generate-all"),
+            {content.x, top, content.w, row_height},
+
+            engine::i18n::tr(engine::i18n::key::scriptVoiceGenerateAll), alpha,
+            false, false, can_generate_all)) {
+        script_voice::generate_all(game);
+    }
+
+    top += row_height + 8.0f;
+
+    const bool can_import =
+        has_line && !busy && line->voice.empty() && !line->voice_ready;
+
+    if (chrome_button(frame, widget_key("voice-import"),
+                      {content.x, top, content.w, row_height},
+
+                      engine::i18n::tr(engine::i18n::key::scriptVoiceImport),
+                      alpha, false, false, can_import)) {
+        core::open_dialog(game, core::dialog_kind::ScriptVoice,
+                          engine::i18n::key::filterAudio, "wav;mp3;ogg");
+    }
+
+    top += row_height + 8.0f;
+
+    if (chrome_button(frame, widget_key("voice-delete"),
+                      {content.x, top, content.w, row_height},
+
+                      engine::i18n::tr(engine::i18n::key::scriptVoiceDelete),
+                      alpha, false, false,
+                      has_line && !busy && line->voice_ready &&
+                          !line->voice.empty())) {
+        if (line != nullptr) {
+            script_voice::remove(game, state.scene_index, state.line_index);
+        }
+    }
+
+    top += row_height + 8.0f;
+
+    draw_voice_actions(game, frame, state, alpha, content, top, line);
 }
 
 } // namespace
@@ -165,112 +282,22 @@ void draw_right_column(core::state &game, frame_state &frame,
 
     y += section_line_height + section_margin_bottom;
 
-    draw_online_row(frame, game, alpha, state.online_api, content, y,
-                    online_config_dialog::Mt,
-                    engine::i18n::tr(engine::i18n::key::roomOnlineMtModel),
-                    widget_key("voice-online-mt"),
-                    widget_key("voice-config-online-mt"));
+    draw_online_rows(frame, game, alpha, state, content, y);
 
-    y += online_row_height;
-
-    draw_online_row(frame, game, alpha, state.online_api, content, y,
-                    online_config_dialog::Tts,
-                    engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
-                    widget_key("voice-online-tts"),
-                    widget_key("voice-config-online-tts"));
-
-    y += online_row_height;
+    y += online_row_height * 2.0f;
 
     data::script_line *line = selected_line(game);
 
-    std::string language =
-        std::string(engine::i18n::tr(engine::i18n::key::scriptNone));
+    frame.text->draw(*frame.draw, speaker_language(game, line),
+                     {content.x, y, content.w, 22.0f},
 
-    if (line != nullptr) {
-        std::string speaker = line->speaker;
-
-        if (speaker.empty() && !line->actors.empty()) {
-            speaker = line->actors.front().character_id;
-        }
-
-        const data::character *character = character_by_id(game, speaker);
-
-        if (character != nullptr) {
-            language = data::tts_label(character->speech_language);
-        }
-    }
-
-    const text_style muted_style =
-        make_style(18, faded(engine::ui::theme::secondary, alpha),
-                   text_align::Left, 22.0f);
-
-    frame.text->draw(*frame.draw, language, {content.x, y, content.w, 22.0f},
-                     muted_style);
+                     engine::ui::make_text_style(
+                         18, faded(engine::ui::theme::secondary, alpha),
+                         text_align::Left, 22.0f));
 
     y += 22.0f + 12.0f + 9.0f;
 
-    const float button_width = content.w;
-    const bool busy = state.voice_busy;
-    const bool has_line = line != nullptr;
-
-    const bool can_generate =
-        has_line && !busy &&
-        script_voice::generatable(game, state.scene_index, state.line_index);
-
-    const bool can_generate_all = !busy && script_voice::any_generatable(game);
-
-    const rect generate_box{content.x, y, button_width, row_height};
-
-    if (chrome_button(frame, widget_key("voice-generate"), generate_box,
-                      engine::i18n::tr(engine::i18n::key::scriptVoiceGenerate),
-                      alpha, false, false, can_generate)) {
-        if (line != nullptr) {
-            script_voice::generate(game, state.scene_index, state.line_index);
-        }
-    }
-
-    y += row_height + 8.0f;
-
-    if (chrome_button(
-            frame, widget_key("voice-generate-all"),
-            {content.x, y, button_width, row_height},
-
-            engine::i18n::tr(engine::i18n::key::scriptVoiceGenerateAll), alpha,
-            false, false, can_generate_all)) {
-        script_voice::generate_all(game);
-    }
-
-    y += row_height + 8.0f;
-
-    const bool can_import =
-        has_line && !busy && line->voice.empty() && !line->voice_ready;
-
-    if (chrome_button(frame, widget_key("voice-import"),
-                      {content.x, y, button_width, row_height},
-
-                      engine::i18n::tr(engine::i18n::key::scriptVoiceImport),
-                      alpha, false, false, can_import)) {
-        core::open_dialog(game, core::dialog_kind::ScriptVoice,
-                          engine::i18n::key::filterAudio, "wav;mp3;ogg");
-    }
-
-    y += row_height + 8.0f;
-
-    if (chrome_button(frame, widget_key("voice-delete"),
-                      {content.x, y, button_width, row_height},
-
-                      engine::i18n::tr(engine::i18n::key::scriptVoiceDelete),
-                      alpha, false, false,
-                      has_line && !busy && line->voice_ready &&
-                          !line->voice.empty())) {
-        if (line != nullptr) {
-            script_voice::remove(game, state.scene_index, state.line_index);
-        }
-    }
-
-    y += row_height + 8.0f;
-
-    draw_voice_actions(game, frame, state, alpha, content, y, line);
+    draw_voice_buttons(game, frame, state, line, content, y, alpha);
 }
 
 } // namespace mano::game::ui::script_edit

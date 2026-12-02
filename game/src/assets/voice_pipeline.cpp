@@ -38,36 +38,17 @@ std::vector<std::int16_t> to_pcm16(const float *samples, std::size_t count) {
     return pcm;
 }
 
-// Loudness normalization for outgoing voice. Every synthesis path (local TTS,
-// online DashScope, any model, any audio sample) converges at push_chunk, so
-// normalizing here makes the perceived loudness consistent regardless of
-// source as long as the listener's Voice volume setting is unchanged.
-//
-// A streaming automatic gain control targets the shared voice_target_rms:
-// quiet speech is lifted, already-loud speech is pulled down, so all sources
-// end up equally loud. The gain moves by a duration-based fraction of the way
-// toward its target each chunk (fast down, slow up) and the samples are soft
-// limited; the gain and limiter math lives in engine::media so voice files
-// saved by the script editor reach the same loudness as live playback.
-//
-// The dynamics must be driven by chunk duration, not by a fixed per-chunk
-// step. Online synthesis streams many ~80 ms chunks while local synthesis
-// emits ~0.67 s ones; a fixed fraction per chunk made the online gain adapt
-// eight times faster in real time, and phrase-tail gaps between chunks (RMS
-// just above the gate) cranked it far past the level real speech needs, so
-// the next phrase onset was blared and peak-limited into pumping distortion.
-// Chunks below the hold threshold shortly after a loud one are therefore
-// frozen out, and raising the gain uses a longer time constant than lowering
-// it, so neither breath tails nor long silences can pump the level up.
-constexpr float voice_smooth = 0.3f;      // most gain changes per chunk
+/** Duration-driven gain (online ~80 ms chunks, local ~0.67 s) and no rise on
+    quiet tails, so online speech is not 8x faster to adapt. */
+constexpr float voice_smooth = 0.3f; // most gain changes per chunk
+
 constexpr float voice_smooth_fall = 0.6f; // gain decrease time constant (s)
 constexpr float voice_smooth_rise = 2.0f; // gain increase time constant (s)
 constexpr float voice_hold_rms = 0.10f;   // a chunk this loud is speech
 constexpr float voice_hold_time = 0.5f;   // no gain rise this long after speech
 
-/** Normalizes `pcm` in place. Stateful across calls so loudness stays
-    consistent within and across utterances; `sample_rate` converts the chunk
-    length to seconds. Empty input is a no-op. */
+/** Stateful across calls so loudness stays consistent within and across
+    utterances; `sample_rate` converts the chunk length to seconds. */
 void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
                             std::vector<std::int16_t> &pcm,
                             std::uint32_t sample_rate) {
@@ -386,37 +367,41 @@ void emit_status(voice_runtime &runtime, const voice_request &request,
 
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request) {
-    std::string voice_id;
+    std::uint32_t sample_rate = 0;
 
-    if (runtime.tts_online) {
-        voice_id = ensure_cloned(runtime, request.speaker_path);
+    try {
+        bool speak = true;
+        std::string voice_id;
 
-        if (voice_id.empty()) {
-            if (!runtime.is_cancelled()) {
-                engine::core::log_warning(
-                    engine::i18n::key::logSynthesisDropped);
+        if (runtime.tts_online) {
+            voice_id = ensure_cloned(runtime, request.speaker_path);
 
-                push_chunk(runtime, request, 0, {}, true);
+            if (voice_id.empty()) {
+                if (!runtime.is_cancelled()) {
+                    engine::core::log_warning(
+                        engine::i18n::key::logSynthesisDropped);
+                }
+
+                speak = false;
             }
-
-            return;
+        } else {
+            make_voiceprint(runtime, *model, request.speaker_path);
         }
-    } else {
-        make_voiceprint(runtime, *model, request.speaker_path);
-    }
 
-    std::string speech = request.text;
+        if (speak) {
+            std::string speech = request.text;
 
-    if (!request.target_language.empty() &&
-        !translate_stage(runtime, model, request, speech)) {
-        return;
-    }
-
-    const std::uint32_t sample_rate =
-        synthesize_stage(runtime, model, request, speech, voice_id);
-
-    if (runtime.is_cancelled()) {
-        return;
+            if (request.target_language.empty() ||
+                translate_stage(runtime, model, request, speech)) {
+                sample_rate =
+                    synthesize_stage(runtime, model, request, speech, voice_id);
+            }
+        }
+    } catch (const std::exception &error) {
+        engine::core::log_error(engine::i18n::key::logUnexpectedError,
+                                error.what());
+    } catch (...) {
+        engine::core::log_error(engine::i18n::key::logUnexpectedErrorUnknown);
     }
 
     push_chunk(runtime, request, sample_rate, {}, true);

@@ -1,4 +1,4 @@
-#include "mano/game/ui/screens.h"
+#include "map_edit_actions.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -30,8 +30,6 @@
 
 namespace mano::game::ui {
 
-void stop_music_preview(core::state &game);
-
 namespace {
 
 using engine::ui::color;
@@ -62,7 +60,6 @@ constexpr float global_width = 24.0f;
 constexpr float empty_top = 34.0f;
 constexpr float empty_height = 26.0f;
 constexpr float footer_gap = 16.0f;
-constexpr float footer_height = 40.0f;
 constexpr float button_height = 34.0f;
 constexpr int head_size = 14;
 constexpr int body_size = 18;
@@ -154,7 +151,11 @@ void delete_music_track(core::state &game, std::size_t index) {
     }
 
     map_data->music_remove(index);
-    engine::platform::file::remove(game.data->path(relative));
+
+    if (!relative.empty()) {
+        engine::platform::file::remove(game.data->path(relative));
+    }
+
     game.data->map_save(*map_data);
 }
 
@@ -179,6 +180,10 @@ void sync_preview(core::state &game) {
 
 void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
               std::size_t index, const rect &row, float opacity) {
+    if (index >= map_data.musics.size()) {
+        return;
+    }
+
     const data::music_track &track = map_data.musics[index];
     const widget_id row_id = widget_key("music-row", index);
     widget_state &row_state = frame.state(row_id);
@@ -283,8 +288,8 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const float extra = count == 0 ? empty_top : 0.0f;
 
-    const float content_height =
-        list_top + list_height + extra + footer_gap + footer_height;
+    const float content_height = list_top + list_height + extra + footer_gap +
+                                 engine::ui::theme::modal_footer_height;
 
     const float height = content_title_height + content_height;
 
@@ -345,7 +350,7 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     const float offset =
         count == 0 ? 0.0f
                    : engine::ui::scroll_area(frame, widget_key("music-scroll"),
-                                             list_box, rows_height, 0.0f);
+                                             list_box, rows_height);
 
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{content.x,
@@ -378,7 +383,7 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
         button_width(frame, engine::i18n::tr(engine::i18n::key::musicClose));
 
     const rect close_box{content.right() - close_width, footer_y, close_width,
-                         footer_height};
+                         engine::ui::theme::modal_footer_height};
 
     engine::ui::button_style close_style;
     close_style.alpha = opacity;

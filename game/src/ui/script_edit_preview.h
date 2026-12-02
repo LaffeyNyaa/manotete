@@ -18,13 +18,19 @@ struct script_state;
 
 namespace script_edit {
 
-/** Starts and stops the stage preview, and steps it to the next line. */
+/** Whether a preview would have at least one line to play, so the editor
+    disables its buttons instead of a silent no-op. */
+bool preview_available(core::state &game, bool scene_only);
+
+/** Starts the stage preview; the mask holds black until its images are in
+    VRAM, then reveals the stage and the typing line. */
 void begin_script_preview(core::state &game, bool scene_only);
 
 /** Begins the closing mask; the preview resets itself once the mask revealed
     the editor again. */
 void end_script_preview(core::state &game);
 
+/** Moves the preview to its next line, ending it after the last one. */
 void advance_script_preview(core::state &game);
 
 /** Draws the full-screen black mask of a preview above the editor. */
@@ -45,7 +51,7 @@ void start_preview_line(core::state &game, script_state &state,
 
 /** Cross-fades the stage to the next scene while keeping the old frame. */
 void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
-                      bool line_valid, const std::string &background);
+                      const std::string &background);
 
 } // namespace script_edit
 } // namespace mano::game::ui

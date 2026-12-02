@@ -1,0 +1,105 @@
+#include "loading_splash.h"
+
+#include <cstdint>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/platform/app.h"
+#include "mano/engine/ui/context.h"
+
+namespace mano::apps {
+namespace {
+
+/* One frame may spend only this long packing baked glyphs so the progress bar
+   keeps animating. */
+constexpr std::uint64_t font_bake_budget_microseconds = 1500;
+
+/* The shader warm-up is a short fixed stage, so it owns only a small first
+   slice of the one axis both stages share and the bar never restarts. */
+constexpr float shader_progress_share = 0.15f;
+
+float loading_progress(mano::engine::gpu::renderer &gpu, bool shader_phase,
+                       float font_fraction) {
+    if (!shader_phase) {
+        return font_fraction;
+    }
+
+    float shader_fraction = 1.0f;
+
+    if (gpu.shader_cache_pending()) {
+        std::uint32_t step = 0;
+        std::uint32_t total = 0;
+        gpu.shader_cache_progress(step, total);
+
+        if (total > 0) {
+            shader_fraction =
+                static_cast<float>(step) / static_cast<float>(total);
+        }
+    }
+
+    return shader_progress_share * shader_fraction +
+           (1.0f - shader_progress_share) * font_fraction;
+}
+
+} // namespace
+
+bool run_loading_splash(mano::engine::platform::app &app,
+                        mano::engine::gpu::renderer &gpu,
+                        mano::engine::ui::context &ui) {
+    SDL_Window *window = app.window();
+    const bool shader_phase = gpu.shader_cache_pending();
+    bool showing = true;
+
+    ui.begin_splash_text();
+    ui.begin_font_prebake();
+
+    while (showing) {
+        SDL_Event event;
+
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT ||
+                event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                return false;
+            }
+        }
+
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+
+        if (width <= 0 || height <= 0) {
+            SDL_Delay(1);
+            continue;
+        }
+
+        int pixel_width = width;
+        int pixel_height = height;
+        SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height);
+
+        ui.advance_font_prebake(font_bake_budget_microseconds);
+
+        const bool shaders_pending = gpu.shader_cache_pending();
+
+        const auto phase = shaders_pending
+                               ? mano::engine::ui::splash_phase::Shaders
+                               : mano::engine::ui::splash_phase::Fonts;
+
+        const float progress =
+            loading_progress(gpu, shader_phase, ui.font_prebake_progress());
+
+        const bool done = !shaders_pending && !ui.font_prebake_pending();
+
+        showing = ui.splash_frame(width, height, pixel_width, pixel_height,
+                                  phase, progress, done);
+
+        if (shaders_pending) {
+            gpu.shader_cache_advance();
+        }
+    }
+
+    ui.finish_splash();
+    return true;
+}
+
+} // namespace mano::apps

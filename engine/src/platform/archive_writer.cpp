@@ -1,0 +1,355 @@
+#include "mano/engine/platform/archive.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <fstream>
+#include <ios>
+#include <string>
+#include <vector>
+
+#include <zlib.h>
+
+#include "mano/engine/core/bytes.h"
+#include "mano/engine/platform/file.h"
+
+#include "archive_format.h"
+#include "file_failure.h"
+
+namespace mano::engine::platform::archive::detail {
+
+namespace {
+
+constexpr std::uint16_t flag_utf8 = 0x0800;
+constexpr std::uint16_t flag_data_descriptor = 0x0008;
+
+constexpr std::uint32_t descriptor_signature = 0x08074b50;
+
+constexpr std::uint32_t max_u16 = 0xFFFFu;
+constexpr std::uint32_t max_u32 = 0xFFFFFFFFu;
+
+void append_u16(std::vector<std::uint8_t> &bytes, std::uint16_t value) {
+    const std::size_t offset = bytes.size();
+    bytes.resize(offset + 2);
+    core::put_u16_le(bytes.data() + offset, value);
+}
+
+void append_u32(std::vector<std::uint8_t> &bytes, std::uint32_t value) {
+    const std::size_t offset = bytes.size();
+    bytes.resize(offset + 4);
+    core::put_u32_le(bytes.data() + offset, value);
+}
+
+class zip_writer {
+  public:
+    explicit zip_writer(const std::string &path)
+        : stream_(file::native_path(path), std::ios::binary) {}
+
+    zip_writer(const zip_writer &) = delete;
+    zip_writer &operator=(const zip_writer &) = delete;
+
+    bool valid() const { return stream_.good(); }
+
+    bool write(const void *data, std::size_t size) {
+        stream_.write(static_cast<const char *>(data),
+                      static_cast<std::streamsize>(size));
+
+        if (!stream_.good()) {
+            return false;
+        }
+
+        position_ += size;
+        return true;
+    }
+
+    std::uint64_t position() const { return position_; }
+
+    bool finish() {
+        stream_.close();
+        return !stream_.fail();
+    }
+
+  private:
+    std::ofstream stream_;
+    std::uint64_t position_ = 0;
+};
+
+struct central_record {
+    std::uint32_t crc;
+    std::uint32_t compressed_size;
+    std::uint32_t uncompressed_size;
+    std::uint32_t local_offset;
+    std::string name;
+};
+
+bool compress_entry(zip_writer &writer, const std::uint8_t *data,
+                    std::size_t size, std::uint32_t &crc,
+                    std::uint64_t &compressed_size) {
+    z_stream stream{};
+
+    if (deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
+                     Z_DEFAULT_STRATEGY) != Z_OK) {
+        return false;
+    }
+
+    std::vector<std::uint8_t> output(chunk_size);
+    crc = crc32(0L, Z_NULL, 0);
+    compressed_size = 0;
+    bool ok = true;
+
+    const auto emit = [&](std::size_t produced) {
+        if (produced == 0) {
+            return true;
+        }
+
+        if (compressed_size + produced > max_u32) {
+            compressed_size = static_cast<std::uint64_t>(max_u32) + 1;
+            return false;
+        }
+
+        if (!writer.write(output.data(), produced)) {
+            return false;
+        }
+
+        compressed_size += produced;
+        return true;
+    };
+
+    std::size_t offset = 0;
+
+    while (ok && offset < size) {
+        const std::size_t take =
+            std::min<std::size_t>(size - offset, chunk_size);
+
+        stream.next_in = reinterpret_cast<Bytef *>(
+            const_cast<std::uint8_t *>(data + offset));
+
+        stream.avail_in = static_cast<uInt>(take);
+        crc = crc32(crc, stream.next_in, static_cast<uInt>(take));
+        offset += take;
+
+        do {
+            stream.next_out = output.data();
+            stream.avail_out = static_cast<uInt>(output.size());
+            const int status = deflate(&stream, Z_NO_FLUSH);
+
+            if (status != Z_OK && status != Z_BUF_ERROR) {
+                ok = false;
+                break;
+            }
+
+            if (!emit(output.size() - stream.avail_out)) {
+                ok = false;
+                break;
+            }
+
+            if (status == Z_BUF_ERROR) {
+                break;
+            }
+        } while (stream.avail_in > 0 || stream.avail_out == 0);
+    }
+
+    while (ok) {
+        stream.next_out = output.data();
+        stream.avail_out = static_cast<uInt>(output.size());
+        const int status = deflate(&stream, Z_FINISH);
+
+        if (status != Z_OK && status != Z_STREAM_END) {
+            ok = false;
+            break;
+        }
+
+        if (!emit(output.size() - stream.avail_out)) {
+            ok = false;
+            break;
+        }
+
+        if (status == Z_STREAM_END) {
+            break;
+        }
+    }
+
+    deflateEnd(&stream);
+    return ok;
+}
+
+bool write_local_header(zip_writer &writer, const entry &item) {
+    std::vector<std::uint8_t> header;
+    header.reserve(local_header_length + item.name.size());
+
+    append_u32(header, local_header_signature);
+    append_u16(header, 20);
+    append_u16(header, flag_utf8 | flag_data_descriptor);
+    append_u16(header, method_deflated);
+    append_u16(header, 0);
+    append_u16(header, 0x0021);
+    append_u32(header, 0);
+    append_u32(header, 0);
+    append_u32(header, 0);
+    append_u16(header, static_cast<std::uint16_t>(item.name.size()));
+    append_u16(header, 0);
+    header.insert(header.end(), item.name.begin(), item.name.end());
+    return writer.write(header.data(), header.size());
+}
+
+bool write_central_header(zip_writer &writer, const central_record &record) {
+    std::vector<std::uint8_t> header;
+    header.reserve(central_header_length + record.name.size());
+
+    append_u32(header, central_header_signature);
+    append_u16(header, 20);
+    append_u16(header, 20);
+    append_u16(header, flag_utf8 | flag_data_descriptor);
+    append_u16(header, method_deflated);
+    append_u16(header, 0);
+    append_u16(header, 0x0021);
+    append_u32(header, record.crc);
+    append_u32(header, record.compressed_size);
+    append_u32(header, record.uncompressed_size);
+    append_u16(header, static_cast<std::uint16_t>(record.name.size()));
+    append_u16(header, 0);
+    append_u16(header, 0);
+    append_u16(header, 0);
+    append_u16(header, 0);
+    append_u32(header, 0);
+    append_u32(header, record.local_offset);
+    header.insert(header.end(), record.name.begin(), record.name.end());
+    return writer.write(header.data(), header.size());
+}
+
+} // namespace
+
+bool write_zip(const std::string &path, const std::vector<entry> &entries) {
+    zip_writer writer(path);
+
+    if (!writer.valid()) {
+        file::record_failure(file::file_operation::Write, path,
+                             "cannot create archive for writing");
+
+        return false;
+    }
+
+    std::vector<central_record> records;
+    records.reserve(entries.size());
+    std::string failure;
+
+    for (const entry &item : entries) {
+        if (item.name.empty() || item.name.size() > max_u16) {
+            failure = "invalid archive entry name: " + item.name;
+            break;
+        }
+
+        if (item.bytes.size() > max_u32) {
+            failure = "entry exceeds 4 GiB, ZIP64 is unsupported: " + item.name;
+            break;
+        }
+
+        const std::uint64_t local_offset = writer.position();
+
+        if (local_offset > max_u32) {
+            failure = "archive exceeds 4 GiB, ZIP64 is unsupported";
+            break;
+        }
+
+        if (!write_local_header(writer, item)) {
+            failure = "write local header: " + item.name;
+            break;
+        }
+
+        std::uint32_t crc = 0;
+        std::uint64_t compressed_size = 0;
+
+        if (!compress_entry(writer, item.bytes.data(), item.bytes.size(), crc,
+                            compressed_size)) {
+            failure =
+                compressed_size > max_u32
+                    ? "compressed entry exceeds 4 GiB, ZIP64 is unsupported: " +
+                          item.name
+                    : "compress entry: " + item.name;
+
+            break;
+        }
+
+        std::array<std::uint8_t, 16> descriptor = {};
+        core::put_u32_le(descriptor.data(), descriptor_signature);
+        core::put_u32_le(descriptor.data() + 4, crc);
+
+        core::put_u32_le(descriptor.data() + 8,
+                         static_cast<std::uint32_t>(compressed_size));
+
+        core::put_u32_le(descriptor.data() + 12,
+                         static_cast<std::uint32_t>(item.bytes.size()));
+
+        if (!writer.write(descriptor.data(), descriptor.size())) {
+            failure = "write data descriptor: " + item.name;
+            break;
+        }
+
+        records.push_back({crc, static_cast<std::uint32_t>(compressed_size),
+                           static_cast<std::uint32_t>(item.bytes.size()),
+                           static_cast<std::uint32_t>(local_offset),
+                           item.name});
+    }
+
+    if (failure.empty()) {
+        const std::uint64_t central_offset = writer.position();
+
+        if (central_offset > max_u32) {
+            failure = "archive exceeds 4 GiB, ZIP64 is unsupported";
+        } else if (records.size() > max_u16) {
+            failure = "too many archive entries, ZIP64 is unsupported";
+        }
+
+        if (failure.empty()) {
+            for (const central_record &record : records) {
+                if (!write_central_header(writer, record)) {
+                    failure = "write central directory: " + record.name;
+                    break;
+                }
+            }
+        }
+
+        if (failure.empty()) {
+            const std::uint64_t central_size =
+                writer.position() - central_offset;
+
+            if (central_size > max_u32) {
+                failure =
+                    "central directory exceeds 4 GiB, ZIP64 is unsupported";
+            } else {
+                std::array<std::uint8_t, eocd_length> eocd = {};
+                core::put_u32_le(eocd.data(), eocd_signature);
+
+                core::put_u16_le(eocd.data() + 8,
+                                 static_cast<std::uint16_t>(records.size()));
+
+                core::put_u16_le(eocd.data() + 10,
+                                 static_cast<std::uint16_t>(records.size()));
+
+                core::put_u32_le(eocd.data() + 12,
+                                 static_cast<std::uint32_t>(central_size));
+
+                core::put_u32_le(eocd.data() + 16,
+                                 static_cast<std::uint32_t>(central_offset));
+
+                if (!writer.write(eocd.data(), eocd.size())) {
+                    failure = "write end of central directory";
+                }
+            }
+        }
+    }
+
+    if (!writer.finish() && failure.empty()) {
+        failure = "close archive";
+    }
+
+    if (!failure.empty()) {
+        file::record_failure(file::file_operation::Write, path, failure);
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace mano::engine::platform::archive::detail

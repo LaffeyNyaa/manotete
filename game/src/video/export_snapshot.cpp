@@ -1,0 +1,96 @@
+#include "export_snapshot.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "mano/game/data/model.h"
+#include "mano/game/data/script.h"
+#include "mano/game/video/timeline.h"
+
+#include "../ui/script_edit_document.h"
+
+#include "export_teardown.h"
+
+namespace mano::game::video::export_detail {
+
+void snapshot_plan(export_job_state &state, core::state &game) {
+    const data::script_document *script = ui::script_edit::current_script(game);
+    const data::map *map = ui::script_edit::bound_map(game);
+
+    if (script == nullptr) {
+        throw std::runtime_error("missing script");
+    }
+
+    export_plan &plan = state.plan;
+    plan = export_plan{};
+    plan.frame_rate = state.chosen.frame_rate;
+    plan.voice_volume = game.settings.voice_volume;
+    plan.music_volume = game.settings.music_volume;
+    plan.pcm_path = make_pcm_path();
+
+    std::size_t line_count = 0;
+
+    for (const data::script_scene_entry &scene : script->scenes) {
+        line_count += scene.lines.size();
+    }
+
+    plan.lines.reserve(line_count);
+
+    // A script usually repeats one track across many lines, so a track's
+    // resolved path is built once per track rather than once per line.
+    const std::size_t music_count = map != nullptr ? map->musics.size() : 0U;
+
+    std::vector<std::string> music_paths(music_count);
+    std::vector<float> music_gains(music_count);
+    std::vector<bool> music_resolved(music_count, false);
+
+    for (std::size_t scene_index = 0; scene_index < script->scenes.size();
+         ++scene_index) {
+        const data::script_scene_entry &scene = script->scenes[scene_index];
+
+        const bool map_scene_valid =
+            map != nullptr && scene.map_scene >= 0 &&
+            static_cast<std::size_t>(scene.map_scene) < map->scenes.size();
+
+        const bool indoor_echo =
+            map_scene_valid && map->scenes[scene.map_scene].indoor_echo;
+
+        for (const data::script_line &line : scene.lines) {
+            export_line out;
+            out.text = line.text;
+            out.script_scene = static_cast<int>(scene_index);
+            out.scene = scene.map_scene;
+            out.indoor_echo = indoor_echo;
+
+            if (line.voice_ready && !line.voice.empty()) {
+                out.voice_path = game.data->path(line.voice);
+            }
+
+            if (map_scene_valid) {
+                const std::size_t music = map->music_index(line.music_id);
+
+                if (music != SIZE_MAX) {
+                    if (!music_resolved[music]) {
+                        music_resolved[music] = true;
+
+                        music_paths[music] =
+                            game.data->path(map->musics[music].rel);
+
+                        music_gains[music] = map->musics[music].gain;
+                    }
+
+                    out.music_path = music_paths[music];
+                    out.music_gain = music_gains[music];
+                }
+            }
+
+            plan.lines.push_back(std::move(out));
+        }
+    }
+}
+
+} // namespace mano::game::video::export_detail

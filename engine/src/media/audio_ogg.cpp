@@ -106,17 +106,47 @@ long tell_ogg_memory(void *source) {
 const ov_callbacks ogg_memory_callbacks = {read_ogg_memory, seek_ogg_memory,
                                            close_ogg_memory, tell_ogg_memory};
 
-bool open_ogg(const std::string &path, ogg_memory_file &source,
-              OggVorbis_File &file) {
-    source.data = platform::file::read(path);
-    source.position = 0;
-
-    if (source.data.empty()) {
-        return false;
+/** Owns one decoded OGG file so the open, format lookup and close cannot drift
+    apart between the length query and the two decoders. */
+class ogg_stream {
+  public:
+    /** Throws std::runtime_error carrying `path` when it cannot be read or
+        opened. */
+    explicit ogg_stream(const std::string &path)
+        : source_{platform::file::read(path), 0} {
+        if (source_.data.empty() ||
+            ov_open_callbacks(&source_, &file_, nullptr, 0,
+                              ogg_memory_callbacks) != 0) {
+            throw std::runtime_error("cannot open " + path);
+        }
     }
 
-    return ov_open_callbacks(&source, &file, nullptr, 0,
-                             ogg_memory_callbacks) == 0;
+    ~ogg_stream() { ov_clear(&file_); }
+
+    ogg_stream(const ogg_stream &) = delete;
+    ogg_stream &operator=(const ogg_stream &) = delete;
+
+    /** The first logical stream's format, or null when the file has none. */
+    vorbis_info *info() { return ov_info(&file_, -1); }
+
+    /** Length of the first logical stream in PCM frames, or -1 when unknown. */
+    ogg_int64_t frame_count() { return ov_pcm_total(&file_, -1); }
+
+    OggVorbis_File &handle() { return file_; }
+
+  private:
+    ogg_memory_file source_;
+    OggVorbis_File file_{};
+};
+
+/** Opens a music file without throwing, for callers that treat an unreadable
+    track as a degraded state rather than an error. */
+std::unique_ptr<ogg_stream> try_open_ogg(const std::string &path) {
+    try {
+        return std::make_unique<ogg_stream>(path);
+    } catch (const std::exception &) {
+        return nullptr;
+    }
 }
 
 struct ogg_stream_info {
@@ -124,20 +154,15 @@ struct ogg_stream_info {
     std::size_t frames = 0;
 };
 
+constexpr std::size_t max_ogg_reserve_frames = 1U << 23;
+
 template <typename Consumer>
 ogg_stream_info read_ogg_stereo(const std::string &path,
                                 std::size_t *reserve_frames,
                                 Consumer &&consume) {
-    OggVorbis_File file{};
-    ogg_memory_file source;
+    ogg_stream stream(path);
 
-    if (!open_ogg(path, source, file)) {
-        throw std::runtime_error("cannot open " + path);
-    }
-
-    const scope_guard close_file([&file] { ov_clear(&file); });
-
-    vorbis_info *info = ov_info(&file, -1);
+    vorbis_info *info = stream.info();
 
     if (info == nullptr || info->channels <= 0 || info->rate <= 0) {
         throw std::runtime_error("cannot read " + path);
@@ -147,10 +172,14 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
     const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
 
     if (reserve_frames != nullptr) {
-        const ogg_int64_t total = ov_pcm_total(&file, -1);
+        const ogg_int64_t total = stream.frame_count();
 
         if (total > 0) {
-            *reserve_frames = static_cast<std::size_t>(total);
+            // An OGG header may declare any length; cap the upfront reservation
+            // so a crafted file cannot force one huge allocation. A longer
+            // track simply grows while it decodes.
+            *reserve_frames = std::min(static_cast<std::size_t>(total),
+                                       max_ogg_reserve_frames);
         }
     }
 
@@ -159,7 +188,9 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
 
     while (true) {
         int bitstream = 0;
-        const long read = ov_read_float(&file, &planes, 1024, &bitstream);
+
+        const long read =
+            ov_read_float(&stream.handle(), &planes, 1024, &bitstream);
 
         if (read == 0) {
             break;
@@ -237,30 +268,19 @@ float ogg_loudness_gain(const std::string &path) {
 }
 
 double music_length_seconds(const std::string &path) {
-    OggVorbis_File file{};
-    ogg_memory_file source;
+    const std::unique_ptr<ogg_stream> stream = try_open_ogg(path);
 
-    bool opened = false;
-
-    try {
-        opened = open_ogg(path, source, file);
-    } catch (const std::exception &) {
-        opened = false;
-    }
-
-    if (!opened) {
+    if (stream == nullptr) {
         return 0.0;
     }
 
-    const scope_guard close_file([&file] { ov_clear(&file); });
-
-    const vorbis_info *info = ov_info(&file, -1);
+    const vorbis_info *info = stream->info();
 
     if (info == nullptr || info->rate <= 0) {
         return 0.0;
     }
 
-    const ogg_int64_t frames = ov_pcm_total(&file, -1);
+    const ogg_int64_t frames = stream->frame_count();
 
     if (frames <= 0) {
         return 0.0;
@@ -407,26 +427,15 @@ namespace audio_detail {
 
 void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
                       std::string path) {
-    OggVorbis_File file{};
-    ogg_memory_file source;
+    const std::unique_ptr<ogg_stream> decoded = try_open_ogg(path);
 
-    bool opened = false;
-
-    try {
-        opened = open_ogg(path, source, file);
-    } catch (const std::exception &) {
-        opened = false;
-    }
-
-    if (!opened) {
+    if (decoded == nullptr) {
         stream->failed.store(true, std::memory_order_release);
         stream->ended.store(true, std::memory_order_release);
         return;
     }
 
-    const scope_guard close_file([&file] { ov_clear(&file); });
-
-    vorbis_info *info = ov_info(&file, -1);
+    vorbis_info *info = decoded->info();
 
     if (info == nullptr || info->channels <= 0 || info->rate <= 0) {
         stream->failed.store(true, std::memory_order_release);
@@ -443,11 +452,13 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
 
     while (!stream->cancel.load(std::memory_order_acquire)) {
         int bitstream = 0;
-        const long read = ov_read_float(&file, &planes, 1024, &bitstream);
+
+        const long read =
+            ov_read_float(&decoded->handle(), &planes, 1024, &bitstream);
 
         if (read == 0) {
             if (stream->loop.load(std::memory_order_acquire)) {
-                if (ov_pcm_seek(&file, 0) != 0) {
+                if (ov_pcm_seek(&decoded->handle(), 0) != 0) {
                     stream->failed.store(true, std::memory_order_release);
                     stream->ended.store(true, std::memory_order_release);
                     break;

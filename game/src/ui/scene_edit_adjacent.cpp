@@ -1,3 +1,5 @@
+#include "scene_edit_adjacent.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -14,22 +16,24 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
-#include "mano/game/ui/cards.h"
 #include "mano/game/ui/drag_list.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/scene_adjacency.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
 
-#include "scene_edit_shared.h"
+#include "scene_edit_form.h"
 
 namespace mano::game::ui {
 
 namespace {
 
 using engine::i18n::tr;
+using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::rgb;
+using engine::ui::text_align;
+using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
@@ -43,7 +47,6 @@ constexpr float remove_gap = 8.0f;
 constexpr float dialog_width = 460.0f;
 constexpr float dialog_row_gap = 8.0f;
 constexpr float dialog_footer_gap = 16.0f;
-constexpr float dialog_footer_height = 40.0f;
 
 constexpr color remove_face = engine::ui::theme::accent_press;
 constexpr color remove_hover = engine::ui::theme::accent;
@@ -61,12 +64,7 @@ struct adjacent_row_result {
     bool removed = false;
 };
 
-std::string adjacent_name(const data::map &map_data, int target) {
-    if (target < 0 ||
-        static_cast<std::size_t>(target) >= map_data.scenes.size()) {
-        return std::string("?");
-    }
-
+std::string_view adjacent_name(const data::map &map_data, int target) {
     return map_data.scenes[static_cast<std::size_t>(target)].name;
 }
 
@@ -98,12 +96,12 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
     color name_face = engine::ui::theme::control;
     color name_line = engine::ui::theme::border;
 
-    if (face.name_hover > 0.0f) {
+    if (face.name_hover) {
         name_face = engine::ui::theme::control_hover;
         name_line = engine::ui::theme::border_hover;
     }
 
-    if (face.name_press > 0.0f) {
+    if (face.name_press) {
         name_face = engine::ui::theme::control_press;
         name_line = engine::ui::theme::border_press;
     }
@@ -121,12 +119,12 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
     color face_color = remove_face;
     color line_color = engine::ui::theme::accent_deep;
 
-    if (face.remove_hover > 0.0f) {
+    if (face.remove_hover) {
         face_color = remove_hover;
         line_color = remove_hover;
     }
 
-    if (face.remove_press > 0.0f) {
+    if (face.remove_press) {
         face_color = remove_press;
         line_color = remove_press;
     }
@@ -186,14 +184,25 @@ void close_adjacent_dialog(core::state &game, scene_state &view) {
     view.adjacent = {};
 }
 
-float adjacent_panel_height(frame_state &frame, const data::scene &item) {
+float empty_rows_height(frame_state &frame, float width) {
+    text_style style =
+        engine::ui::make_text_style(18, engine::ui::theme::secondary);
+
+    style.wrap = true;
+
+    return frame.text->measure_height(tr(engine::i18n::key::sceneNoAdjacent),
+                                      style, width);
+}
+
+float adjacent_panel_height(frame_state &frame, const data::scene &item,
+                            float width) {
     const std::size_t adjacent_count = item.adjacent.size();
 
     const float rows_height =
         adjacent_count > 0 ? (static_cast<float>(adjacent_count) - 1.0f) *
                                      (adjacent_height + adjacent_gap) +
                                  adjacent_height
-                           : frame.text->line_height(message_style());
+                           : empty_rows_height(frame, width);
 
     return section_height + std::max(section_after, adjacent_gap) +
            adjacent_height + adjacent_gap + rows_height;
@@ -211,10 +220,11 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
     const std::string_view add_label = tr(engine::i18n::key::commonAdd);
 
-    const float add_width =
-        frame.text->measure(add_label,
-                            styled(18, engine::ui::theme::body_text)) +
-        (remove_padding + engine::ui::theme::stroke) * 2.0f;
+    const text_style body_style =
+        engine::ui::make_text_style(18, engine::ui::theme::body_text);
+
+    const float add_width = frame.text->measure(add_label, body_style) +
+                            (remove_padding + engine::ui::theme::stroke) * 2.0f;
 
     const rect add_box{area.x, add_top, add_width, adjacent_height};
 
@@ -231,8 +241,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     const std::string_view remove_label = tr(engine::i18n::key::commonDelete);
 
     const float remove_width =
-        frame.text->measure(remove_label,
-                            styled(18, engine::ui::theme::body_text)) +
+        frame.text->measure(remove_label, body_style) +
         (remove_padding + engine::ui::theme::stroke) * 2.0f;
 
     const float name_width = area.w - remove_width - remove_gap;
@@ -242,22 +251,24 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     const bool floating = dragging && view.adjacent.moved;
     const std::size_t adjacent_count = item.adjacent.size();
 
-    const text_style text_muted_style = message_style();
-    const float muted_height = frame.text->line_height(text_muted_style);
-
     const float rows_top = add_top + adjacent_height + adjacent_gap;
 
-    std::vector<rect> cells;
-    cells.reserve(adjacent_count);
+    const auto slot_box = [&](std::size_t slot) {
+        return rect{area.x,
+                    rows_top + static_cast<float>(slot) *
+                                   (adjacent_height + adjacent_gap),
+                    area.w, adjacent_height};
+    };
 
-    for (std::size_t slot = 0; slot < adjacent_count; ++slot) {
-        cells.push_back({area.x,
-                         rows_top + static_cast<float>(slot) *
-                                        (adjacent_height + adjacent_gap),
-                         area.w, adjacent_height});
-    }
+    std::vector<rect> cells;
 
     if (dragging) {
+        cells.reserve(adjacent_count);
+
+        for (std::size_t slot = 0; slot < adjacent_count; ++slot) {
+            cells.push_back(slot_box(slot));
+        }
+
         for (std::size_t index = 0; index < adjacent_count; ++index) {
             if (index == dragged) {
                 continue;
@@ -271,9 +282,9 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
                 break;
             }
         }
-    }
 
-    drag_list_animate(view.adjacent, adjacent_count, frame.dt, cells);
+        drag_list_animate(view.adjacent, adjacent_count, frame.dt, cells);
+    }
 
     std::size_t removed_index = SIZE_MAX;
 
@@ -283,7 +294,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
         }
 
         const rect row_box =
-            dragging ? view.adjacent.slots[index] : cells[index];
+            dragging ? view.adjacent.slots[index] : slot_box(index);
 
         const adjacent_row_result result = draw_adjacent_row(
             frame, row_box, adjacent_name(map_data, item.adjacent[index]),
@@ -301,13 +312,19 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     }
 
     if (adjacent_count == 0) {
-        const rect empty_box{area.x, rows_top, area.w, muted_height};
+        text_style empty_style =
+            engine::ui::make_text_style(18, engine::ui::theme::secondary);
 
-        text_style style = text_muted_style;
-        style.wrap = true;
+        empty_style.wrap = true;
 
-        frame.text->draw(*frame.draw, tr(engine::i18n::key::sceneNoAdjacent),
-                         empty_box, style);
+        const std::string_view empty_label =
+            tr(engine::i18n::key::sceneNoAdjacent);
+
+        const float empty_height =
+            frame.text->measure_height(empty_label, empty_style, area.w);
+
+        frame.text->draw(*frame.draw, empty_label,
+                         {area.x, rows_top, area.w, empty_height}, empty_style);
     }
 
     if (floating && dragged < adjacent_count) {
@@ -370,7 +387,8 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     engine::ui::modal_backdrop(frame, opacity);
 
     const float body = dialog_row_gap + engine::ui::row_height +
-                       dialog_footer_gap + dialog_footer_height;
+                       dialog_footer_gap +
+                       engine::ui::theme::modal_footer_height;
 
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
@@ -420,7 +438,10 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
         row_top + engine::ui::row_height + dialog_footer_gap;
 
     const dialog_action action = dialog_footer(
-        frame, {content.x, footer_top, content.w, dialog_footer_height},
+        frame,
+
+        {content.x, footer_top, content.w,
+         engine::ui::theme::modal_footer_height},
 
         tr(engine::i18n::key::commonOk), tr(engine::i18n::key::commonCancel),
         true, editor.adjacent_add_index > 0, opacity,

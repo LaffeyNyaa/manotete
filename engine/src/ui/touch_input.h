@@ -25,7 +25,6 @@ struct state {
     point pan_delta{};
     float zoom_scale = 1.0f;
     point zoom_anchor{};
-    point pinch_center{};
     float pinch_distance = 0.0f;
     bool panning = false;
     bool pinching = false;

@@ -1,7 +1,6 @@
 #include "mano/game/ui/screens.h"
 
 #include <cstddef>
-#include <cstdio>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,7 +32,6 @@ using engine::ui::rect;
 using engine::ui::widget_key;
 
 constexpr float list_gap = 16.0f;
-constexpr float header_action_height = 38.0f;
 constexpr float list_padding = 16.0f;
 
 struct list_boxes {
@@ -43,10 +41,7 @@ struct list_boxes {
 };
 
 list_boxes list_layout(const frame_state &frame) {
-    const rect area = page_area(frame);
-
-    const rect panel{area.x, area.y + header_height + list_gap, area.w,
-                     area.h - header_height - list_gap};
+    const rect panel = page_body(frame, list_gap);
 
     const rect scroll = panel.inset(engine::ui::theme::stroke);
 
@@ -70,15 +65,13 @@ bool draw_header_action(frame_state &frame, engine::ui::widget_id id,
                         std::string_view label) {
     const float width = button_width(frame, label);
 
-    const rect box{frame.dp_width - header_action_margin - width,
-                   page_padding_y, width, header_action_height};
-
-    return engine::ui::button(frame, id, box, label) == true;
+    return engine::ui::button(frame, id, header_action_box(frame, width),
+                              label);
 }
 
 void draw_loading(frame_state &frame, const list_boxes &boxes) {
-    engine::ui::text_style style;
-    style.size = 18;
+    const engine::ui::text_style style = engine::ui::make_text_style(
+        18, engine::ui::theme::secondary, engine::ui::text_align::Center);
 
     const float height = frame.text->line_height(style);
 
@@ -90,8 +83,6 @@ void draw_loading(frame_state &frame, const list_boxes &boxes) {
           engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
           engine::ui::theme::secondary, engine::ui::text_align::Center);
 }
-
-std::string delete_text(core::state &game) { return delete_confirm_text(game); }
 
 void enter_character_edit(core::state &game, std::size_t index) {
     game.character_editor = core::character_editor_state{};
@@ -155,9 +146,9 @@ bool update_modal_fades(core::state &game, frame_state &frame,
 void update_delete_modal(core::state &game, frame_state &frame,
                          card_list_state &view) {
     if (view.delete_modal.current > 0.0f) {
-        const card_dialog_action action =
-            draw_delete_modal(frame, view.delete_modal.current,
-                              game.delete_confirm_open, delete_text(game));
+        const card_dialog_action action = draw_delete_modal(
+            frame, view.delete_modal.current, game.delete_confirm_open,
+            delete_confirm_text(game));
 
         if (action == card_dialog_action::Confirm) {
             editor::execute_delete(game);
@@ -232,10 +223,6 @@ void update_package_modals(core::state &game, frame_state &frame,
     if (dialog_released(view.message_modal)) {
         view.message_text.clear();
     }
-
-    if (view.package_revision_seen != game.package_revision) {
-        view.package_revision_seen = game.package_revision;
-    }
 }
 
 } // namespace
@@ -247,12 +234,19 @@ void draw_character_list(core::state &game) {
 
     card_list_state &view = *game.editor_view;
     frame_state &frame = game.ui->frame();
-    list_boxes boxes = list_layout(frame);
+    const list_boxes boxes = list_layout(frame);
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
-    const bool ready = screen_assets_ready(game, core::screen::CharacterList);
-    view.assets_ready = ready;
+    // Re-requesting the textures every frame costs an absolute path per card;
+    // the flag is reset on leaving the list and after a package import.
+    bool ready = view.assets_ready;
+
+    if (!ready) {
+        ready = screen_assets_ready(game, core::screen::CharacterList);
+        view.assets_ready = ready;
+    }
+
     view.assets_fade.target = ready ? 1.0f : 0.0f;
     advance_fade(frame, view.assets_fade);
 
@@ -265,6 +259,8 @@ void draw_character_list(core::state &game) {
     std::vector<card_view> cards;
 
     if (ready) {
+        cards.reserve(game.data->characters().size());
+
         for (const data::character &entry : game.data->characters()) {
             card_view card;
             card.name = entry.name;
@@ -358,12 +354,19 @@ void draw_map_list(core::state &game) {
 
     card_list_state &view = *game.editor_view;
     frame_state &frame = game.ui->frame();
-    list_boxes boxes = list_layout(frame);
+    const list_boxes boxes = list_layout(frame);
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
-    const bool ready = screen_assets_ready(game, core::screen::MapList);
-    view.assets_ready = ready;
+    // See draw_character_list: the flag is reset on leaving the list and after
+    // a package import.
+    bool ready = view.assets_ready;
+
+    if (!ready) {
+        ready = screen_assets_ready(game, core::screen::MapList);
+        view.assets_ready = ready;
+    }
+
     view.assets_fade.target = ready ? 1.0f : 0.0f;
     advance_fade(frame, view.assets_fade);
 
@@ -376,6 +379,8 @@ void draw_map_list(core::state &game) {
     std::vector<card_view> cards;
 
     if (ready) {
+        cards.reserve(game.data->maps().size());
+
         for (const data::map &entry : game.data->maps()) {
             card_view card;
             card.name = entry.name;

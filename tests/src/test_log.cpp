@@ -17,13 +17,11 @@ constexpr std::size_t head_length = 26;
 
 } // namespace
 
-TEST_CASE("log levels name their tags", "[log]") {
+TEST_CASE("log lines compose a date, a time and the level tag", "[log]") {
     REQUIRE(std::string_view(log_level_name(log_level::Info)) == "INFO");
     REQUIRE(std::string_view(log_level_name(log_level::Warning)) == "WARN");
     REQUIRE(std::string_view(log_level_name(log_level::Error)) == "ERROR");
-}
 
-TEST_CASE("log lines compose a date, a time and the level tag", "[log]") {
     const std::initializer_list<log_level> levels = {
         log_level::Info, log_level::Warning, log_level::Error};
 

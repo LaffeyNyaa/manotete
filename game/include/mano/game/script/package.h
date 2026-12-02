@@ -20,6 +20,13 @@ package_result export_script(const data::store &data,
                              const data::script_document &script,
                              const std::string &output_path);
 
+/** Writes a package under the user directory and hands back the document to
+    add to the store, so a worker can run it while the main thread draws. */
+package_result stage_script_import(const data::store &data,
+                                   const std::string &package_path,
+                                   data::script_document &document,
+                                   std::string &imported_id);
+
 /** Imports a package into the user directory and reports the new script id. */
 package_result import_script(data::store &data, const std::string &package_path,
                              std::string &imported_id);

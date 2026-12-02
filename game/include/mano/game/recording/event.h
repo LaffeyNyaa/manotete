@@ -24,7 +24,9 @@ struct chat_event {
     std::string text;
 };
 
-/** One completed voice clip, timed at its first streamed chunk. */
+/** One completed voice clip. It sounds over the recorded window
+    `[start_ms, start_ms + duration_ms)`, whose start is what playback schedules
+    by; the journal line itself may be stamped later, when encoding finished. */
 struct voice_event {
     std::uint32_t speaker = 0;
     std::int32_t scene = -1;
@@ -33,6 +35,7 @@ struct voice_event {
     /** Milliseconds from the recording start to the first audible sample. */
     std::uint64_t start_ms = 0;
 
+    /** Audible length; the recorded window ends at the sum with `start_ms`. */
     std::uint64_t duration_ms = 0;
 
     /** File path relative to the recording's voices directory. */

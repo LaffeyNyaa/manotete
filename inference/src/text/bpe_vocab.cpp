@@ -610,12 +610,11 @@ bpe_vocab::bpe_vocab(const model::gguf &gguf)
 
 bpe_vocab::~bpe_vocab() = default;
 
-bpe_vocab::bpe_vocab(bpe_vocab &&other) noexcept
-    : impl_(std::move(other.impl_)) {
+bpe_vocab::bpe_vocab(bpe_vocab &&other) : impl_(std::move(other.impl_)) {
     other.impl_ = std::make_unique<impl>();
 }
 
-bpe_vocab &bpe_vocab::operator=(bpe_vocab &&other) noexcept {
+bpe_vocab &bpe_vocab::operator=(bpe_vocab &&other) {
     if (this != &other) {
         impl_ = std::move(other.impl_);
         other.impl_ = std::make_unique<impl>();

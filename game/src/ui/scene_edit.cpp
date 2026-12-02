@@ -10,9 +10,11 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "mano/engine/core/anim.h"
+#include "mano/engine/core/utf8.h"
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
@@ -29,14 +31,28 @@
 #include "mano/game/ui/screen_assets.h"
 #include "mano/game/ui/state.h"
 
-#include "scene_edit_shared.h"
+#include "scene_edit_adjacent.h"
+#include "scene_edit_form.h"
 
 namespace mano::game::ui {
+
+void field_caption(frame_state &frame, const rect &box, std::string_view text,
+                   float alpha) {
+    // The toolkit centres the 16dp caption above the reference baseline.
+    constexpr float shift = 2.0f;
+
+    label(frame, {box.x, box.y + shift, box.w, box.h}, text,
+
+          static_cast<int>(engine::ui::theme::small_size),
+          engine::ui::theme::secondary.scaled_alpha(alpha));
+}
 
 namespace {
 
 using engine::i18n::tr;
+using engine::ui::color;
 using engine::ui::corners;
+using engine::ui::text_align;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
@@ -67,12 +83,8 @@ struct scene_layout {
 };
 
 scene_layout measure_layout(const frame_state &frame) {
-    const rect area = page_area(frame);
-    const float top = area.y + header_height + body_top_gap;
-    const float height = area.h - header_height - body_top_gap;
-
     scene_layout layout;
-    layout.panel = {area.x, top, area.w, height};
+    layout.panel = page_body(frame, body_top_gap);
     layout.inner = layout.panel.inset(engine::ui::theme::stroke);
     layout.content_x = layout.inner.x + panel_padding;
     layout.content_w = layout.inner.w - panel_padding * 2.0f - scrollbar_width;
@@ -88,7 +100,10 @@ scene_layout measure_layout(const frame_state &frame) {
 float parse_axis(const char *text) { return std::strtof(text, nullptr); }
 
 void sync_fields(scene_state &view, const data::scene &item) {
-    store_text(view.name.data(), view.name.size(), item.name);
+    // The buffer may be shorter than a stored name, so never split a code
+    // point.
+    engine::core::utf8_prefix(item.name.c_str(), data::name_capacity,
+                              view.name.data(), view.name.size());
 
     std::snprintf(view.x.data(), view.x.size(), "%.2f",
                   static_cast<double>(item.position[0]));
@@ -148,6 +163,26 @@ int music_selected(const data::map &map_data, const data::scene &item) {
     }
 
     return static_cast<int>(index) + 1;
+}
+
+std::string_view music_label(const data::map &map_data,
+                             const data::scene &item) {
+    const std::size_t index = map_data.music_index(item.music_id);
+
+    if (index == SIZE_MAX) {
+        return tr(engine::i18n::key::musicGlobal);
+    }
+
+    return map_data.musics[index].name;
+}
+
+std::string music_id(const data::map &map_data, int picked) {
+    if (picked <= 0 ||
+        static_cast<std::size_t>(picked) > map_data.musics.size()) {
+        return {};
+    }
+
+    return map_data.musics[static_cast<std::size_t>(picked) - 1].id;
 }
 
 void draw_preview(core::state &game, frame_state &frame, scene_state &view,
@@ -210,26 +245,31 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
     const row_boxes row = split_row(area, top);
     field_caption(frame, row.label, tr(engine::i18n::key::sceneMusic));
 
+    const widget_id id = widget_key("dd-music");
+
+    // The option labels are only needed while the panel is open or fading.
+    if (!view.music_open && frame.state(id).reveal <= 0.0f) {
+        engine::ui::dropdown_button(frame, id, row.control,
+                                    music_label(map_data, item),
+                                    view.music_open);
+
+        return;
+    }
+
     const std::vector<std::string> labels = music_labels(map_data);
     dropdown_state state{view.music_open, music_selected(map_data, item)};
 
     covered.cover(state.open, row.control, labels.size());
 
-    dropdown_field(
-        frame, widget_key("dd-music"), row.control, labels, state,
-        [&game, &map_data, &item](int picked) {
-            std::string id;
+    dropdown_field(frame, id, row.control, labels, state,
+                   [&game, &map_data, &item](int picked) {
+                       const std::string track_id = music_id(map_data, picked);
 
-            if (picked > 0 &&
-                static_cast<std::size_t>(picked) <= map_data.musics.size()) {
-                id = map_data.musics[static_cast<std::size_t>(picked) - 1].id;
-            }
-
-            if (item.music_id != id) {
-                item.music_id = id;
-                game.data->map_save(map_data);
-            }
-        });
+                       if (item.music_id != track_id) {
+                           item.music_id = track_id;
+                           game.data->map_save(map_data);
+                       }
+                   });
 
     view.music_open = state.open;
 }
@@ -306,10 +346,14 @@ void draw_scene_edit(core::state &game) {
         editor.adjacent_add_open || view.adjacent_modal.current > 0.0f;
 
     if (!frame.blocked && consume_escape(frame)) {
-        if (frame.focus_id != 0) {
+        if (blocking) {
+            // A dialog that is still fading in or out takes no input.
+            if (editor.adjacent_add_open &&
+                view.adjacent_modal.current >= 1.0f) {
+                close_adjacent_dialog(game, view);
+            }
+        } else if (frame.focus_id != 0) {
             frame.focus_id = 0;
-        } else if (blocking) {
-            close_adjacent_dialog(game, view);
         } else if (view.music_open || view.adjacent_open) {
             view.music_open = false;
             view.adjacent_open = false;
@@ -351,14 +395,6 @@ void draw_scene_edit(core::state &game) {
         outside.emplace(frame);
     }
 
-    const std::string message = editor.message.data();
-    const text_style text_message_style = message_style();
-
-    const float message_height =
-        message.empty() ? 0.0f
-                        : frame.text->measure_height(
-                              message, text_message_style, layout.content_w);
-
     const float name_top = row_gap;
 
     const float image_section_top =
@@ -371,10 +407,8 @@ void draw_scene_edit(core::state &game) {
         preview_height + engine::ui::theme::stroke * 2.0f;
 
     const float import_top = preview_top + preview_box_height + row_gap;
-    const float message_top = import_top + import_height + row_gap;
 
-    const float position_section_top =
-        message_top + message_height + section_gap;
+    const float position_section_top = import_top + import_height + section_gap;
 
     const float x_top = position_section_top + section_height +
                         std::max(section_after, row_gap);
@@ -393,9 +427,10 @@ void draw_scene_edit(core::state &game) {
     const float adjacent_section_top =
         echo_top + engine::ui::row_height + section_gap;
 
-    const float content_height = adjacent_section_top +
-                                 adjacent_panel_height(frame, *item) +
-                                 panel_padding * 2.0f;
+    const float content_height =
+        adjacent_section_top +
+        adjacent_panel_height(frame, *item, layout.content_w) +
+        panel_padding * 2.0f;
 
     const float offset = engine::ui::scroll_area(
         frame, widget_key("scene-scroll"), layout.scroll, content_height);
@@ -405,13 +440,18 @@ void draw_scene_edit(core::state &game) {
 
     const row_boxes name_row = split_row(area, origin + name_top);
     field_caption(frame, name_row.label, tr(engine::i18n::key::sceneName));
-    text_field(frame, widget_key("scene-name"), name_row.control, view.name);
 
-    const std::string name = buffer_text(view.name.data(), view.name.size());
+    const engine::ui::text_input_result name_result = text_field(
+        frame, widget_key("scene-name"), name_row.control, view.name);
 
-    if (name != item->name) {
-        item->name = name;
-        game.data->map_save(*map_data);
+    if (name_result.changed) {
+        const std::string name =
+            buffer_text(view.name.data(), view.name.size());
+
+        if (name != item->name) {
+            item->name = name;
+            game.data->map_save(*map_data);
+        }
     }
 
     section_title(frame, area, origin + image_section_top,
@@ -432,38 +472,48 @@ void draw_scene_edit(core::state &game) {
                           engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
-    if (!message.empty()) {
-        const rect message_box{layout.content_x, origin + message_top,
-                               layout.content_w, message_height};
-
-        text_style style = text_message_style;
-        style.wrap = true;
-        frame.text->draw(*frame.draw, message, message_box, style);
-    }
-
     section_title(frame, area, origin + position_section_top,
                   tr(engine::i18n::key::scenePosition));
 
     const row_boxes x_row = split_row(area, origin + x_top);
     field_caption(frame, x_row.label, tr(engine::i18n::key::scenePositionX));
-    text_field(frame, widget_key("scene-x"), x_row.control, view.x);
+
+    const engine::ui::text_input_result x_result =
+        text_field(frame, widget_key("scene-x"), x_row.control, view.x);
 
     const row_boxes y_row = split_row(area, origin + y_top);
     field_caption(frame, y_row.label, tr(engine::i18n::key::scenePositionY));
-    text_field(frame, widget_key("scene-y"), y_row.control, view.y);
+
+    const engine::ui::text_input_result y_result =
+        text_field(frame, widget_key("scene-y"), y_row.control, view.y);
 
     const row_boxes z_row = split_row(area, origin + z_top);
     field_caption(frame, z_row.label, tr(engine::i18n::key::scenePositionZ));
-    text_field(frame, widget_key("scene-z"), z_row.control, view.z);
+
+    const engine::ui::text_input_result z_result =
+        text_field(frame, widget_key("scene-z"), z_row.control, view.z);
 
     const row_boxes yaw_row = split_row(area, origin + yaw_top);
     field_caption(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing));
-    text_field(frame, widget_key("scene-yaw"), yaw_row.control, view.yaw);
 
-    apply_position(game, *map_data, *item, 0, view.x.data());
-    apply_position(game, *map_data, *item, 1, view.y.data());
-    apply_position(game, *map_data, *item, 2, view.z.data());
-    apply_yaw(game, *map_data, *item, view.yaw.data());
+    const engine::ui::text_input_result yaw_result =
+        text_field(frame, widget_key("scene-yaw"), yaw_row.control, view.yaw);
+
+    if (x_result.changed) {
+        apply_position(game, *map_data, *item, 0, view.x.data());
+    }
+
+    if (y_result.changed) {
+        apply_position(game, *map_data, *item, 1, view.y.data());
+    }
+
+    if (z_result.changed) {
+        apply_position(game, *map_data, *item, 2, view.z.data());
+    }
+
+    if (yaw_result.changed) {
+        apply_yaw(game, *map_data, *item, view.yaw.data());
+    }
 
     {
         panel_block covered(frame);

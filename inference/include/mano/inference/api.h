@@ -97,6 +97,7 @@ MANO_INFERENCE_API struct mano_inference *mano_inference_create(
     const char *backbone_path, const char *mmproj_path, std::int32_t gpu_layers,
     bool (*cancelled)(void *userdata), void *cancelled_userdata);
 
+/** Destroys the session; accepts nullptr. The device is released last. */
 MANO_INFERENCE_API void
 mano_inference_destroy(struct mano_inference *inference);
 
@@ -117,9 +118,9 @@ using mano_audio_chunk_callback = void (*)(void *userdata, const float *samples,
                                            std::int32_t sample_rate);
 
 /** Synthesizes `text` like mano_inference_synthesize but hands the waveform
-   over in chunks as they are decoded, so playback can start before the
-   utterance is complete. Returns false when cancelled, on failure or when the
-   result is incomplete. */
+    over in chunks as they are decoded, so playback can start before the
+    utterance is complete. Returns false when cancelled, on failure or when the
+    result is incomplete. */
 MANO_INFERENCE_API bool mano_inference_synthesize_stream(
     struct mano_inference *inference, const char *text, const char *language,
     const void *speaker_data, std::size_t speaker_size,
@@ -128,7 +129,7 @@ MANO_INFERENCE_API bool mano_inference_synthesize_stream(
 
 /** Encodes the voice print carried by `speaker_data` into the module's cache
     without synthesizing any audio, so a later mano_inference_synthesize with
-   the very same samples skips the encoding. `speaker_data` must be a RIFF/WAVE
+    the very same samples skips the encoding. `speaker_data` must be a RIFF/WAVE
     file holding 16-bit signed mono samples. Returns false when cancelled or on
     failure. */
 MANO_INFERENCE_API bool mano_inference_prepare_speaker(
@@ -158,6 +159,7 @@ mano_inference_inject_speaker(struct mano_inference *inference,
                               const void *speaker_data,
                               std::size_t speaker_size);
 
+/** Frees memory the module handed out, such as out_text or out_embedding. */
 MANO_INFERENCE_API void mano_inference_free(void *memory);
 
 /** Creates a session hosting only the translation model, for when speech goes
@@ -179,6 +181,7 @@ mano_inference_load_translation(struct mano_inference *inference,
                                 bool (*cancelled)(void *userdata),
                                 void *cancelled_userdata);
 
+/** Releases the translation model while keeping speech synthesis usable. */
 MANO_INFERENCE_API void
 mano_inference_unload_translation(struct mano_inference *inference);
 

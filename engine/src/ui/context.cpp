@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <cstdint>
+#include <functional>
 #include <stdexcept>
-#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -12,8 +12,9 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/keyboard.h"
 #include "mano/engine/ui/scale_policy.h"
-#include "mano/engine/ui/widgets.h"
+#include "mano/engine/ui/theme.h"
 
+#include "splash_screen.h"
 #include "touch_input.h"
 
 namespace mano::engine::ui {
@@ -52,12 +53,10 @@ struct context::impl {
 
     point pending_mouse;
     bool pending_mouse_valid = false;
-    bool pending_mouse_normalized = false;
     bool pending_left_down = false;
     bool pending_left_up = false;
     bool pending_right_down = false;
     bool pending_middle_down = false;
-    bool pending_middle_up = false;
     float pending_wheel = 0.0f;
     bool left_down = false;
     bool middle_down = false;
@@ -65,6 +64,12 @@ struct context::impl {
     std::string pending_text;
     std::string pending_composition;
     touch_detail::state touch;
+
+    /** Owns the buffers of the per-frame layers, so queueing a popup or a
+        readout does not allocate again once the first frame has run. */
+    std::vector<std::function<void()>> popup_layer;
+
+    std::vector<std::function<void()>> readout_layer;
 
     float cover = 0.0f;
     float splash_alpha = 0.0f;
@@ -117,11 +122,6 @@ struct context::impl {
     point mouse_in_dp() const {
         point result = pending_mouse;
 
-        if (pending_mouse_normalized) {
-            result.x *= static_cast<float>(pixel_width);
-            result.y *= static_cast<float>(pixel_height);
-        }
-
         result.x /= scale;
         result.y /= scale;
         return result;
@@ -134,10 +134,6 @@ struct context::impl {
         normalized.y /= scale;
         return normalized;
     }
-
-    void advance_splash_fade(bool shown);
-
-    void draw_splash_panel(std::string_view title_text, float fraction);
 
     void sync_text_input();
 
@@ -156,12 +152,10 @@ void context::handle_event(const SDL_Event &event) {
     case SDL_EVENT_MOUSE_MOTION:
         state.pending_mouse = {event.motion.x, event.motion.y};
         state.pending_mouse_valid = true;
-        state.pending_mouse_normalized = false;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         state.pending_mouse = {event.button.x, event.button.y};
         state.pending_mouse_valid = true;
-        state.pending_mouse_normalized = false;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
             state.pending_left_down = true;
@@ -175,12 +169,15 @@ void context::handle_event(const SDL_Event &event) {
 
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
+        // A release carries the position it happened at, which can be newer
+        // than the last motion event when the pointer is warped or synthesized.
+        state.pending_mouse = {event.button.x, event.button.y};
+        state.pending_mouse_valid = true;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
             state.pending_left_up = true;
             state.left_down = false;
         } else if (event.button.button == SDL_BUTTON_MIDDLE) {
-            state.pending_middle_up = true;
             state.middle_down = false;
         }
 
@@ -218,7 +215,6 @@ void context::handle_event(const SDL_Event &event) {
 
         state.pending_mouse = position;
         state.pending_mouse_valid = true;
-        state.pending_mouse_normalized = false;
 
         if (first) {
             state.pending_left_down = true;
@@ -239,7 +235,6 @@ void context::handle_event(const SDL_Event &event) {
             state.touch.fingers[0].id == event.tfinger.fingerID) {
             state.pending_mouse = position;
             state.pending_mouse_valid = true;
-            state.pending_mouse_normalized = false;
         }
 
         break;
@@ -309,9 +304,17 @@ void context::begin_frame(int width, int height, int pixel_width,
     frame.wheel_used = false;
     frame.touch = gestures;
     state.touch.tap_pending = false;
-    frame.keys = std::move(state.pending_keys);
-    frame.text_input = std::move(state.pending_text);
-    frame.composition = std::move(state.pending_composition);
+
+    // Swapping keeps the buffer the previous frame filled, so a frame that
+    // types or presses keys does not allocate a fresh one.
+    frame.keys.swap(state.pending_keys);
+    frame.text_input.swap(state.pending_text);
+    frame.composition.swap(state.pending_composition);
+
+    state.pending_keys.clear();
+    state.pending_text.clear();
+    state.pending_composition.clear();
+
     frame.interactive = true;
     frame.blocked = state.cover > 0.01f;
     frame.popups.clear();
@@ -329,11 +332,7 @@ void context::begin_frame(int width, int height, int pixel_width,
     state.pending_left_up = false;
     state.pending_right_down = false;
     state.pending_middle_down = false;
-    state.pending_middle_up = false;
     state.pending_wheel = 0.0f;
-    state.pending_keys.clear();
-    state.pending_text.clear();
-    state.pending_composition.clear();
 
     state.draw.begin(state.white);
 
@@ -355,12 +354,13 @@ void context::end_frame() {
     // Popups may queue further popups while they run; each sweep draws a layer
     // above the previous one instead of invalidating the list being iterated.
     while (!frame.popups.empty()) {
-        std::vector<std::function<void()>> layer;
-        layer.swap(frame.popups);
+        state.popup_layer.swap(frame.popups);
 
-        for (const auto &popup : layer) {
+        for (const auto &popup : state.popup_layer) {
             popup();
         }
+
+        state.popup_layer.clear();
     }
 
     // Popups see this frame's release before the press is consumed, or a
@@ -379,11 +379,17 @@ void context::end_frame() {
                             std::clamp(state.cover, 0.0f, 1.0f) * 255.0f)));
     }
 
-    const auto readouts = std::move(frame.readouts);
+    // A readout only reports; taking pointer input here would let the frame
+    // counter swallow the click that closes the menu underneath it.
+    frame.interactive = false;
 
-    for (const auto &readout : readouts) {
+    state.readout_layer.swap(frame.readouts);
+
+    for (const auto &readout : state.readout_layer) {
         readout();
     }
+
+    state.readout_layer.clear();
 
     state.focus_active = frame.text_focus_id != 0;
     state.focus_box = frame.text_focus_box;
@@ -510,94 +516,8 @@ void context::set_cover(float alpha) { impl_->cover = alpha; }
 
 float context::cover() const { return impl_->cover; }
 
-void context::impl::advance_splash_fade(bool shown) {
-    const float target = shown ? 1.0f : 0.0f;
-    const float speed = shown ? 6.0f : 4.0f;
-    const float step = delta_time * speed;
-
-    if (splash_alpha < target) {
-        splash_alpha = std::min(target, splash_alpha + step);
-    } else if (splash_alpha > target) {
-        splash_alpha = std::max(target, splash_alpha - step);
-    }
-}
-
-void context::impl::draw_splash_panel(std::string_view title_text,
-                                      float fraction) {
-    const auto fade = [alpha = splash_alpha](color value) {
-        return value.with_alpha(
-            static_cast<std::uint8_t>(static_cast<float>(value.a) * alpha));
-    };
-
-    draw.fill(frame.viewport, theme::backdrop);
-
-    const rect panel{frame.viewport.center_x() - 230.0f,
-                     frame.viewport.center_y() - 60.0f, 460.0f, 120.0f};
-
-    draw.fill_rounded(panel, fade(theme::dialog.with_alpha(0xF5)),
-                      theme::panel_radius);
-
-    draw.stroke(panel, fade(theme::border_strong), theme::panel_radius,
-                theme::stroke);
-
-    text_style title;
-    title.size = 24;
-    title.face = font_face::Title;
-    title.align = text_align::Center;
-    title.tint = fade(theme::body_text);
-    title.line_height = 30.0f;
-
-    text.draw(draw, title_text,
-              {panel.x + 24.0f, panel.y + 24.0f, panel.w - 48.0f, 30.0f},
-
-              title);
-
-    const rect track{panel.x + 24.0f, panel.y + 24.0f + 30.0f + 18.0f,
-                     panel.w - 48.0f, 24.0f};
-
-    draw.fill_rounded(track, fade(theme::input), 12.0f);
-    draw.stroke(track, fade(theme::border), 12.0f, theme::stroke);
-
-    if (fraction > 0.0f) {
-        const rect filled{track.x, track.y, track.w * fraction, track.h};
-
-        draw.fill_gradient(filled, fade(theme::accent_gradient_top),
-                           fade(theme::accent_gradient_bottom), 12.0f);
-    }
-
-    char percent[16] = {};
-
-    std::snprintf(percent, sizeof(percent), "%d%%",
-                  static_cast<int>(fraction * 100.0f));
-
-    text_style label;
-    label.size = 14;
-    label.align = text_align::Center;
-    label.tint = fade(theme::body_text);
-    label.line_height = track.h;
-
-    text.draw(draw, percent, track, label);
-}
-
 void context::begin_splash_text() {
-    std::vector<std::uint32_t> splash =
-        i18n::codepoints_of(i18n::tr(i18n::key::shaderCompiling));
-
-    for (const std::uint32_t codepoint :
-         i18n::codepoints_of(i18n::tr(i18n::key::fontBaking))) {
-        splash.push_back(codepoint);
-    }
-
-    for (std::uint32_t digit = '0'; digit <= '9'; ++digit) {
-        splash.push_back(digit);
-    }
-
-    splash.push_back('%');
-
-    std::sort(splash.begin(), splash.end());
-    splash.erase(std::unique(splash.begin(), splash.end()), splash.end());
-
-    impl_->text.prebake_now(splash);
+    impl_->text.prebake_now(splash_codepoints());
 }
 
 void context::begin_font_prebake() {
@@ -636,12 +556,11 @@ bool context::splash_frame(int width, int height, int pixel_width,
     const float shown_time =
         static_cast<float>(now - state.loading_started) / 1000.0f;
 
-    state.advance_splash_fade(!done || shown_time < minimum_loading_time);
+    advance_splash_fade(state.splash_alpha, state.delta_time,
+                        !done || shown_time < minimum_loading_time);
 
-    state.draw_splash_panel(i18n::tr(phase == splash_phase::Shaders
-                                         ? i18n::key::shaderCompiling
-                                         : i18n::key::fontBaking),
-                            progress);
+    draw_splash_screen(state.draw, state.text, state.frame.viewport,
+                       state.splash_alpha, phase, progress);
 
     end_frame();
     render();

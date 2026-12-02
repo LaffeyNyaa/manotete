@@ -45,8 +45,11 @@ struct text_prebaker::impl {
     std::deque<bake_request> requests;
     std::deque<baked_glyph> results;
     std::unordered_set<std::uint64_t> queued;
-    std::size_t active = 0;
     bool stopping = false;
+
+    /** Joining here rather than in the text_prebaker destructor is what makes a
+        constructor that throws after starting some workers safe. */
+    ~impl() { stop(); }
 
     void run() {
         std::unique_ptr<text_rasterizer> rasterizer;
@@ -72,7 +75,6 @@ struct text_prebaker::impl {
 
                 next = requests.front();
                 requests.pop_front();
-                ++active;
             }
 
             baked_glyph baked;
@@ -89,7 +91,6 @@ struct text_prebaker::impl {
 
             std::lock_guard<std::mutex> lock(mutex);
 
-            --active;
             queued.erase(glyph_key(next.face, next.codepoint));
             results.push_back(std::move(baked));
         }
@@ -125,7 +126,7 @@ text_prebaker::text_prebaker(int worker_count,
     }
 }
 
-text_prebaker::~text_prebaker() { impl_->stop(); }
+text_prebaker::~text_prebaker() = default;
 
 void text_prebaker::request(font_face face, std::uint32_t codepoint) {
     {

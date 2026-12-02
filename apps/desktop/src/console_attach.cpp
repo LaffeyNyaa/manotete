@@ -13,17 +13,15 @@
 namespace mano::apps::console {
 namespace {
 
-/* A closing terminal waits only this long for the game to finish before the
-   system ends the process, so the shutdown below has to fit inside it. */
+/* A closing terminal only waits this long for the process to end, so the
+   shutdown has to fit inside it. */
 constexpr DWORD shutdown_grace_milliseconds = 1500;
 
 std::atomic<bool> exit_requested{false};
 HANDLE shutdown_completed = nullptr;
 
-/** Asks the run loop to quit through its event queue: the terminal reports
-    Ctrl+C on a handler thread while the window loop only stops from the main
-    thread. Before SDL initializes its event queue the push fails, and that
-    gap is what interrupted() covers. */
+/** Control events arrive on the handler thread, so the quit goes through SDL's
+    event queue; a pre-init push fails and `interrupted()` covers it. */
 void request_exit() {
     if (exit_requested.exchange(true)) {
         return;
@@ -36,6 +34,8 @@ void request_exit() {
 }
 
 BOOL WINAPI handle_control_event(DWORD type) {
+    /* Returning TRUE stops the CRT's own SIGINT handler from ending the
+       process. */
     switch (type) {
     case CTRL_C_EVENT:
     case CTRL_BREAK_EVENT:
@@ -69,8 +69,8 @@ DWORD stream_type(DWORD index) {
     return GetFileType(handle);
 }
 
-/** A shell redirect owns its stream: overwriting it with the console would
-   throw away a `manotete > log.txt` the user asked for. */
+/** A shell redirect owns its stream; rebinding it to the console would throw
+    away a `manotete > log.txt` the user asked for. */
 bool redirected(DWORD index) {
     const DWORD type = stream_type(index);
 
@@ -89,11 +89,8 @@ FILE *stream_of(DWORD index) {
     return stderr;
 }
 
-/** Reopens one stream on the console and hands the same OS handle to the Win32
-    side, so SDL's own logger and the logging module agree on one output. A
-    windowed build starts with no std handles at all, which leaves its CRT
-    streams on dead descriptors, so only reopening by device name can revive
-    one. */
+/** Reopening by device name is the only way to revive a CRT stream that a
+    windowed build started on a dead descriptor; SDL's handle follows it. */
 void bind_to_console(DWORD index, const char *device, const char *mode) {
     FILE *stream = stream_of(index);
     FILE *reopened = nullptr;
@@ -109,8 +106,7 @@ void bind_to_console(DWORD index, const char *device, const char *mode) {
     }
 }
 
-/** Left alone, a dead stream keeps failing on every log line; pointing it at
-   the null device makes stdio simply discard the output instead. */
+/** NUL makes stdio discard instead of failing every log line. */
 void discard_stream(DWORD index, const char *mode) {
     FILE *reopened = nullptr;
 

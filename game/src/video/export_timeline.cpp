@@ -37,6 +37,7 @@ build_export_timeline(const export_plan &plan,
                       const std::vector<double> &voice_seconds) {
     export_timeline timeline;
     timeline.voice_seconds = voice_seconds;
+    timeline.lines.reserve(plan.lines.size());
 
     const int frame_rate = plan.frame_rate > 0 ? plan.frame_rate : 1;
     const double seconds_per_frame = 1.0 / static_cast<double>(frame_rate);

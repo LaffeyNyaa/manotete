@@ -62,6 +62,18 @@ class cancel_scope {
 /** Reports a lost device once per session; true means no further work runs. */
 bool device_lost(mano_inference &inference);
 
+/** Encodes the samples on a cache miss; the entry stays valid until its slot
+    is reused. */
+const mano_inference_speaker *
+speaker_embedding(mano_inference &inference, const void *speaker_data,
+                  std::size_t speaker_size, bool (*cancelled)(void *userdata),
+                  void *cancelled_userdata);
+
+/** Stores an already computed voice print under the hash of its samples. */
+void speaker_inject(mano_inference &inference, const float *embedding,
+                    std::size_t float_count, const void *speaker_data,
+                    std::size_t speaker_size);
+
 /** Translation layers that fit beside what the session already holds. */
 std::uint32_t translation_plan(const mano_inference &inference,
                                const translate::translator &model);

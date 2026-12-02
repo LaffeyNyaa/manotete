@@ -296,7 +296,6 @@ struct playback::impl {
     void update();
     void collect();
     void accept_derive(replay_derive_result &result);
-    void apply_due_events(std::uint64_t time_ms);
     void request_derive(std::uint64_t time_ms, int camera);
     void pump_derive();
     void apply_listener();
@@ -325,6 +324,7 @@ bool playback::impl::voice_active() const {
 void playback::impl::update() {
     const std::uint64_t now = SDL_GetTicksNS();
     collect();
+    pump_derive();
 
     if (state != status::Ready || paused || derive_running || derive_pending) {
         last_ns = now;
@@ -338,6 +338,7 @@ void playback::impl::update() {
     delta = std::clamp(delta, 0.0, max_frame_delta_seconds);
 
     if (ended) {
+        voices->update(room, duration_ms);
         play::update_sprite_targets(room);
         play::update_animations(room, static_cast<float>(delta));
         return;
@@ -355,9 +356,9 @@ void playback::impl::update() {
     const std::uint64_t target =
         position_ms() > duration_ms ? duration_ms : position_ms();
 
-    apply_due_events(target);
+    apply_events_up_to(room, *source, target, cursor);
     sync_music(room.global_music_index);
-    voices->update(room, target, cursor.next_event);
+    voices->update(room, target);
 
     play::update_sprite_targets(room);
     play::update_animations(room, static_cast<float>(delta));
@@ -415,7 +416,7 @@ void playback::impl::accept_derive(replay_derive_result &result) {
 
         if (!paused) {
             sync_music(room.global_music_index);
-            voices->resume(room, 0, result.voices, cursor.next_event);
+            voices->resume(room, 0, result.voices);
         } else {
             resume_on_unpause = true;
         }
@@ -447,27 +448,12 @@ void playback::impl::accept_derive(replay_derive_result &result) {
 
     if (!paused) {
         sync_music(room.global_music_index);
-        voices->resume(room, result.time_ms, result.voices, cursor.next_event);
+        voices->resume(room, result.time_ms, result.voices);
     } else {
         resume_on_unpause = true;
     }
 
     pump_derive();
-}
-
-void playback::impl::apply_due_events(std::uint64_t time_ms) {
-    if (source == nullptr) {
-        return;
-    }
-
-    while (cursor.next_event < source->events.size() &&
-           source->events[cursor.next_event].time_ms <= time_ms) {
-        const std::size_t index = cursor.next_event;
-        const event &value = source->events[index];
-
-        apply_event(room, value, source->characters, cursor);
-        cursor.next_event = index + 1;
-    }
 }
 
 void playback::impl::request_derive(std::uint64_t time_ms, int camera) {
@@ -494,11 +480,16 @@ void playback::impl::pump_derive() {
     std::shared_ptr<replay_derive_sink> target_sink = sink;
     std::shared_ptr<const replay_source> current = source;
 
-    workers->submit(
+    const bool submitted = workers->submit(
         [target_sink, current, serial, camera, voice_synthesis, time_ms] {
             run_derive_job(target_sink, current, serial, camera,
                            voice_synthesis, time_ms);
         });
+
+    if (!submitted) {
+        derive_running = false;
+        derive_pending = true;
+    }
 }
 
 void playback::impl::apply_listener() {
@@ -578,7 +569,7 @@ void playback::impl::seek_to(double seconds) {
 
     sync_music(music_index_at(*source, target));
 
-    voices->stop(cursor.next_event);
+    voices->stop();
     request_derive(target, camera_scene);
 }
 
@@ -603,7 +594,7 @@ void playback::impl::set_camera(int scene) {
 
     sync_music(music_index_at(*source, position_ms()));
 
-    voices->stop(cursor.next_event);
+    voices->stop();
     request_derive(position_ms(), camera_scene);
 }
 
@@ -616,7 +607,7 @@ void playback::impl::set_paused(bool value) {
     last_ns = SDL_GetTicksNS();
 
     if (paused) {
-        voices->stop(cursor.next_event);
+        voices->stop();
 
         if (game->audio != nullptr) {
             music.stop(*game->audio);
@@ -636,8 +627,7 @@ void playback::impl::set_paused(bool value) {
         if (resume_voices_now && !derive_running && !derive_pending) {
             const std::uint64_t now = position_ms();
 
-            voices->resume(room, now, voices_at(source->events, now),
-                           cursor.next_event);
+            voices->resume(room, now, voices_at(source->events, now));
         }
     }
 }

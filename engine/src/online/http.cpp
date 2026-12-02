@@ -110,7 +110,15 @@ http_client::post(const http_request &req,
 
     for (const auto &header : req.headers) {
         const std::string line = header.first + ": " + header.second;
-        headers.reset(curl_slist_append(headers.release(), line.c_str()));
+        curl_slist *appended = curl_slist_append(headers.get(), line.c_str());
+
+        if (appended == nullptr) {
+            result.error = "failed to build the request headers";
+            return result;
+        }
+
+        headers.release();
+        headers.reset(appended);
     }
 
     if (headers) {

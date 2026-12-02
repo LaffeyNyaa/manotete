@@ -1,9 +1,5 @@
 #include "mano/game/net/lobby.h"
 
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -16,9 +12,13 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/dashscope.h"
 
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+#include "mano/game/editor/editor.h"
+#include "mano/game/play/rules.h"
+
 #include "mano/game/net/server.h"
 #include "mano/game/net/session.h"
-#include "mano/game/play/rules.h"
 
 namespace mano::game::net {
 namespace {
@@ -179,12 +179,16 @@ bool start_host(core::state &game) {
 
     session_config config;
     config.host = true;
-    config.room_name = lobby.room_name.data();
+
+    config.room_name =
+        wire_text(lobby.room_name.data(), lobby.room_name.size());
 
     config.capacity =
         SDL_clamp(lobby.capacity, 1, static_cast<int>(max_players));
 
-    config.admin_password = lobby.admin_password.data();
+    config.admin_password =
+        wire_text(lobby.admin_password.data(), lobby.admin_password.size());
+
     config.port = static_cast<std::uint16_t>(lobby.port);
 
     const std::string online_tts_key = engine::online::resolve_api_key(

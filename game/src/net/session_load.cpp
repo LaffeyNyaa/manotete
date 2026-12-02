@@ -1,6 +1,5 @@
 #include "mano/game/net/session.h"
 
-#include <cmath>
 #include <cstring>
 #include <format>
 #include <string>
@@ -14,17 +13,12 @@
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/assets/cache.h"
-#include "mano/game/assets/voice.h"
 #include "mano/game/net/resource_store.h"
-#include "mano/game/net/voice_prep.h"
-#include "mano/game/play/music.h"
 
 namespace mano::game::net {
 namespace {
 
 using json = nlohmann::ordered_json;
-
-constexpr std::uint64_t sync_speed_window_ms = 500;
 
 bool map_load(session &session_data);
 
@@ -311,7 +305,8 @@ bool character_load(session &session_data, session_player &player) {
     }
 
     if (player.character.loaded &&
-        player.character.id == player.info.character_id) {
+        player.character.id ==
+            wire_text(player.info.character_id, id_capacity)) {
         return true;
     }
 
@@ -342,8 +337,8 @@ bool character_load(session &session_data, session_player &player) {
 
     release_character(session_data, player);
     session_character &character_data = player.character;
-    character_data.id = player.info.character_id;
-    character_data.name = player.info.character_name;
+    character_data.id = wire_text(player.info.character_id, id_capacity);
+    character_data.name = wire_text(player.info.character_name, name_capacity);
     std::memcpy(character_data.color.data(), player.info.color, 3);
     character_data.gender = data::gender_kind::Other;
     character_data.loaded = true;
@@ -475,7 +470,8 @@ void refresh_runtime(session &session_data) {
 
     for (session_player &player : session_data.players) {
         if (player.character.loaded &&
-            player.character.id == player.info.character_id) {
+            player.character.id ==
+                wire_text(player.info.character_id, id_capacity)) {
             resolve_character(session_data, player);
             continue;
         }
@@ -510,298 +506,6 @@ void run_load_task(session &session_data) {
     }
 
     ++session_data.load_task;
-}
-
-namespace {
-
-/** The loading title for one explicit wait reason. */
-std::string_view wait_title(accept_wait reason) {
-    switch (reason) {
-    case accept_wait::Ready:
-        return engine::i18n::key::netWaitReady;
-
-    case accept_wait::Resources:
-        return engine::i18n::key::netWaitResources;
-
-    case accept_wait::Uploads:
-        return engine::i18n::key::netWaitUploads;
-
-    case accept_wait::VoiceRole:
-        return engine::i18n::key::netWaitVoiceRole;
-
-    case accept_wait::VoicePrint:
-        return engine::i18n::key::netWaitVoicePrint;
-
-    default:
-        return engine::i18n::key::netEnteringRoom;
-    }
-}
-
-/** Fills `detail` with the player or the resource count a wait status blames.
- */
-void wait_detail(session &session_data, char *detail, std::size_t capacity) {
-    if (session_data.wait_player != session_data.self_id) {
-        session_player *player =
-            session_data.player_by_id(session_data.wait_player);
-
-        if (player != nullptr) {
-            const std::string name{
-                wire_text(player->info.nickname, name_capacity)};
-
-            if (!name.empty()) {
-                SDL_snprintf(
-                    detail, capacity,
-                    engine::i18n::tr(engine::i18n::key::netWaitPlayer).data(),
-                    name.c_str());
-
-                return;
-            }
-        }
-    }
-
-    if (session_data.wait_reason == accept_wait::Resources &&
-        session_data.wait_missing > 0) {
-        SDL_snprintf(
-            detail, capacity,
-            engine::i18n::tr(engine::i18n::key::netWaitMissing).data(),
-            static_cast<unsigned long long>(session_data.wait_missing));
-    }
-}
-
-/** The title and the done/total detail of a voice phase. The host clones the
-    voices of the roles it supplies so the room has them before anybody picks
-    one, and a joining client prepares the voices it plays; both stages show
-    the same counts but name themselves differently. */
-void voice_progress_text(const session &session_data,
-                         const voice_prep_state &prep, std::string_view &title,
-                         char *detail, std::size_t capacity) {
-    const bool online = session_data.voice_backend.tts_online;
-
-    title = online ? engine::i18n::key::loadingVoiceClone
-                   : engine::i18n::key::loadingVoiceprint;
-
-    SDL_snprintf(
-        detail, capacity,
-        engine::i18n::tr(online ? engine::i18n::key::loadingVoiceCloneDetail
-                                : engine::i18n::key::netVoiceprintStats)
-            .data(),
-        static_cast<unsigned long long>(prep.done),
-        static_cast<unsigned long long>(prep.total));
-}
-
-} // namespace
-
-void update_progress(session &session_data) {
-    float target = 0.0f;
-    std::string_view title = engine::i18n::key::loadingTitle;
-    char detail[reason_capacity * 2] = "";
-
-    switch (session_data.loading_step) {
-    case loading_phase::StartServer: {
-        target = boot_progress(session_data);
-
-        if (session_data.boot == boot_step::VoiceClone) {
-            const voice_prep_state prep = voice_prep_progress(session_data);
-
-            voice_progress_text(session_data, prep, title, detail,
-                                sizeof(detail));
-
-            break;
-        }
-
-        title = engine::i18n::key::loadingStartServer;
-
-        SDL_strlcpy(detail,
-                    engine::i18n::tr(boot_detail_key(session_data)).data(),
-                    sizeof(detail));
-
-        break;
-    }
-
-    case loading_phase::Sync: {
-        const std::uint64_t total = session_data.resources->total_bytes();
-
-        const std::uint64_t available =
-            session_data.resources->available_bytes();
-
-        const float fraction =
-            total > 0 ? static_cast<float>(static_cast<double>(available) /
-                                           static_cast<double>(total))
-                      : 1.0f;
-
-        target = 0.40f + 0.35f * fraction;
-        title = engine::i18n::key::loadingSyncResources;
-
-        std::string_view label = engine::i18n::key::loadingSyncResources;
-
-        if (session_data.download_index >= 0) {
-            const resource_entry *entry = session_data.resources->at(
-                static_cast<std::size_t>(session_data.download_index));
-
-            if (entry != nullptr) {
-                label =
-                    entry->kind == static_cast<std::uint8_t>(
-                                       resource_kind::CharacterJson) ||
-                            entry->kind ==
-                                static_cast<std::uint8_t>(
-                                    resource_kind::CharacterSprite) ||
-                            entry->kind == static_cast<std::uint8_t>(
-                                               resource_kind::CharacterVoice)
-                        ? engine::i18n::key::netSyncCharacterAssets
-                        : engine::i18n::key::netSyncMapAssets;
-            }
-        }
-
-        SDL_snprintf(
-            detail, sizeof(detail),
-            engine::i18n::tr(engine::i18n::key::netSyncStats).data(),
-            engine::i18n::tr(label).data(),
-            static_cast<double>(session_data.sync_speed),
-            static_cast<double>(static_cast<float>(available) / 1048576.0f),
-            static_cast<double>(static_cast<float>(total) / 1048576.0f));
-
-        if (session_data.catalog_complete &&
-            session_data.resources->missing_count() == 0) {
-            target = 0.75f;
-
-            SDL_strlcpy(detail,
-                        engine::i18n::tr(engine::i18n::key::netSyncDone).data(),
-                        sizeof(detail));
-        }
-
-        break;
-    }
-
-    case loading_phase::Load: {
-        const std::uint32_t pending = session_data.game->assets != nullptr
-                                          ? session_data.game->assets->pending()
-                                          : 0;
-
-        target =
-            pending > 0
-                ? 0.97f
-                : 0.78f +
-                      0.20f *
-                          (session_data.load_tasks > 0
-                               ? static_cast<float>(session_data.load_task) /
-                                     static_cast<float>(session_data.load_tasks)
-                               : 1.0f);
-
-        title = engine::i18n::key::loadingLoadResources;
-
-        SDL_strlcpy(
-            detail,
-            pending > 0
-                ? engine::i18n::tr(engine::i18n::key::netUploadingTextures)
-                      .data()
-            : session_data.load_task == 0
-                ? engine::i18n::tr(engine::i18n::key::netReadingMaps).data()
-                : engine::i18n::tr(engine::i18n::key::netReadingCharacters)
-                      .data(),
-            sizeof(detail));
-
-        break;
-    }
-
-    case loading_phase::Voiceprint: {
-        const voice_prep_state prep = voice_prep_progress(session_data);
-
-        const float fraction =
-            prep.total > 0
-                ? static_cast<float>(prep.done) / static_cast<float>(prep.total)
-                : 1.0f;
-
-        target = 0.97f + 0.02f * fraction;
-
-        voice_progress_text(session_data, prep, title, detail, sizeof(detail));
-
-        break;
-    }
-
-    case loading_phase::Wait: {
-        target = 0.99f;
-
-        if (!session_data.wait_status_received ||
-            session_data.wait_reason == accept_wait::None ||
-            (session_data.wait_reason == accept_wait::Ready &&
-             session_data.wait_player == session_data.self_id)) {
-            title = engine::i18n::key::netEnteringRoom;
-            break;
-        }
-
-        title = wait_title(session_data.wait_reason);
-        wait_detail(session_data, detail, sizeof(detail));
-
-        break;
-    }
-    default:
-        break;
-    }
-
-    session_data.progress_target = SDL_clamp(target, 0.0f, 1.0f);
-    session_data.loading_title = engine::i18n::tr(title);
-    session_data.loading_detail = detail;
-
-    session_data.loading_error.clear();
-
-    const bool in_voice_phase =
-        session_data.loading_step == loading_phase::Voiceprint ||
-        (session_data.loading_step == loading_phase::StartServer &&
-         session_data.boot == boot_step::VoiceClone);
-
-    if (in_voice_phase && session_data.voice != nullptr &&
-        session_data.voice->failure_count() > 0) {
-        const std::size_t failures = session_data.voice->failure_count();
-        const std::string reason = session_data.voice->failure();
-        char error_text[reason_capacity * 4] = "";
-
-        if (reason.empty()) {
-            SDL_snprintf(
-                error_text, sizeof(error_text),
-                engine::i18n::tr(engine::i18n::key::loadingVoiceFailed).data(),
-                static_cast<unsigned long long>(failures));
-        } else {
-            SDL_snprintf(
-                error_text, sizeof(error_text),
-                engine::i18n::tr(engine::i18n::key::loadingVoiceFailedReason)
-                    .data(),
-                static_cast<unsigned long long>(failures), reason.c_str());
-        }
-
-        session_data.loading_error = error_text;
-    }
-
-    const float step = session_data.delta_time * 6.0f;
-
-    session_data.progress_shown +=
-        (session_data.progress_target - session_data.progress_shown) *
-        SDL_min(1.0f, step);
-
-    if (std::fabs(session_data.progress_target - session_data.progress_shown) <
-        0.002f) {
-        session_data.progress_shown = session_data.progress_target;
-    }
-}
-
-void update_speed(session &session_data, std::uint64_t now) {
-    if (session_data.speed_ticks == 0) {
-        session_data.speed_ticks = now;
-        return;
-    }
-
-    const std::uint64_t elapsed = now - session_data.speed_ticks;
-
-    if (elapsed < sync_speed_window_ms) {
-        return;
-    }
-
-    session_data.sync_speed =
-        static_cast<float>(static_cast<double>(session_data.speed_bytes) *
-                           1000.0 / static_cast<double>(elapsed)) /
-        1048576.0f;
-
-    session_data.speed_bytes = 0;
-    session_data.speed_ticks = now;
 }
 
 } // namespace mano::game::net

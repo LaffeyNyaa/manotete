@@ -22,7 +22,6 @@
 #include "mano/game/ui/error_report.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
-#include "mano/game/ui/state.h"
 
 namespace mano::game::ui::online_config_fields {
 
@@ -231,6 +230,17 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
 
     drawn.provider_box = provider_row.control;
 
+    const rect model_control = model_box(content, top, model_trailing);
+
+    drawn.model_box = model_control;
+
+    // The dropdown panels of either row open last, over the other rows, so
+    // every control of this form must ignore the click that picks an option.
+    panel_block covered(frame);
+
+    covered.cover(value.provider_open, provider_row.control, providers.size());
+    covered.cover(value.model_open, model_control, models.size());
+
     field_label(frame,
 
                 {provider_row.label.x, top, provider_row.label.w,
@@ -258,10 +268,6 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
                              : i18n::key::roomOnlineMtModel),
                 opacity);
 
-    const rect model_control = model_box(content, top, model_trailing);
-
-    drawn.model_box = model_control;
-
     if (!models.empty() &&
         engine::ui::dropdown_button(
             frame, model_id(which), model_control,
@@ -270,11 +276,6 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
         value.provider_open = false;
         drawn.result.model_pressed = true;
     }
-
-    panel_block covered(frame);
-
-    covered.cover(value.provider_open, provider_row.control, providers.size());
-    covered.cover(value.model_open, model_control, models.size());
 
     field_label(
         frame,
@@ -332,9 +333,15 @@ float list_height(std::size_t count) {
                       : static_cast<float>(count) * voice_row_pitch;
 }
 
+const std::string &provider_string() {
+    static const std::string value{engine::online::dashscope_provider_id};
+
+    return value;
+}
+
 void reload(core::state &game, voices value, const std::string &key) {
-    const std::string resolved = engine::online::resolve_api_key(
-        std::string(engine::online::dashscope_provider_id), key);
+    const std::string resolved =
+        engine::online::resolve_api_key(provider_string(), key);
 
     if (resolved != value.api_key) {
         value.ids.clear();
@@ -465,8 +472,20 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
     const std::string_view delete_text = i18n::tr(i18n::key::commonDelete);
 
     const engine::ui::text_style delete_style =
-        make_text_style(small_button_size, theme::body_text, text_align::Center,
-                        engine::ui::row_height);
+        engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                    text_align::Center, engine::ui::row_height);
+
+    const float delete_width = frame.text->measure(delete_text, delete_style) +
+                               (voice_delete_padding + theme::stroke) * 2.0f;
+
+    const engine::ui::text_style voice_style = engine::ui::make_text_style(
+        theme::small_size, theme::secondary.scaled_alpha(alpha),
+        text_align::Left, voice_row_height);
+
+    engine::ui::button_style style;
+    style.disabled = busy(value);
+    style.font_size = theme::small_size;
+    style.alpha = alpha;
 
     std::size_t removed = SIZE_MAX;
 
@@ -480,24 +499,11 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         }
 
         frame.text->draw(*frame.draw, value.ids[index],
-                         {row.x, row.y, row.w, voice_row_height},
-
-                         make_text_style(label_size,
-                                         theme::secondary.scaled_alpha(alpha),
-                                         text_align::Left, voice_row_height));
-
-        const float delete_width =
-            frame.text->measure(delete_text, delete_style) +
-            (voice_delete_padding + theme::stroke) * 2.0f;
+                         {row.x, row.y, row.w, voice_row_height}, voice_style);
 
         const rect delete_box{row.right() - delete_width,
                               row.y + (voice_row_height - 26.0f) * 0.5f,
                               delete_width, 26.0f};
-
-        engine::ui::button_style style;
-        style.disabled = busy(value);
-        style.font_size = small_button_size;
-        style.alpha = alpha;
 
         if (engine::ui::button(frame, widget_key(delete_name, index),
                                delete_box, delete_text, style)) {

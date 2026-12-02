@@ -73,31 +73,27 @@ class voice {
     voice_state state() const;
     voice_phase phase() const;
 
-    /** Enqueues an utterance for synthesis in `language`. When
-       `target_language` is set, the text is translated into it with the given
-       glossary terms first. */
+    /** Enqueues an utterance; `target_language` translates the text with the
+        glossary `terms` first. */
     void enqueue(std::uint32_t speaker, std::int32_t scene,
                  const std::string &text, const std::string &speaker_path,
                  const std::string &language,
                  const std::string &target_language, const data::term *terms,
                  std::size_t term_count);
 
-    /** Queues the voice sample at `speaker_path` for a voice print computed
-        before anybody speaks from it. A print already on disk is read instead
-        of computed. Utterances always go first. */
+    /** Queues the voice print of `speaker_path` before anyone speaks; one on
+        disk is read instead of computed. Utterances always go first. */
     void prepare(const std::string &speaker_path);
 
     /** The voice print computations still queued or running. */
     std::size_t prepare_pending() const;
 
-    /** Whether the worker is done chasing the voice print of `speaker_path`:
-        the module has it, or getting it failed and waiting further helps no
-        one. */
+    /** Whether the worker is done chasing `speaker_path`: the module has it or
+        getting it failed, so waiting longer helps no one. */
     bool prepared(const std::string &speaker_path) const;
 
-    /** Why the last voice print or clone failed, in the service's own words,
-        or empty when that failure carries no reason. The loading screen shows
-        it, because an exhausted quota otherwise looks like a slow machine. */
+    /** Why the last print or clone failed, in the service's own words; the
+        loading screen shows it because an exhausted quota looks slow. */
     std::string failure() const;
 
     /** How many samples failed to prepare since this object was created. */

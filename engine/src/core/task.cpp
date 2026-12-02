@@ -128,8 +128,19 @@ task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
     impl_->condition = SDL_CreateCondition();
 
     if (impl_->mutex == nullptr || impl_->condition == nullptr) {
-        throw std::runtime_error(std::string("failed to create task pool: ") +
-                                 SDL_GetError());
+        const std::string detail = SDL_GetError();
+
+        if (impl_->condition != nullptr) {
+            SDL_DestroyCondition(impl_->condition);
+            impl_->condition = nullptr;
+        }
+
+        if (impl_->mutex != nullptr) {
+            SDL_DestroyMutex(impl_->mutex);
+            impl_->mutex = nullptr;
+        }
+
+        throw std::runtime_error("failed to create task pool: " + detail);
     }
 
     impl_->threads.reserve(static_cast<std::size_t>(worker_count));
@@ -146,8 +157,14 @@ task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
     }
 
     if (impl_->threads.empty()) {
-        throw std::runtime_error(std::string("failed to start task workers: ") +
-                                 SDL_GetError());
+        const std::string detail = SDL_GetError();
+
+        SDL_DestroyCondition(impl_->condition);
+        SDL_DestroyMutex(impl_->mutex);
+        impl_->condition = nullptr;
+        impl_->mutex = nullptr;
+
+        throw std::runtime_error("failed to start task workers: " + detail);
     }
 }
 

@@ -1,12 +1,12 @@
 #include "mano/game/data/naming.h"
 
-#include <array>
 #include <cstddef>
-#include <random>
 
+#include "mano/engine/core/utf8.h"
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/data/model.h"
+#include "mano/game/text/utf8.h"
 
 namespace mano::game::data {
 
@@ -15,35 +15,17 @@ namespace {
 constexpr std::string_view forbidden = "/\\:*?\"<>|";
 
 std::string_view device_names[] = {
-    "CON",  "PRN",  "AUX",  "NUL",  "COM1", "COM2", "COM3", "COM4",
-    "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3",
-    "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
-
-char ascii_upper(char value) {
-    return value >= 'a' && value <= 'z' ? static_cast<char>(value - ('a' - 'A'))
-                                        : value;
-}
+    "con",  "prn",  "aux",  "nul",  "com1", "com2", "com3", "com4",
+    "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3",
+    "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"};
 
 /** Windows reserves a device name whatever extension follows its base. */
 bool reserved_device(std::string_view name) {
     const std::size_t dot = name.find('.');
-    const std::string_view base = name.substr(0, dot);
+    const std::string base = engine::core::ascii_lower(name.substr(0, dot));
 
     for (const std::string_view device : device_names) {
-        if (base.size() != device.size()) {
-            continue;
-        }
-
-        bool same = true;
-
-        for (std::size_t index = 0; index < base.size(); ++index) {
-            if (ascii_upper(base[index]) != device[index]) {
-                same = false;
-                break;
-            }
-        }
-
-        if (same) {
+        if (base == device) {
             return true;
         }
     }
@@ -62,18 +44,7 @@ char repair_char(char value) {
 }
 
 void truncate_utf8(std::string &value, std::size_t limit) {
-    if (value.size() <= limit) {
-        return;
-    }
-
-    std::size_t length = limit;
-
-    while (length > 0 &&
-           (static_cast<unsigned char>(value[length]) & 0xC0U) == 0x80U) {
-        --length;
-    }
-
-    value.resize(length);
+    value.resize(text::utf8_prefix_length(value, limit));
 }
 
 } // namespace
@@ -148,8 +119,7 @@ std::string name_fit(std::string_view base, std::size_t extra) {
 
 std::string rewrite_path_prefix(std::string_view value, std::string_view from,
                                 std::string_view to) {
-    if (from.empty() || value.size() < from.size() ||
-        value.substr(0, from.size()) != from) {
+    if (from.empty() || !value.starts_with(from)) {
         return std::string(value);
     }
 
@@ -167,10 +137,7 @@ bool rename_directory(const std::string &from, const std::string &to) {
         return true;
     }
 
-    static std::random_device device;
-
-    const std::string temporary =
-        from + ".manorename_" + std::to_string(device());
+    const std::string temporary = engine::platform::file::temp_path(from);
 
     if (!engine::platform::file::rename(from, temporary)) {
         return false;

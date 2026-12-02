@@ -86,6 +86,9 @@ inline constexpr float card_radius = 10.0f;
 inline constexpr float panel_radius = 12.0f;
 inline constexpr float stroke = 1.0f;
 
+/** Height of the Confirm/Cancel row every modal shares. */
+inline constexpr float modal_footer_height = 40.0f;
+
 inline constexpr int body_size = 18;
 inline constexpr int small_size = 16;
 inline constexpr int section_size = 22;

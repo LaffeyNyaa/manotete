@@ -1,15 +1,19 @@
-#include "mano/game/ui/script_voice.h"
+#include "mano/game/ui/script_voice_rules.h"
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "mano/engine/inference/bridge.h"
+
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
-#include "mano/game/ui/script_voice_rules.h"
+#include "mano/game/text/language.h"
+#include "mano/game/ui/script_voice.h"
 
 #include "script_voice_eligibility.h"
+#include "script_voice_plan.h"
 
 namespace mano::game::ui::script_voice {
 
@@ -83,6 +87,37 @@ bool line_can_generate(const core::state &game, const data::script_line &line) {
     return line_generatable(!line.voice.empty() || line.voice_ready,
                             character != nullptr && !character->voice.empty(),
                             line.text);
+}
+
+speech_plan plan_speech(const data::character &speaker, std::string_view text) {
+    speech_plan plan;
+    const std::string sniffed{text::guess_language(text)};
+    const data::tts_language language = speaker.speech_language;
+
+    if (language > data::tts_language::Original &&
+        language < data::tts_language::Count) {
+        const char *code = data::tts_code(language);
+
+        if (code != nullptr && sniffed != code) {
+            const char *name = data::tts_name(language);
+
+            plan.language = code;
+            plan.target_language = name != nullptr ? name : code;
+
+            for (const data::term &term : speaker.terms) {
+                if (!term.source.empty() &&
+                    text.find(term.source) != std::string_view::npos) {
+                    plan.terms.push_back(
+                        engine::inference::term{term.source, term.target});
+                }
+            }
+
+            return plan;
+        }
+    }
+
+    plan.language = sniffed;
+    return plan;
 }
 
 bool line_generatable(bool has_voice, bool speaker_has_sample,

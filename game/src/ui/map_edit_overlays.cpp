@@ -1,3 +1,5 @@
+#include "map_edit_actions.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -22,12 +24,7 @@
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
 
-#include "map_edit_shared.h"
-
 namespace mano::game::ui {
-
-void draw_map_music_modal(core::state &game, frame_state &frame,
-                          map_state &view);
 
 namespace {
 
@@ -61,28 +58,12 @@ constexpr std::string_view glyph_down = "\xE2\x96\xBC";
 } // namespace
 
 void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
-                         map_state &view, data::map &map_data,
-                         const map_layout &layout, bool assets_ready) {
+                         map_state &view, const map_layout &layout,
+                         bool assets_ready, const std::vector<float> &floors) {
     if (!assets_ready) {
         view.floor_open = false;
+
         return;
-    }
-
-    const std::vector<float> floors = map_data.floors();
-    std::vector<std::string> options;
-    options.reserve(floors.size());
-
-    for (const float value : floors) {
-        options.push_back(data::floor_label(value));
-    }
-
-    int selected = 0;
-
-    for (std::size_t index = 0; index < floors.size(); ++index) {
-        if (editor.has_floor &&
-            std::fabs(floors[index] - editor.floor_y) < 0.01f) {
-            selected = static_cast<int>(index);
-        }
     }
 
     const rect box{layout.canvas_inner.x + floor_left,
@@ -114,39 +95,56 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     frame.draw->stroke(box, line, corners{engine::ui::theme::control_radius},
                        engine::ui::theme::stroke);
 
-    if (!options.empty()) {
-        label(frame, box, options[static_cast<std::size_t>(selected)],
-              engine::ui::theme::body_size, engine::ui::theme::body_text,
-              text_align::Center);
+    int selected = 0;
+
+    for (std::size_t index = 0; index < floors.size(); ++index) {
+        if (editor.has_floor &&
+            std::fabs(floors[index] - editor.floor_y) < 0.01f) {
+            selected = static_cast<int>(index);
+        }
     }
 
-    text_style arrow = styled(engine::ui::theme::body_size,
-                              engine::ui::theme::secondary, text_align::Center);
+    if (!floors.empty()) {
+        const std::string shown =
+            data::floor_label(floors[static_cast<std::size_t>(selected)]);
 
-    arrow.line_height = floor_arrow_size;
+        label(frame, box, shown, engine::ui::theme::body_size,
+              engine::ui::theme::body_text, text_align::Center);
+    }
 
-    frame.text->draw(*frame.draw, glyph_down,
+    frame.text->draw(
+        *frame.draw, glyph_down,
 
-                     {box.right() - floor_arrow_right - floor_arrow_size,
-                      box.y + floor_arrow_top, floor_arrow_size,
-                      floor_arrow_size},
+        {box.right() - floor_arrow_right - floor_arrow_size,
+         box.y + floor_arrow_top, floor_arrow_size, floor_arrow_size},
 
-                     arrow);
+        engine::ui::make_text_style(engine::ui::theme::body_size,
+                                    engine::ui::theme::secondary,
+                                    text_align::Center, floor_arrow_size));
 
-    if (options.empty()) {
+    if (floors.empty()) {
+        view.floor_open = false;
+
         return;
     }
 
-    const int picked = dropdown_animated(frame, widget_key("dd-floor"), box,
-                                         options, selected, view.floor_open);
+    if (!view.floor_open && state.reveal <= 0.0f) {
+        return;
+    }
 
-    if (picked >= 0) {
-        const std::vector<float> list = map_data.floors();
+    std::vector<std::string> options;
+    options.reserve(floors.size());
 
-        if (static_cast<std::size_t>(picked) < list.size()) {
-            editor.floor_y = list[static_cast<std::size_t>(picked)];
-            editor.has_floor = true;
-        }
+    for (const float value : floors) {
+        options.push_back(data::floor_label(value));
+    }
+
+    const int picked =
+        dropdown_animated(frame, id, box, options, selected, view.floor_open);
+
+    if (picked >= 0 && static_cast<std::size_t>(picked) < floors.size()) {
+        editor.floor_y = floors[static_cast<std::size_t>(picked)];
+        editor.has_floor = true;
     }
 }
 
@@ -167,11 +165,6 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
                               editor.pan_y - editor::map_top) /
                             unit));
 
-    text_style style = styled(engine::ui::theme::small_size,
-                              engine::ui::theme::secondary, text_align::Right);
-
-    style.line_height = coordinates_height;
-
     frame.text->draw(
         *frame.draw, text,
 
@@ -179,7 +172,9 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
          layout.canvas_inner.y + coordinates_top, coordinates_width,
          coordinates_height},
 
-        style);
+        engine::ui::make_text_style(engine::ui::theme::small_size,
+                                    engine::ui::theme::secondary,
+                                    text_align::Right, coordinates_height));
 }
 
 void draw_context_menu(core::state &game, frame_state &frame,
@@ -275,11 +270,11 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
                                engine::ui::theme::stroke);
 
-            text_style style =
-                styled(engine::ui::theme::body_size, tint, text_align::Center);
+            frame.text->draw(
+                *frame.draw, text, area,
+                engine::ui::make_text_style(engine::ui::theme::body_size, tint,
+                                            text_align::Center, area.h));
 
-            style.line_height = area.h;
-            frame.text->draw(*frame.draw, text, area, style);
             return activated;
         };
 

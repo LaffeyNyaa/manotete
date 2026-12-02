@@ -1,6 +1,7 @@
 #include "mano/game/ui/screen.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -19,18 +20,7 @@ constexpr float title_gap = 12.0f;
 constexpr float title_padding = 10.0f;
 constexpr float title_bar_width = 3.0f;
 constexpr float title_size = 26;
-
-engine::ui::text_style label_style(int size, const engine::ui::color &tint,
-                                   engine::ui::text_align align,
-                                   float line_height) {
-    engine::ui::text_style style;
-    style.size = size;
-    style.tint = tint;
-    style.align = align;
-    style.line_height = line_height;
-
-    return style;
-}
+constexpr float header_action_height = 38.0f;
 
 } // namespace
 
@@ -40,9 +30,21 @@ rect page_area(const frame_state &frame) {
                 frame.dp_height - page_padding_y * 2.0f};
 }
 
+rect page_body(const frame_state &frame, float gap) {
+    const rect area = page_area(frame);
+
+    return {area.x, area.y + header_height + gap, area.w,
+            area.h - header_height - gap};
+}
+
+rect header_action_box(const frame_state &frame, float width) {
+    return {static_cast<float>(frame.dp_width) - header_action_margin - width,
+            page_padding_y, width, header_action_height};
+}
+
 float button_width(const frame_state &frame, std::string_view text, int size) {
-    const engine::ui::text_style style = label_style(
-        size, engine::ui::theme::body_text, engine::ui::text_align::Left, 0.0f);
+    const engine::ui::text_style style = engine::ui::make_text_style(
+        size, engine::ui::theme::body_text, engine::ui::text_align::Left);
 
     return frame.text->measure(text, style) +
            (button_padding + engine::ui::theme::stroke) * 2.0f;
@@ -50,8 +52,8 @@ float button_width(const frame_state &frame, std::string_view text, int size) {
 
 rect button_box(const frame_state &frame, engine::ui::point at,
                 std::string_view text, int size, float height, float padding) {
-    const engine::ui::text_style style = label_style(
-        size, engine::ui::theme::body_text, engine::ui::text_align::Left, 0.0f);
+    const engine::ui::text_style style = engine::ui::make_text_style(
+        size, engine::ui::theme::body_text, engine::ui::text_align::Left);
 
     const float width = frame.text->measure(text, style) +
                         (padding + engine::ui::theme::stroke) * 2.0f;
@@ -99,11 +101,11 @@ bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
     frame.draw->fill({title_left, body.y, title_bar_width, header_height},
                      engine::ui::theme::accent.scaled_alpha(opacity));
 
-    engine::ui::text_style title_style;
-    title_style.size = static_cast<int>(title_size);
-    title_style.face = engine::ui::font_face::Title;
-    title_style.tint = engine::ui::theme::body_text.scaled_alpha(opacity);
-    title_style.line_height = header_height;
+    engine::ui::text_style title_style = engine::ui::make_text_style(
+        static_cast<int>(title_size),
+        engine::ui::theme::body_text.scaled_alpha(opacity),
+        engine::ui::text_align::Left, header_height,
+        engine::ui::font_face::Title);
 
     frame.text->draw(
         *frame.draw, title,
@@ -117,17 +119,18 @@ bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
 float label(frame_state &frame, const rect &box, std::string_view text,
             int size, const engine::ui::color &tint,
             engine::ui::text_align align) {
-    const engine::ui::text_style style = label_style(size, tint, align, box.h);
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(size, tint, align, box.h);
 
     return frame.text->draw(*frame.draw, text, box, style);
 }
 
 void field_label(frame_state &frame, const rect &box, std::string_view text,
                  float alpha) {
-    engine::ui::text_style style =
-        label_style(static_cast<int>(engine::ui::theme::small_size),
-                    engine::ui::theme::secondary.scaled_alpha(alpha),
-                    engine::ui::text_align::Left, box.h);
+    engine::ui::text_style style = engine::ui::make_text_style(
+        static_cast<int>(engine::ui::theme::small_size),
+        engine::ui::theme::secondary.scaled_alpha(alpha),
+        engine::ui::text_align::Left, box.h);
 
     frame.text->draw(*frame.draw, text, box, style);
 }
@@ -170,9 +173,17 @@ void draw_image(frame_state &frame, const image &asset, const rect &box,
 }
 
 std::string buffer_text(const char *data, std::size_t capacity) {
-    (void)capacity;
+    if (data == nullptr || capacity == 0) {
+        return {};
+    }
 
-    return data != nullptr ? std::string(data) : std::string();
+    std::size_t length = 0;
+
+    while (length < capacity && data[length] != '\0') {
+        ++length;
+    }
+
+    return std::string(data, length);
 }
 
 void store_text(char *data, std::size_t capacity, std::string_view value) {

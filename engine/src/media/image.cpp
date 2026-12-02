@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+#include <limits>
+#include <memory>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -20,6 +23,18 @@ namespace mano::engine::media {
 
 namespace {
 
+struct sdl_file_free {
+    void operator()(void *data) const { SDL_free(data); }
+};
+
+struct webp_buffer_free {
+    void operator()(std::uint8_t *pixels) const { WebPFree(pixels); }
+};
+
+struct stbi_buffer_free {
+    void operator()(stbi_uc *pixels) const { stbi_image_free(pixels); }
+};
+
 bool is_webp(const std::uint8_t *data, std::size_t size) {
     return size >= 12 && std::memcmp(data, "RIFF", 4) == 0 &&
            std::memcmp(data + 8, "WEBP", 4) == 0;
@@ -30,20 +45,26 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
     out.width = 0;
     out.height = 0;
 
+    if (data == nullptr || size == 0U ||
+        size > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return false;
+    }
+
     if (is_webp(data, size)) {
         int width = 0;
         int height = 0;
-        std::uint8_t *pixels = WebPDecodeRGBA(data, size, &width, &height);
 
-        if (pixels == nullptr) {
+        const std::unique_ptr<std::uint8_t, webp_buffer_free> pixels(
+            WebPDecodeRGBA(data, size, &width, &height));
+
+        if (pixels == nullptr || width <= 0 || height <= 0) {
             return false;
         }
 
         const std::size_t count = static_cast<std::size_t>(width) *
                                   static_cast<std::size_t>(height) * 4;
 
-        out.pixels.assign(pixels, pixels + count);
-        WebPFree(pixels);
+        out.pixels.assign(pixels.get(), pixels.get() + count);
         out.width = width;
         out.height = height;
         return true;
@@ -53,19 +74,18 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
     int height = 0;
     int channels = 0;
 
-    stbi_uc *pixels =
+    const std::unique_ptr<stbi_uc, stbi_buffer_free> pixels(
         stbi_load_from_memory(data, static_cast<int>(size), &width, &height,
-                              &channels, STBI_rgb_alpha);
+                              &channels, STBI_rgb_alpha));
 
-    if (pixels == nullptr) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
         return false;
     }
 
     const std::size_t count =
         static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
 
-    out.pixels.assign(pixels, pixels + count);
-    stbi_image_free(pixels);
+    out.pixels.assign(pixels.get(), pixels.get() + count);
     out.width = width;
     out.height = height;
     return true;
@@ -84,10 +104,27 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
     const float scale_y =
         static_cast<float>(source_height) / static_cast<float>(target_height);
 
+    const std::size_t source_stride =
+        static_cast<std::size_t>(source_width) * 4U;
+
+    const std::size_t target_stride =
+        static_cast<std::size_t>(target_width) * 4U;
+
     for (int y = 0; y < target_height; ++y) {
         const float source_y = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
         const int y0 = static_cast<int>(std::floor(source_y));
         const float fy = source_y - static_cast<float>(y0);
+
+        const std::size_t top_row =
+            static_cast<std::size_t>(SDL_clamp(y0, 0, source_height - 1)) *
+            source_stride;
+
+        const std::size_t bottom_row =
+            static_cast<std::size_t>(SDL_clamp(y0 + 1, 0, source_height - 1)) *
+            source_stride;
+
+        std::uint8_t *destination_row =
+            target.data() + static_cast<std::size_t>(y) * target_stride;
 
         for (int x = 0; x < target_width; ++x) {
             const float source_x =
@@ -96,46 +133,24 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
             const int x0 = static_cast<int>(std::floor(source_x));
             const float fx = source_x - static_cast<float>(x0);
 
-            std::size_t offsets[4];
-            float weights[4];
+            const std::size_t left =
+                static_cast<std::size_t>(SDL_clamp(x0, 0, source_width - 1)) *
+                4U;
 
-            offsets[0] =
-                (static_cast<std::size_t>(SDL_clamp(y0, 0, source_height - 1)) *
-                     static_cast<std::size_t>(source_width) +
-                 static_cast<std::size_t>(SDL_clamp(x0, 0, source_width - 1))) *
-                4;
+            const std::size_t right = static_cast<std::size_t>(SDL_clamp(
+                                          x0 + 1, 0, source_width - 1)) *
+                                      4U;
 
-            offsets[1] =
-                (static_cast<std::size_t>(SDL_clamp(y0, 0, source_height - 1)) *
-                     static_cast<std::size_t>(source_width) +
-                 static_cast<std::size_t>(
-                     SDL_clamp(x0 + 1, 0, source_width - 1))) *
-                4;
+            const std::size_t offsets[4] = {top_row + left, top_row + right,
+                                            bottom_row + left,
+                                            bottom_row + right};
 
-            offsets[2] =
-                (static_cast<std::size_t>(
-                     SDL_clamp(y0 + 1, 0, source_height - 1)) *
-                     static_cast<std::size_t>(source_width) +
-                 static_cast<std::size_t>(SDL_clamp(x0, 0, source_width - 1))) *
-                4;
-
-            offsets[3] = (static_cast<std::size_t>(
-                              SDL_clamp(y0 + 1, 0, source_height - 1)) *
-                              static_cast<std::size_t>(source_width) +
-                          static_cast<std::size_t>(
-                              SDL_clamp(x0 + 1, 0, source_width - 1))) *
-                         4;
-
-            weights[0] = (1.0f - fx) * (1.0f - fy);
-            weights[1] = fx * (1.0f - fy);
-            weights[2] = (1.0f - fx) * fy;
-            weights[3] = fx * fy;
+            const float weights[4] = {(1.0f - fx) * (1.0f - fy),
+                                      fx * (1.0f - fy), (1.0f - fx) * fy,
+                                      fx * fy};
 
             std::uint8_t *destination =
-                target.data() + (static_cast<std::size_t>(y) *
-                                     static_cast<std::size_t>(target_width) +
-                                 static_cast<std::size_t>(x)) *
-                                    4;
+                destination_row + static_cast<std::size_t>(x) * 4U;
 
             for (int channel = 0; channel < 4; ++channel) {
                 float value = 0.0f;
@@ -178,7 +193,9 @@ bool resize(image &target, int width, int height) {
 
 std::optional<image> image::load(const std::string &path) {
     std::size_t size = 0;
-    void *data = SDL_LoadFile(path.c_str(), &size);
+
+    const std::unique_ptr<void, sdl_file_free> data(
+        SDL_LoadFile(path.c_str(), &size));
 
     if (data == nullptr) {
         core::log_warning(i18n::key::logImageFileReadFailed, path.c_str());
@@ -188,10 +205,8 @@ std::optional<image> image::load(const std::string &path) {
 
     image result;
 
-    const bool decoded =
-        decode_memory(static_cast<const std::uint8_t *>(data), size, result);
-
-    SDL_free(data);
+    const bool decoded = decode_memory(
+        static_cast<const std::uint8_t *>(data.get()), size, result);
 
     if (!decoded) {
         core::log_warning(i18n::key::logImageDecodeFailed, path.c_str());
@@ -222,13 +237,13 @@ bool image::save_webp(const std::string &path, float quality) const {
     const std::size_t size = WebPEncodeRGBA(pixels.data(), width, height,
                                             width * 4, quality, &encoded);
 
-    if (size == 0 || encoded == nullptr) {
+    const std::unique_ptr<std::uint8_t, webp_buffer_free> buffer(encoded);
+
+    if (size == 0 || buffer == nullptr) {
         return false;
     }
 
-    const bool saved = platform::file::write(path, encoded, size);
-    WebPFree(encoded);
-    return saved;
+    return platform::file::write(path, buffer.get(), size);
 }
 
 bool image::scale_to_fit(int max_long_edge) {

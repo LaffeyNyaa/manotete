@@ -1,5 +1,3 @@
-/* Speaker encoder: mel front end, Res2Net blocks and attentive statistics. */
-
 #include "mano/inference/tts/state.h"
 
 #include <array>
@@ -17,6 +15,9 @@ using ops::packed_weight;
 namespace {
 
 constexpr double m_pi = 3.14159265358979323846;
+constexpr std::size_t conv_chunk_bytes = 4u << 20;
+constexpr int conv_min_frames = 16;
+constexpr int dilations[3] = {2, 3, 4};
 
 void fft_forward(float *re, float *im, int n) {
     for (int i = 1, j = 0; i < n; ++i) {
@@ -64,6 +65,8 @@ void fft_forward(float *re, float *im, int n) {
     }
 }
 
+/** Log mel frames of the voice sample; the framing has to match the reference
+    encoder's or the cloned voice print drifts. */
 int mel_compute(const float *samples, int sample_count,
                 std::vector<float> &out_frames, int *out_count) {
     const int pad = (n_fft - hop) / 2;
@@ -197,9 +200,8 @@ int mel_compute(const float *samples, int sample_count,
     return 0;
 }
 
-constexpr std::size_t conv_chunk_bytes = 4u << 20;
-constexpr int conv_min_frames = 16;
-
+/** Same padded convolution chunked through the arena, so a whole voice sample
+    is never staged at once; each chunk edge copies a reflected halo. */
 int conv1d_same(ops::arena &memory, const float *x, int t_in, int in_channels,
                 const packed_weight &weights, int kernel, int out_channels,
                 int dilation, const packed_weight &bias, float *out) {
@@ -404,7 +406,6 @@ int se_block(ops::arena &memory, float *x, int t_in, int channels,
 int se_res2net_block(ops::arena &memory, const float *x, int t_in, int channels,
                      const speaker_encoder_block &block, int dilation,
                      float *out) {
-
     auto *h = static_cast<float *>(
         memory.alloc(static_cast<std::size_t>(t_in) *
                      static_cast<std::size_t>(channels) * sizeof(float)));
@@ -470,8 +471,6 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
     for (int i = 0; i < t_len * 512; ++i) {
         cur[i] = cur[i] > 0.0F ? cur[i] : 0.0F;
     }
-
-    static const int dilations[3] = {2, 3, 4};
 
     for (int b = 0; b < 3; ++b) {
         check_cancelled();

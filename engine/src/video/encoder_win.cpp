@@ -24,6 +24,7 @@ namespace mano::engine::video::video_detail {
 
 namespace {
 
+/** Media Foundation sample times are 100 ns ticks. */
 constexpr std::int64_t time_base = 10'000'000;
 
 constexpr int audio_rate = 48'000;

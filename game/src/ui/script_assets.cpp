@@ -10,40 +10,11 @@
 #include "mano/game/data/script.h"
 #include "mano/game/ui/screen_assets.h"
 
+#include "script_edit_document.h"
+
 namespace mano::game::ui::script_assets {
 
 namespace {
-
-const data::script_document *current_script(core::state &game) {
-    if (game.data == nullptr ||
-        game.script_editor.script_index >= game.data->scripts().size()) {
-        return nullptr;
-    }
-
-    return &game.data->scripts()[game.script_editor.script_index];
-}
-
-const data::map *bound_map(core::state &game,
-                           const data::script_document &script) {
-    for (const data::map &entry : game.data->maps()) {
-        if (entry.id == script.map_id) {
-            return &entry;
-        }
-    }
-
-    return nullptr;
-}
-
-const data::character *find_character(core::state &game,
-                                      const std::string &id) {
-    for (const data::character &entry : game.data->characters()) {
-        if (entry.id == id) {
-            return &entry;
-        }
-    }
-
-    return nullptr;
-}
 
 void append(core::state &game, std::vector<std::string> &paths,
             const std::string &relative) {
@@ -59,7 +30,7 @@ void append_sprites(core::state &game, const data::script_scene_entry &scene,
     for (const data::script_line &line : scene.lines) {
         for (const data::script_actor &actor : line.actors) {
             const data::character *character =
-                find_character(game, actor.character_id);
+                script_edit::character_by_id(game, actor.character_id);
 
             if (character == nullptr || character->expressions.empty()) {
                 continue;
@@ -98,10 +69,6 @@ void append_scene(core::state &game, const data::script_document &script,
     append_sprites(game, scene, paths);
 }
 
-} // namespace
-
-namespace {
-
 /** One actor repeats across the lines of a scene, so drop the repeats before a
     per-frame `ready` walks the list. */
 void dedupe(std::vector<std::string> &paths) {
@@ -113,13 +80,13 @@ void dedupe(std::vector<std::string> &paths) {
 
 std::vector<std::string> scene_paths(core::state &game, std::size_t scene) {
     std::vector<std::string> paths;
-    const data::script_document *script = current_script(game);
+    const data::script_document *script = script_edit::current_script(game);
 
     if (script == nullptr) {
         return paths;
     }
 
-    append_scene(game, *script, bound_map(game, *script), scene, paths);
+    append_scene(game, *script, script_edit::bound_map(game), scene, paths);
     dedupe(paths);
 
     return paths;
@@ -127,13 +94,13 @@ std::vector<std::string> scene_paths(core::state &game, std::size_t scene) {
 
 std::vector<std::string> script_paths(core::state &game) {
     std::vector<std::string> paths;
-    const data::script_document *script = current_script(game);
+    const data::script_document *script = script_edit::current_script(game);
 
     if (script == nullptr) {
         return paths;
     }
 
-    const data::map *map = bound_map(game, *script);
+    const data::map *map = script_edit::bound_map(game);
 
     for (std::size_t index = 0; index < script->scenes.size(); ++index) {
         append_scene(game, *script, map, index, paths);

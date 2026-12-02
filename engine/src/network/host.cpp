@@ -271,7 +271,8 @@ void host::flush() {
 
 bool host::send(std::uint32_t peer, std::uint32_t type, const void *data,
                 std::size_t size, std::uint32_t channel) {
-    if (impl_->host == nullptr || size > max_packet_payload) {
+    if (impl_->host == nullptr || size > max_packet_payload ||
+        (size > 0 && data == nullptr) || channel >= channel_count) {
         return false;
     }
 
@@ -295,7 +296,7 @@ bool host::send(std::uint32_t peer, std::uint32_t type, const void *data,
     header.size = static_cast<std::uint32_t>(size);
     std::memcpy(packet->data, &header, sizeof(header));
 
-    if (size > 0 && data != nullptr) {
+    if (size > 0) {
         std::memcpy(static_cast<std::uint8_t *>(packet->data) + sizeof(header),
                     data, size);
     }
@@ -340,7 +341,8 @@ bool host::peer_is_local(std::uint32_t peer) const {
 
     const std::string_view host_text{text};
 
-    return host_text.rfind("127.", 0) == 0 || host_text == "::1";
+    return host_text.rfind("127.", 0) == 0 || host_text == "::1" ||
+           host_text.rfind("::ffff:127.", 0) == 0;
 }
 
 } // namespace mano::engine::network

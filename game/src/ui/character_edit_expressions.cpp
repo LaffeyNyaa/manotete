@@ -1,5 +1,6 @@
+#include "character_edit_expressions.h"
+
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -24,7 +25,7 @@
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
 
-#include "character_edit_shared.h"
+#include "character_edit_layout.h"
 
 namespace mano::game::ui {
 
@@ -34,11 +35,9 @@ using engine::ui::color;
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
-using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-constexpr float preview_width = 420.0f;
 constexpr float preview_height = 220.0f;
 constexpr float expression_panel_width = 460.0f;
 
@@ -105,22 +104,8 @@ void apply_expression_modal(core::state &game) {
         item.sprite = editor.expression_sprite.data();
     }
 
-    save_character(game, *entry);
+    game.data->character_save(*entry);
     close_expression_modal(game);
-}
-
-/** The box an image of `aspect` takes inside `fit`, centered in `center`. */
-rect fitted_image(const rect &fit, const rect &center, float aspect) {
-    if (aspect <= 0.0f) {
-        return {};
-    }
-
-    const float scale = std::min(fit.w / aspect, fit.h);
-    const float width = std::max(1.0f, std::floor(aspect * scale));
-    const float height = std::max(1.0f, std::floor(scale));
-
-    return {center.x + (center.w - width) * 0.5f,
-            center.y + (center.h - height) * 0.5f, width, height};
 }
 
 } // namespace
@@ -130,17 +115,19 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     core::character_editor_state &editor = game.character_editor;
     const bool has_message = editor.message[0] != '\0';
 
-    text_style message_style;
-    message_style.size = 18;
+    const engine::ui::text_style message_style =
+        engine::ui::make_text_style(18, engine::ui::theme::body_text);
+
     const float message_line = frame.text->line_height(message_style);
     const float message_block = has_message ? body_gap + message_line : 0.0f;
 
     const float body = 8.0f + engine::ui::row_height + body_gap +
                        preview_height + body_gap + engine::ui::row_height +
-                       message_block + message_gap + dialog_footer_height;
+                       message_block + message_gap +
+                       engine::ui::theme::modal_footer_height;
 
     const float height =
-        59.0f + body + dialog_padding + engine::ui::theme::stroke;
+        dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
     const bool ready = interactive && alpha >= 1.0f;
@@ -190,10 +177,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                 const float aspect = static_cast<float>(image_width) /
                                      static_cast<float>(image_height);
 
-                const rect target = fitted_image(
-                    {content.x, preview.y, preview_width, preview_height},
-
-                    preview, aspect);
+                const rect target = contain_box(preview, aspect);
 
                 engine::ui::image_style style;
                 style.cover = false;
@@ -232,13 +216,16 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         footer_top = message_box.bottom() + message_gap;
     }
 
-    const dialog_action action = dialog_footer(
-        frame, {content.x, footer_top, content.w, dialog_footer_height},
+    const dialog_action action =
+        dialog_footer(frame,
 
-        engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), false, true, alpha,
-        widget_key("expressions-dialog-confirm"),
-        widget_key("expressions-dialog-cancel"));
+                      {content.x, footer_top, content.w,
+                       engine::ui::theme::modal_footer_height},
+
+                      engine::i18n::tr(engine::i18n::key::commonOk),
+                      engine::i18n::tr(engine::i18n::key::commonCancel), false,
+                      true, alpha, widget_key("expressions-dialog-confirm"),
+                      widget_key("expressions-dialog-cancel"));
 
     if (!ready) {
         return;
@@ -271,9 +258,8 @@ void draw_expressions(core::state &game, frame_state &frame,
     advance_fade(frame, view.expressions_fade);
 
     if (!assets_ready) {
-        text_style style;
-        style.size = 18;
-        const float line = frame.text->line_height(style);
+        const float line = frame.text->line_height(
+            engine::ui::make_text_style(18, engine::ui::theme::body_text));
 
         label(frame,
 
@@ -319,7 +305,7 @@ void draw_expressions(core::state &game, frame_state &frame,
 
         if (result.moved_from != no_card && result.moved_to != no_card) {
             entry.expression_move(result.moved_from, result.moved_to);
-            save_character(game, entry);
+            game.data->character_save(entry);
         }
 
         if (result.deleted != no_card) {

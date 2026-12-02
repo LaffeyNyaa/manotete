@@ -1,0 +1,29 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/engine/inference/bridge.h"
+
+namespace mano::game::data {
+struct character;
+} // namespace mano::game::data
+
+namespace mano::game::ui::script_voice {
+
+/** How one line reaches the synthesizer: the language to synthesize in and,
+    when the speaker is configured for another language than the text itself
+    suggests, the translation target with the speaker's terms that occur in the
+    line. */
+struct speech_plan {
+    std::string language;
+    std::string target_language;
+    std::vector<engine::inference::term> terms;
+};
+
+/** Decides the speech plan of `text` spoken by `speaker`; pure so a worker job
+    carries its whole plan and never reads the store again. */
+speech_plan plan_speech(const data::character &speaker, std::string_view text);
+
+} // namespace mano::game::ui::script_voice

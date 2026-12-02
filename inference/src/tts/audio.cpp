@@ -1,8 +1,7 @@
-/* RIFF/WAVE PCM16 mono loader with windowed-sinc resampling to 24 kHz. */
-
 #include "mano/inference/tts/state.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -27,8 +26,7 @@ std::uint16_t read_u16(const unsigned char *data) {
         (static_cast<std::uint32_t>(data[1]) << 8));
 }
 
-/** Blackman-windowed sinc kernel centered on an output sample, evaluated at
-    `t` input samples from the center. */
+/** t is measured in input samples from the output sample's center. */
 double sinc_kernel(double t, double cutoff, int width) {
     if (std::fabs(t) >= static_cast<double>(width)) {
         return 0.0;
@@ -47,9 +45,8 @@ double sinc_kernel(double t, double cutoff, int width) {
     return sinc * window;
 }
 
-/** Anti-aliased arbitrary-ratio resampler via a phase-quantized polyphase
-    table; plain decimation or linear interpolation would fold the source's
-    upper band into the 24 kHz output and degrade the encoded voice print. */
+/** Phase-quantized polyphase sinc; decimation or linear interpolation would
+    fold the source's upper band into the 24 kHz voice print. */
 void resample_signal(const std::int16_t *samples16, int raw_count, int in_rate,
                      int out_rate, float *out, int out_count) {
     const double step =

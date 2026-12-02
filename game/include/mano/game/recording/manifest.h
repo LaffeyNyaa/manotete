@@ -37,7 +37,8 @@ struct manifest {
 bool read_manifest(const std::string &directory, manifest &out,
                    std::string &error);
 
-/** Writes the manifest of `directory`. */
+/** Writes the manifest of `directory`, replacing the previous copy in one
+    rename so an interrupted save cannot leave it truncated. */
 bool write_manifest(const std::string &directory, const manifest &value,
                     std::string &error);
 

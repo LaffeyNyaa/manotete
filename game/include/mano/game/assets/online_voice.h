@@ -18,20 +18,16 @@ namespace mano::game::assets {
 std::string encode_wav_pcm16(const float *samples, std::size_t count,
                              int sample_rate, std::size_t max_samples);
 
-/** Enrolls the voice sample at `path` with the online voice service and
-    returns its voice id once deployed; an empty string when the sample is
-    unusable or the wait was cancelled; throws std::runtime_error when the
-    service fails. `error` receives why no usable voice came back, in the
-    service's own words where it reports one. */
+/** Enrolls the sample at `path` and returns its deployed voice id, or empty
+    when unusable/cancelled; throws when the service fails, `error` says why. */
 std::string clone_online_voice(const engine::online::dashscope_client &client,
                                const voice_online_config &config,
                                const std::string &path,
                                const std::function<bool()> &cancelled,
                                std::string *error = nullptr);
 
-/** The cloned voice id of the sample at `path`, enrolling it on the first
-    request and remembering the outcome in `voices`; an empty string when the
-    sample is unusable or enrolment failed, with `error` naming the reason. */
+/** The cloned id of `path`, enrolled once and remembered in `voices`; empty
+    with `error` naming the reason. */
 std::string ensure_online_voice(const engine::online::dashscope_client &client,
                                 const voice_online_config &config,
                                 const std::string &path,
@@ -39,9 +35,8 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
                                 const std::function<bool()> &cancelled,
                                 std::string *error = nullptr);
 
-/** Translates `text` into `target_language` with the translation model of
-    `config`, honoring the glossary terms; returns false when cancelled, on
-    failure or when nothing was translated. */
+/** Translates `text` into `target_language` with the glossary `terms`; false
+    when cancelled, failed, or nothing came back. */
 bool translate_online(const engine::online::dashscope_client &client,
                       const voice_online_config &config,
                       const std::string &text,
@@ -51,9 +46,8 @@ bool translate_online(const engine::online::dashscope_client &client,
                       const std::function<bool()> &cancelled,
                       std::string &out_text);
 
-/** Streams the synthesis of `text` in the cloned voice `voice_id` with the
-    speech model of `config` and hands every decoded chunk to `on_pcm`;
-    returns false when cancelled, on failure or when no audio arrived. */
+/** Synthesizes `text` in the cloned voice `voice_id`, handing every chunk to
+    `on_pcm`; false when cancelled, failed, or no audio arrived. */
 bool synthesize_online(const engine::online::dashscope_client &client,
                        const voice_online_config &config,
                        const std::string &text, const std::string &voice_id,

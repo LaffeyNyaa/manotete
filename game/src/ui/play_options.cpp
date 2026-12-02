@@ -1,0 +1,387 @@
+#include "mano/game/ui/screens.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/net/protocol.h"
+#include "mano/game/play/driver.h"
+#include "mano/game/play/room.h"
+#include "mano/game/play/rules.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/state.h"
+
+#include "play_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::button_style;
+
+constexpr float option_height = 48.0f;
+constexpr float option_pitch = 56.0f;
+constexpr float option_margin = 8.0f;
+constexpr float option_padding = 28.0f;
+constexpr float option_label_padding = 24.0f;
+constexpr float options_minimum_share = 0.32f;
+constexpr float options_maximum_share = 0.60f;
+constexpr float options_maximum_height_share = 0.68f;
+constexpr int option_label_size = 18;
+
+/** The character name a stand option shows, copied because the cached row
+    must stay valid after the session data behind it changes mid-fade. */
+std::string character_label(const play::player &player) {
+    if (!player.character.name.empty()) {
+        return player.character.name;
+    }
+
+    return std::string(
+        net::wire_text(player.info.character_name, net::name_capacity));
+}
+
+void build_move_rows(const play::room &room,
+                     std::vector<menu_option_row> &rows) {
+    const int scene = play::current_scene(room);
+
+    if (scene >= 0 &&
+        static_cast<std::size_t>(scene) < room.map.scenes.size()) {
+        const play::scene &entry =
+            room.map.scenes[static_cast<std::size_t>(scene)];
+
+        for (const int target : entry.adjacent) {
+            if (target < 0 ||
+                static_cast<std::size_t>(target) >= room.map.scenes.size()) {
+                continue;
+            }
+
+            rows.push_back(
+
+                {.label = std::string(
+                     room.map.scenes[static_cast<std::size_t>(target)].name),
+                 .id = widget_key("play-move-option",
+                                  static_cast<std::size_t>(target)),
+                 .kind = menu_option_kind::Move,
+                 .value = static_cast<std::uint32_t>(target)});
+        }
+    }
+
+    if (rows.empty()) {
+        rows.push_back({.label = std::string(engine::i18n::tr(
+                            engine::i18n::key::sceneNoAdjacent)),
+                        .id = widget_key("play-option-none"),
+                        .enabled = false});
+    }
+}
+
+void build_stand_rows(const play::room &room,
+                      std::vector<menu_option_row> &rows) {
+    const play::player *self = room.self();
+
+    if (self == nullptr) {
+        rows.push_back({.label = std::string(engine::i18n::tr(
+                            engine::i18n::key::playNoCharacters)),
+                        .id = widget_key("play-option-none"),
+                        .enabled = false});
+
+        return;
+    }
+
+    std::uint32_t self_key = 0;
+
+    const bool alone =
+        !room.group_key(*self, &self_key) || room.group_size(self_key) <= 1;
+
+    rows.push_back({.label = std::string(
+                        engine::i18n::tr(engine::i18n::key::playStandAlone)),
+                    .id = widget_key("play-stand-option", 0),
+                    .kind = menu_option_kind::Stand,
+                    .enabled = !alone,
+                    .value = 0});
+
+    for (const play::player &player : room.players) {
+        if (player.info.in_game == 0 || player.info.id == self->info.id ||
+            player.info.scene != self->info.scene) {
+            continue;
+        }
+
+        std::uint32_t key = 0;
+
+        if (!room.group_key(player, &key) || room.group_size(key) >= 3) {
+            continue;
+        }
+
+        rows.push_back({.label = character_label(player),
+                        .id = widget_key("play-stand-option", player.info.id),
+                        .kind = menu_option_kind::Stand,
+                        .enabled = !room.same_group(*self, player),
+                        .value = player.info.id});
+    }
+}
+
+void build_expression_rows(const play::room &room,
+                           std::vector<menu_option_row> &rows) {
+    const play::player *self = room.self();
+
+    if (self == nullptr || self->character.expressions.empty()) {
+        rows.push_back({.label = std::string(engine::i18n::tr(
+                            engine::i18n::key::expressionNone)),
+                        .id = widget_key("play-option-none"),
+                        .enabled = false});
+
+        return;
+    }
+
+    const std::uint32_t active = play::current_expression(*self);
+
+    for (std::size_t index = 0; index < self->character.expressions.size();
+         ++index) {
+        rows.push_back({.label = self->character.expressions[index].name,
+                        .id = widget_key("play-expression-option", index),
+                        .kind = menu_option_kind::Expression,
+                        .enabled = static_cast<std::uint32_t>(index) != active,
+                        .value = static_cast<std::uint32_t>(index)});
+    }
+}
+
+/** The teleport menu lists every presence an observer can watch: played
+    characters and the unplayed unique roles, each followed by its player. */
+void build_teleport_rows(const play::room &room,
+                         std::vector<menu_option_row> &rows) {
+    for (const play::player &player : room.players) {
+        if (player.info.in_game == 0 || player.info.observer != 0) {
+            continue;
+        }
+
+        const std::string character = character_label(player);
+
+        const std::string_view player_label =
+            player.info.virtual_role != 0
+                ? engine::i18n::tr(engine::i18n::key::roleUnclaimed)
+                : net::wire_text(player.info.nickname, net::name_capacity);
+
+        char label[net::name_capacity * 2] = {};
+
+        SDL_snprintf(
+            label, sizeof(label),
+            engine::i18n::tr(engine::i18n::key::playTeleportTarget).data(),
+            character.c_str(), std::string(player_label).c_str());
+
+        rows.push_back(
+
+            {.label = label,
+             .id = widget_key("play-teleport-option", player.info.id),
+             .kind = menu_option_kind::Teleport,
+             .value = player.info.id});
+    }
+
+    if (rows.empty()) {
+        rows.push_back({.label = std::string(engine::i18n::tr(
+                            engine::i18n::key::playNoCharacters)),
+                        .id = widget_key("play-option-none"),
+                        .enabled = false});
+    }
+}
+
+void activate_option(core::state &game, play_state &state,
+                     const menu_option_row &row) {
+    play::driver *driver = core::active_play_driver(game);
+
+    if (driver == nullptr || !row.enabled) {
+        return;
+    }
+
+    switch (row.kind) {
+    case menu_option_kind::Move:
+        driver->submit_move(static_cast<int>(row.value));
+        break;
+    case menu_option_kind::Stand:
+        driver->submit_stand(row.value);
+        break;
+    case menu_option_kind::Expression:
+        driver->submit_expression(row.value);
+        break;
+    case menu_option_kind::Teleport:
+        driver->submit_teleport(row.value);
+        break;
+    default:
+        break;
+    }
+
+    play::close_menus(state);
+}
+
+/** What activating a row does; the close row and the empty placeholders carry
+    `None`, so they only close the menu. */
+menu_option_kind open_menu_kind(const play_state &state) {
+    if (state.expression_menu_open) {
+        return menu_option_kind::Expression;
+    }
+
+    if (state.stand_menu_open) {
+        return menu_option_kind::Stand;
+    }
+
+    if (state.teleport_menu_open) {
+        return menu_option_kind::Teleport;
+    }
+
+    return state.move_menu_open ? menu_option_kind::Move
+                                : menu_option_kind::None;
+}
+
+/** Captures the rows and the widest label once, so the option list keeps the
+    options the player opened it with and never measures them again. */
+void capture_rows(core::state &game, frame_state &frame, play_state &state,
+                  menu_option_kind kind) {
+    const play::room &room = *core::active_play_room(game);
+
+    state.menu_rows.clear();
+
+    switch (kind) {
+    case menu_option_kind::Move:
+        build_move_rows(room, state.menu_rows);
+        break;
+    case menu_option_kind::Stand:
+        build_stand_rows(room, state.menu_rows);
+        break;
+    case menu_option_kind::Expression:
+        build_expression_rows(room, state.menu_rows);
+        break;
+    case menu_option_kind::Teleport:
+        build_teleport_rows(room, state.menu_rows);
+        break;
+    case menu_option_kind::None:
+        break;
+    }
+
+    state.menu_rows.push_back(
+
+        {.label = std::string(engine::i18n::tr(engine::i18n::key::menuClose)),
+         .id = widget_key("play-option-close")});
+
+    float widest = 0.0f;
+
+    for (menu_option_row &row : state.menu_rows) {
+        row.text_width =
+            frame.text->measure(row.label, measure_style(option_label_size));
+
+        widest = std::max(widest, row.text_width);
+    }
+
+    state.menu_rows_width = widest;
+}
+
+void draw_options(core::state &game, frame_state &frame, play_state &state) {
+    const menu_option_kind kind = open_menu_kind(state);
+
+    if (kind != menu_option_kind::None) {
+        state.menus_kind = kind;
+    }
+
+    if (kind != menu_option_kind::None && state.menus.target == 0.0f) {
+        capture_rows(game, frame, state, kind);
+    }
+
+    state.menus.target = kind != menu_option_kind::None ? 1.0f : 0.0f;
+    advance_fade(frame, state.menus);
+
+    const float opacity = std::clamp(state.menus.current, 0.0f, 1.0f);
+
+    if (opacity <= 0.0f) {
+        state.menus_kind = menu_option_kind::None;
+        state.menu_rows.clear();
+
+        return;
+    }
+
+    const menu_option_kind shown_kind =
+        kind != menu_option_kind::None ? kind : state.menus_kind;
+
+    std::optional<input_block> guard;
+
+    if (kind == menu_option_kind::None || opacity < 1.0f) {
+        guard.emplace(frame);
+    }
+
+    frame.draw->fill(frame.viewport, play_overlay_dim.scaled_alpha(opacity));
+
+    if (shown_kind == menu_option_kind::None) {
+        return;
+    }
+
+    const std::vector<menu_option_row> &rows = state.menu_rows;
+
+    const float screen_width = static_cast<float>(frame.dp_width);
+    const float screen_height = static_cast<float>(frame.dp_height);
+
+    const float width = std::clamp(state.menu_rows_width + option_padding,
+                                   screen_width * options_minimum_share,
+                                   screen_width * options_maximum_share);
+
+    const float label_width =
+        width - engine::ui::theme::stroke * 2.0f - option_label_padding;
+
+    const float content_height = static_cast<float>(rows.size()) * option_pitch;
+
+    const float height =
+        std::min(content_height, screen_height * options_maximum_height_share);
+
+    const rect container{(screen_width - width) * 0.5f,
+                         (screen_height - height) * 0.5f, width, height};
+
+    const widget_id scroll_id = widget_key("play-options-scroll");
+
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, container, content_height);
+
+    float y = container.y + option_margin - offset;
+
+    for (const menu_option_row &row : rows) {
+        const rect box{container.x, y, width, option_height};
+
+        if (box.bottom() >= container.y && box.y <= container.bottom()) {
+            button_style style;
+            style.font_size = option_label_size;
+            style.disabled = !row.enabled;
+            style.alpha = opacity;
+
+            const std::string_view shown =
+                row.text_width <= label_width
+                    ? std::string_view(row.label)
+                    : elided(frame, row.label, option_label_size, label_width,
+                             state.elided_label);
+
+            if (engine::ui::button(frame, row.id, box, shown, style)) {
+                activate_option(game, state, row);
+            }
+        }
+
+        y += option_pitch;
+    }
+
+    engine::ui::scroll_area_end(frame, scroll_id, container, content_height,
+                                offset, opacity);
+}
+
+} // namespace
+
+void draw_play_options(core::state &game, frame_state &frame,
+                       play_state &state) {
+    draw_options(game, frame, state);
+}
+
+} // namespace mano::game::ui

@@ -200,10 +200,6 @@ struct server_state {
     std::vector<std::shared_ptr<resource_read>> reads_running;
 };
 
-} // namespace mano::game::net
-
-namespace mano::game::net {
-
 std::unique_ptr<server_state> create(session &session,
                                      const boot_digests &digests);
 

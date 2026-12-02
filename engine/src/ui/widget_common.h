@@ -27,15 +27,6 @@ inline color with_state(const color &base, const color &hover,
     return mix(mix(base, hover, hover_amount), press, press_amount);
 }
 
-inline text_style make_style(int size, const color &tint, text_align align) {
-    text_style style;
-    style.size = size;
-    style.tint = tint;
-    style.align = align;
-
-    return style;
-}
-
 inline void draw_text(frame_state &frame, const rect &box,
                       std::string_view text, const text_style &style) {
     frame.text->draw(*frame.draw, text, box, style);
@@ -43,7 +34,7 @@ inline void draw_text(frame_state &frame, const rect &box,
 
 inline void label_centered(frame_state &frame, const rect &box,
                            std::string_view text, int size, const color &tint) {
-    text_style style = make_style(size, tint, text_align::Center);
+    text_style style = make_text_style(size, tint, text_align::Center);
     style.line_height = box.h;
     draw_text(frame, box, text, style);
 }

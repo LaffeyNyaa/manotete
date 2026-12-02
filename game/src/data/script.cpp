@@ -13,26 +13,6 @@ namespace mano::game::data {
 
 namespace {
 
-bool ascii_space(char value) {
-    return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
-           value == '\f' || value == '\v';
-}
-
-char ascii_lower(char value) {
-    return value >= 'A' && value <= 'Z' ? static_cast<char>(value + ('a' - 'A'))
-                                        : value;
-}
-
-std::string name_key(std::string_view name) {
-    std::string result(name);
-
-    for (char &value : result) {
-        value = ascii_lower(value);
-    }
-
-    return result;
-}
-
 const map *find_map(const store &data, const std::string &id) {
     for (const map &map_data : data.maps()) {
         if (map_data.id == id) {
@@ -124,25 +104,11 @@ void script_document::line_move(std::size_t scene_index, std::size_t from,
     lines.insert(lines.begin() + static_cast<long>(to), std::move(moved));
 }
 
-std::string script_name_trim(std::string_view name) {
-    std::size_t begin = 0;
-
-    while (begin < name.size() && ascii_space(name[begin])) {
-        ++begin;
-    }
-
-    std::size_t end = name.size();
-
-    while (end > begin && ascii_space(name[end - 1])) {
-        --end;
-    }
-
-    return std::string(name.substr(begin, end - begin));
-}
+std::string script_name_trim(std::string_view name) { return name_trim(name); }
 
 bool script_name_available(const store &data, std::string_view name,
                            std::size_t skip_index) {
-    const std::string candidate = name_key(script_name_trim(name));
+    const std::string candidate = name_folded(name);
 
     if (candidate.empty()) {
         return false;
@@ -152,7 +118,7 @@ bool script_name_available(const store &data, std::string_view name,
 
     for (std::size_t index = 0; index < scripts.size(); ++index) {
         if (index != skip_index &&
-            name_key(script_name_trim(scripts[index].name)) == candidate) {
+            name_folded(scripts[index].name) == candidate) {
             return false;
         }
     }

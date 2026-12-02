@@ -1,0 +1,205 @@
+#include "d3d11_capture.h"
+
+#include <cstddef>
+#include <cstring>
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <d3d11.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
+
+#include "d3d11_common.h"
+
+namespace mano::engine::gpu::d3d11_detail {
+
+namespace {
+
+D3D11_TEXTURE2D_DESC capture_texture_description(int pixel_width,
+                                                 int pixel_height) {
+    D3D11_TEXTURE2D_DESC texture{};
+    texture.Width = static_cast<UINT>(pixel_width);
+    texture.Height = static_cast<UINT>(pixel_height);
+    texture.MipLevels = 1;
+    texture.ArraySize = 1;
+    texture.SampleDesc.Count = 1;
+    return texture;
+}
+
+bool create_capture_color(ID3D11Device *device, capture_surface &surface) {
+    D3D11_TEXTURE2D_DESC texture =
+        capture_texture_description(surface.width, surface.height);
+
+    texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    texture.Usage = D3D11_USAGE_DEFAULT;
+    texture.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+    if (FAILED(device->CreateTexture2D(&texture, nullptr, &surface.color))) {
+        core::log_error(i18n::key::logD3dTextureFailed,
+                        static_cast<unsigned>(surface.width),
+                        static_cast<unsigned>(surface.height));
+
+        return false;
+    }
+
+    const HRESULT result =
+        device->CreateRenderTargetView(surface.color, nullptr, &surface.target);
+
+    if (FAILED(result)) {
+        core::log_error(i18n::key::logRenderTargetViewFailed,
+                        static_cast<unsigned>(result));
+
+        return false;
+    }
+
+    return true;
+}
+
+bool create_capture_depth_stencil(ID3D11Device *device,
+                                  capture_surface &surface) {
+    D3D11_TEXTURE2D_DESC texture =
+        capture_texture_description(surface.width, surface.height);
+
+    texture.Format = DXGI_FORMAT_R24G8_TYPELESS;
+    texture.Usage = D3D11_USAGE_DEFAULT;
+    texture.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+
+    if (FAILED(device->CreateTexture2D(&texture, nullptr,
+                                       &surface.depth_stencil_texture))) {
+        core::log_error(i18n::key::logStencilTextureFailed);
+        return false;
+    }
+
+    // The window frame clears stencil, so the capture target carries the same
+    // depth-stencil attachment as the window path.
+    D3D11_DEPTH_STENCIL_VIEW_DESC view{};
+    view.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    view.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+
+    if (FAILED(device->CreateDepthStencilView(surface.depth_stencil_texture,
+                                              &view,
+                                              &surface.depth_stencil_view))) {
+        core::log_error(i18n::key::logDepthStencilViewFailed);
+        return false;
+    }
+
+    return true;
+}
+
+bool create_capture_staging(ID3D11Device *device, capture_surface &surface) {
+    D3D11_TEXTURE2D_DESC texture =
+        capture_texture_description(surface.width, surface.height);
+
+    texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    texture.Usage = D3D11_USAGE_STAGING;
+    texture.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+
+    if (FAILED(device->CreateTexture2D(&texture, nullptr, &surface.staging))) {
+        core::log_error(i18n::key::logD3dTextureFailed,
+                        static_cast<unsigned>(surface.width),
+                        static_cast<unsigned>(surface.height));
+
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace
+
+void capture_surface_release(capture_surface &surface) {
+    release(surface.target);
+    release(surface.depth_stencil_view);
+    release(surface.depth_stencil_texture);
+    release(surface.staging);
+    release(surface.color);
+    surface.width = 0;
+    surface.height = 0;
+    surface.active = false;
+    surface.frame_bound = false;
+    surface.drawn = false;
+}
+
+bool capture_surface_begin(ID3D11Device *device, ID3D11DeviceContext *context,
+                           capture_surface &surface, int pixel_width,
+                           int pixel_height) {
+    if (surface.active && context != nullptr) {
+        context->OMSetRenderTargets(0, nullptr, nullptr);
+    }
+
+    capture_surface_release(surface);
+    surface.width = pixel_width;
+    surface.height = pixel_height;
+
+    if (!create_capture_color(device, surface) ||
+        !create_capture_depth_stencil(device, surface) ||
+        !create_capture_staging(device, surface)) {
+        capture_surface_release(surface);
+        return false;
+    }
+
+    surface.active = true;
+    return true;
+}
+
+void capture_surface_end(ID3D11DeviceContext *context,
+                         capture_surface &surface) {
+    if (!surface.active) {
+        return;
+    }
+
+    if (context != nullptr) {
+        context->OMSetRenderTargets(0, nullptr, nullptr);
+    }
+
+    capture_surface_release(surface);
+}
+
+bool capture_surface_read(ID3D11DeviceContext *context,
+                          capture_surface &surface,
+                          std::vector<std::uint8_t> &pixels, int &width,
+                          int &height) {
+    if (!surface.active || !surface.drawn || context == nullptr ||
+        surface.color == nullptr || surface.staging == nullptr) {
+        return false;
+    }
+
+    const std::size_t row_bytes = static_cast<std::size_t>(surface.width) * 4u;
+
+    pixels.resize(row_bytes * static_cast<std::size_t>(surface.height));
+
+    context->OMSetRenderTargets(0, nullptr, nullptr);
+    context->CopyResource(surface.staging, surface.color);
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+
+    if (FAILED(context->Map(surface.staging, 0, D3D11_MAP_READ, 0, &mapped))) {
+        core::log_error(i18n::key::logD3dTextureUpdateFailed,
+                        static_cast<unsigned>(surface.width),
+                        static_cast<unsigned>(surface.height));
+
+        return false;
+    }
+
+    const auto *source = static_cast<const std::uint8_t *>(mapped.pData);
+
+    if (mapped.RowPitch == row_bytes) {
+        std::memcpy(pixels.data(), source, row_bytes * surface.height);
+    } else {
+        for (int row = 0; row < surface.height; ++row) {
+            std::memcpy(
+                pixels.data() + static_cast<std::size_t>(row) * row_bytes,
+                source + static_cast<std::size_t>(row) * mapped.RowPitch,
+                row_bytes);
+        }
+    }
+
+    context->Unmap(surface.staging, 0);
+
+    width = surface.width;
+    height = surface.height;
+    return true;
+}
+
+} // namespace mano::engine::gpu::d3d11_detail

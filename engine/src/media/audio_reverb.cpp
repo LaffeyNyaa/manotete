@@ -28,7 +28,11 @@ constexpr float indoor_comb_damping = 0.15f;
 constexpr float indoor_comb_input_scale = 1.0f - indoor_comb_feedback;
 constexpr float indoor_allpass_feedback = 0.5f;
 constexpr float indoor_wet_gain = 0.38f;
+
+/** 70 ms at 48 kHz: a discrete reflection spaced far enough to stay audible
+    where the diffuse indoor body alone would vanish into the dry voice. */
 constexpr std::size_t indoor_echo_delay = 3360U;
+
 constexpr float indoor_echo_feedback = 0.35f;
 constexpr float indoor_echo_wet_gain = 0.55f;
 

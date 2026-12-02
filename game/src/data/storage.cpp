@@ -1,9 +1,12 @@
 #include "mano/game/data/storage.h"
 
 #include <algorithm>
+#include <exception>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
-#include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/i18n/locale.h"
@@ -11,24 +14,38 @@
 
 #include "mano/game/data/entity_paths.h"
 
+#include "storage_json.h"
+
 namespace mano::game::data {
+
+namespace storage_detail {
+
+std::optional<nlohmann::ordered_json>
+read_document(const std::string &directory, const char *file_name) {
+    const std::string path = engine::platform::file::join(directory, file_name);
+
+    if (!engine::platform::file::exists(path)) {
+        return std::nullopt;
+    }
+
+    try {
+        nlohmann::ordered_json root = nlohmann::ordered_json::parse(
+            engine::platform::file::read_text(path), nullptr, false);
+
+        if (!root.is_discarded()) {
+            return root;
+        }
+    } catch (const std::exception &) {
+    }
+
+    return std::nullopt;
+}
+
+} // namespace storage_detail
 
 namespace {
 
 using json = nlohmann::ordered_json;
-
-/** SDL_GlobDirectory returns filesystem order, which differs between NTFS and
-    ext4; sorting keeps the loaded ids in one order on every filesystem. */
-void sort_entries(char **entries, int count) {
-    if (entries == nullptr) {
-        return;
-    }
-
-    std::sort(entries, entries + count,
-              [](const char *left, const char *right) {
-                  return SDL_strcmp(left, right) < 0;
-              });
-}
 
 character reset_character(const std::string &id) {
     character character_data;
@@ -55,26 +72,14 @@ map reset_map(const std::string &id) {
     still carry the old prefix. */
 bool parse_character(const std::string &directory, const std::string &dir_id,
                      character &out, bool &repaired) {
-    const std::string json_path =
-        engine::platform::file::join(directory, "character.json");
+    const std::optional<json> document =
+        storage_detail::read_document(directory, "character.json");
 
-    if (!engine::platform::file::exists(json_path)) {
+    if (!document) {
         return false;
     }
 
-    std::string text;
-
-    try {
-        text = engine::platform::file::read_text(json_path);
-    } catch (const std::exception &) {
-        return false;
-    }
-
-    const json root = json::parse(text, nullptr, false);
-
-    if (root.is_discarded()) {
-        return false;
-    }
+    const json &root = *document;
 
     out = reset_character(dir_id);
     repaired = false;
@@ -100,22 +105,21 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
                 const int component = static_cast<int>(value.get<double>());
 
                 character_data.color[channel] =
-                    static_cast<std::uint8_t>(SDL_clamp(component, 0, 255));
+                    static_cast<std::uint8_t>(std::clamp(component, 0, 255));
             }
         }
     }
 
     if (const auto it = root.find("gender");
         it != root.end() && it->is_number()) {
-        character_data.gender = static_cast<gender_kind>(
-            SDL_clamp(static_cast<double>(it->get<int>()), 0.0, 2.0));
+        character_data.gender =
+            static_cast<gender_kind>(std::clamp(it->get<int>(), 0, 2));
     }
 
     if (const auto it = root.find("tts_language");
         it != root.end() && it->is_number()) {
-        character_data.speech_language = static_cast<tts_language>(SDL_clamp(
-            static_cast<double>(it->get<int>()), 0.0,
-            static_cast<double>(static_cast<int>(tts_language::Count) - 1)));
+        character_data.speech_language = static_cast<tts_language>(std::clamp(
+            it->get<int>(), 0, static_cast<int>(tts_language::Count) - 1));
     }
 
     if (const auto it = root.find("voice");
@@ -180,26 +184,14 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
 
 bool parse_map(const std::string &directory, const std::string &dir_id,
                map &out, bool &repaired) {
-    const std::string json_path =
-        engine::platform::file::join(directory, "map.json");
+    const std::optional<json> document =
+        storage_detail::read_document(directory, "map.json");
 
-    if (!engine::platform::file::exists(json_path)) {
+    if (!document) {
         return false;
     }
 
-    std::string text;
-
-    try {
-        text = engine::platform::file::read_text(json_path);
-    } catch (const std::exception &) {
-        return false;
-    }
-
-    const json root = json::parse(text, nullptr, false);
-
-    if (root.is_discarded()) {
-        return false;
-    }
+    const json &root = *document;
 
     out = reset_map(dir_id);
     repaired = false;
@@ -343,7 +335,7 @@ bool parse_map(const std::string &directory, const std::string &dir_id,
             if (const auto gain = item.find("gain");
                 gain != item.end() && gain->is_number()) {
                 music.gain = static_cast<float>(
-                    SDL_clamp(gain->get<double>(), 0.0, 16.0));
+                    std::clamp(gain->get<double>(), 0.0, 16.0));
             }
 
             if (const auto global = item.find("global");
@@ -382,64 +374,46 @@ void load_characters(store &data) {
     const std::string directory =
         engine::platform::file::join(data.user_dir(), "characters");
 
-    int entry_count = 0;
-    char **entries = SDL_GlobDirectory(directory.c_str(), "*", 0, &entry_count);
-    sort_entries(entries, entry_count);
-
-    for (int index = 0; entries != nullptr && index < entry_count; ++index) {
+    for (const std::string &entry : engine::platform::file::entries(
+             directory, "*",
+             engine::platform::file::entry_filter::Directories)) {
         const std::string entry_path =
-            engine::platform::file::join(directory, entries[index]);
+            engine::platform::file::join(directory, entry);
 
-        SDL_PathInfo info;
+        character parsed;
+        bool repaired = false;
 
-        if (SDL_GetPathInfo(entry_path.c_str(), &info) &&
-            info.type == SDL_PATHTYPE_DIRECTORY) {
-            character parsed;
-            bool repaired = false;
-
-            if (parse_character(entry_path, entries[index], parsed, repaired)) {
-                if (repaired) {
-                    data.character_save(parsed);
-                }
-
-                data.characters().push_back(std::move(parsed));
+        if (parse_character(entry_path, entry, parsed, repaired)) {
+            if (repaired) {
+                data.character_save(parsed);
             }
+
+            data.characters().push_back(std::move(parsed));
         }
     }
-
-    SDL_free(entries);
 }
 
 void load_maps(store &data) {
     const std::string directory =
         engine::platform::file::join(data.user_dir(), "maps");
 
-    int entry_count = 0;
-    char **entries = SDL_GlobDirectory(directory.c_str(), "*", 0, &entry_count);
-    sort_entries(entries, entry_count);
-
-    for (int index = 0; entries != nullptr && index < entry_count; ++index) {
+    for (const std::string &entry : engine::platform::file::entries(
+             directory, "*",
+             engine::platform::file::entry_filter::Directories)) {
         const std::string entry_path =
-            engine::platform::file::join(directory, entries[index]);
+            engine::platform::file::join(directory, entry);
 
-        SDL_PathInfo info;
+        map parsed;
+        bool repaired = false;
 
-        if (SDL_GetPathInfo(entry_path.c_str(), &info) &&
-            info.type == SDL_PATHTYPE_DIRECTORY) {
-            map parsed;
-            bool repaired = false;
-
-            if (parse_map(entry_path, entries[index], parsed, repaired)) {
-                if (repaired) {
-                    data.map_save(parsed);
-                }
-
-                data.maps().push_back(std::move(parsed));
+        if (parse_map(entry_path, entry, parsed, repaired)) {
+            if (repaired) {
+                data.map_save(parsed);
             }
+
+            data.maps().push_back(std::move(parsed));
         }
     }
-
-    SDL_free(entries);
 }
 
 std::size_t store::character_reload(const std::string &id) {

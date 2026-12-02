@@ -14,6 +14,8 @@ namespace mano::inference::ops {
 
 namespace {
 
+// The ordering and its id tie-break are baked into the wave digest baseline;
+// equal logits must not swap places.
 template <typename candidate>
 bool compare_candidate(const candidate &left, const candidate &right) {
     if (left.logit != right.logit) {
@@ -253,6 +255,8 @@ void sampler::impl::apply_dist() {
     selected = 0;
 
     if (limit == 1) {
+        // The draw is thrown away but keeps the stream aligned with the
+        // reference chain, which always draws before it looks at candidates.
         (void)uniform();
         chain[0].p = 1.0f;
         return;

@@ -1,12 +1,9 @@
-/* Backbone forward pass and prompt construction for the TTS pipeline. */
-
 #include "mano/inference/tts/state.h"
 
 #include <array>
-#include <cfloat>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -41,7 +38,6 @@ void token_rows_sum(const backbone &bb, std::int32_t a, std::int32_t b,
     ops::add(row, scratch, n_embd, row);
 }
 
-/** Maps a language code to the codec language token that speaks it. */
 constexpr struct {
     const char *code;
     std::int32_t token_map::*token;

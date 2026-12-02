@@ -79,17 +79,20 @@ TEST_CASE("the wav encoder writes a mono 16-bit pcm header", "[online_voice]") {
     REQUIRE(read_u16(bytes, 44) == 0);
     REQUIRE(read_u16(bytes, 46) == static_cast<std::uint16_t>(16383));
     REQUIRE(read_u16(bytes, 48) == static_cast<std::uint16_t>(-16383));
-}
 
-TEST_CASE("the wav encoder clamps samples into the pcm range",
-          "[online_voice]") {
-    const float samples[] = {1.5f, -2.0f};
+    const std::string empty = encode_wav_pcm16(nullptr, 0, 16000, 1000);
 
-    const std::string bytes = encode_wav_pcm16(samples, 2, 24000, 1000);
+    REQUIRE(empty.size() == 44);
+    REQUIRE(read_u32(empty, 4) == 36);
+    REQUIRE(read_u32(empty, 40) == 0);
 
-    REQUIRE(bytes.size() == 44 + 2 * 2);
-    REQUIRE(read_u16(bytes, 44) == 32767);
-    REQUIRE(read_u16(bytes, 46) == static_cast<std::uint16_t>(-32767));
+    const float clipped[] = {1.5f, -2.0f};
+
+    const std::string clamped = encode_wav_pcm16(clipped, 2, 24000, 1000);
+
+    REQUIRE(clamped.size() == 44 + 2 * 2);
+    REQUIRE(read_u16(clamped, 44) == 32767);
+    REQUIRE(read_u16(clamped, 46) == static_cast<std::uint16_t>(-32767));
 }
 
 TEST_CASE("the wav encoder truncates long inputs", "[online_voice]") {
@@ -101,15 +104,6 @@ TEST_CASE("the wav encoder truncates long inputs", "[online_voice]") {
     REQUIRE(bytes.size() == 44 + 1000 * 2);
     REQUIRE(read_u32(bytes, 4) == 36 + 1000 * 2);
     REQUIRE(read_u32(bytes, 40) == 1000 * 2);
-}
-
-TEST_CASE("the wav encoder keeps an empty stream a valid header",
-          "[online_voice]") {
-    const std::string bytes = encode_wav_pcm16(nullptr, 0, 16000, 1000);
-
-    REQUIRE(bytes.size() == 44);
-    REQUIRE(read_u32(bytes, 4) == 36);
-    REQUIRE(read_u32(bytes, 40) == 0);
 }
 
 TEST_CASE("resolve_api_key falls back to the provider environment variable",

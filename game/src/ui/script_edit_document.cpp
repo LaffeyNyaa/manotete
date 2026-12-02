@@ -1,9 +1,8 @@
 #include "script_edit_document.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
-
-#include "mano/engine/i18n/locale.h"
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/script.h"
@@ -115,14 +114,8 @@ void apply_actor_change(core::state &game, std::size_t row, std::size_t field,
                                    : character.expressions.front().name;
         }
     } else if (field == 1) {
-        const data::character *character = nullptr;
-
-        for (const data::character &entry : game.data->characters()) {
-            if (entry.id == actor.character_id) {
-                character = &entry;
-                break;
-            }
-        }
+        const data::character *character =
+            character_by_id(game, actor.character_id);
 
         if (character != nullptr && index >= 0 &&
             static_cast<std::size_t>(index) < character->expressions.size()) {
@@ -159,7 +152,6 @@ void run_scene_op(core::state &game, edit_op op) {
         }
 
         open_script_delete(game, 0);
-        state.delete_modal.target = 1.0f;
         return;
     }
 
@@ -167,19 +159,12 @@ void run_scene_op(core::state &game, edit_op op) {
 
     if (op == edit_op::Add || op == edit_op::Insert ||
         op == edit_op::Duplicate) {
-        std::string name = data::script_scene_name(*script);
-        int map_scene = -1;
+        const bool copying = op == edit_op::Duplicate && at < count;
 
-        if (op == edit_op::Duplicate && at < count) {
-            const data::script_scene_entry &source = script->scenes[at];
+        const std::string name = copying ? script->scenes[at].name
+                                         : data::script_scene_name(*script);
 
-            name = source.name + " " +
-                   std::string(engine::i18n::tr(
-                       engine::i18n::key::scriptActionDuplicate));
-
-            map_scene = source.map_scene;
-        }
-
+        const int map_scene = copying ? script->scenes[at].map_scene : -1;
         const int added = script->scene_add(name, map_scene);
 
         if (added < 0) {
@@ -188,7 +173,7 @@ void run_scene_op(core::state &game, edit_op op) {
 
         const std::size_t from = static_cast<std::size_t>(added);
 
-        if (op == edit_op::Duplicate && at < count) {
+        if (copying) {
             script->scenes[from] = script->scenes[at];
         }
 
@@ -232,7 +217,6 @@ void run_line_op(core::state &game, edit_op op) {
         }
 
         open_script_delete(game, 1);
-        state.delete_modal.target = 1.0f;
         return;
     }
 
@@ -285,6 +269,7 @@ void open_script_delete(core::state &game, int target) {
     }
 
     game.script_view->delete_target = target;
+    game.script_view->delete_modal.target = 1.0f;
 }
 
 } // namespace mano::game::ui::script_edit

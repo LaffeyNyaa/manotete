@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
-#include <fstream>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -14,23 +13,24 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 
 #include "mano/game/recording/paths.h"
 
+#include "recording_io.h"
+
 namespace mano::game::recording {
+
+using recorder_detail::append_line;
+using recorder_detail::fail;
+using recorder_detail::last_content_line;
+using recorder_detail::read_lines;
 
 namespace {
 
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
-
-bool fail(std::string &error, std::string_view key) {
-    error = std::string(engine::i18n::tr(key));
-    return false;
-}
 
 int clamped_int(const json &value) {
     if (!value.is_number_integer()) {
@@ -320,33 +320,6 @@ bool character_from_line(std::string_view line, character_definition &out) {
     return true;
 }
 
-bool read_lines(const std::string &path, std::vector<std::string> &out) {
-    std::ifstream stream(engine::platform::file::native_path(path),
-                         std::ios::binary);
-
-    if (!stream.is_open()) {
-        return false;
-    }
-
-    std::string line;
-
-    while (std::getline(stream, line)) {
-        out.push_back(std::move(line));
-    }
-
-    return !stream.bad();
-}
-
-std::size_t last_content_line(const std::vector<std::string> &lines) {
-    for (std::size_t index = lines.size(); index > 0; --index) {
-        if (!lines[index - 1].empty()) {
-            return index - 1;
-        }
-    }
-
-    return lines.size();
-}
-
 } // namespace
 
 std::string asset_path(const std::string &directory, const std::string &rel) {
@@ -469,7 +442,9 @@ bool write_map_definition(const std::string &directory,
 
     const std::string path = engine::platform::file::join(directory, map_name);
 
-    if (!engine::platform::file::write_text(path, root.dump(2))) {
+    try {
+        engine::platform::file::write_atomic_text(path, root.dump(2));
+    } catch (const std::exception &) {
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
@@ -512,17 +487,7 @@ bool append_character_definition(const std::string &directory,
     const std::string path =
         engine::platform::file::join(directory, characters_name);
 
-    std::ofstream stream(engine::platform::file::native_path(path),
-                         std::ios::binary | std::ios::app);
-
-    if (!stream.is_open()) {
-        return fail(error, engine::i18n::key::packageErrorSave);
-    }
-
-    stream << root.dump() << '\n';
-    stream.flush();
-
-    if (!stream) {
+    if (!append_line(path, root.dump() + "\n")) {
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 

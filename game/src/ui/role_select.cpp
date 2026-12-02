@@ -1,11 +1,11 @@
 #include "mano/game/ui/screens.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
-
-#include <SDL3/SDL.h>
 
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/i18n/locale.h"
@@ -21,6 +21,8 @@
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
+
+#include "room_count.h"
 
 namespace mano::game::ui {
 
@@ -43,29 +45,23 @@ constexpr float card_width = 160.0f;
 constexpr float card_height = 240.0f;
 constexpr float card_margin = 12.0f;
 constexpr float name_bar_height = 28.0f;
-constexpr int summary_size = 18;
 constexpr int empty_gap = 24;
 constexpr float observer_button_height = 46.0f;
 constexpr float observer_button_gap = 12.0f;
-constexpr int observer_button_size = 18;
 
 engine::ui::text_style summary_style() {
-    engine::ui::text_style style;
-
-    style.size = summary_size;
-    style.tint = theme::secondary;
-    style.line_height = summary_line;
-
-    return style;
+    return engine::ui::make_text_style(theme::body_size, theme::secondary,
+                                       engine::ui::text_align::Left,
+                                       summary_line);
 }
 
 void draw_summary(frame_state &frame, const net::session &current, float top,
                   float left) {
     char players_text[32] = {};
 
-    SDL_snprintf(players_text, sizeof(players_text), "%u/%u",
-                 static_cast<unsigned>(current.people_count()),
-                 static_cast<unsigned>(current.capacity));
+    format_room_count(players_text, sizeof(players_text),
+                      static_cast<unsigned>(current.people_count()),
+                      static_cast<unsigned>(current.capacity));
 
     const std::string_view values[] = {current.room_name, current.map_name,
                                        players_text};
@@ -348,7 +344,7 @@ void draw_role_select(core::state &game) {
                summary_line},
 
               engine::i18n::tr(engine::i18n::key::roleSelectEmpty),
-              summary_size, theme::secondary, text_align::Center);
+              theme::body_size, theme::secondary, text_align::Center);
     }
 
     engine::ui::scroll_area_end(frame, scroll_id, scroll, grid_height, offset);
@@ -356,15 +352,15 @@ void draw_role_select(core::state &game) {
     const std::string_view observer_label =
         engine::i18n::tr(engine::i18n::key::roleSelectObserver);
 
-    const float observer_width = std::max(
-        260.0f, button_width(frame, observer_label, observer_button_size));
+    const float observer_width =
+        std::max(260.0f, button_width(frame, observer_label, theme::body_size));
 
     const rect observer_box{body.right() - observer_width,
                             body.bottom() - observer_button_height,
                             observer_width, observer_button_height};
 
     engine::ui::button_style observer_style;
-    observer_style.font_size = observer_button_size;
+    observer_style.font_size = theme::body_size;
 
     if (!leaving &&
         engine::ui::button(frame, widget_key("role-observer"), observer_box,

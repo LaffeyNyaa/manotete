@@ -140,6 +140,22 @@ struct text_style {
     float reveal = -1.0f;
 };
 
+/** The style the toolkit's rows share: size and tint are the usual decisions,
+    and the line box follows the font size unless the caller overrides it. */
+inline text_style make_text_style(int size, const color &tint,
+                                  text_align align = text_align::Left,
+                                  float line_height = 0.0f,
+                                  font_face face = font_face::Body) {
+    text_style style;
+    style.size = size;
+    style.tint = tint;
+    style.align = align;
+    style.line_height = line_height;
+    style.face = face;
+
+    return style;
+}
+
 /** Corner radii of a rounded rectangle. */
 struct corners {
     float top_left = 0.0f;

@@ -34,6 +34,7 @@
 - Treat the `impl` struct as an internal data block: its members take no trailing underscore. Underscores are only for private class members.
 - Enable exceptions, use them, and guarantee exception safety.
 - Read and write fixed-length network fields through `net::wire_text` and `net::wire_copy`; never copy raw char arrays directly.
+- Reuse the shared helper instead of writing another copy: `core::bytes`, `core::hash`, `core::utf8`, `i18n::format`, `platform::file`, `media::wav`, the `ui` types, text and theme helpers, and the recording library's scan helpers.
 - Private variable names take a trailing underscore.
 - Declare a member whose name equals its type with the elaborated specifier (`struct map map;`); GCC rejects the bare form.
 - Indent C++ with four spaces per level; JSON with two.

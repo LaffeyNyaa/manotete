@@ -24,11 +24,10 @@ enum class reverb_send {
 };
 
 /** The voice reverberation shared by the live mix and the offline export: a
-    dark tail for voices heard through a wall, and an indoor unit that keeps
-    its short diffuse body but adds clearly separated, decaying discrete
-    reflections so the echo stays audible instead of hiding in the dry voice.
-    Both units process mono 48 kHz samples so the exported video sounds like
-    the preview. */
+    dark tail for voices heard through a wall, and an indoor unit that adds
+    separated, decaying reflections so its echo stays audible. Both units
+    process mono 48 kHz samples so the exported video sounds like the preview.
+ */
 class voice_reverb {
   public:
     voice_reverb();

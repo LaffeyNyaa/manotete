@@ -1,0 +1,419 @@
+#include "mano/engine/platform/archive.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <fstream>
+#include <ios>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <zlib.h>
+
+#include "mano/engine/core/bytes.h"
+#include "mano/engine/core/utf8.h"
+#include "mano/engine/platform/file.h"
+
+#include "archive_format.h"
+
+namespace mano::engine::platform::archive::detail {
+
+namespace {
+
+class zip_reader {
+  public:
+    explicit zip_reader(const std::string &path)
+        : stream_(file::native_path(path), std::ios::binary) {
+        if (!stream_.good()) {
+            return;
+        }
+
+        stream_.seekg(0, std::ios::end);
+
+        if (!stream_.good()) {
+            return;
+        }
+
+        const std::streampos end = stream_.tellg();
+
+        if (end < std::streampos(0)) {
+            return;
+        }
+
+        size_ = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+        valid_ = true;
+    }
+
+    zip_reader(const zip_reader &) = delete;
+    zip_reader &operator=(const zip_reader &) = delete;
+
+    bool valid() const { return valid_; }
+    std::uint64_t size() const { return size_; }
+
+    bool seek(std::uint64_t position) {
+        if (position > size_) {
+            return false;
+        }
+
+        stream_.clear();
+        stream_.seekg(static_cast<std::streamoff>(position), std::ios::beg);
+
+        if (!stream_.good()) {
+            return false;
+        }
+
+        position_ = position;
+        return true;
+    }
+
+    bool read(void *data, std::size_t size) {
+        if (size > size_ - position_) {
+            return false;
+        }
+
+        stream_.read(static_cast<char *>(data),
+                     static_cast<std::streamsize>(size));
+
+        if (stream_.gcount() != static_cast<std::streamsize>(size)) {
+            return false;
+        }
+
+        position_ += size;
+        return true;
+    }
+
+  private:
+    std::ifstream stream_;
+    std::uint64_t size_ = 0;
+    std::uint64_t position_ = 0;
+    bool valid_ = false;
+};
+
+constexpr std::uint64_t eocd_search_window =
+    eocd_length + static_cast<std::uint64_t>(0xFFFFu);
+
+/** A real package stays far below the 2 GiB that the recording library keeps
+    across all recordings, so a legitimate export never approaches this bound.
+ */
+constexpr std::uint64_t max_uncompressed_bytes =
+    2ull * 1024ull * 1024ull * 1024ull;
+
+/** Even a marathon session writes one voice file per utterance plus one file
+   per used asset, so this half of the ZIP format's 65535-entry ceiling stays
+   far above any real package while it still bounds a crafted central directory.
+ */
+constexpr std::uint32_t max_entries = 32768;
+
+/** Rejects malformed names before they reach the game's path handling; a real
+    U+FFFD is three bytes and decodes to the same code point, so only the
+    one-byte replacement marks a broken sequence. */
+bool valid_utf8(std::string_view value) {
+    std::size_t offset = 0;
+
+    while (offset < value.size()) {
+        const core::utf8_codepoint decoded = core::utf8_decode(value, offset);
+
+        if (decoded.code == U'\uFFFD' && decoded.length == 1) {
+            return false;
+        }
+
+        offset += decoded.length;
+    }
+
+    return true;
+}
+
+bool inflate_entry(zip_reader &reader, std::uint16_t method,
+                   std::uint32_t compressed_size,
+                   std::uint32_t uncompressed_size,
+                   std::vector<std::uint8_t> &bytes, std::uint32_t &crc) {
+    bytes.clear();
+
+    bytes.reserve(static_cast<std::size_t>(
+        std::min<std::uint64_t>(uncompressed_size, chunk_size)));
+
+    crc = crc32(0L, Z_NULL, 0);
+
+    if (method == method_stored) {
+        if (compressed_size != uncompressed_size) {
+            return false;
+        }
+
+        std::vector<std::uint8_t> buffer(chunk_size);
+        std::uint32_t remaining = compressed_size;
+
+        while (remaining > 0) {
+            const std::size_t take = static_cast<std::size_t>(
+                std::min<std::uint32_t>(remaining, chunk_size));
+
+            if (!reader.read(buffer.data(), take)) {
+                return false;
+            }
+
+            crc = crc32(crc, buffer.data(), static_cast<uInt>(take));
+
+            bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + take);
+            remaining -= static_cast<std::uint32_t>(take);
+        }
+
+        return true;
+    }
+
+    z_stream stream{};
+
+    if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) {
+        return false;
+    }
+
+    std::vector<std::uint8_t> input(chunk_size);
+    std::vector<std::uint8_t> output(chunk_size);
+    std::uint32_t remaining = compressed_size;
+    bool ok = true;
+    bool finished = false;
+
+    while (ok && remaining > 0 && !finished) {
+        const std::size_t take = static_cast<std::size_t>(
+            std::min<std::uint32_t>(remaining, chunk_size));
+
+        if (!reader.read(input.data(), take)) {
+            ok = false;
+            break;
+        }
+
+        remaining -= static_cast<std::uint32_t>(take);
+        stream.next_in = input.data();
+        stream.avail_in = static_cast<uInt>(take);
+
+        while (ok) {
+            stream.next_out = output.data();
+            stream.avail_out = static_cast<uInt>(output.size());
+            const int status = inflate(&stream, Z_NO_FLUSH);
+
+            if (status != Z_OK && status != Z_STREAM_END &&
+                status != Z_BUF_ERROR) {
+                ok = false;
+                break;
+            }
+
+            const std::size_t produced = output.size() - stream.avail_out;
+
+            if (bytes.size() + produced > uncompressed_size) {
+                ok = false;
+                break;
+            }
+
+            crc = crc32(crc, output.data(), static_cast<uInt>(produced));
+
+            bytes.insert(bytes.end(), output.begin(),
+                         output.begin() + produced);
+
+            if (status == Z_STREAM_END) {
+                finished = true;
+                break;
+            }
+
+            if (status == Z_BUF_ERROR ||
+                (stream.avail_in == 0 && stream.avail_out > 0)) {
+                break;
+            }
+        }
+    }
+
+    inflateEnd(&stream);
+    return ok && finished;
+}
+
+bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
+    const std::uint64_t size = reader.size();
+
+    if (size < eocd_length) {
+        return false;
+    }
+
+    const std::uint64_t window =
+        std::min<std::uint64_t>(size, eocd_search_window);
+
+    const std::uint64_t start = size - window;
+    std::vector<std::uint8_t> tail(static_cast<std::size_t>(window));
+
+    if (!reader.seek(start) || !reader.read(tail.data(), tail.size())) {
+        return false;
+    }
+
+    for (std::size_t index = tail.size(); index >= eocd_length; --index) {
+        const std::size_t candidate = index - eocd_length;
+
+        if (core::get_u32_le(tail.data() + candidate) != eocd_signature) {
+            continue;
+        }
+
+        const std::uint16_t comment_length =
+            core::get_u16_le(tail.data() + candidate + 20);
+
+        if (start + candidate + eocd_length + comment_length == size) {
+            eocd_offset = start + candidate;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // namespace
+
+bool read_zip(const std::string &path, std::vector<entry> &entries) {
+    zip_reader reader(path);
+
+    if (!reader.valid()) {
+        return false;
+    }
+
+    std::uint64_t eocd_offset = 0;
+
+    if (!find_eocd(reader, eocd_offset)) {
+        return false;
+    }
+
+    std::uint8_t eocd[eocd_length] = {};
+
+    if (!reader.seek(eocd_offset) || !reader.read(eocd, eocd_length)) {
+        return false;
+    }
+
+    const std::uint16_t disk = core::get_u16_le(eocd + 4);
+    const std::uint16_t central_disk = core::get_u16_le(eocd + 6);
+    const std::uint16_t entries_on_disk = core::get_u16_le(eocd + 8);
+    const std::uint16_t entries_total = core::get_u16_le(eocd + 10);
+    const std::uint32_t central_size = core::get_u32_le(eocd + 12);
+    const std::uint32_t central_offset = core::get_u32_le(eocd + 16);
+
+    if (disk != 0 || central_disk != 0 || entries_on_disk != entries_total) {
+        return false;
+    }
+
+    const std::uint64_t central_end =
+        static_cast<std::uint64_t>(central_offset) + central_size;
+
+    if (entries_total > max_entries || central_end > eocd_offset) {
+        return false;
+    }
+
+    entries.reserve(entries.size() + entries_total);
+
+    std::uint64_t total_uncompressed = 0;
+    std::uint64_t cursor = central_offset;
+
+    for (std::uint16_t index = 0; index < entries_total; ++index) {
+        std::uint8_t central[central_header_length] = {};
+
+        if (cursor + central_header_length > central_end ||
+            !reader.seek(cursor) ||
+            !reader.read(central, central_header_length)) {
+            return false;
+        }
+
+        if (core::get_u32_le(central) != central_header_signature) {
+            return false;
+        }
+
+        const std::uint16_t flags = core::get_u16_le(central + 8);
+        const std::uint16_t method = core::get_u16_le(central + 10);
+        const std::uint32_t expected_crc = core::get_u32_le(central + 16);
+        const std::uint32_t compressed_size = core::get_u32_le(central + 20);
+        const std::uint32_t uncompressed_size = core::get_u32_le(central + 24);
+        const std::uint16_t name_length = core::get_u16_le(central + 28);
+        const std::uint16_t extra_length = core::get_u16_le(central + 30);
+        const std::uint16_t comment_length = core::get_u16_le(central + 32);
+        const std::uint32_t local_offset = core::get_u32_le(central + 42);
+
+        if ((flags & flag_encrypted) != 0 ||
+            (method != method_stored && method != method_deflated) ||
+            name_length == 0) {
+            return false;
+        }
+
+        total_uncompressed += uncompressed_size;
+
+        if (total_uncompressed > max_uncompressed_bytes) {
+            return false;
+        }
+
+        const std::uint64_t header_end =
+            cursor + central_header_length + name_length +
+            static_cast<std::uint64_t>(extra_length) + comment_length;
+
+        if (header_end > central_end) {
+            return false;
+        }
+
+        std::string name(name_length, '\0');
+
+        if (!reader.read(name.data(), name_length)) {
+            return false;
+        }
+
+        if (!valid_utf8(name) || name.find('\0') != std::string::npos) {
+            return false;
+        }
+
+        const std::uint64_t local = local_offset;
+        std::uint8_t local_header[local_header_length] = {};
+
+        if (local + local_header_length > reader.size() ||
+            !reader.seek(local) ||
+            !reader.read(local_header, local_header_length)) {
+            return false;
+        }
+
+        if (core::get_u32_le(local_header) != local_header_signature) {
+            return false;
+        }
+
+        const std::uint16_t local_flags = core::get_u16_le(local_header + 6);
+        const std::uint16_t local_method = core::get_u16_le(local_header + 8);
+
+        const std::uint16_t local_name_length =
+            core::get_u16_le(local_header + 26);
+
+        const std::uint16_t local_extra_length =
+            core::get_u16_le(local_header + 28);
+
+        const std::uint64_t data_offset = local + local_header_length +
+                                          local_name_length +
+                                          local_extra_length;
+
+        if ((local_flags & flag_encrypted) != 0 || local_method != method ||
+            local_name_length != name_length ||
+            data_offset + compressed_size > reader.size()) {
+            return false;
+        }
+
+        std::string local_name(local_name_length, '\0');
+
+        if (!reader.read(local_name.data(), local_name_length) ||
+            local_name != name) {
+            return false;
+        }
+
+        if (!reader.seek(data_offset)) {
+            return false;
+        }
+
+        std::vector<std::uint8_t> bytes;
+        std::uint32_t actual_crc = 0;
+
+        if (!inflate_entry(reader, method, compressed_size, uncompressed_size,
+                           bytes, actual_crc) ||
+            actual_crc != expected_crc || bytes.size() != uncompressed_size) {
+            return false;
+        }
+
+        entries.push_back({std::move(name), std::move(bytes)});
+        cursor = header_end;
+    }
+
+    return true;
+}
+
+} // namespace mano::engine::platform::archive::detail

@@ -1,14 +1,8 @@
 #pragma once
 
-#include <cstddef>
-
 #include "mano/inference/ops/tensor.h"
 
 namespace mano::inference::ops {
-
-/** Scratch bytes one conv1d call draws from an arena. */
-std::size_t conv1d_workspace_size(weight_type type, int in_channels, int kernel,
-                                  int groups);
 
 /**
  * Computes a 1D convolution over x laid out as [t_in, in_channels] with

@@ -35,10 +35,8 @@ struct layer_state {
     ops::weight_type ffn_down_type = ops::weight_type::F32;
 };
 
-/**
- * Device residency of the translation model. The device is borrowed and must
- * outlive this object.
- */
+/** Device residency of the translation model; the borrowed device must
+    outlive it. */
 struct gpu_state {
     gpu::device *device = nullptr;
     std::vector<layer_state> layers;
@@ -48,7 +46,6 @@ struct gpu_state {
     gpu::buffer_id output_norm = 0;
 };
 
-/** Model data the device pipeline reads while part of it is on the GPU. */
 struct model_view {
     std::uint32_t n_embd;
     std::uint32_t n_layer;
@@ -68,7 +65,6 @@ struct model_view {
     float *logits;
 };
 
-/** Device side state of one forward pass. */
 struct pass_state {
     bool x_on_gpu;
     std::uint32_t x_current;
@@ -79,7 +75,8 @@ struct pass_state {
 /** Device bytes the weights and caches outside the layers require. */
 std::size_t gpu_fixed_bytes(const model_view &model);
 
-/** Layer count and byte cost of the layers fitting into the budget. */
+/** Returns how many layers fit budget_bytes and, in out_bytes, their weight
+    bytes. */
 std::size_t gpu_plan_layers(const model_view &model, std::size_t budget_bytes,
                             std::size_t *out_bytes);
 
@@ -91,6 +88,8 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
 /** Releases every device buffer owned by the model. */
 void gpu_detach(gpu_state &state);
 
+/** Returns 0 to continue on the device, 1 to hand the stage back to the host,
+    or a negative value on failure. */
 int begin(gpu_state &state, const model_view &model, pass_state &pass,
           std::uint32_t rows, const std::uint32_t *tokens, std::size_t n_past);
 
@@ -100,6 +99,8 @@ int sync_host(gpu_state &state, const model_view &model, pass_state &pass,
 int layer(gpu_state &state, const model_view &model, pass_state &pass,
           std::uint32_t layer_index, std::uint32_t rows, float *x);
 
+/** Returns 0 with the logits ready, 1 when the host must run the output layer,
+    or a negative value on failure. */
 int end(gpu_state &state, const model_view &model, pass_state &pass,
         std::uint32_t rows, float *x);
 

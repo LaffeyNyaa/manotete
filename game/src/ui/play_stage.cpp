@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "mano/game/core/state.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
+#include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/state.h"
 
 #include "play_shared.h"
@@ -26,10 +28,10 @@ using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::image_style;
 
-constexpr float sprite_scale = 1.8f;
-constexpr float sprite_top_gap = 0.08f;
-constexpr float sprite_minimum_opacity = 0.002f;
-constexpr float play_scene_fade_seconds = 0.35f;
+using play::stage_motion::scene_fade_seconds;
+using play::stage_motion::sprite_minimum_opacity;
+using play::stage_motion::sprite_scale;
+using play::stage_motion::sprite_top_gap;
 
 constexpr color sprite_tint{255, 255, 255, 255};
 
@@ -153,7 +155,8 @@ void capture_stage(play_state &state, const play::room &room, int scene,
 
     snapshot.scene = scene;
     snapshot.background = state.background_src;
-    snapshot.sprites.clear();
+
+    std::size_t used = 0;
 
     for (const play::player &player : room.players) {
         if (player.info.scene != snapshot.scene || player.info.in_game == 0 ||
@@ -161,18 +164,27 @@ void capture_stage(play_state &state, const play::room &room, int scene,
             continue;
         }
 
-        play_sprite_snapshot sprite;
-
-        sprite.path =
+        const std::string &path =
             play::expression_path(player, play::current_expression(player));
 
+        if (path.empty()) {
+            continue;
+        }
+
+        if (used == snapshot.sprites.size()) {
+            snapshot.sprites.emplace_back();
+        }
+
+        play_sprite_snapshot &sprite = snapshot.sprites[used];
+
+        sprite.path = path;
         sprite.x = player.x;
         sprite.alpha = player.alpha * opacity;
 
-        if (!sprite.path.empty()) {
-            snapshot.sprites.push_back(std::move(sprite));
-        }
+        ++used;
     }
+
+    snapshot.sprites.resize(used);
 }
 
 void draw_snapshot(core::state &game, frame_state &frame,
@@ -200,8 +212,7 @@ void draw_snapshot(core::state &game, frame_state &frame,
 
 } // namespace
 
-/** Follows the local player's live scene so a move starts the fade at once;
-    `shown.scene` only freezes the speaking group until the next utterance. */
+/** Follows the local player's live scene so a move starts the fade at once. */
 void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
     if (core::active_play_room(game) == nullptr) {
         return;
@@ -214,11 +225,13 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
         state.stage_scene = scene;
     }
 
-    if (scene != state.stage_scene &&
-        state.transition.phase == play_scene_fade::None) {
-        state.transition.outgoing = state.stage_snapshot;
-        state.transition.phase = play_scene_fade::In;
-        state.transition.alpha = 0.0f;
+    if (scene != state.stage_scene) {
+        if (state.transition.phase == play_scene_fade::None) {
+            state.transition.outgoing = std::move(state.stage_snapshot);
+            state.transition.phase = play_scene_fade::In;
+            state.transition.alpha = 0.0f;
+        }
+
         state.stage_scene = scene;
     }
 
@@ -226,7 +239,7 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
         draw_snapshot(game, frame, state.transition.outgoing,
                       1.0f - state.transition.alpha);
 
-        state.transition.alpha += frame.dt / play_scene_fade_seconds;
+        state.transition.alpha += frame.dt / scene_fade_seconds;
 
         if (state.transition.alpha >= 1.0f) {
             state.transition.alpha = 1.0f;
@@ -249,7 +262,7 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
         capture_stage(state, room, scene, opacity);
 
         if (state.transition.phase == play_scene_fade::Out) {
-            state.transition.alpha -= frame.dt / play_scene_fade_seconds;
+            state.transition.alpha -= frame.dt / scene_fade_seconds;
 
             if (state.transition.alpha <= 0.0f) {
                 state.transition.alpha = 0.0f;

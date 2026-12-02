@@ -17,35 +17,42 @@
 
 #include "mano/game/net/resource_store.h"
 
+#include "server_internal.h"
+
 namespace mano::game::net {
 namespace {
 
-void broadcast_voice(server_state &state, std::uint32_t speaker,
-                     std::int32_t scene_data, std::uint32_t sample_rate,
-                     std::uint32_t utterance, const std::int16_t *samples,
-                     std::uint32_t frame_count, bool last) {
-    if (frame_count > 0 && (samples == nullptr || sample_rate == 0)) {
+void broadcast_voice(server_state &state, std::vector<std::uint8_t> &buffer,
+                     const assets::voice_chunk &chunk) {
+    if (chunk.frame_count > 0 &&
+        (chunk.sample_rate == 0 ||
+         chunk.samples.size() < static_cast<std::size_t>(chunk.frame_count))) {
         return;
     }
 
-    if (frame_count == 0 && !last) {
+    if (chunk.frame_count == 0 && !chunk.last) {
         return;
     }
 
     const std::size_t payload =
-        static_cast<std::size_t>(frame_count) * sizeof(std::int16_t);
+        static_cast<std::size_t>(chunk.frame_count) * sizeof(std::int16_t);
 
-    std::vector<std::uint8_t> buffer(sizeof(message_voice) + payload);
+    /** The buffer is reused across a frame's chunks: the network layer copies a
+        packet before it returns, so the same storage can serve the next chunk.
+     */
+    buffer.resize(sizeof(message_voice) + payload);
+
     auto *message = reinterpret_cast<message_voice *>(buffer.data());
-    message->speaker = speaker;
-    message->scene = scene_data;
-    message->sample_rate = sample_rate;
-    message->frame_count = frame_count;
-    message->utterance = utterance;
-    message->flags = last ? voice_flag_last : 0U;
+    message->speaker = chunk.speaker;
+    message->scene = chunk.scene;
+    message->sample_rate = chunk.sample_rate;
+    message->frame_count = chunk.frame_count;
+    message->utterance = chunk.utterance;
+    message->flags = chunk.last ? voice_flag_last : 0U;
 
     if (payload > 0) {
-        std::memcpy(buffer.data() + sizeof(message_voice), samples, payload);
+        std::memcpy(buffer.data() + sizeof(message_voice), chunk.samples.data(),
+                    payload);
     }
 
     state.broadcast(msg::Voice, buffer.data(), buffer.size(), true);
@@ -142,12 +149,10 @@ void update(server_state &state) {
 
     if (session_data.voice) {
         assets::voice_chunk chunk;
+        std::vector<std::uint8_t> buffer;
 
         while (session_data.voice->poll(chunk)) {
-            broadcast_voice(state, chunk.speaker, chunk.scene,
-                            chunk.sample_rate, chunk.utterance,
-                            chunk.samples.data(), chunk.frame_count,
-                            chunk.last);
+            broadcast_voice(state, buffer, chunk);
         }
 
         assets::voice_status_event status;
@@ -243,6 +248,124 @@ void close_room(server_state &state, std::string_view reason_key) {
     }
 
     stop_room_music(state);
+}
+
+namespace server_detail {
+
+std::uint8_t online_flag(bool enabled, bool online) {
+    return enabled && online ? 1 : 0;
+}
+
+} // namespace server_detail
+
+server_peer *peer_find(server_state &state, std::uint32_t id) {
+    for (server_peer &peer : state.peers) {
+        if (peer.id == id) {
+            return &peer;
+        }
+    }
+
+    return nullptr;
+}
+
+bool holds_slot(const server_peer &peer) {
+    return peer.hello && peer.disconnect_at == 0;
+}
+
+const data::map *server_map(const server_state &state) {
+    const session &session_data = *state.owner;
+
+    if (session_data.map_index >= session_data.game->data->maps().size()) {
+        return nullptr;
+    }
+
+    return &session_data.game->data->maps()[session_data.map_index];
+}
+
+void broadcast_room(server_state &state) {
+    message_room_state room{};
+    wire_copy(room.room_name, sizeof(room.room_name), state.owner->room_name);
+    wire_copy(room.map_id, sizeof(room.map_id), state.owner->map_id);
+    wire_copy(room.map_name, sizeof(room.map_name), state.owner->map_name);
+    room.capacity = state.owner->capacity;
+    room.global_music_index = state.owner->global_music_index;
+    room.voice_synthesis = state.owner->voice_synthesis ? 1 : 0;
+    room.voice_translation = state.owner->voice_translation ? 1 : 0;
+
+    room.voice_online = server_detail::online_flag(
+        state.owner->voice_synthesis, state.owner->voice_backend.tts_online);
+
+    room.mt_online = server_detail::online_flag(
+        state.owner->voice_translation, state.owner->voice_backend.mt_online);
+
+    for (const server_peer &peer : state.peers) {
+        if (!holds_slot(peer) || !peer.joined || room.count >= max_players) {
+            continue;
+        }
+
+        room.players[room.count++] = peer.info;
+    }
+
+    roles_fill_room(state, room);
+
+    state.broadcast(msg::RoomState, &room, sizeof(room), false);
+}
+
+void remove_peer(server_state &state, std::size_t index) {
+    server_peer &peer = state.peers[index];
+    const std::uint32_t id = peer.id;
+
+    const std::uint32_t owner =
+        peer.info.resource_owner != 0 ? peer.info.resource_owner : id;
+
+    const bool was_member = peer.hello || peer.joined;
+
+    if (state.uploading && state.uploading_peer == id) {
+        server_resource *resource =
+            state.resource_find(state.uploading_hash.data());
+
+        if (resource != nullptr && !resource->available) {
+            resource->incoming.clear();
+            resource->incoming_chunks = 0;
+            resource->incoming_chunk_count = 0;
+        }
+
+        state.uploading = false;
+        state.uploading_peer = 0;
+        state.uploading_hash.fill(0);
+    }
+
+    std::erase_if(state.catalog, [owner](const server_catalog_entry &entry) {
+        return entry.owner == owner;
+    });
+
+    server_role *role = role_of_peer(state, id);
+
+    if (role != nullptr) {
+        roles_release(state, *role);
+    }
+
+    state.peers.erase(state.peers.begin() + static_cast<std::ptrdiff_t>(index));
+
+    for (server_peer &other : state.peers) {
+        if (other.info.stand == id) {
+            other.info.stand = 0;
+        }
+    }
+
+    if (was_member) {
+        message_catalog_remove remove{};
+        remove.owner = id;
+        state.broadcast(msg::CatalogRemove, &remove, sizeof(remove), false);
+        broadcast_room(state);
+
+        if (role != nullptr) {
+            roles_broadcast(state);
+        }
+    }
+
+    state.service_uploads();
+    try_accept(state);
 }
 
 } // namespace mano::game::net

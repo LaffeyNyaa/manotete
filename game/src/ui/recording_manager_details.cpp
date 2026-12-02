@@ -1,0 +1,185 @@
+#include "recording_manager_shared.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "mano/engine/gpu/renderer.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/assets/cache.h"
+#include "mano/game/core/state.h"
+#include "mano/game/recording/library.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::corners;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::widget_key;
+
+namespace key = engine::i18n::key;
+namespace theme = engine::ui::theme;
+
+void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
+                    const std::string &path, float opacity) {
+    const corners radius{theme::card_radius};
+    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+
+    frame.draw->fill_rounded(box, theme::control.scaled_alpha(alpha), radius);
+
+    const engine::gpu::texture_id texture =
+        path.empty() ? engine::gpu::texture_none : game.assets->texture(path);
+
+    if (texture == engine::gpu::texture_none) {
+        label(frame, box, engine::i18n::tr(key::loadingTitle), 18,
+              theme::secondary.scaled_alpha(alpha), text_align::Center);
+    } else {
+        const std::pair<int, int> size = game.gpu->texture_size(texture);
+
+        const float aspect = size.first > 0 && size.second > 0
+                                 ? static_cast<float>(size.first) /
+                                       static_cast<float>(size.second)
+                                 : 1.0f;
+
+        engine::ui::image_style style;
+        style.radius = radius;
+        style.cover = true;
+        style.tint = style.tint.scaled_alpha(alpha);
+
+        frame.draw->image(texture, box, style, aspect);
+    }
+
+    frame.draw->stroke(box, theme::border.scaled_alpha(alpha), radius,
+                       theme::stroke);
+}
+
+void draw_details(frame_state &frame, const rect &area,
+                  const recording::recording_info &entry, float opacity) {
+    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+
+    const std::array<std::string_view, 5> labels{
+        engine::i18n::tr(key::labelRoom), engine::i18n::tr(key::mapName),
+        engine::i18n::tr(key::recordingStartTime),
+        engine::i18n::tr(key::recordingEndTime),
+        engine::i18n::tr(key::recordingDuration)};
+
+    const std::uint64_t total_seconds = entry.meta.duration_ms / 1000;
+
+    const std::array<std::string, 5> values{
+        entry.meta.room_name, entry.meta.map_name,
+        wall_clock(entry.meta.start_ms), wall_clock(entry.meta.end_ms),
+        engine::i18n::format(key::recordingDurationValue,
+                             static_cast<int>(total_seconds / 60),
+                             static_cast<int>(total_seconds % 60))};
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        const float top = area.y + static_cast<float>(index) *
+                                       (engine::ui::row_height + row_gap);
+
+        const row_boxes row = split_row(area, top);
+
+        field_label(frame, row.label, labels[index], alpha);
+
+        engine::ui::text_style style = engine::ui::make_text_style(
+            18, theme::body_text.scaled_alpha(alpha), text_align::Left,
+            row.control.h);
+
+        style.ellipsis = true;
+
+        frame.text->draw(*frame.draw, values[index], row.control, style);
+    }
+
+    if (entry.meta.recovered) {
+        const float top = area.y + static_cast<float>(labels.size()) *
+                                       (engine::ui::row_height + row_gap);
+
+        label(frame, {area.x, top, area.w, recovered_height},
+
+              engine::i18n::tr(key::recordingRecovered), 16,
+              theme::secondary.scaled_alpha(alpha));
+    }
+}
+
+} // namespace
+
+void draw_details_column(core::state &game, frame_state &frame,
+                         recording_manager_state &state,
+                         const column_boxes &boxes) {
+    const corners panel_radius{theme::panel_radius};
+
+    frame.draw->fill_rounded(boxes.right_panel, theme::panel, panel_radius);
+
+    frame.draw->stroke(boxes.right_panel, theme::border, panel_radius,
+                       theme::stroke);
+
+    const std::vector<recording::recording_info> &entries =
+        game.recordings->entries();
+
+    const bool selected = state.selected < entries.size();
+
+    const bool busy = game.recordings->scanning() || game.recordings->busy();
+
+    const std::string_view play_label = engine::i18n::tr(key::recordingPlay);
+
+    const float play_width = button_width(frame, play_label);
+
+    const rect play_box{boxes.right_content.right() - play_width,
+                        boxes.right_content.bottom() - engine::ui::row_height,
+                        play_width, engine::ui::row_height};
+
+    const float alpha = std::clamp(state.details_fade.current, 0.0f, 1.0f);
+
+    for (const recording::recording_info &entry : entries) {
+        if (entry.directory != state.details_directory) {
+            continue;
+        }
+
+        const float available =
+            boxes.right_content.h - engine::ui::row_height - thumbnail_gap;
+
+        const float size = std::min(thumbnail_size,
+                                    std::min(boxes.right_content.w, available));
+
+        const rect thumbnail{boxes.right_content.x, boxes.right_content.y, size,
+                             size};
+
+        draw_thumbnail(game, frame, thumbnail, thumbnail_path(entry),
+                       alpha * state.thumbnail_fade.current);
+
+        const rect details{boxes.right_content.x,
+                           thumbnail.bottom() + thumbnail_gap,
+                           boxes.right_content.w,
+                           play_box.y - thumbnail_gap - thumbnail.bottom()};
+
+        draw_details(frame, details, entry, alpha);
+
+        break;
+    }
+
+    engine::ui::button_style style;
+    style.primary = true;
+    style.alpha = alpha;
+    style.disabled = !selected || busy || !entries[state.selected].playable;
+
+    if (engine::ui::button(frame, widget_key("recording-play"), play_box,
+                           play_label, style) &&
+        selected && !busy && entries[state.selected].playable) {
+        core::start_recording_playback(game, entries[state.selected].directory);
+    }
+}
+
+} // namespace mano::game::ui

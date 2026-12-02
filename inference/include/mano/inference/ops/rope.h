@@ -7,7 +7,6 @@
 
 namespace mano::inference::ops {
 
-/** Scratch bytes one rope call draws from an arena. */
 std::size_t rope_workspace_size(int head_dim);
 
 /** Applies rotary position embedding in place to [n_head, seq, head_dim]. */

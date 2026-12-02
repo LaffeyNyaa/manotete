@@ -4,14 +4,13 @@
 #include <cstdint>
 
 #include "mano/inference/ops/quant.h"
-
 #include "mano/inference/ops/tensor_state.h"
-
-constexpr int conv_block_floats = 16384;
 
 namespace mano::inference::ops {
 
 namespace {
+
+constexpr int conv_block_floats = 16384;
 
 int conv_row_block(int row_elems) {
     int rows = conv_block_floats / row_elems;
@@ -41,24 +40,6 @@ class scratch_guard {
 };
 
 } // namespace
-
-std::size_t conv1d_workspace_size(weight_type type, int in_channels, int kernel,
-                                  int groups) {
-    (void)type;
-
-    if (in_channels <= 0 || kernel <= 0 || groups <= 0 ||
-        in_channels % groups != 0) {
-        return 0;
-    }
-
-    const std::uint64_t row_elems =
-        static_cast<std::uint64_t>(in_channels / groups) *
-        static_cast<std::uint64_t>(kernel);
-
-    return static_cast<std::size_t>(
-               conv_row_block(static_cast<int>(row_elems)) * row_elems) *
-           sizeof(float);
-}
 
 int conv1d(const float *x, const void *weights, const float *bias,
            weight_type type, int t_in, int in_channels, int out_channels,
@@ -102,10 +83,6 @@ int conv1d(const float *x, const void *weights, const float *bias,
             arena.alloc(static_cast<std::size_t>(t_in) *
                         static_cast<std::size_t>(in_channels) * sizeof(float)));
 
-        if (xr == nullptr) {
-            return -2;
-        }
-
         const std::size_t count = static_cast<std::size_t>(t_in) *
                                   static_cast<std::size_t>(in_channels);
 
@@ -118,10 +95,6 @@ int conv1d(const float *x, const void *weights, const float *bias,
 
     float *ws = static_cast<float *>(arena.alloc(
         static_cast<std::size_t>(rows * row_elems) * sizeof(float)));
-
-    if (ws == nullptr) {
-        return -2;
-    }
 
     for (int g = 0; g < groups; ++g) {
         for (int o0 = 0; o0 < out_g; o0 += rows) {

@@ -1,13 +1,10 @@
 #include "mano/game/ui/screens.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
@@ -16,14 +13,14 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/naming.h"
-#include "mano/game/data/rename.h"
 #include "mano/game/data/script.h"
 #include "mano/game/script/package.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_flow.h"
 #include "mano/game/ui/state.h"
+
+#include "script_list_modals.h"
+#include "script_modal.h"
 
 namespace mano::game::ui {
 
@@ -41,44 +38,6 @@ constexpr float row_height = 34.0f;
 constexpr float list_row_gap = 6.0f;
 constexpr float panel_padding = 16.0f;
 constexpr float empty_line = 30.0f;
-constexpr float dialog_width = 460.0f;
-constexpr float dialog_error_height = 22.0f;
-constexpr float dialog_footer_height = 40.0f;
-constexpr float dialog_field_gap = 10.0f;
-constexpr float dialog_footer_gap = 16.0f;
-
-engine::ui::text_style make_style(int size, const engine::ui::color &tint,
-                                  text_align align, float line_height = 0.0f) {
-    engine::ui::text_style style;
-    style.size = size;
-    style.face = engine::ui::font_face::Body;
-    style.tint = tint;
-    style.align = align;
-
-    if (line_height > 0.0f) {
-        style.line_height = line_height;
-    }
-
-    return style;
-}
-
-/** The localized message for a key; its `%s` takes `name` when present. */
-std::string localized_message(std::string_view key,
-                              const std::string &name = {}) {
-    std::string text(engine::i18n::tr(key));
-
-    if (name.empty()) {
-        return text;
-    }
-
-    const std::size_t placeholder = text.find("%s");
-
-    if (placeholder != std::string::npos) {
-        text.replace(placeholder, 2, name);
-    }
-
-    return text;
-}
 
 bool list_row(frame_state &frame, const widget_id &id, const rect &box,
               std::string_view text, bool selected) {
@@ -88,7 +47,7 @@ bool list_row(frame_state &frame, const widget_id &id, const rect &box,
     engine::ui::color face = theme::control;
 
     if (selected) {
-        face = engine::ui::rgb(0x2A2A33);
+        face = theme::control_hover;
     } else {
         face =
             engine::ui::mix(theme::control, theme::control_hover, state.hover);
@@ -105,10 +64,11 @@ bool list_row(frame_state &frame, const widget_id &id, const rect &box,
     frame.draw->stroke(box, line, corners{theme::control_radius},
                        theme::stroke);
 
-    frame.text->draw(*frame.draw, text,
-                     {box.x + 13.0f, box.y, box.w - 26.0f, box.h},
+    frame.text->draw(
+        *frame.draw, text, {box.x + 13.0f, box.y, box.w - 26.0f, box.h},
 
-                     make_style(18, theme::body_text, text_align::Left, box.h));
+        engine::ui::make_text_style(theme::body_size, theme::body_text,
+                                    text_align::Left, box.h));
 
     return pressed;
 }
@@ -125,66 +85,6 @@ void clamp_selection(core::state &game) {
     if (game.script_editor.script_index >= count) {
         game.script_editor.script_index = count - 1;
     }
-}
-
-void request_create(script_state &state) {
-    state.create_name.fill('\0');
-    state.create_map_index = 0;
-    state.create_map_open = false;
-    state.create_error.clear();
-    state.create_focus = true;
-    state.create_modal.target = 1.0f;
-}
-
-void confirm_create(core::state &game, script_state &state) {
-    const std::vector<data::map> &maps = game.data->maps();
-
-    if (maps.empty() || state.create_map_index < 0 ||
-        static_cast<std::size_t>(state.create_map_index) >= maps.size()) {
-        return;
-    }
-
-    const std::string name = data::script_name_trim(
-        buffer_text(state.create_name.data(), state.create_name.size()));
-
-    if (name.empty()) {
-        state.create_error = localized_message(engine::i18n::key::errNameEmpty);
-
-        return;
-    }
-
-    if (!data::name_usable(name)) {
-        state.create_error =
-            localized_message(engine::i18n::key::errNameInvalid, name);
-
-        return;
-    }
-
-    if (!data::script_name_available(*game.data, name)) {
-        state.create_error =
-            localized_message(engine::i18n::key::scriptErrorNameTaken);
-
-        return;
-    }
-
-    data::script_document &created = game.data->script_create(name);
-
-    const data::map &bound =
-        maps[static_cast<std::size_t>(state.create_map_index)];
-
-    created.map_id = bound.id;
-
-    const int scene = created.scene_add(data::script_scene_name(created),
-                                        bound.scenes.empty() ? -1 : 0);
-
-    if (scene >= 0) {
-        created.line_add(static_cast<std::size_t>(scene), std::string{});
-    }
-
-    game.data->script_save(created);
-    game.script_editor.script_index = game.data->scripts().size() - 1;
-    state.create_modal.target = 0.0f;
-    state.create_map_open = false;
 }
 
 void duplicate_script(core::state &game) {
@@ -228,255 +128,6 @@ void open_script(core::state &game) {
     }
 }
 
-void request_rename(core::state &game, script_state &state) {
-    const std::size_t index = game.script_editor.script_index;
-    auto &scripts = game.data->scripts();
-
-    if (index >= scripts.size()) {
-        return;
-    }
-
-    state.rename_index = index;
-    state.rename_error.clear();
-    state.rename_focus = true;
-
-    store_text(state.rename_name.data(), state.rename_name.size(),
-               scripts[index].name);
-
-    state.rename_modal.target = 1.0f;
-}
-
-void confirm_rename(core::state &game, script_state &state) {
-    if (state.rename_index >= game.data->scripts().size()) {
-        state.rename_modal.target = 0.0f;
-
-        return;
-    }
-
-    const std::string name = data::script_name_trim(
-        buffer_text(state.rename_name.data(), state.rename_name.size()));
-
-    const std::string_view failure =
-        data::script_rename(*game.data, state.rename_index, name);
-
-    if (!failure.empty()) {
-        state.rename_error = localized_message(failure, name);
-
-        return;
-    }
-
-    game.script_editor.script_index = state.rename_index;
-    state.rename_modal.target = 0.0f;
-}
-
-float name_dialog_height(bool has_error, bool has_map_row) {
-    const float error_block =
-        has_error ? dialog_error_height + dialog_field_gap : 0.0f;
-
-    const float rows = engine::ui::row_height * (has_map_row ? 2.0f : 1.0f);
-
-    const float row_spacing = row_gap * (has_map_row ? 2.0f : 1.0f);
-
-    return dialog_content_top + row_spacing + rows + error_block +
-           dialog_footer_gap + dialog_footer_height + dialog_padding +
-           theme::stroke;
-}
-
-void draw_name_error(frame_state &frame, std::string_view error, float left,
-                     float top, float width, float opacity) {
-    if (error.empty()) {
-        return;
-    }
-
-    frame.text->draw(*frame.draw, error,
-                     {left, top, width, dialog_error_height},
-
-                     make_style(16, theme::error.scaled_alpha(opacity),
-                                text_align::Left, dialog_error_height));
-}
-
-void draw_create_modal(core::state &game, frame_state &frame,
-                       script_state &state, float opacity, bool interactive) {
-    const std::vector<data::map> &maps = game.data->maps();
-
-    const std::string error =
-        maps.empty() ? localized_message(engine::i18n::key::hintCreateMapFirst)
-                     : state.create_error;
-
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
-    const bool ready = interactive && alpha >= 1.0f;
-
-    const float height = name_dialog_height(!error.empty(), true);
-
-    const rect box{(static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   dialog_width, height};
-
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::scriptCreateTitle),
-        alpha);
-
-    const float name_top = content.y + row_gap;
-    const row_boxes name_row = split_row(content, name_top);
-
-    field_label(frame, name_row.label,
-                engine::i18n::tr(engine::i18n::key::scriptNameLabel), alpha);
-
-    const widget_id name_id = widget_key("script-create-input");
-
-    if (state.create_focus && ready) {
-        frame.focus_id = name_id;
-        state.create_focus = false;
-    }
-
-    const engine::ui::text_input_result result =
-        text_field(frame, name_id, name_row.control, state.create_name,
-                   state.create_name.size() - 1, alpha);
-
-    if (result.changed) {
-        state.create_error.clear();
-    }
-
-    const float map_top = name_row.control.bottom() + row_gap;
-    const row_boxes map_row = split_row(content, map_top);
-
-    field_label(frame, map_row.label,
-                engine::i18n::tr(engine::i18n::key::scriptMapLabel), alpha);
-
-    std::vector<std::string> options;
-
-    if (maps.empty()) {
-        options.emplace_back(engine::i18n::tr(engine::i18n::key::scriptNoMap));
-    } else {
-        for (const data::map &map_data : maps) {
-            options.push_back(map_data.name);
-        }
-    }
-
-    dropdown_state map_dropdown{state.create_map_open, state.create_map_index};
-    panel_block covered(frame);
-
-    covered.cover(map_dropdown.open, map_row.control, options.size());
-
-    dropdown_field(
-        frame, widget_key("script-create-map"), map_row.control, options,
-        map_dropdown, [&state](int picked) { state.create_map_index = picked; },
-
-        !maps.empty(), alpha);
-
-    state.create_map_open = map_dropdown.open;
-    state.create_map_index = map_dropdown.selected;
-
-    draw_name_error(frame, error, content.x,
-                    map_row.control.bottom() + dialog_field_gap, content.w,
-                    alpha);
-
-    const rect footer{content.x, content.bottom() - dialog_footer_height,
-                      content.w, dialog_footer_height};
-
-    dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), true, !maps.empty(),
-        alpha, widget_key("map-dialog-confirm"),
-        widget_key("map-dialog-cancel"));
-
-    if (!ready) {
-        return;
-    }
-
-    if (!maps.empty() && result.submitted) {
-        action = dialog_action::Confirm;
-    }
-
-    if (state.create_map_open && escape_pressed(frame)) {
-        state.create_map_open = false;
-    } else if (action == dialog_action::Cancel || escape_pressed(frame)) {
-        state.create_modal.target = 0.0f;
-        state.create_map_open = false;
-    } else if (action == dialog_action::Confirm) {
-        confirm_create(game, state);
-    }
-}
-
-void draw_rename_modal(core::state &game, frame_state &frame,
-                       script_state &state, float opacity, bool interactive) {
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
-    const bool ready = interactive && alpha >= 1.0f;
-
-    const float height = name_dialog_height(!state.rename_error.empty(), false);
-
-    const rect box{(static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   dialog_width, height};
-
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::scriptRenameTitle),
-        alpha);
-
-    const row_boxes name_row = split_row(content, content.y + row_gap);
-
-    field_label(frame, name_row.label,
-                engine::i18n::tr(engine::i18n::key::scriptNameLabel), alpha);
-
-    const widget_id name_id = widget_key("script-rename-input");
-
-    if (state.rename_focus && ready) {
-        frame.focus_id = name_id;
-        state.rename_focus = false;
-    }
-
-    const engine::ui::text_input_result result =
-        text_field(frame, name_id, name_row.control, state.rename_name,
-                   state.rename_name.size() - 1, alpha);
-
-    if (result.changed) {
-        state.rename_error.clear();
-    }
-
-    draw_name_error(frame, state.rename_error, content.x,
-                    name_row.control.bottom() + dialog_field_gap, content.w,
-                    alpha);
-
-    const rect footer{content.x, content.bottom() - dialog_footer_height,
-                      content.w, dialog_footer_height};
-
-    dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), true, true, alpha,
-        widget_key("script-dialog-confirm"),
-        widget_key("script-dialog-cancel"));
-
-    if (!ready) {
-        return;
-    }
-
-    if (result.submitted) {
-        action = dialog_action::Confirm;
-    }
-
-    if (action == dialog_action::Cancel || escape_pressed(frame)) {
-        state.rename_modal.target = 0.0f;
-    } else if (action == dialog_action::Confirm) {
-        confirm_rename(game, state);
-    }
-}
-
 void draw_actions(core::state &game, frame_state &frame, script_state &state) {
     const rect area = page_area(frame);
     const float total = actions_height;
@@ -514,7 +165,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
 
         switch (index) {
         case 0:
-            request_create(state);
+            script_list::request_create(state);
             break;
         case 1:
             if (available) {
@@ -523,7 +174,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
 
             break;
         case 2:
-            request_rename(game, state);
+            script_list::request_rename(game, state);
             break;
         case 3:
             duplicate_script(game);
@@ -571,7 +222,6 @@ void draw_script_list(core::state &game) {
     }
 
     script_state &state = *game.script_view;
-    const rect area = page_area(frame);
 
     const bool modal_open =
         state.delete_modal.target > 0.0f || state.delete_modal.current > 0.0f ||
@@ -597,9 +247,8 @@ void draw_script_list(core::state &game) {
         script_flow::escape(game);
     }
 
-    const rect panel{area.x, area.y + header_height + panel_gap, area.w,
-                     area.h - header_height - panel_gap - actions_height -
-                         actions_gap};
+    rect panel = page_body(frame, panel_gap);
+    panel.h -= actions_height + actions_gap;
 
     frame.draw->fill_rounded(panel, theme::panel, corners{theme::panel_radius});
     frame.draw->stroke(panel, theme::border, corners{theme::panel_radius},
@@ -613,7 +262,8 @@ void draw_script_list(core::state &game) {
             *frame.draw, engine::i18n::tr(engine::i18n::key::scriptListEmpty),
             {content.x, content.y, content.w, empty_line},
 
-            make_style(18, theme::secondary, text_align::Left, empty_line));
+            engine::ui::make_text_style(theme::body_size, theme::secondary,
+                                        text_align::Left, empty_line));
     } else {
         const float step = row_height + list_row_gap;
 
@@ -645,74 +295,32 @@ void draw_script_list(core::state &game) {
                                     content_height, offset);
     }
 
-    const std::size_t count = scripts.size();
-
-    if (state.delete_modal.target > 0.0f && count > 0 &&
-        game.script_editor.script_index >= count) {
-        game.script_editor.script_index = count - 1;
-    }
-
     clamp_selection(game);
 
     draw_actions(game, frame, state);
+
     frame.interactive = saved_interactive;
 
-    if (!state.message.empty() && message_modal_closed(state.message_modal)) {
-        state.message_modal.target = 1.0f;
-    }
+    script_list::draw_delete(
+        game, frame, state, !frame.blocked && state.delete_modal.target > 0.0f);
 
-    if (state.delete_modal.current > 0.0f) {
-        const card_dialog_action action = draw_package_modal(
-            frame, state.delete_modal.current,
-            !frame.blocked && state.delete_modal.target > 0.0f,
-            engine::i18n::tr(engine::i18n::key::scriptDeleteTitle),
-            engine::i18n::tr(engine::i18n::key::scriptDeleteConfirm),
-            engine::i18n::tr(engine::i18n::key::commonDelete), true);
-
-        if (action == card_dialog_action::Confirm) {
-            if (game.script_editor.script_index < game.data->scripts().size()) {
-                game.data->script_delete(game.script_editor.script_index);
-                clamp_selection(game);
-            }
-
-            state.delete_modal.target = 0.0f;
-        } else if (action == card_dialog_action::Cancel) {
-            state.delete_modal.target = 0.0f;
-        }
-    }
-
-    if (state.message_modal.target > 0.0f ||
-        state.message_modal.current > 0.0f) {
-        const card_dialog_action action = draw_message_modal(
-            frame, state.message_modal.current,
-            !frame.blocked && state.message_modal.target > 0.0f,
-            engine::i18n::tr(engine::i18n::key::scriptEditorTitle),
-            state.message);
-
-        if (action != card_dialog_action::None) {
-            state.message_modal.target = 0.0f;
-        }
-    }
+    draw_script_message(game, frame,
+                        !frame.blocked && state.message_modal.target > 0.0f);
 
     if (state.create_modal.target > 0.0f || state.create_modal.current > 0.0f) {
-        draw_create_modal(game, frame, state, state.create_modal.current,
-                          !frame.blocked && state.create_modal.target > 0.0f &&
-                              state.create_modal.current >= 1.0f);
+        script_list::draw_create(game, frame, state, state.create_modal.current,
+                                 !frame.blocked &&
+                                     state.create_modal.target > 0.0f &&
+                                     state.create_modal.current >= 1.0f);
     }
 
     if (state.rename_modal.target > 0.0f || state.rename_modal.current > 0.0f) {
-        draw_rename_modal(game, frame, state, state.rename_modal.current,
-                          !frame.blocked && state.rename_modal.target > 0.0f &&
-                              state.rename_modal.current >= 1.0f);
+        script_list::draw_rename(game, frame, state, state.rename_modal.current,
+                                 !frame.blocked &&
+                                     state.rename_modal.target > 0.0f &&
+                                     state.rename_modal.current >= 1.0f);
     }
 
-    advance_fade(frame, state.message_modal);
-
-    if (message_modal_closed(state.message_modal)) {
-        state.message.clear();
-    }
-
-    advance_fade(frame, state.delete_modal);
     advance_fade(frame, state.create_modal);
     advance_fade(frame, state.rename_modal);
 }

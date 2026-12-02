@@ -37,13 +37,15 @@ inline constexpr float voices_button_padding = 16.0f;
 inline constexpr float voice_delete_padding = 24.0f;
 inline constexpr float voice_cancel_padding = 32.0f;
 
-/** Gap between two buttons drawn side by side in one row. */
-inline constexpr float buttons_gap = 8.0f;
+/** Gap between the model box of the speech form and the cloned voice button
+    beside it. */
+inline constexpr float voices_button_gap = 8.0f;
 
-/** Footer metrics of the online modals. */
+/** Gap between the last form row and the footer of an online modal. */
 inline constexpr float footer_gap = 16.0f;
 
-inline constexpr float footer_height = 40.0f;
+/** Gap above the cloned voice list. */
+inline constexpr float voice_list_gap = 8.0f;
 
 /** Height of one cloned voice row, the distance between two of them and the
     box the empty hint takes. */
@@ -56,29 +58,12 @@ inline constexpr float voice_empty_height = 30.0f;
     past the screen. */
 inline constexpr float voice_list_max = 320.0f;
 
-inline constexpr int label_size = 16;
-inline constexpr int small_button_size = 16;
-
 /** Model ids of the online speech models in the order of their dropdown; both
     screens map a chosen index through it. */
 inline constexpr std::string_view tts_model_ids[] = {
     engine::online::dashscope_tts_model_id,
     engine::online::dashscope_tts_alt_model_id,
 };
-
-/** Builds a text style with the metrics the online rows use. */
-inline engine::ui::text_style make_text_style(int size,
-                                              const engine::ui::color &tint,
-                                              engine::ui::text_align align,
-                                              float line_height) {
-    engine::ui::text_style style;
-    style.size = size;
-    style.tint = tint;
-    style.align = align;
-    style.line_height = line_height;
-
-    return style;
-}
 
 /** The two online stages, speech synthesis and machine translation, whose
     settings the shared form edits. */
@@ -127,6 +112,10 @@ struct form_draw {
 
 /** The key field widget id, so a screen can focus it after opening. */
 engine::ui::widget_id key_id(stage which);
+
+/** The one provider the online stages speak to, materialized once because the
+    engine key resolver takes a `std::string`. */
+const std::string &provider_string();
 
 /** Draws the provider, model and key rows of one stage from `top` inside
     `content`; `model_trailing` reserves room on the right of the model row for

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-
 #include <string_view>
 
 #include "mano/engine/ui/frame.h"
@@ -19,19 +18,14 @@ struct typewriter {
     /** Code points shown so far; the fractional part fades the edge glyph. */
     float shown = 0.0f;
 
-    /** Code points in the whole line. */
     std::size_t length = 0;
 
-    /** Starts a new line. */
     void reset(std::size_t codepoints);
 
-    /** Advances the reveal one frame, never past the end of the line. */
     void advance(float delta);
 
-    /** Reveals the rest of the line at once. */
     void finish();
 
-    /** Whether every character of the line is visible. */
     bool complete() const;
 };
 
@@ -47,7 +41,6 @@ inline constexpr float play_dialogue_height = 270.0f;
     dialogue box. */
 inline constexpr float play_dialogue_top_gap = 10.0f;
 
-/** The box the played game draws its dialogue surface into. */
 inline engine::ui::rect
 play_dialogue_box(const engine::ui::frame_state &frame) {
     return {play_dialogue_side,

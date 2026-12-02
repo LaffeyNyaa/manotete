@@ -1,8 +1,5 @@
-#include "mano/game/core/state.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,7 +8,10 @@
 
 #include "mano/engine/i18n/locale.h"
 
+#include "mano/game/core/state.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 #include "script_export.h"
@@ -43,19 +43,6 @@ constexpr float track_gap = 12.0f;
 constexpr float track_height = 26.0f;
 constexpr float import_flow_speed = 0.65f;
 constexpr float import_flow_fraction = 0.3f;
-
-text_style styled(int size, const color &tint,
-                  text_align align = text_align::Left,
-                  font_face face = font_face::Body) {
-    text_style style;
-    style.size = size;
-    style.face = face;
-    style.tint = tint;
-    style.align = align;
-    style.line_height = modal_text_line;
-
-    return style;
-}
 
 void draw_hud(core::state &game, overlay_state &state) {
     frame_state &frame = game.ui->frame();
@@ -96,9 +83,10 @@ float draw_modal_title(frame_state &frame, const rect &panel, float top,
     const rect box{panel.x + panel_padding, top, panel.w - panel_padding * 2.0f,
                    modal_title_height};
 
-    text_style style = styled(engine::ui::theme::section_size,
-                              engine::ui::theme::body_text.scaled_alpha(alpha),
-                              text_align::Left, font_face::Title);
+    text_style style = engine::ui::make_text_style(
+        engine::ui::theme::section_size,
+        engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+        modal_text_line, font_face::Title);
 
     frame.text->draw(*frame.draw, title, box, style);
 
@@ -166,11 +154,8 @@ void draw_busy(core::state &game, overlay_state &state) {
     frame.draw->stroke(track, engine::ui::theme::border.scaled_alpha(alpha),
                        radius, engine::ui::theme::stroke);
 
-    game.import_phase += frame.dt * import_flow_speed;
-
-    while (game.import_phase >= 1.0f) {
-        game.import_phase -= 1.0f;
-    }
+    game.import_phase =
+        std::fmod(game.import_phase + frame.dt * import_flow_speed, 1.0f);
 
     const float sweep = 1.0f - std::fabs(1.0f - 2.0f * game.import_phase);
     const float bar_width = track.w * import_flow_fraction;
@@ -198,8 +183,10 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
         guard.emplace(frame);
     }
 
-    text_style style = styled(engine::ui::theme::body_size,
-                              engine::ui::theme::error.scaled_alpha(alpha));
+    text_style style = engine::ui::make_text_style(
+        engine::ui::theme::body_size,
+        engine::ui::theme::error.scaled_alpha(alpha), text_align::Left,
+        modal_text_line);
 
     style.wrap = true;
 
@@ -251,6 +238,13 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 } // namespace
 
 bool overlay_blocking(const core::state &game) {
+    // A dialog that is still fading out keeps the screen below non-interactive
+    // too, or a click would pass through the translucent panel.
+    if (game.overlays != nullptr && (game.overlays->busy.current > 0.0f ||
+                                     game.overlays->error.current > 0.0f)) {
+        return true;
+    }
+
     return game.import_job != nullptr || game.package_busy ||
            game.package_export_busy || game.error_open ||
            (game.script_view != nullptr &&

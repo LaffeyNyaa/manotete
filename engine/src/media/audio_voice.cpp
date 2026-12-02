@@ -17,9 +17,8 @@ namespace mano::engine::media {
 
 namespace {
 
-/** Soft-clips one already-scaled sample above voice_clip_knee, rounding off
-    only the slice that would exceed full scale. The int16 and float voice
-    normalizers share it so their loudness rules cannot drift apart. */
+/** The int16 and float voice normalizers share this so their loudness rules
+    cannot drift apart. */
 float limit_voice_sample(float value) {
     constexpr float headroom = 1.0f - voice_clip_knee;
 
@@ -206,13 +205,8 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
             sample = utterance.samples[source_frame];
             closing = true;
         } else {
-            // Catmull-Rom (cubic) interpolation. The earlier linear
-            // interpolator rolled off high frequencies whenever the source
-            // rate differed from the 48 kHz device (e.g. 24 kHz speech
-            // resampled 2x), making voice sound muffled and lowering its
-            // perceived quality. Cubic passes exactly through the
-            // neighbouring samples, so at a 1:1 ratio (48 kHz sources) it
-            // is bit-identical to the original samples.
+            // Linear interpolation muffled speech resampled from below 48 kHz;
+            // cubic is bit-identical at a 1:1 rate and fixes that case.
             const float s1 = utterance.samples[source_frame];
             const float s2 = utterance.samples[source_frame + 1U];
 
@@ -260,17 +254,19 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
 } // namespace
 
 void set_voice_volume(audio_state &state, float volume) {
+    const state_guard guard = lock_state(state);
+
     state.voice_volume = SDL_clamp(volume, 0.0f, 1.0f);
 }
 
 void set_listener(audio_state &state, const float position[3], float yaw,
                   int listener_scene, bool listener_indoor_echo) {
-    SDL_LockMutex(state.lock);
+    const state_guard guard = lock_state(state);
+
     state.listener_position = {position[0], position[1], position[2]};
     state.listener_yaw = yaw;
     state.listener_scene = listener_scene;
     state.listener_indoor_echo = listener_indoor_echo;
-    SDL_UnlockMutex(state.lock);
 }
 
 void append_voice(audio_state &state, std::uint32_t speaker,
@@ -281,7 +277,7 @@ void append_voice(audio_state &state, std::uint32_t speaker,
         return;
     }
 
-    SDL_LockMutex(state.lock);
+    const state_guard guard = lock_state(state);
 
     voice_channel *channel = nullptr;
 
@@ -293,15 +289,14 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     }
 
     if (chunk.samples.empty()) {
-        if (channel != nullptr && !channel->utterances.empty()) {
-            voice_utterance &newest = channel->utterances.back();
-
-            if (newest.id == utterance && !newest.ended) {
-                newest.ended = true;
+        if (channel != nullptr) {
+            for (voice_utterance &queued : channel->utterances) {
+                if (queued.id == utterance) {
+                    queued.ended = true;
+                }
             }
         }
 
-        SDL_UnlockMutex(state.lock);
         return;
     }
 
@@ -319,6 +314,12 @@ void append_voice(audio_state &state, std::uint32_t speaker,
 
         newest->ended = last;
     } else {
+        // A lost terminal chunk leaves its utterance unfinished and blocks
+        // every later chunk of the speaker behind it, so end it here.
+        if (newest != nullptr && !newest->ended) {
+            newest->ended = true;
+        }
+
         voice_utterance created;
         created.id = utterance;
         created.samples = chunk.samples;
@@ -336,15 +337,13 @@ void append_voice(audio_state &state, std::uint32_t speaker,
         created.ended = last;
         channel->utterances.push_back(std::move(created));
     }
-
-    SDL_UnlockMutex(state.lock);
 }
 
 void stop_voices(audio_state &state) {
-    SDL_LockMutex(state.lock);
+    const state_guard guard = lock_state(state);
+
     state.channels.clear();
     state.reverb.reset();
-    SDL_UnlockMutex(state.lock);
 }
 
 void mix_voices(audio_state &state, float *buffer, std::size_t frames) {

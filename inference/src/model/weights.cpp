@@ -1,10 +1,9 @@
-/* GGUF tensor loading shared by the language models. */
-
 #include "mano/inference/model/weights.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -41,8 +40,13 @@ void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
                                  name);
     }
 
-    out.data = new unsigned char[static_cast<std::size_t>(tensor.byte_size)];
-    ctx.read_tensor(tensor, out.data);
+    out.data = nullptr;
+
+    std::unique_ptr<unsigned char[]> data(
+        new unsigned char[static_cast<std::size_t>(tensor.byte_size)]);
+
+    ctx.read_tensor(tensor, data.get());
+    out.data = data.release();
 }
 
 void weight_destroy(ops::packed_weight &weight) {

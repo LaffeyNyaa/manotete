@@ -65,13 +65,19 @@ strip, which keeps a vertical or horizontal layout readable.
 Text is drawn through `frame.text->draw()` and measured with
 `frame.text->measure()`, `measure_height()` and `elide()`; a `text_style` holds
 the size, the face (`Body` or `Title`), the tint, the alignment, wrapping, the
-ellipsis flag, the line height and the reveal count. A negative `reveal` shows
-the whole run; otherwise it counts code points and scales the tint of every
-glyph from its own position, so a typewriter can reveal a line character by
-character with the newest character fading in and the layout never reflowing.
-Never hardcode a width for a label: a button gets its width from
-`engine::ui::button` only when the caller passes a box, so compute it with the
-game-side `button_width()` helper.
+ellipsis flag, the line height and the reveal count. `make_text_style(size,
+tint, align, line_height, face)` fills the struct for the common case, so a
+screen sets only the fields it actually changes. A negative `reveal` shows the
+whole run; otherwise it counts code points and scales the tint of every glyph
+from its own position, so a typewriter can reveal a line character by character
+with the newest character fading in and the layout never reflowing; the
+fractional part of `reveal` fades the newest character in part-way. An
+`ellipsis` single line that overflows drops trailing code points and ends in
+`…` before the text runs under the clip; wrapping runs never get an ellipsis,
+they wrap. `engine::ui::button` fills exactly the box it is given and centers
+the label in it, so size a label-sized button with the game-side
+`button_width()` helper instead of a hardcoded width that clips or offsets the
+text.
 
 Every glyph the interface uses must exist in the system font family; the toolkit
 picks the body, title and fallback faces from the installed fonts and bakes the
@@ -80,12 +86,12 @@ the same field instead of rasterizing again.
 
 ## Widgets
 
-`widgets.h` provides pressable, button, checkbox, slider, text input, tab,
-dropdown value and panel, progress bar, card, modal backdrop, modal panel, scroll
-area and page title. Every widget takes a `widget_id` built with
-`widget_key(name)` or `widget_key(name, index)`; the id keeps the hover, press,
-scroll, drag, caret and open state of that widget between frames. Ids must stay
-stable for the whole life of a screen.
+`widgets.h` provides the pressable animation, buttons, checkboxes, sliders, text
+input and its caret, tabs, dropdown value and option panel, progress bars, cards,
+the modal backdrop and the scroll area. Every widget takes a `widget_id` built
+with `widget_key(name)` or `widget_key(name, index)`; the id keeps the hover,
+press, scroll, drag, caret and open state of that widget between frames. Ids must
+stay stable for the whole life of a screen.
 
 A control completes a press only when the release lands inside its own box, so a
 control in a layer below that shares the id cannot consume the popup's click;
@@ -195,8 +201,11 @@ takes its advance from the font metrics alone and queues the image, and
 budget, so the character appears a frame or two later instead of the frame that
 first prints it waiting for FreeType and a texture upload.
 
-Wrapped layouts are cached per text, style and width. Every `begin_frame`
-resolves the scale from the window's pixel size: `target_ui_scale` returns the
+Wrapped and single-line layouts are cached per text, style, box width, wrap and
+ellipsis flag. The cache holds at most `1024` layouts and evicts the one used
+least recently, so a screen that streams changing text cannot grow it without
+bound. Every `begin_frame` resolves the scale from the window's pixel size:
+`target_ui_scale` returns the
 1280x720 ratio clamped to `0.6~3.0`, and the context recomputes the `dp` size as
 the pixel size divided by that scale and hands the scale to
 `text_engine::set_scale`. Nothing marks the frame dirty, because screens rebuild
@@ -210,7 +219,12 @@ resize.
 `theme.h` holds the palette and metrics. Draw hierarchy with the color steps, the
 1 dp strokes and the two-stop gradients; no shadows, glows or filters exist.
 Colors are straight alpha and the toolkit premultiplies them on upload, which
-lets a screen fade anything by scaling its tint alpha.
+lets a screen fade anything by scaling its tint alpha. `theme.h` also carries the
+shared metrics every screen measures with: `body_size`, `small_size`,
+`section_size`, `title_size`, the panel, card, input and control radii, `stroke`
+and `modal_footer_height` (`40` dp), the fixed height of the Confirm/Cancel row a
+dialog footer reserves before the body gets its space. `engine::ui::row_height`
+(`36` dp) is the standard control row height.
 
 `engine/include/mano/engine/ui/draw_list.h` is the escape hatch for shapes the
 widgets do not cover: `fill`, `fill_rounded`, `fill_gradient`, `stroke`,

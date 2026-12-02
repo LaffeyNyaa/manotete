@@ -8,9 +8,7 @@
 namespace mano::engine::media {
 
 /** Loudness every voice source is driven toward; aliases the music reference so
-    one constant tunes both. It stays at this level instead of a higher one
-    because the quietest online source would then need enough gain to peak-limit
-    and audibly distort. */
+    one constant tunes both. Higher would make quiet online sources distort. */
 inline constexpr float voice_target_rms = audio_reference_rms;
 
 /** Blocks quieter than this count as silence, so normalization never lifts a
@@ -39,16 +37,14 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count);
     voice_clip_knee, so normalization cannot push a peak past full scale. */
 void apply_loudness_gain(std::int16_t *samples, std::size_t count, float gain);
 
-/** Applies the gain the live AGC settles at to a whole voice clip, which is how
-    a voice file saved to disk reaches the loudness players hear from live
-    playback. Returns the applied gain; clips at or below the gate stay
-    untouched. */
+/** Applies the gain the live AGC settles at to a whole voice clip, so a voice
+    file saved to disk reaches the loudness players hear from live playback.
+    Clips at or below the gate stay untouched; returns the applied gain. */
 float normalize_voice_clip(std::int16_t *samples, std::size_t count);
 
-/** Applies the same rule to decoded float samples, which is the form imported
-    dialogue voices arrive in; normalizing them at import time puts them at the
-    same reference loudness as synthesized ones, so the Voice volume setting
-    scales both identically. Clips at or below the gate stay untouched. */
+/** The float form imported dialogue voices arrive in, normalized at import time
+    so the Voice volume setting scales them exactly like synthesized ones.
+    Clips at or below the gate stay untouched. */
 void normalize_voice_clip(float *samples, std::size_t count);
 
 } // namespace mano::engine::media

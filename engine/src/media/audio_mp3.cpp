@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -26,6 +27,10 @@ namespace mano::engine::media {
 namespace {
 
 constexpr std::size_t stereo_channels = 2U;
+
+struct lame_closer {
+    void operator()(lame_global_flags *flags) const { lame_close(flags); }
+};
 
 /** Interleaved left/right floats and the rate those samples were decoded at. */
 struct decoded_mp3 {
@@ -154,20 +159,19 @@ void encode_mp3(const std::string &path, const float *samples,
         throw std::runtime_error("invalid mp3 input");
     }
 
-    lame_global_flags *flags = lame_init();
+    const std::unique_ptr<lame_global_flags, lame_closer> flags(lame_init());
 
     if (flags == nullptr) {
         throw std::runtime_error("cannot initialize the mp3 encoder");
     }
 
-    lame_set_in_samplerate(flags, sample_rate);
-    lame_set_num_channels(flags, 1);
-    lame_set_brate(flags, 128);
-    lame_set_quality(flags, 2);
-    lame_set_VBR(flags, vbr_off);
+    lame_set_in_samplerate(flags.get(), sample_rate);
+    lame_set_num_channels(flags.get(), 1);
+    lame_set_brate(flags.get(), 128);
+    lame_set_quality(flags.get(), 2);
+    lame_set_VBR(flags.get(), vbr_off);
 
-    if (lame_init_params(flags) < 0) {
-        lame_close(flags);
+    if (lame_init_params(flags.get()) < 0) {
         throw std::runtime_error("cannot configure the mp3 encoder");
     }
 
@@ -183,31 +187,27 @@ void encode_mp3(const std::string &path, const float *samples,
         const int count =
             static_cast<int>(remaining < chunk ? remaining : chunk);
 
-        // The samples are normalized to +/-1.0, so use LAME's ieee_float
-        // entry point; lame_encode_buffer_float wants the +/-32768 range and
-        // made every generated voice digitally silent.
+        // lame_encode_buffer_float wants the -32768..32767 range and turned the
+        // normalized samples into digitally silent voice.
         const int encoded = lame_encode_buffer_ieee_float(
-            flags, samples + offset, samples + offset, count,
+            flags.get(), samples + offset, samples + offset, count,
             output.data() + written, static_cast<int>(capacity - written));
 
         if (encoded < 0) {
-            lame_close(flags);
             throw std::runtime_error("mp3 encoding failed");
         }
 
         written += static_cast<std::size_t>(encoded);
     }
 
-    const int flushed = lame_encode_flush(flags, output.data() + written,
+    const int flushed = lame_encode_flush(flags.get(), output.data() + written,
                                           static_cast<int>(capacity - written));
 
     if (flushed < 0) {
-        lame_close(flags);
         throw std::runtime_error("mp3 encoding failed");
     }
 
     written += static_cast<std::size_t>(flushed);
-    lame_close(flags);
 
     if (!platform::file::write(path, output.data(), written)) {
         throw std::runtime_error("failed to write " + path);

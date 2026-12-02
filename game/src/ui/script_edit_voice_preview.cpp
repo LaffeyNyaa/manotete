@@ -7,18 +7,13 @@
 #include <thread>
 #include <utility>
 
-#include <SDL3/SDL.h>
-
-#include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
-#include "mano/engine/ui/theme.h"
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/state.h"
 
-#include "script_edit_chrome.h"
 #include "script_edit_document.h"
 
 namespace mano::game::ui::script_edit {
@@ -180,79 +175,6 @@ void stop_voice_preview(core::state &game, script_state &state) {
     if (game.audio != nullptr && !state.export_mode) {
         game.audio->stop_voices();
     }
-}
-
-void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
-                        script_state &state, float alpha,
-                        const engine::ui::rect &content, float top,
-                        data::script_line *line) {
-    namespace key = engine::i18n::key;
-
-    using engine::i18n::tr;
-
-    const float row_height = engine::ui::row_height;
-    const bool busy = state.voice_busy;
-    const bool has_line = line != nullptr;
-    const bool auditioning = state.voice_mode == voice_preview_mode::Audition;
-
-    const bool can_audition =
-        has_line && !busy && line->voice_ready && !line->voice.empty();
-
-    if (chrome_button(frame, engine::ui::widget_key("voice-audition"),
-                      {content.x, top, content.w, row_height},
-
-                      tr(auditioning ? key::scriptVoiceAuditionStop
-                                     : key::scriptVoiceAudition),
-                      alpha, false, false, can_audition || auditioning)) {
-        if (line != nullptr) {
-            if (auditioning) {
-                stop_voice_preview(game, state);
-            } else if (request_voice_preview(
-                           game, state, line->voice,
-                           scene_of(game, state.scene_index)) != 0) {
-                state.voice_mode = voice_preview_mode::Audition;
-            }
-        }
-    }
-
-    std::string status = state.voice_status;
-
-    if (status.empty()) {
-        if (state.voice_busy) {
-            status = std::string(tr(key::scriptVoiceBusy));
-
-            if (state.voice_total > 0) {
-                char text[96];
-
-                const std::string format(tr(key::scriptVoiceProgress));
-
-                SDL_snprintf(
-                    text, sizeof(text), format.c_str(),
-                    static_cast<unsigned long long>(state.voice_done),
-                    static_cast<unsigned long long>(state.voice_total));
-
-                status += " ";
-                status += text;
-            }
-        } else if (line != nullptr) {
-            status = tr(line->voice_ready ? key::scriptVoiceGenerated
-                                          : key::scriptVoiceMissing);
-        } else {
-            status = tr(key::scriptNoDialogue);
-        }
-    }
-
-    engine::ui::text_style muted_style;
-
-    muted_style.size = 18;
-    muted_style.tint = faded(engine::ui::theme::secondary, alpha);
-    muted_style.align = engine::ui::text_align::Left;
-    muted_style.line_height = 22.0f;
-
-    const float y = top + row_height + 13.0f;
-
-    frame.text->draw(*frame.draw, status, {content.x, y, content.w, 22.0f},
-                     muted_style);
 }
 
 } // namespace mano::game::ui::script_edit

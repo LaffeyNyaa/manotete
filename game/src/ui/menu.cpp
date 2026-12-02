@@ -1,7 +1,4 @@
-#include "mano/game/core/state.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -13,15 +10,17 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/image.h"
-#include "mano/engine/ui/context.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
 
+#include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/net/lobby.h"
 #include "mano/game/ui/recording_manager.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/script_flow.h"
 
 #include "mano/game/ui/github_icon_embedded.h"
@@ -111,14 +110,6 @@ void draw_column(core::state &game, float x, float top, const menu_entry *rows,
     }
 }
 
-/** The version badge text, formatted once because the version is fixed for the
-    whole run and the menu redraws every frame. */
-const std::string &version_label(const std::string &version) {
-    static const std::string label = std::format("V{}", version);
-
-    return label;
-}
-
 constexpr float icon_size = 20.0f;
 constexpr float icon_gap = 8.0f;
 
@@ -146,13 +137,12 @@ engine::gpu::texture_id repository_icon(core::state &game) {
     return game.github_icon;
 }
 
-void draw_repository_link(core::state &game, float width,
-                          const engine::ui::text_style &style) {
+void draw_repository_link(core::state &game, std::string_view version,
+                          float width, const engine::ui::text_style &style) {
     frame_state &frame = game.ui->frame();
-    const std::string &label = version_label(game.version);
     const float right = width - column_margin;
 
-    const rect box{right - frame.text->measure(label, style) - icon_gap -
+    const rect box{right - frame.text->measure(version, style) - icon_gap -
                        icon_size,
                    version_top + (version_height - icon_size) * 0.5f, icon_size,
                    icon_size};
@@ -191,11 +181,12 @@ void draw_menu(core::state &game) {
 
     core::draw_menu_background(game);
 
-    engine::ui::text_style style;
-    style.size = 16;
-    style.tint = engine::ui::rgb(0x6F6F7C);
-    style.align = engine::ui::text_align::Right;
-    style.line_height = version_height;
+    engine::ui::text_style style = engine::ui::make_text_style(
+        16, engine::ui::rgb(0x6F6F7C), engine::ui::text_align::Right,
+        version_height);
+
+    // The version is fixed for the whole run, so the badge is formatted once.
+    static const std::string version = std::format("V{}", game.version);
 
     draw_column(game, column_margin, column_top(std::size(left_rows)),
                 left_rows, std::size(left_rows));
@@ -203,14 +194,14 @@ void draw_menu(core::state &game) {
     draw_column(game, width - column_margin - column_width, right_column_top,
                 right_rows, std::size(right_rows));
 
-    frame.text->draw(*frame.draw, version_label(game.version),
+    frame.text->draw(*frame.draw, version,
 
                      {width - column_margin - column_width, version_top,
                       column_width, version_height},
 
                      style);
 
-    draw_repository_link(game, width, style);
+    draw_repository_link(game, version, width, style);
 }
 
 } // namespace mano::game::ui

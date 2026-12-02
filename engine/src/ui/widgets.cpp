@@ -131,10 +131,7 @@ bool button(frame_state &frame, widget_id id, const rect &box,
         face = with_state(theme::accent, theme::accent_hover,
                           theme::accent_press, state.hover, state.press);
 
-        line = mix(with_state(theme::accent, theme::accent_hover,
-                              theme::accent_press, state.hover, state.press),
-                   theme::accent_press, 0.0f);
-
+        line = face;
         text = theme::on_accent;
     } else if (style.danger) {
         face = with_state(theme::accent_deep, theme::accent_press,
@@ -270,14 +267,9 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         with_state(theme::control_hover, theme::border_strong,
                    theme::control_press, state.hover, state.press);
 
-    frame.draw->fill_rounded(
-
-        {track.x, track.y, std::max(0.0f, thumb_x - track.x + 2.0f),
-         track_height},
-
+    const color filled =
         with_state(theme::accent, theme::accent_hover, theme::accent_press,
-                   state.hover, state.press),
-        corners{track_height * 0.5f});
+                   state.hover, state.press);
 
     frame.draw->fill_rounded(track, track_color, corners{track_height * 0.5f});
 
@@ -286,9 +278,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         {track.x, track.y, std::max(0.0f, thumb_x - track.x - 1.0f),
          track_height},
 
-        with_state(theme::accent, theme::accent_hover, theme::accent_press,
-                   state.hover, state.press),
-        corners{track_height * 0.5f});
+        filled, corners{track_height * 0.5f});
 
     frame.draw->fill_rounded(
 

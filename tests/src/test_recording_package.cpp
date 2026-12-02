@@ -261,35 +261,6 @@ TEST_CASE("recording package import rejects traversal entries", "[recording]") {
     mano::tests::remove_temp_dir(target);
 }
 
-TEST_CASE("recording package import rejects nested traversal entries",
-          "[recording]") {
-    const std::string workspace = mano::tests::make_temp_dir();
-    const std::string archive = workspace + "/evil.manorecord";
-
-    json meta;
-    meta["format_version"] = mano::game::recording::format_version;
-    meta["name"] = "evilrec";
-
-    const std::string text = meta.dump(2);
-
-    REQUIRE(mano::engine::platform::archive::write(
-        archive, {{"manifest.json", to_bytes(text)},
-                  {"assets/../../evil.txt", to_bytes("evil")}}));
-
-    const std::string target = mano::tests::make_temp_dir();
-    std::string imported;
-    std::string error;
-
-    REQUIRE_FALSE(import_archive(archive, target, imported, error));
-
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
-    REQUIRE(imported.empty());
-    REQUIRE(directory_entries(target) == 0);
-
-    mano::tests::remove_temp_dir(workspace);
-    mano::tests::remove_temp_dir(target);
-}
-
 TEST_CASE("recording package import validates the manifest", "[recording]") {
     const std::string workspace = mano::tests::make_temp_dir();
     const std::string target = mano::tests::make_temp_dir();

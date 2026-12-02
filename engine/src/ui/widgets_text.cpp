@@ -26,6 +26,7 @@ bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
                  std::string_view inserted, std::size_t max_length,
                  text_charset charset) {
     std::string filtered;
+    std::string_view accepted = inserted;
 
     if (charset == text_charset::Digits) {
         for (const char value : inserted) {
@@ -33,11 +34,11 @@ bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
                 filtered += value;
             }
         }
-    } else {
-        filtered.assign(inserted);
+
+        accepted = filtered;
     }
 
-    if (filtered.empty()) {
+    if (accepted.empty()) {
         return false;
     }
 
@@ -45,12 +46,12 @@ bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
     const std::size_t end = std::min(std::max(caret, anchor), text.size());
     const std::size_t remaining = text.size() - (end - begin);
 
-    if (max_length != 0 && remaining + filtered.size() > max_length) {
+    if (max_length != 0 && remaining + accepted.size() > max_length) {
         return false;
     }
 
-    text.replace(begin, end - begin, filtered);
-    caret = begin + filtered.size();
+    text.replace(begin, end - begin, accepted);
+    caret = begin + accepted.size();
     anchor = caret;
 
     return true;
@@ -63,11 +64,24 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     text_input_result result;
 
+    // The screen can replace the text while the field is focused, so the
+    // offsets have to be clamped before an erase relies on them.
+    if (state.caret > text.size()) {
+        state.caret = text.size();
+    }
+
+    if (state.anchor > text.size()) {
+        state.anchor = text.size();
+    }
+
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
     const float padding = 12.0f;
     const float vertical = 5.0f;
-    const text_style style = make_style(18, theme::body_text, text_align::Left);
+
+    const text_style style =
+        make_text_style(18, theme::body_text, text_align::Left);
+
     const bool hot = frame.hot(box);
     bool clicked = false;
 
@@ -85,6 +99,8 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
     std::string masked;
 
     if (password) {
+        masked.reserve(text.size() * 3u);
+
         for (std::size_t index = 0; index < text.size();) {
             index = utf8_next(text, index);
             masked += "\xE2\x80\xA2";
@@ -113,7 +129,6 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
         state.anchor = state.caret;
         state.dragging = false;
-        state.press = 1.0f;
     }
 
     if (frame.pressed_id == id && frame.mouse_down && !state.dragging &&
@@ -130,6 +145,10 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
         frame.pressed_id = 0;
         state.dragging = false;
     }
+
+    // The text input is cleared below while the field consumes it, but the
+    // caret still has to restart on the same frame the text arrives.
+    const bool typed = !frame.text_input.empty();
 
     if (focused) {
         result.focused = true;
@@ -231,9 +250,10 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
                         const std::size_t end =
                             std::max(state.caret, state.anchor);
 
-                        SDL_SetClipboardText(
-                            std::string(text.substr(begin, end - begin))
-                                .c_str());
+                        const std::string copied =
+                            text.substr(begin, end - begin);
+
+                        SDL_SetClipboardText(copied.c_str());
 
                         if (key.keycode == SDLK_X) {
                             text.erase(begin, end - begin);
@@ -285,16 +305,7 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     const float blink = caret_opacity(
         frame, state, focused || clicked, selecting,
-        clicked || !frame.keys.empty() || !frame.text_input.empty() ||
-            !frame.composition.empty());
-
-    if (state.caret > text.size()) {
-        state.caret = text.size();
-    }
-
-    if (state.anchor > text.size()) {
-        state.anchor = text.size();
-    }
+        clicked || !frame.keys.empty() || typed || !frame.composition.empty());
 
     const float caret_x =
         frame.text->caret_offset(shown, style, shown_caret(state.caret));
@@ -310,6 +321,8 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
     if (state.scroll < 0.0f) {
         state.scroll = 0.0f;
     }
+
+    const float caret = caret_x - state.scroll;
 
     frame.approach(state.focus, focused ? 1.0f : 0.0f, hover_speed);
 
@@ -353,19 +366,11 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     // A password must not reveal the input method's provisional text.
     if (!frame.composition.empty() && !password) {
-        const float offset =
-            frame.text->caret_offset(shown, style, shown_caret(state.caret)) -
-            state.scroll;
-
         frame.text->draw(*frame.draw, frame.composition,
-                         {content.x + offset, content.y, content.w, content.h},
+                         {content.x + caret, content.y, content.w, content.h},
 
                          visible);
     }
-
-    const float caret =
-        frame.text->caret_offset(shown, style, shown_caret(state.caret)) -
-        state.scroll;
 
     if (focused) {
         frame.text_focus_id = id;

@@ -30,11 +30,9 @@ enum class export_phase {
     Cancelled,
 };
 
-/** One background export of the script editor's whole script: it renders the
-    same preview offscreen at a fixed frame rate, mixes voice and music on a
-    worker thread, and hands both to the platform encoder on another worker
-    thread. The main thread only renders and polls, so the UI stays responsive
-    and cancellation works at any point. */
+/** One background export of the script editor's script: the same preview
+    renders offscreen at a fixed rate while audio and encoding run on worker
+    threads, so the editor stays responsive and the user can cancel anytime. */
 class export_job {
   public:
     struct settings {
@@ -63,8 +61,9 @@ class export_job {
         polls the encoder; call every frame while the job is alive. */
     export_phase update(core::state &game);
 
-    /** Requests cancellation; the next `update` joins the workers and removes
-        the partial file. */
+    /** Requests cancellation; updates stop the capture at once and join the
+    workers once their current block lets go, so a decode never stalls the UI.
+  */
     void cancel();
 
     export_phase phase() const;

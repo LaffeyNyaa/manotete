@@ -13,14 +13,11 @@ struct packed_weight {
     weight_type type;
 };
 
-/** Byte size of one row of a packed weight of row_elems elements. */
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems);
 
-/** Byte offset of the row_offset-th row of a packed weight. */
 std::size_t weight_row_offset(weight_type type, std::uint64_t row_elems,
                               std::uint64_t row_offset);
 
-/** Byte size of rows consecutive rows of a packed weight. */
 std::size_t weight_bytes(const packed_weight &weight, std::uint64_t row_elems,
                          std::uint64_t rows);
 

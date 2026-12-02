@@ -1,5 +1,3 @@
-/* Diagnostics sink handed to the game by mano_inference_set_log. */
-
 #include "mano/inference/log.h"
 
 #include <chrono>

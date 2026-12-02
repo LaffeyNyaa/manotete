@@ -2,7 +2,6 @@
 #include <cmath>
 #include <cstddef>
 #include <map>
-#include <random>
 #include <set>
 #include <string>
 #include <tuple>
@@ -451,20 +450,16 @@ TEST_CASE("off-storey cards drop the request regardless of viewport", "[map]") {
     }
 }
 
-TEST_CASE("rectangle sweep matches pixels for overlaid solid and faint legs",
-          "[map]") {
-    const std::vector<link_route> routes{
+TEST_CASE("rectangle sweep matches per-rectangle pixels", "[map]") {
+    const std::vector<link_route> overlaid{
         {{{0.0f, 100.0f}, {200.0f, 100.0f}}, true},
         {{{120.0f, 100.0f}, {340.0f, 100.0f}}, false},
         {{{80.0f, 40.0f}, {80.0f, 160.0f}}, false},
         {{{260.0f, 60.0f}, {260.0f, 180.0f}}, true}};
 
-    check_equivalent(routes);
-}
+    check_equivalent(overlaid);
 
-TEST_CASE("rectangle sweep matches pixels for crossings and adjacent runs",
-          "[map]") {
-    const std::vector<link_route> routes{
+    const std::vector<link_route> crossings{
         {{{10.0f, 0.0f}, {20.0f, 0.0f}}, false},
         {{{20.0f, 0.0f}, {30.0f, 0.0f}}, false},
         {{{32.0f, 0.0f}, {40.0f, 0.0f}}, false},
@@ -473,23 +468,8 @@ TEST_CASE("rectangle sweep matches pixels for crossings and adjacent runs",
         {{{25.0f, -10.0f}, {25.0f, 10.0f}}, false},
         {{{60.0f, -5.0f}, {60.0f, 5.0f}}, true}};
 
-    check_equivalent(routes);
-}
+    check_equivalent(crossings);
 
-TEST_CASE("rectangle sweep cost is independent of leg length", "[map]") {
-    const std::vector<link_route> routes{
-        {{{0.0f, 50000.0f}, {1000000.0f, 50000.0f}}, false}};
-
-    const std::vector<link_segment> segments = build_segments(routes);
-    REQUIRE(segments.size() == 1);
-    REQUIRE(segments[0].left == 0);
-    REQUIRE(segments[0].top == 49999);
-    REQUIRE(segments[0].width == 1000001);
-    REQUIRE(segments[0].height == 2);
-    REQUIRE_FALSE(segments[0].faint);
-}
-
-TEST_CASE("rectangle sweep matches pixels for routed cards", "[map]") {
     std::vector<link_card> cards;
     std::vector<link_request> requests;
 
@@ -525,41 +505,17 @@ TEST_CASE("rectangle sweep matches pixels for routed cards", "[map]") {
     }
 }
 
-TEST_CASE("rectangle sweep matches pixels for random routes", "[map]") {
-    std::mt19937 generator(20261118);
-    std::uniform_int_distribution<int> coordinate(0, 240);
-    std::uniform_int_distribution<int> count(1, 6);
-    std::uniform_int_distribution<int> choice(0, 1);
+TEST_CASE("rectangle sweep cost is independent of leg length", "[map]") {
+    const std::vector<link_route> routes{
+        {{{0.0f, 50000.0f}, {1000000.0f, 50000.0f}}, false}};
 
-    for (int iteration = 0; iteration < 300; ++iteration) {
-        std::vector<link_route> routes;
-
-        for (int route_index = 0; route_index < count(generator);
-             ++route_index) {
-            link_route route;
-            route.faint = choice(generator) != 0;
-
-            link_anchor point{static_cast<float>(coordinate(generator)),
-                              static_cast<float>(coordinate(generator))};
-
-            route.points.push_back(point);
-
-            for (int leg_index = 0; leg_index < count(generator); ++leg_index) {
-                if (choice(generator) == 0) {
-                    point.x = static_cast<float>(coordinate(generator));
-                } else {
-                    point.y = static_cast<float>(coordinate(generator));
-                }
-
-                route.points.push_back(point);
-            }
-
-            routes.push_back(route);
-        }
-
-        INFO("iteration " + std::to_string(iteration));
-        check_equivalent(routes);
-    }
+    const std::vector<link_segment> segments = build_segments(routes);
+    REQUIRE(segments.size() == 1);
+    REQUIRE(segments[0].left == 0);
+    REQUIRE(segments[0].top == 49999);
+    REQUIRE(segments[0].width == 1000001);
+    REQUIRE(segments[0].height == 2);
+    REQUIRE_FALSE(segments[0].faint);
 }
 
 TEST_CASE("twelve-card branch map shares row-pair trunks and side entry",

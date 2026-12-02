@@ -2,15 +2,17 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <cstddef>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
+
+#include "mano/engine/core/utf8.h"
 
 #include "locales_embedded.h"
 
@@ -21,8 +23,7 @@ namespace {
 bool same_ignore_case(std::string_view left, std::string_view right) {
     return left.size() == right.size() &&
            std::ranges::equal(left, right, [](char a, char b) {
-               return std::tolower(static_cast<unsigned char>(a)) ==
-                      std::tolower(static_cast<unsigned char>(b));
+               return core::ascii_lower(a) == core::ascii_lower(b);
            });
 }
 
@@ -55,46 +56,22 @@ std::size_t locate_language(std::string_view code) {
     return table.size();
 }
 
-std::uint32_t next_codepoint(std::string_view text, std::size_t &offset) {
-    const auto lead = static_cast<unsigned char>(text[offset]);
-    int extra = 0;
-    std::uint32_t value = 0;
+void append_codepoints(std::string_view text, std::vector<std::uint32_t> &out) {
+    std::size_t offset = 0;
 
-    if (lead < 0x80u) {
-        ++offset;
+    while (offset < text.size()) {
+        const core::utf8_codepoint decoded = core::utf8_decode(text, offset);
 
-        return lead;
+        out.push_back(decoded.code);
+        offset += decoded.length;
     }
+}
 
-    if ((lead & 0xE0u) == 0xC0u) {
-        value = lead & 0x1Fu;
-        extra = 1;
-    } else if ((lead & 0xF0u) == 0xE0u) {
-        value = lead & 0x0Fu;
-        extra = 2;
-    } else if ((lead & 0xF8u) == 0xF0u) {
-        value = lead & 0x07u;
-        extra = 3;
-    } else {
-        ++offset;
+std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
+    std::sort(values.begin(), values.end());
+    values.erase(std::unique(values.begin(), values.end()), values.end());
 
-        return 0xFFFDu;
-    }
-
-    ++offset;
-
-    for (int index = 0; index < extra && offset < text.size(); ++index) {
-        const auto next = static_cast<unsigned char>(text[offset]);
-
-        if ((next & 0xC0u) != 0x80u) {
-            return 0xFFFDu;
-        }
-
-        value = (value << 6) | (next & 0x3Fu);
-        ++offset;
-    }
-
-    return value;
+    return values;
 }
 
 class locale_state {
@@ -253,33 +230,18 @@ std::vector<std::uint32_t> codepoints() {
 
     for (const embedded::language_entry &entry : embedded::languages) {
         for (std::size_t index = 0; index < embedded::key_count; ++index) {
-            const std::string_view text{entry.texts[index]};
-            std::size_t offset = 0;
-
-            while (offset < text.size()) {
-                result.push_back(next_codepoint(text, offset));
-            }
+            append_codepoints(entry.texts[index], result);
         }
     }
 
-    std::sort(result.begin(), result.end());
-    result.erase(std::unique(result.begin(), result.end()), result.end());
-
-    return result;
+    return normalize(std::move(result));
 }
 
 std::vector<std::uint32_t> codepoints_of(std::string_view text) {
     std::vector<std::uint32_t> result;
-    std::size_t offset = 0;
 
-    while (offset < text.size()) {
-        result.push_back(next_codepoint(text, offset));
-    }
-
-    std::sort(result.begin(), result.end());
-    result.erase(std::unique(result.begin(), result.end()), result.end());
-
-    return result;
+    append_codepoints(text, result);
+    return normalize(std::move(result));
 }
 
 } // namespace mano::engine::i18n

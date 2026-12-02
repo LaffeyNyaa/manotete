@@ -6,8 +6,6 @@
 #include <string_view>
 #include <utility>
 
-#include <SDL3/SDL.h>
-
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
@@ -16,9 +14,11 @@
 #include "mano/game/core/state.h"
 #include "mano/game/net/lobby.h"
 #include "mano/game/net/session.h"
-#include "mano/game/play/rules.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
+
+#include "lobby_panel.h"
+#include "room_count.h"
 
 namespace mano::game::ui {
 
@@ -30,9 +30,7 @@ using engine::ui::text_align;
 
 namespace theme = engine::ui::theme;
 
-constexpr float panel_width = 640.0f;
 constexpr float panel_padding = 20.0f;
-constexpr float panel_radius = 12.0f;
 constexpr float top_gap = 12.0f;
 constexpr float message_gap = 10.0f;
 constexpr float buttons_gap = 16.0f;
@@ -43,14 +41,6 @@ constexpr float line_height = 22.0f;
 constexpr float thumbnail_size = 200.0f;
 constexpr float thumbnail_gap = 20.0f;
 constexpr float thumbnail_radius = 10.0f;
-constexpr float loading_padding = 24.0f;
-constexpr float loading_title_line = 29.0f;
-constexpr float track_gap = 18.0f;
-constexpr float track_height = 24.0f;
-constexpr float detail_gap = 12.0f;
-constexpr float closed_button_gap = 20.0f;
-constexpr float closed_button_width = 200.0f;
-constexpr int loading_title_size = 24;
 constexpr int preview_row_count = 3;
 
 /** The join screen shows one of four panels. */
@@ -86,13 +76,6 @@ join_variant desired_variant(const core::state &game) {
     }
 }
 
-/** The area the centered panels of the join and loading screens sit in. */
-rect center_area(const frame_state &frame) {
-    const rect body = page_area(frame);
-
-    return {body.x, body.y + header_height, body.w, body.h - header_height};
-}
-
 /** The height the content of a join variant needs, panel padding excluded. */
 float variant_height(const core::state &game, join_variant variant) {
     switch (variant) {
@@ -119,33 +102,6 @@ float variant_height(const core::state &game, join_variant variant) {
     }
 }
 
-rect centered_panel(const frame_state &frame, float content_height) {
-    const rect center = center_area(frame);
-    const float inset = panel_padding + theme::stroke;
-    const float height = content_height + inset * 2.0f;
-
-    return {center.x + (center.w - panel_width) * 0.5f,
-            center.y + (center.h - height) * 0.5f, panel_width, height};
-}
-
-void draw_panel(frame_state &frame, const rect &panel, float opacity) {
-    const engine::ui::corners radius{panel_radius};
-
-    frame.draw->fill_rounded(
-        panel, engine::ui::rgb(0x17171E, 0xF5).scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(panel, theme::border_strong.scaled_alpha(opacity),
-                       radius, theme::stroke);
-}
-
-/** The area inside a panel border and padding. */
-rect panel_content(const rect &panel) {
-    const float inset = panel_padding + theme::stroke;
-
-    return {panel.x + inset, panel.y + inset, panel.w - inset * 2.0f,
-            panel.h - inset * 2.0f};
-}
-
 struct button_pair {
     rect first;
     rect second;
@@ -166,17 +122,17 @@ void draw_form(core::state &game, const rect &content, float opacity) {
     field_label(frame, row.label,
                 engine::i18n::tr(engine::i18n::key::labelAddress), opacity);
 
-    text_field(frame, widget_key("join-address"), row.control,
-               game.lobby.join_address, game.lobby.join_address.size() - 1,
-               opacity);
+    const engine::ui::text_input_result typed = text_field(
+        frame, widget_key("join-address"), row.control, game.lobby.join_address,
+        game.lobby.join_address.size() - 1, opacity);
 
     float bottom = row.control.bottom();
 
     if (game.lobby.message[0] != '\0') {
         label(frame, {content.x, bottom + message_gap, content.w, line_height},
 
-              game.lobby.message.data(), 18, theme::error.scaled_alpha(opacity),
-              text_align::Center);
+              game.lobby.message.data(), theme::body_size,
+              theme::error.scaled_alpha(opacity), text_align::Center);
 
         bottom += message_gap + line_height;
     }
@@ -198,7 +154,7 @@ void draw_form(core::state &game, const rect &content, float opacity) {
         frame, widget_key("join-cancel"), buttons.second,
         engine::i18n::tr(engine::i18n::key::commonCancel), cancel_style);
 
-    if (connect || (enter_pressed(frame) && frame.focus_id != 0)) {
+    if (connect || typed.submitted) {
         net::start_join(game);
     } else if (cancel) {
         core::set_screen(game, core::screen::Menu);
@@ -209,7 +165,7 @@ void draw_connecting(frame_state &frame, const rect &content, float opacity) {
     label(frame,
           {content.x, content.y + status_padding, content.w, line_height},
 
-          engine::i18n::tr(engine::i18n::key::netConnecting), 18,
+          engine::i18n::tr(engine::i18n::key::netConnecting), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Center);
 }
 
@@ -225,7 +181,8 @@ void draw_failed(core::state &game, const net::session &current,
     label(frame,
           {content.x, content.y + status_padding, content.w, line_height}, text,
 
-          18, theme::error.scaled_alpha(opacity), text_align::Center);
+          theme::body_size, theme::error.scaled_alpha(opacity),
+          text_align::Center);
 
     const float top =
         content.y + status_padding * 2.0f + line_height + buttons_gap;
@@ -273,8 +230,9 @@ void draw_thumbnail(core::state &game, const net::session &current,
     const image asset = preview_thumbnail(game, current);
 
     if (asset.texture == engine::gpu::texture_none) {
-        label(frame, box, engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
-              theme::secondary.scaled_alpha(opacity), text_align::Center);
+        label(frame, box, engine::i18n::tr(engine::i18n::key::loadingTitle),
+              theme::body_size, theme::secondary.scaled_alpha(opacity),
+              text_align::Center);
     } else {
         engine::ui::image_style style;
         style.radius = radius;
@@ -306,9 +264,9 @@ void draw_preview(core::state &game, const net::session &current,
 
     char players_text[32] = {};
 
-    SDL_snprintf(players_text, sizeof(players_text), "%u/%u",
-                 static_cast<unsigned>(current.people_count()),
-                 static_cast<unsigned>(current.capacity));
+    format_room_count(players_text, sizeof(players_text),
+                      static_cast<unsigned>(current.people_count()),
+                      static_cast<unsigned>(current.capacity));
 
     const std::string_view values[preview_row_count] = {
         current.room_name, current.map_name, players_text};
@@ -326,7 +284,7 @@ void draw_preview(core::state &game, const net::session &current,
 
         field_label(frame, row.label, engine::i18n::tr(keys[index]), opacity);
 
-        label(frame, row.control, values[index], 18,
+        label(frame, row.control, values[index], theme::body_size,
               theme::body_text.scaled_alpha(opacity));
     }
 
@@ -351,103 +309,6 @@ void draw_preview(core::state &game, const net::session &current,
                 cancel_style)) {
             core::set_screen(game, core::screen::Menu);
         }
-    }
-}
-
-void draw_progress(frame_state &frame, const net::session &current) {
-    const float title_height =
-        current.loading_title.empty() ? 0.0f : loading_title_line;
-
-    const float detail_height =
-        current.loading_detail.empty() ? 0.0f : line_height;
-
-    const float error_height =
-        current.loading_error.empty() ? 0.0f : line_height * 2.0f;
-
-    const float inset = loading_padding + theme::stroke;
-
-    const float height = inset * 2.0f + title_height + track_gap +
-                         track_height + detail_gap + detail_height +
-                         error_height;
-
-    const rect center = center_area(frame);
-
-    const rect panel{center.x + (center.w - panel_width) * 0.5f,
-                     center.y + (center.h - height) * 0.5f, panel_width,
-                     height};
-
-    draw_panel(frame, panel, 1.0f);
-
-    const rect content = panel_content(panel);
-    float top = content.y;
-
-    if (title_height > 0.0f) {
-        engine::ui::text_style style;
-        style.size = loading_title_size;
-        style.face = engine::ui::font_face::Title;
-        style.tint = theme::body_text;
-        style.align = text_align::Center;
-        style.line_height = title_height;
-
-        frame.text->draw(*frame.draw, current.loading_title,
-                         {content.x, top, content.w, title_height}, style);
-
-        top += title_height;
-    }
-
-    top += track_gap;
-
-    engine::ui::progress_bar(frame, {content.x, top, content.w, track_height},
-                             current.progress_shown);
-
-    top += track_height + detail_gap;
-
-    if (detail_height > 0.0f) {
-        label(frame, {content.x, top, content.w, detail_height},
-              current.loading_detail, 18, theme::secondary, text_align::Center);
-
-        top += detail_height;
-    }
-
-    if (error_height > 0.0f) {
-        engine::ui::text_style style;
-        style.size = 18;
-        style.tint = theme::error;
-        style.align = text_align::Center;
-        style.wrap = true;
-        style.line_height = line_height;
-
-        frame.text->draw(*frame.draw, current.loading_error,
-                         {content.x, top, content.w, error_height}, style);
-    }
-}
-
-void draw_closed(core::state &game, const net::session &current) {
-    frame_state &frame = game.ui->frame();
-
-    const std::string_view text =
-        current.error.empty()
-            ? engine::i18n::tr(engine::i18n::key::netDisconnected)
-            : std::string_view(current.error_text());
-
-    const std::string_view back =
-        engine::i18n::tr(engine::i18n::key::commonBackToMenu);
-
-    const float width =
-        std::max(closed_button_width, button_width(frame, back));
-
-    const rect center = center_area(frame);
-    const float height = line_height + closed_button_gap + button_height;
-    const float top = center.y + (center.h - height) * 0.5f;
-
-    label(frame, {center.x, top, center.w, line_height}, text, 18, theme::error,
-          text_align::Center);
-
-    const rect box{center.x + (center.w - width) * 0.5f,
-                   top + line_height + closed_button_gap, width, button_height};
-
-    if (engine::ui::button(frame, widget_key("loading-back"), box, back)) {
-        core::set_screen(game, core::screen::Menu);
     }
 }
 
@@ -503,10 +364,12 @@ void draw_join(core::state &game) {
         view.focus_pending = false;
     }
 
-    const rect panel = centered_panel(frame, variant_height(game, shown));
-    draw_panel(frame, panel, opacity);
+    const rect panel =
+        lobby_panel_box(frame, variant_height(game, shown), panel_padding);
 
-    const rect content = panel_content(panel);
+    draw_lobby_panel(frame, panel, opacity);
+
+    const rect content = lobby_panel_content(panel, panel_padding);
 
     const net::session *current = game.session.get();
 
@@ -533,51 +396,6 @@ void draw_join(core::state &game) {
         draw_form(game, content, opacity);
         break;
     }
-}
-
-void draw_loading(core::state &game) {
-    frame_state &frame = game.ui->frame();
-    net::session *current = game.session.get();
-    bool leaving = false;
-
-    frame.draw->fill(frame.viewport, theme::backdrop);
-
-    if (current == nullptr) {
-        core::set_screen(game, core::screen::Menu);
-
-        return;
-    }
-
-    if (current->current_stage == net::stage::Playing) {
-        play::reset(game);
-        core::set_screen(game, core::screen::PlayState);
-        leaving = true;
-    } else if (current->current_stage == net::stage::Preview &&
-               !current->claim_requested && !game.transition_pending) {
-        core::set_screen(game, core::screen::RoleSelect);
-        leaving = true;
-    }
-
-    if (leaving) {
-        frame.interactive = false;
-    }
-
-    if (page_header(frame, engine::i18n::tr(engine::i18n::key::loadingTitle)) &&
-        !leaving) {
-        core::set_screen(game, core::screen::Menu);
-    }
-
-    if (!leaving && escape_pressed(frame)) {
-        core::set_screen(game, core::screen::Menu);
-    }
-
-    if (current->current_stage == net::stage::Closed) {
-        draw_closed(game, *current);
-
-        return;
-    }
-
-    draw_progress(frame, *current);
 }
 
 } // namespace mano::game::ui

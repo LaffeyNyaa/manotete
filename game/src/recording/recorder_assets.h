@@ -2,25 +2,19 @@
 
 #include <cstdint>
 #include <string>
-#include <string_view>
 #include <vector>
-
-#include "mano/engine/i18n/locale.h"
 
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/room.h"
 #include "mano/game/recording/definition.h"
+
+#include "recording_io.h"
 
 namespace mano::game::net {
 struct session;
 }
 
 namespace mano::game::recording::recorder_detail {
-
-/** The text of one i18n key; shared by the recorder and its asset helpers. */
-inline std::string localized(std::string_view key) {
-    return std::string(engine::i18n::tr(key));
-}
 
 /** One source file copied into a recording, with the asset-relative path it is
     stored under. */

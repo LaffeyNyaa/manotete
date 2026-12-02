@@ -20,13 +20,12 @@ class bpe_vocab {
 
     ~bpe_vocab();
 
-    bpe_vocab(bpe_vocab &&other) noexcept;
-    bpe_vocab &operator=(bpe_vocab &&other) noexcept;
+    bpe_vocab(bpe_vocab &&other);
+    bpe_vocab &operator=(bpe_vocab &&other);
 
     bpe_vocab(const bpe_vocab &) = delete;
     bpe_vocab &operator=(const bpe_vocab &) = delete;
 
-    /** Number of vocabulary tokens. */
     std::uint32_t size() const;
 
     /** Text of a token, empty when out of range. */
@@ -38,12 +37,15 @@ class bpe_vocab {
     /** Special token ids, ordered by descending text length. */
     const std::vector<std::uint32_t> &specials() const;
 
-    /** Encodes one word and appends its token ids to out. */
+    /** Encodes one word and appends its token ids to out, never clearing it. */
     void encode_word(const char *text, std::uint64_t offset,
                      std::uint64_t length,
                      std::vector<std::uint32_t> &out) const;
 
-    /** Appends the text a token stands for to out. */
+    /**
+     * Appends the text that id stands for; control and unknown tokens only
+     * when special is set.
+     */
     void append_piece(std::uint32_t id, bool special, std::string &out) const;
 
   private:

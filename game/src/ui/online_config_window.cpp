@@ -1,0 +1,246 @@
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/online/dashscope.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+
+#include "online_config_fields.h"
+#include "online_dialog_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::button_style;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::widget_key;
+
+namespace fields = online_config_fields;
+namespace i18n = engine::i18n;
+namespace theme = engine::ui::theme;
+
+fields::stage stage_of(online_config_dialog dialog) {
+    return dialog == online_config_dialog::Tts ? fields::stage::Tts
+                                               : fields::stage::Mt;
+}
+
+fields::labels labels_of(online_api_state &state) {
+    return {state.label_language, state.provider_labels, state.tts_model_labels,
+            state.mt_model_labels};
+}
+
+fields::form form_of(online_api_state &state, online_config_dialog dialog) {
+    const bool tts = dialog == online_config_dialog::Tts;
+
+    return {tts ? state.tts.provider_open : state.mt.provider_open,
+            tts ? state.tts.provider_index : state.mt.provider_index,
+            tts ? state.tts.model_open : state.mt.model_open,
+            tts ? state.tts.model_index : state.mt.model_index,
+            tts ? state.tts.key : state.mt.key};
+}
+
+rect voices_button_box(frame_state &frame, const rect &content, float top,
+                       float &model_trailing) {
+    const row_boxes model_row =
+        split_row(content, top + row_gap + engine::ui::row_height);
+
+    const std::string_view voices_text = i18n::tr(i18n::key::roomClonedVoices);
+
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                    text_align::Center, engine::ui::row_height);
+
+    const float width = frame.text->measure(voices_text, style) +
+                        (fields::voices_button_padding + theme::stroke) * 2.0f;
+
+    model_trailing = width + fields::voices_button_gap;
+
+    return {model_row.control.right() - width, model_row.control.y, width,
+            engine::ui::row_height};
+}
+
+void open_voices(core::state &game, online_api_state &state,
+                 const std::string &key, std::string_view screen) {
+    online_voices_modal &modal = state.voices;
+
+    modal.open = true;
+    modal.closing = false;
+    modal.fade = 0.0f;
+    modal.confirm_open = false;
+    modal.confirm_fade = 0.0f;
+    ++modal.session;
+
+    state.tts.provider_open = false;
+    state.tts.model_open = false;
+    state.mt.provider_open = false;
+    state.mt.model_open = false;
+
+    fields::reload(game, voices_of(state, screen), key);
+}
+
+} // namespace
+
+void draw_config_window(frame_state &frame, core::state &game,
+                        online_api_state &state, online_config_dialog dialog,
+                        std::string_view screen) {
+    const float height = dialog_content_top + row_gap + fields::form_height +
+                         fields::footer_gap + theme::modal_footer_height +
+                         dialog_padding + theme::stroke;
+
+    const bool tts = dialog == online_config_dialog::Tts;
+
+    frame.popups.push_back([&frame, &game, &state, dialog, height, tts,
+                            screen] {
+        online_config_modal &modal = config_modal(state, dialog);
+
+        if (!modal.open) {
+            return;
+        }
+
+        const fields::stage which = stage_of(dialog);
+        const float opacity = std::clamp(modal.fade, 0.0f, 1.0f);
+
+        engine::ui::modal_backdrop(frame, opacity);
+
+        const rect panel{(frame.dp_width - fields::panel_width) * 0.5f,
+                         (frame.dp_height - height) * 0.5f, fields::panel_width,
+                         height};
+
+        std::optional<input_block> guard;
+
+        if (!settled(modal) || state.voices.open) {
+            guard.emplace(frame);
+        }
+
+        const rect content =
+            dialog_panel(frame, panel,
+                         i18n::tr(tts ? i18n::key::roomConfigureOnlineTts
+                                      : i18n::key::roomConfigureOnlineApi),
+                         opacity);
+
+        fields::sync_labels(labels_of(state));
+
+        const fields::labels options = labels_of(state);
+
+        const float top = content.y + row_gap;
+
+        const fields::form value = form_of(state, dialog);
+
+        float model_trailing = 0.0f;
+        rect voices_box;
+
+        if (tts) {
+            voices_box = voices_button_box(frame, content, top, model_trailing);
+        }
+
+        const fields::form_draw drawn =
+            fields::draw_form(frame, options, which, value, content, top,
+                              model_trailing, opacity);
+
+        // The dropdown panels an expanded row draws last can reach over the
+        // cloned voice button and the footer, so those controls must not see
+        // the click that picks an option.
+        dialog_action action = dialog_action::None;
+
+        {
+            panel_block panels(frame);
+
+            panels.cover(value.provider_open, drawn.provider_box,
+                         options.providers.size());
+
+            panels.cover(value.model_open, drawn.model_box,
+                         tts ? options.tts_models.size()
+                             : options.mt_models.size());
+
+            if (tts) {
+                button_style voices_style;
+                voices_style.font_size = theme::small_size;
+                voices_style.alpha = opacity;
+
+                voices_style.disabled =
+                    engine::online::resolve_api_key(fields::provider_string(),
+                                                    modal.key)
+                        .empty();
+
+                if (engine::ui::button(
+                        frame, widget_key("online-voice-list"), voices_box,
+                        i18n::tr(i18n::key::roomClonedVoices), voices_style)) {
+                    open_voices(game, state, modal.key, screen);
+                }
+            }
+
+            if (modal.focus_request && !frame.mouse_down) {
+                frame.focus_id = fields::key_id(which);
+                modal.focus_request = false;
+            }
+
+            const rect footer{content.x, drawn.bottom + fields::footer_gap,
+                              content.w, theme::modal_footer_height};
+
+            const engine::ui::widget_id confirm_id =
+                widget_key(tts ? "online-tts-confirm" : "online-mt-confirm");
+
+            const engine::ui::widget_id cancel_id =
+                widget_key(tts ? "online-tts-cancel" : "online-mt-cancel");
+
+            action = dialog_footer(frame, footer, i18n::tr(i18n::key::commonOk),
+                                   i18n::tr(i18n::key::commonCancel), false,
+                                   true, opacity, confirm_id, cancel_id);
+        }
+
+        const bool confirmed =
+            action == dialog_action::Confirm ||
+            (settled(modal) && !state.voices.open && enter_pressed(frame));
+
+        const bool cancelled = action == dialog_action::Cancel;
+
+        if (confirmed) {
+            if (tts) {
+                game.settings.online_tts_provider = fields::provider_string();
+
+                game.settings.online_tts_model =
+                    std::string(fields::tts_model_ids[static_cast<std::size_t>(
+                        modal.model_index)]);
+
+                game.settings.online_tts_key = modal.key;
+            } else {
+                game.settings.online_mt_provider = fields::provider_string();
+
+                game.settings.online_mt_model =
+                    std::string(engine::online::dashscope_mt_model_id);
+
+                game.settings.online_mt_key = modal.key;
+            }
+
+            core::save_settings(game);
+        }
+
+        if (confirmed || cancelled) {
+            if (frame.focus_id == fields::key_id(which)) {
+                frame.focus_id = 0;
+            }
+
+            begin_close_config(state, dialog);
+
+            return;
+        }
+
+        if (!state.voices.open) {
+            fields::draw_panels(frame, options, which, value, content, top,
+                                model_trailing, opacity);
+        }
+    });
+}
+
+} // namespace mano::game::ui

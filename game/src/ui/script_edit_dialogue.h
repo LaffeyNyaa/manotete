@@ -18,8 +18,7 @@ struct typewriter;
 
 namespace script_edit {
 
-/** Draws the dialogue box of the line being edited or previewed; a null `typer`
-    shows the whole text. */
+/** A null `typer` shows the whole text, as the idle editor needs. */
 void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
                           const data::script_line *line,
                           const typewriter *typer);

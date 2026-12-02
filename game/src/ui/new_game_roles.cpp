@@ -1,13 +1,11 @@
-#include "new_game_shared.h"
+#include "new_game_roles.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "mano/engine/i18n/locale.h"
@@ -20,6 +18,8 @@
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
+
+#include "new_game_metrics.h"
 
 namespace mano::game::ui {
 
@@ -47,7 +47,6 @@ constexpr float role_action_width = 76.0f;
 constexpr float role_drop_width = 32.0f;
 constexpr float role_drop_height = 26.0f;
 constexpr float footer_gap = 16.0f;
-constexpr float buttons_gap = 8.0f;
 constexpr float role_first_gap = 8.0f;
 
 const data::character *find_character(core::state &game, std::string_view id) {
@@ -60,21 +59,33 @@ const data::character *find_character(core::state &game, std::string_view id) {
     return nullptr;
 }
 
+bool listed_role(const core::state &game, std::string_view id) {
+    for (const core::host_role &entry : game.lobby.prepared_roles) {
+        if (entry.character_id == id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** Whether any character could be added to the role list. */
+bool has_role_candidate(const core::state &game) {
+    for (const data::character &character : game.data->characters()) {
+        if (!listed_role(game, character.id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 std::vector<std::size_t> role_candidates(core::state &game) {
     std::vector<std::size_t> candidates;
     const std::vector<data::character> &characters = game.data->characters();
 
     for (std::size_t index = 0; index < characters.size(); ++index) {
-        bool listed = false;
-
-        for (const core::host_role &entry : game.lobby.prepared_roles) {
-            if (entry.character_id == characters[index].id) {
-                listed = true;
-                break;
-            }
-        }
-
-        if (!listed) {
+        if (!listed_role(game, characters[index].id)) {
             candidates.push_back(index);
         }
     }
@@ -88,8 +99,8 @@ float role_panel_height(std::size_t rows) {
                                   : static_cast<float>(rows) * role_row_pitch;
 
     return dialog_content_top + role_first_gap + role_header_height +
-           rows_height + footer_gap + footer_height + dialog_padding +
-           theme::stroke;
+           rows_height + footer_gap + theme::modal_footer_height +
+           dialog_padding + theme::stroke;
 }
 
 /** Whether a role window shows fully; a window that is still fading in or
@@ -127,56 +138,13 @@ void release_role_list_modal(core::state &game, new_game_state &state) {
     release_role_add_modal(state);
 }
 
-enum class footer_action { None, Confirm, Cancel };
-
-footer_action draw_footer_buttons(frame_state &frame, const rect &area,
-                                  std::string_view name,
-                                  std::string_view confirm,
-                                  std::string_view cancel, bool confirm_primary,
-                                  bool confirm_enabled, float opacity) {
-    const float width = (area.w - buttons_gap) * 0.5f;
-    const std::string confirm_name = std::string(name) + "-confirm";
-    const std::string cancel_name = std::string(name) + "-cancel";
-
-    button_style style;
-    style.primary = confirm_primary;
-    style.disabled = !confirm_enabled;
-    style.alpha = opacity;
-
-    if (engine::ui::button(frame, widget_key(confirm_name),
-                           {area.x, area.y, width, area.h}, confirm, style)) {
-        return footer_action::Confirm;
-    }
-
-    button_style cancel_style;
-    cancel_style.alpha = opacity;
-
-    if (engine::ui::button(
-            frame, widget_key(cancel_name),
-            {area.x + width + buttons_gap, area.y, width, area.h}, cancel,
-
-            cancel_style)) {
-        return footer_action::Cancel;
-    }
-
-    return footer_action::None;
-}
-
 } // namespace
 
 void prune_missing_roles(core::state &game) {
-    std::vector<core::host_role> kept;
-    kept.reserve(game.lobby.prepared_roles.size());
-
-    for (const core::host_role &entry : game.lobby.prepared_roles) {
-        if (find_character(game, entry.character_id) != nullptr) {
-            kept.push_back(entry);
-        }
-    }
-
-    if (kept.size() != game.lobby.prepared_roles.size()) {
-        game.lobby.prepared_roles = std::move(kept);
-    }
+    std::erase_if(
+        game.lobby.prepared_roles, [&game](const core::host_role &entry) {
+            return find_character(game, entry.character_id) == nullptr;
+        });
 }
 
 void open_role_modal(core::state &game, new_game_state &state) {
@@ -249,29 +217,31 @@ void draw_role_modal(frame_state &frame, core::state &game,
             *frame.draw, i18n::tr(i18n::key::roleListCharacter),
             {content.x, header_top, name_width, role_header_height},
 
-            make_text_style(label_size, theme::secondary.scaled_alpha(opacity),
-                            text_align::Left, role_header_height));
+            engine::ui::make_text_style(theme::small_size,
+                                        theme::secondary.scaled_alpha(opacity),
+                                        text_align::Left, role_header_height));
 
-        frame.text->draw(
-            *frame.draw, i18n::tr(i18n::key::roleListUnique),
+        frame.text->draw(*frame.draw, i18n::tr(i18n::key::roleListUnique),
 
-            {content.x + name_width, header_top, name_width,
-             role_header_height},
+                         {content.x + name_width, header_top, name_width,
+                          role_header_height},
 
-            make_text_style(label_size, theme::secondary.scaled_alpha(opacity),
-                            text_align::Center, role_header_height));
+                         engine::ui::make_text_style(
+                             theme::small_size,
+                             theme::secondary.scaled_alpha(opacity),
+                             text_align::Center, role_header_height));
 
         const text_style add_text =
-            make_text_style(small_button_size, theme::body_text,
-                            text_align::Center, role_header_height);
+            engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                        text_align::Center, role_header_height);
 
         const float add_width =
             frame.text->measure(i18n::tr(i18n::key::commonAdd), add_text) +
             (wide_button_padding + theme::stroke) * 2.0f;
 
         button_style add_style;
-        add_style.disabled = role_candidates(game).empty();
-        add_style.font_size = small_button_size;
+        add_style.disabled = !has_role_candidate(game);
+        add_style.font_size = theme::small_size;
         add_style.alpha = opacity;
 
         if (engine::ui::button(frame, widget_key("role-add"),
@@ -318,8 +288,9 @@ void draw_role_modal(frame_state &frame, core::state &game,
                         *frame.draw, character->name,
                         {row.x, row.y, name_width, role_row_height},
 
-                        make_text_style(label_size, tint.scaled_alpha(opacity),
-                                        text_align::Left, role_row_height));
+                        engine::ui::make_text_style(
+                            theme::small_size, tint.scaled_alpha(opacity),
+                            text_align::Left, role_row_height));
                 }
 
                 const rect unique_box{
@@ -338,7 +309,7 @@ void draw_role_modal(frame_state &frame, core::state &game,
 
                 button_style drop_style;
                 drop_style.primary = true;
-                drop_style.font_size = small_button_size;
+                drop_style.font_size = theme::small_size;
                 drop_style.alpha = opacity;
 
                 if (engine::ui::button(
@@ -359,11 +330,12 @@ void draw_role_modal(frame_state &frame, core::state &game,
                           : static_cast<float>(roles.size()) * role_row_pitch;
 
         const rect footer{content.x, rows_top + rows_height + footer_gap,
-                          content.w, footer_height};
+                          content.w, theme::modal_footer_height};
 
-        const footer_action action = draw_footer_buttons(
-            frame, footer, "role", i18n::tr(i18n::key::commonOk),
-            i18n::tr(i18n::key::commonCancel), false, true, opacity);
+        const dialog_action action = dialog_footer(
+            frame, footer, i18n::tr(i18n::key::commonOk),
+            i18n::tr(i18n::key::commonCancel), false, true, opacity,
+            widget_key("role-confirm"), widget_key("role-cancel"));
 
         if (removed != SIZE_MAX) {
             game.lobby.prepared_roles.erase(
@@ -378,11 +350,11 @@ void draw_role_modal(frame_state &frame, core::state &game,
         }
 
         switch (action) {
-        case footer_action::Confirm:
+        case dialog_action::Confirm:
             confirm_role_modal(game);
             break;
 
-        case footer_action::Cancel:
+        case dialog_action::Cancel:
             cancel_role_modal(game);
             break;
 
@@ -425,9 +397,9 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
         const std::vector<data::character> &characters =
             game.data->characters();
 
-        const float height = dialog_content_top + row_gap +
-                             engine::ui::row_height + footer_gap +
-                             footer_height + dialog_padding + theme::stroke;
+        const float height =
+            dialog_content_top + row_gap + engine::ui::row_height + footer_gap +
+            theme::modal_footer_height + dialog_padding + theme::stroke;
 
         engine::ui::modal_backdrop(frame, opacity);
 
@@ -472,14 +444,15 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
         const rect footer{content.x,
                           row_top + engine::ui::row_height + footer_gap,
-                          content.w, footer_height};
+                          content.w, theme::modal_footer_height};
 
-        const footer_action action = draw_footer_buttons(
-            frame, footer, "role-add", i18n::tr(i18n::key::commonAdd),
+        const dialog_action action = dialog_footer(
+            frame, footer, i18n::tr(i18n::key::commonAdd),
             i18n::tr(i18n::key::commonCancel), false, state.role_add_index > 0,
-            opacity);
+            opacity, widget_key("role-add-confirm"),
+            widget_key("role-add-cancel"));
 
-        if (ready && action == footer_action::Confirm &&
+        if (ready && action == dialog_action::Confirm &&
             state.role_add_index > 0) {
             const std::size_t picked =
                 candidates[static_cast<std::size_t>(state.role_add_index - 1)];
@@ -492,7 +465,7 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
             return;
         }
 
-        if (ready && action == footer_action::Cancel) {
+        if (ready && action == dialog_action::Cancel) {
             begin_close_role_add_modal(state);
 
             return;

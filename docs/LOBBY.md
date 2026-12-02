@@ -25,6 +25,11 @@
 - A member who has not picked a character yet, and one who is still loading, are listed with role `None`; an observer is listed as `Observer`. An unplayed unique role is a room presence, not a person, and is neither listed nor counted.
 - The preview card is the only count that leaves the viewer out, because the viewer is not a member yet; every count shown inside the room includes the player reading it.
 
+## Admin
+
+- Admin login compares the typed password with the server's configured admin password and succeeds only when that configured password is not empty, so a room without one cannot be entered by submitting an empty field; the admin buttons stay disabled until a login succeeds.
+- Only a peer that logged in as admin may kick; the kick request is ignored for itself and for an unknown player.
+
 ## Role availability
 
 - With host-supplied characters, which unique roles are still free is room state: when a player takes or releases one, every player standing on the character-selection screen sees that card become disabled or available again without leaving and re-entering the screen.
@@ -33,6 +38,7 @@
 
 - The host's server owns the room's global music: it holds the playlist and the index of the track playing now, and advances the index when that track ends, including in a room with no local client. It never publishes a playback position.
 - Clients play the index they were given and loop that track until the next index arrives; a player who joins later receives the current index with the room state and lands on the same track. The host's own client follows the index like every other client instead of driving it.
+- The host measures the chosen track's length on a worker before starting that track's clock, so a track gets the length its own file defines and the switch to the next one waits until it really ended. A playlist entry whose file is missing is skipped when choosing and advancing, and a room with no playable global track looks again every `250` ms, because it opens before its map has arrived.
 - A scene's own music still wins while it plays, on every client.
 
 ## Losing the room

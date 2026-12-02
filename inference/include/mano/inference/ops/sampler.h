@@ -8,8 +8,7 @@ namespace mano::inference::ops {
 
 /**
  * Configuration of a sampling chain equivalent to the llama.cpp chain of
- * repetition penalty, top-k, top-p, temperature and dist sampling. A value of
- * zero or one in the disabling position skips the respective stage.
+ * repetition penalty, top-k, top-p, temperature and dist sampling.
  */
 struct sampler_params {
     std::uint32_t vocab_size;
@@ -24,7 +23,10 @@ struct sampler_params {
     std::uint32_t seed;
 };
 
-/** Sampling chain with reproducible pseudo random state. */
+/**
+ * Applies the llama.cpp stage order: penalties, top-k, top-p, temperature,
+ * dist.
+ */
 class sampler {
   public:
     explicit sampler(const sampler_params &params);
@@ -38,10 +40,9 @@ class sampler {
     /** Clears the penalty history and rewinds the generator to the seed. */
     void reset();
 
-    /** Applies the chain to one row of vocab_size logits. */
     void apply(const float *logits);
 
-    /** Token chosen by the last apply call, or -1 before the first apply. */
+    /** -1 before the first apply. */
     std::int32_t token() const;
 
     /** Feeds a produced token back into the repetition penalty history. */

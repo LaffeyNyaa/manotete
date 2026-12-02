@@ -17,15 +17,15 @@
 ## Saving
 
 - Recording starts when the play screen is entered and ends when the game is left.
-- Events and media reach the disk from a worker thread: buffered events are appended at least every 2 seconds, assets and voice encodes are queued as they appear, and the main thread never waits for file I/O.
-- Returning to the main menu explicitly finalizes the recording in the background, without showing the player anything. Quitting the game does the same.
+- Events and media reach the disk from a worker pool of two workers: buffered events are appended at least every 2 seconds, asset copies and voice encodes are queued as they appear, and the main thread never waits for file I/O.
+- Returning to the main menu explicitly finalizes the recording in the background, without showing the player anything. Quitting the game does the same. Finalizing waits for the last queued job before writing the journal tail, the final manifest and the `done` marker, so a clip still encoding when the player leaves still lands in the package; when that final write fails the directory is kept, and the next launch tries to recover it and lists it unplayable with the corrupt reason only if recovery fails too.
 - A crash leaves the directory without `done`; the next launch recovers it by deriving the end time from the last journal event, then treats it like a normal recording.
 - At most 20 recordings and 2 GiB in total are kept. Finishing a recording and importing a package prune the oldest recordings first; the newest recording and the one just written are never pruned, so at least one recording always survives.
 - On launch and on every return to the main menu, completed recordings whose playable duration is under 3 minutes are removed in the background; the directory currently used by the menu backdrop or a replay is protected. The scan and deletion run on a worker, and a short recording that is still being finalized is left alone.
 
 ## Package format
 
-- Exporting writes one self-contained `.manorecord` archive (a ZIP of the directory contents) so any player can import and play it.
+- Exporting writes one self-contained `.manorecord` archive (a ZIP of the directory contents) so any player can import and play it. The archive is staged in a temporary file beside the output and renamed into place only on success, so a failed export never leaves a partial package the player could pick.
 - Importing validates the manifest and format version, extracts into a fresh directory under `recordings/` with a unique name, and never trusts archive entry paths. Format version 2 adds music events; version 1 packages stay importable and simply have no recorded music changes.
 - Imports and exports use the operating system file pickers; on Android they are the system document picker and its content URIs, which grants access without a storage permission.
 
@@ -41,7 +41,7 @@
 
 - Playback enters the same play screen as an observer: no character selection, no speech input, the server panel and its recorded player list and ping are shown as they were, and the present-character list omits observers.
 - The timeline sits above the row of play buttons above the dialog box, showing `current s / total s`. Clicking or dragging seeks; while dragging the playback pauses and the state at the target time is prepared on a worker, then playback resumes from the new position.
-- A voice that is still sounding at the seek target resumes from the matching offset. Voices are decoded from the recorded `voices/<n>.mp3` files; replay never synthesizes speech on the spot.
+- A voice that is still sounding at the seek target resumes from the matching offset. Voices are decoded from the recorded `voices/<n>.mp3` files; replay never synthesizes speech on the spot. Each voice is scheduled at the recorded start of its first chunk, not at the time its encode finished, so a slow encode never shifts it on the replay timeline.
 - Global music follows the host-published playlist ordinal recorded in the journal: a scene's own track still wins while it plays, and a seek to a position with the same ordinal keeps the current track running instead of restarting it; a different ordinal starts that track from its beginning. Playback stops at the end of the recording and offers play/pause.
 - Loading, seeking, state rebuilding and voice decoding all run on background threads; the room shown to the interface only swaps when the new state is ready.
 - Returning from replay goes back to the recording manager.
@@ -64,4 +64,4 @@
 
 ## Threading rule
 
-- Recording capture itself is cheap and runs on the direct caller; journalling, asset copying, MP3 encoding, library scans, package import and export, playback loading and seeking all run on worker threads. Apart from the tiny initial manifest, map and character writes made when a recording starts, no file read or write of the recording feature happens on the main thread.
+- Recording capture itself is cheap and runs on the direct caller; journalling, asset copying, MP3 encoding, library scans, package import and export, playback loading and seeking all run on worker threads. Apart from the initial manifest and map writes made when a recording starts, no file read or write of the recording feature happens on the main thread; a character definition reaches the journal from its worker too.

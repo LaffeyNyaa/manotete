@@ -21,6 +21,7 @@
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
+#include "mano/engine/media/wav.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
 #include "mano/inference/api.h"
@@ -152,54 +153,6 @@ void *chunk_userdata(const chunk_handler &on_chunk) {
     return const_cast<chunk_handler *>(&on_chunk);
 }
 
-void put_u32(std::uint8_t *cursor, std::uint32_t value) {
-    cursor[0] = static_cast<std::uint8_t>(value & 0xFFU);
-    cursor[1] = static_cast<std::uint8_t>((value >> 8) & 0xFFU);
-    cursor[2] = static_cast<std::uint8_t>((value >> 16) & 0xFFU);
-    cursor[3] = static_cast<std::uint8_t>((value >> 24) & 0xFFU);
-}
-
-void put_u16(std::uint8_t *cursor, std::uint16_t value) {
-    cursor[0] = static_cast<std::uint8_t>(value & 0xFFU);
-    cursor[1] = static_cast<std::uint8_t>((value >> 8) & 0xFFU);
-}
-
-std::vector<std::uint8_t> build_wave(const std::vector<float> &samples,
-                                     std::int32_t rate) {
-    const std::uint32_t data_size =
-        static_cast<std::uint32_t>(samples.size() * sizeof(std::int16_t));
-
-    const std::uint32_t padded_size = (data_size + 1U) & ~1U;
-
-    std::vector<std::uint8_t> wave(44 + padded_size, 0);
-    std::uint8_t *header = wave.data();
-
-    std::memcpy(header, "RIFF", 4);
-    put_u32(header + 4, 36U + padded_size);
-    std::memcpy(header + 8, "WAVE", 4);
-    std::memcpy(header + 12, "fmt ", 4);
-    put_u32(header + 16, 16);
-    put_u16(header + 20, 1);
-    put_u16(header + 22, 1);
-
-    const std::uint32_t sample_rate = static_cast<std::uint32_t>(rate);
-    put_u32(header + 24, sample_rate);
-    put_u32(header + 28, sample_rate * 2U);
-    put_u16(header + 32, 2);
-    put_u16(header + 34, 16);
-    std::memcpy(header + 36, "data", 4);
-    put_u32(header + 40, data_size);
-
-    std::int16_t *pcm = reinterpret_cast<std::int16_t *>(header + 44);
-
-    for (std::size_t index = 0; index < samples.size(); ++index) {
-        const float value = std::clamp(samples[index], -1.0f, 1.0f);
-        pcm[index] = static_cast<std::int16_t>(value * 32767.0f);
-    }
-
-    return wave;
-}
-
 std::string locate(const char *relative) {
     const char *base = SDL_GetBasePath();
 
@@ -322,7 +275,7 @@ bool bridge::impl::speaker_waveform(std::vector<std::uint8_t> &out,
 
     try {
         const media::clip voice = media::decode(path, 0);
-        waveform = build_wave(voice.samples, voice.sample_rate);
+        waveform = media::wav_encode_mono16(voice.samples, voice.sample_rate);
     } catch (const std::exception &) {
         core::log_warning(i18n::key::logVoiceSampleReadFailed, path.c_str());
         return false;

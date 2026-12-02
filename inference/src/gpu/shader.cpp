@@ -2,7 +2,6 @@
 
 #include <cstddef>
 
-#include "mano/inference/gpu/backend.h"
 #include "shaders_embedded.h"
 
 namespace mano::inference::gpu {

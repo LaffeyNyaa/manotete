@@ -1,5 +1,3 @@
-#include "play_panel_shared.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -53,7 +51,6 @@ constexpr int admin_button_size = 20;
 constexpr float login_modal_width = 460.0f;
 constexpr float login_modal_height = 184.0f;
 constexpr float modal_footer_gap = 16.0f;
-constexpr float modal_footer_height = 40.0f;
 constexpr float kick_modal_width = 640.0f;
 constexpr float kick_button_padding = 10.0f;
 constexpr int kick_button_size = 14;
@@ -135,10 +132,10 @@ void draw_server_summary(core::state &game, frame_state &frame,
         field_label(frame, {info_x, y, server_label_width, server_line_height},
                     engine::i18n::tr(entry.label), opacity);
 
-        text_style value_style =
-            make_style(static_cast<int>(engine::ui::theme::section_size),
-                       engine::ui::theme::body_text.scaled_alpha(opacity),
-                       text_align::Left, server_line_height);
+        text_style value_style = engine::ui::make_text_style(
+            static_cast<int>(engine::ui::theme::section_size),
+            engine::ui::theme::body_text.scaled_alpha(opacity),
+            text_align::Left, server_line_height);
 
         value_style.face = engine::ui::font_face::Title;
         value_style.ellipsis = true;
@@ -200,7 +197,7 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
 
         const rect row{body.x, y, body.w, table_row_height};
 
-        text_style style = make_style(
+        text_style style = engine::ui::make_text_style(
             table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
             text_align::Left, table_row_height);
 
@@ -327,7 +324,7 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
 
     const rect footer{
         area.x, area.y + row_gap + engine::ui::row_height + modal_footer_gap,
-        area.w, modal_footer_height};
+        area.w, engine::ui::theme::modal_footer_height};
 
     const dialog_action action = dialog_footer(
         frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
@@ -373,11 +370,12 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     engine::ui::modal_backdrop(frame, opacity);
 
     const play::room &room = *core::active_play_room(game);
-    const std::uint32_t listed = listed_players(room);
+    const std::uint32_t listed = room.people_count();
     const float rows_height = table_row_height * static_cast<float>(listed + 1);
 
     const float height = dialog_content_top + table_gap + rows_height +
-                         modal_footer_gap + modal_footer_height +
+                         modal_footer_gap +
+                         engine::ui::theme::modal_footer_height +
                          dialog_padding + engine::ui::theme::stroke;
 
     const rect box{(static_cast<float>(frame.dp_width) - kick_modal_width) *
@@ -409,7 +407,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     draw_table_head(frame, head, labels, widths, 3, opacity);
 
-    text_style style = make_style(
+    text_style style = engine::ui::make_text_style(
         table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
         text_align::Left, table_row_height);
 
@@ -419,9 +417,10 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         engine::i18n::tr(engine::i18n::key::adminKickPlayer);
 
     const float kick_width =
-        frame.text->measure(kick_label, make_style(kick_button_size,
-                                                   engine::ui::theme::body_text,
-                                                   text_align::Left, 0.0f)) +
+        frame.text->measure(kick_label,
+                            engine::ui::make_text_style(
+                                kick_button_size, engine::ui::theme::body_text,
+                                text_align::Left, 0.0f)) +
         (kick_button_padding + engine::ui::theme::stroke) * 2.0f;
 
     float y = top + table_row_height;
@@ -467,7 +466,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     }
 
     const rect footer{area.x, y + modal_footer_gap, area.w,
-                      modal_footer_height};
+                      engine::ui::theme::modal_footer_height};
 
     button_style close_style;
     close_style.alpha = opacity;
@@ -478,10 +477,6 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         ready) {
         state.kick_modal_open = false;
     }
-}
-
-std::string_view play_ping_text(std::uint32_t ping, play_state &state) {
-    return ping_text(ping, state.ping_text);
 }
 
 } // namespace mano::game::ui

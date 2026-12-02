@@ -1,0 +1,173 @@
+#include "recording_manager_shared.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/theme.h"
+
+#include "mano/game/core/recording_flow.h"
+#include "mano/game/core/state.h"
+#include "mano/game/recording/library.h"
+#include "mano/game/ui/cards.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/screen.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::widget_key;
+
+namespace key = engine::i18n::key;
+namespace theme = engine::ui::theme;
+
+/** `text` without the surrounding whitespace, so a name of only spaces is
+    rejected like an empty one. */
+std::string trim_space(std::string_view text) {
+    const std::size_t begin = text.find_first_not_of(" \t\r\n");
+
+    if (begin == std::string_view::npos) {
+        return {};
+    }
+
+    const std::size_t end = text.find_last_not_of(" \t\r\n");
+
+    return std::string(text.substr(begin, end - begin + 1));
+}
+
+} // namespace
+
+void draw_rename_dialog(core::state &game, frame_state &frame,
+                        recording_manager_state &state) {
+    state.rename_modal.target = state.rename_open ? 1.0f : 0.0f;
+
+    const float alpha = std::clamp(state.rename_modal.current, 0.0f, 1.0f);
+
+    const bool ready = !frame.blocked && state.rename_open &&
+                       state.rename_modal.current >= 1.0f;
+
+    const float height = dialog_content_top + row_gap + engine::ui::row_height +
+                         dialog_footer_gap + theme::modal_footer_height +
+                         dialog_padding + theme::stroke;
+
+    const rect box{(static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
+                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
+                   dialog_width, height};
+
+    engine::ui::modal_backdrop(frame, alpha);
+
+    std::optional<input_block> guard;
+
+    if (!ready) {
+        guard.emplace(frame);
+    }
+
+    const rect content = dialog_panel(
+        frame, box, engine::i18n::tr(key::recordingRenameTitle), alpha);
+
+    const rect field{content.x, content.y + row_gap, content.w,
+                     engine::ui::row_height};
+
+    const widget_id field_id = widget_key("recording-rename-input");
+
+    if (state.name_focus && ready) {
+        frame.focus_id = field_id;
+        state.name_focus = false;
+    }
+
+    const engine::ui::text_input_result result = text_field(
+        frame, field_id, field, state.name, state.name.size() - 1, alpha);
+
+    const std::string name =
+        trim_space(buffer_text(state.name.data(), state.name.size()));
+
+    const rect footer{content.x, content.bottom() - theme::modal_footer_height,
+                      content.w, theme::modal_footer_height};
+
+    dialog_action action =
+        dialog_footer(frame, footer, engine::i18n::tr(key::commonOk),
+                      engine::i18n::tr(key::commonCancel), true, !name.empty(),
+                      alpha, widget_key("recording-rename-confirm"),
+                      widget_key("recording-rename-cancel"));
+
+    if (!ready) {
+        return;
+    }
+
+    if (result.submitted && !name.empty()) {
+        action = dialog_action::Confirm;
+    }
+
+    if (action == dialog_action::Cancel || escape_pressed(frame)) {
+        state.rename_open = false;
+        state.rename_modal.target = 0.0f;
+        frame.focus_id = 0;
+
+        return;
+    }
+
+    if (action != dialog_action::Confirm) {
+        return;
+    }
+
+    const std::vector<recording::recording_info> &entries =
+        game.recordings->entries();
+
+    if (state.selected < entries.size()) {
+        game.recordings->rename(state.selected, name);
+
+        state.pending_action = recording_manager_state::action::Rename;
+    }
+
+    state.rename_open = false;
+    state.rename_modal.target = 0.0f;
+}
+
+void draw_delete_dialog(core::state &game, frame_state &frame,
+                        recording_manager_state &state) {
+    state.delete_modal.target = state.delete_open ? 1.0f : 0.0f;
+
+    const float alpha = std::clamp(state.delete_modal.current, 0.0f, 1.0f);
+
+    const bool ready = !frame.blocked && state.delete_open &&
+                       state.delete_modal.current >= 1.0f;
+
+    const std::vector<recording::recording_info> &entries =
+        game.recordings->entries();
+
+    std::string body;
+
+    if (state.selected < entries.size()) {
+        body = engine::i18n::format(key::recordingDeleteBody,
+                                    entries[state.selected].name.c_str());
+    }
+
+    const card_dialog_action action =
+        draw_delete_modal(frame, alpha, ready, body);
+
+    if (action == card_dialog_action::Confirm) {
+        if (state.selected < entries.size()) {
+            game.recordings->remove(state.selected);
+
+            state.pending_action = recording_manager_state::action::Delete;
+        }
+
+        core::sync_menu_background_library(game);
+
+        state.delete_open = false;
+        state.delete_modal.target = 0.0f;
+    } else if (action == card_dialog_action::Cancel) {
+        state.delete_open = false;
+        state.delete_modal.target = 0.0f;
+    }
+}
+
+} // namespace mano::game::ui

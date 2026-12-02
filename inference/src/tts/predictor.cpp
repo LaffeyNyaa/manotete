@@ -1,9 +1,8 @@
-/* Code predictor: per frame acoustic code generation. */
-
 #include "mano/inference/tts/state.h"
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -252,7 +251,6 @@ void head_cpu(predictor &pred, ops::arena &memory, const float *state,
                 pred.n_code_vocab, logits, memory);
 }
 
-/** Produces one codebook's logits from one predictor sub-step. */
 int predictor_codes(predictor &pred, runtime &execution, ops::arena &memory,
                     float *x, int position, int step_index, float *logits,
                     float *state) {

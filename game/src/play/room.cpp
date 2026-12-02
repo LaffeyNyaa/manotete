@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -17,6 +16,7 @@
 
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
+#include "mano/game/play/stage_motion.h"
 
 namespace mano::game::play {
 
@@ -291,26 +291,14 @@ void presence_notice(room &target, const net::message_player &info,
                      std::string_view key, bool character) {
     const std::string name = notice_name(info, character);
 
-    std::array<char, net::name_capacity + 16> buffer{};
-
-    const std::string_view format = engine::i18n::tr(key);
-
-    std::snprintf(buffer.data(), buffer.size(), format.data(), name.c_str());
-
-    push_notice(target, std::string(buffer.data()));
+    push_notice(target, engine::i18n::format(key, name.c_str()));
 }
 
 void speech_notice(room &target, const std::string &name,
                    const std::string &text) {
-    std::array<char, net::chat_capacity + net::name_capacity + 16> buffer{};
-
-    const std::string_view format =
-        engine::i18n::tr(engine::i18n::key::playNoticeSpeech);
-
-    std::snprintf(buffer.data(), buffer.size(), format.data(), name.c_str(),
-                  text.c_str());
-
-    push_notice(target, std::string(buffer.data()));
+    push_notice(target,
+                engine::i18n::format(engine::i18n::key::playNoticeSpeech,
+                                     name.c_str(), text.c_str()));
 }
 
 void emit_room_notices(room &target, const std::vector<player> &previous,
@@ -612,7 +600,7 @@ void update_sprite_targets(room &target) {
 
 void update_animations(room &target, float delta) {
     for (player &member : target.players) {
-        const float alpha_step = delta * 6.0f;
+        const float alpha_step = delta * stage_motion::sprite_fade_rate;
 
         if (member.alpha < member.target_alpha) {
             member.alpha =
@@ -622,7 +610,7 @@ void update_animations(room &target, float delta) {
                 SDL_max(member.target_alpha, member.alpha - alpha_step);
         }
 
-        const float omega = 10.0f;
+        const float omega = stage_motion::sprite_slide_omega;
         const float offset = member.x - member.target_x;
         const float decay = std::exp(-omega * delta);
 
@@ -638,7 +626,8 @@ void update_animations(room &target, float delta) {
         }
 
         if (member.previous_valid) {
-            member.expression_fade += delta * 5.0f;
+            member.expression_fade +=
+                delta * stage_motion::sprite_expression_fade_rate;
 
             if (member.expression_fade >= 1.0f) {
                 member.expression_fade = 1.0f;

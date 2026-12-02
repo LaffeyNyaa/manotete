@@ -140,7 +140,6 @@ void reset_screen_view(core::state &game, core::screen from) {
         break;
 
     case core::screen::CharacterEdit:
-
         if (game.character_view) {
             game.character_view->expressions_ready = false;
         }
@@ -158,7 +157,6 @@ void reset_screen_view(core::state &game, core::screen from) {
         break;
 
     case core::screen::SceneEdit:
-
         if (game.scene_view) {
             game.scene_view->preview_ready = false;
             game.scene_view->preview_fade.current = 0.0f;
@@ -202,17 +200,19 @@ bool screen_assets_ready(core::state &game, core::screen target) {
 
 bool screen_paths_ready(core::state &game,
                         const std::vector<std::string> &paths) {
-    for (const std::string &path : paths) {
-        game.assets->prefetch(screen_path(game, path));
-    }
+    bool ready = true;
 
     for (const std::string &path : paths) {
-        if (!game.assets->settled(screen_path(game, path))) {
-            return false;
+        const std::string resolved = screen_path(game, path);
+
+        game.assets->prefetch(resolved);
+
+        if (!game.assets->settled(resolved)) {
+            ready = false;
         }
     }
 
-    return true;
+    return ready;
 }
 
 void release_screen_assets(core::state &game, core::screen from) {

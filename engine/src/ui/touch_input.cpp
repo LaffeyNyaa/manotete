@@ -53,7 +53,6 @@ void update_pinch(state &value) {
         value.zoom_scale *= separation / value.pinch_distance;
     }
 
-    value.pinch_center = center;
     value.pinch_distance = separation;
     value.pinching = true;
     value.suppress_click = true;

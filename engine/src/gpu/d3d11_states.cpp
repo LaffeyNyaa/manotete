@@ -16,25 +16,15 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 
+#include "d3d11_common.h"
 #include "shaders_embedded.h"
 
 namespace mano::engine::gpu {
 
 namespace {
 
-template <typename T> void release(T *&pointer) {
-    if (pointer != nullptr) {
-        pointer->Release();
-        pointer = nullptr;
-    }
-}
-
-template <typename Interface> const IID &iid_of() {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wlanguage-extension-token"
-    return __uuidof(Interface);
-#pragma clang diagnostic pop
-}
+using d3d11_detail::iid_of;
+using d3d11_detail::release;
 
 DXGI_FORMAT dxgi_format(texture_format format) {
     return format == texture_format::R8 ? DXGI_FORMAT_R8_UNORM
@@ -92,6 +82,7 @@ struct d3d11_states::impl {
     pipeline current_pipeline = pipeline::None;
 
     float clip_rect[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    bool clip_set = false;
     bool text_mode = false;
 
     ID3D11DepthStencilState *create_depth_state();
@@ -441,10 +432,15 @@ void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
     impl_->context->RSSetState(impl_->rasterizer);
     impl_->context->OMSetRenderTargets(1, &target, depth_stencil_view);
     impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
+    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0u);
     impl_->context->PSSetSamplers(0, 1, &impl_->sampler);
 
     impl_->context->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    // The frame clear resets the scissor to the full frame, so the first clip
+    // of this frame must reach the context again even when it repeats.
+    impl_->clip_set = false;
 }
 
 bool d3d11_states::upload_stream(const void *vertices, std::size_t vertex_bytes,
@@ -504,6 +500,12 @@ void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
 }
 
 void d3d11_states::set_clip(const float rect[4]) {
+    if (impl_->clip_set && impl_->clip_rect[0] == rect[0] &&
+        impl_->clip_rect[1] == rect[1] && impl_->clip_rect[2] == rect[2] &&
+        impl_->clip_rect[3] == rect[3]) {
+        return;
+    }
+
     std::copy_n(rect, 4, impl_->clip_rect);
     impl_->upload_fragment_uniforms();
 
@@ -513,6 +515,7 @@ void d3d11_states::set_clip(const float rect[4]) {
                             static_cast<LONG>(rect[1] + rect[3])};
 
     impl_->context->RSSetScissorRects(1, &region);
+    impl_->clip_set = true;
 }
 
 void d3d11_states::set_text_mode(bool sdf) {
@@ -532,8 +535,6 @@ void d3d11_states::bind_texture(std::uint32_t slot, std::uintptr_t handle) {
 void d3d11_states::draw(state &frame_state, std::size_t first_index,
                         std::uint32_t count) {
     static_cast<void>(frame_state);
-    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0u);
-    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
     impl_->context->DrawIndexed(count, static_cast<UINT>(first_index), 0);
 }
 
@@ -551,6 +552,8 @@ void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
 
     use_pipeline(pipeline::Ui, 800, 600);
     set_clip(clip);
+    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
+    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0u);
     draw(frame_state, 0, 6);
 }
 
@@ -566,6 +569,14 @@ void d3d11_states::shutdown() {
     release(impl_->blend);
     release(impl_->depth_state_off);
     release(impl_->sampler);
+
+    // A later create() starts from a cleared context, so the caches must not
+    // claim bindings and uploads that no longer exist.
+    impl_->vertex_capacity = 0;
+    impl_->index_capacity = 0;
+    impl_->current_pipeline = pipeline::None;
+    impl_->clip_set = false;
+    impl_->text_mode = false;
 }
 
 } // namespace mano::engine::gpu

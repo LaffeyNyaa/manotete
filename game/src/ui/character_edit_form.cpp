@@ -1,3 +1,5 @@
+#include "character_edit_form.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -9,8 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include <SDL3/SDL.h>
-
+#include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/text_engine.h"
@@ -27,7 +28,7 @@
 #include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
-#include "character_edit_shared.h"
+#include "character_edit_layout.h"
 
 namespace mano::game::ui {
 
@@ -47,8 +48,9 @@ constexpr float channel_label_width = 24.0f;
 constexpr float channel_input_width = 76.0f;
 constexpr float channel_gap = 8.0f;
 constexpr float term_row_gap = 8.0f;
-constexpr float side_button_extra = 8.0f;
 constexpr float terms_panel_width = 640.0f;
+constexpr float scrollbar_width = 10.0f;
+constexpr float side_button_extra = 8.0f;
 constexpr float hover_speed = 8.0f;
 constexpr float press_speed = 14.0f;
 constexpr int label_size = 16;
@@ -63,14 +65,24 @@ std::string_view file_name(std::string_view path) {
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
+constexpr std::array<std::string_view, 3> gender_keys{
+    engine::i18n::key::genderMale, engine::i18n::key::genderFemale,
+    engine::i18n::key::genderOther};
+
 std::vector<std::string> gender_options() {
-    return {std::string(engine::i18n::tr(engine::i18n::key::genderMale)),
-            std::string(engine::i18n::tr(engine::i18n::key::genderFemale)),
-            std::string(engine::i18n::tr(engine::i18n::key::genderOther))};
+    std::vector<std::string> options;
+    options.reserve(gender_keys.size());
+
+    for (const std::string_view key : gender_keys) {
+        options.emplace_back(engine::i18n::tr(key));
+    }
+
+    return options;
 }
 
 std::vector<std::string> tts_options() {
     std::vector<std::string> options;
+    options.reserve(static_cast<std::size_t>(data::tts_language::Count));
 
     for (int index = 0; index < static_cast<int>(data::tts_language::Count);
          ++index) {
@@ -82,15 +94,11 @@ std::vector<std::string> tts_options() {
 }
 
 std::string_view gender_label(int index) {
-    constexpr std::array<std::string_view, 3> keys{
-        engine::i18n::key::genderMale, engine::i18n::key::genderFemale,
-        engine::i18n::key::genderOther};
-
-    if (index < 0 || static_cast<std::size_t>(index) >= keys.size()) {
-        return engine::i18n::tr(keys.front());
+    if (index < 0 || static_cast<std::size_t>(index) >= gender_keys.size()) {
+        return engine::i18n::tr(gender_keys.front());
     }
 
-    return engine::i18n::tr(keys[static_cast<std::size_t>(index)]);
+    return engine::i18n::tr(gender_keys[static_cast<std::size_t>(index)]);
 }
 
 std::string_view tts_label_of(int index) {
@@ -129,10 +137,9 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
     frame.draw->stroke(box, engine::ui::theme::accent_deep.scaled_alpha(alpha),
                        radius, engine::ui::theme::stroke);
 
-    text_style style;
-    style.size = 18;
-    style.align = text_align::Center;
-    style.line_height = box.h;
+    text_style style = engine::ui::make_text_style(
+        18, engine::ui::theme::body_text, text_align::Center, box.h);
+
     style.tint = style.tint.scaled_alpha(alpha);
 
     frame.text->draw(*frame.draw, label_text, box, style);
@@ -151,38 +158,13 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
     return pressed;
 }
 
-/** The row geometry of the term modal. */
-struct terms_metrics {
-    float height = 0.0f;
-};
-
-terms_metrics measure_terms(const frame_state &frame, std::size_t terms,
-                            bool has_notice) {
-    text_style style;
-    style.size = 18;
-    const float line = frame.text->line_height(style);
-
-    terms_metrics metrics;
-
-    const float rows =
-        static_cast<float>(terms) * (term_row_gap + engine::ui::row_height);
-
-    const float notice = has_notice ? term_row_gap + line : 0.0f;
-
-    const float body = term_row_gap + engine::ui::row_height + rows + notice +
-                       message_gap + dialog_footer_height;
-
-    metrics.height = 59.0f + body + dialog_padding + engine::ui::theme::stroke;
-
-    return metrics;
-}
-
 /** Draws centered text that may overflow its narrow column, so it must be
     painted after the widgets it overlaps. */
 void centered_label(frame_state &frame, float center_x, const rect &row,
                     std::string_view text, int size, color tint) {
-    text_style style;
-    style.size = static_cast<float>(size);
+    const text_style style =
+        engine::ui::make_text_style(size, engine::ui::theme::body_text);
+
     const float width = frame.text->measure(text, style) + 4.0f;
 
     label(frame, {center_x - width * 0.5f, row.y, width, row.h}, text, size,
@@ -199,9 +181,7 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     engine::ui::widget_state &state = frame.state(id);
     const rect content = box.inset(12.0f, 5.0f, 12.0f, 5.0f);
 
-    text_style style;
-    style.size = 18;
-    style.tint = tint;
+    const text_style style = engine::ui::make_text_style(18, tint);
 
     frame.draw->push_clip(content);
 
@@ -214,25 +194,18 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     frame.draw->pop_clip();
 }
 
-/** The text the name field shows when it holds `stored`, so a stored name
-    clipped to the field capacity is not mistaken for a pending edit. */
-std::string shown_name(const std::string &stored) {
-    std::array<char, data::name_capacity> buffer{};
-
-    store_text(buffer.data(), buffer.size(), stored);
-
-    return buffer_text(buffer.data(), buffer.size());
+/** A dropdown keeps painting its option panel while it opens or closes, so its
+    labels must exist then even though the button alone would not need them. */
+bool dropdown_visible(frame_state &frame, widget_id id, bool open) {
+    return open || frame.state(id).reveal > 0.0f;
 }
 
 /** Fills the localized `%s` of a message with the name the player typed. */
 void report_name_error(core::state &game, std::string_view reason,
                        const std::string &name) {
-    const std::string format(engine::i18n::tr(reason));
+    const std::string message = engine::i18n::format(reason, name.c_str());
 
-    std::array<char, core::message_capacity> message{};
-
-    SDL_snprintf(message.data(), message.size(), format.c_str(), name.c_str());
-    editor::set_message(game.character_editor.message.data(), message.data());
+    editor::set_message(game.character_editor.message.data(), message.c_str());
 }
 
 /** Commits the name field once it loses focus or its edit is submitted; the
@@ -240,13 +213,18 @@ void report_name_error(core::state &game, std::string_view reason,
     nothing and reports why. */
 void commit_character_name(core::state &game, character_state &view,
                            data::character &entry) {
-    const std::string raw = buffer_text(view.name.data(), view.name.size());
+    // The field buffer is always null-terminated, so this avoids a copy on the
+    // path that runs every frame the field is not focused.
+    const std::string_view typed(view.name.data());
 
-    if (raw == shown_name(entry.name)) {
+    std::array<char, data::name_capacity> stored{};
+    store_text(stored.data(), stored.size(), entry.name);
+
+    if (typed == std::string_view(stored.data())) {
         return;
     }
 
-    const std::string value = data::name_trim(raw);
+    const std::string_view value = engine::core::trim_ascii(typed);
 
     if (value == entry.name && value == entry.id) {
         return;
@@ -254,16 +232,32 @@ void commit_character_name(core::state &game, character_state &view,
 
     const std::string old_id = entry.id;
 
+    std::vector<std::string> previous_sprites;
+
+    if (value != entry.id) {
+        previous_sprites.reserve(entry.expressions.size());
+
+        for (const data::expression &item : entry.expressions) {
+            previous_sprites.push_back(item.sprite);
+        }
+    }
+
     const std::string_view failure = data::character_rename(
         *game.data, game.character_editor.character_index, value);
 
     if (!failure.empty()) {
-        report_name_error(game, failure, value);
+        report_name_error(game, failure, std::string(value));
 
         return;
     }
 
     game.character_editor.message[0] = '\0';
+
+    // The rename moves the sprite files, so their textures are cached under
+    // paths that nothing references again.
+    for (const std::string &sprite : previous_sprites) {
+        editor::forget_texture(game, sprite);
+    }
 
     if (old_id != entry.id &&
         core::remap_lobby_character(game, old_id, entry.id)) {
@@ -294,9 +288,8 @@ void sync_character(core::state &game, character_state &view,
     std::snprintf(view.blue.data(), view.blue.size(), "%u",
                   static_cast<unsigned>(blue));
 
-    view.gender_index =
-        std::clamp(static_cast<int>(entry.gender), 0,
-                   static_cast<int>(gender_options().size()) - 1);
+    view.gender_index = std::clamp(static_cast<int>(entry.gender), 0,
+                                   static_cast<int>(gender_keys.size()) - 1);
 
     view.tts_index =
         std::clamp(static_cast<int>(entry.speech_language), 0,
@@ -315,18 +308,38 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         return;
     }
 
-    const bool empty = entry->terms.empty();
-    const bool at_capacity = entry->terms.size() >= data::term_capacity;
+    const std::size_t count = entry->terms.size();
+    const bool empty = count == 0;
+    const bool at_capacity = count >= data::term_capacity;
+    const bool has_notice = empty || at_capacity;
 
-    const terms_metrics metrics =
-        measure_terms(frame, entry->terms.size(), empty || at_capacity);
+    const float line = frame.text->line_height(
+        engine::ui::make_text_style(18, engine::ui::theme::secondary));
+
+    const float notice_height = has_notice ? term_row_gap + line : 0.0f;
+
+    const float header_row_height = engine::ui::row_height;
+    const float row_pitch = term_row_gap + engine::ui::row_height;
+    const float rows_height = static_cast<float>(count) * row_pitch;
+
+    const float fixed_body = header_row_height + notice_height + message_gap +
+                             engine::ui::theme::modal_footer_height;
+
+    const float max_list_height = std::max(
+        0.0f, frame.dp_height - page_padding_y * 2.0f - dialog_content_top -
+                  dialog_padding - engine::ui::theme::stroke - fixed_body);
+
+    const float list_height = std::min(rows_height, max_list_height);
+
+    const float height = dialog_content_top + fixed_body + list_height +
+                         dialog_padding + engine::ui::theme::stroke;
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
     const bool ready = interactive && alpha >= 1.0f;
 
     const rect box{(frame.dp_width - terms_panel_width) * 0.5f,
-                   (frame.dp_height - metrics.height) * 0.5f, terms_panel_width,
-                   metrics.height};
+                   (frame.dp_height - height) * 0.5f, terms_panel_width,
+                   height};
 
     engine::ui::modal_backdrop(frame, alpha);
 
@@ -339,37 +352,20 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::termsTitle), alpha);
 
-    const float header_top = content.y + term_row_gap;
-
     const float add_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonAdd)) +
         side_button_extra;
 
-    const float column_width = (content.w - add_width - body_gap) * 0.5f;
-
-    label(frame, {content.x, header_top, column_width, engine::ui::row_height},
-
-          engine::i18n::tr(engine::i18n::key::termsSource), label_size,
-          engine::ui::theme::secondary.scaled_alpha(alpha));
-
-    label(frame,
-
-          {content.x + column_width, header_top, column_width,
-           engine::ui::row_height},
-
-          engine::i18n::tr(engine::i18n::key::termsTarget), label_size,
-          engine::ui::theme::secondary.scaled_alpha(alpha));
-
-    const rect add_box{content.right() - add_width, header_top, add_width,
-                       engine::ui::row_height};
-
     engine::ui::button_style add_style;
     add_style.alpha = alpha;
+    add_style.disabled = at_capacity;
+
+    const rect add_box{content.right() - add_width, content.y, add_width,
+                       header_row_height};
 
     if (engine::ui::button(frame, widget_key("terms-add"), add_box,
                            engine::i18n::tr(engine::i18n::key::commonAdd),
-                           add_style) &&
-        !at_capacity) {
+                           add_style)) {
         entry->term_add();
     }
 
@@ -377,14 +373,68 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonDelete)) +
         side_button_extra;
 
+    const float row_width = content.w - scrollbar_width;
+
     const float input_width =
-        (content.w - delete_width - body_gap * 2.0f) * 0.5f;
+        (row_width - delete_width - body_gap * 2.0f) * 0.5f;
 
-    float row_top = header_top + engine::ui::row_height;
+    label(frame, {content.x, content.y, input_width, header_row_height},
 
-    for (std::size_t index = 0; index < entry->terms.size(); ++index) {
-        row_top += term_row_gap;
-        const rect row{content.x, row_top, content.w, engine::ui::row_height};
+          engine::i18n::tr(engine::i18n::key::termsSource), label_size,
+          engine::ui::theme::secondary.scaled_alpha(alpha));
+
+    label(frame,
+
+          {content.x + input_width + body_gap, content.y, input_width,
+           header_row_height},
+
+          engine::i18n::tr(engine::i18n::key::termsTarget), label_size,
+          engine::ui::theme::secondary.scaled_alpha(alpha));
+
+    const rect list_box{content.x, content.y + header_row_height, content.w,
+                        list_height};
+
+    const bool scrollable = rows_height > list_height;
+
+    if (scrollable) {
+        // Rows hidden by the clip keep their hit boxes, so presses on the
+        // labels above and the notice below must be claimed before the rows.
+        engine::ui::pressable(
+            frame, widget_key("terms-list-top"),
+            {content.x, content.y, content.w, header_row_height},
+
+            frame.state(widget_key("terms-list-top")), true);
+
+        engine::ui::pressable(frame, widget_key("terms-list-bottom"),
+
+                              {content.x, list_box.bottom(), content.w,
+                               notice_height + message_gap},
+
+                              frame.state(widget_key("terms-list-bottom")),
+                              true);
+
+        // A closed window keeps the scroll offset at its top, so the next term
+        // list opens at the first row instead of somewhere mid-list.
+        if (!game.character_editor.terms_modal_open) {
+            widget_state &scroll = frame.state(widget_key("terms-scroll"));
+
+            scroll.scroll = 0.0f;
+            scroll.scroll_shown = 0.0f;
+        }
+    }
+
+    float offset = 0.0f;
+
+    if (count > 0) {
+        offset = engine::ui::scroll_area(frame, widget_key("terms-scroll"),
+                                         list_box, rows_height);
+    }
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const rect row{list_box.x,
+                       list_box.y + term_row_gap +
+                           static_cast<float>(index) * row_pitch - offset,
+                       row_width, engine::ui::row_height};
 
         if (frame.hot(row)) {
             frame.draw->fill(
@@ -412,33 +462,35 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 
             break;
         }
-
-        row_top += engine::ui::row_height;
     }
 
-    float footer_top = row_top + message_gap;
+    if (count > 0) {
+        engine::ui::scroll_area_end(frame, widget_key("terms-scroll"), list_box,
+                                    rows_height, offset, alpha);
+    }
 
-    if (empty || at_capacity) {
-        text_style style;
-        style.size = 18;
-        const float line = frame.text->line_height(style);
-        const rect notice{content.x, row_top + term_row_gap, content.w, line};
+    if (has_notice) {
+        const rect notice{content.x, list_box.bottom() + term_row_gap,
+                          content.w, line};
 
         label(frame, notice,
               engine::i18n::tr(empty ? engine::i18n::key::termsEmpty
                                      : engine::i18n::key::termsLimit),
               18, engine::ui::theme::secondary.scaled_alpha(alpha));
-
-        footer_top = notice.bottom() + message_gap;
     }
 
-    const dialog_action action = dialog_footer(
-        frame, {content.x, footer_top, content.w, dialog_footer_height},
+    const float footer_top = list_box.bottom() + notice_height + message_gap;
 
-        engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), false, true, alpha,
-        widget_key("character-dialog-confirm"),
-        widget_key("character-dialog-cancel"));
+    const dialog_action action =
+        dialog_footer(frame,
+
+                      {content.x, footer_top, content.w,
+                       engine::ui::theme::modal_footer_height},
+
+                      engine::i18n::tr(engine::i18n::key::commonOk),
+                      engine::i18n::tr(engine::i18n::key::commonCancel), false,
+                      true, alpha, widget_key("character-dialog-confirm"),
+                      widget_key("character-dialog-cancel"));
 
     if (!ready) {
         return;
@@ -523,7 +575,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     }
 
     if (color_changed) {
-        save_character(game, entry);
+        game.data->character_save(entry);
     }
 
     x = color_row.control.x;
@@ -539,16 +591,13 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         x += channel_label_width + channel_input_width + channel_gap;
     }
 
-    const std::vector<std::string> genders = gender_options();
     const widget_id gender_id = widget_key("dd-gender");
 
     engine::ui::dropdown_button(frame, gender_id, gender_row.control,
                                 gender_label(view.gender_index),
                                 view.gender_open);
 
-    panel.cover(view.gender_open, gender_row.control, genders.size());
-
-    const std::vector<std::string> tts = tts_options();
+    panel.cover(view.gender_open, gender_row.control, gender_keys.size());
 
     const float terms_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::terms)) +
@@ -566,7 +615,8 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     engine::ui::dropdown_button(frame, tts_id, tts_box,
                                 tts_label_of(view.tts_index), view.tts_open);
 
-    panel.cover(view.tts_open, tts_box, tts.size());
+    panel.cover(view.tts_open, tts_box,
+                static_cast<std::size_t>(data::tts_language::Count));
 
     if (engine::ui::button(frame, widget_key("char-terms"), terms_box,
                            engine::i18n::tr(engine::i18n::key::terms))) {
@@ -576,27 +626,26 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         view.tts_open = false;
     }
 
-    int selected_gender = view.gender_index;
+    if (dropdown_visible(frame, gender_id, view.gender_open)) {
+        const std::vector<std::string> options = gender_options();
 
-    const int picked_gender =
-        dropdown_animated(frame, gender_id, gender_row.control, genders,
-                          selected_gender, view.gender_open);
-
-    if (picked_gender >= 0) {
-        view.gender_index = picked_gender;
-
-        entry.gender = static_cast<data::gender_kind>(picked_gender);
-        save_character(game, entry);
+        if (dropdown_animated(frame, gender_id, gender_row.control, options,
+                              view.gender_index, view.gender_open) >= 0) {
+            entry.gender = static_cast<data::gender_kind>(view.gender_index);
+            game.data->character_save(entry);
+        }
     }
 
-    const int picked_tts = dropdown_animated(frame, tts_id, tts_box, tts,
-                                             view.tts_index, view.tts_open);
+    if (dropdown_visible(frame, tts_id, view.tts_open)) {
+        const std::vector<std::string> options = tts_options();
 
-    if (picked_tts >= 0) {
-        view.tts_index = picked_tts;
+        if (dropdown_animated(frame, tts_id, tts_box, options, view.tts_index,
+                              view.tts_open) >= 0) {
+            entry.speech_language =
+                static_cast<data::tts_language>(view.tts_index);
 
-        entry.speech_language = static_cast<data::tts_language>(picked_tts);
-        save_character(game, entry);
+            game.data->character_save(entry);
+        }
     }
 }
 
@@ -636,9 +685,8 @@ void draw_voice_sample(core::state &game, frame_state &frame,
     }
 
     if (game.character_editor.message[0] != '\0') {
-        text_style style;
-        style.size = 18;
-        const float line = frame.text->line_height(style);
+        const float line = frame.text->line_height(
+            engine::ui::make_text_style(18, engine::ui::theme::secondary));
 
         label(
             frame,
@@ -658,14 +706,10 @@ void close_terms_modal(core::state &game) {
 
     if (data::character *entry = editor::current_character(game)) {
         entry->terms = editor.terms_snapshot;
-        save_character(game, *entry);
+        game.data->character_save(*entry);
     }
 
     editor.terms_modal_open = false;
-
-    if (game.character_view != nullptr) {
-        game.character_view->term_scroll = 0.0f;
-    }
 }
 
 void confirm_terms_modal(core::state &game) {
@@ -676,14 +720,10 @@ void confirm_terms_modal(core::state &game) {
     }
 
     if (data::character *entry = editor::current_character(game)) {
-        save_character(game, *entry);
+        game.data->character_save(*entry);
     }
 
     editor.terms_modal_open = false;
-
-    if (game.character_view != nullptr) {
-        game.character_view->term_scroll = 0.0f;
-    }
 }
 
 } // namespace mano::game::ui

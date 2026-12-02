@@ -15,11 +15,11 @@ int dequantize_f32(const void *data, std::uint64_t element_count, float *out);
 
 int dequantize_f16(const void *data, std::uint64_t element_count, float *out);
 
-/** Dequantizes element_count Q4_K values, a multiple of 256, into out. */
+/** element_count Q4_K values, a multiple of 256, are dequantized into out. */
 int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
                     float *out);
 
-/** Dequantizes element_count Q6_K values, a multiple of 256, into out. */
+/** element_count Q6_K values, a multiple of 256, are dequantized into out. */
 int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
                     float *out);
 

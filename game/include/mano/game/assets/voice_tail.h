@@ -22,10 +22,8 @@ struct voice_tail {
 /** RMS loudness of a pcm chunk in the 0..1 sample range. */
 float voice_tail_rms_of(const std::vector<std::int16_t> &samples);
 
-/** Routes one streamed chunk of an utterance: quiet chunks after the first
-    are held until a louder chunk proves speech continues, and the closing
-    chunk discards whatever is still held. Every chunk to deliver, including
-    `chunk` itself unless it was held, is appended to `deliver` in order. */
+/** Routes one chunk: quiet chunks after the first are held until a louder one
+    proves speech continues; delivered chunks go to `deliver` in order. */
 void voice_tail_process(voice_tail &tail, voice_chunk chunk,
                         std::vector<voice_chunk> &deliver);
 

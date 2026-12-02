@@ -118,7 +118,8 @@ TEST_CASE("caret input restart and selection stay fully visible", "[ui]") {
     REQUIRE(state.caret_phase == 0.0f);
 }
 
-TEST_CASE("a full field replaces its selection with the new text", "[ui]") {
+TEST_CASE("text insertion respects the limit after replacing a selection",
+          "[ui]") {
     std::string text = "13131";
     std::size_t caret = text.size();
     std::size_t anchor = 0;
@@ -127,6 +128,23 @@ TEST_CASE("a full field replaces its selection with the new text", "[ui]") {
     REQUIRE(text == "9");
     REQUIRE(caret == 1);
     REQUIRE(anchor == 1);
+
+    text = "123";
+    caret = 3;
+    anchor = 0;
+
+    REQUIRE_FALSE(
+        text_insert(text, caret, anchor, "4567", 3, text_charset::Digits));
+
+    REQUIRE(text == "123");
+    REQUIRE(caret == 3);
+    REQUIRE(anchor == 0);
+
+    REQUIRE(text_insert(text, caret, anchor, "45", 3, text_charset::Digits));
+
+    REQUIRE(text == "45");
+    REQUIRE(caret == 2);
+    REQUIRE(anchor == 2);
 }
 
 TEST_CASE("text insertion filters only the characters being inserted", "[ui]") {
@@ -146,12 +164,10 @@ TEST_CASE("text insertion filters only the characters being inserted", "[ui]") {
     REQUIRE(text == "a12");
     REQUIRE(caret == 3);
     REQUIRE(anchor == 3);
-}
 
-TEST_CASE("pasting filters the clipboard before it reaches the field", "[ui]") {
-    std::string text = "12";
-    std::size_t caret = 2;
-    std::size_t anchor = 2;
+    text = "12";
+    caret = 2;
+    anchor = 2;
 
     REQUIRE(
         text_insert(text, caret, anchor, "1:3\n7 ", 0, text_charset::Digits));
@@ -170,26 +186,6 @@ TEST_CASE("a limit of zero lets the text grow past any length", "[ui]") {
     REQUIRE(text == "12 3\n");
     REQUIRE(caret == text.size());
     REQUIRE(anchor == text.size());
-}
-
-TEST_CASE("an insertion that still overflows keeps text and selection",
-          "[ui]") {
-    std::string text = "123";
-    std::size_t caret = 3;
-    std::size_t anchor = 0;
-
-    REQUIRE_FALSE(
-        text_insert(text, caret, anchor, "4567", 3, text_charset::Digits));
-
-    REQUIRE(text == "123");
-    REQUIRE(caret == 3);
-    REQUIRE(anchor == 0);
-
-    REQUIRE(text_insert(text, caret, anchor, "45", 3, text_charset::Digits));
-
-    REQUIRE(text == "45");
-    REQUIRE(caret == 2);
-    REQUIRE(anchor == 2);
 }
 
 TEST_CASE("closing a play layer consumes one navigation action", "[ui]") {

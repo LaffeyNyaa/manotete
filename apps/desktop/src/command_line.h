@@ -16,9 +16,8 @@ struct command_line {
     bool clear_shader_cache = false;
 };
 
-/** Reads the supported arguments; an unknown argument, a missing value or two
-    choosers together are reported to the log as a localized error and yield
-    nothing, which the caller turns into a failed exit instead of a startup. */
+/** Reports why a command line was refused and returns nothing, so a mistyped
+    launch exits instead of opening a window. */
 std::optional<command_line> parse_command_line(int argc, char *argv[]);
 
 } // namespace mano::apps

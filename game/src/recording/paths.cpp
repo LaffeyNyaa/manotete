@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/core/utf8.h"
 #include "mano/engine/platform/file.h"
 
 namespace mano::game::recording {
@@ -50,15 +51,13 @@ std::string sanitize_component(const std::string &value, const char *fallback) {
                 : character);
     }
 
-    const std::size_t first = result.find_first_not_of(' ');
+    const std::string_view trimmed = engine::core::trim_ascii(result);
 
-    if (first == std::string::npos) {
+    if (trimmed.empty()) {
         return fallback;
     }
 
-    const std::size_t last = result.find_last_not_of(' ');
-
-    return result.substr(first, last - first + 1);
+    return std::string(trimmed);
 }
 
 std::string pad_number(std::int64_t value, int width) {
@@ -72,25 +71,8 @@ std::string pad_number(std::int64_t value, int width) {
 }
 
 std::vector<std::string> existing_directories(const std::string &root) {
-    std::vector<std::string> result;
-
-    int count = 0;
-    char **entries = SDL_GlobDirectory(root.c_str(), "*", 0, &count);
-
-    for (int index = 0; entries != nullptr && index < count; ++index) {
-        const std::string path =
-            engine::platform::file::join(root, entries[index]);
-
-        SDL_PathInfo info{};
-
-        if (SDL_GetPathInfo(path.c_str(), &info) &&
-            info.type == SDL_PATHTYPE_DIRECTORY) {
-            result.emplace_back(entries[index]);
-        }
-    }
-
-    SDL_free(entries);
-    return result;
+    return engine::platform::file::entries(
+        root, "*", engine::platform::file::entry_filter::Directories);
 }
 
 } // namespace

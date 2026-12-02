@@ -115,6 +115,8 @@ struct map {
     int scene_add(const std::string &name, float x, float y, float z,
                   float yaw);
 
+    /** Removes a scene of the bare map only; `store::map_scene_remove` also
+        keeps the scripts that bind their scenes to it in step. */
     void scene_remove(std::size_t index);
 
     /** Links two scenes in both directions; ignored when already linked. */
@@ -170,10 +172,10 @@ struct startup_renames {
     std::vector<std::pair<std::string, std::string>> characters;
 };
 
-/** Owns the characters and maps stored under the user directory. */
+/** Owns the characters, maps and scripts stored under the user directory. */
 class store {
   public:
-    /** Loads all characters and maps; throws std::runtime_error on failure. */
+    /** Loads the whole library; throws std::runtime_error on failure. */
     explicit store(const std::string &user_dir);
 
     ~store();
@@ -205,6 +207,8 @@ class store {
         written. */
     bool character_save(const character &character);
 
+    /** Deletes the character and its folder; false when the folder cannot be
+        removed, which keeps the character in the list. */
     bool character_delete(std::size_t index);
 
     map &map_create();
@@ -213,7 +217,14 @@ class store {
         written. */
     bool map_save(const map &map);
 
+    /** Deletes the map and its folder, unbinding every script that used it;
+        false when the folder cannot be removed. */
     bool map_delete(std::size_t index);
+
+    /** Removes a map scene and follows through to the scripts bound to that
+        map: an entry pointing at the removed scene loses its binding and later
+        scenes shift down. false when the map or a script cannot be written. */
+    bool map_scene_remove(std::size_t map_index, std::size_t scene_index);
 
     /** Whether another character already carries this name; `except_id` names
         the character itself, which never counts against its own name. */
@@ -239,6 +250,8 @@ class store {
         written. */
     bool script_save(const script_document &script);
 
+    /** Deletes the script and its folder; false when the folder cannot be
+        removed, which keeps the script in the list. */
     bool script_delete(std::size_t index);
 
     /** Character folders that the load renamed to their display names. */

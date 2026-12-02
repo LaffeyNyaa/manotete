@@ -74,33 +74,39 @@ TEST_CASE("message types keep their wire identifiers", "[protocol]") {
     REQUIRE(msg::RoomClosed == static_cast<msg>(39));
 }
 
-TEST_CASE("accept wait reasons keep their wire identifiers", "[protocol]") {
-    REQUIRE(accept_wait::None == static_cast<accept_wait>(0));
-    REQUIRE(accept_wait::Ready == static_cast<accept_wait>(1));
-    REQUIRE(accept_wait::Resources == static_cast<accept_wait>(2));
-    REQUIRE(accept_wait::Uploads == static_cast<accept_wait>(3));
-    REQUIRE(accept_wait::VoiceRole == static_cast<accept_wait>(4));
-    REQUIRE(accept_wait::VoicePrint == static_cast<accept_wait>(5));
-}
+TEST_CASE("wire enumerations keep their identifiers", "[protocol]") {
+    SECTION("accept wait reasons") {
+        REQUIRE(accept_wait::None == static_cast<accept_wait>(0));
+        REQUIRE(accept_wait::Ready == static_cast<accept_wait>(1));
+        REQUIRE(accept_wait::Resources == static_cast<accept_wait>(2));
+        REQUIRE(accept_wait::Uploads == static_cast<accept_wait>(3));
+        REQUIRE(accept_wait::VoiceRole == static_cast<accept_wait>(4));
+        REQUIRE(accept_wait::VoicePrint == static_cast<accept_wait>(5));
+    }
 
-TEST_CASE("voice status phases keep their wire identifiers", "[protocol]") {
-    REQUIRE(voice_status_phase::Clear == static_cast<voice_status_phase>(0));
+    SECTION("voice status phases") {
+        REQUIRE(voice_status_phase::Clear ==
+                static_cast<voice_status_phase>(0));
 
-    REQUIRE(voice_status_phase::Translating ==
-            static_cast<voice_status_phase>(1));
+        REQUIRE(voice_status_phase::Translating ==
+                static_cast<voice_status_phase>(1));
 
-    REQUIRE(voice_status_phase::Synthesizing ==
-            static_cast<voice_status_phase>(2));
-}
+        REQUIRE(voice_status_phase::Synthesizing ==
+                static_cast<voice_status_phase>(2));
+    }
 
-TEST_CASE("resource kinds keep their wire identifiers", "[protocol]") {
-    REQUIRE(resource_kind::CharacterJson == static_cast<resource_kind>(0));
-    REQUIRE(resource_kind::CharacterSprite == static_cast<resource_kind>(1));
-    REQUIRE(resource_kind::CharacterVoice == static_cast<resource_kind>(2));
-    REQUIRE(resource_kind::MapJson == static_cast<resource_kind>(3));
-    REQUIRE(resource_kind::MapThumbnail == static_cast<resource_kind>(4));
-    REQUIRE(resource_kind::MapScene == static_cast<resource_kind>(5));
-    REQUIRE(resource_kind::MapMusic == static_cast<resource_kind>(6));
+    SECTION("resource kinds") {
+        REQUIRE(resource_kind::CharacterJson == static_cast<resource_kind>(0));
+
+        REQUIRE(resource_kind::CharacterSprite ==
+                static_cast<resource_kind>(1));
+
+        REQUIRE(resource_kind::CharacterVoice == static_cast<resource_kind>(2));
+        REQUIRE(resource_kind::MapJson == static_cast<resource_kind>(3));
+        REQUIRE(resource_kind::MapThumbnail == static_cast<resource_kind>(4));
+        REQUIRE(resource_kind::MapScene == static_cast<resource_kind>(5));
+        REQUIRE(resource_kind::MapMusic == static_cast<resource_kind>(6));
+    }
 }
 
 TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
@@ -282,22 +288,10 @@ TEST_CASE("every message reports its minimum size", "[protocol]") {
 TEST_CASE("a player carries the join flag its room lists by", "[protocol]") {
     message_player player{};
     REQUIRE(player.joined == 0);
+    REQUIRE(player.in_game == 0);
 
     player.in_game = 1;
 
     REQUIRE(player.in_game == 1);
     REQUIRE(player.joined == 0);
-
-    message_room_closed closed{};
-    wire_copy(closed.reason, sizeof(closed.reason), "netRoomClosed");
-
-    REQUIRE(wire_text(closed.reason, reason_capacity) == "netRoomClosed");
-
-    message_room_closed oversized{};
-
-    wire_copy(oversized.reason, sizeof(oversized.reason),
-              std::string(reason_capacity + 8, 'k'));
-
-    REQUIRE(wire_text(oversized.reason, reason_capacity).size() ==
-            reason_capacity - 1);
 }

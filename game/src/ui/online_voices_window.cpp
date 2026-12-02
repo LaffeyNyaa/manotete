@@ -1,0 +1,185 @@
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/widgets.h"
+
+#include "mano/game/core/state.h"
+#include "mano/game/ui/cards.h"
+#include "mano/game/ui/form.h"
+
+#include "online_config_fields.h"
+#include "online_dialog_shared.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::button_style;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::widget_key;
+
+namespace fields = online_config_fields;
+namespace i18n = engine::i18n;
+namespace theme = engine::ui::theme;
+
+/** Whether the delete-all button may be pressed, so its disabled look and its
+    click share one rule. */
+bool delete_all_enabled(const fields::voices &value) {
+    return !fields::busy(value) && !value.ids.empty();
+}
+
+} // namespace
+
+void draw_voices_window(frame_state &frame, core::state &game,
+                        online_api_state &state, std::string_view screen) {
+    online_voices_modal &modal = state.voices;
+
+    const fields::voices value = voices_of(state, screen);
+    const bool fetching = fields::fetching(value);
+    const std::size_t rows = modal.ids.size();
+
+    const float rows_height = fields::list_height(rows);
+
+    const float list_height =
+        rows == 0 || fetching ? fields::voice_empty_height
+                              : std::min(fields::voice_list_max, rows_height);
+
+    const float height = dialog_content_top + fields::voice_list_gap +
+                         list_height + fields::footer_gap +
+                         theme::modal_footer_height + dialog_padding +
+                         theme::stroke;
+
+    frame.popups.push_back([&frame, &game, &state, height, list_height,
+                            screen] {
+        online_voices_modal &voices = state.voices;
+
+        if (voices.fade <= 0.0f) {
+            return;
+        }
+
+        const float opacity = std::clamp(voices.fade, 0.0f, 1.0f);
+        const fields::voices voice_fields = voices_of(state, screen);
+
+        const bool confirm_active =
+            voices.confirm_open || voices.confirm_fade > 0.0f;
+
+        engine::ui::modal_backdrop(frame, opacity);
+
+        const rect panel{(frame.dp_width - fields::voice_panel_width) * 0.5f,
+                         (frame.dp_height - height) * 0.5f,
+                         fields::voice_panel_width, height};
+
+        const rect content = dialog_panel(
+            frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
+
+        std::optional<input_block> guard;
+
+        if (!settled(voices) || confirm_active) {
+            guard.emplace(frame);
+        }
+
+        const std::string_view delete_all_text =
+            i18n::tr(i18n::key::roomVoiceDeleteAll);
+
+        const engine::ui::text_style delete_all_style =
+            engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                        text_align::Center,
+                                        dialog_title_height);
+
+        const float delete_all_width =
+            frame.text->measure(delete_all_text, delete_all_style) +
+            (fields::voice_delete_padding + theme::stroke) * 2.0f;
+
+        button_style delete_all_button;
+        delete_all_button.danger = true;
+        delete_all_button.font_size = theme::small_size;
+        delete_all_button.disabled = !delete_all_enabled(voice_fields);
+        delete_all_button.alpha = opacity;
+
+        const float title_y = content.y - dialog_title_height -
+                              dialog_title_padding - theme::stroke;
+
+        if (engine::ui::button(frame, widget_key("roomVoiceDeleteAll"),
+
+                               {content.right() - delete_all_width, title_y,
+                                delete_all_width, dialog_title_height},
+
+                               delete_all_text, delete_all_button)) {
+            voices.confirm_open = true;
+        }
+
+        const rect list_box{content.x, content.y + fields::voice_list_gap,
+                            content.w, list_height};
+
+        const bool new_game =
+            screen == online_api_dialog::new_game_voices_screen;
+
+        fields::draw_voice_list(
+            frame, game, voice_fields,
+            new_game ? "new-voice-rows" : "script-voice-rows",
+            new_game ? "new-voice-delete" : "script-voice-delete", list_box,
+            opacity);
+
+        const rect footer{content.x, list_box.bottom() + fields::footer_gap,
+                          content.w, theme::modal_footer_height};
+
+        const std::string_view cancel_text = i18n::tr(i18n::key::commonCancel);
+
+        const engine::ui::text_style cancel_style = engine::ui::make_text_style(
+            theme::small_size, theme::body_text, text_align::Center,
+            theme::modal_footer_height);
+
+        const float cancel_width =
+            frame.text->measure(cancel_text, cancel_style) +
+            (fields::voice_cancel_padding + theme::stroke) * 2.0f;
+
+        button_style cancel_button;
+        cancel_button.font_size = theme::small_size;
+        cancel_button.alpha = opacity;
+
+        if (engine::ui::button(frame, widget_key("voice-cancel"),
+
+                               {footer.right() - cancel_width, footer.y,
+                                cancel_width, footer.h},
+
+                               cancel_text, cancel_button)) {
+            begin_close(voices);
+        }
+
+        guard.reset();
+
+        if (voices.confirm_fade <= 0.0f) {
+            return;
+        }
+
+        const bool interactive = voices.confirm_open &&
+                                 voices.confirm_fade >= 1.0f && settled(voices);
+
+        const card_dialog_action action =
+            draw_package_modal(frame, voices.confirm_fade, interactive,
+                               i18n::tr(i18n::key::roomVoiceDeleteAllTitle),
+                               i18n::tr(i18n::key::roomVoiceDeleteAllConfirm),
+                               i18n::tr(i18n::key::commonDelete), true);
+
+        if (!interactive) {
+            return;
+        }
+
+        if (action == card_dialog_action::Confirm ||
+            action == card_dialog_action::Cancel) {
+            voices.confirm_open = false;
+        }
+
+        if (action == card_dialog_action::Confirm) {
+            fields::remove_all(game, voices_of(state, screen));
+        }
+    });
+}
+
+} // namespace mano::game::ui

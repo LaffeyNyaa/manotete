@@ -123,6 +123,57 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(CURL CONFIG REQUIRED)
 find_package(unofficial-enet CONFIG REQUIRED)
 find_package(mp3lame CONFIG REQUIRED)
+
+# vcpkg's mp3lame config checks a misspelled variable, so it never advertises
+# the debug library and a Debug build links the release CRT archives instead
+# (LNK4098, then a mixed-CRT executable). Point the imported target at the debug
+# archive it does ship.
+if(TARGET mp3lame::mp3lame)
+    get_target_property(MANO_MP3LAME_RELEASE mp3lame::mp3lame
+                        IMPORTED_LOCATION_RELEASE)
+
+    if(MANO_MP3LAME_RELEASE)
+        string(REPLACE "/lib/" "/debug/lib/" MANO_MP3LAME_DEBUG
+                       "${MANO_MP3LAME_RELEASE}")
+
+        if(EXISTS "${MANO_MP3LAME_DEBUG}")
+            set_target_properties(
+                mp3lame::mp3lame PROPERTIES IMPORTED_LOCATION_DEBUG
+                                            "${MANO_MP3LAME_DEBUG}")
+
+            set_property(
+                TARGET mp3lame::mp3lame
+                APPEND
+                PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+        endif()
+        unset(MANO_MP3LAME_DEBUG)
+    endif()
+    unset(MANO_MP3LAME_RELEASE)
+endif()
+
+if(TARGET mp3lame::mpghip)
+    get_target_property(MANO_MPGHIP_RELEASE mp3lame::mpghip
+                        IMPORTED_LOCATION_RELEASE)
+
+    if(MANO_MPGHIP_RELEASE)
+        string(REPLACE "/lib/" "/debug/lib/" MANO_MPGHIP_DEBUG
+                       "${MANO_MPGHIP_RELEASE}")
+
+        if(EXISTS "${MANO_MPGHIP_DEBUG}")
+            set_target_properties(
+                mp3lame::mpghip PROPERTIES IMPORTED_LOCATION_DEBUG
+                                           "${MANO_MPGHIP_DEBUG}")
+
+            set_property(
+                TARGET mp3lame::mpghip
+                APPEND
+                PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+        endif()
+        unset(MANO_MPGHIP_DEBUG)
+    endif()
+    unset(MANO_MPGHIP_RELEASE)
+endif()
+
 find_package(Vorbis CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
 find_path(MINIMP3_INCLUDE_DIRS "minimp3/minimp3.h" REQUIRED)
@@ -136,6 +187,8 @@ set(MANO_ENGINE_SOURCES
     engine/src/core/task.cpp
     engine/src/platform/app.cpp
     engine/src/platform/archive.cpp
+    engine/src/platform/archive_reader.cpp
+    engine/src/platform/archive_writer.cpp
     engine/src/platform/file.cpp
     engine/src/platform/keyboard.cpp
     engine/src/platform/paths.cpp
@@ -154,6 +207,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/media/audio_reverb.cpp
     engine/src/media/audio_voice.cpp
     engine/src/media/image.cpp
+    engine/src/media/wav.cpp
     engine/src/gpu/renderer.cpp
     engine/src/gpu/shader_cache.cpp
     engine/src/i18n/locale.cpp
@@ -165,8 +219,11 @@ set(MANO_ENGINE_SOURCES
     engine/src/ui/font_set.cpp
     engine/src/ui/scale_policy.cpp
     engine/src/ui/sdf_field.cpp
+    engine/src/ui/splash_screen.cpp
     engine/src/ui/text_atlas.cpp
     engine/src/ui/text_engine.cpp
+    engine/src/ui/text_engine_glyphs.cpp
+    engine/src/ui/text_engine_layout.cpp
     engine/src/ui/text_prebaker.cpp
     engine/src/ui/text_rasterizer.cpp
     engine/src/ui/text_unicode.cpp
@@ -179,9 +236,14 @@ set(MANO_ENGINE_SOURCES
     ${MANO_ENGINE_GENERATED_HEADERS})
 
 if(WIN32)
-    list(APPEND MANO_ENGINE_SOURCES engine/src/gpu/backend_d3d11.cpp
-         engine/src/gpu/d3d11_output.cpp engine/src/gpu/d3d11_states.cpp
-         engine/src/video/encoder_win.cpp)
+    list(
+        APPEND
+        MANO_ENGINE_SOURCES
+        engine/src/gpu/backend_d3d11.cpp
+        engine/src/gpu/d3d11_capture.cpp
+        engine/src/gpu/d3d11_output.cpp
+        engine/src/gpu/d3d11_states.cpp
+        engine/src/video/encoder_win.cpp)
 else()
     list(APPEND MANO_ENGINE_SOURCES engine/src/gpu/gl_api.cpp
          engine/src/gpu/backend_gl.cpp)
@@ -234,11 +296,14 @@ set(MANO_GAME_SOURCES
     game/src/assets/voice_pipeline.cpp
     game/src/assets/voiceprint_cache.cpp
     game/src/core/controller.cpp
+    game/src/core/file_dialogs.cpp
     game/src/core/headless_import.cpp
     game/src/core/headless_server.cpp
     game/src/core/headless_state.cpp
     game/src/core/lobby_settings.cpp
     game/src/core/recording_flow.cpp
+    game/src/core/screen_flow.cpp
+    game/src/core/script_package_flow.cpp
     game/src/core/state.cpp
     game/src/data/entity_paths.cpp
     game/src/data/library_index.cpp
@@ -246,29 +311,39 @@ set(MANO_GAME_SOURCES
     game/src/data/model.cpp
     game/src/data/naming.cpp
     game/src/data/package.cpp
+    game/src/data/package_export.cpp
+    game/src/data/package_import.cpp
     game/src/data/rename.cpp
     game/src/data/script.cpp
     game/src/data/script_storage.cpp
     game/src/data/storage.cpp
+    game/src/data/store.cpp
     game/src/editor/editor.cpp
     game/src/editor/import.cpp
+    game/src/editor/package.cpp
     game/src/net/lobby.cpp
     game/src/net/moderation.cpp
     game/src/net/resource_store.cpp
     game/src/net/server.cpp
     game/src/net/server_accept.cpp
+    game/src/net/server_admin.cpp
     game/src/net/server_handlers.cpp
+    game/src/net/server_lobby.cpp
     game/src/net/server_music.cpp
+    game/src/net/server_play.cpp
     game/src/net/server_resources.cpp
     game/src/net/server_roles.cpp
+    game/src/net/server_voice.cpp
     game/src/net/session.cpp
     game/src/net/session_boot.cpp
     game/src/net/session_load.cpp
     game/src/net/session_messages.cpp
     game/src/net/session_net.cpp
+    game/src/net/session_progress.cpp
     game/src/net/voice_prep.cpp
     game/src/play/music.cpp
     game/src/play/room.cpp
+    game/src/recording/capture_journal.cpp
     game/src/recording/recorder.cpp
     game/src/recording/recorder_assets.cpp
     game/src/recording/paths.cpp
@@ -278,6 +353,8 @@ set(MANO_GAME_SOURCES
     game/src/recording/journal.cpp
     game/src/recording/package.cpp
     game/src/recording/library.cpp
+    game/src/recording/library_operations.cpp
+    game/src/recording/library_scan.cpp
     game/src/recording/replay_state.cpp
     game/src/recording/playback.cpp
     game/src/recording/playback_audio.cpp
@@ -294,26 +371,40 @@ set(MANO_GAME_SOURCES
     game/src/ui/error_report.cpp
     game/src/ui/export_result.cpp
     game/src/ui/lobby.cpp
+    game/src/ui/lobby_loading.cpp
     game/src/ui/map_edit.cpp
     game/src/ui/map_edit_canvas.cpp
     game/src/ui/map_edit_overlays.cpp
+    game/src/ui/map_link_raster.cpp
+    game/src/ui/map_link_routing.cpp
     game/src/ui/map_links.cpp
     game/src/ui/map_music.cpp
     game/src/ui/menu.cpp
     game/src/ui/menu_background.cpp
+    game/src/ui/menu_background_stage.cpp
+    game/src/ui/menu_background_subtitle.cpp
+    game/src/ui/menu_scene_choice.cpp
     game/src/ui/recording_manager.cpp
+    game/src/ui/recording_manager_details.cpp
+    game/src/ui/recording_manager_dialogs.cpp
+    game/src/ui/recording_manager_list.cpp
     game/src/ui/new_game.cpp
     game/src/ui/new_game_roles.cpp
     game/src/ui/new_game_online.cpp
     game/src/ui/online_api_dialog.cpp
     game/src/ui/online_config_fields.cpp
+    game/src/ui/online_config_window.cpp
+    game/src/ui/online_voices_window.cpp
     game/src/ui/overlay.cpp
     game/src/ui/play.cpp
+    game/src/ui/play_dialog.cpp
     game/src/ui/play_menus.cpp
     game/src/ui/play_notices.cpp
+    game/src/ui/play_options.cpp
     game/src/ui/play_panels.cpp
     game/src/ui/play_server_panels.cpp
     game/src/ui/play_stage.cpp
+    game/src/ui/play_status.cpp
     game/src/ui/role_select.cpp
     game/src/ui/scene_edit.cpp
     game/src/ui/scene_edit_adjacent.cpp
@@ -326,11 +417,16 @@ set(MANO_GAME_SOURCES
     game/src/ui/script_edit_document.cpp
     game/src/ui/script_edit_dialogue.cpp
     game/src/ui/script_edit_preview.cpp
+    game/src/ui/script_edit_preview_line.cpp
     game/src/ui/script_edit_text_area.cpp
     game/src/ui/script_edit_stage.cpp
+    game/src/ui/script_edit_stage_draw.cpp
+    game/src/ui/script_edit_voice_actions.cpp
     game/src/ui/script_edit_voice_preview.cpp
     game/src/ui/script_flow.cpp
     game/src/ui/script_list.cpp
+    game/src/ui/script_list_modals.cpp
+    game/src/ui/script_modal.cpp
     game/src/ui/script_voice.cpp
     game/src/ui/script_voice_panel.cpp
     game/src/ui/script_voice_rules.cpp
@@ -339,8 +435,12 @@ set(MANO_GAME_SOURCES
     game/src/ui/script_export.cpp
     game/src/ui/settings.cpp
     game/src/video/export.cpp
+    game/src/video/export_advance.cpp
     game/src/video/export_audio.cpp
+    game/src/video/export_capture.cpp
     game/src/video/export_encoder.cpp
+    game/src/video/export_snapshot.cpp
+    game/src/video/export_teardown.cpp
     game/src/video/export_timeline.cpp)
 
 add_library(mano_game STATIC ${MANO_GAME_SOURCES})
@@ -357,8 +457,15 @@ target_link_libraries(mano_game PUBLIC mano_engine)
 mano_engine_configure_target(mano_game)
 
 if(ANDROID)
-    add_library(main SHARED apps/desktop/src/main.cpp
-                            apps/desktop/src/command_line.cpp)
+    add_library(
+        main SHARED
+        apps/desktop/src/main.cpp
+        apps/desktop/src/command_line.cpp
+        apps/desktop/src/startup.cpp
+        apps/desktop/src/android_assets.cpp
+        apps/desktop/src/headless.cpp
+        apps/desktop/src/windowed.cpp
+        apps/desktop/src/loading_splash.cpp)
 
     target_link_libraries(main PRIVATE mano_game)
     mano_engine_configure_target(main)
@@ -372,8 +479,15 @@ else()
         set(MANO_DESKTOP_PLATFORM_SOURCES apps/desktop/src/console_attach.cpp)
     endif()
     add_executable(
-        manotete apps/desktop/src/main.cpp apps/desktop/src/command_line.cpp
-                 ${MANO_DESKTOP_RESOURCES} ${MANO_DESKTOP_PLATFORM_SOURCES})
+        manotete
+        apps/desktop/src/main.cpp
+        apps/desktop/src/command_line.cpp
+        apps/desktop/src/startup.cpp
+        apps/desktop/src/headless.cpp
+        apps/desktop/src/windowed.cpp
+        apps/desktop/src/loading_splash.cpp
+        ${MANO_DESKTOP_RESOURCES}
+        ${MANO_DESKTOP_PLATFORM_SOURCES})
 
     target_link_libraries(manotete PRIVATE mano_game)
 
@@ -391,11 +505,13 @@ if(MANO_BUILD_INFERENCE)
         inference/src/cancel.cpp
         inference/src/gpu/cache.cpp
         inference/src/gpu/device.cpp
+        inference/src/gpu/kernel_cache.cpp
         inference/src/gpu/shader.cpp
         inference/src/gpu/vram.cpp
         inference/src/log.cpp
         inference/src/model/gguf.cpp
         inference/src/model/weights.cpp
+        inference/src/session.cpp
         inference/src/ops/attention.cpp
         inference/src/ops/conv1d.cpp
         inference/src/ops/matmul.cpp
@@ -420,12 +536,15 @@ if(MANO_BUILD_INFERENCE)
         inference/src/tts/gpu_code2wav.cpp
         inference/src/tts/gpu_code2wav_load.cpp
         inference/src/tts/gpu_code2wav_net.cpp
+        inference/src/tts/gpu_dispatch.cpp
         inference/src/tts/gpu_pipeline.cpp
         inference/src/tts/gpu_predictor.cpp
         inference/src/tts/model.cpp
         inference/src/tts/predictor.cpp
         inference/src/tts/speaker_encoder.cpp
-        inference/src/tts/synthesizer.cpp)
+        inference/src/tts/synthesizer.cpp
+        inference/src/tts/synthesizer_decode.cpp
+        inference/src/tts/synthesizer_generate.cpp)
 
     if(WIN32)
         list(APPEND MANO_INFERENCE_CORE_SOURCES

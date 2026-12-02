@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/text_engine.h"
@@ -23,7 +24,6 @@
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
 
-#include "play_panel_shared.h"
 #include "play_shared.h"
 
 namespace mano::game::ui {
@@ -37,7 +37,7 @@ using engine::ui::text_style;
 constexpr float overlay_body_gap = 12.0f;
 
 constexpr float history_name_height = 28.0f;
-constexpr float history_text_size = 20;
+constexpr int history_text_size = 20;
 constexpr float history_text_line = 26.0f;
 constexpr float history_entry_gap = 14.0f;
 constexpr float empty_line_height = 28.0f;
@@ -95,7 +95,7 @@ void draw_empty(frame_state &frame, const rect &body, std::string_view text,
     y += empty_line_height;
 }
 
-void draw_history(core::state &game, frame_state &frame, play_state &,
+void draw_history(core::state &game, frame_state &frame, play_state &state,
                   float opacity) {
     const play::room &room = *core::active_play_room(game);
     const rect body = overlay_body(frame);
@@ -110,7 +110,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &,
         return;
     }
 
-    text_style body_style = make_style(
+    text_style body_style = engine::ui::make_text_style(
         history_text_size, engine::ui::theme::body_text.scaled_alpha(opacity),
         text_align::Left, history_text_line);
 
@@ -119,13 +119,20 @@ void draw_history(core::state &game, frame_state &frame, play_state &,
     text_style distant_style = body_style;
     distant_style.tint = engine::ui::theme::secondary.scaled_alpha(opacity);
 
+    std::vector<float> &heights = state.history_heights;
+
+    heights.clear();
+    heights.reserve(room.history.size());
+
     float content_height = 0.0f;
 
     for (const play::history_line &entry : room.history) {
-        content_height +=
+        heights.push_back(
             history_name_height +
             frame.text->measure_height(entry.text, body_style, body.w) +
-            history_entry_gap;
+            history_entry_gap);
+
+        content_height += heights.back();
     }
 
     const widget_id scroll_id = widget_key("play-history-scroll");
@@ -135,12 +142,13 @@ void draw_history(core::state &game, frame_state &frame, play_state &,
 
     float y = body.y - offset;
 
-    for (const play::history_line &entry : room.history) {
-        const float text_height =
-            frame.text->measure_height(entry.text, body_style, body.w);
+    for (std::size_t index = 0; index < room.history.size(); ++index) {
+        const play::history_line &entry = room.history[index];
 
-        const float entry_height =
-            history_name_height + text_height + history_entry_gap;
+        const float entry_height = heights[index];
+
+        const float text_height =
+            entry_height - history_name_height - history_entry_gap;
 
         if (y + entry_height >= body.y && y <= body.bottom()) {
             const engine::ui::color name_tint =
@@ -152,8 +160,8 @@ void draw_history(core::state &game, frame_state &frame, play_state &,
 
                           .scaled_alpha(opacity);
 
-            text_style name_style = make_style(22, name_tint, text_align::Left,
-                                               history_name_height);
+            text_style name_style = engine::ui::make_text_style(
+                22, name_tint, text_align::Left, history_name_height);
 
             name_style.face = engine::ui::font_face::Title;
             name_style.ellipsis = true;
@@ -317,10 +325,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
 
             engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
-        text_style name_style =
-            make_style(static_cast<int>(engine::ui::theme::body_size),
-                       engine::ui::theme::body_text.scaled_alpha(opacity),
-                       text_align::Center, character_bar_height);
+        text_style name_style = engine::ui::make_text_style(
+            static_cast<int>(engine::ui::theme::body_size),
+            engine::ui::theme::body_text.scaled_alpha(opacity),
+            text_align::Center, character_bar_height);
 
         name_style.ellipsis = true;
 
@@ -331,10 +339,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
                                  character_column_width,
                                  character_nickname_height};
 
-        text_style nickname_style =
-            make_style(static_cast<int>(engine::ui::theme::small_size),
-                       engine::ui::theme::body_text.scaled_alpha(opacity),
-                       text_align::Center, character_nickname_height);
+        text_style nickname_style = engine::ui::make_text_style(
+            static_cast<int>(engine::ui::theme::small_size),
+            engine::ui::theme::body_text.scaled_alpha(opacity),
+            text_align::Center, character_nickname_height);
 
         nickname_style.ellipsis = true;
 
@@ -347,17 +355,6 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
 }
 
 } // namespace
-
-text_style make_style(int size, const engine::ui::color &tint, text_align align,
-                      float line_height) {
-    text_style style;
-    style.size = size;
-    style.tint = tint;
-    style.align = align;
-    style.line_height = line_height;
-
-    return style;
-}
 
 std::string_view display_character_name(const play::player &player) {
     if (player.info.observer != 0) {
@@ -383,23 +380,11 @@ std::string_view display_player_name(const play::player &player) {
     return net::wire_text(player.info.nickname, net::name_capacity);
 }
 
-std::uint32_t listed_players(const play::room &room) {
-    return room.people_count();
-}
-
 rect overlay_body(const frame_state &frame) {
     const rect area = page_area(frame);
 
     return {area.x, area.y + header_height + overlay_body_gap, area.w,
             area.h - header_height - overlay_body_gap};
-}
-
-std::string_view play_player_name(const play::player &player) {
-    return display_player_name(player);
-}
-
-std::string_view play_character_name(const play::player &player) {
-    return display_character_name(player);
 }
 
 void draw_play_panels(core::state &game, frame_state &frame,

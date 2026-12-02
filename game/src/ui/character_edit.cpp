@@ -22,7 +22,9 @@
 #include "mano/game/ui/screen_assets.h"
 #include "mano/game/ui/state.h"
 
-#include "character_edit_shared.h"
+#include "character_edit_expressions.h"
+#include "character_edit_form.h"
+#include "character_edit_layout.h"
 
 namespace mano::game::ui {
 
@@ -31,13 +33,11 @@ namespace {
 using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
-using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
 constexpr float list_gap = 16.0f;
 constexpr float list_padding = 16.0f;
-constexpr float header_action_height = 38.0f;
 constexpr float first_row_inset = 12.0f;
 constexpr float row_step = 48.0f;
 constexpr float section_margin = 20.0f;
@@ -51,11 +51,7 @@ struct edit_boxes {
 
 /** The fixed page areas of the character editor. */
 edit_boxes edit_layout(const frame_state &frame) {
-    const rect area = page_area(frame);
-
-    const rect panel{area.x, area.y + header_height + list_gap, area.w,
-                     area.h - header_height - list_gap};
-
+    const rect panel = page_body(frame, list_gap);
     const rect scroll = panel.inset(engine::ui::theme::stroke);
 
     return {panel,
@@ -76,16 +72,15 @@ void draw_panel(frame_state &frame, const edit_boxes &boxes) {
 
 bool draw_header_action(frame_state &frame, widget_id id,
                         std::string_view label_text) {
-    const float width = button_width(frame, label_text);
-
-    const rect box{frame.dp_width - header_action_margin - width,
-                   page_padding_y, width, header_action_height};
+    const rect box = header_action_box(frame, button_width(frame, label_text));
 
     return engine::ui::button(frame, id, box, label_text);
 }
 
-edit_metrics measure_edit(const frame_state &frame, const rect &content,
+edit_metrics measure_edit(const frame_state &frame, const edit_boxes &boxes,
                           std::size_t expressions, bool has_message) {
+    const rect &content = boxes.content;
+
     edit_metrics metrics;
 
     metrics.name_top = content.y + first_row_inset;
@@ -100,12 +95,15 @@ edit_metrics measure_edit(const frame_state &frame, const rect &content,
     metrics.grid_height = measure_card_grid(content, expressions, true).height;
     metrics.voice_top = metrics.grid_top + metrics.grid_height + body_gap;
 
-    text_style style;
-    style.size = 18;
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(18, engine::ui::theme::body_text);
+
     const float line = frame.text->line_height(style);
 
-    metrics.content_height =
-        metrics.voice_top + engine::ui::row_height - content.y;
+    // The scroll area measures from its own top edge, so the padding above and
+    // below the rows is part of the range and the last row stays off the edge.
+    metrics.content_height = metrics.voice_top + engine::ui::row_height -
+                             boxes.scroll.y + list_padding;
 
     if (has_message) {
         metrics.content_height += body_gap + line;
@@ -214,9 +212,8 @@ void draw_character_edit(core::state &game) {
 
     const edit_boxes boxes = edit_layout(frame);
 
-    const edit_metrics metrics =
-        measure_edit(frame, boxes.content, entry->expressions.size(),
-                     editor.message[0] != '\0');
+    const edit_metrics metrics = measure_edit(
+        frame, boxes, entry->expressions.size(), editor.message[0] != '\0');
 
     std::optional<input_block> guard;
 

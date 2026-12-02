@@ -1,6 +1,5 @@
 #include "mano/game/data/migration.h"
 
-#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -51,11 +50,6 @@ std::string unique_name(std::vector<std::string> &taken,
     return candidate;
 }
 
-std::string random_token() {
-    static std::random_device device;
-    return std::to_string(device());
-}
-
 /** Moves every changed folder through a temporary name, so two entities that
     swap names, or change only case, never collide on an existing folder. */
 class folder_moves {
@@ -64,7 +58,7 @@ class folder_moves {
         entry item;
         item.from = from;
         item.to = to;
-        item.temporary = from + ".manomove_" + random_token();
+        item.temporary = engine::platform::file::temp_path(from);
 
         if (!engine::platform::file::rename(from, item.temporary)) {
             return false;

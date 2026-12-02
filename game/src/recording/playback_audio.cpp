@@ -38,6 +38,16 @@ constexpr std::size_t voice_cache_limit = 8;
     needs no copy. */
 constexpr std::uint64_t voice_trim_threshold_ms = 50;
 
+/** How far the playhead already is inside a voice's recorded window; the clip
+    is trimmed by this much so its end stays on the recorded timeline. */
+std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
+    if (time_ms <= voice.start_ms) {
+        return 0;
+    }
+
+    return std::min(time_ms - voice.start_ms, voice.duration_ms);
+}
+
 /** The voice track that started the clips audible right now. Two recordings
     overlap while the menu backdrop hands the stage over to a replay or to the
     next recording, and the one torn down later must not silence the voices the
@@ -167,8 +177,12 @@ struct playback_audio::impl {
     std::shared_ptr<const replay_source> source;
     std::shared_ptr<replay_voice_sink> sink;
 
-    /** Index of the first journal event whose voice part was handled. */
-    std::size_t next_voice = 0;
+    /** Voice events by recorded start, so a journal line stamped when its
+        encoding finished can never shift the audio off the timeline. */
+    std::vector<std::size_t> schedule;
+
+    std::size_t preload_cursor = 0;
+    std::size_t start_cursor = 0;
 
     std::uint64_t epoch = 0;
     std::size_t seek_decodes = 0;
@@ -183,15 +197,21 @@ struct playback_audio::impl {
     void accept(replay_voice_result &result, const play::room &room,
                 std::uint64_t time_ms);
 
-    void preload(const play::room &room, std::uint64_t time_ms,
-                 std::size_t next_event);
+    void rebuild_schedule();
 
-    void start_due(const play::room &room, std::size_t event);
+    void reset_cursors(std::uint64_t time_ms);
 
-    void start_clip(const play::room &room, const voice_event &voice,
+    std::uint64_t start_of(std::size_t event_index) const;
+
+    void preload(const play::room &room, std::size_t event);
+
+    void start_voice(const play::room &room, std::size_t event,
+                     std::uint64_t time_ms);
+
+    void start_clip(const play::room &room, std::size_t event_index,
                     const engine::media::clip &clip, std::uint64_t offset_ms);
 
-    void submit(std::size_t event, const std::string &path, bool for_seek,
+    bool submit(std::size_t event, const std::string &path, bool for_seek,
                 std::uint64_t offset_ms);
 
     void prune(std::uint64_t time_ms);
@@ -231,7 +251,7 @@ void playback_audio::impl::accept(replay_voice_result &result,
         const event &value = source->events[result.event];
 
         if (value.kind == event_kind::Voice) {
-            start_clip(room, value.voice, *result.clip, 0);
+            start_clip(room, result.event, *result.clip, 0);
         }
 
         return;
@@ -271,55 +291,88 @@ void playback_audio::impl::accept(replay_voice_result &result,
         return;
     }
 
-    const std::uint64_t offset =
-        time_ms > value.voice.start_ms ? time_ms - value.voice.start_ms : 0;
+    const std::uint64_t offset = voice_offset_ms(value.voice, time_ms);
 
-    start_clip(room, value.voice, *result.clip, offset);
+    if (offset >= value.voice.duration_ms) {
+        return;
+    }
+
+    start_clip(room, result.event, *result.clip, offset);
+}
+
+void playback_audio::impl::rebuild_schedule() {
+    schedule.clear();
+    preload_cursor = 0;
+    start_cursor = 0;
+
+    if (source == nullptr) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < source->events.size(); ++index) {
+        const event &value = source->events[index];
+
+        if (value.kind == event_kind::Voice && value.voice.duration_ms != 0) {
+            schedule.push_back(index);
+        }
+    }
+
+    std::stable_sort(schedule.begin(), schedule.end(),
+                     [this](std::size_t left, std::size_t right) {
+                         return start_of(left) < start_of(right);
+                     });
+}
+
+void playback_audio::impl::reset_cursors(std::uint64_t time_ms) {
+    const auto first =
+        std::upper_bound(schedule.begin(), schedule.end(), time_ms,
+                         [this](std::uint64_t value, std::size_t index) {
+                             return value < start_of(index);
+                         });
+
+    preload_cursor = static_cast<std::size_t>(first - schedule.begin());
+    start_cursor = preload_cursor;
+}
+
+std::uint64_t playback_audio::impl::start_of(std::size_t event_index) const {
+    return source->events[event_index].voice.start_ms;
 }
 
 void playback_audio::impl::preload(const play::room &room,
-                                   std::uint64_t time_ms,
-                                   std::size_t next_event) {
-    const std::uint64_t limit = time_ms + voice_preload_ms;
-
-    for (std::size_t index = next_event; index < source->events.size();
-         ++index) {
-        const event &value = source->events[index];
-
-        if (value.time_ms > limit) {
-            break;
-        }
-
-        if (value.kind != event_kind::Voice || value.voice.duration_ms == 0) {
-            continue;
-        }
-
-        if (ready.contains(index) || due.contains(index) ||
-            std::find(pending.begin(), pending.end(), index) != pending.end()) {
-            continue;
-        }
-
-        if (!play::audible(room, value.voice.scene, room.current_scene())) {
-            continue;
-        }
-
-        const std::string path = voice_path(directory, value.voice.file);
-
-        if (sink->cache->find(path) != nullptr) {
-            continue;
-        }
-
-        submit(index, path, false, 0);
+                                   std::size_t event_index) {
+    if (ready.contains(event_index) || due.contains(event_index) ||
+        std::find(pending.begin(), pending.end(), event_index) !=
+            pending.end()) {
+        return;
     }
+
+    const voice_event &voice = source->events[event_index].voice;
+
+    if (!play::audible(room, voice.scene, room.current_scene())) {
+        return;
+    }
+
+    const std::string path = voice_path(directory, voice.file);
+
+    if (sink->cache->find(path) != nullptr) {
+        return;
+    }
+
+    submit(event_index, path, false, 0);
 }
 
-void playback_audio::impl::start_due(const play::room &room,
-                                     std::size_t event_index) {
-    const event &value = source->events[event_index];
-    const voice_event &voice = value.voice;
+void playback_audio::impl::start_voice(const play::room &room,
+                                       std::size_t event_index,
+                                       std::uint64_t time_ms) {
+    const voice_event &voice = source->events[event_index].voice;
 
-    if (voice.duration_ms == 0 ||
-        !play::audible(room, voice.scene, room.current_scene())) {
+    if (!play::audible(room, voice.scene, room.current_scene())) {
+        return;
+    }
+
+    const std::uint64_t offset = voice_offset_ms(voice, time_ms);
+
+    if (offset >= voice.duration_ms) {
         return;
     }
 
@@ -332,7 +385,7 @@ void playback_audio::impl::start_due(const play::room &room,
             std::move(stored->second);
 
         ready.erase(stored);
-        start_clip(room, voice, *clip, 0);
+        start_clip(room, event_index, *clip, offset);
         return;
     }
 
@@ -341,22 +394,30 @@ void playback_audio::impl::start_due(const play::room &room,
     if (const std::shared_ptr<const engine::media::clip> cached =
             sink->cache->find(path);
         cached != nullptr) {
-        start_clip(room, voice, *cached, 0);
+        start_clip(room, event_index, *cached, offset);
         return;
     }
 
-    due[event_index] = true;
-
-    if (std::find(pending.begin(), pending.end(), event_index) ==
+    if (std::find(pending.begin(), pending.end(), event_index) !=
         pending.end()) {
-        submit(event_index, path, false, 0);
+        due[event_index] = true;
+    } else if (submit(event_index, path, false, 0)) {
+        due[event_index] = true;
     }
 }
 
 void playback_audio::impl::start_clip(const play::room &room,
-                                      const voice_event &voice,
+                                      std::size_t event_index,
                                       const engine::media::clip &clip,
                                       std::uint64_t offset_ms) {
+    const event &value = source->events[event_index];
+
+    if (value.kind != event_kind::Voice) {
+        return;
+    }
+
+    const voice_event &voice = value.voice;
+
     if (audio == nullptr) {
         return;
     }
@@ -395,7 +456,7 @@ void playback_audio::impl::start_clip(const play::room &room,
     voice_owner() = this;
 }
 
-void playback_audio::impl::submit(std::size_t event, const std::string &path,
+bool playback_audio::impl::submit(std::size_t event, const std::string &path,
                                   bool for_seek, std::uint64_t offset_ms) {
     const std::uint64_t current_epoch = epoch;
     std::shared_ptr<replay_voice_sink> target_sink = sink;
@@ -407,7 +468,7 @@ void playback_audio::impl::submit(std::size_t event, const std::string &path,
         });
 
     if (!queued) {
-        return;
+        return false;
     }
 
     if (for_seek) {
@@ -415,6 +476,8 @@ void playback_audio::impl::submit(std::size_t event, const std::string &path,
     } else {
         pending.push_back(event);
     }
+
+    return true;
 }
 
 void playback_audio::impl::prune(std::uint64_t time_ms) {
@@ -448,43 +511,40 @@ playback_audio::~playback_audio() {
 
 void playback_audio::attach(std::shared_ptr<const replay_source> source) {
     impl_->source = std::move(source);
-    impl_->next_voice = 0;
+    impl_->rebuild_schedule();
 }
 
-void playback_audio::update(const play::room &room, std::uint64_t time_ms,
-                            std::size_t next_event) {
+void playback_audio::update(const play::room &room, std::uint64_t time_ms) {
     impl_->collect(room, time_ms);
 
     if (impl_->source == nullptr) {
         return;
     }
 
-    const std::size_t applied =
-        std::min(next_event, impl_->source->events.size());
+    const std::uint64_t limit = time_ms + voice_preload_ms;
 
-    impl_->preload(room, time_ms, applied);
+    while (impl_->preload_cursor < impl_->schedule.size() &&
+           impl_->start_of(impl_->schedule[impl_->preload_cursor]) <= limit) {
+        impl_->preload(room, impl_->schedule[impl_->preload_cursor]);
+        ++impl_->preload_cursor;
+    }
 
-    while (impl_->next_voice < applied) {
-        const std::size_t index = impl_->next_voice;
-
-        if (impl_->source->events[index].kind == event_kind::Voice) {
-            impl_->start_due(room, index);
-        }
-
-        impl_->next_voice = index + 1;
+    while (impl_->start_cursor < impl_->schedule.size() &&
+           impl_->start_of(impl_->schedule[impl_->start_cursor]) <= time_ms) {
+        impl_->start_voice(room, impl_->schedule[impl_->start_cursor], time_ms);
+        ++impl_->start_cursor;
     }
 
     impl_->prune(time_ms);
 }
 
 void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
-                            const std::vector<std::size_t> &voices,
-                            std::size_t next_event) {
+                            const std::vector<std::size_t> &voices) {
     if (impl_->source == nullptr) {
         return;
     }
 
-    impl_->next_voice = std::min(next_event, impl_->source->events.size());
+    impl_->reset_cursors(time_ms);
 
     for (std::size_t index : voices) {
         if (index >= impl_->source->events.size()) {
@@ -497,6 +557,12 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
             continue;
         }
 
+        const std::uint64_t offset = voice_offset_ms(value.voice, time_ms);
+
+        if (offset >= value.voice.duration_ms) {
+            continue;
+        }
+
         if (!play::audible(room, value.voice.scene, room.current_scene())) {
             continue;
         }
@@ -506,13 +572,10 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
 
         const std::string path = voice_path(impl_->directory, value.voice.file);
 
-        const std::uint64_t offset =
-            time_ms > value.voice.start_ms ? time_ms - value.voice.start_ms : 0;
-
         if (const std::shared_ptr<const engine::media::clip> cached =
                 impl_->sink->cache->find(path);
             cached != nullptr) {
-            impl_->start_clip(room, value.voice, *cached, offset);
+            impl_->start_clip(room, index, *cached, offset);
             continue;
         }
 
@@ -520,7 +583,7 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
     }
 }
 
-void playback_audio::stop(std::size_t next_event) {
+void playback_audio::stop() {
     if (impl_->audio != nullptr && voice_owner() == impl_.get()) {
         impl_->audio->stop_voices();
 
@@ -533,10 +596,6 @@ void playback_audio::stop(std::size_t next_event) {
     impl_->pending.clear();
     impl_->voice_ends.clear();
     impl_->seek_decodes = 0;
-
-    impl_->next_voice = impl_->source != nullptr
-                            ? std::min(next_event, impl_->source->events.size())
-                            : next_event;
 }
 
 bool playback_audio::busy() const { return impl_->seek_decodes > 0; }

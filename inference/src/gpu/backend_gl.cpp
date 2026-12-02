@@ -154,6 +154,14 @@ struct gpu_gl {
 
 void backend_destroy(backend_state *state);
 
+GLuint program_name(void *kernel) {
+    return static_cast<GLuint>(reinterpret_cast<std::uintptr_t>(kernel));
+}
+
+void *kernel_handle(GLuint program) {
+    return reinterpret_cast<void *>(static_cast<std::uintptr_t>(program));
+}
+
 bool load_procs() {
     struct gl_proc {
         const char *name;
@@ -446,11 +454,6 @@ bool backend_create(backend_state *state) {
         return false;
     }
 
-    gl->display = EGL_NO_DISPLAY;
-    gl->context = EGL_NO_CONTEXT;
-    gl->surface = EGL_NO_SURFACE;
-    gl->context_lost = false;
-
     state->platform = gl;
 
     if (!init_display(gl)) {
@@ -654,8 +657,7 @@ bool kernel_compile(backend_state *state, const char *name, const void *code,
         return false;
     }
 
-    *out_kernel =
-        reinterpret_cast<void *>(static_cast<std::uintptr_t>(program));
+    *out_kernel = kernel_handle(program);
 
     return true;
 }
@@ -667,8 +669,7 @@ void kernel_destroy(backend_state *state, void *kernel) {
         return;
     }
 
-    gl_delete_program(
-        static_cast<GLuint>(reinterpret_cast<std::uintptr_t>(kernel)));
+    gl_delete_program(program_name(kernel));
 }
 
 bool kernel_binary_export(backend_state *state, void *kernel, void **out_data,
@@ -680,8 +681,7 @@ bool kernel_binary_export(backend_state *state, void *kernel, void **out_data,
         return false;
     }
 
-    const GLuint program =
-        static_cast<GLuint>(reinterpret_cast<std::uintptr_t>(kernel));
+    const GLuint program = program_name(kernel);
 
     GLint formats = 0;
     gl_get_programiv(program, gl_num_program_binary_formats, &formats);
@@ -751,8 +751,7 @@ bool kernel_binary_import(backend_state *state, std::uint32_t format,
         return false;
     }
 
-    *out_kernel =
-        reinterpret_cast<void *>(static_cast<std::uintptr_t>(program));
+    *out_kernel = kernel_handle(program);
 
     return true;
 }
@@ -766,8 +765,7 @@ bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
         return false;
     }
 
-    const GLuint program =
-        static_cast<GLuint>(reinterpret_cast<std::uintptr_t>(kernel));
+    const GLuint program = program_name(kernel);
 
     gl_use_program(program);
     gl_bind_buffer(gl_uniform_buffer, gl->params);
@@ -821,20 +819,9 @@ void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
 } // namespace
 
 const backend backend_ops = {
-    mano::inference::gpu::backend_create,
-    mano::inference::gpu::backend_destroy,
-    mano::inference::gpu::buffer_create,
-    mano::inference::gpu::buffer_destroy,
-    mano::inference::gpu::buffer_upload,
-    mano::inference::gpu::buffer_download,
-    mano::inference::gpu::kernel_compile,
-    mano::inference::gpu::kernel_destroy,
-    mano::inference::gpu::kernel_binary_export,
-    mano::inference::gpu::kernel_binary_import,
-    mano::inference::gpu::dispatch,
-    mano::inference::gpu::device_lost,
-    mano::inference::gpu::adapter_total_bytes,
-    mano::inference::gpu::fingerprint,
-    true,
+    backend_create,       backend_destroy,      buffer_create,  buffer_destroy,
+    buffer_upload,        buffer_download,      kernel_compile, kernel_destroy,
+    kernel_binary_export, kernel_binary_import, dispatch,       device_lost,
+    adapter_total_bytes,  fingerprint,          true,
 };
 } // namespace mano::inference::gpu

@@ -23,10 +23,11 @@ using engine::platform::file::file_failure;
 using engine::platform::file::file_operation;
 
 std::string format_path(std::string_view text, const std::string &path) {
-    char buffer[4096];
+    std::string buffer(text.size() + path.size() + 1, '\0');
 
-    SDL_snprintf(buffer, sizeof(buffer), text.data(), path.c_str());
-    return buffer;
+    SDL_snprintf(buffer.data(), buffer.size(), text.data(), path.c_str());
+
+    return std::string(buffer.c_str());
 }
 
 std::string_view failure_message_key(file_operation operation) {

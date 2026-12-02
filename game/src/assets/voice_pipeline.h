@@ -71,13 +71,12 @@ struct voice_runtime {
     std::deque<voice_status_event> statuses;
     std::vector<std::string> settled;
 
-    /** What the loading screen reports while samples fail to prepare: the
-        reason of the last failure, kept because an exhausted quota otherwise
+    /** Why the last sample failed to prepare: an exhausted quota otherwise
         looks like a slow machine. */
     std::string failure_reason;
 
-    /** The samples that already failed, so a character whose voice never
-        becomes usable is reported once instead of on every utterance. */
+    /** Samples that already failed, so a character whose voice never becomes
+        usable is reported once, not on every utterance. */
     std::vector<std::string> failures;
 
     std::uint32_t next_utterance = 1;
@@ -97,8 +96,7 @@ void emit_status(voice_runtime &runtime, const voice_request &request,
                  voice_status status);
 
 /** Counts one sample that never became usable and logs why, so a failure the
-    pipeline merely works around still reaches the console and the loading
-    screen. */
+    pipeline only works around still reaches the console and loading screen. */
 void record_failure(voice_runtime &runtime, const std::string &path,
                     const std::string &reason);
 
@@ -110,8 +108,8 @@ bool make_voiceprint(voice_runtime &runtime, engine::inference::bridge &model,
 /** The cloned online voice id of `path`, enrolling the sample on first use. */
 std::string ensure_cloned(voice_runtime &runtime, const std::string &path);
 
-/** Runs one request through the translation and synthesis stages, delivering
-    its chunks to the public API. */
+/** Runs one request through translation and synthesis, always ending with the
+    closing chunk so a failed stage cannot strand the utterance. */
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request);
 

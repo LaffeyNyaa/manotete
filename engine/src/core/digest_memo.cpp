@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "mano/engine/core/bytes.h"
 #include "mano/engine/platform/file.h"
 
 namespace mano::engine::core {
@@ -28,38 +29,6 @@ constexpr std::size_t digest_size = sizeof(sha256_digest);
 
 constexpr std::size_t record_size =
     magic_size + revision_size + width_size * 2 + digest_size;
-
-void put_u32(std::uint8_t *cursor, std::uint32_t value) {
-    for (std::size_t index = 0; index < revision_size; ++index) {
-        cursor[index] = static_cast<std::uint8_t>(value >> (index * 8));
-    }
-}
-
-void put_u64(std::uint8_t *cursor, std::uint64_t value) {
-    for (std::size_t index = 0; index < width_size; ++index) {
-        cursor[index] = static_cast<std::uint8_t>(value >> (index * 8));
-    }
-}
-
-std::uint32_t get_u32(const std::uint8_t *cursor) {
-    std::uint32_t value = 0;
-
-    for (std::size_t index = 0; index < revision_size; ++index) {
-        value |= static_cast<std::uint32_t>(cursor[index]) << (index * 8);
-    }
-
-    return value;
-}
-
-std::uint64_t get_u64(const std::uint8_t *cursor) {
-    std::uint64_t value = 0;
-
-    for (std::size_t index = 0; index < width_size; ++index) {
-        value |= static_cast<std::uint64_t>(cursor[index]) << (index * 8);
-    }
-
-    return value;
-}
 
 std::optional<digest_memo_entry> stamp_of(const std::string &path) {
     const std::optional<std::size_t> size = platform::file::size(path);
@@ -99,13 +68,13 @@ std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry) {
     std::memcpy(cursor, memo_magic, magic_size);
     cursor += magic_size;
 
-    put_u32(cursor, memo_revision);
+    put_u32_le(cursor, memo_revision);
     cursor += revision_size;
 
-    put_u64(cursor, entry.size);
+    put_u64_le(cursor, entry.size);
     cursor += width_size;
 
-    put_u64(cursor, static_cast<std::uint64_t>(entry.modified));
+    put_u64_le(cursor, static_cast<std::uint64_t>(entry.modified));
     cursor += width_size;
 
     std::memcpy(cursor, entry.digest.data(), digest_size);
@@ -125,17 +94,17 @@ std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
 
     const std::uint8_t *cursor = data + magic_size;
 
-    if (get_u32(cursor) != memo_revision) {
+    if (get_u32_le(cursor) != memo_revision) {
         return std::nullopt;
     }
 
     cursor += revision_size;
 
     digest_memo_entry entry;
-    entry.size = get_u64(cursor);
+    entry.size = get_u64_le(cursor);
     cursor += width_size;
 
-    entry.modified = std::bit_cast<std::int64_t>(get_u64(cursor));
+    entry.modified = std::bit_cast<std::int64_t>(get_u64_le(cursor));
     cursor += width_size;
 
     std::memcpy(entry.digest.data(), cursor, digest_size);

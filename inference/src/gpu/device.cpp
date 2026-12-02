@@ -1,22 +1,20 @@
 #include "mano/inference/gpu/device.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <mutex>
-#include <new>
 #include <stdexcept>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
-#include "mano/inference/gpu/shader.h"
-
 #include "mano/inference/gpu/backend.h"
+#include "mano/inference/gpu/cache.h"
+#include "mano/inference/gpu/kernel_cache.h"
+#include "mano/inference/gpu/shader.h"
 
 namespace mano::inference::gpu {
 
@@ -25,17 +23,7 @@ static_assert(sizeof(param_block) == 64,
 
 namespace {
 
-constexpr const char *cache_format = "manoinf1";
-constexpr const char *cache_meta_name = "kernels.meta";
-constexpr std::uint32_t kernel_blob_magic = 0x4d414e4fu;
-constexpr std::uint32_t kernel_blob_version = 1u;
-
-struct kernel_blob {
-    std::uint32_t magic;
-    std::uint32_t version;
-    std::uint32_t format;
-    std::uint32_t size;
-};
+constexpr std::uint32_t max_binding_slot = 7;
 
 } // namespace
 
@@ -44,10 +32,9 @@ struct device::impl {
     std::vector<buffer> buffers;
     std::vector<std::size_t> arena_slots;
     std::vector<kernel> kernels;
+    kernel_cache cache;
     std::vector<unsigned char> scratch;
     std::size_t allocated_bytes = 0;
-    std::string cache_directory;
-    bool shader_cache_pending = false;
     bool device_lost = false;
     bool prewarmed = false;
     backend_state state;
@@ -57,10 +44,6 @@ struct device::impl {
 
     std::uint64_t fingerprint();
 
-    bool cache_load();
-    void cache_store();
-
-    void *kernel_import(std::string_view name);
     kernel *kernel_get(std::string_view name);
 
     buffer *find_buffer(buffer_id id);
@@ -93,7 +76,7 @@ unsigned char *device::impl::scratch_at(std::size_t bytes) {
 
 std::uint64_t device::impl::fingerprint() {
     std::uint64_t value = 0xcbf29ce484222325ull;
-    value = hash(cache_format, std::strlen(cache_format), value);
+    value = hash(shader_cache_format, std::strlen(shader_cache_format), value);
     const std::size_t count = shader_count();
 
     for (std::size_t i = 0; i < count; ++i) {
@@ -111,111 +94,6 @@ std::uint64_t device::impl::fingerprint() {
     return value;
 }
 
-bool device::impl::cache_load() {
-    if (cache_directory.empty()) {
-        return false;
-    }
-
-    const std::string meta_path = cache_join(cache_directory, cache_meta_name);
-
-    std::vector<std::uint8_t> meta;
-
-    if (!cache_read(meta_path, meta)) {
-        return false;
-    }
-
-    char expected[64];
-
-    std::snprintf(expected, sizeof(expected), "%s %016llx\n", cache_format,
-                  static_cast<unsigned long long>(fingerprint()));
-
-    const std::size_t expected_size = std::strlen(expected);
-
-    return meta.size() == expected_size &&
-           std::memcmp(meta.data(), expected, expected_size) == 0;
-}
-
-void device::impl::cache_store() {
-    if (cache_directory.empty() || !cache_make_directory(cache_directory)) {
-        return;
-    }
-
-    if (backend_ops.kernel_binary_export != nullptr) {
-        for (const kernel &entry : kernels) {
-            if (entry.from_cache) {
-                continue;
-            }
-
-            void *blob = nullptr;
-            std::size_t blob_size = 0;
-            std::uint32_t format = 0;
-
-            if (!backend_ops.kernel_binary_export(&state, entry.backend, &blob,
-                                                  &blob_size, &format)) {
-                continue;
-            }
-
-            char file_name[192];
-
-            std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
-                          static_cast<int>(entry.shader->name.size()),
-                          entry.shader->name.data());
-
-            const std::string path = cache_join(cache_directory, file_name);
-
-            const std::size_t total = sizeof(kernel_blob) + blob_size;
-            std::vector<unsigned char> buffer(total);
-            kernel_blob header;
-            header.magic = kernel_blob_magic;
-            header.version = kernel_blob_version;
-            header.format = format;
-            header.size = static_cast<std::uint32_t>(blob_size);
-            std::memcpy(buffer.data(), &header, sizeof(header));
-            std::memcpy(buffer.data() + sizeof(header), blob, blob_size);
-            cache_write(path, buffer.data(), total);
-            delete[] static_cast<unsigned char *>(blob);
-        }
-    }
-
-    char meta[64];
-
-    std::snprintf(meta, sizeof(meta), "%s %016llx\n", cache_format,
-                  static_cast<unsigned long long>(fingerprint()));
-
-    const std::string meta_path = cache_join(cache_directory, cache_meta_name);
-
-    cache_write(meta_path, meta, std::strlen(meta));
-}
-
-void *device::impl::kernel_import(std::string_view name) {
-    if (cache_directory.empty() || shader_cache_pending ||
-        backend_ops.kernel_binary_import == nullptr) {
-        return nullptr;
-    }
-
-    char file_name[192];
-
-    std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
-                  static_cast<int>(name.size()), name.data());
-
-    const std::string path = cache_join(cache_directory, file_name);
-    std::vector<std::uint8_t> data;
-    void *kernel = nullptr;
-
-    if (cache_read(path, data) && data.size() >= sizeof(kernel_blob)) {
-        const auto *header = reinterpret_cast<const kernel_blob *>(data.data());
-
-        if (header->magic == kernel_blob_magic &&
-            header->version == kernel_blob_version &&
-            header->size == data.size() - sizeof(*header)) {
-            backend_ops.kernel_binary_import(&state, header->format, header + 1,
-                                             header->size, &kernel);
-        }
-    }
-
-    return kernel;
-}
-
 kernel *device::impl::kernel_get(std::string_view name) {
     for (kernel &entry : kernels) {
         if (entry.shader->name == name) {
@@ -229,7 +107,7 @@ kernel *device::impl::kernel_get(std::string_view name) {
         return nullptr;
     }
 
-    void *backend_kernel = kernel_import(name);
+    void *backend_kernel = cache.import(state, name);
     const bool from_cache = backend_kernel != nullptr;
 
     if (backend_kernel == nullptr &&
@@ -293,8 +171,7 @@ device::device() : impl_(std::make_unique<impl>()) {
         throw std::runtime_error("no inference device available");
     }
 
-    impl_->cache_directory = gpu::cache_directory();
-    impl_->shader_cache_pending = !impl_->cache_load();
+    impl_->cache.load(impl_->fingerprint());
 }
 
 device::~device() {
@@ -500,10 +377,14 @@ void device::dispatch(std::string_view kernel_name, std::uint32_t groups_x,
         throw std::runtime_error("kernel unavailable");
     }
 
-    std::vector<binding_ref> refs(bindings.size());
+    if (bindings.size() > max_binding_slot) {
+        throw std::invalid_argument("too many binding slots");
+    }
+
+    std::array<binding_ref, max_binding_slot> refs{};
 
     for (std::size_t i = 0; i < bindings.size(); ++i) {
-        if (bindings[i].slot < 1 || bindings[i].slot > 7) {
+        if (bindings[i].slot < 1 || bindings[i].slot > max_binding_slot) {
             throw std::invalid_argument("invalid binding slot");
         }
 
@@ -532,7 +413,8 @@ void device::dispatch(std::string_view kernel_name, std::uint32_t groups_x,
     }
 
     if (!backend_ops.dispatch(&impl_->state, entry->backend, groups_x, groups_y,
-                              groups_z, &params, refs.data(), refs.size())) {
+                              groups_z, &params, refs.data(),
+                              bindings.size())) {
         impl_->note_failure();
         throw std::runtime_error("dispatch failed");
     }
@@ -550,7 +432,7 @@ std::size_t device::adapter_total_bytes() const {
 
 bool device::shader_cache_pending() const {
     std::lock_guard<std::mutex> lock(impl_->mutex);
-    return impl_->shader_cache_pending;
+    return impl_->cache.pending();
 }
 
 bool device::lost() const {
@@ -579,8 +461,7 @@ bool device::prewarm() {
         }
     }
 
-    impl_->cache_store();
-    impl_->shader_cache_pending = false;
+    impl_->cache.store(impl_->state, impl_->kernels, impl_->fingerprint());
     impl_->prewarmed = true;
     return true;
 }

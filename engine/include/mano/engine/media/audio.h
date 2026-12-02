@@ -14,8 +14,7 @@ inline constexpr float voice_max_distance = 5.0f;
 
 /** Vertical distance in metres between the scenes' floors. It matches the
     game's scene floor spacing so the engine can sort a voice and its listener
-    into floors on its own; a ceiling blocks speech completely, so a voice
-    never carries between floors, neither upward nor downward. */
+    into floors on its own; a ceiling blocks speech completely. */
 inline constexpr float voice_floor_height = 3.0f;
 
 /** Whether a ceiling separates the two positions, which makes the voice
@@ -86,7 +85,7 @@ inline constexpr float music_fade_seconds = 0.5f;
     clamped to [0.30, 16.0]; returns 1.0 for silence. */
 float loudness_gain(const float *samples, std::size_t count);
 
-/** Throws std::runtime_error on invalid input. */
+/** Throws std::runtime_error for empty or invalid input. */
 clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
                 int sample_rate);
 
@@ -119,24 +118,17 @@ class audio {
     void set_voice_volume(float volume);
 
     /** Sets the listener's 3D position, heading and scene for spatial
-        attenuation and voice reverberation. `listener_scene` is negative when
-        the local player's scene is unknown, which disables reverberation;
-        `listener_indoor_echo` is the indoor echo flag of the scene the
-        listener is in. */
+        attenuation and voice reverberation. A negative `listener_scene` is an
+        unknown local scene and disables reverberation. */
     void set_listener(const float position[3], float yaw,
                       int listener_scene = -1,
                       bool listener_indoor_echo = false);
 
-    /** Appends one chunk of `utterance` to the speech queue of `speaker`.
-        Chunks of one utterance play back seamlessly in arrival order, and a
-        speaker's utterances play one after another; utterances of different
-        speakers play together. `last` closes the utterance so its queue can
-        move on. An empty chunk only closes the utterance. `source_scene` is
-        the speaking player's scene, or negative when unknown; a voice whose
-        scene differs from the listener's is heard through a wall, and a voice
-        in the listener's echoed scene gets the indoor echo. When
-        `source_indoor_echo` is set, a voice heard through a wall keeps that
-        muffling and gains the source scene's indoor reverb on top of it. */
+    /** Queues one chunk of `utterance` for `speaker`. Chunks play in arrival
+        order, a speaker's utterances play one after another while different
+        speakers mix, and `last` or an empty chunk closes the utterance. A voice
+        from another scene is heard through a wall; `source_indoor_echo` keeps
+        that muffle and adds the source scene's indoor reverb. */
     void append_voice(std::uint32_t speaker, std::uint32_t utterance,
                       const clip &chunk, const float source_position[3],
                       bool last, int source_scene = -1,
@@ -144,12 +136,9 @@ class audio {
 
     void stop_voices();
 
-    /** Replaces background music. `gain` is the normalized source gain;
-        `loop` replays the same track forever. Decoding runs in the background
-        and playback begins when the first samples are ready. A track that is
-        already playing is left untouched; any other track fades out over
-        `fade_seconds` and the new one then fades in, so switching never cuts
-        the sound. */
+    /** Replaces background music; `gain` is the normalized source gain.
+       Decoding runs in the background, a track already playing is left
+       untouched, and any other track fades out before the new one fades in. */
     void play_music(const std::string &path, float gain, bool loop,
                     float fade_seconds = music_fade_seconds);
 
@@ -157,20 +146,16 @@ class audio {
         deliberate stop never reports `music_ended`. */
     void stop_music(float fade_seconds = music_fade_seconds);
 
-    /** Changes looping without restarting the current track, so a scene change
-        to the same music never interrupts playback. Turning looping on for a
-        track that already ended restarts it from the beginning with a fade-in.
-     */
+    /** Changes looping without restarting the current track. Turning looping on
+        for a track that already ended restarts it from the beginning. */
     void set_music_loop(bool loop);
 
     /** True once a non-looping track reached its end; clears the flag. */
     bool music_ended();
 
-    /** True while a track is audible or waiting to fade in after a switch, and
-        false when nothing plays: never started, deliberately stopped, finished
-        or failed. The mixer state is read under its lock, so a caller may poll
-        this every frame to notice that its track was stopped from elsewhere and
-        start it again. */
+    /** True while a track is audible or waiting to fade in. Read under the
+       mixer lock, so a caller may poll it every frame to notice a track stopped
+       from elsewhere. */
     bool music_active() const;
 
     /** True once a track could not be decoded; clears the flag. */

@@ -116,6 +116,9 @@ class gguf {
     std::optional<float> get_f32(std::string_view key) const;
     std::optional<double> get_f64(std::string_view key) const;
     std::optional<bool> get_bool(std::string_view key) const;
+
+    /** The view points into the parsed metadata and stays valid while the
+        container lives. */
     std::optional<std::string_view> get_string(std::string_view key) const;
 
     std::optional<std::vector<std::string_view>>
@@ -128,7 +131,8 @@ class gguf {
     const gguf_tensor &tensor(std::uint64_t index) const;
     std::optional<std::uint64_t> find_tensor(std::string_view name) const;
 
-    /** Reads the raw bytes of a tensor into buffer. */
+    /** Reads the raw bytes of a tensor into buffer, which must hold byte_size
+        bytes. */
     void read_tensor(const gguf_tensor &tensor, void *buffer) const;
 
     /** Dequantizes a tensor into a new float array. */

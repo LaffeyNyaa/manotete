@@ -7,6 +7,22 @@
 
 namespace mano::engine::media::audio_detail {
 
+state_guard::~state_guard() {
+    if (lock != nullptr) {
+        SDL_UnlockMutex(lock);
+    }
+}
+
+state_guard lock_state(audio_state &state) {
+    if (state.lock == nullptr) {
+        return state_guard{nullptr};
+    }
+
+    SDL_LockMutex(state.lock);
+
+    return state_guard{state.lock};
+}
+
 void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
                        int additional_amount, int total_amount) {
     static_cast<void>(total_amount);
@@ -28,14 +44,21 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
     }
 
     std::vector<float> &buffer = state->mix_buffer;
-    buffer.assign(frames * static_cast<std::size_t>(audio_channels), 0.0f);
 
-    SDL_LockMutex(state->lock);
+    try {
+        buffer.assign(frames * static_cast<std::size_t>(audio_channels), 0.0f);
+    } catch (...) {
+        // Allocation must not escape the device callback; one underrun block
+        // is better than terminating the process.
+        return;
+    }
 
-    mix_voices(*state, buffer.data(), frames);
-    mix_music(*state, buffer.data(), frames);
+    {
+        const state_guard guard = lock_state(*state);
 
-    SDL_UnlockMutex(state->lock);
+        mix_voices(*state, buffer.data(), frames);
+        mix_music(*state, buffer.data(), frames);
+    }
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         float *sample =

@@ -8,10 +8,9 @@ namespace mano::game::about {
 
 namespace {
 
-/** Printed where the device font has no glyph for a typographic symbol. The
-    rasterizer substitutes a question mark for a missing glyph, so folding is
-    what keeps legal prose about quotes, dashes and copyright signs readable
-    without touching the stored files. */
+/** Printed where the device font has no glyph for a typographic symbol: the
+    rasterizer substitutes a question mark, so folding keeps legal prose about
+    quotes, dashes and copyright signs readable without touching the files. */
 struct glyph_fold {
     char32_t from;
     std::string_view to;
@@ -102,7 +101,7 @@ void append_folded(std::string &out, std::string_view text) {
 }
 
 /** A line of one repeated punctuation character is a divider the upstream used
-    between license blocks; merged into the text around it the run would turn
+    between license blocks; merged into the text around it, the run would turn
     into a stray line of dashes, so it keeps a paragraph of its own. */
 bool is_separator_line(std::string_view line) {
     if (line.size() < 3) {
@@ -194,8 +193,8 @@ void append_reflowed(std::string &out, std::string_view text) {
 }
 
 /** Folds one Markdown line to the plain prose the pane shows: code spans and
-    emphasis lose their markers, and a link keeps its text, carrying the
-    address only when it points at the web rather than into the repository. */
+    emphasis lose their markers, and a link keeps its text plus the address when
+    it points at the web rather than into the repository. */
 void append_markup_folded(std::string &out, std::string_view line) {
     std::size_t index = 0;
 

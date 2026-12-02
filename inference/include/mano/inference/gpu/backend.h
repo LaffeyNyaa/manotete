@@ -2,8 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
-#include <vector>
 
 #include "mano/inference/gpu/device.h"
 #include "mano/inference/gpu/shader.h"
@@ -81,20 +79,9 @@ struct backend {
 /** Defined by the compiled backend translation unit. */
 extern const backend backend_ops;
 
+/** FNV-1a over the bytes, seeded so hashes chain. Held here because the
+    backends fingerprint their adapter with it and the kernel cache keys off
+    the combined result. */
 std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed);
-
-std::size_t shader_count();
-
-const shader *shader_at(std::size_t index);
-
-std::string cache_directory();
-
-std::string cache_join(const std::string &directory, const std::string &name);
-
-bool cache_make_directory(const std::string &path);
-
-bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data);
-
-bool cache_write(const std::string &path, const void *data, std::size_t size);
 
 } // namespace mano::inference::gpu

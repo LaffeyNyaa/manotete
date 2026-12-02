@@ -1,3 +1,5 @@
+#include "map_edit_canvas.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -13,6 +15,7 @@
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
@@ -21,8 +24,6 @@
 #include "mano/game/ui/map_links.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
-
-#include "map_edit_shared.h"
 
 namespace mano::game::ui {
 
@@ -34,6 +35,7 @@ using engine::ui::corners;
 using engine::ui::rgb;
 using engine::ui::text_align;
 using engine::ui::text_style;
+using engine::ui::widget_key;
 using engine::ui::widget_state;
 
 constexpr float pi = std::numbers::pi_v<float>;
@@ -57,7 +59,15 @@ void append_number(std::string &text, float value) {
 }
 
 std::string meta_signature(core::state &game, const data::map &map_data) {
-    std::string signature = map_data.name + '|' + map_data.thumbnail + '|';
+    std::string signature;
+
+    signature.reserve(map_data.name.size() + map_data.thumbnail.size() +
+                      map_data.scenes.size() * 24 + 32);
+
+    signature += map_data.name;
+    signature += '|';
+    signature += map_data.thumbnail;
+    signature += '|';
 
     signature += std::to_string(static_cast<std::uint32_t>(
         editor::resolve_texture(game, map_data.thumbnail.c_str())));
@@ -72,11 +82,18 @@ std::string meta_signature(core::state &game, const data::map &map_data) {
 
     signature += '|';
     signature += std::to_string(map_data.spawn_scene);
+
     return signature;
 }
 
-std::string floor_signature(const std::vector<float> &floors) {
+std::string floor_signature(const data::map &map_data,
+                            const std::vector<float> &floors) {
     std::string signature;
+
+    signature.reserve(map_data.id.size() + floors.size() * 8);
+
+    signature += map_data.id;
+    signature += '|';
 
     for (const float value : floors) {
         signature += std::to_string(std::lround(value));
@@ -86,9 +103,13 @@ std::string floor_signature(const std::vector<float> &floors) {
     return signature;
 }
 
-std::vector<bool> ghost_scenes(const data::map &map_data, float floor_y) {
+/** Marks the off-storey scenes that keep a card on the shown storey, so their
+    floor can be read instead of vanishing from the canvas. */
+void mark_ghosts(const data::map &map_data, float floor_y,
+                 std::vector<bool> &ghosts) {
     const std::size_t count = map_data.scenes.size();
-    std::vector<bool> ghosts(count, false);
+
+    ghosts.assign(count, false);
 
     for (std::size_t index = 0; index < count; ++index) {
         if (!same_floor(map_data.scenes[index].position[1], floor_y)) {
@@ -113,12 +134,11 @@ std::vector<bool> ghost_scenes(const data::map &map_data, float floor_y) {
             if (adjacent < count &&
                 same_floor(map_data.scenes[adjacent].position[1], floor_y)) {
                 ghosts[index] = true;
+
                 break;
             }
         }
     }
-
-    return ghosts;
 }
 
 bool same_segment(const link_segment &left, const link_segment &right) {
@@ -139,8 +159,7 @@ int yaw_step(float yaw) {
 }
 
 /** A solid triangle in `box`, pointing along `step` (0 up, 1 right, 2 down,
-    3 left). The font has no rotated triangle, so it is drawn row by row.
- */
+    3 left). The font has no rotated triangle, so it is drawn row by row. */
 void draw_arrow(frame_state &frame, const rect &box, int step,
                 const color &tint) {
     const int rows = std::max(1, static_cast<int>(std::lround(box.h)));
@@ -153,6 +172,7 @@ void draw_arrow(frame_state &frame, const rect &box, int step,
         if (step == 1 || step == 3) {
             const float span = box.w * (1.0f - std::abs(centre * 2.0f - 1.0f));
             const float x = step == 1 ? box.x : box.right() - span;
+
             frame.draw->fill({x, y, span, row_height}, tint);
         } else {
             const float grow = step == 0 ? centre : 1.0f - centre;
@@ -187,6 +207,7 @@ void sync_lines(frame_state &frame, map_state &view,
             line.shape = segments[index];
             line.value.target = 1.0f;
             found = true;
+
             break;
         }
 
@@ -297,12 +318,12 @@ void draw_scene_card(core::state &game, frame_state &frame,
     frame.draw->fill({bar.x, bar.y, bar.w, engine::ui::theme::stroke},
                      fade_color(engine::ui::theme::card_bar_line, opacity));
 
-    text_style name_style = styled(
+    const text_style name_style = engine::ui::make_text_style(
         std::max(8,
                  static_cast<int>(std::lround(editor::card_label_size * unit))),
-        fade_color(engine::ui::theme::body_text, opacity), text_align::Center);
+        fade_color(engine::ui::theme::body_text, opacity), text_align::Center,
+        bar_height);
 
-    name_style.line_height = bar_height;
     frame.draw->push_clip(bar);
     frame.text->draw(*frame.draw, item.name, bar, name_style);
     frame.draw->pop_clip();
@@ -336,7 +357,8 @@ void draw_scene_card(core::state &game, frame_state &frame,
 } // namespace
 
 void sync_meta(core::state &game, map_state &view,
-               core::map_editor_state &editor, data::map &map_data) {
+               core::map_editor_state &editor, data::map &map_data,
+               const std::vector<float> &floors) {
     const std::string signature = meta_signature(game, map_data);
 
     if (view.synced_map != editor.map_index ||
@@ -347,8 +369,7 @@ void sync_meta(core::state &game, map_state &view,
         view.spawn_open = false;
     }
 
-    const std::vector<float> floors = map_data.floors();
-    const std::string floors_now = floor_signature(floors);
+    const std::string floors_now = floor_signature(map_data, floors);
 
     if (view.floor_signature == floors_now &&
         (floors.empty() || editor.has_floor)) {
@@ -356,6 +377,7 @@ void sync_meta(core::state &game, map_state &view,
     }
 
     view.floor_signature = floors_now;
+
     std::optional<float> wanted;
 
     if (editor.has_floor) {
@@ -372,10 +394,12 @@ void sync_meta(core::state &game, map_state &view,
         editor.has_floor = false;
         editor.floor_memory.erase(map_data.id);
         view.floor_open = false;
-    } else {
-        editor.floor_y = floors[static_cast<std::size_t>(shown)];
-        editor.has_floor = true;
+
+        return;
     }
+
+    editor.floor_y = floors[static_cast<std::size_t>(shown)];
+    editor.has_floor = true;
 }
 
 void sync_canvas(frame_state &frame, map_state &view,
@@ -385,17 +409,18 @@ void sync_canvas(frame_state &frame, map_state &view,
     const float card_width = editor::scene_card_width * editor::zoom_max;
     const float card_height = editor::scene_card_height * editor::zoom_max;
 
-    view.ghosts = ghost_scenes(map_data, editor.floor_y);
+    mark_ghosts(map_data, editor.floor_y, view.ghosts);
     view.places.resize(map_data.scenes.size());
 
     for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
         const data::scene &item = map_data.scenes[index];
         link_card &place = view.places[index];
+
         place.x = item.position[0] * layout_unit;
         place.y = -item.position[2] * layout_unit;
         place.width = card_width;
         place.height = card_height;
-        place.ghost = index < view.ghosts.size() ? view.ghosts[index] : false;
+        place.ghost = view.ghosts[index];
 
         place.visible =
             place.ghost || same_floor(item.position[1], editor.floor_y);
@@ -411,6 +436,7 @@ void sync_canvas(frame_state &frame, map_state &view,
 
     for (std::size_t index = 0; index < view.places.size(); ++index) {
         map_state::card_fade &card = view.cards[index];
+
         card.place = view.places[index];
 
         card.value.target =
@@ -470,6 +496,7 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
 
     if (!assets_ready || !view.canvas_fade.settled()) {
         const float alpha = 1.0f - view.canvas_fade.current;
+
         frame.draw->fill(layout.canvas_inner, fade_color(canvas_face, alpha));
 
         label(frame, layout.canvas_inner, tr(engine::i18n::key::loadingTitle),

@@ -32,8 +32,8 @@ using engine::ui::widget_key;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-/** The document pane takes the remaining width, so the list keeps a fixed
-    share and long lines can never squeeze it to an unreadable width. */
+/** The document pane takes the remaining width, so the list keeps a fixed share
+    and long lines can never squeeze it to an unreadable width. */
 constexpr float left_share = 0.3f;
 
 constexpr float body_gap = 16.0f;
@@ -41,8 +41,7 @@ constexpr float column_gap = 16.0f;
 constexpr float panel_padding = 16.0f;
 
 /** The engine draws a scroll bar inside the box a scrolling region is given,
-    so a column that must keep its content clear of the thumb reserves that
-    width plus a small gap from inside its padding. */
+    so a column reserves that width plus a small gap from its padding. */
 constexpr float scrollbar_width = 10.0f;
 
 constexpr float scroll_gap = 8.0f;
@@ -83,12 +82,10 @@ struct license_row {
 
 /** One row per document the page shows — the game itself, the source offer,
     then every component that ships inside the build — each pointing at its own
-    file: the texts are stored as their projects publish them instead of being
-    shared by identifier, so every component carries the copyright lines of the
-    version that ships. A `markdown` row is this project's own Markdown and is
-    folded to prose only while it is drawn. Build-time tools (vcpkg, Gradle,
-    Catch2, the shader compilers) never reach the player's binary, so they stay
-    out of the list and live in THIRD-PARTY-NOTICES.md alone. */
+    upstream file rather than sharing texts by identifier. A `markdown` row is
+    this project's own prose, folded only while it is drawn. Build-time tools
+    never reach the player's binary, so they live in THIRD-PARTY-NOTICES.md
+    alone. */
 constexpr license_row license_rows[] = {
     {i18n::key::aboutManotete, "AGPL-3.0-or-later", "LICENSE.txt"},
     {i18n::key::aboutSourceOffer, "", "SOURCE-OFFER.md", true},
@@ -111,7 +108,6 @@ constexpr license_row license_rows[] = {
     {i18n::key::aboutHunyuanMt, "Apache-2.0", "hy-mt2.txt"},
 };
 
-/** Returns an empty view when the document has no embedded text. */
 std::string_view license_body(std::string_view file) {
     for (const about::embedded_license &entry : about::embedded_licenses) {
         if (entry.file == file) {
@@ -120,17 +116,6 @@ std::string_view license_body(std::string_view file) {
     }
 
     return {};
-}
-
-text_style make_style(int size, const color &tint, text_align align,
-                      float line_height) {
-    text_style style;
-    style.size = size;
-    style.tint = tint;
-    style.align = align;
-    style.line_height = line_height;
-
-    return style;
 }
 
 /** The width a column may use once its scroll bar is kept out of the way. */
@@ -168,8 +153,8 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
     frame.draw->fill_rounded(box, face, radius);
     frame.draw->stroke(box, line, radius, theme::stroke);
 
-    text_style style =
-        make_style(row_font, theme::body_text, text_align::Left, row_height);
+    text_style style = engine::ui::make_text_style(
+        row_font, theme::body_text, text_align::Left, row_height);
 
     style.ellipsis = true;
 
@@ -193,8 +178,8 @@ void reset_text_scroll(frame_state &frame, about_state &state) {
 
 void draw_version(frame_state &frame, const rect &box,
                   const std::string &version) {
-    const text_style style =
-        make_style(version_font, theme::secondary, text_align::Left, box.h);
+    const text_style style = engine::ui::make_text_style(
+        version_font, theme::secondary, text_align::Left, box.h);
 
     const std::string_view label = i18n::tr(i18n::key::aboutVersion);
 
@@ -255,6 +240,7 @@ void build_document(about_state &state) {
                                        : about::format_license(body);
 
     state.document_ready = true;
+    state.document_text_width = 0.0f;
 }
 
 /** Names the document and its license, so the prose below is attributable
@@ -265,14 +251,14 @@ void draw_document_header(frame_state &frame, const rect &box,
     const color text_tint = theme::body_text.scaled_alpha(alpha);
     const color spdx_tint = theme::secondary.scaled_alpha(alpha);
 
-    text_style name_style =
-        make_style(document_title_font, text_tint, text_align::Left, box.h);
+    text_style name_style = engine::ui::make_text_style(
+        document_title_font, text_tint, text_align::Left, box.h);
 
     name_style.face = engine::ui::font_face::Title;
     name_style.ellipsis = true;
 
-    text_style spdx_style =
-        make_style(document_spdx_font, spdx_tint, text_align::Right, box.h);
+    text_style spdx_style = engine::ui::make_text_style(
+        document_spdx_font, spdx_tint, text_align::Right, box.h);
 
     spdx_style.ellipsis = true;
 
@@ -303,14 +289,21 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
 
     const std::string_view text = state.document_text;
 
-    text_style style =
-        make_style(body_font, theme::body_text.scaled_alpha(alpha),
-                   text_align::Left, body_line_height);
+    text_style style = engine::ui::make_text_style(
+        body_font, theme::body_text.scaled_alpha(alpha), text_align::Left,
+        body_line_height);
 
     style.wrap = true;
     style.line_gap = body_line_gap;
 
-    const float height = frame.text->measure_height(text, style, width);
+    if (state.document_text_width != width) {
+        state.document_text_width = width;
+
+        state.document_text_height =
+            frame.text->measure_height(text, style, width);
+    }
+
+    const float height = state.document_text_height;
 
     state.text_scroll =
         engine::ui::scroll_area(frame, widget_key("about-text"), box, height);
@@ -337,9 +330,9 @@ void draw_about(core::state &game) {
         core::set_screen(game, core::screen::Menu);
     }
 
-    const rect body = page_area(frame);
-    const float top = body.y + header_height + body_gap;
-    const float height = std::max(0.0f, body.bottom() - top);
+    const rect body = page_body(frame, body_gap);
+    const float top = body.y;
+    const float height = std::max(0.0f, body.h);
 
     const float left_width = std::round(body.w * left_share);
 

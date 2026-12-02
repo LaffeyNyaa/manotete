@@ -82,20 +82,39 @@ TEST_CASE("a character appearing in the local scene is named, not its player",
     room board;
     board.self_id = 1;
 
-    const std::vector<player> previous{
-        make_player(1, "me", "self", 0, true),
-        make_player(2, "understudy", "", -1, false)};
+    SECTION("arriving from elsewhere") {
+        const std::vector<player> previous{
+            make_player(1, "me", "self", 0, true),
+            make_player(2, "understudy", "", -1, false)};
 
-    const std::vector<player> updated{
-        make_player(1, "me", "self", 0, true),
-        make_player(2, "understudy", "Hiro", 0, true)};
+        const std::vector<player> updated{
+            make_player(1, "me", "self", 0, true),
+            make_player(2, "understudy", "Hiro", 0, true)};
 
-    emit_room_notices(board, previous, updated, 0);
+        emit_room_notices(board, previous, updated, 0);
 
-    REQUIRE(board.notices.size() == 1);
+        REQUIRE(board.notices.size() == 1);
 
-    REQUIRE(board.notices.front().text ==
-            localized(keys::playNoticeArrived, "Hiro"));
+        REQUIRE(board.notices.front().text ==
+                localized(keys::playNoticeArrived, "Hiro"));
+    }
+
+    SECTION("picking a role in place") {
+        const std::vector<player> previous{
+            make_player(1, "me", "self", 0, true),
+            make_player(2, "understudy", "", 0, false)};
+
+        const std::vector<player> updated{
+            make_player(1, "me", "self", 0, true),
+            make_player(2, "understudy", "Hiro", 0, true)};
+
+        emit_room_notices(board, previous, updated, 0);
+
+        REQUIRE(board.notices.size() == 1);
+
+        REQUIRE(board.notices.front().text ==
+                localized(keys::playNoticeArrived, "Hiro"));
+    }
 }
 
 TEST_CASE("a character loaded into another scene raises no notice", "[play]") {
@@ -115,29 +134,6 @@ TEST_CASE("a character loaded into another scene raises no notice", "[play]") {
     emit_room_notices(board, previous, updated, 0);
 
     REQUIRE(board.notices.empty());
-}
-
-TEST_CASE("a character picking a role in place still announces itself",
-          "[play]") {
-    mano::engine::i18n::set_language("zh");
-
-    room board;
-    board.self_id = 1;
-
-    const std::vector<player> previous{
-        make_player(1, "me", "self", 0, true),
-        make_player(2, "understudy", "", 0, false)};
-
-    const std::vector<player> updated{
-        make_player(1, "me", "self", 0, true),
-        make_player(2, "understudy", "Hiro", 0, true)};
-
-    emit_room_notices(board, previous, updated, 0);
-
-    REQUIRE(board.notices.size() == 1);
-
-    REQUIRE(board.notices.front().text ==
-            localized(keys::playNoticeArrived, "Hiro"));
 }
 
 TEST_CASE("characters crossing the local scene are announced in order",

@@ -32,19 +32,16 @@ TEST_CASE("people_count counts only the players who entered the room",
     board.players.push_back(make_player(0x80000000u, 1, 1, true));
 
     REQUIRE(board.people_count() == 2u);
-}
 
-TEST_CASE("people_count leaves out every role the host supplies", "[play]") {
-    room board;
-    board.capacity = 13;
-
-    board.players.push_back(make_player(1, 0, 1, true));
+    room roles;
+    roles.capacity = 13;
+    roles.players.push_back(make_player(1, 0, 1, true));
 
     for (std::uint32_t index = 0; index < 4; ++index) {
-        board.players.push_back(make_player(0x80000000u + index, 1, 1, true));
+        roles.players.push_back(make_player(0x80000000u + index, 1, 1, true));
     }
 
-    REQUIRE(board.people_count() == 1u);
+    REQUIRE(roles.people_count() == 1u);
 }
 
 TEST_CASE("listed tells a member from a watching presence", "[play]") {

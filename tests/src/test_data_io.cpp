@@ -175,15 +175,18 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
     mano::tests::remove_temp_dir(user_dir);
 }
 
-TEST_CASE("load_characters skips directories without character.json",
-          "[data_io]") {
+TEST_CASE("loaders skip directories without their json", "[data_io]") {
     const std::string user_dir = mano::tests::make_temp_dir();
 
     mano::engine::platform::file::make_dir(
         mano::engine::platform::file::join(user_dir, "characters/empty_dir"));
 
+    mano::engine::platform::file::make_dir(
+        mano::engine::platform::file::join(user_dir, "maps/d"));
+
     store user_store(user_dir);
     REQUIRE(user_store.characters().empty());
+    REQUIRE(user_store.maps().empty());
     mano::tests::remove_temp_dir(user_dir);
 }
 
@@ -274,17 +277,6 @@ TEST_CASE("load_maps keeps an unset spawn scene when scenes exist",
     REQUIRE_FALSE(
         mano::engine::platform::file::exists(user_store.path("maps/m_1")));
 
-    mano::tests::remove_temp_dir(user_dir);
-}
-
-TEST_CASE("load_maps skips directories without map.json", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
-
-    mano::engine::platform::file::make_dir(
-        mano::engine::platform::file::join(user_dir, "maps/d"));
-
-    store user_store(user_dir);
-    REQUIRE(user_store.maps().empty());
     mano::tests::remove_temp_dir(user_dir);
 }
 
