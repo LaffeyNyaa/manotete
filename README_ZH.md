@@ -1,6 +1,6 @@
 # Manotete
 
-[English](README.md) | 简体中文
+[English](README.md) | 中文
 
 Manotete（缩写 `mano`）是一款使用 C++20 编写的多人在线视觉小说游戏。所有创作都在游戏内完成：玩家创建带语音样本的角色、绘制地图与场景、在脚本编辑器里撰写台词，然后进入联网房间一起游玩——声音以 3D 空间播放，每一场游戏都会被自动录制并可回放。
 
@@ -29,4 +29,4 @@ python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--
 
 ## 许可证
 
-Manotete 以 GNU Affero 通用公共许可证第 3 版或更新版本（AGPL-3.0-or-later）授权，见 [`LICENSE.txt`](LICENSE.txt)。第三方组件及其完整的许可证文本列于 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) 与 [`licenses/`](licenses/)，简要致谢见 [`CREDITS.md`](CREDITS.md)；AGPL/LGPL 源码的书面要约见 [`SOURCE-OFFER.md`](SOURCE-OFFER.md)。
+Manotete 以 GNU Affero 通用公共许可证第 3 版或更新版本（AGPL-3.0-or-later）授权，见 [`LICENSE.txt`](LICENSE.txt)。第三方组件及其完整的许可证文本列于 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`licenses/`](licenses/)，简要致谢见 [`CREDITS.md`](CREDITS.md)；AGPL/LGPL 源码的书面要约见 [`SOURCE_OFFER.md`](SOURCE_OFFER.md)。

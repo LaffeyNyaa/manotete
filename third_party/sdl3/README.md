@@ -11,4 +11,4 @@ Verify or re-sync against an upstream checkout:
 
 `diff -r <upstream>/android-project/app/src/main/java/org/libsdl/app third_party/sdl3/android/java/org/libsdl/app`
 
-License: SDL zlib license; see `THIRD-PARTY-NOTICES.md` at the repository root.
+License: SDL zlib license; see `THIRD_PARTY_NOTICES.md` at the repository root.

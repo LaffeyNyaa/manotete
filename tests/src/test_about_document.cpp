@@ -42,7 +42,7 @@ TEST_CASE("markdown document folds to plain prose") {
         "> Written offer\n"
         "> continues here.\n"
         "\n"
-        "See [the notices](THIRD-PARTY-NOTICES.md) and **bold** text.\n";
+        "See [the notices](THIRD_PARTY_NOTICES.md) and **bold** text.\n";
 
     REQUIRE(format_markdown(text) == "Title\n\n"
                                      "A paragraph wrapped over two lines.\n\n"

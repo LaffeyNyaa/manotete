@@ -2,13 +2,13 @@
 
 Manotete is built with, and ships, the following third-party work. The full legal
 statements, version numbers, copyright lines and license texts are in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [licenses/](licenses/).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [licenses/](licenses/).
 
 Manotete itself is Copyright (C) 2026 LaffeyNyaa and is licensed under the GNU
 Affero General Public License, version 3 or (at your option) any later version;
 see [NOTICE.txt](NOTICE.txt) and [LICENSE.txt](LICENSE.txt). The source offer
 that the AGPL and the LGPL require ships as
-[SOURCE-OFFER.md](SOURCE-OFFER.md).
+[SOURCE_OFFER.md](SOURCE_OFFER.md).
 
 Desktop builds link the runtime libraries statically into the shipped binaries;
 Android builds link them dynamically. The build tooling runs only on the
@@ -17,7 +17,7 @@ developer machine and is not redistributed.
 Every component's license text is stored byte for byte in its own file under
 [`licenses/`](licenses/), named after the component (`sdl.txt`, `freetype.txt`, …); the
 `About the Game` page inside the game shows exactly those files, together with the
-written offer of [SOURCE-OFFER.md](SOURCE-OFFER.md).
+written offer of [SOURCE_OFFER.md](SOURCE_OFFER.md).
 
 ## Runtime libraries (shipped)
 

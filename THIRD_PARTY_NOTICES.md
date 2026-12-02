@@ -66,7 +66,7 @@ Two display notes, neither of which changes a stored byte:
   screen of every binary; no package — desktop or Android — carries separate license files, and
   each release publishes the complete source of the same tag alongside the packages.
 - The complete corresponding source of the game and of the statically linked LGPL library is
-  offered in [SOURCE-OFFER.md](SOURCE-OFFER.md), which lives in the repository and in the
+  offered in [SOURCE_OFFER.md](SOURCE_OFFER.md), which lives in the repository and in the
   published source of every release.
 - Shipped as an image asset: the GitHub Octicon used by the main menu's repository link,
   rasterized losslessly from the upstream SVG and tinted at draw time.
@@ -88,7 +88,7 @@ Two display notes, neither of which changes a stored byte:
   `/usr/share/doc`.
 - The About screen lists exactly the components that ship: everything above under "linked into
   the shipped binaries", the Octicon image asset and the two models; its `Source Offer` row
-  additionally carries the written offer of `SOURCE-OFFER.md` instead of a component's text.
+  additionally carries the written offer of `SOURCE_OFFER.md` instead of a component's text.
 - Downloaded on demand by `--inference` from <https://huggingface.co/LaffeyNyaa/manotete>, which
   publishes the model license and attribution; not shipped in the source tree or the default build.
 
@@ -196,7 +196,7 @@ Version 2, June 1991`)
   able to relink with a modified library; the sources of this project and its build script
   (`python scripts/build.py`) allow that, the license text is provided here, and the license's
   notice requirements are met by this section.
-- Source availability, as LGPL-2.0 §6 requires: [SOURCE-OFFER.md](SOURCE-OFFER.md) lives in the
+- Source availability, as LGPL-2.0 §6 requires: [SOURCE_OFFER.md](SOURCE_OFFER.md) lives in the
   repository and in the published source of every release, and carries the written offer for the
   complete machine-readable source of the library as compiled (LAME 3.100 plus the four patches
   the vcpkg port applies), together with the offer for this project's own source under AGPL-3.0

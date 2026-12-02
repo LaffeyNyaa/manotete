@@ -84,11 +84,11 @@ struct license_row {
     then every component that ships inside the build — each pointing at its own
     upstream file rather than sharing texts by identifier. A `markdown` row is
     this project's own prose, folded only while it is drawn. Build-time tools
-    never reach the player's binary, so they live in THIRD-PARTY-NOTICES.md
+    never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
     alone. */
 constexpr license_row license_rows[] = {
     {i18n::key::aboutManotete, "AGPL-3.0-or-later", "LICENSE.txt"},
-    {i18n::key::aboutSourceOffer, "", "SOURCE-OFFER.md", true},
+    {i18n::key::aboutSourceOffer, "", "SOURCE_OFFER.md", true},
     {i18n::key::aboutSdl, "Zlib AND BSD-3-Clause AND SunPro", "sdl.txt"},
     {i18n::key::aboutFreetype, "FTL OR GPL-2.0-or-later", "freetype.txt"},
     {i18n::key::aboutZlib, "Zlib", "zlib.txt"},

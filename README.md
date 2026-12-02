@@ -1,6 +1,6 @@
 # Manotete
 
-English | [简体中文](README.zh-CN.md)
+English | [中文](README_ZH.md)
 
 Manotete (`mano`) is a multiplayer online visual novel game written in C++20. Everything is authored inside the game: players create characters with voice samples, draw maps and scenes, write the dialogues in a script editor, and then gather in a networked room where speech is heard in 3D and every session is recorded for replay.
 
@@ -29,4 +29,4 @@ The game lands in `build/<toolchain>-<configuration>/dist`. `--inference` additi
 
 ## License
 
-Manotete is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later); see [`LICENSE.txt`](LICENSE.txt). Third-party components and their exact license texts are listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and [`licenses/`](licenses/), with brief acknowledgements in [`CREDITS.md`](CREDITS.md); the written offer for AGPL/LGPL sources is in [`SOURCE-OFFER.md`](SOURCE-OFFER.md).
+Manotete is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later); see [`LICENSE.txt`](LICENSE.txt). Third-party components and their exact license texts are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`licenses/`](licenses/), with brief acknowledgements in [`CREDITS.md`](CREDITS.md); the written offer for AGPL/LGPL sources is in [`SOURCE_OFFER.md`](SOURCE_OFFER.md).

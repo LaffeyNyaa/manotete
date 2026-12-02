@@ -65,7 +65,7 @@ into the game, so a modified LAME can be substituted by rebuilding.
 The remaining linked libraries are permissively licensed (zlib, BSD-3-Clause, MIT, Apache-2.0,
 `curl`, CC0-1.0); their texts live in [`licenses/`](licenses/) and are shown on the `About the
 Game` page, which is what those licenses ask for. Their sources are the upstream projects named in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) at the versions recorded there, and each one is
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) at the versions recorded there, and each one is
 reachable from the vcpkg baseline pinned in `vcpkg.json`.
 
 The AI models are not part of this project's source; they are quantized copies of the upstream

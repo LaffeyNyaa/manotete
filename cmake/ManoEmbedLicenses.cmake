@@ -10,7 +10,7 @@ endif()
 # source file is one document the page shows verbatim — a component's complete
 # upstream license text stored under its component name (licenses/sdl.txt,
 # licenses/freetype.txt, ...) or, for the written offer, the repository's
-# SOURCE-OFFER.md; the array is keyed by that file name, and the About table is
+# SOURCE_OFFER.md; the array is keyed by that file name, and the About table is
 # the one place that maps a document to its file, so adding one means adding its
 # file and its row and nothing else.
 set(output_header "${CMAKE_ARGV3}")
