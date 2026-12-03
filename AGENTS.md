@@ -65,6 +65,7 @@
 ## Android
 
 - Fixed to arm64-v8a, minimum API 28, package `com.laffeynyaa.manotete`. The signing key comes from `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`, alias `manotete`.
+- Always runs fullscreen, immersive and drawing behind the status bar and display cutout, enabled before the startup loading screen so the surface is never inset.
 - A custom vcpkg triplet links dependencies dynamically; a TLS library comes with the APK's libcurl too (Mbed TLS on Android, OpenSSL on Linux), so its license text is compiled into the binary like every other and shown by the About screen.
 - The APK packs no separate license files: the About screen shows the embedded texts, and the complete source ships with the distribution.
 - Never builds the inference module and never packages `assets/models`; combining `--android` with `--inference` is an error. First launch extracts the APK's assets into the app's private directory and then reads them as ordinary files, re-extracting automatically when the version changes.
@@ -85,6 +86,7 @@
 - Use `dp` for all layout and sizes.
 - Rebuild the depth/stencil buffer when the swap chain resizes, always taking the size from the back buffer itself rather than the recorded window size: a stencil buffer smaller than the render target makes the device drop every draw, so the whole UI disappears and reappears when the window shrinks.
 - The toolkit lays out in dp; `ui::context` exposes the scale and the dp size of the frame.
+- Touch and mouse both reach the layout through exactly one dp conversion; never divide an already-dp touch position by the scale again.
 - The on-screen keyboard never resizes the game: the toolkit pans the whole frame up until the focused caret clears it, and shifts the pointer by the same pan, so no screen relayouts and controls stay under the finger.
 - Hit-testing follows draw order: draw interactive widgets in the order they stack, and clear `frame.interactive` for content under a modal or popup, which is drawn from `frame.popups` afterwards.
 - A list that reorders while dragging draws the held item last, so it floats above the remaining rows.
@@ -223,7 +225,7 @@
 - A status text change (such as `Translating` to `Synthesizing`) fades the old text out first and then fades the new text in; never swap directly.
 - When processing utterances, the host must prevent two players speaking in the same scene at the same time from clearing each other.
 - Top notices fade in, hold for 3 s and fade out; several stack downward from the top, at most five at once.
-- Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history. Presence notices name the character, and player join or disconnect is reported in every scene.
+- Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history. A presence notice names the character and, when it moves to another scene, that destination scene; a player joining or leaving the server names the nickname in every scene.
 
 ### Utterance moderation
 

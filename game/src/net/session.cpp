@@ -436,6 +436,14 @@ session::session(core::state &game_state, const session_config &config)
 }
 
 session::~session() {
+    if (server) {
+        server->disconnect_all();
+    }
+
+    if (client) {
+        client->disconnect_all();
+    }
+
     if (voice) {
         voice->stop();
     }

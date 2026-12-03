@@ -35,6 +35,22 @@ std::string localized(std::string_view message, std::string_view name) {
     return std::string(buffer.data());
 }
 
+/** Like `localized`, for a notice that names both a character and a scene. */
+std::string localized2(std::string_view message, std::string_view a,
+                       std::string_view b) {
+    std::array<char, mano::game::net::name_capacity * 2 + 16> buffer{};
+
+    const std::string first{a};
+    const std::string second{b};
+
+    const std::string_view format = mano::engine::i18n::tr(message);
+
+    std::snprintf(buffer.data(), buffer.size(), format.data(), first.c_str(),
+                  second.c_str());
+
+    return std::string(buffer.data());
+}
+
 player make_player(std::uint32_t id, std::string_view nickname,
                    std::string_view character, std::int32_t scene,
                    bool in_game) {
@@ -72,7 +88,7 @@ TEST_CASE("a player joining the room is announced by its own name", "[play]") {
     REQUIRE(board.notices.size() == 1);
 
     REQUIRE(board.notices.front().text ==
-            localized(keys::playNoticeJoined, "understudy"));
+            localized(keys::playNoticeConnected, "understudy"));
 }
 
 TEST_CASE("a character appearing in the local scene is named, not its player",
@@ -142,11 +158,15 @@ TEST_CASE("characters crossing the local scene are announced in order",
 
     room board;
     board.self_id = 1;
+    board.map.scenes.resize(3);
+    board.map.scenes[0].name = "Hall";
+    board.map.scenes[1].name = "Kitchen";
+    board.map.scenes[2].name = "Garden";
 
     const std::vector<player> previous{
         make_player(1, "me", "self", 0, true),
         make_player(2, "understudy", "Hiro", 0, true),
-        make_player(3, "stranger", "Kiang", 4, true)};
+        make_player(3, "stranger", "Kiang", 2, true)};
 
     const std::vector<player> updated{
         make_player(1, "me", "self", 0, true),
@@ -156,13 +176,15 @@ TEST_CASE("characters crossing the local scene are announced in order",
     emit_room_notices(board, previous, updated, 0);
 
     REQUIRE(board.notices.size() == 2);
-    REQUIRE(board.notices[0].text == localized(keys::playNoticeLeft, "Hiro"));
+
+    REQUIRE(board.notices[0].text ==
+            localized2(keys::playNoticeWentTo, "Hiro", "Kitchen"));
 
     REQUIRE(board.notices[1].text ==
             localized(keys::playNoticeArrived, "Kiang"));
 }
 
-TEST_CASE("a member leaving from the local scene is named after its character",
+TEST_CASE("a member leaving from the local scene is named after its player",
           "[play]") {
     mano::engine::i18n::set_language("zh");
 
@@ -180,7 +202,7 @@ TEST_CASE("a member leaving from the local scene is named after its character",
     REQUIRE(board.notices.size() == 1);
 
     REQUIRE(board.notices.front().text ==
-            localized(keys::playNoticeLeft, "Hiro"));
+            localized(keys::playNoticeDisconnected, "understudy"));
 }
 
 TEST_CASE("a member leaving from elsewhere is named after itself", "[play]") {
@@ -201,10 +223,10 @@ TEST_CASE("a member leaving from elsewhere is named after itself", "[play]") {
     REQUIRE(board.notices.size() == 2);
 
     REQUIRE(board.notices[0].text ==
-            localized(keys::playNoticePlayerLeft, "understudy"));
+            localized(keys::playNoticeDisconnected, "understudy"));
 
     REQUIRE(board.notices[1].text ==
-            localized(keys::playNoticePlayerLeft, "latecomer"));
+            localized(keys::playNoticeDisconnected, "latecomer"));
 }
 
 TEST_CASE("the first snapshot of a room raises no notice", "[play]") {

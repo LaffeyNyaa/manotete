@@ -322,6 +322,22 @@ void host::disconnect(std::uint32_t peer) {
     }
 }
 
+void host::disconnect_all() {
+    if (impl_->host == nullptr) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < impl_->host->peerCount; ++index) {
+        ENetPeer *peer = &impl_->host->peers[index];
+
+        if (peer->state == ENET_PEER_STATE_CONNECTED) {
+            enet_peer_disconnect(peer, 0);
+        }
+    }
+
+    enet_host_flush(impl_->host);
+}
+
 bool host::peer_is_local(std::uint32_t peer) const {
     if (impl_->host == nullptr) {
         return false;

@@ -53,6 +53,10 @@ class host {
         client of a server this machine also runs. */
     bool peer_is_local(std::uint32_t peer) const;
 
+    /** Gracefully tells every connected peer this host is leaving, so remote
+        servers drop it at once. */
+    void disconnect_all();
+
   private:
     struct impl;
     std::unique_ptr<impl> impl_;

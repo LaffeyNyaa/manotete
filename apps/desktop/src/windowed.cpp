@@ -44,6 +44,10 @@ int run_windowed(const command_line &args) {
 
     const auto ui = std::make_unique<mano::engine::ui::context>(*gpu);
 
+#ifdef __ANDROID__
+    SDL_SetWindowFullscreen(app->window(), true);
+#endif
+
     if (!run_loading_splash(*app, *gpu, *ui)) {
         return 0;
     }

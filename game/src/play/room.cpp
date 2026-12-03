@@ -287,6 +287,18 @@ std::string notice_name(const net::message_player &info, bool character) {
     return std::string(net::wire_text(info.nickname, net::name_capacity));
 }
 
+/** The display name of a scene, empty when the index names no scene of the
+    loaded map; a move notice needs a destination, and naming none is better
+    than naming a wrong one. */
+std::string scene_name(const room &target, std::int32_t index) {
+    if (index < 0 ||
+        static_cast<std::size_t>(index) >= target.map.scenes.size()) {
+        return {};
+    }
+
+    return target.map.scenes[static_cast<std::size_t>(index)].name;
+}
+
 void presence_notice(room &target, const net::message_player &info,
                      std::string_view key, bool character) {
     const std::string name = notice_name(info, character);
@@ -327,7 +339,7 @@ void emit_room_notices(room &target, const std::vector<player> &previous,
 
         if (old == nullptr) {
             presence_notice(target, member.info,
-                            engine::i18n::key::playNoticeJoined, false);
+                            engine::i18n::key::playNoticeConnected, false);
 
             continue;
         }
@@ -345,8 +357,16 @@ void emit_room_notices(room &target, const std::vector<player> &previous,
             presence_notice(target, member.info,
                             engine::i18n::key::playNoticeArrived, true);
         } else if (was_local && !now_local) {
-            presence_notice(target, member.info,
-                            engine::i18n::key::playNoticeLeft, true);
+            const std::string destination =
+                scene_name(target, member.info.scene);
+
+            if (!destination.empty()) {
+                const std::string name = notice_name(member.info, true);
+
+                push_notice(target, engine::i18n::format(
+                                        engine::i18n::key::playNoticeWentTo,
+                                        name.c_str(), destination.c_str()));
+            }
         }
     }
 
@@ -369,16 +389,8 @@ void emit_room_notices(room &target, const std::vector<player> &previous,
             continue;
         }
 
-        /** A character standing here leaves with its player, so one notice says
-            it; elsewhere the player alone is gone and its name is all that
-            changed. */
-        const bool stand_here = local_scene >= 0 && old.info.in_game != 0 &&
-                                old.info.scene == local_scene;
-
         presence_notice(target, old.info,
-                        stand_here ? engine::i18n::key::playNoticeLeft
-                                   : engine::i18n::key::playNoticePlayerLeft,
-                        stand_here);
+                        engine::i18n::key::playNoticeDisconnected, false);
     }
 }
 

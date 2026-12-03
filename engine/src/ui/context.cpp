@@ -212,7 +212,10 @@ void context::handle_event(const SDL_Event &event) {
             state.touch, event.tfinger.fingerID, position,
             static_cast<std::uint64_t>(event.tfinger.timestamp / 1000000u));
 
-        state.pending_mouse = position;
+        state.pending_mouse = {
+            event.tfinger.x * static_cast<float>(state.pixel_width),
+            event.tfinger.y * static_cast<float>(state.pixel_height)};
+
         state.pending_mouse_valid = true;
 
         if (first) {
@@ -232,7 +235,10 @@ void context::handle_event(const SDL_Event &event) {
 
         if (state.touch.count > 0 &&
             state.touch.fingers[0].id == event.tfinger.fingerID) {
-            state.pending_mouse = position;
+            state.pending_mouse = {
+                event.tfinger.x * static_cast<float>(state.pixel_width),
+                event.tfinger.y * static_cast<float>(state.pixel_height)};
+
             state.pending_mouse_valid = true;
         }
 
