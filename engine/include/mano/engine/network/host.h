@@ -20,7 +20,11 @@ using event_fn =
     std::function<void(event_kind kind, std::uint32_t peer, std::uint32_t type,
                        const void *data, std::size_t size)>;
 
-/** Reliable UDP networking between the lobby server and clients. */
+/** Reliable UDP networking between the lobby server and clients. Peers are
+    tuned for the room's bulk resource sync: ENet's window is raised and its
+    RTT-driven throttle frozen, and the socket buffers are enlarged, because
+    the game services the hosts once per frame and the default 64 KiB window
+    would otherwise cap file transfers at a few MB/s. */
 class host {
   public:
     /** Throws std::runtime_error when enet cannot be initialized. */

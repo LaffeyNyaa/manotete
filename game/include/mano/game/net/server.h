@@ -15,6 +15,11 @@ inline constexpr std::uint32_t server_max_group = 3;
 /** How often the host repeats in the log why a peer has not entered yet. */
 inline constexpr std::uint64_t server_accept_log_interval_ms = 5000;
 
+/** How long a provider may leave an upload without delivering a chunk before
+    the room drops the partial bytes and asks again; a stalled transfer must not
+    keep a file unavailable for the whole room forever. */
+inline constexpr std::uint64_t server_upload_timeout_ms = 10000;
+
 /** Ids at or above this belong to a room-owned role presence instead of a
     connected peer. */
 inline constexpr std::uint32_t virtual_role_id_base = 0x80000000u;
@@ -42,9 +47,29 @@ struct server_resource {
     std::string rel;
     std::string path;
     bool available = false;
+
+    /** The peer whose upload currently fills `incoming`, or zero while nothing
+        arrives; providers upload in parallel, so every resource names its own
+        sender instead of the room keeping one global transfer. */
+    std::uint32_t uploading_peer = 0;
+
+    /** Whether the room already told its peers these bytes are ready, so the
+        notice goes out once instead of on every frame that keeps them. */
+    bool announced = false;
+
     std::vector<std::uint8_t> incoming;
     std::uint32_t incoming_chunks = 0;
     std::uint32_t incoming_chunk_count = 0;
+};
+
+/** One file the room streams to a peer. Several run at once, interleaved a
+    chunk at a time, so a large file never blocks the rest of a catalog. */
+struct server_transfer {
+    std::array<std::uint8_t, hash_size> hash{};
+    std::vector<std::uint8_t> data;
+    std::uint32_t size = 0;
+    std::uint32_t index = 0;
+    std::uint32_t chunk_count = 0;
 };
 
 struct server_peer {
@@ -80,12 +105,27 @@ struct server_peer {
     std::uint32_t wait_missing = 0;
 
     message_player info{};
-    std::vector<std::uint8_t> download_data;
-    std::array<std::uint8_t, hash_size> download_hash{};
+
+    /** The files this peer is receiving right now; several run at once so a
+        large file never holds back the rest of its catalog. */
+    std::vector<server_transfer> transfers;
+
+    /** Whether the room currently asks this peer for one resource's bytes.
+        Several providers upload at once, but each sends one file at a time so
+        its disk never has to serve several reads at once. */
+    bool uploading = false;
+
+    std::array<std::uint8_t, hash_size> uploading_hash{};
+
+    /** When the room last asked this peer for the file it is uploading. */
+    std::uint64_t upload_ticks = 0;
+
+    /** When the last chunk of that file arrived; the watchdog drops a transfer
+        that made no progress for `server_upload_timeout_ms`, so a dead provider
+        cannot keep the file unavailable for everyone else. */
+    std::uint64_t upload_progress_ticks = 0;
+
     std::array<std::uint8_t, hash_size> pending_hash{};
-    std::uint32_t download_size = 0;
-    std::uint32_t download_index = 0;
-    std::uint32_t download_chunk_count = 0;
 };
 
 /** A resource file whose bytes are being read and re-verified on a worker
@@ -148,6 +188,9 @@ struct server_state {
     void service_uploads();
     void send_catalog(std::uint32_t peer_id);
 
+    /** Tells every peer the room now holds these bytes, once per resource. */
+    void announce_available(server_resource &resource);
+
     void handle_upload_part(server_peer &peer,
                             const message_resource_part &part,
                             std::size_t size);
@@ -185,13 +228,14 @@ struct server_state {
     std::uint64_t music_probe_token = 0;
     bool music_clock_running = false;
 
-    bool uploading = false;
-    std::uint32_t uploading_peer = 0;
+    /** The last time the log reported an unavailable resource a peer asked for;
+        a client repeats its request until the transfer starts, so one line per
+        interval says the same thing without flooding the log. */
+    std::uint64_t need_warn_ticks = 0;
 
     /** The last time the log reported why a peer is still held outside. */
     std::uint64_t accept_log_ticks = 0;
 
-    std::array<std::uint8_t, hash_size> uploading_hash{};
     std::uint64_t ping_ticks = 0;
     std::array<std::uint8_t, hash_size> thumbnail_hash{};
     bool has_thumbnail = false;

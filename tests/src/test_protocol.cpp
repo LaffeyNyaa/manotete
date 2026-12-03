@@ -15,13 +15,14 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 10u);
+    REQUIRE(protocol_version == 11u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);
     REQUIRE(hash_size == 32);
     REQUIRE(hash_hex_size == 65);
     REQUIRE(chunk_size == 16384);
+    REQUIRE(max_parallel_transfers == 4);
     REQUIRE(name_capacity == 64);
     REQUIRE(game_version_capacity == 32);
     REQUIRE(id_capacity == 64);
@@ -46,32 +47,33 @@ TEST_CASE("message types keep their wire identifiers", "[protocol]") {
     REQUIRE(msg::UploadDone == static_cast<msg>(11));
     REQUIRE(msg::ResourceNeed == static_cast<msg>(12));
     REQUIRE(msg::ResourcePart == static_cast<msg>(13));
-    REQUIRE(msg::CatalogState == static_cast<msg>(14));
-    REQUIRE(msg::Enter == static_cast<msg>(15));
-    REQUIRE(msg::Ready == static_cast<msg>(16));
-    REQUIRE(msg::EnterAccepted == static_cast<msg>(17));
-    REQUIRE(msg::Chat == static_cast<msg>(18));
-    REQUIRE(msg::Voice == static_cast<msg>(19));
-    REQUIRE(msg::Cooldown == static_cast<msg>(20));
-    REQUIRE(msg::Move == static_cast<msg>(21));
-    REQUIRE(msg::Teleport == static_cast<msg>(22));
-    REQUIRE(msg::Stand == static_cast<msg>(23));
-    REQUIRE(msg::Expression == static_cast<msg>(24));
-    REQUIRE(msg::AdminLogin == static_cast<msg>(25));
-    REQUIRE(msg::AdminResult == static_cast<msg>(26));
-    REQUIRE(msg::Kick == static_cast<msg>(27));
-    REQUIRE(msg::Kicked == static_cast<msg>(28));
-    REQUIRE(msg::Ping == static_cast<msg>(29));
-    REQUIRE(msg::Pong == static_cast<msg>(30));
-    REQUIRE(msg::Roles == static_cast<msg>(31));
-    REQUIRE(msg::RoleDenied == static_cast<msg>(32));
-    REQUIRE(msg::RoleHistory == static_cast<msg>(33));
-    REQUIRE(msg::VoiceStatus == static_cast<msg>(34));
-    REQUIRE(msg::ChatRejected == static_cast<msg>(35));
-    REQUIRE(msg::WaitStatus == static_cast<msg>(36));
-    REQUIRE(msg::GlobalMusic == static_cast<msg>(37));
-    REQUIRE(msg::Join == static_cast<msg>(38));
-    REQUIRE(msg::RoomClosed == static_cast<msg>(39));
+    REQUIRE(msg::ResourceReady == static_cast<msg>(14));
+    REQUIRE(msg::CatalogState == static_cast<msg>(15));
+    REQUIRE(msg::Enter == static_cast<msg>(16));
+    REQUIRE(msg::Ready == static_cast<msg>(17));
+    REQUIRE(msg::EnterAccepted == static_cast<msg>(18));
+    REQUIRE(msg::Chat == static_cast<msg>(19));
+    REQUIRE(msg::Voice == static_cast<msg>(20));
+    REQUIRE(msg::Cooldown == static_cast<msg>(21));
+    REQUIRE(msg::Move == static_cast<msg>(22));
+    REQUIRE(msg::Teleport == static_cast<msg>(23));
+    REQUIRE(msg::Stand == static_cast<msg>(24));
+    REQUIRE(msg::Expression == static_cast<msg>(25));
+    REQUIRE(msg::AdminLogin == static_cast<msg>(26));
+    REQUIRE(msg::AdminResult == static_cast<msg>(27));
+    REQUIRE(msg::Kick == static_cast<msg>(28));
+    REQUIRE(msg::Kicked == static_cast<msg>(29));
+    REQUIRE(msg::Ping == static_cast<msg>(30));
+    REQUIRE(msg::Pong == static_cast<msg>(31));
+    REQUIRE(msg::Roles == static_cast<msg>(32));
+    REQUIRE(msg::RoleDenied == static_cast<msg>(33));
+    REQUIRE(msg::RoleHistory == static_cast<msg>(34));
+    REQUIRE(msg::VoiceStatus == static_cast<msg>(35));
+    REQUIRE(msg::ChatRejected == static_cast<msg>(36));
+    REQUIRE(msg::WaitStatus == static_cast<msg>(37));
+    REQUIRE(msg::GlobalMusic == static_cast<msg>(38));
+    REQUIRE(msg::Join == static_cast<msg>(39));
+    REQUIRE(msg::RoomClosed == static_cast<msg>(40));
 }
 
 TEST_CASE("wire enumerations keep their identifiers", "[protocol]") {
@@ -127,6 +129,7 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
     STATIC_REQUIRE(sizeof(message_upload_done) == 4);
     STATIC_REQUIRE(sizeof(message_resource_need) == 32);
     STATIC_REQUIRE(sizeof(message_resource_part) == 48);
+    STATIC_REQUIRE(sizeof(message_resource_ready) == 32);
     STATIC_REQUIRE(sizeof(message_catalog_state) == 4);
     STATIC_REQUIRE(sizeof(message_enter_accepted) == 8);
     STATIC_REQUIRE(sizeof(message_wait_status) == 16);
@@ -282,6 +285,10 @@ TEST_CASE("every message reports its minimum size", "[protocol]") {
     REQUIRE(message_min_size(msg::Teleport) == sizeof(message_teleport));
     REQUIRE(message_min_size(msg::RoomState) == sizeof(message_room_state));
     REQUIRE(message_min_size(msg::RoomClosed) == sizeof(message_room_closed));
+
+    REQUIRE(message_min_size(msg::ResourceReady) ==
+            sizeof(message_resource_ready));
+
     REQUIRE(message_min_size(msg::Join) == 0);
 }
 

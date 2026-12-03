@@ -95,15 +95,16 @@ void voice_progress_text(const session &session_data,
 /** Whether a resource transfer is still running, so the wait screen keeps
     showing the sync line while the player waits for others. */
 bool sync_transfer_active(const session &session_data) {
-    return session_data.download_index >= 0 ||
-           !session_data.upload_data.empty();
+    return download_active(session_data) || !session_data.upload_data.empty();
 }
 
 /** The asset label the sync line names, matching the Sync phase wording. */
 std::string_view sync_asset_label(const session &session_data) {
-    if (session_data.download_index >= 0) {
-        const resource_entry *entry = session_data.resources->at(
-            static_cast<std::size_t>(session_data.download_index));
+    const int index = active_download_index(session_data);
+
+    if (index >= 0) {
+        const resource_entry *entry =
+            session_data.resources->at(static_cast<std::size_t>(index));
 
         if (entry != nullptr) {
             const bool character =
@@ -122,14 +123,14 @@ std::string_view sync_asset_label(const session &session_data) {
     return engine::i18n::key::loadingSyncResources;
 }
 
-/** Fills the localized speed + MB/MB line for either an active download or an
-    upload of the file currently being sent. */
+/** Fills the localized speed + MB/MB line for an active download, or for the
+    upload of the file currently being sent when nothing is coming down. */
 void format_sync_stats(const session &session_data, char *detail,
                        std::size_t capacity) {
     std::uint64_t available = 0;
     std::uint64_t total = 0;
 
-    if (session_data.download_index >= 0) {
+    if (download_active(session_data)) {
         available = session_data.resources->received_bytes();
         total = session_data.resources->total_bytes();
     } else {
@@ -332,12 +333,19 @@ void update_speed(session &session_data, std::uint64_t now) {
         return;
     }
 
+    const bool receiving =
+        download_active(session_data) || session_data.speed_received_bytes > 0;
+
+    const std::uint64_t bytes = receiving ? session_data.speed_received_bytes
+                                          : session_data.speed_sent_bytes;
+
     session_data.sync_speed =
-        static_cast<float>(static_cast<double>(session_data.speed_bytes) *
-                           1000.0 / static_cast<double>(elapsed)) /
+        static_cast<float>(static_cast<double>(bytes) * 1000.0 /
+                           static_cast<double>(elapsed)) /
         1048576.0f;
 
-    session_data.speed_bytes = 0;
+    session_data.speed_received_bytes = 0;
+    session_data.speed_sent_bytes = 0;
     session_data.speed_ticks = now;
 }
 

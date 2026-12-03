@@ -21,6 +21,11 @@ struct resource_entry {
     std::uint32_t owner = 0;
     std::uint8_t kind = 0;
     bool available = false;
+
+    /** The room's server already holds these bytes, so they may be requested;
+        set from the catalog and updated by the server's readiness notice. */
+    bool fetchable = false;
+
     std::string rel;
     std::string path;
     std::vector<std::uint8_t> incoming;
@@ -76,6 +81,19 @@ class resource_store {
     /** Whether a cache file is still being verified, so a miss may not be
         final yet. */
     bool checking() const;
+
+    /** Whether this resource's cache file is the one a running check covers,
+        so a client can wait for the verdict instead of downloading bytes that
+        are already present. */
+    bool cache_check_pending(const std::uint8_t hash[hash_size],
+                             std::string_view rel) const;
+
+    /** Whether chunks of this entry are being received right now. */
+    bool downloading(int index) const;
+
+    /** Drops a partial download, so a rejected or restarted transfer starts
+        over instead of being skipped as still in progress. */
+    void reset_download(int index);
 
     void set_path(int index, const std::string &path);
     void remove_owner(std::uint32_t owner);

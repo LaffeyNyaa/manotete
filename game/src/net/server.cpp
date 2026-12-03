@@ -188,6 +188,8 @@ void update(server_state &state) {
 
         resource.path = session_data.resources->cache_file(resource.hash.data(),
                                                            resource.rel);
+
+        state.announce_available(resource);
     }
 
     state.service_uploads();
@@ -319,19 +321,18 @@ void remove_peer(server_state &state, std::size_t index) {
 
     const bool was_member = peer.hello || peer.joined;
 
-    if (state.uploading && state.uploading_peer == id) {
-        server_resource *resource =
-            state.resource_find(state.uploading_hash.data());
-
-        if (resource != nullptr && !resource->available) {
+    if (peer.uploading) {
+        if (server_resource *resource =
+                state.resource_find(peer.uploading_hash.data());
+            resource != nullptr) {
             resource->incoming.clear();
             resource->incoming_chunks = 0;
             resource->incoming_chunk_count = 0;
+            resource->uploading_peer = 0;
         }
 
-        state.uploading = false;
-        state.uploading_peer = 0;
-        state.uploading_hash.fill(0);
+        peer.uploading = false;
+        peer.uploading_hash.fill(0);
     }
 
     std::erase_if(state.catalog, [owner](const server_catalog_entry &entry) {

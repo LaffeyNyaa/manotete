@@ -227,6 +227,7 @@ bool publish_local_file(session &session_data, resource_kind kind,
     message.size = entry->size;
     message.owner = entry->owner;
     message.kind = entry->kind;
+    message.available = resource->available ? 1 : 0;
     wire_copy(message.rel, sizeof(message.rel), entry->rel);
     state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
 

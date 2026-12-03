@@ -132,6 +132,20 @@ struct upload_job {
     bool read = false;
 };
 
+/** A ResourceNeed the server has not answered with data yet, kept with the
+    request time so a lost request is repeated quickly instead of stalling the
+    whole sync on a 5 s timeout. */
+struct pending_download {
+    std::array<std::uint8_t, hash_size> hash{};
+    std::uint64_t requested_ticks = 0;
+
+    /** When this need was first sent, so one that still received nothing after
+        the stall interval is reported once instead of on every retry. */
+    std::uint64_t first_requested_ticks = 0;
+
+    bool stall_warned = false;
+};
+
 /** One net session: a client socket, a host server when this machine hosts, and
     the room state both sides share. */
 struct session : public play::room, public play::driver {
@@ -318,11 +332,9 @@ struct session : public play::room, public play::driver {
         still runs, because an unusable voice only silences one character. */
     std::string loading_error;
 
-    int download_index = -1;
-
-    /** When the pending download last made progress; past the timeout with
-        none, the request expires and is reported to the log. */
-    std::uint64_t download_progress_ticks = 0;
+    /** Resources the room announced it can serve but has not started sending
+        yet; several may wait at once, so one slow file never idles the sync. */
+    std::vector<pending_download> pending_downloads;
 
     std::uint32_t upload_index = 0;
     std::uint32_t upload_chunk_count = 0;
@@ -337,7 +349,13 @@ struct session : public play::room, public play::driver {
     std::deque<std::shared_ptr<upload_job>> upload_done;
 
     std::uint64_t speed_ticks = 0;
-    std::uint64_t speed_bytes = 0;
+
+    /** Bytes taken in during the current speed window, kept apart from the
+        upload side so the loading screen reports the direction actually
+        carrying data instead of their sum. */
+    std::uint64_t speed_received_bytes = 0;
+
+    std::uint64_t speed_sent_bytes = 0;
     float sync_speed = 0.0f;
 
     std::uint32_t load_task = 0;
@@ -430,9 +448,15 @@ void serve_room(session &session);
 
 void send_upload_chunks(session &session);
 
-void request_download(session &session);
+/** Asks the room for every resource it announced as ready that fits in the
+    transfer window, so the next file starts as soon as one finishes. */
+void request_downloads(session &session, bool preview_only);
 
-void request_download_ex(session &session, bool preview_only);
+/** Whether any resource is being downloaded or awaited right now. */
+bool download_active(const session &session);
+
+/** The first entry whose chunks are arriving, or -1. */
+int active_download_index(const session &session);
 
 void report_catalog_state(session &session);
 

@@ -13,6 +13,23 @@ namespace {
 constexpr std::uint32_t max_packet_payload = 4u * 1024u * 1024u;
 constexpr std::size_t channel_count = 2;
 
+/** ENet derives its reliable window from the bandwidth given to
+    enet_host_create and never allows more than 64 KiB, which is far below what
+    a content sync needs. The window is therefore raised through the peer
+    struct, ENet's only writable path for it. */
+constexpr std::uint32_t reliable_window_bytes = 1024u * 1024u;
+
+/** ENet's own buffers hold 256 KiB, so a frame's worth of raised-window bulk
+    data overflows them and is silently dropped until a retransmission timeout
+    fires; the sockets must hold a whole frame burst. */
+constexpr std::uint32_t socket_buffer_bytes = 4u * 1024u * 1024u;
+
+/** A frozen packet throttle keeps ENet's RTT-based congestion control from
+    collapsing the window to a single fragment: the game services the hosts
+    once per frame, so ACK timing looks uneven against the best round trip of
+    the epoch and the throttle would otherwise reach zero within a second. */
+constexpr std::uint32_t throttle_interval_ms = 5000;
+
 struct message_header {
     std::uint32_t type;
     std::uint32_t size;
@@ -44,6 +61,41 @@ class enet_library {
 enet_library &library() {
     static enet_library instance;
     return instance;
+}
+
+void enlarge_socket_buffers(ENetHost *host) {
+    if (host == nullptr) {
+        return;
+    }
+
+    static_cast<void>(
+        enet_socket_set_option(host->socket, ENET_SOCKOPT_SNDBUF,
+                               static_cast<int>(socket_buffer_bytes)));
+
+    static_cast<void>(
+        enet_socket_set_option(host->socket, ENET_SOCKOPT_RCVBUF,
+                               static_cast<int>(socket_buffer_bytes)));
+}
+
+/** Applies the bulk-transfer tuning to one connected peer. ENet resets the
+    window on its 1 s bandwidth-limit epoch, so every poll repeats it instead
+    of configuring once. */
+void tune_peer(ENetPeer *peer) {
+    if (peer == nullptr || peer->state != ENET_PEER_STATE_CONNECTED) {
+        return;
+    }
+
+    peer->windowSize = reliable_window_bytes;
+}
+
+void tune_peers(ENetHost *host) {
+    if (host == nullptr) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < host->peerCount; ++index) {
+        tune_peer(&host->peers[index]);
+    }
 }
 
 } // namespace
@@ -82,6 +134,8 @@ bool host::listen(std::uint16_t port, std::size_t max_clients) {
         return false;
     }
 
+    enlarge_socket_buffers(impl_->host);
+
     impl_->is_server = true;
     impl_->connected = true;
     return true;
@@ -104,6 +158,8 @@ bool host::connect(const std::string &remote_address, std::uint16_t port) {
     if (impl_->host == nullptr) {
         return false;
     }
+
+    enlarge_socket_buffers(impl_->host);
 
     impl_->client_peer =
         enet_host_connect(impl_->host, &address, channel_count, 0);
@@ -211,6 +267,11 @@ void host::poll(const event_fn &on_event) {
             const std::uint32_t peer_id = static_cast<std::uint32_t>(
                 reinterpret_cast<std::uintptr_t>(event.peer->data));
 
+            enet_peer_throttle_configure(event.peer, throttle_interval_ms, 0,
+                                         0);
+
+            tune_peer(event.peer);
+
             if (on_event) {
                 on_event(event_kind::Connected, peer_id, 0, nullptr, 0);
             }
@@ -260,11 +321,13 @@ void host::poll(const event_fn &on_event) {
         }
     }
 
+    tune_peers(impl_->host);
     enet_host_flush(impl_->host);
 }
 
 void host::flush() {
     if (impl_->host != nullptr) {
+        tune_peers(impl_->host);
         enet_host_flush(impl_->host);
     }
 }

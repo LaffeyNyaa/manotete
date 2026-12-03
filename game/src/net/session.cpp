@@ -28,8 +28,6 @@ namespace {
 constexpr std::uint64_t chat_timeout_ms = 3000;
 constexpr std::uint64_t connect_timeout_ms = 8000;
 
-constexpr std::uint64_t download_timeout_ms = 5000;
-
 /** A served room copies the whole catalog into its own resource store, and that
     copy scans every entry, so it waits for a change or this interval instead of
     running on every frame. */
@@ -38,27 +36,6 @@ constexpr std::uint64_t catalog_mirror_interval_ms = 100;
 /** How long to wait after entering the room before reporting a thumbnail the
     catalog never carried. */
 constexpr std::uint64_t thumbnail_grace_ms = 10000;
-
-/** Expires a pending download that stopped making progress, whatever the
-    stage: the request is reported to the log and sent again. The room keeps
-    waiting for every resource; nothing is ever skipped. */
-void expire_download(session &session_data, std::uint64_t now) {
-    if (session_data.download_index < 0 ||
-        now - session_data.download_progress_ticks <= download_timeout_ms) {
-        return;
-    }
-
-    const resource_entry *entry = session_data.resources->at(
-        static_cast<std::size_t>(session_data.download_index));
-
-    if (entry != nullptr) {
-        engine::core::log_warning(engine::i18n::key::logDownloadTimeout,
-                                  entry->rel.c_str());
-    }
-
-    session_data.download_index = -1;
-    session_data.download_progress_ticks = 0;
-}
 
 void send_ready(session &session_data) {
     session_data.ready_sent = true;
@@ -304,10 +281,9 @@ void session::update() {
     }
 
     if (current_stage == stage::Loading) {
-        expire_download(*this, now);
         pump_offers(*this);
         send_upload_chunks(*this);
-        request_download(*this);
+        request_downloads(*this, false);
         report_catalog_state(*this);
 
         if (has_thumbnail_hash && !thumbnail_warned && catalog_complete &&
@@ -342,25 +318,24 @@ void session::update() {
             }
         }
     } else if (current_stage == stage::Playing) {
-        expire_download(*this, now);
-        request_download(*this);
+        request_downloads(*this, false);
         report_catalog_state(*this);
         refresh_runtime(*this);
         voice_prep_queue(*this);
+        send_upload_chunks(*this);
     } else if (current_stage == stage::Preview) {
         try_send_join(*this);
         try_send_claim(*this);
         pump_offers(*this);
         send_upload_chunks(*this);
 
-        expire_download(*this, now);
-
         refresh_role_previews(*this);
-        request_download_ex(*this, true);
+        request_downloads(*this, true);
     } else if (current_stage == stage::Serving) {
         serve_room(*this);
         refresh_runtime(*this);
         voice_prep_queue(*this);
+        send_upload_chunks(*this);
     }
 
     if (chat_pending && now - chat_sent_ticks > chat_timeout_ms) {

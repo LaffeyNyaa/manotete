@@ -53,6 +53,11 @@ void resolve_catalog_entry(session &session_data,
         return;
     }
 
+    /** Only a resource the room's server already holds may be requested; the
+        rest can only be uploaded first, and asking for them would just be
+        ignored. A later readiness notice flips this on. */
+    resource->fetchable = entry.available != 0;
+
     const bool provided_here =
         entry.owner == self_resource_owner(session_data) ||
         (session_data.host && entry.owner == 0);
@@ -86,6 +91,36 @@ void resolve_catalog_entry(session &session_data,
         resource->available) {
         session_data.thumbnail_path = resource->path;
     }
+}
+
+/** Resolves a ResourcePart's hash to the store entry that still needs those
+    bytes. Identical content may be catalogued under more than one owner or
+    name, and two names with different extensions resolve to different cache
+    files, so a copy can still be missing after another one finished; the
+    transfer goes to the copy already receiving it, or else to the first copy
+    that is still missing. Returns -1 when every copy is present. */
+int chunk_target(const session &session_data,
+                 const std::uint8_t hash[hash_size]) {
+    int missing = -1;
+
+    for (std::size_t index = 0; index < session_data.resources->entries.size();
+         ++index) {
+        const resource_entry &entry = session_data.resources->entries[index];
+
+        if (!hash_equals(entry.hash.data(), hash)) {
+            continue;
+        }
+
+        if (session_data.resources->downloading(static_cast<int>(index))) {
+            return static_cast<int>(index);
+        }
+
+        if (!entry.available && missing < 0) {
+            missing = static_cast<int>(index);
+        }
+    }
+
+    return missing;
 }
 
 void apply_roles(session &session_data, const message_roles &payload) {
@@ -295,6 +330,20 @@ void handle_client_message(session &session_data, std::uint32_t type,
         break;
     }
 
+    case static_cast<std::uint32_t>(msg::ResourceReady): {
+        const message_resource_ready *ready =
+            static_cast<const message_resource_ready *>(data);
+
+        const int index = session_data.resources->find_hash(ready->hash);
+
+        if (index >= 0) {
+            session_data.resources->at(static_cast<std::size_t>(index))
+                ->fetchable = true;
+        }
+
+        break;
+    }
+
     case static_cast<std::uint32_t>(msg::ResourcePart): {
         const message_resource_part *part =
             static_cast<const message_resource_part *>(data);
@@ -305,11 +354,7 @@ void handle_client_message(session &session_data, std::uint32_t type,
             return;
         }
 
-        int index = session_data.download_index;
-
-        if (index < 0) {
-            index = session_data.resources->find_hash(part->hash);
-        }
+        const int index = chunk_target(session_data, part->hash);
 
         if (index < 0) {
             return;
@@ -318,15 +363,9 @@ void handle_client_message(session &session_data, std::uint32_t type,
         resource_entry *entry =
             session_data.resources->at(static_cast<std::size_t>(index));
 
-        if (entry == nullptr || entry->available ||
-            !hash_equals(entry->hash.data(), part->hash)) {
+        if (entry == nullptr || entry->available) {
             return;
         }
-
-        session_data.download_index = index;
-
-        session_data.download_progress_ticks =
-            static_cast<std::uint64_t>(SDL_GetTicks());
 
         bool completed = false;
 
@@ -343,17 +382,14 @@ void handle_client_message(session &session_data, std::uint32_t type,
                 engine::i18n::key::logResourceChunkRejected,
                 entry->rel.c_str());
 
-            session_data.download_index = -1;
-            session_data.download_progress_ticks = 0;
+            session_data.resources->reset_download(index);
             return;
         }
 
-        session_data.speed_bytes += payload;
+        session_data.speed_received_bytes += payload;
 
         if (completed) {
             session_data.resources->refresh();
-            session_data.download_index = -1;
-            session_data.download_progress_ticks = 0;
 
             if (session_data.has_thumbnail_hash &&
                 session_data.thumbnail_path.empty() &&

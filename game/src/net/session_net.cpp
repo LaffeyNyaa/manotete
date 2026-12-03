@@ -24,6 +24,15 @@ constexpr std::size_t sync_chunks_per_frame = 24;
 constexpr std::size_t offer_in_flight = 4;
 constexpr std::size_t offers_per_frame = 8;
 
+/** A ResourceNeed is repeated this quickly while nothing comes back: the
+    server drops one it cannot start yet, and a single long timeout per
+    resource would stall the whole sync for seconds at a time. */
+constexpr std::uint64_t download_retry_ms = 300;
+
+/** A need that received nothing for this long is reported once, so a transfer
+    that never answers stays visible in the log without flooding it. */
+constexpr std::uint64_t download_stall_warn_ms = 5000;
+
 void send_bulk(session &session_data, msg type, const void *data,
                std::size_t size) {
     if (!session_data.client) {
@@ -422,7 +431,7 @@ void send_upload_chunks(session &session_data) {
         send_bulk(session_data, msg::ResourcePart, buffer,
                   sizeof(*part) + bytes);
 
-        session_data.speed_bytes += bytes;
+        session_data.speed_sent_bytes += bytes;
 
         ++session_data.upload_index;
     }
@@ -477,8 +486,115 @@ void resolve_library_entries(session &session_data) {
     }
 }
 
-void request_download_ex(session &session_data, bool preview_only) {
-    if (session_data.download_index >= 0 || !session_data.welcome_received) {
+bool download_active(const session &session_data) {
+    if (!session_data.pending_downloads.empty()) {
+        return true;
+    }
+
+    for (std::size_t index = 0; index < session_data.resources->entries.size();
+         ++index) {
+        if (session_data.resources->downloading(static_cast<int>(index))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int active_download_index(const session &session_data) {
+    for (std::size_t index = 0; index < session_data.resources->entries.size();
+         ++index) {
+        if (session_data.resources->downloading(static_cast<int>(index))) {
+            return static_cast<int>(index);
+        }
+    }
+
+    return -1;
+}
+
+namespace {
+
+/** Whether this content already waits for an answer, so the start pass never
+    asks for it twice. */
+bool need_pending(const session &session_data,
+                  const std::uint8_t hash[hash_size]) {
+    for (const pending_download &pending : session_data.pending_downloads) {
+        if (hash_equals(pending.hash.data(), hash)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** Drops needs that can no longer be answered: the resource left the catalog,
+    is already present, or its first chunk has arrived. */
+void prune_pending_downloads(session &session_data) {
+    std::vector<pending_download> &pending = session_data.pending_downloads;
+
+    for (std::size_t index = 0; index < pending.size();) {
+        const int entry_index =
+            session_data.resources->find_hash(pending[index].hash.data());
+
+        const resource_entry *entry =
+            entry_index >= 0 ? session_data.resources->at(
+                                   static_cast<std::size_t>(entry_index))
+                             : nullptr;
+
+        const bool answered = entry == nullptr || entry->available ||
+                              session_data.resources->downloading(entry_index);
+
+        if (answered) {
+            pending.erase(pending.begin() + static_cast<long>(index));
+            continue;
+        }
+
+        ++index;
+    }
+}
+
+/** Repeats every need the server has not answered yet, and reports one that
+    stays unanswered past the stall interval exactly once, so a broken transfer
+    stays visible in the log without a line per retry. */
+void retry_pending_downloads(session &session_data, std::uint64_t now) {
+    for (pending_download &pending : session_data.pending_downloads) {
+        if (now - pending.requested_ticks < download_retry_ms) {
+            continue;
+        }
+
+        message_resource_need need;
+        std::memcpy(need.hash, pending.hash.data(), hash_size);
+        client_send(session_data, msg::ResourceNeed, &need, sizeof(need));
+        pending.requested_ticks = now;
+
+        if (pending.stall_warned ||
+            now - pending.first_requested_ticks < download_stall_warn_ms) {
+            continue;
+        }
+
+        pending.stall_warned = true;
+
+        const int entry_index =
+            session_data.resources->find_hash(pending.hash.data());
+
+        if (entry_index < 0) {
+            continue;
+        }
+
+        const resource_entry *entry =
+            session_data.resources->at(static_cast<std::size_t>(entry_index));
+
+        if (entry != nullptr) {
+            engine::core::log_warning(engine::i18n::key::logDownloadTimeout,
+                                      entry->rel.c_str());
+        }
+    }
+}
+
+} // namespace
+
+void request_downloads(session &session_data, bool preview_only) {
+    if (!session_data.welcome_received || session_data.resources == nullptr) {
         return;
     }
 
@@ -488,11 +604,41 @@ void request_download_ex(session &session_data, bool preview_only) {
         return;
     }
 
+    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+
+    prune_pending_downloads(session_data);
+    retry_pending_downloads(session_data, now);
+
+    std::size_t in_flight = session_data.pending_downloads.size();
+
     for (std::size_t index = 0; index < session_data.resources->entries.size();
+         ++index) {
+        if (session_data.resources->downloading(static_cast<int>(index))) {
+            ++in_flight;
+        }
+    }
+
+    for (std::size_t index = 0;
+         index < session_data.resources->entries.size() &&
+         in_flight < static_cast<std::size_t>(max_parallel_transfers);
          ++index) {
         resource_entry &entry = session_data.resources->entries[index];
 
-        if (entry.available) {
+        /** A resource the server does not hold yet can only be uploaded, so
+            asking for it would be ignored and waste a slot. */
+        if (entry.available || !entry.fetchable ||
+            session_data.resources->downloading(static_cast<int>(index))) {
+            continue;
+        }
+
+        if (need_pending(session_data, entry.hash.data())) {
+            continue;
+        }
+
+        /** A running cache check may prove this file is already present, so
+            wait for its verdict instead of downloading a second copy. */
+        if (session_data.resources->cache_check_pending(entry.hash.data(),
+                                                        entry.rel)) {
             continue;
         }
 
@@ -500,20 +646,18 @@ void request_download_ex(session &session_data, bool preview_only) {
             continue;
         }
 
+        pending_download pending;
+        std::memcpy(pending.hash.data(), entry.hash.data(), hash_size);
+        pending.requested_ticks = now;
+        pending.first_requested_ticks = now;
+        session_data.pending_downloads.push_back(pending);
+
         message_resource_need need;
         std::memcpy(need.hash, entry.hash.data(), hash_size);
         client_send(session_data, msg::ResourceNeed, &need, sizeof(need));
-        session_data.download_index = static_cast<int>(index);
 
-        session_data.download_progress_ticks =
-            static_cast<std::uint64_t>(SDL_GetTicks());
-
-        break;
+        ++in_flight;
     }
-}
-
-void request_download(session &session_data) {
-    request_download_ex(session_data, false);
 }
 
 void report_catalog_state(session &session_data) {

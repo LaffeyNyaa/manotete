@@ -8,7 +8,7 @@
 
 namespace mano::game::net {
 
-inline constexpr std::uint32_t protocol_version = 10u;
+inline constexpr std::uint32_t protocol_version = 11u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
@@ -22,6 +22,11 @@ inline constexpr std::size_t hash_size = 32;
 inline constexpr std::size_t hash_hex_size = 65;
 inline constexpr std::size_t chunk_size = 16384;
 inline constexpr std::uint32_t max_transfer_chunks = 4096u;
+
+/** How many resources one peer may have in flight at once, so a small
+    metadata file never waits behind a large scene and a slow read of one file
+    cannot idle the whole sync. */
+inline constexpr std::uint32_t max_parallel_transfers = 4u;
 
 inline constexpr std::uint64_t max_offer_bytes =
     static_cast<std::uint64_t>(chunk_size) * max_transfer_chunks;
@@ -46,6 +51,7 @@ enum class msg {
     UploadDone,
     ResourceNeed,
     ResourcePart,
+    ResourceReady,
     CatalogState,
     Enter,
     Ready,
@@ -196,12 +202,16 @@ struct message_room_state {
 
 static_assert(sizeof(message_room_state) == 7380);
 
+/** One resource the room knows. `available` reports whether the room's server
+    already holds the bytes, so a client only asks for what can be served and
+    never polls a resource that is still being uploaded. */
 struct message_catalog_entry {
     std::uint8_t hash[hash_size];
     std::uint32_t size;
     std::uint32_t owner;
     std::uint8_t kind;
-    std::uint8_t padding[3];
+    std::uint8_t available;
+    std::uint8_t padding[2];
     char rel[rel_capacity];
 };
 
@@ -270,6 +280,14 @@ struct message_catalog_state {
 };
 
 static_assert(sizeof(message_catalog_state) == 4);
+
+/** Announced when the room's server finished receiving one catalogued resource,
+    so its owner does not have to poll every resource it knows about. */
+struct message_resource_ready {
+    std::uint8_t hash[hash_size];
+};
+
+static_assert(sizeof(message_resource_ready) == 32);
 
 struct message_enter_accepted {
     std::int32_t scene;
@@ -490,6 +508,8 @@ constexpr std::size_t message_min_size(msg type) {
         return sizeof(message_resource_need);
     case msg::ResourcePart:
         return sizeof(message_resource_part);
+    case msg::ResourceReady:
+        return sizeof(message_resource_ready);
     case msg::CatalogState:
         return sizeof(message_catalog_state);
     case msg::Enter:

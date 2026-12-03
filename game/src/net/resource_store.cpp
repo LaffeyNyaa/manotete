@@ -213,6 +213,7 @@ int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
         entry.size = size;
         entry.kind = kind;
         entry.available = false;
+        entry.fetchable = false;
         entry.incoming.clear();
         entry.incoming_chunks = 0;
         entry.incoming_bytes = 0;
@@ -373,6 +374,34 @@ void resource_store::pump() {
 }
 
 bool resource_store::checking() const { return !impl_->pending.empty(); }
+
+bool resource_store::cache_check_pending(const std::uint8_t hash[hash_size],
+                                         std::string_view rel) const {
+    const std::string path = impl_->cache_path(hash, rel);
+    return !path.empty() && impl_->pending.contains(path);
+}
+
+bool resource_store::downloading(int index) const {
+    if (index < 0 || static_cast<std::size_t>(index) >= entries.size()) {
+        return false;
+    }
+
+    return entries[static_cast<std::size_t>(index)].incoming_chunk_count != 0;
+}
+
+void resource_store::reset_download(int index) {
+    if (index < 0 || static_cast<std::size_t>(index) >= entries.size()) {
+        return;
+    }
+
+    resource_entry &entry = entries[static_cast<std::size_t>(index)];
+
+    entry.incoming.clear();
+    entry.incoming.shrink_to_fit();
+    entry.incoming_chunks = 0;
+    entry.incoming_chunk_count = 0;
+    entry.incoming_bytes = 0;
+}
 
 void resource_store::note_verified(const std::uint8_t hash[hash_size],
                                    std::string_view rel, std::uint32_t size) {

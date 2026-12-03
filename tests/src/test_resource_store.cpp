@@ -485,3 +485,120 @@ TEST_CASE("the library index keeps the first file with the same content",
 
     remove_temp_dir(user_dir);
 }
+
+TEST_CASE("a restarted download starts over", "[resource_store]") {
+    const std::string user_dir = make_temp_dir();
+    const std::string payload(chunk_size + 512, 'r');
+
+    std::uint8_t hash[hash_size];
+    digest_of(payload, hash);
+
+    task_pool pool(1);
+    resource_store store(user_dir, &pool);
+
+    const auto size = static_cast<std::uint32_t>(payload.size());
+
+    const auto chunks = static_cast<std::uint32_t>(
+        (payload.size() + chunk_size - 1) / chunk_size);
+
+    const int index = store.add(hash, size, 0, 1, character_rel);
+    REQUIRE(index >= 0);
+
+    const auto *bytes = reinterpret_cast<const std::uint8_t *>(payload.data());
+    const auto first = static_cast<std::uint32_t>(chunk_size);
+
+    bool completed = false;
+
+    REQUIRE(store.receive_chunk(index, 0, chunks, size, 0, bytes, first,
+                                &completed));
+
+    REQUIRE(store.downloading(index));
+    REQUIRE(store.received_bytes() == first);
+
+    store.reset_download(index);
+
+    REQUIRE_FALSE(store.downloading(index));
+    REQUIRE(store.received_bytes() == 0u);
+
+    REQUIRE(store.receive_chunk(index, 0, chunks, size, 0, bytes, first,
+                                &completed));
+
+    REQUIRE(store.receive_chunk(index, 1, chunks, size, first, bytes + first,
+                                size - first, &completed));
+
+    REQUIRE(completed);
+    REQUIRE(store.at(static_cast<std::size_t>(index))->available);
+
+    remove_temp_dir(user_dir);
+}
+
+TEST_CASE("a cache check in flight is reported for its own resource",
+          "[resource_store]") {
+    const std::string user_dir = make_temp_dir();
+    const std::string payload = R"({"id":"hiro","name":"Hiro"})";
+
+    std::uint8_t hash[hash_size];
+    digest_of(payload, hash);
+
+    task_pool pool(1);
+
+    {
+        resource_store first(user_dir, &pool);
+        cache_resource(first, hash, character_rel, payload);
+    }
+
+    resource_store second(user_dir, &pool);
+
+    const int index = second.add(
+        hash, static_cast<std::uint32_t>(payload.size()), 0, 1, character_rel);
+
+    REQUIRE(index >= 0);
+
+    REQUIRE(second.cache_check_pending(hash, character_rel));
+    REQUIRE_FALSE(second.cache_check_pending(hash, "characters/other/sprite"));
+
+    settle(second);
+
+    REQUIRE_FALSE(second.cache_check_pending(hash, character_rel));
+
+    REQUIRE(second.cache_hit(hash, character_rel,
+                             static_cast<std::uint32_t>(payload.size())));
+
+    remove_temp_dir(user_dir);
+}
+
+TEST_CASE("fetchable follows the announced catalog content",
+          "[resource_store]") {
+    const std::string user_dir = make_temp_dir();
+
+    const std::string before = R"({"id":"hiro","name":"Hiro"})";
+    const std::string after = R"({"id":"hiro","name":"Hiroshi"})";
+
+    std::uint8_t old_hash[hash_size];
+    std::uint8_t new_hash[hash_size];
+    digest_of(before, old_hash);
+    digest_of(after, new_hash);
+
+    task_pool pool(1);
+    resource_store store(user_dir, &pool);
+
+    const auto old_size = static_cast<std::uint32_t>(before.size());
+    const auto new_size = static_cast<std::uint32_t>(after.size());
+
+    const int index = store.add(old_hash, old_size, 0, 1, character_rel);
+    REQUIRE(index >= 0);
+
+    store.at(static_cast<std::size_t>(index))->fetchable = true;
+
+    const int repeated = store.add(old_hash, old_size, 0, 1, character_rel);
+
+    REQUIRE(repeated == index);
+    REQUIRE(store.at(static_cast<std::size_t>(index))->fetchable);
+
+    const int changed = store.add(new_hash, new_size, 0, 1, character_rel);
+
+    REQUIRE(changed == index);
+    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->fetchable);
+
+    remove_temp_dir(user_dir);
+}
