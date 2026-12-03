@@ -70,6 +70,9 @@ void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
     output.pinching = value.pinching;
     output.suppress_click = value.suppress_click;
     output.tap_pending = value.tap_pending;
+    output.finger_down = value.count > 0;
+    output.finger_released = value.released;
+    value.released = false;
 
     value.pan_delta = {};
     value.zoom_scale = 1.0f;
@@ -149,6 +152,8 @@ void up(state &value, std::uint64_t id) {
     if (was_single) {
         value.tap_pending = !value.suppress_click;
         value.panning = false;
+        value.released = true;
+
         return;
     }
 
@@ -160,6 +165,7 @@ void up(state &value, std::uint64_t id) {
 void cancel(state &value) {
     value = {};
     value.suppress_click = true;
+    value.released = true;
 }
 
 } // namespace mano::engine::ui::touch_detail

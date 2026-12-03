@@ -62,6 +62,14 @@ struct touch_gesture {
     bool long_pressed = false;
     bool suppress_click = false;
     bool tap_pending = false;
+
+    /** True while at least one finger touches the screen. */
+    bool finger_down = false;
+
+    /** True on the frame a finger lifted (also after a canceled touch), so a
+        long-press drag can end even though its synthetic click was suppressed.
+     */
+    bool finger_released = false;
 };
 
 /** The per-frame drawing and input state every widget reads and writes. */

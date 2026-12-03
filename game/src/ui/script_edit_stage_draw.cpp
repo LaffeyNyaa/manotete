@@ -16,6 +16,7 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/stage_sprite_layout.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui::script_edit {
@@ -25,6 +26,7 @@ namespace {
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::image_style;
+using engine::ui::rect;
 
 constexpr engine::ui::color sprite_tint{255, 255, 255, 255};
 
@@ -264,26 +266,20 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
 void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
                        int texture_width, int texture_height, float center,
                        float opacity) {
-    const float sprite_height =
-        static_cast<float>(frame.dp_height) * play::stage_motion::sprite_scale;
+    if (texture_width <= 0 || texture_height <= 0) {
+        return;
+    }
 
-    const float sprite_width = sprite_height *
-                               static_cast<float>(texture_width) /
-                               static_cast<float>(texture_height);
+    const float aspect =
+        static_cast<float>(texture_width) / static_cast<float>(texture_height);
+
+    const rect box = stage_sprite_box(frame.viewport, center, aspect);
 
     image_style style;
     style.tint = sprite_tint.scaled_alpha(opacity);
     style.cover = false;
 
-    frame.draw->image(
-        texture,
-
-        {static_cast<float>(frame.dp_width) * center - sprite_width * 0.5f,
-         static_cast<float>(frame.dp_height) *
-             play::stage_motion::sprite_top_gap,
-         sprite_width, sprite_height},
-
-        style, 0.0f);
+    frame.draw->image(texture, box, style, 0.0f);
 }
 
 } // namespace

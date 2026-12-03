@@ -18,6 +18,19 @@ void drag_list_begin(reorder_list_view &view, std::size_t index, float x,
     view.drop = index;
     view.press_x = x - slot.x;
     view.press_y = y - slot.y;
+    view.touch_drag = false;
+    view.slots.clear();
+}
+
+void drag_list_begin_touch(reorder_list_view &view, std::size_t index,
+                           const engine::ui::rect &slot) {
+    view.dragging = true;
+    view.moved = false;
+    view.dragged = index;
+    view.drop = index;
+    view.press_x = slot.w * 0.5f;
+    view.press_y = slot.h * 0.5f;
+    view.touch_drag = true;
     view.slots.clear();
 }
 
@@ -93,10 +106,12 @@ std::size_t drag_list_end(reorder_list_view &view) {
         return no_slot;
     }
 
-    const std::size_t pressed = view.moved ? no_slot : view.dragged;
+    const std::size_t pressed =
+        (view.moved || view.touch_drag) ? no_slot : view.dragged;
 
     view.dragging = false;
     view.moved = false;
+    view.touch_drag = false;
     view.drop = view.dragged;
     view.slots.clear();
 

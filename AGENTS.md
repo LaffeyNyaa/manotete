@@ -181,10 +181,12 @@
 - A click that starts a screen fade must still draw the outgoing screen on that frame; returning right after `set_screen` leaves the frame blank and flashes black.
 - A teardown that drops textures waits until the transition covers the frame; destroying one the outgoing screen still draws makes that image vanish or flash white instead of fading out with the screen.
 - A player dropped from a room returns to the main menu at once, with the reason in a dialog that fades in and out; the host returning to the menu closes the room for everyone, after telling each player why.
+- Dragging to reorder starts on a press with a mouse and after a `500` ms long press on touch, where the held item snaps under the finger, the page does not scroll, and a long press released without moving activates nothing.
 
 ## Main menu
 
 - The backdrop plays a random recording and never repeats one until the rotation runs out.
+- The backdrop starts three seconds before a randomly chosen utterance, or at a random point when nobody spoke.
 
 ## About
 
@@ -241,5 +243,6 @@
 ### Character sprites
 
 - The sprite never goes half-transparent as a whole.
+- A sprite is sized by its width/height ratio only; a wide non-humanoid image is fitted centred instead of filling the screen, and a character leaving the scene fades out instead of vanishing.
 - Existing characters' movement is animated by a frame-rate-independent critically damped spring that is never interrupted.
 - The side-by-side sprite group is fixed at the moment of the utterance and is not recomposed by later standing changes; only the next utterance replaces it.

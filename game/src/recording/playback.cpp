@@ -685,6 +685,22 @@ double playback::duration() const {
     return static_cast<double>(impl_->duration_ms) / 1000.0;
 }
 
+std::vector<std::uint64_t> playback::utterance_times_ms() const {
+    std::vector<std::uint64_t> times;
+
+    if (impl_->source == nullptr) {
+        return times;
+    }
+
+    for (const event &entry : impl_->source->events) {
+        if (entry.kind == event_kind::Chat && !entry.chat.text.empty()) {
+            times.push_back(entry.time_ms);
+        }
+    }
+
+    return times;
+}
+
 bool playback::paused() const { return impl_->paused; }
 
 void playback::set_paused(bool value) { impl_->set_paused(value); }

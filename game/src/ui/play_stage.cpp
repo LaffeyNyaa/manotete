@@ -17,6 +17,7 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/play_shared.h"
+#include "mano/game/ui/stage_sprite_layout.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {
@@ -29,8 +30,6 @@ using engine::ui::image_style;
 
 using play::stage_motion::scene_fade_seconds;
 using play::stage_motion::sprite_minimum_opacity;
-using play::stage_motion::sprite_scale;
-using play::stage_motion::sprite_top_gap;
 
 constexpr color sprite_tint{255, 255, 255, 255};
 
@@ -95,11 +94,8 @@ void draw_background(core::state &game, frame_state &frame, play_state &state,
 
 void draw_sprite(frame_state &frame, const stage_image &image, float x,
                  float opacity) {
-    const float height = frame.viewport.h * sprite_scale;
-    const float width = height * image.width / image.height;
-
-    const rect box{frame.viewport.w * x - width * 0.5f,
-                   frame.viewport.h * sprite_top_gap, width, height};
+    const rect box =
+        stage_sprite_box(frame.viewport, x, image.width / image.height);
 
     image_style style;
     style.tint = sprite_tint.scaled_alpha(opacity);
@@ -158,7 +154,7 @@ void capture_stage(play_state &state, const play::room &room, int scene,
     std::size_t used = 0;
 
     for (const play::player &player : room.players) {
-        if (player.info.scene != snapshot.scene || player.info.in_game == 0 ||
+        if (player.info.in_game == 0 ||
             player.alpha <= sprite_minimum_opacity) {
             continue;
         }
@@ -252,7 +248,7 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
                                   : 1.0f;
 
         for (const play::player &player : room.players) {
-            if (player.info.scene == scene && player.info.in_game != 0 &&
+            if (player.info.in_game != 0 &&
                 player.alpha > sprite_minimum_opacity) {
                 draw_player(game, frame, state, player, opacity);
             }

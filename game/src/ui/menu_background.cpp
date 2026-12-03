@@ -1,11 +1,13 @@
 #include "mano/game/ui/menu_background.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <random>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
@@ -30,6 +32,11 @@ using play::stage_motion::sprite_minimum_opacity;
 /** The backdrop never starts inside the last stretch of a recording, or it
     would pick another recording just as the menu settles. */
 constexpr double start_margin_seconds = 30.0;
+
+/** How long before a chosen utterance the backdrop starts, so the menu opens
+    just before somebody speaks instead of landing in the middle of the
+    silence. */
+constexpr double utterance_lead_seconds = 3.0;
 
 /** How long the backdrop watches one scene before it switches. */
 constexpr double camera_interval_seconds = 5.0;
@@ -95,11 +102,13 @@ struct menu_background::impl {
                             menu_subtitle_scene(subtitle), random);
     }
 
-    /** Seeks to a random point and resets the watched-scene timer; the scene
-        itself is picked once that seek settled, and the menu stays black until
-        playback reports the re-derived state. A recording shorter than the
-        start margin would end before it shows anything, so it is reported as
-        failed and the rotation moves on. */
+    /** Starts three seconds before one randomly chosen utterance, so the menu
+        opens just before somebody speaks; a recording without any utterance
+        starts at a random point instead. The scene itself is picked once that
+        seek settled, and the menu stays black until playback reports the
+        re-derived state. A recording shorter than the start margin would end
+        before it shows anything, so it is reported as failed and the rotation
+        moves on. */
     void start() {
         started = true;
 
@@ -111,7 +120,33 @@ struct menu_background::impl {
         const double latest =
             std::max(0.0, playback->duration() - start_margin_seconds);
 
-        const double seek_seconds = random_between(0.0, latest);
+        std::vector<double> starts;
+        double earliest = -1.0;
+
+        for (const std::uint64_t time_ms : playback->utterance_times_ms()) {
+            const double start_seconds =
+                std::max(0.0, static_cast<double>(time_ms) / 1000.0 -
+                                  utterance_lead_seconds);
+
+            if (earliest < 0.0 || start_seconds < earliest) {
+                earliest = start_seconds;
+            }
+
+            if (start_seconds <= latest) {
+                starts.push_back(start_seconds);
+            }
+        }
+
+        double seek_seconds = random_between(0.0, latest);
+
+        if (!starts.empty()) {
+            std::uniform_int_distribution<std::size_t> distribution(
+                0, starts.size() - 1);
+
+            seek_seconds = starts[distribution(random)];
+        } else if (earliest >= 0.0) {
+            seek_seconds = earliest;
+        }
 
         playback->set_paused(false);
         playback->seek(seek_seconds);
@@ -317,7 +352,7 @@ struct menu_background::impl {
         }
 
         for (const play::player &member : state.players) {
-            if (member.info.in_game == 0 || member.info.scene != scene ||
+            if (member.info.in_game == 0 ||
                 member.alpha <= sprite_minimum_opacity) {
                 continue;
             }
@@ -349,7 +384,7 @@ struct menu_background::impl {
         }
 
         for (const play::player &member : state.players) {
-            if (member.info.in_game == 0 || member.info.scene != scene ||
+            if (member.info.in_game == 0 ||
                 member.alpha <= sprite_minimum_opacity) {
                 continue;
             }

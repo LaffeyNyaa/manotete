@@ -449,6 +449,8 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
         drag_list_animate(*reorder, cards.size(), frame.dt, cells);
     }
 
+    bool touch_started = false;
+
     for (std::size_t index = 0; index < cards.size(); ++index) {
         if (index == dragged) {
             continue;
@@ -508,7 +510,7 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
             frame.pressed_id == 0 && !dragging) {
             frame.pressed_id = body_id;
 
-            if (reorder != nullptr) {
+            if (reorder != nullptr && !frame.touch.finger_down) {
                 drag_list_begin(*reorder, index, frame.mouse.x, frame.mouse.y,
                                 box);
             }
@@ -517,9 +519,17 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
         if (frame.mouse_released && frame.pressed_id == body_id) {
             frame.pressed_id = 0;
 
-            if (reorder == nullptr && frame.hot(box)) {
+            if ((reorder == nullptr || frame.touch.finger_released) &&
+                frame.hot(box)) {
                 result.pressed = index;
             }
+        }
+
+        if (reorder != nullptr && !dragging && !touch_started &&
+            frame.touch.long_pressed && hot && !over_delete) {
+            drag_list_begin_touch(*reorder, index, box);
+
+            touch_started = true;
         }
 
         draw_card_frame(frame, box, card, body, opacity, false);
@@ -590,7 +600,7 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
     }
 
     if (reorder != nullptr && drag_list_active(*reorder) &&
-        frame.mouse_released) {
+        (frame.mouse_released || frame.touch.finger_released)) {
         const std::size_t from = drag_list_dragged(*reorder);
         const std::size_t to = reorder->drop;
         const bool moved = reorder->moved;

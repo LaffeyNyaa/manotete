@@ -248,6 +248,11 @@ void draw_character_edit(core::state &game) {
 
     draw_panel(frame, boxes);
 
+    if (view.expressions.dragging && view.expressions.touch_drag) {
+        frame.touch.panning = false;
+        frame.touch.pan_delta = {};
+    }
+
     const float scroll_offset =
         engine::ui::scroll_area(frame, widget_key("char-edit-scroll"),
                                 boxes.scroll, metrics.content_height);

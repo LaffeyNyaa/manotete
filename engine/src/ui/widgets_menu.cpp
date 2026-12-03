@@ -551,7 +551,7 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
             follow_pointer = true;
         }
 
-        if (frame.mouse_released) {
+        if (frame.mouse_released || frame.touch.long_pressed) {
             state.dragging = false;
         }
 

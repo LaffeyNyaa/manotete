@@ -132,3 +132,42 @@ TEST_CASE("touch cancellation never produces a tap", "[ui][touch]") {
     REQUIRE_FALSE(output.tap_pending);
     REQUIRE(output.suppress_click);
 }
+
+TEST_CASE("touch reports the finger only while it is on the screen",
+          "[ui][touch]") {
+    state value;
+    gesture output;
+    down(value, 1, {100.0f, 100.0f}, 0);
+    begin_frame(value, 50, output);
+
+    REQUIRE(output.finger_down);
+    REQUIRE_FALSE(output.finger_released);
+
+    begin_frame(value, 600, output);
+
+    REQUIRE(output.long_pressed);
+    REQUIRE(output.finger_down);
+    REQUIRE_FALSE(output.finger_released);
+
+    up(value, 1);
+    begin_frame(value, 610, output);
+
+    REQUIRE_FALSE(output.finger_down);
+    REQUIRE(output.finger_released);
+
+    begin_frame(value, 620, output);
+
+    REQUIRE_FALSE(output.finger_down);
+    REQUIRE_FALSE(output.finger_released);
+}
+
+TEST_CASE("a canceled touch reports its finger as released", "[ui][touch]") {
+    state value;
+    gesture output;
+    down(value, 1, {100.0f, 100.0f}, 0);
+    cancel(value);
+    begin_frame(value, 50, output);
+
+    REQUIRE_FALSE(output.finger_down);
+    REQUIRE(output.finger_released);
+}

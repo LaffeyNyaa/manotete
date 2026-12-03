@@ -31,6 +31,7 @@ struct state {
     bool long_press_fired = false;
     bool suppress_click = false;
     bool tap_pending = false;
+    bool released = false;
 };
 
 void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output);

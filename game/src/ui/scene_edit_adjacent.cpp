@@ -247,7 +247,6 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
     const bool dragging = drag_list_active(view.adjacent);
     const std::size_t dragged = drag_list_dragged(view.adjacent);
-    const bool floating = dragging && view.adjacent.moved;
     const std::size_t adjacent_count = item.adjacent.size();
 
     const float rows_top = add_top + adjacent_height + adjacent_gap;
@@ -288,7 +287,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     std::size_t removed_index = SIZE_MAX;
 
     for (std::size_t index = 0; index < adjacent_count; ++index) {
-        if (floating && index == dragged) {
+        if (dragging && index == dragged) {
             continue;
         }
 
@@ -299,7 +298,11 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
             frame, row_box, adjacent_name(map_data, item.adjacent[index]),
             index, name_width, remove_width);
 
-        if (result.pressed) {
+        if (frame.touch.long_pressed && !drag_list_active(view.adjacent) &&
+            frame.hot({row_box.x, row_box.y, name_width, row_box.h})) {
+            drag_list_begin_touch(view.adjacent, index, row_box);
+
+        } else if (result.pressed && !frame.touch.finger_down) {
             drag_list_begin(view.adjacent, index, frame.mouse.x, frame.mouse.y,
                             row_box);
         }
@@ -326,7 +329,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
                          {area.x, rows_top, area.w, empty_height}, empty_style);
     }
 
-    if (floating && dragged < adjacent_count) {
+    if (dragging && dragged < adjacent_count) {
         const rect held_row =
             drag_list_box(view.adjacent, {area.w, adjacent_height},
 
@@ -350,7 +353,9 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
         map_data.scene_remove_adjacent(editor.scene_index, target);
         game.data->map_save(map_data);
         view.adjacent = {};
-    } else if (drag_list_active(view.adjacent) && frame.mouse_released) {
+    } else if (drag_list_active(view.adjacent) &&
+               (frame.mouse_released ||
+                (view.adjacent.touch_drag && frame.touch.finger_released))) {
         const std::size_t from = drag_list_dragged(view.adjacent);
         const std::size_t to = view.adjacent.drop;
         const bool moved = view.adjacent.moved;

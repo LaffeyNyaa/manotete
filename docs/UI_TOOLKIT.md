@@ -30,7 +30,10 @@ the input composition. Touch input tracks stable finger ids: one finger becomes
 a tap or a pan after an 8 dp threshold, two fingers report a midpoint-anchored
 zoom scale, and an unmoving finger becomes a long press after 500 ms. A drag,
 pinch or long press suppresses the synthetic click, while a long press also
-reports the frame's right-press edge. Its input gates are:
+reports the frame's right-press edge. It also reports `finger_down` while any
+finger touches the screen and `finger_released` on the frame one lifts, so a
+long-press drag can keep following the pointer after the synthetic click was
+suppressed. Its input gates are:
 
 - `frame.interactive` - controls drawn while it is false still paint but take no
   pointer input, which is how content under a modal or an open dropdown is kept

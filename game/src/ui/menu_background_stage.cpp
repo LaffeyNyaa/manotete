@@ -12,6 +12,7 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/play_shared.h"
+#include "mano/game/ui/stage_sprite_layout.h"
 
 namespace mano::game::ui {
 
@@ -24,8 +25,6 @@ using engine::ui::image_style;
 using engine::ui::rect;
 
 using play::stage_motion::sprite_minimum_opacity;
-using play::stage_motion::sprite_scale;
-using play::stage_motion::sprite_top_gap;
 
 constexpr color sprite_tint{255, 255, 255, 255};
 
@@ -93,10 +92,9 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
 }
 
 void draw_sprites(core::state &game, engine::ui::frame_state &frame,
-                  const play::room &room, int scene,
-                  menu_stage_images &images) {
+                  const play::room &room, menu_stage_images &images) {
     for (const play::player &member : room.players) {
-        if (member.info.in_game == 0 || member.info.scene != scene ||
+        if (member.info.in_game == 0 ||
             member.alpha <= sprite_minimum_opacity) {
             continue;
         }
@@ -110,11 +108,8 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             continue;
         }
 
-        const float height = frame.viewport.h * sprite_scale;
-        const float width = height * sprite.width / sprite.height;
-
-        const rect box{frame.viewport.w * member.x - width * 0.5f,
-                       frame.viewport.h * sprite_top_gap, width, height};
+        const rect box = stage_sprite_box(frame.viewport, member.x,
+                                          sprite.width / sprite.height);
 
         image_style style;
         style.tint = sprite_tint.scaled_alpha(member.alpha);
@@ -130,7 +125,7 @@ void draw_menu_stage(core::state &game, engine::ui::frame_state &frame,
                      const play::room &room, int scene,
                      menu_stage_images &images) {
     draw_background(game, frame, room, scene, images);
-    draw_sprites(game, frame, room, scene, images);
+    draw_sprites(game, frame, room, images);
 }
 
 void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {

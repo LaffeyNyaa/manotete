@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
@@ -47,6 +48,11 @@ class playback : public play::driver {
 
     double position() const;
     double duration() const;
+
+    /** Recording times of every utterance in journal order, so the menu
+        backdrop can start three seconds before a randomly chosen one; empty
+        when nobody spoke. */
+    std::vector<std::uint64_t> utterance_times_ms() const;
 
     bool paused() const;
     void set_paused(bool value);

@@ -431,6 +431,11 @@ void draw_scene_edit(core::state &game) {
         adjacent_panel_height(frame, *item, layout.content_w) +
         panel_padding * 2.0f;
 
+    if (view.adjacent.dragging && view.adjacent.touch_drag) {
+        frame.touch.panning = false;
+        frame.touch.pan_delta = {};
+    }
+
     const float offset = engine::ui::scroll_area(
         frame, widget_key("scene-scroll"), layout.scroll, content_height);
 

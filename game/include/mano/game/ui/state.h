@@ -171,6 +171,10 @@ struct reorder_list_view {
     float press_x = 0.0f;
     float press_y = 0.0f;
 
+    /** True while the running drag was started by a touch long press, so it
+        ends on finger release and never reports the original click. */
+    bool touch_drag = false;
+
     /** The drawn box of every item while a drag slides the others toward the
         slots it vacates; kept between frames so the movement stays smooth. */
     std::vector<engine::ui::rect> slots;
