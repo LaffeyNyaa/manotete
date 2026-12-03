@@ -508,22 +508,26 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text) {
 
     const bool distant = other_scene && heard;
 
-    target.dialog_speaker_name = player_name_of(*source);
-    target.dialog_color = player_color_of(*source);
-    target.dialog_text = std::string(text);
-    ++target.dialog_generation;
-    target.dialog_active = true;
+    const std::string speaker_name = player_name_of(*source);
 
-    target.dialog_voice =
-        target.voice_synthesis && !source->character.voice.empty();
+    if (!distant) {
+        target.dialog_speaker_name = speaker_name;
+        target.dialog_color = player_color_of(*source);
+        target.dialog_text = std::string(text);
+        ++target.dialog_generation;
+        target.dialog_active = true;
+
+        target.dialog_voice =
+            target.voice_synthesis && !source->character.voice.empty();
+    }
 
     append_history(target, *source, text, distant);
 
     if (distant) {
-        speech_notice(target, target.dialog_speaker_name, target.dialog_text);
+        speech_notice(target, speaker_name, std::string(text));
     }
 
-    if (listener_scene >= 0) {
+    if (!distant && listener_scene >= 0) {
         std::uint32_t key = 0;
 
         if (target.group_key(*source, &key)) {

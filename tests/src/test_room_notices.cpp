@@ -294,9 +294,10 @@ TEST_CASE("a voice never carries between floors", "[play]") {
 
         handle_chat(board, 2, "hello");
 
-        REQUIRE(board.dialog_text == "hello");
-        REQUIRE(board.dialog_active);
+        REQUIRE(board.dialog_text.empty());
+        REQUIRE_FALSE(board.dialog_active);
         REQUIRE(board.history.size() == 1);
+        REQUIRE(board.history.front().distant);
         REQUIRE(board.notices.size() == 1);
     }
 }

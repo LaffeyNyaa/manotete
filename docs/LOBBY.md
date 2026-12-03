@@ -23,7 +23,7 @@
 ## Who is in the room
 
 - One list decides who is in the room: every player who has entered it, in one fixed order, with one player name and one role name per player. The server panel and the kick window both draw that list, and the count beside the room name is its length. Do not add a second filter, order or count for one of those windows: changing membership means changing this one list, or the two lists drift apart and someone who has not joined ends up counted.
-- A member who has not picked a character yet, and one who is still loading, are listed with role `None`; an observer is listed as `Observer`. An unplayed unique role is a room presence, not a person, and is neither listed nor counted.
+- A member who has not picked a character yet, and one who is still loading, are listed with role `None`; an observer is listed as `Observer`. A member that has picked a character but has not finished loading still shows `None`: its chosen character only counts as being in the map once the server admits it after its full load, so no list may name it or place it in a scene before then. An unplayed unique role is a room presence, not a person, and is neither listed nor counted.
 - The preview card is the only count that leaves the viewer out, because the viewer is not a member yet; every count shown inside the room includes the player reading it.
 
 ## Admin

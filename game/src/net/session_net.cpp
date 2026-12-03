@@ -422,6 +422,8 @@ void send_upload_chunks(session &session_data) {
         send_bulk(session_data, msg::ResourcePart, buffer,
                   sizeof(*part) + bytes);
 
+        session_data.speed_bytes += bytes;
+
         ++session_data.upload_index;
     }
 

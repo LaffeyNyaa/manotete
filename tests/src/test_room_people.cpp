@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "mano/game/play/room.h"
@@ -51,4 +53,15 @@ TEST_CASE("listed tells a member from a watching presence", "[play]") {
     REQUIRE_FALSE(listed(make_player(1, 0, 0, false)));
     REQUIRE_FALSE(listed(make_player(1, 0, 1, false)));
     REQUIRE_FALSE(listed(make_player(0x80000000u, 1, 1, true)));
+}
+
+TEST_CASE("a joined member who picked a character but has not loaded is still "
+          "listed",
+          "[play]") {
+    player loading = make_player(2, 0, false, true);
+
+    std::copy_n("Alice", 5, loading.info.character_name);
+
+    REQUIRE(loading.info.in_game == 0);
+    REQUIRE(listed(loading));
 }

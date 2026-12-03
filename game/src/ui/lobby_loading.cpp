@@ -37,11 +37,14 @@ void draw_progress(frame_state &frame, const net::session &current) {
     const float detail_height =
         current.loading_detail.empty() ? 0.0f : line_height;
 
+    const float sync_detail_height =
+        current.loading_sync_detail.empty() ? 0.0f : line_height;
+
     const float error_height =
         current.loading_error.empty() ? 0.0f : line_height * 2.0f;
 
     const float height = title_height + track_gap + track_height + detail_gap +
-                         detail_height + error_height;
+                         detail_height + sync_detail_height + error_height;
 
     const rect panel = lobby_panel_box(frame, height, loading_padding);
 
@@ -75,6 +78,15 @@ void draw_progress(frame_state &frame, const net::session &current) {
               text_align::Center);
 
         top += detail_height;
+    }
+
+    if (sync_detail_height > 0.0f) {
+        label(frame, {content.x, top, content.w, sync_detail_height},
+
+              current.loading_sync_detail, theme::body_size, theme::secondary,
+              text_align::Center);
+
+        top += sync_detail_height;
     }
 
     if (error_height > 0.0f) {

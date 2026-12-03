@@ -310,6 +310,10 @@ struct session : public play::room, public play::driver {
     std::string loading_title;
     std::string loading_detail;
 
+    /** The optional resource-sync progress line shown during the wait phase
+        while transfers are still active; empty otherwise. */
+    std::string loading_sync_detail;
+
     /** Already localized and formatted; empty while nothing failed. The room
         still runs, because an unusable voice only silences one character. */
     std::string loading_error;

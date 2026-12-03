@@ -225,7 +225,7 @@
 - A status text change (such as `Translating` to `Synthesizing`) fades the old text out first and then fades the new text in; never swap directly.
 - When processing utterances, the host must prevent two players speaking in the same scene at the same time from clearing each other.
 - Top notices fade in, hold for 3 s and fade out; several stack downward from the top, at most five at once.
-- Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history. A presence notice names the character and, when it moves to another scene, that destination scene; a player joining or leaving the server names the nickname in every scene.
+- Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history; it never fills the dialog box or changes the current standing group. A presence notice names the character and, when it moves to another scene, that destination scene; a player joining or leaving the server names the nickname in every scene.
 
 ### Utterance moderation
 

@@ -92,9 +92,68 @@ void voice_progress_text(const session &session_data,
         static_cast<unsigned long long>(prep.total));
 }
 
+/** Whether a resource transfer is still running, so the wait screen keeps
+    showing the sync line while the player waits for others. */
+bool sync_transfer_active(const session &session_data) {
+    return session_data.download_index >= 0 ||
+           !session_data.upload_data.empty();
+}
+
+/** The asset label the sync line names, matching the Sync phase wording. */
+std::string_view sync_asset_label(const session &session_data) {
+    if (session_data.download_index >= 0) {
+        const resource_entry *entry = session_data.resources->at(
+            static_cast<std::size_t>(session_data.download_index));
+
+        if (entry != nullptr) {
+            const bool character =
+                entry->kind ==
+                    static_cast<std::uint8_t>(resource_kind::CharacterJson) ||
+                entry->kind ==
+                    static_cast<std::uint8_t>(resource_kind::CharacterSprite) ||
+                entry->kind ==
+                    static_cast<std::uint8_t>(resource_kind::CharacterVoice);
+
+            return character ? engine::i18n::key::netSyncCharacterAssets
+                             : engine::i18n::key::netSyncMapAssets;
+        }
+    }
+
+    return engine::i18n::key::loadingSyncResources;
+}
+
+/** Fills the localized speed + MB/MB line for either an active download or an
+    upload of the file currently being sent. */
+void format_sync_stats(const session &session_data, char *detail,
+                       std::size_t capacity) {
+    std::uint64_t available = 0;
+    std::uint64_t total = 0;
+
+    if (session_data.download_index >= 0) {
+        available = session_data.resources->received_bytes();
+        total = session_data.resources->total_bytes();
+    } else {
+        available = SDL_min(
+            static_cast<std::uint64_t>(session_data.upload_index) * chunk_size,
+            static_cast<std::uint64_t>(session_data.upload_data.size()));
+
+        total = session_data.upload_data.size();
+    }
+
+    SDL_snprintf(
+        detail, capacity,
+        engine::i18n::tr(engine::i18n::key::netSyncStats).data(),
+        engine::i18n::tr(sync_asset_label(session_data)).data(),
+        static_cast<double>(session_data.sync_speed),
+        static_cast<double>(static_cast<float>(available) / 1048576.0f),
+        static_cast<double>(static_cast<float>(total) / 1048576.0f));
+}
+
 } // namespace
 
 void update_progress(session &session_data) {
+    session_data.loading_sync_detail.clear();
+
     float target = 0.0f;
     std::string_view title = engine::i18n::key::loadingTitle;
     char detail[reason_capacity * 2] = "";
@@ -135,33 +194,7 @@ void update_progress(session &session_data) {
         target = 0.40f + 0.35f * fraction;
         title = engine::i18n::key::loadingSyncResources;
 
-        std::string_view label = engine::i18n::key::loadingSyncResources;
-
-        if (session_data.download_index >= 0) {
-            const resource_entry *entry = session_data.resources->at(
-                static_cast<std::size_t>(session_data.download_index));
-
-            if (entry != nullptr) {
-                label =
-                    entry->kind == static_cast<std::uint8_t>(
-                                       resource_kind::CharacterJson) ||
-                            entry->kind ==
-                                static_cast<std::uint8_t>(
-                                    resource_kind::CharacterSprite) ||
-                            entry->kind == static_cast<std::uint8_t>(
-                                               resource_kind::CharacterVoice)
-                        ? engine::i18n::key::netSyncCharacterAssets
-                        : engine::i18n::key::netSyncMapAssets;
-            }
-        }
-
-        SDL_snprintf(
-            detail, sizeof(detail),
-            engine::i18n::tr(engine::i18n::key::netSyncStats).data(),
-            engine::i18n::tr(label).data(),
-            static_cast<double>(session_data.sync_speed),
-            static_cast<double>(static_cast<float>(available) / 1048576.0f),
-            static_cast<double>(static_cast<float>(total) / 1048576.0f));
+        format_sync_stats(session_data, detail, sizeof(detail));
 
         if (session_data.catalog_complete &&
             session_data.resources->missing_count() == 0) {
@@ -229,11 +262,18 @@ void update_progress(session &session_data) {
             (session_data.wait_reason == accept_wait::Ready &&
              session_data.wait_player == session_data.self_id)) {
             title = engine::i18n::key::netEnteringRoom;
-            break;
+        } else {
+            title = wait_title(session_data.wait_reason);
+            wait_detail(session_data, detail, sizeof(detail));
         }
 
-        title = wait_title(session_data.wait_reason);
-        wait_detail(session_data, detail, sizeof(detail));
+        if (sync_transfer_active(session_data)) {
+            char sync_detail[reason_capacity * 2] = "";
+
+            format_sync_stats(session_data, sync_detail, sizeof(sync_detail));
+
+            session_data.loading_sync_detail = sync_detail;
+        }
 
         break;
     }
