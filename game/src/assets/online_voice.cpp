@@ -16,8 +16,6 @@
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/tokenhub.h"
 
-#include "mano/game/assets/fish_speech.h"
-
 namespace mano::game::assets {
 
 namespace {
@@ -70,6 +68,11 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
         return {};
     }
 
+    if (config.tts_provider == engine::online::fishaudio_provider_id) {
+        set_error(error, engine::i18n::key::fishAudioVoiceMissing);
+        return {};
+    }
+
     // Enrollment runs at the sample's native rate: DashScope builds the clone
     // at the enrollment rate, so a forced 16 kHz would cap output at ~8 kHz.
     const engine::media::clip sample = engine::media::decode(path);
@@ -94,19 +97,6 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
         engine::core::sha256_hex(
             engine::core::sha256(fingerprint.data(), fingerprint.size()))
             .substr(0, clone_prefix_length);
-
-    if (config.tts_provider == engine::online::fishaudio_provider_id) {
-        const std::string wav = encode_wav_pcm16(
-            sample.samples.data(), sample.samples.size(), sample.sample_rate,
-            clone_max_seconds * static_cast<std::size_t>(sample.sample_rate));
-
-        const engine::online::fishaudio_client fish;
-
-        return fish.ensure_voice(config.tts_key,
-                                 engine::core::sha256_hex(engine::core::sha256(
-                                     fingerprint.data(), fingerprint.size())),
-                                 wav, cancelled);
-    }
 
     if (!config.tts_provider.empty() &&
         config.tts_provider != engine::online::dashscope_provider_id) {
@@ -185,8 +175,11 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
         return {};
     }
 
-    if (config.tts_provider == engine::online::fishaudio_provider_id &&
-        !reference_id.empty()) {
+    if (config.tts_provider == engine::online::fishaudio_provider_id) {
+        if (reference_id.empty()) {
+            set_error(error, engine::i18n::key::fishAudioVoiceMissing);
+        }
+
         return reference_id;
     }
 
@@ -232,9 +225,11 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
 bool voice_source_available(bool online, std::string_view provider,
                             std::string_view sample,
                             std::string_view reference_id) {
-    return !sample.empty() ||
-           (online && provider == engine::online::fishaudio_provider_id &&
-            !reference_id.empty());
+    if (online && provider == engine::online::fishaudio_provider_id) {
+        return !reference_id.empty();
+    }
+
+    return !sample.empty();
 }
 
 bool translate_online(const engine::online::dashscope_client &client,
@@ -280,11 +275,9 @@ bool synthesize_online(const engine::online::dashscope_client &client,
     };
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
-        const fish_speech_plan plan =
-            plan_fish_speech(config.tts_provider, config.tts_model, text, voice_id);
         const engine::online::fishaudio_client fish;
 
-        fish.tts_stream(config.tts_key, plan.model, plan.text, voice_id,
+        fish.tts_stream(config.tts_key, config.tts_model, text, voice_id,
                         cancelled, on_chunk);
     } else if (config.tts_provider.empty() ||
                config.tts_provider == engine::online::dashscope_provider_id) {

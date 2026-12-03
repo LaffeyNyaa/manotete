@@ -39,23 +39,6 @@ add_custom_command(
 
 add_custom_target(mano_locales DEPENDS "${MANO_LOCALES_HEADER}")
 
-set(MANO_VOICE_PRESETS_SOURCE "${PROJECT_SOURCE_DIR}/voices.json")
-set(MANO_VOICE_PRESETS_HEADER "${MANO_ENGINE_GENERATED_DIR}/voices_embedded.h")
-
-add_custom_command(
-    OUTPUT "${MANO_VOICE_PRESETS_HEADER}"
-    COMMAND
-        "${CMAKE_COMMAND}" -P
-        "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
-        "${MANO_VOICE_PRESETS_HEADER}" "mano::game::assets" "_json"
-        "${MANO_VOICE_PRESETS_SOURCE}"
-    DEPENDS "${MANO_VOICE_PRESETS_SOURCE}"
-            "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
-    COMMENT "Embedding Fish voice presets"
-    VERBATIM)
-
-add_custom_target(mano_voice_presets DEPENDS "${MANO_VOICE_PRESETS_HEADER}")
-
 # Embed the window icon under assets/icons/ into a generated header.
 set(MANO_ICON_SOURCE "${PROJECT_SOURCE_DIR}/assets/icons/window_256.png")
 set(MANO_ICON_HEADER "${MANO_ENGINE_GENERATED_DIR}/icon_embedded.h")
@@ -310,7 +293,6 @@ endif()
 mano_engine_configure_target(mano_engine)
 
 set(MANO_GAME_SOURCES
-    game/src/assets/fish_speech.cpp
     game/src/about/document.cpp
     game/src/assets/cache.cpp
     game/src/assets/online_voice.cpp
@@ -474,8 +456,7 @@ target_include_directories(
     PUBLIC ${PROJECT_SOURCE_DIR}/game/include
     PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
-add_dependencies(mano_game mano_locales mano_licenses mano_github_icon
-                 mano_voice_presets)
+add_dependencies(mano_game mano_locales mano_licenses mano_github_icon)
 
 target_link_libraries(mano_game PUBLIC mano_engine)
 

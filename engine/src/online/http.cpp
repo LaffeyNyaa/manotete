@@ -109,10 +109,6 @@ struct header_list_deleter {
     void operator()(curl_slist *list) const { curl_slist_free_all(list); }
 };
 
-struct mime_deleter {
-    void operator()(curl_mime *mime) const { curl_mime_free(mime); }
-};
-
 } // namespace
 
 struct http_client::impl {};
@@ -150,46 +146,11 @@ http_result http_client::send(
     context.curl = curl.get();
 
     curl_easy_setopt(curl.get(), CURLOPT_URL, req.url.c_str());
-    std::unique_ptr<curl_mime, mime_deleter> mime;
+    curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
 
-    if (!req.form.empty()) {
-        mime.reset(curl_mime_init(curl.get()));
-
-        if (!mime) {
-            result.error = "failed to create multipart data";
-            return result;
-        }
-
-        for (const http_form_part &field : req.form) {
-            curl_mimepart *part = curl_mime_addpart(mime.get());
-
-            if (part == nullptr ||
-                curl_mime_name(part, field.name.c_str()) != CURLE_OK ||
-                curl_mime_data(part, field.value.data(), field.value.size()) !=
-                    CURLE_OK ||
-                (!field.filename.empty() &&
-                 curl_mime_filename(part, field.filename.c_str()) !=
-                     CURLE_OK) ||
-                (!field.content_type.empty() &&
-                 curl_mime_type(part, field.content_type.c_str()) !=
-                     CURLE_OK)) {
-                result.error = "failed to build multipart data";
-                return result;
-            }
-        }
-
-        curl_easy_setopt(curl.get(), CURLOPT_MIMEPOST, mime.get());
-    } else if (req.method == "POST") {
-        curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
-        curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
-
-        curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
-                         static_cast<curl_off_t>(req.body.size()));
-    }
-
-    if (req.method != "POST") {
-        curl_easy_setopt(curl.get(), CURLOPT_CUSTOMREQUEST, req.method.c_str());
-    }
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
+                     static_cast<curl_off_t>(req.body.size()));
 
     curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
                      static_cast<long>(req.connect_timeout_ms));

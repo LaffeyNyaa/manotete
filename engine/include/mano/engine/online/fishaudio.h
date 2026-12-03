@@ -30,7 +30,7 @@ http_request fishaudio_tts_request(const std::string &api_key,
 /** Only a successful binary response may reach the PCM decoder. */
 bool fishaudio_audio_response(const http_response &response);
 
-/** Client for Fish speech and private sample enrollment, using the shared HTTP
+/** Client for Fish speech using the shared HTTP
     transport and the same streamed PCM contract as other speech providers. */
 class fishaudio_client {
   public:
@@ -44,14 +44,6 @@ class fishaudio_client {
                     const std::function<bool()> &cancelled,
                     const std::function<void(const std::int16_t *, std::size_t,
                                              std::uint32_t)> &on_chunk) const;
-
-    /** Reuses this workspace's private clone with the exact fingerprint title,
-        creating one from WAV bytes only on a miss. Throws on service failure.
-     */
-    std::string ensure_voice(const std::string &api_key,
-                             const std::string &fingerprint,
-                             std::string_view wav_bytes,
-                             const std::function<bool()> &cancelled) const;
 
   private:
     struct impl;

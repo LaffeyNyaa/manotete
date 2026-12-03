@@ -385,8 +385,7 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     runtime.condition.notify_all();
 }
 
-void voice::prepare(const std::string &speaker_path,
-                    const std::string &reference_id) {
+void voice::prepare(const std::string &speaker_path) {
     if (speaker_path.empty()) {
         return;
     }
@@ -397,8 +396,7 @@ void voice::prepare(const std::string &speaker_path,
 
     if (runtime.tts_online &&
         runtime.online_config.tts_provider ==
-            engine::online::fishaudio_provider_id &&
-        !reference_id.empty()) {
+            engine::online::fishaudio_provider_id) {
         return;
     }
 
@@ -418,15 +416,13 @@ std::size_t voice::prepare_pending() const {
     return runtime.prepares.size() + (runtime.preparing ? 1U : 0U);
 }
 
-bool voice::prepared(const std::string &speaker_path,
-                     const std::string &reference_id) const {
+bool voice::prepared(const std::string &speaker_path) const {
     {
         const std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
 
         if (impl_->runtime.tts_online &&
             impl_->runtime.online_config.tts_provider ==
-                engine::online::fishaudio_provider_id &&
-            !reference_id.empty()) {
+                engine::online::fishaudio_provider_id) {
             return true;
         }
     }

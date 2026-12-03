@@ -17,7 +17,6 @@ struct edit_metrics {
     float grid_top = 0.0f;
     float grid_height = 0.0f;
     float voice_top = 0.0f;
-    float fish_top = 0.0f;
     float fish_id_top = 0.0f;
     float content_height = 0.0f;
 };

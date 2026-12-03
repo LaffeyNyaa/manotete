@@ -9,22 +9,12 @@
 
 namespace mano::engine::online {
 
-/** One in-memory multipart field or upload. */
-struct http_form_part {
-    std::string name;
-    std::string value;
-    std::string filename;
-    std::string content_type;
-};
-
-/** One blocking HTTPS request. */
+/** One blocking HTTPS POST request. */
 struct http_request {
     std::string url;
     std::vector<std::pair<std::string, std::string>> headers;
     std::string body;
     long connect_timeout_ms = 10000;
-    std::string method = "POST";
-    std::vector<http_form_part> form;
 };
 
 /** Headers known before any response body is delivered. */
@@ -56,7 +46,7 @@ class http_client {
     post(const http_request &req, const std::function<bool()> &cancelled,
          const std::function<void(std::string_view)> &on_bytes) const;
 
-    /** Sends a request with optional multipart data; `on_response` lets binary
+    /** Posts a request; `on_response` lets binary
         consumers reject error bodies before interpreting them as audio. */
     http_result
     send(const http_request &req, const std::function<bool()> &cancelled,

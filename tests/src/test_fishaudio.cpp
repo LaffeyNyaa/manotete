@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
@@ -13,18 +11,17 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/pcm.h"
 
-#include "mano/game/assets/fish_speech.h"
-#include "mano/game/assets/fish_voices.h"
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/ui/online_config_fields.h"
 
 TEST_CASE("Fish sends the model as a header and the voice as a reference",
           "[fishaudio]") {
     namespace online = mano::engine::online;
-    const std::string voice = "9f5d17456791478bb8da6d5976f2f932";
+    const std::string voice = "external-fish-voice-id";
 
     for (const std::string_view model : online::fishaudio_tts_model_ids) {
         const online::http_request request = online::fishaudio_tts_request(
@@ -32,13 +29,13 @@ TEST_CASE("Fish sends the model as a header and the voice as a reference",
 
         const nlohmann::json body = nlohmann::json::parse(request.body);
         REQUIRE(request.url == "https://api.fish.audio/v1/tts");
-        REQUIRE(request.method == "POST");
 
         REQUIRE(std::find(request.headers.begin(), request.headers.end(),
                           std::pair<std::string, std::string>{
                               "model", model}) != request.headers.end());
 
         REQUIRE(body["reference_id"] == voice);
+        REQUIRE(body["text"] == "Hello");
         REQUIRE(body["format"] == "pcm");
         REQUIRE(body["sample_rate"] == 44100);
         REQUIRE_FALSE(body.contains("model"));
@@ -116,6 +113,9 @@ TEST_CASE("only Fish online synthesis can use a reference without a sample",
         voice_source_available(true, "dashscope-cn-beijing", "", "voice-id"));
 
     REQUIRE_FALSE(voice_source_available(true, "fish-audio", "", ""));
+    REQUIRE_FALSE(voice_source_available(true, "fish-audio", "sample.wav", ""));
+    REQUIRE(voice_source_available(true, "fish-audio", "sample.wav", "voice-id"));
+    REQUIRE(voice_source_available(true, "dashscope-cn-beijing", "sample.wav", ""));
     REQUIRE(voice_source_available(false, "fish-audio", "sample.wav", ""));
 }
 
@@ -128,12 +128,12 @@ TEST_CASE("Fish references bypass enrollment and never read the sample",
     std::map<std::string, std::string> voices;
     std::string error;
 
-    for (const assets::fish_voice_preset &preset : assets::fish_voice_presets) {
+    for (const std::string &sample : {"", "missing-sample.wav"}) {
         REQUIRE(assets::ensure_online_voice(
-                    client, config, "missing-sample.wav", voices,
-                    [] { return false; }, &error,
+                    client, config, sample, voices,
+                    [] { return false; }, &error, "external-fish-voice-id") ==
 
-                    std::string(preset.reference_id)) == preset.reference_id);
+                "external-fish-voice-id");
         REQUIRE(error.empty());
     }
 
@@ -180,111 +180,31 @@ TEST_CASE("speech model menus follow the provider and preserve old defaults",
                                    "cosyvoice-v3.5-plus") == 0);
 }
 
-TEST_CASE("the embedded Fish presets are byte-for-byte the authored document",
-          "[fishaudio]") {
-    std::ifstream source(MANO_VOICE_PRESETS_SOURCE, std::ios::binary);
-    REQUIRE(source.good());
-
-    const std::string original{std::istreambuf_iterator<char>(source),
-                               std::istreambuf_iterator<char>()};
-
-    REQUIRE(mano::game::assets::fish_voice_source() == original);
-    const auto document = nlohmann::ordered_json::parse(original);
-    REQUIRE(document.size() == mano::game::assets::fish_voice_presets.size());
-
-    for (const auto &preset : mano::game::assets::fish_voice_presets) {
-        const auto found = std::find_if(
-            document.begin(), document.end(), [&preset](const auto &entry) {
-                return entry["id"].template get<std::string>() ==
-                       preset.reference_id;
-            });
-
-        REQUIRE(found != document.end());
-    }
-}
-
-TEST_CASE("every Fish voice sends the original preset values without rewriting",
+TEST_CASE("Fish without a voice ID never enrolls or reuses a sample clone",
           "[fishaudio]") {
     namespace assets = mano::game::assets;
+    const mano::engine::online::dashscope_client client;
+    assets::voice_online_config config;
+    config.tts_provider = "fish-audio";
+    std::map<std::string, std::string> voices{{"previous-clone", "cached-id"}};
+    const auto before = voices;
+    std::string error;
 
-    const auto document =
-        nlohmann::ordered_json::parse(assets::fish_voice_source());
+    for (const std::string &sample : {"", "missing-sample.wav"}) {
+        REQUIRE(assets::ensure_online_voice(
+                    client, config, sample, voices,
+                    [] { return false; }, &error).empty());
 
-    const std::string spoken = "The original dialogue remains unchanged.";
+        REQUIRE(error == mano::engine::i18n::tr(
+                             mano::engine::i18n::key::fishAudioVoiceMissing));
 
-    for (const auto &entry : document) {
-        const std::string id = entry["id"].get<std::string>();
-
-        const auto plan =
-            assets::plan_fish_speech("fish-audio", "s3-pro", spoken, id);
-
-        REQUIRE(plan.model == entry["engine"].get<std::string>());
-        REQUIRE(plan.text.ends_with(spoken));
-
-        for (auto field = entry.begin(); field != entry.end(); ++field) {
-            if (field.key() == "style" || field.key() == "speech" ||
-                field.key() == "first_person" || field.key() == "laugh") {
-                const std::string value = field.value().get<std::string>();
-
-                if (!value.empty()) {
-                    REQUIRE(plan.text.find(value) != std::string::npos);
-                }
-            } else if (field.key() == "address") {
-                for (auto address = field.value().begin();
-                     address != field.value().end(); ++address) {
-                    const std::string original =
-                        address.value().get<std::string>();
-
-                    REQUIRE(plan.text.find("address." + address.key() + ": " +
-                                           original) != std::string::npos);
-                }
-            }
-        }
-
-        const auto request = mano::engine::online::fishaudio_tts_request(
-            "test-key", plan.model, plan.text, id);
-
-        const auto body = nlohmann::json::parse(request.body);
-        REQUIRE(body["text"] == plan.text);
-        REQUIRE(body["reference_id"] == id);
-
-        REQUIRE(std::find(request.headers.begin(), request.headers.end(),
-                          std::pair<std::string, std::string>{
-                              "model", entry["engine"].get<std::string>()}) !=
-
-                request.headers.end());
+        REQUIRE(voices == before);
     }
 
-    const auto honoka = assets::plan_fish_speech(
-        "fish-audio", "s3-pro", spoken, "8645bf43c5f540bcb870b4b7bc0d7dff");
+    REQUIRE(assets::clone_online_voice(
+                client, config, "missing-sample.wav",
+                [] { return false; }, &error).empty());
 
-    REQUIRE(honoka.model == "s2.1-pro-free");
-
-    REQUIRE(honoka.text.find(document["honoka"]["style"].get<std::string>()) !=
-            std::string::npos);
-}
-
-TEST_CASE("Fish presets do not alter other backends or unlisted voices",
-          "[fishaudio]") {
-    using mano::game::assets::plan_fish_speech;
-    const std::string text = "Unchanged dialogue";
-    const std::string id = "9f5d17456791478bb8da6d5976f2f932";
-
-    for (const std::string_view provider :
-         {"", "local", "dashscope-cn-beijing", "tokenhub-cn-guangzhou"}) {
-        const auto plan =
-            plan_fish_speech(provider, "original-model", text, id);
-
-        REQUIRE(plan.model == "original-model");
-        REQUIRE(plan.text == text);
-    }
-
-    const auto custom =
-        plan_fish_speech("fish-audio", "s3-pro", text, "unlisted");
-
-    REQUIRE(custom.model == "s3-pro");
-    REQUIRE(custom.text == text);
-    const auto empty = plan_fish_speech("fish-audio", "s3-pro", "", id);
-    REQUIRE(empty.model == "s3-pro");
-    REQUIRE(empty.text.empty());
+    REQUIRE(error == mano::engine::i18n::tr(
+                         mano::engine::i18n::key::fishAudioVoiceMissing));
 }
