@@ -18,7 +18,7 @@
 namespace mano::game::net {
 namespace {
 
-constexpr std::uint64_t sync_speed_window_ms = 500;
+constexpr std::uint64_t sync_speed_window_ms = 1000;
 
 /** The loading title for one explicit wait reason. */
 std::string_view wait_title(accept_wait reason) {
@@ -125,7 +125,7 @@ void update_progress(session &session_data) {
         const std::uint64_t total = session_data.resources->total_bytes();
 
         const std::uint64_t available =
-            session_data.resources->available_bytes();
+            session_data.resources->received_bytes();
 
         const float fraction =
             total > 0 ? static_cast<float>(static_cast<double>(available) /

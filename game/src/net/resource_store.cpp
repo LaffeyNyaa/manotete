@@ -215,6 +215,7 @@ int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
         entry.available = false;
         entry.incoming.clear();
         entry.incoming_chunks = 0;
+        entry.incoming_bytes = 0;
         entry.incoming_chunk_count = 0;
         entry.path.clear();
 
@@ -463,6 +464,16 @@ std::uint64_t resource_store::available_bytes() const {
     return total;
 }
 
+std::uint64_t resource_store::received_bytes() const {
+    std::uint64_t total = 0;
+
+    for (const resource_entry &entry : entries) {
+        total += entry.available ? entry.size : entry.incoming_bytes;
+    }
+
+    return total;
+}
+
 bool resource_store::begin_download(int index, std::uint32_t chunk_count,
                                     std::uint32_t total_size) {
     if (index < 0 || chunk_count == 0 || chunk_count > max_resource_chunks ||
@@ -480,6 +491,7 @@ bool resource_store::begin_download(int index, std::uint32_t chunk_count,
 
     entry->incoming.assign(total_size, 0);
     entry->incoming_chunks = 0;
+    entry->incoming_bytes = 0;
     entry->incoming_chunk_count = chunk_count;
     return true;
 }
@@ -526,6 +538,7 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
 
     SDL_memcpy(entry->incoming.data() + begin, data, size);
     ++entry->incoming_chunks;
+    entry->incoming_bytes += size;
 
     if (entry->incoming_chunks < entry->incoming_chunk_count) {
         return true;
@@ -558,6 +571,7 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
     entry->incoming.clear();
     entry->incoming.shrink_to_fit();
     entry->incoming_chunks = 0;
+    entry->incoming_bytes = 0;
     entry->incoming_chunk_count = 0;
 
     if (!stored) {

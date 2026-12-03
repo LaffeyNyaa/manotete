@@ -26,6 +26,7 @@ struct resource_entry {
     std::vector<std::uint8_t> incoming;
     std::uint32_t incoming_chunks = 0;
     std::uint32_t incoming_chunk_count = 0;
+    std::uint32_t incoming_bytes = 0;
 };
 
 /** Tracks which shared resources are cached locally and downloads the rest. */
@@ -89,6 +90,11 @@ class resource_store {
 
     std::uint64_t total_bytes() const;
     std::uint64_t available_bytes() const;
+
+    /** Bytes present so far, counting the received part of a chunked download
+        as it arrives, so the sync progress advances continuously instead of
+        jumping once per finished file. */
+    std::uint64_t received_bytes() const;
 
     bool begin_download(int index, std::uint32_t chunk_count,
                         std::uint32_t total_size);

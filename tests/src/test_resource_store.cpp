@@ -24,6 +24,7 @@ using mano::engine::core::sha256;
 using mano::engine::core::sha256_digest;
 using mano::engine::core::task_pool;
 using mano::game::data::library_index;
+using mano::game::net::chunk_size;
 using mano::game::net::hash_size;
 using mano::game::net::resource_store;
 using mano::tests::make_temp_dir;
@@ -151,6 +152,47 @@ TEST_CASE("every missing resource holds the room", "[resource_store]") {
 
     REQUIRE(store.missing_count() == 0);
     REQUIRE(store.available_bytes() == 4096u + 8192u);
+
+    remove_temp_dir(user_dir);
+}
+
+TEST_CASE("received_bytes counts a partially downloaded resource",
+          "[resource_store]") {
+    const std::string user_dir = make_temp_dir();
+    const std::string payload(chunk_size + 512, 'p');
+
+    std::uint8_t hash[hash_size];
+    digest_of(payload, hash);
+
+    task_pool pool(1);
+    resource_store store(user_dir, &pool);
+
+    const auto size = static_cast<std::uint32_t>(payload.size());
+
+    const auto chunks = static_cast<std::uint32_t>(
+        (payload.size() + chunk_size - 1) / chunk_size);
+
+    const int index = store.add(hash, size, 0, 1, character_rel);
+    REQUIRE(index >= 0);
+
+    const auto *bytes = reinterpret_cast<const std::uint8_t *>(payload.data());
+    const auto first = static_cast<std::uint32_t>(chunk_size);
+
+    bool completed = false;
+
+    REQUIRE(store.receive_chunk(index, 0, chunks, size, 0, bytes, first,
+                                &completed));
+
+    REQUIRE_FALSE(completed);
+    REQUIRE(store.available_bytes() == 0u);
+    REQUIRE(store.received_bytes() == first);
+
+    REQUIRE(store.receive_chunk(index, 1, chunks, size, first, bytes + first,
+                                size - first, &completed));
+
+    REQUIRE(completed);
+    REQUIRE(store.available_bytes() == size);
+    REQUIRE(store.received_bytes() == size);
 
     remove_temp_dir(user_dir);
 }

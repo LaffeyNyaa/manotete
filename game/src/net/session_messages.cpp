@@ -348,8 +348,9 @@ void handle_client_message(session &session_data, std::uint32_t type,
             return;
         }
 
+        session_data.speed_bytes += payload;
+
         if (completed) {
-            session_data.speed_bytes += part->total_size;
             session_data.resources->refresh();
             session_data.download_index = -1;
             session_data.download_progress_ticks = 0;
