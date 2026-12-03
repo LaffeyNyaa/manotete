@@ -115,6 +115,11 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
             static_cast<gender_kind>(std::clamp(it->get<int>(), 0, 2));
     }
 
+    if (const auto it = root.find("humanoid");
+        it != root.end() && it->is_boolean()) {
+        character_data.humanoid = it->get<bool>();
+    }
+
     if (const auto it = root.find("tts_language");
         it != root.end() && it->is_number()) {
         character_data.speech_language = static_cast<tts_language>(std::clamp(

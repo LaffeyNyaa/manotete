@@ -47,6 +47,10 @@ struct character_definition {
     std::string id;
     std::string name;
     std::array<std::uint8_t, 3> color{};
+
+    /** Whether the sprites show as humanoid busts instead of whole pictures. */
+    bool humanoid = true;
+
     std::vector<play::expression> expressions;
 };
 

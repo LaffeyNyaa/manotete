@@ -60,6 +60,10 @@ struct character {
     std::string name;
     std::array<std::uint8_t, 3> color{};
     gender_kind gender = gender_kind::Female;
+
+    /** Whether the sprites show as humanoid busts instead of whole pictures. */
+    bool humanoid = true;
+
     tts_language speech_language = tts_language::Original;
     std::string voice;
     std::vector<expression> expressions;

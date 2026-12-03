@@ -137,6 +137,7 @@ void write_recording(const std::string &directory) {
     hero.id = "hero";
     hero.name = "Alice";
     hero.color = {10, 20, 30};
+    hero.humanoid = false;
 
     play::expression expression;
     expression.name = "Normal";
@@ -229,6 +230,7 @@ TEST_CASE("replaying a recording builds its observer base room",
     REQUIRE(hero->loaded);
     REQUIRE(hero->name == "Alice");
     REQUIRE(hero->color[0] == 10);
+    REQUIRE_FALSE(hero->humanoid);
     REQUIRE(hero->voice.empty());
     REQUIRE(hero->expressions.size() == 1);
     REQUIRE(hero->expressions[0].path.find("normal.png") != std::string::npos);

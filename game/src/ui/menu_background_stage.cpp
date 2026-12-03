@@ -109,7 +109,8 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
         }
 
         const rect box = stage_sprite_box(frame.viewport, member.x,
-                                          sprite.width / sprite.height);
+                                          sprite.width / sprite.height,
+                                          member.character.humanoid);
 
         image_style style;
         style.tint = sprite_tint.scaled_alpha(member.alpha);

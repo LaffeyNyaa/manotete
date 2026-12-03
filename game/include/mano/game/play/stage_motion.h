@@ -8,19 +8,14 @@ inline constexpr float sprite_scale = 1.8f;
 
 inline constexpr float sprite_top_gap = 0.08f;
 
-/** Widest width/height ratio still shown as a humanoid standing sprite; a
-    wider image is a whole picture rather than an upper body, so it is fitted
-    instead of filling the screen. A drawn bust sits near 0.4 (a 777x1920
-    sprite is 0.405), while a near-square whole picture such as a 1486x1920
-    portrait is 0.774, so the cut sits between them. */
-inline constexpr float sprite_non_humanoid_aspect = 0.6f;
-
-/** Largest share of the screen height a non-humanoid sprite may use, so a wide
-    picture stays clear of the dialog box and the hud below it. */
+/** Largest share of the screen height a sprite of a character not marked
+    humanoid may use, so its whole picture stays clear of the dialog box and
+    the hud below it. */
 inline constexpr float sprite_non_humanoid_height = 0.55f;
 
-/** Largest share of the screen width a non-humanoid sprite may use, so a very
-    wide picture keeps its ratio without touching either edge. */
+/** Largest share of the screen width a sprite of a character not marked
+    humanoid may use, so a very wide picture keeps its ratio without touching
+    either edge. */
 inline constexpr float sprite_non_humanoid_width = 0.85f;
 
 /** Opacity at which a sprite counts as gone and stops being drawn. */

@@ -303,6 +303,13 @@ struct script_stage_actor {
     int height = 0;
     int previous_width = 0;
     int previous_height = 0;
+
+    /** Whether the sprite is drawn as a humanoid standing full height rather
+        than a whole picture; the previous image keeps the flag it faded in
+        with, so a flag change cross-fades without a size jump. */
+    bool humanoid = true;
+
+    bool previous_humanoid = true;
 };
 
 struct video_export_session {

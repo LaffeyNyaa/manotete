@@ -25,6 +25,10 @@ struct character {
     std::string name;
     std::array<std::uint8_t, 3> color{};
     data::gender_kind gender = data::gender_kind::Female;
+
+    /** Whether the sprites show as humanoid busts instead of whole pictures. */
+    bool humanoid = true;
+
     data::tts_language speech_language = data::tts_language::Original;
     std::vector<expression> expressions;
     std::vector<data::term> terms;

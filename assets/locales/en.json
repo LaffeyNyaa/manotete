@@ -27,6 +27,7 @@
   "characterEdit": "Edit Character",
   "characterExpressions": "Expression",
   "characterGender": "Gender",
+  "characterHumanoid": "Humanoid Sprite",
   "characterImportSprite": "Import Sprite",
   "characterImportVoice": "Import Voice",
   "characterName": "Name",

@@ -67,6 +67,7 @@ play::character make_character(const std::string &directory,
     result.id = definition.id;
     result.name = definition.name;
     result.color = definition.color;
+    result.humanoid = definition.humanoid;
     result.loaded = true;
     result.expressions.reserve(definition.expressions.size());
 

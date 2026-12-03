@@ -286,6 +286,10 @@ bool character_from_line(std::string_view line, character_definition &out) {
         }
     }
 
+    if (!read_boolean(root, "humanoid", result.humanoid)) {
+        return false;
+    }
+
     if (const auto expressions = root.find("expressions");
         expressions != root.end()) {
         if (!expressions->is_array()) {
@@ -462,6 +466,8 @@ bool append_character_definition(const std::string &directory,
     root["color"] = json::array({static_cast<int>(value.color[0]),
                                  static_cast<int>(value.color[1]),
                                  static_cast<int>(value.color[2])});
+
+    root["humanoid"] = value.humanoid;
 
     json expressions = json::array();
 

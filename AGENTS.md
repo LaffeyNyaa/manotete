@@ -243,6 +243,6 @@
 ### Character sprites
 
 - The sprite never goes half-transparent as a whole.
-- A sprite is sized by its width/height ratio only; a wide non-humanoid image is fitted centred instead of filling the screen, and a character leaving the scene fades out instead of vanishing.
+- A sprite is sized by its width/height ratio only; a character not marked as a humanoid sprite is fitted centred instead of filling the screen, and a character leaving the scene fades out instead of vanishing.
 - Existing characters' movement is animated by a frame-rate-independent critically damped spring that is never interrupted.
 - The side-by-side sprite group is fixed at the moment of the utterance and is not recomposed by later standing changes; only the next utterance replaces it.

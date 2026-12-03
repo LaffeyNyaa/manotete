@@ -48,6 +48,7 @@ TEST_CASE("store starts empty and creates characters", "[data_io]") {
         REQUIRE(created.id == localized(mano::engine::i18n::key::characterNew));
         REQUIRE(created.name == created.id);
         REQUIRE(created.gender == gender_kind::Other);
+        REQUIRE(created.humanoid);
         REQUIRE(created.speech_language == tts_language::Original);
 
         REQUIRE(mano::engine::platform::file::exists(
@@ -66,6 +67,7 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         created.name = "雪乃";
         created.color = {140, 160, 255};
         created.gender = gender_kind::Female;
+        created.humanoid = false;
         created.speech_language = tts_language::Ja;
         created.voice = "voices/yukino.mp3";
         created.expression_add("普通", "sprites/normal.webp");
@@ -91,6 +93,7 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
 
         REQUIRE(loaded.color == std::array<std::uint8_t, 3>{140, 160, 255});
         REQUIRE(loaded.gender == gender_kind::Female);
+        REQUIRE_FALSE(loaded.humanoid);
         REQUIRE(loaded.speech_language == tts_language::Ja);
         REQUIRE(loaded.voice == "voices/yukino.mp3");
         REQUIRE(loaded.expressions.size() == 2);
@@ -166,6 +169,7 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
 
     REQUIRE(loaded.color == std::array<std::uint8_t, 3>{255, 0, 100});
     REQUIRE(loaded.gender == gender_kind::Other);
+    REQUIRE(loaded.humanoid);
     REQUIRE(loaded.speech_language == tts_language::Ru);
     REQUIRE(loaded.voice == "a.mp3");
     REQUIRE(loaded.expressions.size() == 1);

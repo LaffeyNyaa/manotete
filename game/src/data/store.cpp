@@ -140,6 +140,7 @@ bool store::character_save(const character &character_data) {
                                                    character_data.color[2]});
 
     root["gender"] = static_cast<int>(character_data.gender);
+    root["humanoid"] = character_data.humanoid;
     root["tts_language"] = static_cast<int>(character_data.speech_language);
     root["voice"] = character_data.voice;
 

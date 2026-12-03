@@ -50,6 +50,7 @@ constexpr float term_row_gap = 8.0f;
 constexpr float terms_panel_width = 640.0f;
 constexpr float scrollbar_width = 10.0f;
 constexpr float side_button_extra = 8.0f;
+constexpr float checkbox_size = 24.0f;
 constexpr float hover_speed = 8.0f;
 constexpr float press_speed = 14.0f;
 constexpr int label_size = 16;
@@ -508,6 +509,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     const row_boxes name_row = split_row(content, metrics.name_top);
     const row_boxes color_row = split_row(content, metrics.color_top);
     const row_boxes gender_row = split_row(content, metrics.gender_top);
+    const row_boxes humanoid_row = split_row(content, metrics.humanoid_top);
     const row_boxes tts_row = split_row(content, metrics.tts_top);
 
     field_label(frame, name_row.label,
@@ -518,6 +520,9 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     field_label(frame, gender_row.label,
                 engine::i18n::tr(engine::i18n::key::characterGender));
+
+    field_label(frame, humanoid_row.label,
+                engine::i18n::tr(engine::i18n::key::characterHumanoid));
 
     field_label(frame, tts_row.label,
                 engine::i18n::tr(engine::i18n::key::characterTtsLanguage));
@@ -597,6 +602,27 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
                                 view.gender_open);
 
     panel.cover(view.gender_open, gender_row.control, gender_keys.size());
+
+    const widget_id humanoid_row_id = widget_key("char-humanoid-row");
+
+    if (engine::ui::pressable(frame, humanoid_row_id,
+
+                              {content.x, metrics.humanoid_top, content.w,
+                               engine::ui::row_height},
+
+                              frame.state(humanoid_row_id), true)) {
+        entry.humanoid = !entry.humanoid;
+        game.data->character_save(entry);
+    }
+
+    engine::ui::checkbox(
+        frame, widget_key("char-humanoid"),
+
+        {humanoid_row.control.x,
+         metrics.humanoid_top + (engine::ui::row_height - checkbox_size) * 0.5f,
+         checkbox_size, checkbox_size},
+
+        entry.humanoid);
 
     const float terms_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::terms)) +

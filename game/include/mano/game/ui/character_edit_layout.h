@@ -12,6 +12,7 @@ struct edit_metrics {
     float name_top = 0.0f;
     float color_top = 0.0f;
     float gender_top = 0.0f;
+    float humanoid_top = 0.0f;
     float tts_top = 0.0f;
     float section_top = 0.0f;
     float grid_top = 0.0f;

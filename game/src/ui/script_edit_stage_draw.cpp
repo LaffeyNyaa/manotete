@@ -32,23 +32,16 @@ constexpr engine::ui::color sprite_tint{255, 255, 255, 255};
 
 /** A missing expression falls back to the character's first one, so a renamed
     sprite never blanks the stage. */
-const data::expression *find_expression(core::state &game,
+const data::expression *find_expression(const data::character &character,
                                         const data::script_actor &actor) {
-    const data::character *character =
-        character_by_id(game, actor.character_id);
-
-    if (character == nullptr) {
-        return nullptr;
-    }
-
-    for (const data::expression &item : character->expressions) {
+    for (const data::expression &item : character.expressions) {
         if (item.name == actor.expression) {
             return &item;
         }
     }
 
-    return character->expressions.empty() ? nullptr
-                                          : &character->expressions.front();
+    return character.expressions.empty() ? nullptr
+                                         : &character.expressions.front();
 }
 
 texture_id resolve(core::state &game, const std::string &path) {
@@ -66,6 +59,7 @@ struct stage_target {
     int width = 0;
     int height = 0;
     float center = 0.5f;
+    bool humanoid = true;
     bool resolved = false;
 };
 
@@ -98,7 +92,15 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
 
     for (std::size_t index = 0; index < line->actors.size(); ++index) {
         const data::script_actor &actor = line->actors[index];
-        const data::expression *expression = find_expression(game, actor);
+
+        const data::character *character =
+            character_by_id(game, actor.character_id);
+
+        if (character == nullptr) {
+            continue;
+        }
+
+        const data::expression *expression = find_expression(*character, actor);
 
         if (expression == nullptr) {
             continue;
@@ -107,6 +109,7 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         stage_target target;
         target.character_id = actor.character_id;
         target.slot = index;
+        target.humanoid = character->humanoid;
 
         target.center =
             play::standing_x(members, direction_slot(members, actor.position));
@@ -165,6 +168,7 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             item.texture = target.texture;
             item.width = target.width;
             item.height = target.height;
+            item.humanoid = target.humanoid;
             item.alpha = 0.0f;
             item.target_alpha = 1.0f;
             item.x = target.center;
@@ -182,6 +186,7 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             found->previous_texture = found->texture;
             found->previous_width = found->width;
             found->previous_height = found->height;
+            found->previous_humanoid = found->humanoid;
             found->previous_valid = true;
 
             found->previous_same_character =
@@ -192,9 +197,11 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             found->texture = target.texture;
             found->width = target.width;
             found->height = target.height;
+            found->humanoid = target.humanoid;
             found->character_id = target.character_id;
         } else if (target.resolved) {
             found->character_id = target.character_id;
+            found->humanoid = target.humanoid;
         }
 
         if (found->alpha <= 0.05f) {
@@ -265,7 +272,7 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
 
 void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
                        int texture_width, int texture_height, float center,
-                       float opacity) {
+                       float opacity, bool humanoid) {
     if (texture_width <= 0 || texture_height <= 0) {
         return;
     }
@@ -273,7 +280,7 @@ void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
     const float aspect =
         static_cast<float>(texture_width) / static_cast<float>(texture_height);
 
-    const rect box = stage_sprite_box(frame.viewport, center, aspect);
+    const rect box = stage_sprite_box(frame.viewport, center, aspect, humanoid);
 
     image_style style;
     style.tint = sprite_tint.scaled_alpha(opacity);
@@ -380,13 +387,14 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                 previous_opacity > play::stage_motion::sprite_minimum_opacity) {
                 draw_stage_sprite(frame, actor.previous_texture,
                                   actor.previous_width, actor.previous_height,
-                                  actor.x, previous_opacity);
+                                  actor.x, previous_opacity,
+                                  actor.previous_humanoid);
             }
         }
 
         if (show_current) {
             draw_stage_sprite(frame, actor.texture, actor.width, actor.height,
-                              actor.x, current_opacity);
+                              actor.x, current_opacity, actor.humanoid);
         }
     }
 }

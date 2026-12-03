@@ -22,12 +22,13 @@ struct stage_image {
     float height = 0.0f;
 };
 
-/** One standing sprite frozen for the scene transition, with the position and
-    opacity it had on the last frame before the switch. */
+/** One standing sprite frozen for the scene transition, with the position,
+    framing and opacity it had on the last frame before the switch. */
 struct play_sprite_snapshot {
     std::string path;
     float x = 0.5f;
     float alpha = 1.0f;
+    bool humanoid = true;
 };
 
 /** The stage image and sprites of one frame, kept so a scene switch can fade

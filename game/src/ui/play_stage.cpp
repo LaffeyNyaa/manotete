@@ -93,9 +93,9 @@ void draw_background(core::state &game, frame_state &frame, play_state &state,
 }
 
 void draw_sprite(frame_state &frame, const stage_image &image, float x,
-                 float opacity) {
-    const rect box =
-        stage_sprite_box(frame.viewport, x, image.width / image.height);
+                 float opacity, bool humanoid) {
+    const rect box = stage_sprite_box(frame.viewport, x,
+                                      image.width / image.height, humanoid);
 
     image_style style;
     style.tint = sprite_tint.scaled_alpha(opacity);
@@ -133,12 +133,14 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
             opacity;
 
         if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-            draw_sprite(frame, images[1], player.x, previous_opacity);
+            draw_sprite(frame, images[1], player.x, previous_opacity,
+                        player.character.humanoid);
         }
     }
 
     if (show_current) {
-        draw_sprite(frame, images[0], player.x, current_opacity);
+        draw_sprite(frame, images[0], player.x, current_opacity,
+                    player.character.humanoid);
     }
 }
 
@@ -175,6 +177,7 @@ void capture_stage(play_state &state, const play::room &room, int scene,
         sprite.path = path;
         sprite.x = player.x;
         sprite.alpha = player.alpha * opacity;
+        sprite.humanoid = player.character.humanoid;
 
         ++used;
     }
@@ -200,7 +203,8 @@ void draw_snapshot(core::state &game, frame_state &frame,
         stage_image image;
 
         if (resolve_stage_image(game, sprite.path, image)) {
-            draw_sprite(frame, image, sprite.x, sprite.alpha * opacity);
+            draw_sprite(frame, image, sprite.x, sprite.alpha * opacity,
+                        sprite.humanoid);
         }
     }
 }

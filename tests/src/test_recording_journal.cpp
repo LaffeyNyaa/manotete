@@ -399,6 +399,7 @@ TEST_CASE("recording character definitions append and read back",
     bob.id = "character_002";
     bob.name = "Bob";
     bob.color = {200, 100, 50};
+    bob.humanoid = false;
 
     std::string error;
 
@@ -414,6 +415,7 @@ TEST_CASE("recording character definitions append and read back",
     REQUIRE(loaded[0].id == alice.id);
     REQUIRE(loaded[0].name == alice.name);
     REQUIRE(loaded[0].color == alice.color);
+    REQUIRE(loaded[0].humanoid);
     REQUIRE(loaded[0].expressions.size() == 2);
     REQUIRE(loaded[0].expressions[0].name == "smile");
 
@@ -421,6 +423,7 @@ TEST_CASE("recording character definitions append and read back",
             "characters/character_001/smile.webp");
 
     REQUIRE(loaded[1].id == bob.id);
+    REQUIRE_FALSE(loaded[1].humanoid);
     REQUIRE(loaded[1].expressions.empty());
 
     const std::string path = directory + "/characters.jsonl";

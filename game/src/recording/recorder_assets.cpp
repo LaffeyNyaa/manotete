@@ -275,6 +275,7 @@ character_assets build_character_assets(const net::session &session,
     definition.id = character.id;
     definition.name = character.name;
     definition.color = character.color;
+    definition.humanoid = character.humanoid;
     definition.expressions.reserve(character.expressions.size());
 
     for (const play::expression &source : character.expressions) {
