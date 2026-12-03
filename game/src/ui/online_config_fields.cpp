@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -188,16 +189,107 @@ void sync_labels(labels value) {
 
     value.language.assign(language);
 
-    value.providers = {
+    value.tts_providers = {
         std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope))};
+
+    value.mt_providers = {
+        std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope)),
+        std::string(i18n::tr(i18n::key::roomOnlineProviderTokenhub))};
 
     value.tts_models.clear();
 
     for (const std::string_view id : tts_model_ids) {
         value.tts_models.emplace_back(id);
     }
+}
 
-    value.mt_models = {std::string(engine::online::dashscope_mt_model_id)};
+std::vector<std::string> mt_model_ids(int provider_index) {
+    if (provider_index >= 0 &&
+        static_cast<std::size_t>(provider_index) < std::size(mt_provider_ids) &&
+        mt_provider_ids[static_cast<std::size_t>(provider_index)] ==
+            engine::online::tokenhub_provider_id) {
+        return {std::string(engine::online::tokenhub_mt_model_id)};
+    }
+
+    return {std::string(engine::online::dashscope_mt_model_id)};
+}
+
+int provider_index_of(stage which, std::string_view provider_id) {
+    if (which == stage::Tts) {
+        for (std::size_t index = 0; index < std::size(tts_provider_ids);
+             ++index) {
+            if (tts_provider_ids[index] == provider_id) {
+                return static_cast<int>(index);
+            }
+        }
+
+        return 0;
+    }
+
+    for (std::size_t index = 0; index < std::size(mt_provider_ids); ++index) {
+        if (mt_provider_ids[index] == provider_id) {
+            return static_cast<int>(index);
+        }
+    }
+
+    return 0;
+}
+
+int model_index_of(stage which, int provider_index, std::string_view model_id) {
+    if (which == stage::Tts) {
+        for (std::size_t index = 0; index < std::size(tts_model_ids); ++index) {
+            if (tts_model_ids[index] == model_id) {
+                return static_cast<int>(index);
+            }
+        }
+
+        return 0;
+    }
+
+    const std::vector<std::string> models = mt_model_ids(provider_index);
+
+    for (std::size_t index = 0; index < models.size(); ++index) {
+        if (models[index] == model_id) {
+            return static_cast<int>(index);
+        }
+    }
+
+    return 0;
+}
+
+std::string_view provider_id_at(stage which, int provider_index) {
+    if (which == stage::Tts) {
+        const int index =
+            std::clamp(provider_index, 0,
+                       static_cast<int>(std::size(tts_provider_ids)) - 1);
+
+        return tts_provider_ids[static_cast<std::size_t>(index)];
+    }
+
+    const int index = std::clamp(
+        provider_index, 0, static_cast<int>(std::size(mt_provider_ids)) - 1);
+
+    return mt_provider_ids[static_cast<std::size_t>(index)];
+}
+
+std::string model_id_at(stage which, int provider_index, int model_index) {
+    if (which == stage::Tts) {
+        const int index = std::clamp(
+            model_index, 0, static_cast<int>(std::size(tts_model_ids)) - 1);
+
+        return std::string(tts_model_ids[static_cast<std::size_t>(index)]);
+    }
+
+    const std::vector<std::string> models = mt_model_ids(provider_index);
+
+    if (models.empty()) {
+        return {};
+    }
+
+    const int index =
+        std::clamp(model_index, 0, static_cast<int>(models.size()) - 1);
+
+    return models[static_cast<std::size_t>(index)];
 }
 
 form_draw draw_form(frame_state &frame, const labels &options, stage which,
@@ -205,15 +297,16 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
                     float model_trailing, float opacity) {
     const bool tts = which == stage::Tts;
 
-    const std::vector<std::string> &providers = options.providers;
-
-    const std::vector<std::string> &models =
-        tts ? options.tts_models : options.mt_models;
+    const std::vector<std::string> &providers =
+        tts ? options.tts_providers : options.mt_providers;
 
     if (!providers.empty()) {
         value.provider_index = std::clamp(
             value.provider_index, 0, static_cast<int>(providers.size()) - 1);
     }
+
+    const std::vector<std::string> models =
+        tts ? options.tts_models : mt_model_ids(value.provider_index);
 
     if (!models.empty()) {
         value.model_index = std::clamp(value.model_index, 0,
@@ -299,10 +392,11 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
                         float model_trailing, float opacity) {
     const bool tts = which == stage::Tts;
 
-    const std::vector<std::string> &providers = options.providers;
+    const std::vector<std::string> &providers =
+        tts ? options.tts_providers : options.mt_providers;
 
-    const std::vector<std::string> &models =
-        tts ? options.tts_models : options.mt_models;
+    const std::vector<std::string> models =
+        tts ? options.tts_models : mt_model_ids(value.provider_index);
 
     const row_boxes provider_row = split_row(content, top);
     const rect model_control = model_box(content, top, model_trailing);
@@ -333,15 +427,9 @@ float list_height(std::size_t count) {
                       : static_cast<float>(count) * voice_row_pitch;
 }
 
-const std::string &provider_string() {
-    static const std::string value{engine::online::dashscope_provider_id};
-
-    return value;
-}
-
 void reload(core::state &game, voices value, const std::string &key) {
-    const std::string resolved =
-        engine::online::resolve_api_key(provider_string(), key);
+    const std::string resolved = engine::online::resolve_api_key(
+        std::string(engine::online::dashscope_provider_id), key);
 
     if (resolved != value.api_key) {
         value.ids.clear();

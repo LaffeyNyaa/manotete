@@ -164,6 +164,8 @@
 # Online speech synthesis
 
 - Never silently fall back between backends; an incomplete online configuration disables that stage with a `WARN`.
+- Translation calls the provider's dedicated endpoint: DashScope's native qwen-mt-plus API or TokenHub's hy-mt3-lite `/v1/api/translations`. TokenHub is mainland-only (`tokenhub-cn-guangzhou`); its keys are bound to one site, so never offer the Singapore site.
+- Delivered speech is authoritative: once any audio arrives from an online service, the stage succeeds; only zero audio is an error.
 
 # Screens
 
@@ -191,7 +193,7 @@
 
 ## Character editor
 
-- Voice sample imports accept `.wav`/`.mp3`, convert non-mp3 to `.mp3`, then reject if over 10 MiB, below 16 kHz, or outside `5~60 s`.
+- Voice sample imports accept WAV/MP3/OGG and detect the format from the file content, so extension-less Android picks work; non-mp3 converts to `.mp3`, and a rejection names its reason (over 10 MiB, below 16 kHz, or outside `5~60 s`).
 - The expression grid fades in after its images load.
 - Names are unique per kind: trimmed and compared without ASCII case, a colliding rename is rejected with a localized error instead of saving, a new character takes the next free numbered default name, and a package whose name another id already uses is rejected while the same id still asks to overwrite.
 

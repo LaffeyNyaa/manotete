@@ -298,6 +298,36 @@ std::vector<std::uint8_t> read(const std::string &path) {
     return result;
 }
 
+std::vector<std::uint8_t> read_prefix(const std::string &path,
+                                      std::size_t max_bytes) {
+    if (max_bytes == 0U) {
+        return {};
+    }
+
+    SDL_ClearError();
+
+    SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), input_mode);
+
+    if (stream == nullptr) {
+        throw std::runtime_error("failed to read " + path + ": " +
+                                 SDL_GetError());
+    }
+
+    std::vector<std::uint8_t> prefix(max_bytes);
+    const std::size_t count = SDL_ReadIO(stream, prefix.data(), prefix.size());
+    const bool failed = SDL_GetIOStatus(stream) == SDL_IO_STATUS_ERROR;
+    const std::string detail = failed ? last_error() : std::string();
+
+    SDL_CloseIO(stream);
+
+    if (failed) {
+        throw std::runtime_error("failed to read " + path + ": " + detail);
+    }
+
+    prefix.resize(count);
+    return prefix;
+}
+
 std::string read_text(const std::string &path) {
     const std::vector<std::uint8_t> data = read(path);
     return std::string(data.begin(), data.end());

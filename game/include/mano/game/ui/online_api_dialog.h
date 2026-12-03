@@ -57,9 +57,9 @@ struct online_api_state {
     online_config_modal mt;
     online_voices_modal voices;
     std::string label_language;
-    std::vector<std::string> provider_labels;
+    std::vector<std::string> tts_provider_labels;
+    std::vector<std::string> mt_provider_labels;
     std::vector<std::string> tts_model_labels;
-    std::vector<std::string> mt_model_labels;
 };
 
 namespace online_api_dialog {

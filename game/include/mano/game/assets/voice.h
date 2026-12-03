@@ -38,8 +38,10 @@ struct voice_status_event {
 
 /** Credentials of the online speech services. */
 struct voice_online_config {
+    std::string tts_provider;
     std::string tts_key;
     std::string tts_model;
+    std::string mt_provider;
     std::string mt_key;
     std::string mt_model;
 };

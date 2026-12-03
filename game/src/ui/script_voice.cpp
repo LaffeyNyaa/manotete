@@ -138,10 +138,14 @@ engine::core::task_pool *job_pool(core::state &game, const voice_job &job) {
 assets::voice_online_config online_config_of(const core::state &game) {
     assets::voice_online_config config;
 
+    config.tts_provider = game.settings.online_tts_provider;
+
     config.tts_key = engine::online::resolve_api_key(
         game.settings.online_tts_provider, game.settings.online_tts_key);
 
     config.tts_model = game.settings.online_tts_model;
+
+    config.mt_provider = game.settings.online_mt_provider;
 
     config.mt_key = engine::online::resolve_api_key(
         game.settings.online_mt_provider, game.settings.online_mt_key);
@@ -352,7 +356,7 @@ bool synthesize_online(manager &state, voice_job &job,
 
     set_phase(state, phase::Synthesize);
 
-    const bool ok = assets::synthesize_online(
+    assets::synthesize_online(
         *state.online_client, job.online_config, speech, voice_id, cancelled,
         [&pcm, &sample_rate](std::vector<std::int16_t> chunk,
                              std::uint32_t rate) {
@@ -363,7 +367,7 @@ bool synthesize_online(manager &state, voice_job &job,
             pcm.insert(pcm.end(), chunk.begin(), chunk.end());
         });
 
-    if (!ok || cancelled()) {
+    if (cancelled() || pcm.empty() || sample_rate <= 0) {
         job.error = failure::Backend;
         return false;
     }

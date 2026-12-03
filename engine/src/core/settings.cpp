@@ -8,6 +8,7 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/tokenhub.h"
 #include "mano/engine/platform/file.h"
 
 #include "locales_embedded.h"
@@ -32,7 +33,10 @@ void fill_online_defaults(settings &target) {
     }
 
     if (target.online_mt_model.empty()) {
-        target.online_mt_model = online::dashscope_mt_model_id;
+        target.online_mt_model =
+            target.online_mt_provider == online::tokenhub_provider_id
+                ? online::tokenhub_mt_model_id
+                : online::dashscope_mt_model_id;
     }
 }
 

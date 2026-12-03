@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/tokenhub.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/types.h"
@@ -65,6 +66,18 @@ inline constexpr std::string_view tts_model_ids[] = {
     engine::online::dashscope_tts_alt_model_id,
 };
 
+/** Provider ids of the speech stage in the order of their dropdown; speech is
+    only offered by DashScope. */
+inline constexpr std::string_view tts_provider_ids[] = {
+    engine::online::dashscope_provider_id,
+};
+
+/** Provider ids of the translation stage in the order of their dropdown. */
+inline constexpr std::string_view mt_provider_ids[] = {
+    engine::online::dashscope_provider_id,
+    engine::online::tokenhub_provider_id,
+};
+
 /** The two online stages, speech synthesis and machine translation, whose
     settings the shared form edits. */
 enum class stage { Tts, Mt };
@@ -72,14 +85,32 @@ enum class stage { Tts, Mt };
 /** The localized dropdown labels of both stages. */
 struct labels {
     std::string &language;
-    std::vector<std::string> &providers;
+    std::vector<std::string> &tts_providers;
+    std::vector<std::string> &mt_providers;
     std::vector<std::string> &tts_models;
-    std::vector<std::string> &mt_models;
 };
 
 /** Rebuilds the dropdown labels when the interface language changed, since
     they mix localized text and fixed model ids. */
 void sync_labels(labels value);
+
+/** The translation model ids of the provider at `provider_index`, in dropdown
+    order. */
+std::vector<std::string> mt_model_ids(int provider_index);
+
+/** The dropdown position of `provider_id` for `which`; unknown ids take the
+    first position. */
+int provider_index_of(stage which, std::string_view provider_id);
+
+/** The dropdown position of `model_id` for the chosen provider; unknown ids
+    take the first position. */
+int model_index_of(stage which, int provider_index, std::string_view model_id);
+
+/** The provider id at a dropdown position of `which`. */
+std::string_view provider_id_at(stage which, int provider_index);
+
+/** The model id at a model dropdown position of `which` and its provider. */
+std::string model_id_at(stage which, int provider_index, int model_index);
 
 /** The option and key state one form edits; every member binds to the state of
     the screen drawing it, so neither screen keeps a second copy. */
@@ -112,10 +143,6 @@ struct form_draw {
 
 /** The key field widget id, so a screen can focus it after opening. */
 engine::ui::widget_id key_id(stage which);
-
-/** The one provider the online stages speak to, materialized once because the
-    engine key resolver takes a `std::string`. */
-const std::string &provider_string();
 
 /** Draws the provider, model and key rows of one stage from `top` inside
     `content`; `model_trailing` reserves room on the right of the model row for

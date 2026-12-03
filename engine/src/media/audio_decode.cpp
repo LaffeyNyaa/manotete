@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "mano/engine/media/audio_codec.h"
+#include "mano/engine/media/audio_format.h"
 #include "mano/engine/platform/file.h"
 
 namespace mano::engine::media {
@@ -166,11 +167,43 @@ clip decode(const std::string &path, int sample_rate) {
     int rate = 0;
     clip result;
 
-    if (platform::file::has_extension(path, "mp3")) {
+    switch (detect_audio_format(path)) {
+    case audio_format::Mp3:
         result.samples = audio_detail::decode_mp3(path, sample_rate, &rate);
-    } else {
+        break;
+
+    case audio_format::Ogg: {
+        const stereo_clip stereo = decode_ogg_stereo(path, sample_rate);
+        const std::size_t frames = stereo.frame_count();
+
+        result.samples.resize(frames);
+
+        for (std::size_t index = 0; index < frames; ++index) {
+            result.samples[index] =
+                (stereo.samples[index * 2U] + stereo.samples[index * 2U + 1U]) *
+                0.5f;
+        }
+
+        rate = stereo.sample_rate;
+        break;
+    }
+
+    case audio_format::Wav: {
         const std::vector<std::uint8_t> data = platform::file::read(path);
         result.samples = decode_wav(data.data(), data.size(), &rate);
+        break;
+    }
+
+    case audio_format::Unknown: {
+        if (platform::file::has_extension(path, "mp3")) {
+            result.samples = audio_detail::decode_mp3(path, sample_rate, &rate);
+        } else {
+            const std::vector<std::uint8_t> data = platform::file::read(path);
+            result.samples = decode_wav(data.data(), data.size(), &rate);
+        }
+
+        break;
+    }
     }
 
     if (sample_rate > 0 && rate != sample_rate) {

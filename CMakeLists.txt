@@ -197,8 +197,10 @@ set(MANO_ENGINE_SOURCES
     engine/src/online/dashscope.cpp
     engine/src/online/http.cpp
     engine/src/online/sse.cpp
+    engine/src/online/tokenhub.cpp
     engine/src/media/audio.cpp
     engine/src/media/audio_decode.cpp
+    engine/src/media/audio_format.cpp
     engine/src/media/audio_mix.cpp
     engine/src/media/audio_mp3.cpp
     engine/src/media/audio_music.cpp

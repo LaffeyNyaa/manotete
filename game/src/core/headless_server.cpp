@@ -152,8 +152,13 @@ void apply_voice(net::session_config &config, const state &game) {
     config.voice_translation = voice_translation;
     config.voice_backend.tts_online = voice_synthesis;
     config.voice_backend.mt_online = voice_translation;
+
+    config.voice_backend.online.tts_provider =
+        game.settings.online_tts_provider;
+
     config.voice_backend.online.tts_key = online_tts_key;
     config.voice_backend.online.tts_model = game.settings.online_tts_model;
+    config.voice_backend.online.mt_provider = game.settings.online_mt_provider;
     config.voice_backend.online.mt_key = online_mt_key;
     config.voice_backend.online.mt_model = game.settings.online_mt_model;
 }

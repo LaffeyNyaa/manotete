@@ -17,6 +17,7 @@
 #include "mano/engine/online/base64.h"
 #include "mano/engine/online/http.h"
 #include "mano/engine/online/sse.h"
+#include "mano/engine/online/tokenhub.h"
 
 namespace mano::engine::online {
 
@@ -24,6 +25,12 @@ std::string resolve_api_key(const std::string &provider,
                             const std::string &key) {
     if (!key.empty()) {
         return key;
+    }
+
+    if (provider == tokenhub_provider_id) {
+        const char *env_key = std::getenv("TOKENHUB_API_KEY");
+
+        return env_key != nullptr ? std::string(env_key) : std::string();
     }
 
     if (!provider.empty() && provider != dashscope_provider_id) {
@@ -39,7 +46,9 @@ namespace {
 
 constexpr const char *base_url = "https://maas.qianwenaiapi.com";
 constexpr const char *tts_path = "/api/v1/services/audio/tts/SpeechSynthesizer";
-constexpr const char *translation_path = "/compatible-mode/v1/chat/completions";
+
+constexpr const char *translation_path =
+    "/api/v1/services/aigc/text-generation/generation";
 
 constexpr const char *customization_path =
     "/api/v1/services/audio/tts/customization";
@@ -326,10 +335,6 @@ bool dashscope_client::tts_stream(
             return false;
         }
 
-        if (!result.completed || status_failed(result.status)) {
-            return false;
-        }
-
         return any_samples;
     } catch (...) {
         return false;
@@ -349,7 +354,9 @@ bool dashscope_client::translate(
         message["role"] = "user";
         message["content"] = text;
 
-        body["messages"] = nlohmann::json::array({message});
+        nlohmann::json input;
+        input["messages"] = nlohmann::json::array({message});
+        body["input"] = std::move(input);
 
         nlohmann::json options;
         options["source_lang"] = "auto";
@@ -368,7 +375,10 @@ bool dashscope_client::translate(
             options["terms"] = std::move(term_list);
         }
 
-        body["translation_options"] = std::move(options);
+        nlohmann::json parameters;
+        parameters["translation_options"] = std::move(options);
+        parameters["result_format"] = "message";
+        body["parameters"] = std::move(parameters);
 
         std::string response;
 
@@ -397,12 +407,28 @@ bool dashscope_client::translate(
             return false;
         }
 
-        if (!parsed.contains("choices") || !parsed["choices"].is_array() ||
-            parsed["choices"].empty()) {
+        const nlohmann::json *choices = nullptr;
+
+        if (parsed.contains("choices") && parsed["choices"].is_array()) {
+            choices = &parsed["choices"];
+        } else if (parsed.contains("output") && parsed["output"].is_object()) {
+            const nlohmann::json &output = parsed["output"];
+
+            if (output.contains("text") && output["text"].is_string()) {
+                out_text = output["text"].get<std::string>();
+                return true;
+            }
+
+            if (output.contains("choices") && output["choices"].is_array()) {
+                choices = &output["choices"];
+            }
+        }
+
+        if (choices == nullptr || choices->empty()) {
             return false;
         }
 
-        const nlohmann::json &choice = parsed["choices"][0];
+        const nlohmann::json &choice = (*choices)[0];
 
         if (!choice.is_object() || !choice.contains("message") ||
             !choice["message"].is_object()) {

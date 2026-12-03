@@ -60,6 +60,12 @@ std::optional<std::int64_t> modified(const std::string &path);
 /** Throws std::runtime_error when the file cannot be read. */
 std::vector<std::uint8_t> read(const std::string &path);
 
+/** Reads at most `max_bytes` from the start of a file, including Android
+    content URIs, so format sniffing never loads a whole track. Throws
+    std::runtime_error when the file cannot be opened. */
+std::vector<std::uint8_t> read_prefix(const std::string &path,
+                                      std::size_t max_bytes);
+
 /** Throws std::runtime_error when the file cannot be read. */
 std::string read_text(const std::string &path);
 

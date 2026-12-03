@@ -13,6 +13,7 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/wav.h"
+#include "mano/engine/online/tokenhub.h"
 
 namespace mano::game::assets {
 
@@ -197,6 +198,15 @@ bool translate_online(const engine::online::dashscope_client &client,
                       std::size_t term_count,
                       const std::function<bool()> &cancelled,
                       std::string &out_text) {
+    if (config.mt_provider == engine::online::tokenhub_provider_id) {
+        const engine::online::tokenhub_client tokenhub;
+
+        return tokenhub.translate(config.mt_key, config.mt_model, text,
+                                  target_language, terms, term_count, cancelled,
+                                  out_text) &&
+               !out_text.empty();
+    }
+
     return client.translate(config.mt_key, config.mt_model, text,
                             target_language, terms, term_count, cancelled,
                             out_text) &&
@@ -209,16 +219,22 @@ bool synthesize_online(const engine::online::dashscope_client &client,
                        const std::function<bool()> &cancelled,
                        const std::function<void(std::vector<std::int16_t>,
                                                 std::uint32_t)> &on_pcm) {
-    return client.tts_stream(
+    bool delivered = false;
+
+    client.tts_stream(
         config.tts_key, config.tts_model, text, voice_id, cancelled,
-        [&on_pcm, &cancelled](const std::int16_t *samples, std::size_t count,
-                              std::uint32_t rate) {
+        [&on_pcm, &cancelled, &delivered](const std::int16_t *samples,
+                                          std::size_t count,
+                                          std::uint32_t rate) {
             if (cancelled() || samples == nullptr || count == 0 || rate == 0) {
                 return;
             }
 
+            delivered = true;
             on_pcm(std::vector<std::int16_t>(samples, samples + count), rate);
         });
+
+    return delivered;
 }
 
 } // namespace mano::game::assets

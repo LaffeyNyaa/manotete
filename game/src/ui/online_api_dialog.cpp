@@ -146,19 +146,23 @@ void online_api_dialog::open_config(core::state &game, online_api_state &state,
     if (dialog == online_config_dialog::Tts) {
         modal.key = game.settings.online_tts_key;
 
-        for (std::size_t index = 0; index < std::size(fields::tts_model_ids);
-             ++index) {
-            if (game.settings.online_tts_model ==
-                fields::tts_model_ids[index]) {
-                modal.model_index = static_cast<int>(index);
-                break;
-            }
-        }
+        modal.provider_index = fields::provider_index_of(
+            fields::stage::Tts, game.settings.online_tts_provider);
+
+        modal.model_index =
+            fields::model_index_of(fields::stage::Tts, modal.provider_index,
+                                   game.settings.online_tts_model);
 
         return;
     }
 
     modal.key = game.settings.online_mt_key;
+
+    modal.provider_index = fields::provider_index_of(
+        fields::stage::Mt, game.settings.online_mt_provider);
+
+    modal.model_index = fields::model_index_of(
+        fields::stage::Mt, modal.provider_index, game.settings.online_mt_model);
 }
 
 void online_api_dialog::close(online_api_state &state) {

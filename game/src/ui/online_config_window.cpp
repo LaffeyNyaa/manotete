@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/dashscope.h"
@@ -35,8 +36,8 @@ fields::stage stage_of(online_config_dialog dialog) {
 }
 
 fields::labels labels_of(online_api_state &state) {
-    return {state.label_language, state.provider_labels, state.tts_model_labels,
-            state.mt_model_labels};
+    return {state.label_language, state.tts_provider_labels,
+            state.mt_provider_labels, state.tts_model_labels};
 }
 
 fields::form form_of(online_api_state &state, online_config_dialog dialog) {
@@ -155,12 +156,17 @@ void draw_config_window(frame_state &frame, core::state &game,
         {
             panel_block panels(frame);
 
-            panels.cover(value.provider_open, drawn.provider_box,
-                         options.providers.size());
+            const std::vector<std::string> &providers =
+                tts ? options.tts_providers : options.mt_providers;
 
-            panels.cover(value.model_open, drawn.model_box,
-                         tts ? options.tts_models.size()
-                             : options.mt_models.size());
+            panels.cover(value.provider_open, drawn.provider_box,
+                         providers.size());
+
+            const std::size_t model_count =
+                tts ? options.tts_models.size()
+                    : fields::mt_model_ids(modal.provider_index).size();
+
+            panels.cover(value.model_open, drawn.model_box, model_count);
 
             if (tts) {
                 button_style voices_style;
@@ -168,8 +174,9 @@ void draw_config_window(frame_state &frame, core::state &game,
                 voices_style.alpha = opacity;
 
                 voices_style.disabled =
-                    engine::online::resolve_api_key(fields::provider_string(),
-                                                    modal.key)
+                    engine::online::resolve_api_key(
+                        std::string(engine::online::dashscope_provider_id),
+                        modal.key)
                         .empty();
 
                 if (engine::ui::button(
@@ -206,18 +213,22 @@ void draw_config_window(frame_state &frame, core::state &game,
 
         if (confirmed) {
             if (tts) {
-                game.settings.online_tts_provider = fields::provider_string();
+                game.settings.online_tts_provider =
+                    std::string(fields::provider_id_at(fields::stage::Tts,
+                                                       modal.provider_index));
 
-                game.settings.online_tts_model =
-                    std::string(fields::tts_model_ids[static_cast<std::size_t>(
-                        modal.model_index)]);
+                game.settings.online_tts_model = fields::model_id_at(
+                    fields::stage::Tts, modal.provider_index,
+                    modal.model_index);
 
                 game.settings.online_tts_key = modal.key;
             } else {
-                game.settings.online_mt_provider = fields::provider_string();
+                game.settings.online_mt_provider =
+                    std::string(fields::provider_id_at(fields::stage::Mt,
+                                                       modal.provider_index));
 
-                game.settings.online_mt_model =
-                    std::string(engine::online::dashscope_mt_model_id);
+                game.settings.online_mt_model = fields::model_id_at(
+                    fields::stage::Mt, modal.provider_index, modal.model_index);
 
                 game.settings.online_mt_key = modal.key;
             }

@@ -14,6 +14,7 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
+#include "mano/engine/media/audio_format.h"
 #include "mano/engine/media/audio_normalize.h"
 #include "mano/engine/media/image.h"
 #include "mano/engine/platform/file.h"
@@ -99,21 +100,27 @@ void import_voice(import_job &job) {
     try {
         clip = engine::media::decode(job.source);
     } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errImportFailed;
+        job.failure = engine::i18n::key::errVoiceUnreadable;
+        return;
+    }
+
+    if (clip.samples.empty() || clip.sample_rate <= 0) {
+        job.failure = engine::i18n::key::errVoiceUnreadable;
         return;
     }
 
     const int sample_rate = clip.sample_rate;
 
-    const double duration = clip.sample_rate > 0
-                                ? static_cast<double>(clip.frame_count()) /
-                                      static_cast<double>(clip.sample_rate)
-                                : 0.0;
+    const double duration = static_cast<double>(clip.frame_count()) /
+                            static_cast<double>(sample_rate);
 
     const std::string staged = engine::platform::file::temp_path(job.target);
     bool written = false;
 
-    if (engine::platform::file::has_extension(job.source, "mp3")) {
+    const bool source_mp3 = engine::media::detect_audio_format(job.source) ==
+                            engine::media::audio_format::Mp3;
+
+    if (source_mp3) {
         written = engine::platform::file::copy(job.source, staged);
     } else {
         try {
@@ -137,9 +144,14 @@ void import_voice(import_job &job) {
 
     std::string_view reason;
 
-    if (!size.has_value() || *size == 0U || *size > max_voice_bytes ||
-        duration < import_min_seconds || duration > import_max_seconds) {
-        reason = engine::i18n::key::errVoiceSpec;
+    if (!size.has_value() || *size == 0U) {
+        reason = engine::i18n::key::errSaveFailed;
+    } else if (*size > max_voice_bytes) {
+        reason = engine::i18n::key::errVoiceTooLarge;
+    } else if (duration < import_min_seconds) {
+        reason = engine::i18n::key::errVoiceTooShort;
+    } else if (duration > import_max_seconds) {
+        reason = engine::i18n::key::errVoiceTooLong;
     } else if (sample_rate < import_min_rate) {
         reason = engine::i18n::key::errSampleRateLow;
     }
@@ -161,8 +173,8 @@ void import_voice(import_job &job) {
 /** Converts a supported voice file to the line's mp3 at any length, normalized
     to the shared reference loudness so it matches a synthesized voice. */
 void import_voice_custom(import_job &job) {
-    const bool source_ogg =
-        engine::platform::file::has_extension(job.source, "ogg");
+    const bool source_ogg = engine::media::detect_audio_format(job.source) ==
+                            engine::media::audio_format::Ogg;
 
     engine::media::clip clip;
 
@@ -185,12 +197,12 @@ void import_voice_custom(import_job &job) {
             clip = engine::media::decode(job.source);
         }
     } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errImportFailed;
+        job.failure = engine::i18n::key::errVoiceUnreadable;
         return;
     }
 
     if (clip.samples.empty() || clip.sample_rate <= 0) {
-        job.failure = engine::i18n::key::errImportFailed;
+        job.failure = engine::i18n::key::errVoiceUnreadable;
         return;
     }
 
@@ -217,11 +229,11 @@ void import_voice_custom(import_job &job) {
 }
 
 void import_music(import_job &job) {
-    const bool source_ogg =
-        engine::platform::file::has_extension(job.source, "ogg");
+    const engine::media::audio_format format =
+        engine::media::detect_audio_format(job.source);
 
-    const bool source_mp3 =
-        engine::platform::file::has_extension(job.source, "mp3");
+    const bool source_ogg = format == engine::media::audio_format::Ogg;
+    const bool source_mp3 = format == engine::media::audio_format::Mp3;
 
     if (!source_ogg && !source_mp3) {
         job.failure = engine::i18n::key::errMusicSpec;
