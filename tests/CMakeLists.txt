@@ -12,6 +12,7 @@ add_executable(
     src/test_data_package.cpp
     src/test_digest_memo.cpp
     src/test_file.cpp
+    src/test_fishaudio.cpp
     src/test_locales.cpp
     src/test_log.cpp
     src/test_map_floor.cpp

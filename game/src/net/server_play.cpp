@@ -10,6 +10,7 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/data/model.h"
 
 #include "mano/game/net/moderation.h"
@@ -95,7 +96,12 @@ void handle_chat(server_state &state, server_peer &peer,
     if (state.owner->voice_synthesis && state.owner->voice) {
         const session_player *speaker = state.owner->player_by_id(peer.id);
 
-        if (speaker != nullptr && !speaker->character.voice.empty()) {
+        if (speaker != nullptr &&
+            assets::voice_source_available(
+                state.owner->voice_backend.tts_online,
+                state.owner->voice_backend.online.tts_provider,
+                speaker->character.voice,
+                speaker->character.fish_audio_voice)) {
             synthesize(*state.owner, peer.id, scene_data, text,
                        speaker->character);
         }

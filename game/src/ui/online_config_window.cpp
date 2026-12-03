@@ -37,7 +37,7 @@ fields::stage stage_of(online_config_dialog dialog) {
 
 fields::labels labels_of(online_api_state &state) {
     return {state.label_language, state.tts_provider_labels,
-            state.mt_provider_labels, state.tts_model_labels};
+            state.mt_provider_labels};
 }
 
 fields::form form_of(online_api_state &state, online_config_dialog dialog) {
@@ -140,7 +140,12 @@ void draw_config_window(frame_state &frame, core::state &game,
         float model_trailing = 0.0f;
         rect voices_box;
 
-        if (tts) {
+        const bool cloned_voices =
+            tts &&
+            fields::provider_id_at(fields::stage::Tts, modal.provider_index) ==
+                engine::online::dashscope_provider_id;
+
+        if (cloned_voices) {
             voices_box = voices_button_box(frame, content, top, model_trailing);
         }
 
@@ -163,12 +168,12 @@ void draw_config_window(frame_state &frame, core::state &game,
                          providers.size());
 
             const std::size_t model_count =
-                tts ? options.tts_models.size()
+                tts ? fields::tts_model_ids(modal.provider_index).size()
                     : fields::mt_model_ids(modal.provider_index).size();
 
             panels.cover(value.model_open, drawn.model_box, model_count);
 
-            if (tts) {
+            if (cloned_voices) {
                 button_style voices_style;
                 voices_style.font_size = theme::small_size;
                 voices_style.alpha = opacity;

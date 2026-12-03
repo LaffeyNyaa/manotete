@@ -81,17 +81,17 @@ class voice {
                  const std::string &text, const std::string &speaker_path,
                  const std::string &language,
                  const std::string &target_language, const data::term *terms,
-                 std::size_t term_count);
+                 std::size_t term_count, const std::string &reference_id = {});
 
-    /** Queues the voice print of `speaker_path` before anyone speaks; one on
-        disk is read instead of computed. Utterances always go first. */
+    /** Queues the voice print of `speaker_path` before anyone speaks; Fish
+        skips sample preparation. Utterances always go first. */
     void prepare(const std::string &speaker_path);
 
     /** The voice print computations still queued or running. */
     std::size_t prepare_pending() const;
 
-    /** Whether the worker is done chasing `speaker_path`: the module has it or
-        getting it failed, so waiting longer helps no one. */
+    /** Whether sample preparation is unnecessary or settled, so room loading
+        does not wait for it. */
     bool prepared(const std::string &speaker_path) const;
 
     /** Why the last print or clone failed, in the service's own words; the

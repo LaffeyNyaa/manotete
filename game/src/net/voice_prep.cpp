@@ -30,7 +30,7 @@ assets::voice *worker(session &session_data) {
 
 void submit(session &session_data, assets::voice &model,
             std::string_view path) {
-    if (path.empty()) {
+    if (path.empty() || model.prepared(std::string(path))) {
         return;
     }
 
@@ -155,7 +155,7 @@ bool voice_prep_gate(session &session_data, const session_player &player,
         .model_ready = model != nullptr,
         .role_known = known,
         .has_sample = has_sample,
-        .voice_print_ready = model != nullptr && !sample.empty() &&
+        .voice_print_ready = model != nullptr &&
                              model->prepared(std::string(sample)),
     };
 

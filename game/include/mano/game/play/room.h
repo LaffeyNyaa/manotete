@@ -33,6 +33,7 @@ struct character {
     std::vector<expression> expressions;
     std::vector<data::term> terms;
     std::string voice_rel;
+    std::string fish_audio_voice;
     std::string voice;
     bool loaded = false;
 };

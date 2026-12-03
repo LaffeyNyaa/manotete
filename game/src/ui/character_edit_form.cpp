@@ -713,12 +713,14 @@ void draw_voice_sample(core::state &game, frame_state &frame,
         const float line = frame.text->line_height(
             engine::ui::make_text_style(18, engine::ui::theme::secondary));
 
-        label(
-            frame,
-            {content.x, voice_row.control.bottom() + body_gap, content.w, line},
+        label(frame,
 
-            game.character_editor.message.data(), 18,
-            engine::ui::theme::secondary);
+              {content.x,
+               metrics.fish_id_top + engine::ui::row_height + body_gap,
+               content.w, line},
+
+              game.character_editor.message.data(), 18,
+              engine::ui::theme::secondary);
     }
 }
 

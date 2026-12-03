@@ -7,6 +7,7 @@
 
 #include "mano/engine/inference/bridge.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/text/language.h"
@@ -83,9 +84,14 @@ const data::character *speaker_character(const core::state &game,
 bool line_can_generate(const core::state &game, const data::script_line &line) {
     const data::character *character = speaker_character(game, line);
 
-    return line_generatable(!line.voice.empty() || line.voice_ready,
-                            character != nullptr && !character->voice.empty(),
-                            line.text);
+    return line_generatable(
+        !line.voice.empty() || line.voice_ready,
+        character != nullptr &&
+            assets::voice_source_available(
+                game.settings.online_tts || !game.inference_available,
+                game.settings.online_tts_provider, character->voice,
+                character->fish_audio_voice),
+        line.text);
 }
 
 speech_plan plan_speech(const data::character &speaker, std::string_view text) {

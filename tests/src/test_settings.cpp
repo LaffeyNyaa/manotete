@@ -5,6 +5,7 @@
 #include <string>
 
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/platform/file.h"
 
 #include "mano/tests/test_temp_dir.h"
@@ -42,6 +43,35 @@ TEST_CASE("settings defaults", "[settings]") {
     REQUIRE(defaults.online_tts_model == dashscope_tts_model_id);
     REQUIRE(defaults.online_mt_provider == dashscope_provider_id);
     REQUIRE(defaults.online_mt_model == dashscope_mt_model_id);
+}
+
+TEST_CASE(
+    "Fish settings default to the Fish model and retain provider selection",
+    "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+
+    write_file(path,
+               R"({"online_tts_provider":"fish-audio","online_tts_model":""})");
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.online_tts_provider ==
+            mano::engine::online::fishaudio_provider_id);
+
+    REQUIRE(loaded.online_tts_model ==
+            mano::engine::online::fishaudio_tts_model_id);
+
+    loaded.online_tts_key = "fish-test-key";
+    loaded.online_tts_model = "s2.1-pro-free";
+    REQUIRE(save(loaded, path));
+    settings restored;
+    REQUIRE(load(restored, path));
+    REQUIRE(restored.online_tts_provider == loaded.online_tts_provider);
+    REQUIRE(restored.online_tts_model == loaded.online_tts_model);
+    REQUIRE(restored.online_tts_key == loaded.online_tts_key);
+    mano::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("settings save and load roundtrip", "[settings]") {

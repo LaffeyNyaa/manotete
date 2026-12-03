@@ -131,6 +131,11 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
         character_data.voice = it->get<std::string>();
     }
 
+    if (const auto it = root.find("fish_audio_voice");
+        it != root.end() && it->is_string()) {
+        character_data.fish_audio_voice = it->get<std::string>();
+    }
+
     if (const auto it = root.find("expressions");
         it != root.end() && it->is_array()) {
         for (const json &item : *it) {

@@ -15,7 +15,9 @@
 #include "mano/engine/inference/bridge.h"
 
 #include "mano/engine/online/base64.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/http.h"
+#include "mano/engine/online/pcm.h"
 #include "mano/engine/online/sse.h"
 #include "mano/engine/online/tokenhub.h"
 
@@ -29,6 +31,12 @@ std::string resolve_api_key(const std::string &provider,
 
     if (provider == tokenhub_provider_id) {
         const char *env_key = std::getenv("TOKENHUB_API_KEY");
+
+        return env_key != nullptr ? std::string(env_key) : std::string();
+    }
+
+    if (provider == fishaudio_provider_id) {
+        const char *env_key = std::getenv("FISH_API_KEY");
 
         return env_key != nullptr ? std::string(env_key) : std::string();
     }
@@ -218,8 +226,7 @@ bool dashscope_client::tts_stream(
         std::vector<sse_event> events;
         std::vector<std::int16_t> samples;
         std::string decoded;
-        std::uint8_t pending_byte = 0;
-        bool has_pending = false;
+        pcm16_state pcm;
         bool aborted = false;
         bool any_samples = false;
 
@@ -267,33 +274,7 @@ bool dashscope_client::tts_stream(
                 return;
             }
 
-            std::size_t offset = 0;
-
-            if (has_pending && !decoded.empty()) {
-                const std::uint16_t value = static_cast<std::uint16_t>(
-                    pending_byte |
-                    static_cast<std::uint16_t>(
-                        static_cast<std::uint8_t>(decoded[0]) << 8));
-
-                samples.push_back(static_cast<std::int16_t>(value));
-                offset = 1;
-                has_pending = false;
-            }
-
-            while (offset + 1 < decoded.size()) {
-                const std::uint16_t value = static_cast<std::uint16_t>(
-                    static_cast<std::uint8_t>(decoded[offset]) |
-                    static_cast<std::uint16_t>(
-                        static_cast<std::uint8_t>(decoded[offset + 1]) << 8));
-
-                samples.push_back(static_cast<std::int16_t>(value));
-                offset += 2;
-            }
-
-            if (offset < decoded.size()) {
-                pending_byte = static_cast<std::uint8_t>(decoded[offset]);
-                has_pending = true;
-            }
+            samples = pcm16_feed(pcm, decoded);
 
             if (!samples.empty()) {
                 any_samples = true;

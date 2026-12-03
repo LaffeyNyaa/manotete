@@ -374,7 +374,16 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
         std::string voice_id;
 
         if (runtime.tts_online) {
-            voice_id = ensure_cloned(runtime, request.speaker_path);
+            if (!request.reference_id.empty()) {
+                voice_id = ensure_online_voice(
+                    *runtime.online_client, runtime.online_config,
+                    request.speaker_path, runtime.voice_ids,
+                    [&runtime]() { return runtime.is_cancelled(); }, nullptr,
+
+                    request.reference_id);
+            } else {
+                voice_id = ensure_cloned(runtime, request.speaker_path);
+            }
 
             if (voice_id.empty()) {
                 if (!runtime.is_cancelled()) {

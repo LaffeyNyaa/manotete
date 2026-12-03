@@ -8,6 +8,7 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/tokenhub.h"
 #include "mano/engine/platform/file.h"
 
@@ -25,7 +26,10 @@ void fill_online_defaults(settings &target) {
     }
 
     if (target.online_tts_model.empty()) {
-        target.online_tts_model = online::dashscope_tts_model_id;
+        target.online_tts_model =
+            target.online_tts_provider == online::fishaudio_provider_id
+                ? online::fishaudio_tts_model_id
+                : online::dashscope_tts_model_id;
     }
 
     if (target.online_mt_provider.empty()) {

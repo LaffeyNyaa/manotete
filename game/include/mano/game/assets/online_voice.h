@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "mano/engine/online/dashscope.h"
@@ -18,7 +19,7 @@ namespace mano::game::assets {
 std::string encode_wav_pcm16(const float *samples, std::size_t count,
                              int sample_rate, std::size_t max_samples);
 
-/** Enrolls the sample at `path` and returns its deployed voice id, or empty
+/** Enrolls a DashScope sample at `path` and returns its deployed voice id, or empty
     when unusable/cancelled; throws when the service fails, `error` says why. */
 std::string clone_online_voice(const engine::online::dashscope_client &client,
                                const voice_online_config &config,
@@ -26,14 +27,21 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
                                const std::function<bool()> &cancelled,
                                std::string *error = nullptr);
 
-/** The cloned id of `path`, enrolled once and remembered in `voices`; empty
-    with `error` naming the reason. */
+/** Fish requires an existing reference; DashScope enrolls `path` once and
+    remembers its clone in `voices`. Empty with `error` naming the reason. */
 std::string ensure_online_voice(const engine::online::dashscope_client &client,
                                 const voice_online_config &config,
                                 const std::string &path,
                                 std::map<std::string, std::string> &voices,
                                 const std::function<bool()> &cancelled,
-                                std::string *error = nullptr);
+                                std::string *error = nullptr,
+                                const std::string &reference_id = {});
+
+/** Fish requires a reference id; local and other online providers require
+    a sample and ignore that reference. */
+bool voice_source_available(bool online, std::string_view provider,
+                            std::string_view sample,
+                            std::string_view reference_id);
 
 /** Translates `text` into `target_language` with the glossary `terms`; false
     when cancelled, failed, or nothing came back. */

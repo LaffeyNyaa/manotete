@@ -52,10 +52,11 @@ void synthesize(session &session_data, std::uint32_t speaker,
         }
     }
 
-    session_data.voice->enqueue(
-        speaker, scene, text, character_data.voice, std::string{language},
+    session_data.voice->enqueue(speaker, scene, text, character_data.voice,
+                                std::string{language},
 
-        std::string{target_language}, terms.data(), terms.size());
+                                std::string{target_language}, terms.data(),
+                                terms.size(), character_data.fish_audio_voice);
 }
 
 } // namespace server_detail

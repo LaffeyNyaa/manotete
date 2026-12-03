@@ -70,6 +70,7 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         created.humanoid = false;
         created.speech_language = tts_language::Ja;
         created.voice = "voices/yukino.mp3";
+        created.fish_audio_voice = "external-fish-voice-id";
         created.expression_add("普通", "sprites/normal.webp");
         created.expression_add("笑", "sprites/smile.webp");
         mano::game::data::term *term = created.term_add();
@@ -96,6 +97,7 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         REQUIRE_FALSE(loaded.humanoid);
         REQUIRE(loaded.speech_language == tts_language::Ja);
         REQUIRE(loaded.voice == "voices/yukino.mp3");
+        REQUIRE(loaded.fish_audio_voice == "external-fish-voice-id");
         REQUIRE(loaded.expressions.size() == 2);
         REQUIRE(loaded.expressions[0].name == "普通");
         REQUIRE(loaded.expressions[0].sprite == "sprites/normal.webp");

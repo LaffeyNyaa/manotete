@@ -195,7 +195,9 @@ set(MANO_ENGINE_SOURCES
     engine/src/network/host.cpp
     engine/src/online/base64.cpp
     engine/src/online/dashscope.cpp
+    engine/src/online/fishaudio.cpp
     engine/src/online/http.cpp
+    engine/src/online/pcm.cpp
     engine/src/online/sse.cpp
     engine/src/online/tokenhub.cpp
     engine/src/media/audio.cpp
@@ -368,6 +370,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/character_edit.cpp
     game/src/ui/character_edit_expressions.cpp
     game/src/ui/character_edit_form.cpp
+    game/src/ui/character_edit_voice.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp
     game/src/ui/error_report.cpp
@@ -395,6 +398,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/new_game_online.cpp
     game/src/ui/online_api_dialog.cpp
     game/src/ui/online_config_fields.cpp
+    game/src/ui/online_models.cpp
     game/src/ui/online_config_window.cpp
     game/src/ui/online_voices_window.cpp
     game/src/ui/overlay.cpp

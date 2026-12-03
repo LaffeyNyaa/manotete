@@ -94,6 +94,7 @@ edit_metrics measure_edit(const frame_state &frame, const edit_boxes &boxes,
     metrics.grid_top = metrics.section_top + section_height + section_gap;
     metrics.grid_height = measure_card_grid(content, expressions, true).height;
     metrics.voice_top = metrics.grid_top + metrics.grid_height + body_gap;
+    metrics.fish_id_top = metrics.voice_top + row_step;
 
     const engine::ui::text_style style =
         engine::ui::make_text_style(18, engine::ui::theme::body_text);
@@ -102,7 +103,7 @@ edit_metrics measure_edit(const frame_state &frame, const edit_boxes &boxes,
 
     // The scroll area measures from its own top edge, so the padding above and
     // below the rows is part of the range and the last row stays off the edge.
-    metrics.content_height = metrics.voice_top + engine::ui::row_height -
+    metrics.content_height = metrics.fish_id_top + engine::ui::row_height -
                              boxes.scroll.y + list_padding;
 
     if (has_message) {
@@ -268,11 +269,14 @@ void draw_character_edit(core::state &game) {
     shifted.section_top -= scroll_offset;
     shifted.grid_top -= scroll_offset;
     shifted.voice_top -= scroll_offset;
+    shifted.fish_id_top -= scroll_offset;
 
     {
         panel_block panel(frame);
 
         draw_fields(game, frame, view, *entry, content, shifted, panel);
+
+        draw_fish_voice(game, frame, *entry, content, shifted);
 
         draw_expressions(game, frame, view, *entry, content, shifted,
                          view.expressions_ready);

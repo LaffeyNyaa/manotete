@@ -8,7 +8,7 @@ Manotete (`mano`) is a multiplayer online visual novel game written in C++20. Ev
 
 - Characters, maps and scripts authored in-game; rooms hosted or joined over ENet.
 - Voice played in 3D space: attenuation with distance, floors that block speech completely, muffled walls and indoor echo.
-- Speech synthesis and translation, either locally through the optional inference module or through online APIs.
+- Speech synthesis and translation, either locally through the optional inference module or through online APIs. Speech supports DashScope and Fish Audio, with manually entered, externally created Fish voice IDs; translation supports DashScope and TokenHub.
 - Every session recorded automatically and replayable from any observer position; recordings can also run as the menu backdrop.
 - Windows (DirectX 11.1), Linux (OpenGL 4.4) and Android (GLES 3.1), plus a headless mode for dedicated hosting.
 

@@ -32,6 +32,7 @@ struct voice_request {
     std::uint32_t utterance = 0;
     std::string text;
     std::string speaker_path;
+    std::string reference_id;
     std::string language;
     std::string target_language;
     std::vector<engine::inference::term> terms;

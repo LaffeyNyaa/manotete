@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/tokenhub.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/text_engine.h"
@@ -61,15 +62,15 @@ inline constexpr float voice_list_max = 320.0f;
 
 /** Model ids of the online speech models in the order of their dropdown; both
     screens map a chosen index through it. */
-inline constexpr std::string_view tts_model_ids[] = {
+inline constexpr std::string_view dashscope_tts_model_ids[] = {
     engine::online::dashscope_tts_model_id,
     engine::online::dashscope_tts_alt_model_id,
 };
 
-/** Provider ids of the speech stage in the order of their dropdown; speech is
-    only offered by DashScope. */
+/** Provider ids of the speech stage in the order of their dropdown. */
 inline constexpr std::string_view tts_provider_ids[] = {
     engine::online::dashscope_provider_id,
+    engine::online::fishaudio_provider_id,
 };
 
 /** Provider ids of the translation stage in the order of their dropdown. */
@@ -87,12 +88,14 @@ struct labels {
     std::string &language;
     std::vector<std::string> &tts_providers;
     std::vector<std::string> &mt_providers;
-    std::vector<std::string> &tts_models;
 };
 
 /** Rebuilds the dropdown labels when the interface language changed, since
     they mix localized text and fixed model ids. */
 void sync_labels(labels value);
+
+/** The speech models of one provider; model indices never cross providers. */
+std::vector<std::string> tts_model_ids(int provider_index);
 
 /** The translation model ids of the provider at `provider_index`, in dropdown
     order. */

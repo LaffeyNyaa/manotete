@@ -143,6 +143,7 @@ bool store::character_save(const character &character_data) {
     root["humanoid"] = character_data.humanoid;
     root["tts_language"] = static_cast<int>(character_data.speech_language);
     root["voice"] = character_data.voice;
+    root["fish_audio_voice"] = character_data.fish_audio_voice;
 
     nlohmann::ordered_json expressions = nlohmann::ordered_json::array();
 

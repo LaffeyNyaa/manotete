@@ -66,6 +66,7 @@ struct character {
 
     tts_language speech_language = tts_language::Original;
     std::string voice;
+    std::string fish_audio_voice;
     std::vector<expression> expressions;
     std::vector<term> terms;
 

@@ -17,6 +17,12 @@ struct http_request {
     long connect_timeout_ms = 10000;
 };
 
+/** Headers known before any response body is delivered. */
+struct http_response {
+    long status = 0;
+    std::string content_type;
+};
+
 /** The outcome of one request. */
 struct http_result {
     bool completed = false;
@@ -39,6 +45,15 @@ class http_client {
     http_result
     post(const http_request &req, const std::function<bool()> &cancelled,
          const std::function<void(std::string_view)> &on_bytes) const;
+
+    /** Posts a request; `on_response` lets binary
+        consumers reject error bodies before interpreting them as audio. */
+    http_result
+    send(const http_request &req, const std::function<bool()> &cancelled,
+         const std::function<void(std::string_view)> &on_bytes,
+         const std::function<void(const http_response &)> &on_response = {})
+
+        const;
 
   private:
     struct impl;
