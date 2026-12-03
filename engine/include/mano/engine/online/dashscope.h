@@ -19,7 +19,7 @@ struct dashscope_voice_entry {
     std::string status;
 };
 
-/** Provider id of the only supported online speech vendor. */
+/** Provider id of the default online speech vendor. */
 inline constexpr std::string_view dashscope_provider_id =
     "dashscope-cn-beijing";
 
@@ -36,7 +36,7 @@ inline constexpr std::string_view dashscope_mt_model_id = "qwen-mt-plus";
 
 /** Returns the stored key, falling back to the provider's default environment
     variable when the stored key is empty. An empty provider counts as the
-    only supported vendor, so the environment variable is still consulted. */
+    default vendor, so the environment variable is still consulted. */
 std::string resolve_api_key(const std::string &provider,
                             const std::string &key);
 

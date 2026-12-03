@@ -55,6 +55,7 @@ struct voice_job {
     std::string script_id;
     std::string text;
     std::string voice_sample;
+    std::string reference_id;
     std::string language;
     std::string target_language;
     std::vector<engine::inference::term> terms;
@@ -192,12 +193,19 @@ make_job(core::state &game, const data::script_document &script,
 
     const data::character *character = speaker_character(game, line);
 
-    if (character == nullptr || character->voice.empty()) {
+    if (character == nullptr ||
+        !assets::voice_source_available(
+            job->tts_online, job->online_config.tts_provider, character->voice,
+            character->fish_audio_voice)) {
         job->error = failure::Asset;
         return job;
     }
 
-    job->voice_sample = game.data->path(character->voice);
+    if (!character->voice.empty()) {
+        job->voice_sample = game.data->path(character->voice);
+    }
+
+    job->reference_id = character->fish_audio_voice;
 
     speech_plan plan = plan_speech(*character, line.text);
 
@@ -335,7 +343,7 @@ bool synthesize_online(manager &state, voice_job &job,
 
     const std::string voice_id = assets::ensure_online_voice(
         *state.online_client, job.online_config, job.voice_sample,
-        state.online_voices, cancelled, &reason);
+        state.online_voices, cancelled, &reason, job.reference_id);
 
     if (voice_id.empty()) {
         if (!cancelled()) {

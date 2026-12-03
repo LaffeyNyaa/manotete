@@ -14,7 +14,9 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/inference/bridge.h"
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/fishaudio.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/assets/voice_pipeline.h"
 #include "mano/game/assets/voiceprint_cache.h"
 
@@ -330,8 +332,8 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
                     const std::string &text, const std::string &speaker_path,
                     const std::string &language,
                     const std::string &target_language, const data::term *terms,
-                    std::size_t term_count) {
-    if (text.empty() || speaker_path.empty()) {
+                    std::size_t term_count, const std::string &reference_id) {
+    if (text.empty()) {
         return;
     }
 
@@ -340,6 +342,12 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
     std::lock_guard<std::mutex> lock(runtime.mutex);
+
+    if (!voice_source_available(runtime.tts_online,
+                                runtime.online_config.tts_provider,
+                                speaker_path, reference_id)) {
+        return;
+    }
 
     if (runtime.stopping || runtime.state != voice_state::Ready ||
         runtime.requests.size() >= voice_detail::request_capacity) {
@@ -352,6 +360,12 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     request.utterance = runtime.next_utterance++;
     request.text = text;
     request.speaker_path = speaker_path;
+
+    if (runtime.tts_online && runtime.online_config.tts_provider ==
+                                  engine::online::fishaudio_provider_id) {
+        request.reference_id = reference_id;
+    }
+
     request.language = language;
 
     if (translate) {
@@ -371,7 +385,8 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     runtime.condition.notify_all();
 }
 
-void voice::prepare(const std::string &speaker_path) {
+void voice::prepare(const std::string &speaker_path,
+                    const std::string &reference_id) {
     if (speaker_path.empty()) {
         return;
     }
@@ -379,6 +394,13 @@ void voice::prepare(const std::string &speaker_path) {
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
     std::lock_guard<std::mutex> lock(runtime.mutex);
+
+    if (runtime.tts_online &&
+        runtime.online_config.tts_provider ==
+            engine::online::fishaudio_provider_id &&
+        !reference_id.empty()) {
+        return;
+    }
 
     if (runtime.stopping || runtime.state != voice_state::Ready) {
         return;
@@ -396,7 +418,19 @@ std::size_t voice::prepare_pending() const {
     return runtime.prepares.size() + (runtime.preparing ? 1U : 0U);
 }
 
-bool voice::prepared(const std::string &speaker_path) const {
+bool voice::prepared(const std::string &speaker_path,
+                     const std::string &reference_id) const {
+    {
+        const std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
+
+        if (impl_->runtime.tts_online &&
+            impl_->runtime.online_config.tts_provider ==
+                engine::online::fishaudio_provider_id &&
+            !reference_id.empty()) {
+            return true;
+        }
+    }
+
     return holds(impl_->runtime, speaker_path);
 }
 

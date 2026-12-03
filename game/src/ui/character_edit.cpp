@@ -1,5 +1,6 @@
 #include "mano/game/ui/screens.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -12,6 +13,7 @@
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
 
+#include "mano/game/assets/fish_voices.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/package.h"
@@ -93,6 +95,8 @@ edit_metrics measure_edit(const frame_state &frame, const edit_boxes &boxes,
     metrics.grid_top = metrics.section_top + section_height + section_gap;
     metrics.grid_height = measure_card_grid(content, expressions, true).height;
     metrics.voice_top = metrics.grid_top + metrics.grid_height + body_gap;
+    metrics.fish_top = metrics.voice_top + row_step;
+    metrics.fish_id_top = metrics.fish_top + row_step;
 
     const engine::ui::text_style style =
         engine::ui::make_text_style(18, engine::ui::theme::body_text);
@@ -101,7 +105,7 @@ edit_metrics measure_edit(const frame_state &frame, const edit_boxes &boxes,
 
     // The scroll area measures from its own top edge, so the padding above and
     // below the rows is part of the range and the last row stays off the edge.
-    metrics.content_height = metrics.voice_top + engine::ui::row_height -
+    metrics.content_height = metrics.fish_id_top + engine::ui::row_height -
                              boxes.scroll.y + list_padding;
 
     if (has_message) {
@@ -207,6 +211,7 @@ void draw_character_edit(core::state &game) {
     if (blocking) {
         view.gender_open = false;
         view.tts_open = false;
+        view.fish_voice_open = false;
     }
 
     const edit_boxes boxes = edit_layout(frame);
@@ -224,10 +229,11 @@ void draw_character_edit(core::state &game) {
         if (frame.focus_id != 0) {
             consume_escape(frame);
             frame.focus_id = 0;
-        } else if (view.gender_open || view.tts_open) {
+        } else if (view.gender_open || view.tts_open || view.fish_voice_open) {
             consume_escape(frame);
             view.gender_open = false;
             view.tts_open = false;
+            view.fish_voice_open = false;
         }
     }
 
@@ -261,11 +267,28 @@ void draw_character_edit(core::state &game) {
     shifted.section_top -= scroll_offset;
     shifted.grid_top -= scroll_offset;
     shifted.voice_top -= scroll_offset;
+    shifted.fish_top -= scroll_offset;
+    shifted.fish_id_top -= scroll_offset;
 
     {
         panel_block panel(frame);
+        std::size_t fish_options = assets::fish_voice_presets.size() + 1;
+
+        if (!entry->fish_audio_voice.empty() &&
+            std::ranges::none_of(
+                assets::fish_voice_presets,
+                [&entry](const assets::fish_voice_preset &preset) {
+                    return preset.reference_id == entry->fish_audio_voice;
+                })) {
+            ++fish_options;
+        }
+
+        panel.cover(view.fish_voice_open,
+                    split_row(content, shifted.fish_top).control, fish_options);
 
         draw_fields(game, frame, view, *entry, content, shifted, panel);
+
+        draw_fish_voice(game, frame, view, *entry, content, shifted, panel);
 
         draw_expressions(game, frame, view, *entry, content, shifted,
                          view.expressions_ready);

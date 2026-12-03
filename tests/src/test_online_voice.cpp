@@ -112,6 +112,7 @@ TEST_CASE("resolve_api_key falls back to the provider environment variable",
 
     const char *previous = std::getenv(name);
     const bool had_previous = previous != nullptr;
+    const std::string saved_previous = had_previous ? previous : "";
 
     set_env_value(name, "env-key");
 
@@ -138,6 +139,31 @@ TEST_CASE("resolve_api_key falls back to the provider environment variable",
     REQUIRE(resolve_api_key({}, {}) == "");
 
     if (had_previous) {
-        set_env_value(name, previous);
+        set_env_value(name, saved_previous.c_str());
     }
+}
+
+TEST_CASE(
+    "Fish resolves its own API key without borrowing another provider's key",
+    "[online_voice]") {
+    constexpr const char *name = "FISH_API_KEY";
+    const char *previous = std::getenv(name);
+    const bool had_previous = previous != nullptr;
+    const std::string saved = had_previous ? previous : "";
+    set_env_value(name, "fish-env-key");
+    const std::string fallback = resolve_api_key("fish-audio", "");
+
+    const std::string configured =
+        resolve_api_key("fish-audio", "fish-field-key");
+
+    unset_env_value(name);
+    const std::string absent = resolve_api_key("fish-audio", "");
+
+    if (had_previous) {
+        set_env_value(name, saved.c_str());
+    }
+
+    REQUIRE(fallback == "fish-env-key");
+    REQUIRE(configured == "fish-field-key");
+    REQUIRE(absent.empty());
 }

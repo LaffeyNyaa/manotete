@@ -81,18 +81,20 @@ class voice {
                  const std::string &text, const std::string &speaker_path,
                  const std::string &language,
                  const std::string &target_language, const data::term *terms,
-                 std::size_t term_count);
+                 std::size_t term_count, const std::string &reference_id = {});
 
     /** Queues the voice print of `speaker_path` before anyone speaks; one on
         disk is read instead of computed. Utterances always go first. */
-    void prepare(const std::string &speaker_path);
+    void prepare(const std::string &speaker_path,
+                 const std::string &reference_id = {});
 
     /** The voice print computations still queued or running. */
     std::size_t prepare_pending() const;
 
     /** Whether the worker is done chasing `speaker_path`: the module has it or
         getting it failed, so waiting longer helps no one. */
-    bool prepared(const std::string &speaker_path) const;
+    bool prepared(const std::string &speaker_path,
+                  const std::string &reference_id = {}) const;
 
     /** Why the last print or clone failed, in the service's own words; the
         loading screen shows it because an exhausted quota looks slow. */

@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "mano/engine/online/dashscope.h"
@@ -33,7 +34,14 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
                                 const std::string &path,
                                 std::map<std::string, std::string> &voices,
                                 const std::function<bool()> &cancelled,
-                                std::string *error = nullptr);
+                                std::string *error = nullptr,
+                                const std::string &reference_id = {});
+
+/** Whether this backend can speak from the supplied sample or explicit Fish
+    reference; local and other online providers always require a sample. */
+bool voice_source_available(bool online, std::string_view provider,
+                            std::string_view sample,
+                            std::string_view reference_id);
 
 /** Translates `text` into `target_language` with the glossary `terms`; false
     when cancelled, failed, or nothing came back. */

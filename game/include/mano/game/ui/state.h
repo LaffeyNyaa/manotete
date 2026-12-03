@@ -208,6 +208,7 @@ struct character_state {
     int tts_index = 0;
     bool gender_open = false;
     bool tts_open = false;
+    bool fish_voice_open = false;
 };
 
 struct map_state {

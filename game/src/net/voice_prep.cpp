@@ -28,9 +28,9 @@ assets::voice *worker(session &session_data) {
     return session_data.voice.get();
 }
 
-void submit(session &session_data, assets::voice &model,
-            std::string_view path) {
-    if (path.empty()) {
+void submit(session &session_data, assets::voice &model, std::string_view path,
+            const std::string &reference_id = {}) {
+    if (path.empty() || model.prepared(std::string(path), reference_id)) {
         return;
     }
 
@@ -42,7 +42,7 @@ void submit(session &session_data, assets::voice &model,
     }
 
     session_data.voice_prep_paths.emplace_back(path);
-    model.prepare(session_data.voice_prep_paths.back());
+    model.prepare(session_data.voice_prep_paths.back(), reference_id);
 }
 
 /** The local file of a character's voice sample, empty while the sample has
@@ -95,7 +95,8 @@ void voice_prep_queue(session &session_data) {
     }
 
     for (const session_player &player : session_data.players) {
-        submit(session_data, *model, sample_path(session_data, player));
+        submit(session_data, *model, sample_path(session_data, player),
+               player.character.fish_audio_voice);
     }
 }
 
@@ -116,7 +117,8 @@ void voice_prep_queue_roles(session &session_data) {
 
             if (!character_data.voice.empty()) {
                 submit(session_data, *model,
-                       core::absolute_path(game, character_data.voice));
+                       core::absolute_path(game, character_data.voice),
+                       character_data.fish_audio_voice);
             }
 
             break;
@@ -155,8 +157,9 @@ bool voice_prep_gate(session &session_data, const session_player &player,
         .model_ready = model != nullptr,
         .role_known = known,
         .has_sample = has_sample,
-        .voice_print_ready = model != nullptr && !sample.empty() &&
-                             model->prepared(std::string(sample)),
+        .voice_print_ready = model != nullptr &&
+                             model->prepared(std::string(sample),
+                                             player.character.fish_audio_voice),
     };
 
     const voice_gate_block decision = voice_gate_block_of(inputs);
@@ -170,7 +173,7 @@ bool voice_prep_gate(session &session_data, const session_player &player,
     }
 
     if (model != nullptr) {
-        submit(session_data, *model, sample);
+        submit(session_data, *model, sample, player.character.fish_audio_voice);
     }
 
     return false;

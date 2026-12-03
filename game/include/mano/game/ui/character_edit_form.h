@@ -28,6 +28,12 @@ void draw_voice_sample(core::state &game, frame_state &frame,
                        const data::character &entry, const rect &content,
                        const edit_metrics &metrics);
 
+/** Selects an existing Fish voice independently of character identity. */
+void draw_fish_voice(core::state &game, frame_state &frame,
+                     character_state &view, data::character &entry,
+                     const rect &content, const edit_metrics &metrics,
+                     panel_block &panel);
+
 /** Draws the modal that edits the translation terms of the character. */
 void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                       bool interactive);

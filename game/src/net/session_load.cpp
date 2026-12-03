@@ -373,6 +373,11 @@ bool character_load(session &session_data, session_player &player) {
                       static_cast<int>(data::tts_language::Count) - 1));
     }
 
+    if (const auto it = root.find("fish_audio_voice");
+        it != root.end() && it->is_string()) {
+        character_data.fish_audio_voice = it->get<std::string>();
+    }
+
     if (const auto it = root.find("voice"); it != root.end() &&
                                             it->is_string() &&
                                             !it->get<std::string>().empty()) {

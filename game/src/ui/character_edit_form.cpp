@@ -296,6 +296,7 @@ void sync_character(core::state &game, character_state &view,
 
     view.gender_open = false;
     view.tts_open = false;
+    view.fish_voice_open = false;
     view.expressions = reorder_list_view{};
 }
 
@@ -592,9 +593,11 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     const widget_id gender_id = widget_key("dd-gender");
 
-    engine::ui::dropdown_button(frame, gender_id, gender_row.control,
-                                gender_label(view.gender_index),
-                                view.gender_open);
+    if (engine::ui::dropdown_button(frame, gender_id, gender_row.control,
+                                    gender_label(view.gender_index),
+                                    view.gender_open)) {
+        view.fish_voice_open = false;
+    }
 
     panel.cover(view.gender_open, gender_row.control, gender_keys.size());
 
@@ -611,8 +614,11 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     const widget_id tts_id = widget_key("dd-tts");
 
-    engine::ui::dropdown_button(frame, tts_id, tts_box,
-                                tts_label_of(view.tts_index), view.tts_open);
+    if (engine::ui::dropdown_button(frame, tts_id, tts_box,
+                                    tts_label_of(view.tts_index),
+                                    view.tts_open)) {
+        view.fish_voice_open = false;
+    }
 
     panel.cover(view.tts_open, tts_box,
                 static_cast<std::size_t>(data::tts_language::Count));
@@ -623,6 +629,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         game.character_editor.terms_modal_open = true;
         view.gender_open = false;
         view.tts_open = false;
+        view.fish_voice_open = false;
     }
 
     if (dropdown_visible(frame, gender_id, view.gender_open)) {
@@ -687,12 +694,14 @@ void draw_voice_sample(core::state &game, frame_state &frame,
         const float line = frame.text->line_height(
             engine::ui::make_text_style(18, engine::ui::theme::secondary));
 
-        label(
-            frame,
-            {content.x, voice_row.control.bottom() + body_gap, content.w, line},
+        label(frame,
 
-            game.character_editor.message.data(), 18,
-            engine::ui::theme::secondary);
+              {content.x,
+               metrics.fish_id_top + engine::ui::row_height + body_gap,
+               content.w, line},
+
+              game.character_editor.message.data(), 18,
+              engine::ui::theme::secondary);
     }
 }
 

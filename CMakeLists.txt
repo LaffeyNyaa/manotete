@@ -39,6 +39,23 @@ add_custom_command(
 
 add_custom_target(mano_locales DEPENDS "${MANO_LOCALES_HEADER}")
 
+set(MANO_VOICE_PRESETS_SOURCE "${PROJECT_SOURCE_DIR}/voices.json")
+set(MANO_VOICE_PRESETS_HEADER "${MANO_ENGINE_GENERATED_DIR}/voices_embedded.h")
+
+add_custom_command(
+    OUTPUT "${MANO_VOICE_PRESETS_HEADER}"
+    COMMAND
+        "${CMAKE_COMMAND}" -P
+        "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
+        "${MANO_VOICE_PRESETS_HEADER}" "mano::game::assets" "_json"
+        "${MANO_VOICE_PRESETS_SOURCE}"
+    DEPENDS "${MANO_VOICE_PRESETS_SOURCE}"
+            "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
+    COMMENT "Embedding Fish voice presets"
+    VERBATIM)
+
+add_custom_target(mano_voice_presets DEPENDS "${MANO_VOICE_PRESETS_HEADER}")
+
 # Embed the window icon under assets/icons/ into a generated header.
 set(MANO_ICON_SOURCE "${PROJECT_SOURCE_DIR}/assets/icons/window_256.png")
 set(MANO_ICON_HEADER "${MANO_ENGINE_GENERATED_DIR}/icon_embedded.h")
@@ -195,7 +212,9 @@ set(MANO_ENGINE_SOURCES
     engine/src/network/host.cpp
     engine/src/online/base64.cpp
     engine/src/online/dashscope.cpp
+    engine/src/online/fishaudio.cpp
     engine/src/online/http.cpp
+    engine/src/online/pcm.cpp
     engine/src/online/sse.cpp
     engine/src/online/tokenhub.cpp
     engine/src/media/audio.cpp
@@ -291,6 +310,7 @@ endif()
 mano_engine_configure_target(mano_engine)
 
 set(MANO_GAME_SOURCES
+    game/src/assets/fish_speech.cpp
     game/src/about/document.cpp
     game/src/assets/cache.cpp
     game/src/assets/online_voice.cpp
@@ -368,6 +388,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/character_edit.cpp
     game/src/ui/character_edit_expressions.cpp
     game/src/ui/character_edit_form.cpp
+    game/src/ui/character_edit_voice.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp
     game/src/ui/error_report.cpp
@@ -395,6 +416,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/new_game_online.cpp
     game/src/ui/online_api_dialog.cpp
     game/src/ui/online_config_fields.cpp
+    game/src/ui/online_models.cpp
     game/src/ui/online_config_window.cpp
     game/src/ui/online_voices_window.cpp
     game/src/ui/overlay.cpp
@@ -452,7 +474,8 @@ target_include_directories(
     PUBLIC ${PROJECT_SOURCE_DIR}/game/include
     PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
-add_dependencies(mano_game mano_locales mano_licenses mano_github_icon)
+add_dependencies(mano_game mano_locales mano_licenses mano_github_icon
+                 mano_voice_presets)
 
 target_link_libraries(mano_game PUBLIC mano_engine)
 

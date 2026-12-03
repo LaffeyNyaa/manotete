@@ -12,6 +12,7 @@ add_executable(
     src/test_data_package.cpp
     src/test_digest_memo.cpp
     src/test_file.cpp
+    src/test_fishaudio.cpp
     src/test_locales.cpp
     src/test_log.cpp
     src/test_map_floor.cpp
@@ -51,6 +52,10 @@ add_executable(
 
 target_include_directories(mano_tests
                            PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+target_compile_definitions(
+    mano_tests
+    PRIVATE MANO_VOICE_PRESETS_SOURCE="${PROJECT_SOURCE_DIR}/voices.json")
 
 target_link_libraries(mano_tests PRIVATE mano_engine mano_game
                                          Catch2::Catch2WithMain)

@@ -13,7 +13,10 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/wav.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/tokenhub.h"
+
+#include "mano/game/assets/fish_speech.h"
 
 namespace mano::game::assets {
 
@@ -92,6 +95,25 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
             engine::core::sha256(fingerprint.data(), fingerprint.size()))
             .substr(0, clone_prefix_length);
 
+    if (config.tts_provider == engine::online::fishaudio_provider_id) {
+        const std::string wav = encode_wav_pcm16(
+            sample.samples.data(), sample.samples.size(), sample.sample_rate,
+            clone_max_seconds * static_cast<std::size_t>(sample.sample_rate));
+
+        const engine::online::fishaudio_client fish;
+
+        return fish.ensure_voice(config.tts_key,
+                                 engine::core::sha256_hex(engine::core::sha256(
+                                     fingerprint.data(), fingerprint.size())),
+                                 wav, cancelled);
+    }
+
+    if (!config.tts_provider.empty() &&
+        config.tts_provider != engine::online::dashscope_provider_id) {
+        set_error(error, engine::i18n::key::voiceProviderUnsupported);
+        return {};
+    }
+
     std::string voice_id;
     bool deployed = false;
 
@@ -153,12 +175,29 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
                                 const std::string &path,
                                 std::map<std::string, std::string> &voices,
                                 const std::function<bool()> &cancelled,
-                                std::string *error) {
+                                std::string *error,
+                                const std::string &reference_id) {
     if (error != nullptr) {
         error->clear();
     }
 
-    const auto found = voices.find(path);
+    if (cancelled()) {
+        return {};
+    }
+
+    if (config.tts_provider == engine::online::fishaudio_provider_id &&
+        !reference_id.empty()) {
+        return reference_id;
+    }
+
+    const std::string key_material = config.tts_provider + "\n" +
+                                     config.tts_model + "\n" + config.tts_key +
+                                     "\n" + path;
+
+    const std::string cache_key = engine::core::sha256_hex(
+        engine::core::sha256(key_material.data(), key_material.size()));
+
+    const auto found = voices.find(cache_key);
 
     if (found != voices.end()) {
         return found->second;
@@ -184,10 +223,18 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
     }
 
     if (!cancelled()) {
-        voices[path] = voice_id;
+        voices[cache_key] = voice_id;
     }
 
     return voice_id;
+}
+
+bool voice_source_available(bool online, std::string_view provider,
+                            std::string_view sample,
+                            std::string_view reference_id) {
+    return !sample.empty() ||
+           (online && provider == engine::online::fishaudio_provider_id &&
+            !reference_id.empty());
 }
 
 bool translate_online(const engine::online::dashscope_client &client,
@@ -221,18 +268,29 @@ bool synthesize_online(const engine::online::dashscope_client &client,
                                                 std::uint32_t)> &on_pcm) {
     bool delivered = false;
 
-    client.tts_stream(
-        config.tts_key, config.tts_model, text, voice_id, cancelled,
-        [&on_pcm, &cancelled, &delivered](const std::int16_t *samples,
-                                          std::size_t count,
-                                          std::uint32_t rate) {
-            if (cancelled() || samples == nullptr || count == 0 || rate == 0) {
-                return;
-            }
+    const auto on_chunk = [&on_pcm, &cancelled,
+                           &delivered](const std::int16_t *samples,
+                                       std::size_t count, std::uint32_t rate) {
+        if (cancelled() || samples == nullptr || count == 0 || rate == 0) {
+            return;
+        }
 
-            delivered = true;
-            on_pcm(std::vector<std::int16_t>(samples, samples + count), rate);
-        });
+        delivered = true;
+        on_pcm(std::vector<std::int16_t>(samples, samples + count), rate);
+    };
+
+    if (config.tts_provider == engine::online::fishaudio_provider_id) {
+        const fish_speech_plan plan =
+            plan_fish_speech(config.tts_provider, config.tts_model, text, voice_id);
+        const engine::online::fishaudio_client fish;
+
+        fish.tts_stream(config.tts_key, plan.model, plan.text, voice_id,
+                        cancelled, on_chunk);
+    } else if (config.tts_provider.empty() ||
+               config.tts_provider == engine::online::dashscope_provider_id) {
+        client.tts_stream(config.tts_key, config.tts_model, text, voice_id,
+                          cancelled, on_chunk);
+    }
 
     return delivered;
 }
