@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -17,6 +18,16 @@ inline constexpr std::string_view tokenhub_provider_id =
 
 /** Lightweight translation model of the TokenHub service. */
 inline constexpr std::string_view tokenhub_mt_model_id = "hy-mt3-lite";
+
+/** Balanced translation model of the TokenHub service. */
+inline constexpr std::string_view tokenhub_mt_plus_model_id = "hy-mt3-plus";
+
+/** Highest quality translation model of the TokenHub service. */
+inline constexpr std::string_view tokenhub_mt_pro_model_id = "hy-mt3-pro";
+
+/** Translation model ids in dropdown order, the lightweight model first. */
+inline constexpr std::array<std::string_view, 3> tokenhub_mt_model_ids = {
+    tokenhub_mt_model_id, tokenhub_mt_plus_model_id, tokenhub_mt_pro_model_id};
 
 /** Translation client of the TokenHub dedicated /v1/api/translations endpoint.
  */

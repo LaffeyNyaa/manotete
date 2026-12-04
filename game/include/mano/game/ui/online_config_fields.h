@@ -60,13 +60,6 @@ inline constexpr float voice_empty_height = 30.0f;
     past the screen. */
 inline constexpr float voice_list_max = 320.0f;
 
-/** Model ids of the online speech models in the order of their dropdown; both
-    screens map a chosen index through it. */
-inline constexpr std::string_view dashscope_tts_model_ids[] = {
-    engine::online::dashscope_tts_model_id,
-    engine::online::dashscope_tts_alt_model_id,
-};
-
 /** Provider ids of the speech stage in the order of their dropdown. */
 inline constexpr std::string_view tts_provider_ids[] = {
     engine::online::dashscope_provider_id,

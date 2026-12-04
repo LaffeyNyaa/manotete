@@ -164,7 +164,7 @@
 # Online speech synthesis
 
 - Never silently fall back between backends; an incomplete online configuration disables that stage with a `WARN`.
-- Translation calls the provider's dedicated endpoint: DashScope's native qwen-mt-plus API or TokenHub's hy-mt3-lite `/v1/api/translations`. TokenHub is mainland-only (`tokenhub-cn-guangzhou`); its keys are bound to one site, so never offer the Singapore site.
+- Translation calls the provider's dedicated endpoint: DashScope's native Qwen-MT API or TokenHub's Hy-MT3 `/v1/api/translations`. TokenHub is mainland-only (`tokenhub-cn-guangzhou`); its keys are bound to one site, so never offer the Singapore site.
 - Delivered speech is authoritative: once any audio arrives from an online service, the stage succeeds; only zero audio is an error.
 
 # Screens

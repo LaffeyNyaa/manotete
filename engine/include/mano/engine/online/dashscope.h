@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -27,12 +28,37 @@ inline constexpr std::string_view dashscope_provider_id =
 inline constexpr std::string_view dashscope_tts_model_id =
     "cosyvoice-v3.5-plus";
 
+/** Fast model of the online speech service. */
+inline constexpr std::string_view dashscope_tts_flash_model_id =
+    "cosyvoice-v3.5-flash";
+
 /** Alternative model of the online speech service. */
 inline constexpr std::string_view dashscope_tts_alt_model_id =
     "qwen-audio-3.1-tts-plus";
 
+/** Fast alternative model of the online speech service. */
+inline constexpr std::string_view dashscope_tts_alt_flash_model_id =
+    "qwen-audio-3.1-tts-flash";
+
 /** Model of the online translation service. */
 inline constexpr std::string_view dashscope_mt_model_id = "qwen-mt-plus";
+
+/** Fast model of the online translation service. */
+inline constexpr std::string_view dashscope_mt_flash_model_id = "qwen-mt-flash";
+
+/** Lite model of the online translation service. */
+inline constexpr std::string_view dashscope_mt_lite_model_id = "qwen-mt-lite";
+
+/** Speech model ids in dropdown order: each family's default before its fast
+    variant, so the default model comes first. */
+inline constexpr std::array<std::string_view, 4> dashscope_tts_model_ids = {
+    dashscope_tts_model_id, dashscope_tts_flash_model_id,
+    dashscope_tts_alt_model_id, dashscope_tts_alt_flash_model_id};
+
+/** Translation model ids in dropdown order, the default model first. */
+inline constexpr std::array<std::string_view, 3> dashscope_mt_model_ids = {
+    dashscope_mt_model_id, dashscope_mt_flash_model_id,
+    dashscope_mt_lite_model_id};
 
 /** Returns the stored key, falling back to the provider's default environment
     variable when the stored key is empty. An empty provider counts as the

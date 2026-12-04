@@ -20,6 +20,7 @@ add_executable(
     src/test_music.cpp
     src/test_music_audio.cpp
     src/test_moderation.cpp
+    src/test_online_models.cpp
     src/test_online_voice.cpp
     src/test_protocol.cpp
     src/test_recording_journal.cpp

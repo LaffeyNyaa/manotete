@@ -19,7 +19,8 @@ std::vector<std::string> tts_model_ids(int provider_index) {
             models.emplace_back(id);
         }
     } else {
-        for (const std::string_view id : dashscope_tts_model_ids) {
+        for (const std::string_view id :
+             engine::online::dashscope_tts_model_ids) {
             models.emplace_back(id);
         }
     }
@@ -28,14 +29,24 @@ std::vector<std::string> tts_model_ids(int provider_index) {
 }
 
 std::vector<std::string> mt_model_ids(int provider_index) {
+    std::vector<std::string> models;
+
     if (provider_index >= 0 &&
         static_cast<std::size_t>(provider_index) < std::size(mt_provider_ids) &&
         mt_provider_ids[static_cast<std::size_t>(provider_index)] ==
             engine::online::tokenhub_provider_id) {
-        return {std::string(engine::online::tokenhub_mt_model_id)};
+        for (const std::string_view id :
+             engine::online::tokenhub_mt_model_ids) {
+            models.emplace_back(id);
+        }
+    } else {
+        for (const std::string_view id :
+             engine::online::dashscope_mt_model_ids) {
+            models.emplace_back(id);
+        }
     }
 
-    return {std::string(engine::online::dashscope_mt_model_id)};
+    return models;
 }
 
 int provider_index_of(stage which, std::string_view provider_id) {
