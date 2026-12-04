@@ -17,6 +17,7 @@ add_executable(
     src/test_log.cpp
     src/test_map_floor.cpp
     src/test_map_links.cpp
+    src/test_menu_scene_choice.cpp
     src/test_music.cpp
     src/test_music_audio.cpp
     src/test_moderation.cpp

@@ -24,9 +24,14 @@ inline constexpr float sprite_minimum_opacity = 0.002f;
 /** Seconds one direction of a scene cross-fade takes. */
 inline constexpr float scene_fade_seconds = 0.35f;
 
+/** Seconds a sprite takes to fade fully in or out. A speaker change cross-fades
+    the outgoing and incoming sprites over this, so the stage, the replay and
+    the menu backdrop all reveal a new standing group the same way. */
+inline constexpr float sprite_fade_seconds = 0.35f;
+
 /** Per-second rates of a sprite's fade, critically damped slide and expression
     cross-fade; the played stage animates with exactly these. */
-inline constexpr float sprite_fade_rate = 6.0f;
+inline constexpr float sprite_fade_rate = 1.0f / sprite_fade_seconds;
 
 inline constexpr float sprite_slide_omega = 10.0f;
 

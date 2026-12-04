@@ -95,8 +95,8 @@ struct menu_background::impl {
         return static_cast<std::uint64_t>(playback->position() * 1000.0);
     }
 
-    /** The scene the camera should watch next, ranked by `scene_tier`; -1
-        keeps the camera where it is when the map has no other scene. */
+    /** The scene the camera should watch next; -1 keeps the camera where it is
+        when the map has no other scene. */
     int choose_camera_scene(int current) {
         return choose_scene(playback->room(), current,
                             menu_subtitle_scene(subtitle), random);
@@ -161,9 +161,9 @@ struct menu_background::impl {
     }
 
     /** Picks the first watched scene on the room the seek settled on, so the
-        tier order judges who stands where at the seek point rather than at the
-        start of the recording, then waits for that derive and for the textures
-        of the chosen scene before the menu may fade in. */
+        pick judges who stands where at the seek point rather than at the start
+        of the recording, then waits for that derive and for the textures of the
+        chosen scene before the menu may fade in. */
     void await_first_scene() {
         if (playback->busy()) {
             return;
