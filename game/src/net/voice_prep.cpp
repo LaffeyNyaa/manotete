@@ -155,8 +155,8 @@ bool voice_prep_gate(session &session_data, const session_player &player,
         .model_ready = model != nullptr,
         .role_known = known,
         .has_sample = has_sample,
-        .voice_print_ready = model != nullptr &&
-                             model->prepared(std::string(sample)),
+        .voice_print_ready =
+            model != nullptr && model->prepared(std::string(sample)),
     };
 
     const voice_gate_block decision = voice_gate_block_of(inputs);

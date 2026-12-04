@@ -1,6 +1,7 @@
 #include "mano/game/ui/menu_background_stage.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <utility>
 
@@ -91,6 +92,18 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
                       images.background.width / images.background.height);
 }
 
+void draw_sprite(engine::ui::frame_state &frame, const stage_image &image,
+                 float x, float opacity, bool humanoid) {
+    const rect box = stage_sprite_box(frame.viewport, x,
+                                      image.width / image.height, humanoid);
+
+    image_style style;
+    style.tint = sprite_tint.scaled_alpha(opacity);
+    style.cover = false;
+
+    frame.draw->image(image.texture, box, style, 0.0f);
+}
+
 void draw_sprites(core::state &game, engine::ui::frame_state &frame,
                   const play::room &room, menu_stage_images &images) {
     for (const play::player &member : room.players) {
@@ -99,24 +112,43 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             continue;
         }
 
-        const std::string &path =
-            play::expression_path(member, play::current_expression(member));
+        std::array<stage_image, 2> &slots = images.sprites[member.info.id];
 
-        stage_image &sprite = images.sprites[member.info.id];
+        const bool current_ready = resolve_image(
+            game,
+            play::expression_path(member, play::current_expression(member)),
+            slots[0]);
 
-        if (!resolve_image(game, path, sprite)) {
-            continue;
+        const bool has_previous =
+            member.previous_valid && member.expression_fade < 1.0f;
+
+        const float current_opacity =
+            (has_previous ? member.alpha * member.expression_fade
+                          : member.alpha);
+
+        const bool show_current =
+            current_ready && current_opacity > sprite_minimum_opacity;
+
+        if (has_previous) {
+            const bool previous_ready = resolve_image(
+                game, play::expression_path(member, member.previous_expression),
+                slots[1]);
+
+            // The previous frame is the same character's earlier expression, so
+            // it is held fully opaque underneath while the new one fades in;
+            // fading it out as well would show the scene through the character.
+            const float previous_opacity = member.alpha;
+
+            if (previous_ready && previous_opacity > sprite_minimum_opacity) {
+                draw_sprite(frame, slots[1], member.x, previous_opacity,
+                            member.character.humanoid);
+            }
         }
 
-        const rect box = stage_sprite_box(frame.viewport, member.x,
-                                          sprite.width / sprite.height,
-                                          member.character.humanoid);
-
-        image_style style;
-        style.tint = sprite_tint.scaled_alpha(member.alpha);
-        style.cover = false;
-
-        frame.draw->image(sprite.texture, box, style, 0.0f);
+        if (show_current) {
+            draw_sprite(frame, slots[0], member.x, current_opacity,
+                        member.character.humanoid);
+        }
     }
 }
 

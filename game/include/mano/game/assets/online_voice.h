@@ -19,8 +19,9 @@ namespace mano::game::assets {
 std::string encode_wav_pcm16(const float *samples, std::size_t count,
                              int sample_rate, std::size_t max_samples);
 
-/** Enrolls a DashScope sample at `path` and returns its deployed voice id, or empty
-    when unusable/cancelled; throws when the service fails, `error` says why. */
+/** Enrolls a DashScope sample at `path` and returns its deployed voice id, or
+   empty when unusable/cancelled; throws when the service fails, `error` says
+   why. */
 std::string clone_online_voice(const engine::online::dashscope_client &client,
                                const voice_online_config &config,
                                const std::string &path,

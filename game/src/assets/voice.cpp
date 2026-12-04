@@ -394,9 +394,8 @@ void voice::prepare(const std::string &speaker_path) {
 
     std::lock_guard<std::mutex> lock(runtime.mutex);
 
-    if (runtime.tts_online &&
-        runtime.online_config.tts_provider ==
-            engine::online::fishaudio_provider_id) {
+    if (runtime.tts_online && runtime.online_config.tts_provider ==
+                                  engine::online::fishaudio_provider_id) {
         return;
     }
 

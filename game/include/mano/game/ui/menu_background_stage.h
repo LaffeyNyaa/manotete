@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -16,11 +17,12 @@ struct state;
 namespace mano::game::ui {
 
 /** The stage textures the backdrop resolved, so an unchanged image is not
-    measured again every frame. */
+    measured again every frame. Each sprite keeps the incoming and the outgoing
+    expression so they can cross-fade. */
 struct menu_stage_images {
     std::string background_path;
     stage_image background;
-    std::unordered_map<std::uint32_t, stage_image> sprites;
+    std::unordered_map<std::uint32_t, std::array<stage_image, 2>> sprites;
 };
 
 /** Draws the watched scene's image and its standing sprites into the viewport.

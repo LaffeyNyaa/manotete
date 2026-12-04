@@ -544,6 +544,21 @@ void playback::impl::prefetch_assets() {
             game->assets->prefetch(entry.image);
         }
     }
+
+    // Live play preloads every expression sprite before the stage shows a
+    // character. A replay must do the same: otherwise an expression change
+    // starts its cross-fade before the incoming sprite has a texture, so the
+    // outgoing one is faded out instead of held under it and the whole
+    // character turns see-through for a moment.
+    if (source != nullptr) {
+        for (const play::character &character : source->characters) {
+            for (const play::expression &item : character.expressions) {
+                if (!item.path.empty()) {
+                    game->assets->prefetch(item.path);
+                }
+            }
+        }
+    }
 }
 
 void playback::impl::snapshot_players() {

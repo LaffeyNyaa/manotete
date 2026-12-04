@@ -114,8 +114,13 @@ TEST_CASE("only Fish online synthesis can use a reference without a sample",
 
     REQUIRE_FALSE(voice_source_available(true, "fish-audio", "", ""));
     REQUIRE_FALSE(voice_source_available(true, "fish-audio", "sample.wav", ""));
-    REQUIRE(voice_source_available(true, "fish-audio", "sample.wav", "voice-id"));
-    REQUIRE(voice_source_available(true, "dashscope-cn-beijing", "sample.wav", ""));
+
+    REQUIRE(
+        voice_source_available(true, "fish-audio", "sample.wav", "voice-id"));
+
+    REQUIRE(
+        voice_source_available(true, "dashscope-cn-beijing", "sample.wav", ""));
+
     REQUIRE(voice_source_available(false, "fish-audio", "sample.wav", ""));
 }
 
@@ -130,10 +135,12 @@ TEST_CASE("Fish references bypass enrollment and never read the sample",
 
     for (const std::string &sample : {"", "missing-sample.wav"}) {
         REQUIRE(assets::ensure_online_voice(
-                    client, config, sample, voices,
-                    [] { return false; }, &error, "external-fish-voice-id") ==
+                    client, config, sample, voices, [] { return false; },
+
+                    &error, "external-fish-voice-id") ==
 
                 "external-fish-voice-id");
+
         REQUIRE(error.empty());
     }
 
@@ -191,9 +198,11 @@ TEST_CASE("Fish without a voice ID never enrolls or reuses a sample clone",
     std::string error;
 
     for (const std::string &sample : {"", "missing-sample.wav"}) {
-        REQUIRE(assets::ensure_online_voice(
-                    client, config, sample, voices,
-                    [] { return false; }, &error).empty());
+        REQUIRE(
+            assets::ensure_online_voice(
+                client, config, sample, voices, [] { return false; }, &error)
+
+                .empty());
 
         REQUIRE(error == mano::engine::i18n::tr(
                              mano::engine::i18n::key::fishAudioVoiceMissing));
@@ -201,9 +210,11 @@ TEST_CASE("Fish without a voice ID never enrolls or reuses a sample clone",
         REQUIRE(voices == before);
     }
 
-    REQUIRE(assets::clone_online_voice(
-                client, config, "missing-sample.wav",
-                [] { return false; }, &error).empty());
+    REQUIRE(
+        assets::clone_online_voice(
+            client, config, "missing-sample.wav", [] { return false; }, &error)
+
+            .empty());
 
     REQUIRE(error == mano::engine::i18n::tr(
                          mano::engine::i18n::key::fishAudioVoiceMissing));
