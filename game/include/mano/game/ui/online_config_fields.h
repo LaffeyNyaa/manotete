@@ -72,15 +72,40 @@ inline constexpr std::string_view mt_provider_ids[] = {
     engine::online::tokenhub_provider_id,
 };
 
-/** The two online stages, speech synthesis and machine translation, whose
-    settings the shared form edits. */
-enum class stage { Tts, Mt };
+/** Provider id of the DeepSeek chat service, which serves no speech or
+    translation stage. */
+inline constexpr std::string_view deepseek_provider_id = "deepseek";
 
-/** The localized dropdown labels of both stages. */
+/** Provider ids of the computer players' chat stage in the order of their
+    dropdown. */
+inline constexpr std::string_view bots_provider_ids[] = {
+    engine::online::dashscope_provider_id,
+    engine::online::tokenhub_provider_id,
+    deepseek_provider_id,
+};
+
+/** Chat model ids of the DashScope provider in dropdown order. */
+inline constexpr std::string_view bots_dashscope_model_ids[] = {
+    "qwen3.8-flash", "qwen3.8-max", "qwen4-max", "deepseek-v4.1-flash"};
+
+/** Chat model ids of the TokenHub provider in dropdown order. */
+inline constexpr std::string_view bots_tokenhub_model_ids[] = {
+    "hy4-flash", "hy4", "deepseek-v4.1-flash-1017"};
+
+/** Chat model ids of the DeepSeek provider in dropdown order. */
+inline constexpr std::string_view bots_deepseek_model_ids[] = {
+    "deepseek-flash"};
+
+/** The online stages, speech synthesis, machine translation and the computer
+    players' chat, whose settings the shared form edits. */
+enum class stage { Tts, Mt, Bots };
+
+/** The localized dropdown labels of the three stages. */
 struct labels {
     std::string &language;
     std::vector<std::string> &tts_providers;
     std::vector<std::string> &mt_providers;
+    std::vector<std::string> &bots_providers;
 };
 
 /** Rebuilds the dropdown labels when the interface language changed, since
@@ -93,6 +118,18 @@ std::vector<std::string> tts_model_ids(int provider_index);
 /** The translation model ids of the provider at `provider_index`, in dropdown
     order. */
 std::vector<std::string> mt_model_ids(int provider_index);
+
+/** The chat model ids of the provider at `provider_index`, in dropdown
+    order. */
+std::vector<std::string> bots_model_ids(int provider_index);
+
+/** The provider labels of one stage, in dropdown order. */
+const std::vector<std::string> &providers_of(const labels &options,
+                                             stage which);
+
+/** The speech, translation or chat model ids of `which` and the provider at
+    `provider_index`, in dropdown order. */
+std::vector<std::string> model_ids(stage which, int provider_index);
 
 /** The dropdown position of `provider_id` for `which`; unknown ids take the
     first position. */

@@ -15,6 +15,7 @@
 #include "mano/engine/inference/bridge.h"
 
 #include "mano/engine/online/base64.h"
+#include "mano/engine/online/chat.h"
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/http.h"
 #include "mano/engine/online/pcm.h"
@@ -37,6 +38,12 @@ std::string resolve_api_key(const std::string &provider,
 
     if (provider == fishaudio_provider_id) {
         const char *env_key = std::getenv("FISH_API_KEY");
+
+        return env_key != nullptr ? std::string(env_key) : std::string();
+    }
+
+    if (provider == deepseek_provider_id) {
+        const char *env_key = std::getenv("DEEPSEEK_API_KEY");
 
         return env_key != nullptr ? std::string(env_key) : std::string();
     }

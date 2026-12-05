@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -19,6 +20,15 @@ namespace mano::engine::core {
 namespace {
 
 using json = nlohmann::ordered_json;
+
+/** Provider id of the DeepSeek chat service and the chat model each provider
+    falls back to while none is stored. The dropdown tables live in the game
+    UI, so the engine pins only each provider's first chat model. */
+constexpr std::string_view deepseek_provider_id = "deepseek";
+
+constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
+constexpr std::string_view tokenhub_bots_model_id = "hy4-flash";
+constexpr std::string_view deepseek_bots_model_id = "deepseek-flash";
 
 void fill_online_defaults(settings &target) {
     if (target.online_tts_provider.empty()) {
@@ -41,6 +51,20 @@ void fill_online_defaults(settings &target) {
             target.online_mt_provider == online::tokenhub_provider_id
                 ? online::tokenhub_mt_model_id
                 : online::dashscope_mt_model_id;
+    }
+
+    if (target.bots_provider.empty()) {
+        target.bots_provider = online::dashscope_provider_id;
+    }
+
+    if (target.bots_model.empty()) {
+        if (target.bots_provider == online::tokenhub_provider_id) {
+            target.bots_model = tokenhub_bots_model_id;
+        } else if (target.bots_provider == deepseek_provider_id) {
+            target.bots_model = deepseek_bots_model_id;
+        } else {
+            target.bots_model = dashscope_bots_model_id;
+        }
     }
 }
 
@@ -180,6 +204,26 @@ bool load(settings &target, const std::string &path) {
         target.online_mt_key = it->get<std::string>();
     }
 
+    if (const auto it = root.find("bots");
+        it != root.end() && it->is_boolean()) {
+        target.bots = it->get<bool>();
+    }
+
+    if (const auto it = root.find("bots_provider");
+        it != root.end() && it->is_string()) {
+        target.bots_provider = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("bots_model");
+        it != root.end() && it->is_string()) {
+        target.bots_model = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("bots_key");
+        it != root.end() && it->is_string()) {
+        target.bots_key = it->get<std::string>();
+    }
+
     if (const auto it = root.find("lobby_roles");
         it != root.end() && it->is_array()) {
         target.lobby_roles.clear();
@@ -238,6 +282,10 @@ bool save(const settings &source, const std::string &path) {
         root["online_mt_provider"] = source.online_mt_provider;
         root["online_mt_model"] = source.online_mt_model;
         root["online_mt_key"] = source.online_mt_key;
+        root["bots"] = source.bots;
+        root["bots_provider"] = source.bots_provider;
+        root["bots_model"] = source.bots_model;
+        root["bots_key"] = source.bots_key;
 
         json roles = json::array();
 

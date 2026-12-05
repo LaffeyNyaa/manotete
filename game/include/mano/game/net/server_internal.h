@@ -11,6 +11,33 @@
     declared here even though only the server calls them. */
 namespace mano::game::net::server_detail {
 
+/** Which stage of the shared utterance pipeline stopped an utterance; only
+    `Published` reached the room. */
+enum class chat_pipeline { Published = 0, Cooldown, Blocked };
+
+/** The utterance pipeline every speaker shares: scene cooldown, moderation,
+    broadcast, role memory and synthesis. A peer the moderation or the scene
+    cooldown rejects gets its own wire message here; the caller only repeats the
+    outcome to whoever else must know. `character` carries the speaker's voice
+    data when the room's runtime copy is not the source, which is how a bot
+    speaks before its player object holds a loaded character. */
+chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
+                           const message_player &info, std::int32_t scene,
+                           std::string_view text,
+                           const session_character *character);
+
+/** Adds one computer player for an admin window; a non-admin's request is
+    ignored, and the outcome travels in a bot result message. */
+void handle_bot_add(server_state &state, server_peer &peer,
+                    const message_claim &claim);
+
+/** Sends the whole bot list to one admin window. */
+void handle_bot_list(server_state &state, server_peer &peer);
+
+/** Sends one bot's conversation history to one admin window. */
+void handle_bot_history(server_state &state, server_peer &peer,
+                        const message_bot_request &request);
+
 void handle_hello(server_state &state, server_peer &peer,
                   const message_hello &hello);
 
@@ -43,6 +70,10 @@ void handle_admin_login(server_state &state, server_peer &peer,
 void handle_kick(server_state &state, server_peer &peer,
                  const message_kick &kick);
 
+/** Publishes a logged-in admin's map-wide broadcast to every scene. */
+void handle_broadcast(server_state &state, server_peer &peer,
+                      const message_broadcast &broadcast);
+
 void handle_pong(server_state &state, server_peer &peer,
                  const message_ping &pong);
 
@@ -59,3 +90,11 @@ void synthesize(session &session_data, std::uint32_t speaker,
 std::uint8_t online_flag(bool enabled, bool online);
 
 } // namespace mano::game::net::server_detail
+
+namespace mano::game::net {
+
+/** Everyone the room counts against its capacity: peers that entered plus the
+    computer players, which hold a slot each like a peer does. */
+std::uint32_t member_count(const server_state &state);
+
+} // namespace mano::game::net

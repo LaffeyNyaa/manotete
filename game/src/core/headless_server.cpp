@@ -100,6 +100,7 @@ void fill_room(state &game, std::size_t map_index) {
     lobby.map_index = map_index;
     lobby.map_selected = true;
     lobby.host_roles = game.settings.lobby_host_roles;
+    lobby.bots = game.settings.bots;
 
     for (const engine::core::lobby_role &saved : game.settings.lobby_roles) {
         for (const data::character &character_data : game.data->characters()) {
@@ -236,6 +237,12 @@ bool headless_server::open(std::string_view map_query) {
     config.port = static_cast<std::uint16_t>(game.lobby.port);
     config.map_index = game.lobby.map_index;
     config.host_roles = game.lobby.host_roles;
+    config.bots = game.lobby.bots;
+    config.bots_provider = game.settings.bots_provider;
+    config.bots_model = game.settings.bots_model;
+
+    config.bots_key = engine::online::resolve_api_key(
+        game.settings.bots_provider, game.settings.bots_key);
 
     apply_voice(config, game);
 

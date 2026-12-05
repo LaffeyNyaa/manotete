@@ -61,6 +61,16 @@ bool navigation_blocked(const core::state &game, const frame_state &frame) {
 }
 
 bool handle_escape(play_state &state) {
+    if (state.bots_add_open) {
+        state.bots_add_open = false;
+        return true;
+    }
+
+    if (state.bots_open) {
+        state.bots_open = false;
+        return true;
+    }
+
     if (state.admin_modal_open) {
         state.admin_modal_open = false;
         state.admin_password.clear();
@@ -69,6 +79,12 @@ bool handle_escape(play_state &state) {
 
     if (state.kick_modal_open) {
         state.kick_modal_open = false;
+        return true;
+    }
+
+    if (state.broadcast_modal_open) {
+        state.broadcast_modal_open = false;
+        state.broadcast_text.clear();
         return true;
     }
 

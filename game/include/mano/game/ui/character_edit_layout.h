@@ -14,6 +14,10 @@ struct edit_metrics {
     float gender_top = 0.0f;
     float humanoid_top = 0.0f;
     float tts_top = 0.0f;
+
+    /** Top edge of the persona box, taller than one field row. */
+    float persona_top = 0.0f;
+
     float section_top = 0.0f;
     float grid_top = 0.0f;
     float grid_height = 0.0f;

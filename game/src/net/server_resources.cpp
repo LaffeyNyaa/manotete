@@ -185,6 +185,17 @@ server_state::resource_find(const std::uint8_t hash[hash_size]) {
     return nullptr;
 }
 
+const server_resource *
+server_state::resource_find(const std::uint8_t hash[hash_size]) const {
+    for (const server_resource &resource : resources) {
+        if (hash_equals(resource.hash.data(), hash)) {
+            return &resource;
+        }
+    }
+
+    return nullptr;
+}
+
 server_resource *
 server_state::resource_ensure(const std::uint8_t hash[hash_size],
                               std::uint32_t size, std::string_view rel) {

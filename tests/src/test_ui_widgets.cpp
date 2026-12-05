@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <numbers>
 #include <string>
+#include <vector>
 
 #include "mano/engine/ui/widgets.h"
 
@@ -19,6 +20,9 @@ using mano::engine::ui::frame_state;
 using mano::engine::ui::key_event;
 using mano::engine::ui::text_charset;
 using mano::engine::ui::text_insert;
+using mano::engine::ui::text_line_index;
+using mano::engine::ui::text_line_starts;
+using mano::engine::ui::text_line_text;
 using mano::engine::ui::widget_state;
 using mano::game::play::close_layers;
 using mano::game::ui::fade;
@@ -186,6 +190,48 @@ TEST_CASE("a limit of zero lets the text grow past any length", "[ui]") {
     REQUIRE(text == "12 3\n");
     REQUIRE(caret == text.size());
     REQUIRE(anchor == text.size());
+}
+
+TEST_CASE("line helpers split text into newline-terminated rows", "[ui]") {
+    const std::string text = "first\nsecond\n\nlast";
+
+    const std::vector<std::size_t> starts = text_line_starts(text);
+
+    REQUIRE(starts == std::vector<std::size_t>{0, 6, 13, 14});
+    REQUIRE(text_line_index(starts, 0) == 0);
+    REQUIRE(text_line_index(starts, 5) == 0);
+    REQUIRE(text_line_index(starts, 6) == 1);
+    REQUIRE(text_line_index(starts, 13) == 2);
+    REQUIRE(text_line_index(starts, 14) == 3);
+    REQUIRE(text_line_index(starts, 100) == 3);
+
+    REQUIRE(text_line_text(text, starts, 0) == "first");
+    REQUIRE(text_line_text(text, starts, 1) == "second");
+    REQUIRE(text_line_text(text, starts, 2).empty());
+    REQUIRE(text_line_text(text, starts, 3) == "last");
+    REQUIRE(text_line_text(text, starts, 4).empty());
+
+    const std::vector<std::size_t> single = text_line_starts("no newline");
+
+    REQUIRE(single == std::vector<std::size_t>{0});
+    REQUIRE(text_line_text("no newline", single, 0) == "no newline");
+}
+
+TEST_CASE("text insertion puts a newline into the text like any character",
+          "[ui]") {
+    std::string text = "oneline";
+    std::size_t caret = 3;
+    std::size_t anchor = 4;
+
+    REQUIRE(text_insert(text, caret, anchor, "\n", 64, text_charset::Any));
+
+    REQUIRE(text == "one\nine");
+    REQUIRE(caret == 4);
+    REQUIRE(anchor == 4);
+
+    const std::vector<std::size_t> starts = text_line_starts(text);
+
+    REQUIRE(starts == std::vector<std::size_t>{0, 4});
 }
 
 TEST_CASE("closing a play layer consumes one navigation action", "[ui]") {

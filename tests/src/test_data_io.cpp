@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,10 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         created.speech_language = tts_language::Ja;
         created.voice = "voices/yukino.mp3";
         created.fish_audio_voice = "external-fish-voice-id";
+
+        created.persona =
+            "你是雪乃，\n性格冷淡，说话简短。\nAlways stay in character.";
+
         created.expression_add("普通", "sprites/normal.webp");
         created.expression_add("笑", "sprites/smile.webp");
         mano::game::data::term *term = created.term_add();
@@ -98,6 +103,10 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         REQUIRE(loaded.speech_language == tts_language::Ja);
         REQUIRE(loaded.voice == "voices/yukino.mp3");
         REQUIRE(loaded.fish_audio_voice == "external-fish-voice-id");
+
+        REQUIRE(loaded.persona ==
+                "你是雪乃，\n性格冷淡，说话简短。\nAlways stay in character.");
+
         REQUIRE(loaded.expressions.size() == 2);
         REQUIRE(loaded.expressions[0].name == "普通");
         REQUIRE(loaded.expressions[0].sprite == "sprites/normal.webp");
@@ -174,6 +183,7 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
     REQUIRE(loaded.humanoid);
     REQUIRE(loaded.speech_language == tts_language::Ru);
     REQUIRE(loaded.voice == "a.mp3");
+    REQUIRE(loaded.persona.empty());
     REQUIRE(loaded.expressions.size() == 1);
     REQUIRE(loaded.expressions[0].name == "普通");
     REQUIRE(loaded.terms.size() == 1);
@@ -282,6 +292,59 @@ TEST_CASE("load_maps keeps an unset spawn scene when scenes exist",
 
     REQUIRE_FALSE(
         mano::engine::platform::file::exists(user_store.path("maps/m_1")));
+
+    mano::tests::remove_temp_dir(user_dir);
+}
+
+TEST_CASE("map background persists through a save and reload", "[data_io]") {
+    const std::string user_dir = mano::tests::make_temp_dir();
+
+    const std::string written =
+        "世界的故事\n\nThe bots hear this text.\n最后一行";
+
+    {
+        store user_store(user_dir);
+        map &created = user_store.map_create();
+        created.background = written;
+        REQUIRE(user_store.map_save(created));
+
+        std::ifstream stored(
+            user_store.path("maps/" + created.id + "/map.json"),
+            std::ios::binary);
+
+        std::ostringstream json;
+        json << stored.rdbuf();
+
+        REQUIRE(json.str().find("\"background\"") != std::string::npos);
+    }
+
+    {
+        store user_store(user_dir);
+        REQUIRE(user_store.maps().size() == 1);
+        REQUIRE(user_store.maps()[0].background == written);
+    }
+
+    mano::tests::remove_temp_dir(user_dir);
+}
+
+TEST_CASE("load_maps keeps an absent background empty", "[data_io]") {
+    const std::string user_dir = mano::tests::make_temp_dir();
+
+    const std::string map_dir =
+        mano::engine::platform::file::join(user_dir, "maps/m_1");
+
+    mano::engine::platform::file::make_dir(map_dir);
+
+    write_file(mano::engine::platform::file::join(map_dir, "map.json"),
+               R"({"id": "m_1", "name": "旧地图"})");
+
+    store user_store(user_dir);
+    REQUIRE(user_store.maps().size() == 1);
+
+    const map &loaded = user_store.maps()[0];
+    REQUIRE(loaded.id == "旧地图");
+    REQUIRE(loaded.name == "旧地图");
+    REQUIRE(loaded.background.empty());
 
     mano::tests::remove_temp_dir(user_dir);
 }

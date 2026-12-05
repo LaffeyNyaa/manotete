@@ -14,20 +14,6 @@
 namespace mano::game::net {
 namespace {
 
-/** How many peers entered the room, which is the only count the capacity
-    applies to: a peer still on the join screen holds no place. */
-std::uint32_t joined_count(const server_state &state) {
-    std::uint32_t count = 0;
-
-    for (const server_peer &peer : state.peers) {
-        if (holds_slot(peer) && peer.joined) {
-            ++count;
-        }
-    }
-
-    return count;
-}
-
 /** Records that a peer entered the room, so every later snapshot lists it and
     the capacity counts it. Returns false when it was already a member. */
 bool mark_joined(server_peer &peer) {
@@ -104,7 +90,9 @@ void handle_hello(server_state &state, server_peer &peer,
         return;
     }
 
-    if (joined_count(state) >= state.owner->capacity) {
+    /** The room's capacity counts everyone in the single player list, so a
+        computer player already holds a slot of it like a peer does. */
+    if (member_count(state) >= state.owner->capacity) {
         reject_peer(state, peer, engine::i18n::key::netRoomFull);
         return;
     }
@@ -137,6 +125,7 @@ void handle_hello(server_state &state, server_peer &peer,
     welcome.voice_translation = state.owner->voice_translation ? 1 : 0;
     welcome.has_thumbnail = state.has_thumbnail ? 1 : 0;
     welcome.host_characters = state.host_characters ? 1 : 0;
+    welcome.bots_enabled = state.owner->bots_allowed ? 1 : 0;
 
     welcome.voice_online = online_flag(state.owner->voice_synthesis,
                                        state.owner->voice_backend.tts_online);

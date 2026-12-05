@@ -52,6 +52,11 @@ std::vector<player> apply_room_state(room &target,
     observer only perceives what reaches its listener. */
 void handle_chat(room &target, std::uint32_t speaker, std::string_view text);
 
+/** Appends a map-wide broadcast to the dialog and history of every scene. A
+    broadcast has no speaker, so it shows as bare text everywhere and changes
+    neither the standing group nor any voice. */
+void handle_broadcast(room &target, std::string_view text);
+
 /** Appends the lines a unique role kept for its new player. */
 void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count);

@@ -1,0 +1,511 @@
+#include "mano/game/net/server_bots.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/core/task.h"
+#include "mano/engine/i18n/locale.h"
+
+#include "mano/game/data/model.h"
+
+#include "mano/game/net/server.h"
+
+namespace mano::game::net {
+namespace {
+
+/** The heartbeat between two model calls of one bot; a heard utterance can
+    pull the next call earlier through `next_call_ticks`. */
+constexpr std::uint64_t bot_call_interval_ms = 30000;
+
+/** Provider error texts can carry a whole response body; the log line keeps a
+    bounded excerpt. */
+constexpr std::size_t bot_error_log_limit = 200;
+
+/** The transcript tail a compression keeps beside its summary. */
+constexpr std::size_t bot_compression_keep = 4;
+
+/** Copies every context entry the transcript does not hold yet into it, in
+    ordinal order: all lines the bot experienced since the last fold — heard
+    utterances, observed events, the situational prompt and an undelivered
+    notice — bundle into one user message, so a round starts from a single
+    message carrying everything it saw, while a reply folds as the assistant
+    message it already was. Tool traffic is skipped because the brain appends
+    its real provider messages itself when the call completes. Only the
+    undelivered notices fold as user lines: the model must learn its line was
+    not delivered or not spoken, while every other notice stays
+    admin-window-only. */
+void bot_fold_entries(server_bot &bot) {
+    std::string lines;
+
+    const auto flush_lines = [&bot, &lines]() {
+        if (lines.empty()) {
+            return;
+        }
+
+        engine::online::chat_message message;
+        message.role = "user";
+        message.content = lines;
+        bot.messages.push_back(std::move(message));
+
+        lines.clear();
+    };
+
+    for (const bot_context_entry &entry : bot.context) {
+        if (entry.ordinal <= bot.folded_ordinal) {
+            continue;
+        }
+
+        std::string line;
+
+        switch (entry.kind) {
+        case bot_entry_kind::Heard:
+            line = bot_heard_text(entry.speaker, entry.text);
+            break;
+
+        case bot_entry_kind::Situational:
+        case bot_entry_kind::Observed:
+            line = entry.text;
+            break;
+
+        case bot_entry_kind::Notice:
+            if (entry.text == "botsNoticeCooldown") {
+                line = "Your utterance was not delivered: the scene is still "
+                       "cooling down, so nobody heard it.";
+            } else if (entry.text == "botsNoticeNobody") {
+                line = "Your utterance was not spoken: nobody else is in the "
+                       "scene.";
+            } else {
+                continue;
+            }
+
+            break;
+
+        case bot_entry_kind::Reply: {
+            flush_lines();
+
+            engine::online::chat_message message;
+            message.role = "assistant";
+            message.content = entry.text;
+            bot.messages.push_back(std::move(message));
+
+            continue;
+        }
+
+        default:
+            continue;
+        }
+
+        if (line.empty()) {
+            continue;
+        }
+
+        if (!lines.empty()) {
+            lines += '\n';
+        }
+
+        lines += line;
+    }
+
+    flush_lines();
+
+    bot.folded_ordinal = bot.next_ordinal - 1;
+}
+
+/** Records one finished call's token accounting; the occupancy falls back to
+    the prompt size when the provider never reports a total, and the cache
+    share stays zero when the provider never reports cached tokens. */
+void bot_record_usage(server_bot &bot,
+                      const engine::online::chat_usage &usage) {
+    bot.context_tokens =
+        usage.total_tokens != 0 ? usage.total_tokens : usage.prompt_tokens;
+
+    bot.cache_permille =
+        usage.has_cached_tokens
+            ? static_cast<std::uint32_t>(
+                  static_cast<std::uint64_t>(usage.cached_tokens) * 1000u /
+                  std::max<std::uint32_t>(usage.prompt_tokens, 1u))
+            : 0u;
+}
+
+/** Submits one model call to the room's worker pool. The job holds copies of
+    the conversation, the tools and the options plus shared pointers to the
+    client and the completion slot, so the worker never touches the bot's own
+    state and a torn-down room cannot strand the write. A compression call
+    carries no tools: a summarizer that answered with a tool call would drop
+    its summary. */
+void bot_start_call(server_state &state, server_bot &bot, bool compression,
+                    std::uint64_t now) {
+    if (state.bot_tasks == nullptr || bot.chat == nullptr) {
+        return;
+    }
+
+    std::vector<engine::online::chat_message> messages;
+
+    if (compression) {
+        messages = bot_compression_messages(bot.messages);
+    } else {
+        const data::map *map_data = server_map(state);
+
+        if (map_data == nullptr || bot.info.scene < 0 ||
+            static_cast<std::size_t>(bot.info.scene) >=
+                map_data->scenes.size()) {
+            return;
+        }
+
+        const std::string situational = bot_situational_prompt(
+            map_data->scenes[static_cast<std::size_t>(bot.info.scene)].name,
+            bot_scene_names(state, bot.info.scene));
+
+        bot_push_entry(state, bot, bot_entry_kind::Situational,
+                       std::string_view{}, situational);
+
+        bot_fold_entries(bot);
+        messages = bot.messages;
+    }
+
+    std::vector<engine::online::chat_tool> tools;
+
+    if (!compression) {
+        tools = bot_tools(bot.expressions);
+    }
+
+    engine::online::chat_options options;
+    options.provider = state.bots_provider;
+    options.model = state.bots_model;
+    options.api_key = state.bots_key;
+    options.thinking = true;
+    options.thinking_budget = bot_thinking_budget(state.bots_model);
+
+    bot.pending = std::make_shared<bot_call_result>();
+    bot.pending->compression = compression;
+
+    const std::shared_ptr<engine::online::chat_client> chat = bot.chat;
+    const std::shared_ptr<bot_call_result> pending = bot.pending;
+
+    const engine::core::task_pool::job job = [chat, pending, messages, tools,
+                                              options]() {
+        try {
+            pending->result =
+                chat->complete(options, messages, tools, {}, {}, {});
+        } catch (const std::exception &error) {
+            pending->failed = true;
+            pending->error = error.what();
+        }
+
+        pending->done.store(true);
+    };
+
+    if (!state.bot_tasks->submit(job)) {
+        bot.pending.reset();
+        return;
+    }
+
+    bot.call_running = true;
+    bot.call_started_ticks = now;
+    bot.status = bot_status::Thinking;
+    bot_announce(state, bot);
+}
+
+/** The localized display text of one tool call in the admin window; the
+    model-facing tool messages keep their English results, so the window's
+    language never leaks into the model's transcript. */
+std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
+    using engine::i18n::format;
+    namespace key = engine::i18n::key;
+    using engine::i18n::tr;
+
+    if (call.name == "move_to_adjacent_scene") {
+        return format(key::botsToolCallMove,
+                      bot_tool_argument(call.arguments, "scene").c_str());
+    }
+
+    if (call.name == "query_path_to_scene") {
+        return format(key::botsToolCallPath,
+                      bot_tool_argument(call.arguments, "scene").c_str());
+    }
+
+    if (call.name == "switch_expression") {
+        return format(key::botsToolCallExpression,
+                      bot_tool_argument(call.arguments, "expression").c_str());
+    }
+
+    if (call.name == "do_nothing") {
+        return std::string(tr(key::botsToolCallNothing));
+    }
+
+    return format(key::botsToolCallUnknown, call.name.c_str());
+}
+
+/** The localized display text of one tool result in the admin window;
+    `index` runs parallel to the call's `results`, and a mismatch falls back
+    to the raw English text instead of reading past the parallel vectors. */
+std::string bot_result_display_text(const bot_action &action,
+                                    std::size_t index) {
+    using engine::i18n::format;
+    namespace key = engine::i18n::key;
+    using engine::i18n::tr;
+
+    const std::string param = index < action.result_params.size()
+                                  ? action.result_params[index]
+                                  : std::string{};
+
+    switch (action.result_kinds[index]) {
+    case bot_tool_result_kind::Moved:
+        return format(key::botsToolResultMoved, param.c_str());
+
+    case bot_tool_result_kind::PathFound:
+        return format(key::botsToolResultPath, param.c_str());
+
+    case bot_tool_result_kind::PathNone:
+        return format(key::botsToolResultPathNone, param.c_str());
+
+    case bot_tool_result_kind::AlreadyThere:
+        return format(key::botsToolResultAlreadyThere, param.c_str());
+
+    case bot_tool_result_kind::UnknownScene:
+        return std::string(tr(key::botsToolResultUnknownScene));
+
+    case bot_tool_result_kind::NotAdjacent:
+        return std::string(tr(key::botsToolResultNotAdjacent));
+
+    case bot_tool_result_kind::ExpressionSet:
+        return format(key::botsToolResultExpression, param.c_str());
+
+    case bot_tool_result_kind::UnknownExpression:
+        return std::string(tr(key::botsToolResultUnknownExpression));
+
+    case bot_tool_result_kind::Nothing:
+        return std::string(tr(key::botsToolResultNothing));
+
+    case bot_tool_result_kind::UnknownTool:
+        return format(key::botsToolResultUnknownTool, param.c_str());
+    }
+
+    return action.results[index];
+}
+
+/** Appends the provider messages one normal call produced, reports the same
+    traffic to the admin windows, and applies the room actions: the
+    expression switch lands at once, the utterance publishes before anything
+    else moves, and a move the reply asked for defers until the utterance's
+    estimated voice has finished, so a walk never cuts the speech off. The
+    ordinals of the entries pushed here fold away: their content is already
+    in `messages`, so the next fold must not add it a second time. */
+void bot_finish_normal(server_state &state, server_bot &bot,
+                       const bot_call_result &result, std::uint64_t now) {
+    const data::map *map_ptr = server_map(state);
+    const data::map no_map;
+    const data::map &map_data = map_ptr != nullptr ? *map_ptr : no_map;
+
+    bot_fold_entries(bot);
+
+    engine::online::chat_message assistant;
+    assistant.role = "assistant";
+    assistant.content = result.result.content;
+    assistant.tool_calls = result.result.tool_calls;
+
+    bot.messages.push_back(std::move(assistant));
+
+    bot_action action = bot_apply_tool_calls(result.result.tool_calls, map_data,
+                                             bot.info.scene, bot.expressions);
+
+    action.speak = !result.result.content.empty();
+    action.speech = result.result.content;
+
+    for (std::size_t index = 0; index < result.result.tool_calls.size() &&
+                                index < action.results.size();
+         ++index) {
+        const engine::online::chat_tool_call &call =
+            result.result.tool_calls[index];
+
+        engine::online::chat_message tool_message;
+        tool_message.role = "tool";
+        tool_message.tool_call_id = call.id;
+        tool_message.content = action.results[index];
+
+        bot.messages.push_back(std::move(tool_message));
+
+        bot_push_entry(state, bot, bot_entry_kind::ToolCall, std::string_view{},
+                       bot_call_display_text(call));
+    }
+
+    for (std::size_t index = 0; index < action.results.size(); ++index) {
+        const std::string text = index < action.result_kinds.size()
+                                     ? bot_result_display_text(action, index)
+                                     : action.results[index];
+
+        bot_push_entry(state, bot, bot_entry_kind::ToolResult,
+                       std::string_view{}, text);
+    }
+
+    if (!result.result.content.empty()) {
+        bot_push_entry(state, bot, bot_entry_kind::Reply, bot.character_name,
+                       result.result.content);
+    }
+
+    bot.folded_ordinal = bot.next_ordinal - 1;
+
+    if (action.expression) {
+        bot_set_expression(state, bot, action.expression_index);
+    }
+
+    bool published = false;
+
+    if (action.speak && !action.speech.empty()) {
+        published = bot_speak(state, bot, action.speech);
+    }
+
+    if (action.move) {
+        const bool synthesis =
+            state.owner->voice_synthesis && state.owner->voice;
+
+        bot.pending_move = true;
+        bot.pending_move_scene = action.scene;
+
+        bot.pending_move_at_ticks =
+            now +
+            (published ? bot_voice_estimate_ms(action.speech, synthesis) : 0);
+    }
+
+    bot_record_usage(bot, result.result.usage);
+}
+
+/** Replaces the transcript with the fresh system prompt, the summary and the
+    last few messages, so the provider prefix starts small again; the summary
+    request went out before the replacement, so it saw the whole conversation.
+ */
+void bot_finish_compression(server_state &state, server_bot &bot,
+                            const bot_call_result &result) {
+    engine::online::chat_message system;
+    system.role = "system";
+
+    system.content =
+        bot_system_prompt(bot.character_name, bot.persona, bot.background);
+
+    engine::online::chat_message summary;
+    summary.role = "user";
+    summary.content = "Conversation summary: " + result.result.content;
+
+    std::vector<engine::online::chat_message> old = std::move(bot.messages);
+
+    bot.messages.clear();
+    bot.messages.push_back(std::move(system));
+    bot.messages.push_back(std::move(summary));
+
+    const std::size_t first = old.size() > bot_compression_keep
+                                  ? old.size() - bot_compression_keep
+                                  : 0;
+
+    for (std::size_t index = first; index < old.size(); ++index) {
+        bot.messages.push_back(std::move(old[index]));
+    }
+
+    bot_push_entry(state, bot, bot_entry_kind::Notice, std::string_view{},
+                   "botsNoticeCompressed");
+
+    /* The compression notice stays admin-window-only: the fold skips notices
+        other than the undelivered ones, so it never reaches the provider
+        messages. Entries heard while the compression call ran stay unfolded,
+        because advancing the watermark here would silently drop lines the
+        transcript never held; they bundle into the first user message of the
+        next normal call. */
+
+    bot_record_usage(bot, result.result.usage);
+}
+
+/** Reports one failed call once; the next attempt waits for the heartbeat,
+    so a provider outage cannot storm it with retries. */
+void bot_log_call_failure(const server_bot &bot, const std::string &error) {
+    const std::string detail = error.substr(0, bot_error_log_limit);
+
+    engine::core::log_write(
+        engine::core::log_level::Warning,
+        engine::i18n::format(engine::i18n::key::logBotsCallFailed,
+                             bot.character_name.c_str(), detail.c_str())
+            .c_str());
+}
+
+} // namespace
+
+void bot_brain_prepare(server_bot &bot) {
+    if (bot.chat == nullptr) {
+        bot.chat = std::make_shared<engine::online::chat_client>();
+    }
+
+    engine::online::chat_message system;
+    system.role = "system";
+
+    system.content =
+        bot_system_prompt(bot.character_name, bot.persona, bot.background);
+
+    bot.messages.clear();
+    bot.messages.push_back(std::move(system));
+
+    /** Entries fed before the persona arrived, such as a held role's history,
+        stay unfolded so the first update replays them after the fresh system
+        prompt. */
+    bot.folded_ordinal = 0;
+
+    bot.pending.reset();
+    bot.call_running = false;
+    bot.next_call_ticks = SDL_GetTicks() + bot_call_interval_ms;
+}
+
+void bot_brain_update(server_state &state, server_bot &bot) {
+    const std::uint64_t now = SDL_GetTicks();
+
+    if (bot.pending != nullptr && bot.pending->done.load()) {
+        const std::shared_ptr<bot_call_result> finished = bot.pending;
+        bot.pending.reset();
+        bot.call_running = false;
+
+        const bool failed = finished->failed;
+        const bool compression = finished->compression;
+        const engine::online::chat_usage usage = finished->result.usage;
+
+        /* The heartbeat resets before the finish, not after: a delivered
+            utterance schedules the bot's own next round inside the finish,
+            and that scheduling may only shorten the fresh heartbeat, never
+            be clobbered by it. The finish itself runs while the status still
+            reports Thinking, which the room-action predicate accepts. */
+        bot.next_call_ticks = now + bot_call_interval_ms;
+
+        if (failed) {
+            bot_log_call_failure(bot, finished->error);
+        } else if (compression) {
+            bot_finish_compression(state, bot, *finished);
+        } else {
+            bot_finish_normal(state, bot, *finished, now);
+        }
+
+        bot.status = bot_status::Joined;
+        bot_announce(state, bot);
+
+        if (!failed && !compression && bot_context_needs_compression(usage)) {
+            bot_start_call(state, bot, true, now);
+        }
+    }
+
+    if (!bot.call_running && bot.status == bot_status::Joined &&
+        state.bot_tasks != nullptr && now >= bot.next_call_ticks) {
+        bot_start_call(state, bot, false, now);
+    }
+}
+
+void bot_brain_detach(server_bot &bot) {
+    bot.pending.reset();
+    bot.chat.reset();
+    bot.messages.clear();
+    bot.call_running = false;
+}
+
+} // namespace mano::game::net

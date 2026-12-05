@@ -15,7 +15,7 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 11u);
+    REQUIRE(protocol_version == 13u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);

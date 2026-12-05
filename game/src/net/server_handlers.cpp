@@ -153,6 +153,24 @@ void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
                                    *static_cast<const message_kick *>(data));
 
         break;
+    case msg::Broadcast:
+        server_detail::handle_broadcast(
+            state, *peer, *static_cast<const message_broadcast *>(data));
+
+        break;
+    case msg::BotAdd:
+        server_detail::handle_bot_add(
+            state, *peer, *static_cast<const message_claim *>(data));
+
+        break;
+    case msg::BotListRequest:
+        server_detail::handle_bot_list(state, *peer);
+        break;
+    case msg::BotHistoryRequest:
+        server_detail::handle_bot_history(
+            state, *peer, *static_cast<const message_bot_request *>(data));
+
+        break;
     case msg::Pong:
         server_detail::handle_pong(state, *peer,
                                    *static_cast<const message_ping *>(data));

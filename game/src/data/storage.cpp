@@ -136,6 +136,11 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
         character_data.fish_audio_voice = it->get<std::string>();
     }
 
+    if (const auto it = root.find("persona");
+        it != root.end() && it->is_string()) {
+        character_data.persona = it->get<std::string>();
+    }
+
     if (const auto it = root.find("expressions");
         it != root.end() && it->is_array()) {
         for (const json &item : *it) {
@@ -220,6 +225,11 @@ bool parse_map(const std::string &directory, const std::string &dir_id,
     if (const auto it = root.find("thumbnail");
         it != root.end() && it->is_string()) {
         map_data.thumbnail = it->get<std::string>();
+    }
+
+    if (const auto it = root.find("background");
+        it != root.end() && it->is_string()) {
+        map_data.background = it->get<std::string>();
     }
 
     if (const auto it = root.find("spawn_scene");

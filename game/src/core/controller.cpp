@@ -118,6 +118,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     }
 
     game.lobby.host_roles = game.settings.lobby_host_roles;
+    game.lobby.bots = game.settings.bots;
 
     for (const engine::core::lobby_role &saved : game.settings.lobby_roles) {
         for (const data::character &character_data : game.data->characters()) {

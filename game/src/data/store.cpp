@@ -144,6 +144,7 @@ bool store::character_save(const character &character_data) {
     root["tts_language"] = static_cast<int>(character_data.speech_language);
     root["voice"] = character_data.voice;
     root["fish_audio_voice"] = character_data.fish_audio_voice;
+    root["persona"] = character_data.persona;
 
     nlohmann::ordered_json expressions = nlohmann::ordered_json::array();
 
@@ -208,6 +209,7 @@ bool store::map_save(const map &map_data) {
     root["id"] = map_data.id;
     root["name"] = map_data.name;
     root["thumbnail"] = map_data.thumbnail;
+    root["background"] = map_data.background;
     root["spawn_scene"] = map_data.spawn_scene;
 
     nlohmann::ordered_json scenes = nlohmann::ordered_json::array();

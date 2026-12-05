@@ -1,0 +1,271 @@
+# Bot prompts
+
+This document describes the complete prompt structure of the computer players
+(bots): what the host's brain sends to the online chat model on every call, in
+what format, and when a call happens. The single source of truth is the code:
+`game/src/net/bot_brain.cpp` builds the static parts (system prompt,
+situational prompt, tools), `game/src/net/server_bot_brain.cpp` drives the
+calls, and `game/src/net/server_bots_speech.cpp` schedules the triggers. Keep
+this document in sync when those change.
+
+## One call
+
+Every call sends one OpenAI-compatible chat completion with:
+
+- one `system` message: the standing instruction plus the persona, and the
+  world background when the map carries one,
+- one `user` message bundling everything the bot experienced since its last
+  call: the heard utterances, the observed events, the undelivered notices and
+  the situational prompt of this round, one line per entry joined by newlines
+  (a single entry yields that line alone),
+- the tool list of this round.
+
+Thinking is always requested at maximum (`thinking: true`, budget `200000`;
+`qwen4-max` alone rejects an explicit budget and gets the provider default).
+Streaming is on with `stream_options.include_usage`, so the token accounting
+in the admin window comes from the provider's usage fields, never from a local
+count. When the reported context passes 200 000 total tokens the next call is
+a compression call instead (see below).
+
+## System prompt
+
+`bot_system_prompt(character_name, persona, background = {})` builds:
+
+```text
+You are a character in the game world, and you play <character_name>. Your
+replies are treated directly as your speech; you cannot speak while the speech
+cooldown is active. Your speech can only be heard by people in the current
+scene and the scenes adjacent to it. You can call tools regardless of the
+speech cooldown. Your speech is spoken dialogue only: never narrate facial
+expressions, gestures, actions or inner thoughts, and never put anything in
+parentheses or brackets; say everything out loud as plain spoken sentences.
+Say exactly one sentence per reply; you will be prompted again after each
+delivered utterance, so continue longer thoughts over your following replies.
+Never speak to yourself: you never answer or continue your own utterances,
+and you only speak when somebody else is present.
+
+Your persona is as follows:
+
+---
+<persona>
+---
+```
+
+`<persona>` is the character's `人设` field from the character editor. A
+character that never saved a persona yields an empty section; fill the field
+for meaningful behavior.
+
+When the map carries a background setup, the same prompt ends with one more
+section after the persona, built the same way:
+
+```text
+
+The world background is as follows:
+
+---
+<background>
+---
+```
+
+An empty background adds nothing at all, so maps without one keep the exact
+same prompt bytes and the provider prefix cache survives unchanged.
+
+## Situational prompt
+
+Every round ends its bundled user message with one fresh situational line,
+built by `bot_situational_prompt(scene_name, present_names)`:
+
+```text
+Current scene: <scene>. Present here: <name>, <name>.
+```
+
+or `Current scene: <scene>. You are alone.` when nobody else stands there.
+The present list uses the same names the room lists: a player's character
+name, another bot's display name (the localized bots label followed by the
+character name, `电脑玩家 <character>` or `Bot <character>`), a held unique
+role's character name. It includes the calling bot itself.
+
+## Tools
+
+`bot_tools(expressions)` offers, in order:
+
+| Tool                     | Purpose                                    | Parameters                      |
+| ------------------------ | ------------------------------------------ | ------------------------------- |
+| `move_to_adjacent_scene` | Walk to an adjacent scene                  | `scene` (string, required)      |
+| `query_path_to_scene`    | List the scenes on the route to any scene  | `scene` (string, required)      |
+| `switch_expression`      | Show one of the character's expressions    | `expression` (string, required) |
+| `do_nothing`             | Stay put, keep the expression, say nothing | none                            |
+
+`switch_expression` disappears entirely when the character has no expressions,
+because a tool the model can never satisfy only wastes the round. The
+descriptions are fixed English strings; `switch_expression` appends
+`Available expressions: <a>, <b>, ...`. The JSON schemas verbatim:
+
+```json
+{"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]}
+{"type":"object","properties":{"scene":{"type":"string","description":"The name of the scene to find a path to"}},"required":["scene"]}
+{"type":"object","properties":{"expression":{"type":"string","description":"The name of the expression to show"}},"required":["expression"]}
+{"type":"object","properties":{}}
+```
+
+A reply may carry several tool calls at once; they compose (a move plus an
+expression switch both apply). Scene names resolve folded, so casing never
+matters, and a move is checked against the scene the bot stood in when it
+replied.
+
+## Context entries become provider messages
+
+Folding happens when a call is prepared and when a finished call is applied:
+the brain copies every context entry the transcript does not hold yet, in
+ordinal order (`bot_fold_entries`). All user-bound entries since the last
+fold bundle into one `user` message, one line per entry joined by newlines,
+empty lines skipped; a single entry yields that line as the whole content:
+
+| Entry kind                | Line in the bundled user message                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `Heard`                   | `<speaker>: <text>` — the speaker prefix lets the bot tell who said what                    |
+| `Situational`             | verbatim                                                                                    |
+| `Observed`                | verbatim — the room pushes the display sentence of a move, join or leave the bot saw        |
+| `Notice` (cooldown)       | `Your utterance was not delivered: the scene is still cooling down, so nobody heard it.`    |
+| `Notice` (nobody)         | `Your utterance was not spoken: nobody else is in the scene.`                               |
+| `Notice` (other)          | not folded — admin-window only                                                              |
+| `ToolCall` / `ToolResult` | not folded here — the brain appends the real provider messages itself when a call completes |
+| `Reply`                   | `assistant`, content verbatim — in practice the call finish appends replies directly        |
+
+The real provider traffic of a finished call is appended directly: the
+`assistant` message (content plus `tool_calls`), then one `tool` message per
+call, carrying the call id and one feedback line each:
+
+| Tool call outcome            | Feedback line                          |
+| ---------------------------- | -------------------------------------- |
+| Move accepted                | `You moved to <scene>.`                |
+| Move to a non-adjacent scene | `That scene is not adjacent to you.`   |
+| Unknown scene name           | `Unknown scene.`                       |
+| Path query, already there    | `You are already in <scene>.`          |
+| Path query, reachable        | `The path is: <scene>, <scene>, ...`   |
+| Path query, unreachable      | `No path leads to <scene>.`            |
+| Expression accepted          | `Your expression is now <expression>.` |
+| Unknown expression           | `Unknown expression.`                  |
+| `do_nothing`                 | `You do nothing.`                      |
+| Unknown tool                 | `Unknown tool.`                        |
+
+When a bot takes over a host-provided unique role, the role's retained history
+enters the context as `Heard` entries (one per line, speaker prefixed), so the
+bot continues the conversation the role left off.
+
+The admin window reads the same tool traffic in its own language: every tool
+call and result becomes an entry rendered through the `botsToolCall*` and
+`botsToolResult*` keys, naming the scene or expression the call was about, so
+the window's language never leaks into the model-facing English lines above.
+A result without its parallel kind falls back to the raw English line.
+
+## How a reply applies
+
+A finished normal call applies its actions in a fixed order:
+
+1. the expression switch lands at once — it is cosmetic and never waits;
+2. the utterance publishes through the room's chat pipeline (moderation,
+   cooldown and synthesis). When the scene is still cooling down or nobody
+   else shares the scene, the utterance is not spoken and the matching
+   undelivered notice enters the context instead;
+3. a move the reply asked for defers: it applies once the utterance's
+   estimated voice has finished playing, or at once on the next tick when
+   nothing was published, so a walk never cuts the bot's own speech off.
+
+## When a call happens
+
+- Heartbeat: 30 s after every finished call.
+- Audible utterance: any utterance the bot hears (same scene or an adjacent
+  scene the room's voice rule lets through) schedules a call at
+  `accepted + scene cooldown remaining + voice estimate + 1–3 s jitter`. The
+  voice estimate pays 300 ms per CJK glyph and 75 ms per other glyph, at
+  least 200 ms, and zero when the room does not synthesize speech.
+- Suppression: among the listener bots standing in the speaker's scene only
+  the lowest player id schedules that utterance; bots in adjacent scenes all
+  do. A bot whose call is already running keeps the entry but skips the
+  scheduling.
+- Self-trigger: the speaker's own delivered utterance schedules its next
+  round the same way. Combined with the one-sentence-per-reply rule this is
+  how a bot speaks consecutively; a round with an empty reply or only
+  `do_nothing` stops the chain and the heartbeat takes over.
+- A reply attempted while the scene is still cooling down is dropped, kept in
+  context, and reported to the bot by the cooldown notice above.
+
+## Compression
+
+When the usage of a normal call reports more than 200 000 total tokens, the
+brain immediately starts a compression call: the same model, same options and
+maximum thinking, but no tools, so a summarizer cannot answer with a tool
+call. The two messages (`bot_compression_messages`):
+
+- `system`: `You summarize roleplay conversations. Write a compact
+third-person summary that keeps every fact another character would notice:
+who is where, what happened, what was said and by whom, in the order it
+happened. Keep the language the conversation used.`
+- `user`: the whole transcript serialized by `bot_transcript_text`, one line
+  per provider message — `[system] <content>`, heard lines verbatim (they
+  already carry their speaker prefix), `You said: <content>` for assistant
+  replies, `You called <name>(<arguments>)` per tool call, and
+  `Tool result: <content>` per tool message.
+
+The summary replaces the transcript: fresh system prompt (persona and world
+background, identical to a normal call), one user message
+`Conversation summary: <summary>`, then the last four provider messages of
+the old transcript. The admin window shows a localization-keyed notice that
+the context was compressed; that notice never enters the provider messages,
+while utterances heard while the compression call ran stay unfolded and
+bundle into the first user message of the next normal call.
+
+## Usage accounting
+
+`context_tokens` is the provider's `usage.total_tokens`, falling back to
+`prompt_tokens` when a provider reports no total. `cache_permille` is the
+cached share of the prompt tokens, taken from the usage's cached-token fields
+(`prompt_tokens_details.cached_tokens`, or DeepSeek's
+`prompt_cache_hit_tokens`). The admin window footer shows both; nothing is
+computed locally.
+
+## Worked example
+
+The host created the room `Kiang 世界` (29 scenes, among them the cell block
+`牢房1`–`牢房7` around the hub `牢房过道`, and `图书室` reachable only through
+`楼梯`). The room allows bots, with the model `qwen3.8-flash`. The admin adds
+a bot for the character `樱羽艾玛` (expressions `正常, 哭泣, 生气, 坚决, 震惊`),
+whose persona reads:
+
+```text
+你是幽灵牢房里的少女，说话简短、直接，对陌生人不设防，但对善意毫无抵抗力。
+```
+
+The bot spawns in `牢房过道`; the player `橘雪莉` stands there too. The call
+then sends:
+
+```json
+[
+  {
+    "role": "system",
+    "content": "You are a character in the game world, and you play 樱羽艾玛. Your replies are treated directly as your speech; you cannot speak while the speech cooldown is active. Your speech can only be heard by people in the current scene and the scenes adjacent to it. You can call tools regardless of the speech cooldown. Your speech is spoken dialogue only: never narrate facial expressions, gestures, actions or inner thoughts, and never put anything in parentheses or brackets; say everything out loud as plain spoken sentences. Say exactly one sentence per reply; you will be prompted again after each delivered utterance, so continue longer thoughts over your following replies. Never speak to yourself: you never answer or continue your own utterances, and you only speak when somebody else is present.\n\nYour persona is as follows:\n\n---\n你是幽灵牢房里的少女，说话简短、直接，对陌生人不设防，但对善意毫无抵抗力。\n---"
+  },
+  {
+    "role": "user",
+    "content": "橘雪莉: 艾玛？你也醒了吗？\nCurrent scene: 牢房过道. Present here: 橘雪莉, 电脑玩家 樱羽艾玛."
+  }
+]
+```
+
+with the four tools attached. The heard line and the situational prompt of
+this round share the one bundled user message. The model answers
+`我们得先离开这条过道。`, which the room publishes as the bot's utterance once
+moderation, cooldown and synthesis accept it. That delivered utterance then
+schedules the bot's own next round, so the following call bundles the fresh
+situational prompt as a one-line user message and the model continues, for
+example with a tool call:
+
+```json
+{ "name": "query_path_to_scene", "arguments": { "scene": "图书室" } }
+```
+
+which folds into a `tool` message `The path is: 审判庭入口过道, 玄关大厅,
+楼梯, 图书室.` the model reads on its next round. A later round could switch
+the expression with `{"name": "switch_expression", "arguments":
+{"expression": "坚决"}}` or stay silent with `do_nothing`.

@@ -36,6 +36,13 @@ struct settings {
     std::string online_mt_provider;
     std::string online_mt_model;
     std::string online_mt_key;
+
+    /** Computer players: enabled at new game and their online chat model. */
+    bool bots = false;
+
+    std::string bots_provider;
+    std::string bots_model;
+    std::string bots_key;
 };
 
 /** Locale-aware default settings. */

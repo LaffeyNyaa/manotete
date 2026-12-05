@@ -21,8 +21,8 @@ struct online_voice_job {
     bool wanted = false;
 };
 
-/** The online configuration modal of one voice stage. */
-enum class online_config_dialog { Tts, Mt };
+/** The online configuration modal of one voice or chat stage. */
+enum class online_config_dialog { Tts, Mt, Bots };
 
 /** The draft and fade state of one online configuration modal. */
 struct online_config_modal {
@@ -55,10 +55,16 @@ struct online_voices_modal {
 struct online_api_state {
     online_config_modal tts;
     online_config_modal mt;
+
+    /** The computer players' chat model window; the new-game screen owns it,
+        so the script editor never opens it. */
+    online_config_modal bots;
+
     online_voices_modal voices;
     std::string label_language;
     std::vector<std::string> tts_provider_labels;
     std::vector<std::string> mt_provider_labels;
+    std::vector<std::string> bots_provider_labels;
 };
 
 namespace online_api_dialog {
@@ -95,8 +101,9 @@ void cancel(online_api_state &state);
 void draw(core::state &game, online_api_state &state,
           std::string_view voices_screen);
 
-/** The `online_tts`/`online_mt` flag of a stage, so both screens toggle the
-    setting the engine reads. */
+/** The stored online flag of a stage, so both screens toggle the setting the
+    engine reads; the bots stage has no local backend, so its stored enable
+    flag is only ever read back. */
 bool &online_flag(core::state &game, online_config_dialog dialog);
 
 /** Whether the stage's online switch reads as on; a missing local backend

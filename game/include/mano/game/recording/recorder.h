@@ -38,6 +38,10 @@ class recorder {
     /** Captures an utterance; `scene` is the speaker's scene. */
     void capture_chat(const net::message_chat &chat, std::int32_t scene);
 
+    /** Captures a map-wide broadcast as a speakerless chat event that reaches
+        every scene. */
+    void capture_broadcast(const net::message_broadcast &broadcast);
+
     /** Captures one streamed voice chunk of an utterance, assembling its clip
         until the closing chunk arrives. */
     void capture_voice(const net::message_voice &message,

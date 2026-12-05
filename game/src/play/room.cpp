@@ -536,6 +536,34 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text) {
     }
 }
 
+void handle_broadcast(room &target, std::string_view text) {
+    if (text.empty()) {
+        return;
+    }
+
+    /** A broadcast has no speaker, so the dialog shows bare text in every
+        scene without an audibility check, and the standing group stays as the
+        last utterance left it. */
+    target.dialog_speaker_name.clear();
+
+    target.dialog_color = {};
+    target.dialog_text = std::string(text);
+    ++target.dialog_generation;
+    target.dialog_active = true;
+    target.dialog_voice = false;
+
+    if (target.history.size() >= history_limit) {
+        target.history.erase(target.history.begin());
+    }
+
+    /** Each broadcast keeps its own history line: a merge would pretend a
+        speaker repeated itself. */
+    history_line entry;
+
+    entry.text = std::string(text);
+    target.history.push_back(std::move(entry));
+}
+
 void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count) {
     for (std::size_t index = 0; index < count; ++index) {

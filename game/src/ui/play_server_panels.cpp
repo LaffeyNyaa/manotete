@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -16,6 +17,7 @@
 
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
+#include "mano/game/net/session.h"
 #include "mano/game/play/room.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/play_shared.h"
@@ -54,6 +56,10 @@ constexpr float kick_modal_width = 640.0f;
 constexpr float kick_button_padding = 10.0f;
 constexpr int kick_button_size = 14;
 constexpr float kick_button_height = 26.0f;
+
+constexpr float broadcast_modal_width = 460.0f;
+constexpr float broadcast_modal_height = 184.0f;
+constexpr float broadcast_button_padding = 16.0f;
 
 std::string_view ping_text(std::uint32_t ping, std::array<char, 32> &buffer) {
     SDL_snprintf(buffer.data(), buffer.size(),
@@ -235,11 +241,13 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     const play::room &room = *core::active_play_room(game);
     const rect body = overlay_body(frame);
 
-    // The fading login and kick windows draw above this panel, so the panel
-    // must stay quiet while either of them is still visible.
+    // The fading login, kick, broadcast and bots windows draw above this
+    // panel, so the panel must stay quiet while any of them is still visible.
     std::optional<input_block> modal_guard;
 
-    if (state.admin_login.current > 0.0f || state.kick.current > 0.0f) {
+    if (state.admin_login.current > 0.0f || state.kick.current > 0.0f ||
+        state.broadcast.current > 0.0f || state.bots.current > 0.0f ||
+        state.bots_add.current > 0.0f) {
         modal_guard.emplace(frame);
     }
 
@@ -272,11 +280,58 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         state.kick_modal_open = true;
     }
 
+    /** The broadcast entry measures its own label: only it has a text-sized
+        width, the fixed rows would clip a localized label. */
+    const std::string_view broadcast_label =
+        engine::i18n::tr(engine::i18n::key::adminBroadcast);
+
+    const float broadcast_width =
+        frame.text->measure(broadcast_label,
+                            engine::ui::make_text_style(
+                                admin_button_size, engine::ui::theme::body_text,
+                                text_align::Left, 0.0f)) +
+        (broadcast_button_padding + engine::ui::theme::stroke) * 2.0f;
+
+    const rect broadcast_box{body.x, kick_box.bottom() + admin_button_gap,
+                             broadcast_width, admin_button_height};
+
+    button_style broadcast_style = style;
+    broadcast_style.disabled = !room.admin_logged;
+
+    if (engine::ui::button(frame, widget_key("play-admin-broadcast"),
+                           broadcast_box, broadcast_label, broadcast_style) &&
+        room.admin_logged && game.session != nullptr) {
+        state.broadcast_modal_open = true;
+    }
+
+    float status_y = broadcast_box.bottom() + admin_status_gap;
+
+    /** The room offers computer players only when it was created with them
+        allowed, so the button joins the admin entries only then; like the kick
+        entry it answers once an admin is logged in. */
+    if (game.session != nullptr && game.session->bots_enabled) {
+        button_style bots_style = style;
+        bots_style.disabled = !room.admin_logged;
+
+        const rect bots_box{body.x, broadcast_box.bottom() + admin_button_gap,
+                            body.w, admin_button_height};
+
+        if (engine::ui::button(frame, widget_key("play-admin-bots"), bots_box,
+                               engine::i18n::tr(engine::i18n::key::botsTitle),
+                               bots_style) &&
+            room.admin_logged) {
+            state.bots_open = true;
+
+            net::send_bot_list_request(*game.session);
+        }
+
+        status_y = bots_box.bottom() + admin_status_gap;
+    }
+
     if (room.admin_logged) {
         label(frame,
 
-              {body.x, kick_box.bottom() + admin_status_gap, body.w,
-               admin_status_height},
+              {body.x, status_y, body.w, admin_status_height},
 
               engine::i18n::tr(engine::i18n::key::admin),
               static_cast<int>(engine::ui::theme::body_size),
@@ -350,6 +405,79 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
     } else if (action == dialog_action::Cancel) {
         state.admin_password.clear();
         state.admin_modal_open = false;
+    }
+}
+
+void draw_broadcast_modal(core::state &game, frame_state &frame,
+                          play_state &state, bool open) {
+    const float opacity = std::clamp(state.broadcast.current, 0.0f, 1.0f);
+
+    const bool ready = open && state.broadcast.current >= 1.0f &&
+                       state.broadcast.target >= 1.0f;
+
+    std::optional<input_block> guard;
+
+    if (!ready) {
+        guard.emplace(frame);
+    }
+
+    engine::ui::modal_backdrop(frame, opacity);
+
+    const rect box{
+        (static_cast<float>(frame.dp_width) - broadcast_modal_width) * 0.5f,
+        (static_cast<float>(frame.dp_height) - broadcast_modal_height) * 0.5f,
+        broadcast_modal_width, broadcast_modal_height};
+
+    const rect area = dialog_panel(
+        frame, box, engine::i18n::tr(engine::i18n::key::adminBroadcastTitle),
+        opacity);
+
+    const row_boxes row = split_row(area, area.y + row_gap);
+
+    field_label(frame, row.label,
+                engine::i18n::tr(engine::i18n::key::adminBroadcastText),
+                opacity);
+
+    engine::ui::text_input(frame, widget_key("play-admin-broadcast"),
+                           row.control, state.broadcast_text,
+                           net::chat_capacity - 1, false, opacity);
+
+    const rect footer{
+        area.x, area.y + row_gap + engine::ui::row_height + modal_footer_gap,
+        area.w, engine::ui::theme::modal_footer_height};
+
+    const dialog_action action = dialog_footer(
+        frame, footer, engine::i18n::tr(engine::i18n::key::commonConfirm),
+        engine::i18n::tr(engine::i18n::key::commonCancel), false,
+        !state.broadcast_text.empty(), opacity,
+        widget_key("server-dialog-confirm"),
+        widget_key("server-dialog-cancel"));
+
+    if (!ready) {
+        return;
+    }
+
+    bool submit = action == dialog_action::Confirm;
+
+    if (enter_pressed(frame)) {
+        submit = true;
+    }
+
+    if (submit && !state.broadcast_text.empty() && game.session != nullptr) {
+        net::message_broadcast message;
+        std::memset(&message, 0, sizeof(message));
+
+        net::wire_copy(message.text, sizeof(message.text),
+                       state.broadcast_text);
+
+        net::client_send(*game.session, net::msg::Broadcast, &message,
+                         sizeof(message));
+
+        state.broadcast_text.clear();
+        state.broadcast_modal_open = false;
+    } else if (action == dialog_action::Cancel) {
+        state.broadcast_text.clear();
+        state.broadcast_modal_open = false;
     }
 }
 

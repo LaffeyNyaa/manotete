@@ -253,6 +253,10 @@ struct lobby_state {
     /** The room supplies its own role list instead of each player's. */
     bool host_roles = false;
 
+    /** The room hosts computer players driven by the configured online chat
+        model; the setting travels with the room configuration. */
+    bool bots = false;
+
     bool role_list_open = false;
 
     std::vector<host_role> prepared_roles;

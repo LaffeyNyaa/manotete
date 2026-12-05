@@ -37,4 +37,8 @@ void draw_fish_voice(core::state &game, frame_state &frame,
 void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                       bool interactive);
 
+/** Handles the delete and package message dialogs of the editor. */
+void update_dialogs(core::state &game, frame_state &frame,
+                    character_state &view);
+
 } // namespace mano::game::ui

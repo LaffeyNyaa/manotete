@@ -225,6 +225,7 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         REQUIRE(mano::game::data::character_rename(source, 0, "Alice").empty());
 
         actor.voice = "characters/Alice/voice.mp3";
+        actor.persona = "爱丽丝的设定：\n第一行。\nSecond line.";
         actor.expression_add("smile", "characters/Alice/smile.webp");
 
         source.character_save(actor);
@@ -271,6 +272,9 @@ TEST_CASE("character packages round trip and reload", "[package]") {
 
         REQUIRE(target.characters()[index].voice ==
                 "characters/Alice/voice.mp3");
+
+        REQUIRE(target.characters()[index].persona ==
+                "爱丽丝的设定：\n第一行。\nSecond line.");
 
         REQUIRE(target.characters()[index].expressions.size() == 1);
         REQUIRE(target.characters()[index].expressions[0].name == "smile");

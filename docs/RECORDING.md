@@ -9,7 +9,7 @@
 - `manifest.json`: format version, protocol version, room and map names, wall-clock start and end, playable duration, thumbnail asset path, whether the room synthesized speech, and whether the recording was recovered from an interrupted session.
 - `map.json`: the map the room played on, with every image, music and thumbnail path relative to `assets/`.
 - `characters.jsonl`: one definition line per character seen during the session, appended when the character first appears.
-- `events.jsonl`: one JSON event per line, timestamped in milliseconds from the start: room snapshot, chat line, completed voice clip, voice status stage, and global music ordinal.
+- `events.jsonl`: one JSON event per line, timestamped in milliseconds from the start: room snapshot, chat line, completed voice clip, voice status stage, and global music ordinal. A map-wide broadcast records as a chat line with no speaker (`speaker` 0) and no scene (`scene` -1).
 - `assets/`: every used asset copied verbatim under its original relative path (map json, thumbnail, scene images, music, character json, sprites, voice samples), so the directory can be played anywhere.
 - `voices/<n>.mp3`: every voice clip of the session, encoded as mono MP3 at the recorded sample rate.
 - `done`: the finalization marker; its absence means the game did not exit normally.
@@ -42,6 +42,7 @@
 - Playback enters the same play screen as an observer: no character selection, no speech input, the server panel and its recorded player list and ping are shown as they were, and the present-character list omits observers.
 - The timeline sits above the row of play buttons above the dialog box, showing `current s / total s`. Clicking or dragging seeks; while dragging the playback pauses and the state at the target time is prepared on a worker, then playback resumes from the new position.
 - A voice that is still sounding at the seek target resumes from the matching offset. Voices are decoded from the recorded `voices/<n>.mp3` files; replay never synthesizes speech on the spot. Each voice is scheduled at the recorded start of its first chunk, not at the time its encode finished, so a slow encode never shifts it on the replay timeline.
+- A recorded map-wide broadcast replays as a speakerless utterance every scene sees: it fills the dialog box without a name, keeps a bare text line in the history, and the menu backdrop subtitles it without a speaker.
 - Global music follows the host-published playlist ordinal recorded in the journal: a scene's own track still wins while it plays, and a seek to a position with the same ordinal keeps the current track running instead of restarting it; a different ordinal starts that track from its beginning. Playback stops at the end of the recording and offers play/pause.
 - Loading, seeking, state rebuilding and voice decoding all run on background threads; the room shown to the interface only swaps when the new state is ready.
 - Sprites animate exactly like the played stage, including the expression cross-fade and a `0.35` s cross-fade when the speaking group changes. Every character's expression sprites are preloaded when the recording loads, just as a live room preloads them: otherwise an expression change would begin its cross-fade before the incoming sprite reached the GPU, and the character would go half-transparent while the new texture uploaded.

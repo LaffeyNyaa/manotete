@@ -20,6 +20,7 @@
 #include "mano/game/data/library_index.h"
 #include "mano/game/net/resource_store.h"
 #include "mano/game/net/server.h"
+#include "mano/game/play/presentation.h"
 #include "mano/game/recording/recorder.h"
 
 namespace mano::game::net {
@@ -202,6 +203,7 @@ void handle_client_message(session &session_data, std::uint32_t type,
         session_data.voice_backend.tts_online = welcome->voice_online != 0;
         session_data.voice_backend.mt_online = welcome->mt_online != 0;
         session_data.host_characters = welcome->host_characters != 0;
+        session_data.bots_enabled = welcome->bots_enabled != 0;
         session_data.welcome_received = true;
         session_data.has_thumbnail_hash = welcome->has_thumbnail != 0;
 
@@ -416,6 +418,23 @@ void handle_client_message(session &session_data, std::uint32_t type,
         break;
     }
 
+    case static_cast<std::uint32_t>(msg::Broadcast): {
+        const message_broadcast &broadcast =
+            *static_cast<const message_broadcast *>(data);
+
+        const std::string text{wire_text(broadcast.text, chat_capacity)};
+
+        if (!text.empty()) {
+            play::handle_broadcast(session_data, text);
+
+            if (session_data.game->recorder != nullptr) {
+                session_data.game->recorder->capture_broadcast(broadcast);
+            }
+        }
+
+        break;
+    }
+
     case static_cast<std::uint32_t>(msg::Voice): {
         const message_voice *message = static_cast<const message_voice *>(data);
         const std::size_t frame_count = message->frame_count;
@@ -623,6 +642,35 @@ void handle_client_message(session &session_data, std::uint32_t type,
         apply_global_music(session_data, music.index);
         break;
     }
+
+    case static_cast<std::uint32_t>(msg::BotList): {
+        handle_bot_list(session_data,
+                        *static_cast<const message_bot_list *>(data));
+
+        break;
+    }
+
+    case static_cast<std::uint32_t>(msg::BotState): {
+        handle_bot_state(session_data,
+                         *static_cast<const message_bot_state *>(data));
+
+        break;
+    }
+
+    case static_cast<std::uint32_t>(msg::BotEntry): {
+        handle_bot_entry(session_data,
+                         *static_cast<const message_bot_entry *>(data));
+
+        break;
+    }
+
+    case static_cast<std::uint32_t>(msg::BotResult): {
+        handle_bot_result(session_data,
+                          *static_cast<const message_bot_result *>(data));
+
+        break;
+    }
+
     default:
         break;
     }

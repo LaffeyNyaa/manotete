@@ -1,0 +1,453 @@
+#include "mano/game/net/bot_brain.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+namespace mano::game::net {
+namespace {
+
+using json = nlohmann::json;
+
+/** The scene index whose folded display name matches `name`, or SIZE_MAX; an
+    empty name never resolves, so a missing argument reads as unknown. */
+std::size_t scene_index_folded(const data::map &map_data,
+                               std::string_view name) {
+    const std::string folded = data::name_folded(name);
+
+    if (folded.empty()) {
+        return SIZE_MAX;
+    }
+
+    for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
+        if (data::name_folded(map_data.scenes[index].name) == folded) {
+            return index;
+        }
+    }
+
+    return SIZE_MAX;
+}
+
+/** The string value of one JSON object member, or empty when the arguments
+    are not an object holding a string there. */
+std::string string_argument(const std::string &arguments,
+                            std::string_view key) {
+    const json parsed = json::parse(arguments, nullptr, false);
+
+    if (parsed.is_discarded() || !parsed.is_object()) {
+        return {};
+    }
+
+    const auto member = parsed.find(key);
+
+    if (member == parsed.end() || !member->is_string()) {
+        return {};
+    }
+
+    return member->get<std::string>();
+}
+
+std::string join_names(const std::vector<std::string> &names) {
+    std::string joined;
+
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        if (index > 0) {
+            joined += ", ";
+        }
+
+        joined += names[index];
+    }
+
+    return joined;
+}
+
+engine::online::chat_tool make_tool(std::string name, std::string description,
+                                    std::string parameters_json) {
+    engine::online::chat_tool tool;
+    tool.name = std::move(name);
+    tool.description = std::move(description);
+    tool.parameters_json = std::move(parameters_json);
+    return tool;
+}
+
+} // namespace
+
+std::string bot_system_prompt(std::string_view character_name,
+                              std::string_view persona,
+                              std::string_view background) {
+    std::string prompt = "You are a character in the game world, and you play ";
+    prompt += character_name;
+
+    prompt += ". Your replies are treated directly as your speech; you cannot "
+              "speak while the speech cooldown is active. Your speech can only "
+              "be heard by people in the current scene and the scenes adjacent "
+              "to it. You can call tools regardless of the speech cooldown. "
+              "Your speech is spoken dialogue only: never narrate facial "
+              "expressions, gestures, actions or inner thoughts, and never put "
+              "anything in parentheses or brackets; say everything out loud as "
+              "plain spoken sentences. Say exactly one sentence per reply; you "
+              "will be prompted again after each delivered utterance, so "
+              "continue longer thoughts over your following replies. Never "
+              "speak to yourself: you never answer or continue your own "
+              "utterances, and you only speak when somebody else is present."
+              "\n\nYour persona is as follows:\n\n---\n";
+
+    prompt += persona;
+    prompt += "\n---";
+
+    if (!background.empty()) {
+        prompt += "\n\nThe world background is as follows:\n\n---\n";
+        prompt += background;
+        prompt += "\n---";
+    }
+
+    return prompt;
+}
+
+std::string
+bot_situational_prompt(std::string_view scene_name,
+                       const std::vector<std::string> &present_names) {
+    std::string prompt = "Current scene: ";
+    prompt += scene_name;
+    prompt += ". ";
+
+    if (present_names.empty()) {
+        prompt += "You are alone.";
+    } else {
+        prompt += "Present here: ";
+        prompt += join_names(present_names);
+        prompt += ".";
+    }
+
+    return prompt;
+}
+
+std::string bot_heard_text(std::string_view speaker, std::string_view text) {
+    if (speaker.empty()) {
+        return std::string(text);
+    }
+
+    return std::string(speaker) + ": " + std::string(text);
+}
+
+std::vector<engine::online::chat_tool>
+bot_tools(const std::vector<std::string> &expressions) {
+    std::vector<engine::online::chat_tool> tools;
+    tools.reserve(4);
+
+    tools.push_back(make_tool(
+        "move_to_adjacent_scene",
+        "Walk from the scene you are in to one of the scenes adjacent to it.",
+        R"({"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]})"));
+
+    tools.push_back(make_tool(
+        "query_path_to_scene",
+        "List the scenes to walk through, in order, to reach any scene of the "
+        "map.",
+        R"({"type":"object","properties":{"scene":{"type":"string","description":"The name of the scene to find a path to"}},"required":["scene"]})"));
+
+    if (!expressions.empty()) {
+        tools.push_back(make_tool(
+            "switch_expression",
+            "Change the expression your character currently shows.\n\n"
+            "Available expressions: " +
+                join_names(expressions),
+            R"({"type":"object","properties":{"expression":{"type":"string","description":"The name of the expression to show"}},"required":["expression"]})"));
+    }
+
+    tools.push_back(make_tool(
+        "do_nothing",
+        "Stay in the scene, keep the current expression and say nothing.",
+        R"({"type":"object","properties":{}})"));
+
+    return tools;
+}
+
+std::string bot_tool_argument(std::string_view arguments,
+                              std::string_view name) {
+    return string_argument(std::string(arguments), name);
+}
+
+bot_action
+bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
+                     const data::map &map_data, std::int32_t scene,
+                     const std::vector<std::string> &expressions) {
+    bot_action action;
+
+    for (const engine::online::chat_tool_call &call_data : calls) {
+        if (call_data.name == "move_to_adjacent_scene") {
+            const std::string requested =
+                string_argument(call_data.arguments, "scene");
+
+            const std::size_t target = scene_index_folded(map_data, requested);
+
+            if (target == SIZE_MAX) {
+                action.results.push_back("Unknown scene.");
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::UnknownScene);
+            } else if (scene < 0 ||
+                       static_cast<std::size_t>(scene) >=
+                           map_data.scenes.size() ||
+                       !map_data.scene_is_adjacent(
+                           static_cast<std::size_t>(scene), target)) {
+                action.results.push_back("That scene is not adjacent to you.");
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::NotAdjacent);
+            } else {
+                action.move = true;
+                action.scene = static_cast<std::int32_t>(target);
+
+                action.results.push_back("You moved to " +
+                                         map_data.scenes[target].name + ".");
+
+                action.result_params.push_back(map_data.scenes[target].name);
+                action.result_kinds.push_back(bot_tool_result_kind::Moved);
+            }
+
+            continue;
+        }
+
+        if (call_data.name == "query_path_to_scene") {
+            const std::string requested =
+                string_argument(call_data.arguments, "scene");
+
+            const std::size_t target = scene_index_folded(map_data, requested);
+
+            if (target == SIZE_MAX) {
+                action.results.push_back("Unknown scene.");
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::UnknownScene);
+            } else if (target == static_cast<std::size_t>(scene)) {
+                action.results.push_back("You are already in " +
+                                         map_data.scenes[target].name + ".");
+
+                action.result_params.push_back(map_data.scenes[target].name);
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::AlreadyThere);
+            } else {
+                const std::vector<std::int32_t> path = bot_path_to_scene(
+                    map_data, scene, static_cast<std::int32_t>(target));
+
+                if (path.empty()) {
+                    action.results.push_back("No path leads to " +
+                                             map_data.scenes[target].name +
+                                             ".");
+
+                    action.result_params.push_back(
+                        map_data.scenes[target].name);
+
+                    action.result_kinds.push_back(
+                        bot_tool_result_kind::PathNone);
+                } else {
+                    std::string names;
+
+                    for (std::size_t index = 0; index < path.size(); ++index) {
+                        if (index > 0) {
+                            names += ", ";
+                        }
+
+                        const std::size_t step =
+                            static_cast<std::size_t>(path[index]);
+
+                        names += map_data.scenes[step].name;
+                    }
+
+                    action.results.push_back("The path is: " + names + ".");
+                    action.result_params.push_back(names);
+
+                    action.result_kinds.push_back(
+                        bot_tool_result_kind::PathFound);
+                }
+            }
+
+            continue;
+        }
+
+        if (call_data.name == "switch_expression") {
+            const std::string requested =
+                string_argument(call_data.arguments, "expression");
+
+            const auto found =
+                std::find(expressions.begin(), expressions.end(), requested);
+
+            if (found == expressions.end()) {
+                action.results.push_back("Unknown expression.");
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::UnknownExpression);
+            } else {
+                action.expression = true;
+
+                action.expression_index =
+                    static_cast<std::uint32_t>(found - expressions.begin());
+
+                action.results.push_back("Your expression is now " + *found +
+                                         ".");
+
+                action.result_params.push_back(*found);
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::ExpressionSet);
+            }
+
+            continue;
+        }
+
+        if (call_data.name == "do_nothing") {
+            action.noop = true;
+            action.results.push_back("You do nothing.");
+            action.result_kinds.push_back(bot_tool_result_kind::Nothing);
+            continue;
+        }
+
+        action.results.push_back("Unknown tool.");
+        action.result_params.push_back(call_data.name);
+        action.result_kinds.push_back(bot_tool_result_kind::UnknownTool);
+    }
+
+    return action;
+}
+
+std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
+                                            std::int32_t from,
+                                            std::int32_t to) {
+    const std::size_t count = map_data.scenes.size();
+
+    if (from < 0 || to < 0 || from == to ||
+        static_cast<std::size_t>(from) >= count ||
+        static_cast<std::size_t>(to) >= count) {
+        return {};
+    }
+
+    std::vector<std::int32_t> parent(count, -1);
+    std::vector<bool> visited(count, false);
+    std::vector<std::int32_t> queue;
+    queue.reserve(count);
+    queue.push_back(from);
+    visited[static_cast<std::size_t>(from)] = true;
+
+    for (std::size_t head = 0;
+         head < queue.size() && !visited[static_cast<std::size_t>(to)];
+         ++head) {
+        const std::size_t current = static_cast<std::size_t>(queue[head]);
+
+        for (int next : map_data.scenes[current].adjacent) {
+            if (next < 0 || static_cast<std::size_t>(next) >= count) {
+                continue;
+            }
+
+            const std::size_t neighbor = static_cast<std::size_t>(next);
+
+            if (visited[neighbor]) {
+                continue;
+            }
+
+            visited[neighbor] = true;
+            parent[neighbor] = static_cast<std::int32_t>(current);
+            queue.push_back(next);
+        }
+    }
+
+    if (!visited[static_cast<std::size_t>(to)]) {
+        return {};
+    }
+
+    std::vector<std::int32_t> path;
+
+    for (std::int32_t step = to; step != from;
+         step = parent[static_cast<std::size_t>(step)]) {
+        path.push_back(step);
+    }
+
+    std::reverse(path.begin(), path.end());
+
+    return path;
+}
+
+std::uint32_t bot_thinking_budget(std::string_view model) {
+    return model == "qwen4-max" ? 0u : 200000u;
+}
+
+bool bot_context_needs_compression(const engine::online::chat_usage &usage) {
+    return usage.total_tokens > 200000;
+}
+
+std::string bot_transcript_text(
+    const std::vector<engine::online::chat_message> &transcript) {
+    std::vector<std::string> lines;
+    lines.reserve(transcript.size());
+
+    for (const engine::online::chat_message &message : transcript) {
+        if (message.role == "system") {
+            lines.push_back("[system] " + message.content);
+            continue;
+        }
+
+        if (message.role == "assistant") {
+            if (message.tool_calls.empty()) {
+                lines.push_back("You said: " + message.content);
+                continue;
+            }
+
+            for (const engine::online::chat_tool_call &call :
+                 message.tool_calls) {
+                lines.push_back("You called " + call.name + "(" +
+                                call.arguments + ")");
+            }
+
+            continue;
+        }
+
+        if (message.role == "tool") {
+            lines.push_back("Tool result: " + message.content);
+            continue;
+        }
+
+        lines.push_back(message.content);
+    }
+
+    std::string text;
+
+    for (const std::string &line : lines) {
+        if (!text.empty()) {
+            text += '\n';
+        }
+
+        text += line;
+    }
+
+    return text;
+}
+
+std::vector<engine::online::chat_message> bot_compression_messages(
+    const std::vector<engine::online::chat_message> &transcript) {
+    engine::online::chat_message system;
+    system.role = "system";
+
+    system.content =
+        "You summarize roleplay conversations. Write a compact third-person "
+        "summary that keeps every fact another character would notice: who is "
+        "where, what happened, what was said and by whom, in the order it "
+        "happened. Keep the language the conversation used.";
+
+    engine::online::chat_message request;
+    request.role = "user";
+    request.content = bot_transcript_text(transcript);
+
+    std::vector<engine::online::chat_message> messages;
+    messages.push_back(std::move(system));
+    messages.push_back(std::move(request));
+
+    return messages;
+}
+
+} // namespace mano::game::net

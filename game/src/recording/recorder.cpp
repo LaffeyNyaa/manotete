@@ -235,6 +235,24 @@ struct recorder::impl {
         journal->push(std::move(value));
     }
 
+    /** A broadcast has no speaker and no scene of its own, so the event keeps
+        the chat defaults `speaker = 0` and `scene = -1` and only fills the
+        text. */
+    void capture_broadcast(const net::message_broadcast &broadcast) {
+        if (finishing_flag.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        event value;
+        value.time_ms = SDL_GetTicks() - start_ticks;
+        value.kind = event_kind::Chat;
+
+        value.chat.text =
+            std::string(net::wire_text(broadcast.text, net::chat_capacity));
+
+        journal->push(std::move(value));
+    }
+
     void capture_voice(const net::message_voice &message,
                        const std::int16_t *samples, std::size_t frame_count) {
         if (finishing_flag.load(std::memory_order_acquire) ||
@@ -462,6 +480,10 @@ void recorder::capture_room(const net::message_room_state &state) {
 
 void recorder::capture_chat(const net::message_chat &chat, std::int32_t scene) {
     impl_->capture_chat(chat, scene);
+}
+
+void recorder::capture_broadcast(const net::message_broadcast &broadcast) {
+    impl_->capture_broadcast(broadcast);
 }
 
 void recorder::capture_voice(const net::message_voice &message,

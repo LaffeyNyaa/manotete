@@ -244,6 +244,12 @@ bool start_host(core::state &game) {
 
     config.map_index = lobby.map_index;
     config.host_roles = lobby.host_roles;
+    config.bots = lobby.bots;
+    config.bots_provider = game.settings.bots_provider;
+    config.bots_model = game.settings.bots_model;
+
+    config.bots_key = engine::online::resolve_api_key(
+        game.settings.bots_provider, game.settings.bots_key);
 
     try {
         game.session = std::make_unique<session>(game, config);

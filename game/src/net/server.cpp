@@ -68,6 +68,19 @@ voice_status_phase wire_status_phase(assets::voice_status status) {
     }
 }
 
+/** The name a presence is listed under: the character it plays, or its own
+    nickname before it picked one. */
+std::string presence_name(const message_player &info) {
+    const std::string_view character =
+        wire_text(info.character_name, name_capacity);
+
+    if (!character.empty()) {
+        return std::string{character};
+    }
+
+    return std::string{wire_text(info.nickname, name_capacity)};
+}
+
 } // namespace
 
 void broadcast_voice_status(server_state &state, std::uint32_t speaker,
@@ -92,6 +105,17 @@ server_state::server_state(mano::game::net::session &session_in,
             thumbnail_hash = *digest;
             has_thumbnail = true;
         }
+    }
+
+    bots_provider = owner->bots_provider;
+    bots_model = owner->bots_model;
+    bots_key = owner->bots_key;
+
+    /** The brains call the online chat model on workers, so a room with
+        computer players needs its own small pool; a room without runs without
+        one. */
+    if (owner->bots_allowed) {
+        bot_tasks = std::make_unique<engine::core::task_pool>(2);
     }
 
     roles_build(*this, digests);
@@ -196,6 +220,11 @@ void update(server_state &state) {
     state.collect_reads();
     state.update_downloads();
 
+    /** A resource can become available anywhere in the passes above, so the
+        bots' admission check runs after all of them; the brains drive on the
+        server thread right after. */
+    bot_update(state);
+
     if (accept_pending(state)) {
         try_accept(state);
     }
@@ -235,6 +264,12 @@ void close_room(server_state &state, std::string_view reason_key) {
     }
 
     state.room_open = false;
+
+    /** The room's brains must stop before the room tears down under them,
+        since every bot leaves with it. */
+    for (server_bot &bot : state.bots) {
+        bot_brain_detach(bot);
+    }
 
     /** The key travels rather than the host's text, so every client shows the
         reason in its own language. */
@@ -308,6 +343,7 @@ void broadcast_room(server_state &state) {
     }
 
     roles_fill_room(state, room);
+    bot_fill_room(state, room);
 
     state.broadcast(msg::RoomState, &room, sizeof(room), false);
 }
@@ -315,6 +351,12 @@ void broadcast_room(server_state &state) {
 void remove_peer(server_state &state, std::size_t index) {
     server_peer &peer = state.peers[index];
     const std::uint32_t id = peer.id;
+
+    /** Only a peer standing in the map was one the bots could perceive, so a
+        member lost on the join screen or while loading was never there. */
+    if (peer.ingame && !peer.observer) {
+        bot_observe_leave(state, presence_name(peer.info), id);
+    }
 
     const std::uint32_t owner =
         peer.info.resource_owner != 0 ? peer.info.resource_owner : id;

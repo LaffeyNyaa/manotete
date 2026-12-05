@@ -43,6 +43,10 @@ TEST_CASE("settings defaults", "[settings]") {
     REQUIRE(defaults.online_tts_model == dashscope_tts_model_id);
     REQUIRE(defaults.online_mt_provider == dashscope_provider_id);
     REQUIRE(defaults.online_mt_model == dashscope_mt_model_id);
+    REQUIRE_FALSE(defaults.bots);
+    REQUIRE(defaults.bots_provider == dashscope_provider_id);
+    REQUIRE(defaults.bots_model == "qwen3.8-flash");
+    REQUIRE(defaults.bots_key.empty());
 }
 
 TEST_CASE(
@@ -100,6 +104,10 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
     saved.online_mt_provider = "dashscope-cn-beijing";
     saved.online_mt_model = "qwen-mt-plus";
     saved.online_mt_key = "sk-mt";
+    saved.bots = true;
+    saved.bots_provider = "tokenhub-cn-guangzhou";
+    saved.bots_model = "hy4";
+    saved.bots_key = "sk-bots";
 
     REQUIRE(save(saved, path));
 
@@ -131,6 +139,10 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
     REQUIRE(loaded.online_mt_provider == "dashscope-cn-beijing");
     REQUIRE(loaded.online_mt_model == "qwen-mt-plus");
     REQUIRE(loaded.online_mt_key == "sk-mt");
+    REQUIRE(loaded.bots);
+    REQUIRE(loaded.bots_provider == "tokenhub-cn-guangzhou");
+    REQUIRE(loaded.bots_model == "hy4");
+    REQUIRE(loaded.bots_key == "sk-bots");
     REQUIRE(loaded.language == "en");
 
     mano::tests::remove_temp_dir(directory);
@@ -243,6 +255,76 @@ TEST_CASE("settings load fills online defaults", "[settings]") {
         REQUIRE(load(reloaded, path));
 
         REQUIRE(reloaded.online_tts_model == dashscope_tts_alt_model_id);
+    }
+
+    mano::tests::remove_temp_dir(directory);
+}
+
+TEST_CASE("settings load bots fields", "[settings]") {
+    const std::string directory = mano::tests::make_temp_dir();
+    const std::string path = directory + "/settings.json";
+
+    write_file(path, "{\"bots\": true,"
+                     " \"bots_provider\": \"deepseek\","
+                     " \"bots_model\": \"deepseek-flash\","
+                     " \"bots_key\": \"sk-chat\"}");
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.bots);
+    REQUIRE(loaded.bots_provider == "deepseek");
+    REQUIRE(loaded.bots_model == "deepseek-flash");
+    REQUIRE(loaded.bots_key == "sk-chat");
+
+    SECTION("wrong json types are ignored") {
+        write_file(path, "{\"bots\": 1, \"bots_provider\": 42,"
+                         " \"bots_model\": [], \"bots_key\": true}");
+
+        settings reloaded;
+        reloaded.bots = true;
+        reloaded.bots_provider = "keep";
+        reloaded.bots_model = "keep";
+        reloaded.bots_key = "keep";
+        REQUIRE(load(reloaded, path));
+
+        REQUIRE(reloaded.bots);
+        REQUIRE(reloaded.bots_provider == "keep");
+        REQUIRE(reloaded.bots_model == "keep");
+        REQUIRE(reloaded.bots_key == "keep");
+    }
+
+    SECTION("absent fields load as the defaults") {
+        write_file(path, "{}");
+
+        settings reloaded;
+        REQUIRE(load(reloaded, path));
+
+        REQUIRE_FALSE(reloaded.bots);
+        REQUIRE(reloaded.bots_provider == dashscope_provider_id);
+        REQUIRE(reloaded.bots_model == "qwen3.8-flash");
+        REQUIRE(reloaded.bots_key.empty());
+    }
+
+    SECTION("a stored model survives an absent provider") {
+        write_file(path, "{\"bots\": true}");
+
+        settings reloaded;
+        reloaded.bots_model = "hy4";
+        REQUIRE(load(reloaded, path));
+
+        REQUIRE(reloaded.bots_model == "hy4");
+    }
+
+    SECTION("an empty model falls back to the provider's first chat model") {
+        write_file(path, "{\"bots\": true,"
+                         " \"bots_provider\": \"tokenhub-cn-guangzhou\","
+                         " \"bots_model\": \"\"}");
+
+        settings reloaded;
+        REQUIRE(load(reloaded, path));
+
+        REQUIRE(reloaded.bots_model == "hy4-flash");
     }
 
     mano::tests::remove_temp_dir(directory);

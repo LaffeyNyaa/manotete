@@ -15,6 +15,7 @@ bool matches(const std::string &value, std::string_view expected) {
     form was never filled, so the rest of its fields stay as saved. */
 void store_lobby_settings(state &game) {
     game.settings.lobby_host_roles = game.lobby.host_roles;
+    game.settings.bots = game.lobby.bots;
     game.settings.lobby_roles.clear();
 
     for (const host_role &entry : game.lobby.prepared_roles) {

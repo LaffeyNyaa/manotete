@@ -148,6 +148,7 @@ void serve_room(session &session_data) {
     }
 
     roles_fill_room(*state, room);
+    bot_fill_room(*state, room);
     apply_room_state(session_data, room);
 
     const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
@@ -318,6 +319,12 @@ void session::update() {
             }
         }
     } else if (current_stage == stage::Playing) {
+        /** A bot added from this machine's library queues its files while the
+            room already plays, so the offer pump must keep running here too;
+            without it the queue would never drain and the bot would wait for
+            its resources forever. */
+        pump_offers(*this);
+
         request_downloads(*this, false);
         report_catalog_state(*this);
         refresh_runtime(*this);
@@ -369,6 +376,10 @@ session::session(core::state &game_state, const session_config &config)
     room_name = config.room_name;
     admin_password = config.admin_password;
     host_roles = config.host_roles;
+    bots_allowed = config.bots;
+    bots_provider = config.bots_provider;
+    bots_model = config.bots_model;
+    bots_key = config.bots_key;
     serve_only = host && config.serve_only;
     listen_port = config.port;
     join_host = config.join_host;

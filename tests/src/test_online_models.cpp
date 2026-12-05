@@ -70,3 +70,37 @@ TEST_CASE("TokenHub translation model menu lists every model and round-trips",
         REQUIRE(fields::model_id_at(fields::stage::Mt, p, index) == id);
     }
 }
+
+TEST_CASE("every chat provider lists its bots models and round-trips",
+          "[online_models]") {
+    namespace fields = mano::game::ui::online_config_fields;
+
+    const std::vector<std::pair<std::string, std::vector<std::string>>>
+        expected{
+            {"dashscope-cn-beijing",
+
+             {"qwen3.8-flash", "qwen3.8-max", "qwen4-max",
+              "deepseek-v4.1-flash"}},
+
+            {"tokenhub-cn-guangzhou",
+             {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"}},
+
+            {"deepseek", {"deepseek-flash"}},
+    };
+
+    for (const auto &[provider_id, models] : expected) {
+        const int p =
+            fields::provider_index_of(fields::stage::Bots, provider_id);
+
+        const std::vector<std::string> actual = fields::bots_model_ids(p);
+
+        REQUIRE(actual == models);
+
+        for (const std::string &id : models) {
+            const int index =
+                fields::model_index_of(fields::stage::Bots, p, id);
+
+            REQUIRE(fields::model_id_at(fields::stage::Bots, p, index) == id);
+        }
+    }
+}

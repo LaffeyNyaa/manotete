@@ -199,7 +199,14 @@ void apply_event(play::room &target, const event &value,
     case event_kind::Chat: {
         const std::uint32_t generation = target.dialog_generation;
 
-        play::handle_chat(target, value.chat.speaker, value.chat.text);
+        /** A recorded broadcast keeps the speakerless chat event: speaker 0 is
+            not a player, so it replays as the speakerless utterance every
+            scene sees. */
+        if (value.chat.speaker == 0) {
+            play::handle_broadcast(target, value.chat.text);
+        } else {
+            play::handle_chat(target, value.chat.speaker, value.chat.text);
+        }
 
         if (target.dialog_generation != generation) {
             cursor.dialog_time_ms = value.time_ms;

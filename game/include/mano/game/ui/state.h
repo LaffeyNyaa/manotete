@@ -41,6 +41,11 @@ struct preview_voice_job;
     stage at once, and closes the same way when the preview ends. */
 enum class preview_black_phase { None, Cover, Hold, Reveal };
 
+/** How much background text a map holds, sized for a few paragraphs of bot
+    context rather than a document; the editor's buffer commits into the map
+    at most this much minus one for the terminator. */
+inline constexpr std::size_t map_background_capacity = 4096;
+
 struct preview_black {
     preview_black_phase phase = preview_black_phase::None;
     float alpha = 0.0f;
@@ -212,6 +217,13 @@ struct character_state {
     int tts_index = 0;
     bool gender_open = false;
     bool tts_open = false;
+
+    /** The line start offsets of the edited persona text and the text they
+        were built from, kept so the persona box does not rescan the text
+        every frame; the content key makes a stale cache impossible. */
+    std::string persona_starts_text;
+
+    std::vector<std::size_t> persona_starts;
 };
 
 struct map_state {
@@ -237,6 +249,20 @@ struct map_state {
     };
 
     std::array<char, data::name_capacity> name{};
+
+    /** The edited background text and the stored text the buffer was last
+        filled from; the buffer commits into the map on focus loss like the
+        name field, so typing does not rewrite the map's JSON every frame. */
+    std::array<char, map_background_capacity> background{};
+
+    std::string background_sync;
+
+    /** Set while the background area holds an uncommitted edit, so focus loss
+        writes the map back only after a real change: a stored text longer
+        than the buffer shows truncated and must not be shortened by merely
+        visiting it. */
+    bool background_edited = false;
+
     std::string meta_signature;
     std::string floor_signature;
     bool spawn_open = false;

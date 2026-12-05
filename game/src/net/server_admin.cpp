@@ -36,6 +36,13 @@ void handle_kick(server_state &state, server_peer &peer,
         return;
     }
 
+    /** A bot has no peer to message or disconnect, so it leaves the room at
+        once and the bot removal path announces it to the admin windows. */
+    if (bot_find(state, kick.target) != nullptr) {
+        bot_remove(state, kick.target);
+        return;
+    }
+
     server_peer *target = peer_find(state, kick.target);
 
     if (target == nullptr) {

@@ -32,9 +32,106 @@ std::string_view moderation_category_name(moderation_category category) {
     }
 }
 
+/** The name a bot's context uses for a speaker: the character it plays, or
+    the player's own nickname before it picked one. */
+std::string speaker_name(const message_player &info) {
+    const std::string_view character =
+        wire_text(info.character_name, name_capacity);
+
+    if (!character.empty()) {
+        return std::string{character};
+    }
+
+    return std::string{wire_text(info.nickname, name_capacity)};
+}
+
 } // namespace
 
 namespace server_detail {
+
+chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
+                           const message_player &info, std::int32_t scene,
+                           std::string_view text,
+                           const session_character *character) {
+    if (scene < 0 || static_cast<std::size_t>(scene) >= max_scenes) {
+        return chat_pipeline::Blocked;
+    }
+
+    const std::uint64_t now = SDL_GetTicks();
+    const std::size_t slot = static_cast<std::size_t>(scene);
+
+    if (state.cooldown_until[slot] > now) {
+        return chat_pipeline::Cooldown;
+    }
+
+    const moderation_result review = review_chat(text);
+
+    if (review.blocked) {
+        if (server_peer *speaker = peer_find(state, speaker_id);
+            speaker != nullptr) {
+            message_chat_rejected rejected{};
+            rejected.reason = static_cast<std::uint32_t>(review.category);
+
+            state.send(speaker->id, msg::ChatRejected, &rejected,
+                       sizeof(rejected));
+        }
+
+        const std::string_view name = wire_text(info.nickname, name_capacity);
+
+        const std::string nickname{name.empty() ? std::string_view{"-"} : name};
+
+        const std::string category_name{
+            moderation_category_name(review.category)};
+
+        engine::core::log_warning(engine::i18n::key::logModerationBlocked,
+                                  nickname.c_str(), category_name.c_str());
+
+        return chat_pipeline::Blocked;
+    }
+
+    state.cooldown_until[slot] = now + server_chat_cooldown_ms;
+
+    message_chat message{};
+    message.speaker = speaker_id;
+    wire_copy(message.text, sizeof(message.text), text);
+    state.broadcast(msg::Chat, &message, sizeof(message), true);
+
+    message_cooldown cooldown{};
+    cooldown.scene = scene;
+    cooldown.remaining_ms = server_chat_cooldown_ms;
+    state.broadcast(msg::Cooldown, &cooldown, sizeof(cooldown), true);
+
+    /** A bot holds its role under its player id the way a peer does, so the
+        same retention path serves both; a temporary peer view carries the
+        speaker's wire identity into it. */
+    server_peer holder{};
+
+    holder.id = speaker_id;
+    holder.info = info;
+    roles_remember(state, holder, text);
+
+    const session_character *voice_character = character;
+
+    if (voice_character == nullptr) {
+        if (const session_player *speaker =
+                state.owner->player_by_id(speaker_id);
+            speaker != nullptr) {
+            voice_character = &speaker->character;
+        }
+    }
+
+    if (state.owner->voice_synthesis && state.owner->voice &&
+        voice_character != nullptr &&
+        assets::voice_source_available(
+            state.owner->voice_backend.tts_online,
+            state.owner->voice_backend.online.tts_provider,
+            voice_character->voice, voice_character->fish_audio_voice)) {
+        synthesize(*state.owner, speaker_id, scene, std::string{text},
+                   *voice_character);
+    }
+
+    return chat_pipeline::Published;
+}
 
 void handle_chat(server_state &state, server_peer &peer,
                  const message_chat &chat) {
@@ -49,63 +146,19 @@ void handle_chat(server_state &state, server_peer &peer,
         return;
     }
 
-    const std::uint64_t now = SDL_GetTicks();
-    const std::int32_t scene_data = peer.info.scene;
-    const std::size_t slot = static_cast<std::size_t>(scene_data);
+    const std::int32_t scene = peer.info.scene;
 
-    if (state.cooldown_until[slot] > now) {
-        send_cooldown(state, peer.id, scene_data);
+    switch (chat_publish(state, peer.id, peer.info, scene, text, nullptr)) {
+    case chat_pipeline::Cooldown:
+        send_cooldown(state, peer.id, scene);
         return;
-    }
-
-    const moderation_result review = review_chat(text);
-
-    if (review.blocked) {
-        message_chat_rejected rejected{};
-        rejected.reason = static_cast<std::uint32_t>(review.category);
-        state.send(peer.id, msg::ChatRejected, &rejected, sizeof(rejected));
-
-        const std::string_view name =
-            wire_text(peer.info.nickname, name_capacity);
-
-        const std::string nickname{name.empty() ? std::string_view{"-"} : name};
-
-        const std::string category_name{
-            moderation_category_name(review.category)};
-
-        engine::core::log_warning(engine::i18n::key::logModerationBlocked,
-                                  nickname.c_str(), category_name.c_str());
-
+    case chat_pipeline::Blocked:
         return;
+    case chat_pipeline::Published:
+        break;
     }
 
-    state.cooldown_until[slot] = now + server_chat_cooldown_ms;
-
-    message_chat message{};
-    message.speaker = peer.id;
-    wire_copy(message.text, sizeof(message.text), text);
-    state.broadcast(msg::Chat, &message, sizeof(message), true);
-
-    message_cooldown cooldown{};
-    cooldown.scene = scene_data;
-    cooldown.remaining_ms = server_chat_cooldown_ms;
-    state.broadcast(msg::Cooldown, &cooldown, sizeof(cooldown), true);
-
-    roles_remember(state, peer, text);
-
-    if (state.owner->voice_synthesis && state.owner->voice) {
-        const session_player *speaker = state.owner->player_by_id(peer.id);
-
-        if (speaker != nullptr &&
-            assets::voice_source_available(
-                state.owner->voice_backend.tts_online,
-                state.owner->voice_backend.online.tts_provider,
-                speaker->character.voice,
-                speaker->character.fish_audio_voice)) {
-            synthesize(*state.owner, peer.id, scene_data, text,
-                       speaker->character);
-        }
-    }
+    bot_hear_chat(state, peer.id, scene, speaker_name(peer.info), text);
 }
 
 void handle_move(server_state &state, server_peer &peer,
@@ -135,11 +188,20 @@ void handle_move(server_state &state, server_peer &peer,
         }
     }
 
+    const std::int32_t from_scene = peer.info.scene;
+
     peer.info.scene = move.scene;
     peer.info.stand = 0;
     roles_mirror(state, peer);
     send_cooldown(state, peer.id, peer.info.scene);
     broadcast_room(state);
+
+    /** An observer is no room presence the bots can perceive, so its
+        listener's relocation is not an event they would see. */
+    if (from_scene != move.scene && !peer.observer) {
+        bot_observe_move(state, peer.id, speaker_name(peer.info), from_scene,
+                         move.scene);
+    }
 }
 
 /** Moves an observer's listener to the scene of one room presence, without

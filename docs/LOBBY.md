@@ -25,11 +25,12 @@
 - One list decides who is in the room: every player who has entered it, in one fixed order, with one player name and one role name per player. The server panel and the kick window both draw that list, and the count beside the room name is its length. Do not add a second filter, order or count for one of those windows: changing membership means changing this one list, or the two lists drift apart and someone who has not joined ends up counted.
 - A member who has not picked a character yet, and one who is still loading, are listed with role `None`; an observer is listed as `Observer`. A member that has picked a character but has not finished loading still shows `None`: its chosen character only counts as being in the map once the server admits it after its full load, so no list may name it or place it in a scene before then. An unplayed unique role is a room presence, not a person, and is neither listed nor counted.
 - The preview card is the only count that leaves the viewer out, because the viewer is not a member yet; every count shown inside the room includes the player reading it.
+- Computer players are members of the same list: each holds one slot against the room's player limit exactly like a joined player, is named `Bot <character>` (`电脑玩家 <角色>` in Chinese), and is counted wherever the list is counted. Their brains run only on the host's server; a room not created with the feature never has any. A kick request targets them by the same player id, and the room's capacity check counts them, so the server refuses an add once the room is full.
 
 ## Admin
 
 - Admin login compares the typed password with the server's configured admin password and succeeds only when that configured password is not empty, so a room without one cannot be entered by submitting an empty field; the admin buttons stay disabled until a login succeeds.
-- Only a peer that logged in as admin may kick; the kick request is ignored for itself and for an unknown player.
+- Only a peer that logged in as admin may kick; the kick request is ignored for itself and for an unknown player. The same right covers the computer players window: an admin on any machine may add or kick a computer player, and the host's server answers with the outcome, because the brains themselves never leave the host.
 
 ## Role availability
 

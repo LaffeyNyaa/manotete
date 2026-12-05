@@ -5,6 +5,8 @@ add_executable(
     mano_tests
     src/test_about_document.cpp
     src/test_base64.cpp
+    src/test_bot_brain.cpp
+    src/test_chat.cpp
     src/test_data.cpp
     src/test_data_io.cpp
     src/test_data_migration.cpp
@@ -31,6 +33,7 @@ add_executable(
     src/test_resource_store.cpp
     src/test_room_notices.cpp
     src/test_room_people.cpp
+    src/test_room_bots.cpp
     src/test_scene_adjacency.cpp
     src/test_scene_echo.cpp
     src/test_script_model.cpp

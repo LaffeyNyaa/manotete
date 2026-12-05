@@ -126,8 +126,13 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     float content_height = 0.0f;
 
     for (const play::history_line &entry : room.history) {
+        /** A broadcast line has no speaker, so it takes only its text's
+            height; an empty name would leave a blank band above it. */
+        const float name_height =
+            entry.name.empty() ? 0.0f : history_name_height;
+
         heights.push_back(
-            history_name_height +
+            name_height +
             frame.text->measure_height(entry.text, body_style, body.w) +
             history_entry_gap);
 
@@ -146,8 +151,11 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
         const float entry_height = heights[index];
 
+        const float name_height =
+            entry.name.empty() ? 0.0f : history_name_height;
+
         const float text_height =
-            entry_height - history_name_height - history_entry_gap;
+            entry_height - name_height - history_entry_gap;
 
         if (y + entry_height >= body.y && y <= body.bottom()) {
             const engine::ui::color name_tint =
@@ -170,11 +178,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
                              name_style);
 
-            frame.text->draw(
-                *frame.draw, entry.text,
-                {body.x, y + history_name_height, body.w, text_height},
+            frame.text->draw(*frame.draw, entry.text,
+                             {body.x, y + name_height, body.w, text_height},
 
-                entry.distant ? distant_style : body_style);
+                             entry.distant ? distant_style : body_style);
         }
 
         y += entry_height;
@@ -397,16 +404,27 @@ void draw_play_panels(core::state &game, frame_state &frame,
     if (!state.admin_open) {
         state.admin_modal_open = false;
         state.kick_modal_open = false;
+        state.broadcast_modal_open = false;
+        state.broadcast_text.clear();
     }
 
     if (!room.admin_logged) {
         state.kick_modal_open = false;
+        state.broadcast_modal_open = false;
+        state.broadcast_text.clear();
     }
 
     const bool login_open = state.admin_modal_open && state.admin_open;
 
     const bool kick_open =
         state.kick_modal_open && state.admin_open && room.admin_logged;
+
+    const bool broadcast_open =
+        state.broadcast_modal_open && state.admin_open && room.admin_logged;
+
+    const bool bots_open = state.bots_open && state.admin_open;
+
+    const bool bots_add_open = state.bots_add_open && state.admin_open;
 
     const bool login_was_open = state.login_was_open;
 
@@ -416,6 +434,9 @@ void draw_play_panels(core::state &game, frame_state &frame,
     state.admin.target = state.admin_open ? 1.0f : 0.0f;
     state.admin_login.target = login_open ? 1.0f : 0.0f;
     state.kick.target = kick_open ? 1.0f : 0.0f;
+    state.broadcast.target = broadcast_open ? 1.0f : 0.0f;
+    state.bots.target = bots_open ? 1.0f : 0.0f;
+    state.bots_add.target = bots_add_open ? 1.0f : 0.0f;
 
     advance_fade(frame, state.history);
     advance_fade(frame, state.characters);
@@ -423,6 +444,9 @@ void draw_play_panels(core::state &game, frame_state &frame,
     advance_fade(frame, state.admin);
     advance_fade(frame, state.admin_login);
     advance_fade(frame, state.kick);
+    advance_fade(frame, state.broadcast);
+    advance_fade(frame, state.bots);
+    advance_fade(frame, state.bots_add);
 
     if (state.history.current > 0.0f) {
         draw_panel(game, frame, state, state.history.current,
@@ -447,7 +471,8 @@ void draw_play_panels(core::state &game, frame_state &frame,
     if (state.admin.current > 0.0f) {
         std::optional<input_block> modal_guard;
 
-        if (login_open || kick_open) {
+        if (login_open || kick_open || broadcast_open || bots_open ||
+            bots_add_open) {
             modal_guard.emplace(frame);
         }
 
@@ -457,6 +482,9 @@ void draw_play_panels(core::state &game, frame_state &frame,
         if (!state.admin_open) {
             state.admin_modal_open = false;
             state.kick_modal_open = false;
+            state.broadcast_modal_open = false;
+            state.bots_open = false;
+            state.bots_add_open = false;
         }
     }
 
@@ -470,6 +498,24 @@ void draw_play_panels(core::state &game, frame_state &frame,
     if (state.kick.current > 0.0f) {
         frame.popups.push_back([&game, &frame, &state, kick_open] {
             draw_kick_modal(game, frame, state, kick_open);
+        });
+    }
+
+    if (state.broadcast.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, broadcast_open] {
+            draw_broadcast_modal(game, frame, state, broadcast_open);
+        });
+    }
+
+    if (state.bots.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, bots_open] {
+            draw_bots_window(game, frame, state, bots_open);
+        });
+    }
+
+    if (state.bots_add.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, bots_add_open] {
+            draw_bots_add_window(game, frame, state, bots_add_open);
         });
     }
 

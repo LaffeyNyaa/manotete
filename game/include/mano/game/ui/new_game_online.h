@@ -6,7 +6,8 @@
 
 namespace mano::game::ui {
 
-/** The enabled and checked states of the speech and translation rows. */
+/** The enabled and checked states of the speech, translation and computer
+    player rows. */
 struct voice_row_state {
     bool tts_checked = false;
     bool tts_online_checked = false;
@@ -17,14 +18,22 @@ struct voice_row_state {
     bool mt_online_checked = false;
     bool mt_online_enabled = false;
     bool mt_config_enabled = false;
+
+    /** The computer players chat only through the online API, so their row's
+        online switch reads as on and disabled whenever the row shows. */
+    bool bots_checked = false;
+
+    bool bots_online_checked = false;
+    bool bots_online_enabled = false;
+    bool bots_config_enabled = false;
 };
 
-/** Fills the state of the speech and translation rows, dropping a translation
-    that a missing speech synthesis no longer allows; returns whether a stored
-    option changed and must be saved. */
+/** Fills the state of the speech, translation and computer player rows,
+    dropping a translation that a missing speech synthesis no longer allows;
+    returns whether a stored option changed and must be saved. */
 bool sync_voice_options(core::state &game, voice_row_state &rows);
 
-/** Applies a click on the main switch of one voice row. */
+/** Applies a click on the main switch of one row. */
 void toggle_voice_row(core::state &game, online_config_dialog dialog);
 
 /** Applies a click on the inline online switch of one voice row. */

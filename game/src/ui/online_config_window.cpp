@@ -31,23 +31,27 @@ namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
 fields::stage stage_of(online_config_dialog dialog) {
-    return dialog == online_config_dialog::Tts ? fields::stage::Tts
-                                               : fields::stage::Mt;
+    if (dialog == online_config_dialog::Tts) {
+        return fields::stage::Tts;
+    }
+
+    if (dialog == online_config_dialog::Mt) {
+        return fields::stage::Mt;
+    }
+
+    return fields::stage::Bots;
 }
 
 fields::labels labels_of(online_api_state &state) {
     return {state.label_language, state.tts_provider_labels,
-            state.mt_provider_labels};
+            state.mt_provider_labels, state.bots_provider_labels};
 }
 
 fields::form form_of(online_api_state &state, online_config_dialog dialog) {
-    const bool tts = dialog == online_config_dialog::Tts;
+    online_config_modal &modal = config_modal(state, dialog);
 
-    return {tts ? state.tts.provider_open : state.mt.provider_open,
-            tts ? state.tts.provider_index : state.mt.provider_index,
-            tts ? state.tts.model_open : state.mt.model_open,
-            tts ? state.tts.model_index : state.mt.model_index,
-            tts ? state.tts.key : state.mt.key};
+    return {modal.provider_open, modal.provider_index, modal.model_open,
+            modal.model_index, modal.key};
 }
 
 rect voices_button_box(frame_state &frame, const rect &content, float top,
@@ -85,6 +89,8 @@ void open_voices(core::state &game, online_api_state &state,
     state.tts.model_open = false;
     state.mt.provider_open = false;
     state.mt.model_open = false;
+    state.bots.provider_open = false;
+    state.bots.model_open = false;
 
     fields::reload(game, voices_of(state, screen), key);
 }
@@ -162,14 +168,13 @@ void draw_config_window(frame_state &frame, core::state &game,
             panel_block panels(frame);
 
             const std::vector<std::string> &providers =
-                tts ? options.tts_providers : options.mt_providers;
+                fields::providers_of(options, which);
 
             panels.cover(value.provider_open, drawn.provider_box,
                          providers.size());
 
             const std::size_t model_count =
-                tts ? fields::tts_model_ids(modal.provider_index).size()
-                    : fields::mt_model_ids(modal.provider_index).size();
+                fields::model_ids(which, modal.provider_index).size();
 
             panels.cover(value.model_open, drawn.model_box, model_count);
 
@@ -199,11 +204,17 @@ void draw_config_window(frame_state &frame, core::state &game,
             const rect footer{content.x, drawn.bottom + fields::footer_gap,
                               content.w, theme::modal_footer_height};
 
-            const engine::ui::widget_id confirm_id =
-                widget_key(tts ? "online-tts-confirm" : "online-mt-confirm");
+            engine::ui::widget_id confirm_id = widget_key("online-tts-confirm");
 
-            const engine::ui::widget_id cancel_id =
-                widget_key(tts ? "online-tts-cancel" : "online-mt-cancel");
+            engine::ui::widget_id cancel_id = widget_key("online-tts-cancel");
+
+            if (dialog == online_config_dialog::Mt) {
+                confirm_id = widget_key("online-mt-confirm");
+                cancel_id = widget_key("online-mt-cancel");
+            } else if (dialog == online_config_dialog::Bots) {
+                confirm_id = widget_key("online-bots-confirm");
+                cancel_id = widget_key("online-bots-cancel");
+            }
 
             action = dialog_footer(frame, footer, i18n::tr(i18n::key::commonOk),
                                    i18n::tr(i18n::key::commonCancel), false,
@@ -227,7 +238,7 @@ void draw_config_window(frame_state &frame, core::state &game,
                     modal.model_index);
 
                 game.settings.online_tts_key = modal.key;
-            } else {
+            } else if (dialog == online_config_dialog::Mt) {
                 game.settings.online_mt_provider =
                     std::string(fields::provider_id_at(fields::stage::Mt,
                                                        modal.provider_index));
@@ -236,6 +247,16 @@ void draw_config_window(frame_state &frame, core::state &game,
                     fields::stage::Mt, modal.provider_index, modal.model_index);
 
                 game.settings.online_mt_key = modal.key;
+            } else {
+                game.settings.bots_provider =
+                    std::string(fields::provider_id_at(fields::stage::Bots,
+                                                       modal.provider_index));
+
+                game.settings.bots_model = fields::model_id_at(
+                    fields::stage::Bots, modal.provider_index,
+                    modal.model_index);
+
+                game.settings.bots_key = modal.key;
             }
 
             core::save_settings(game);

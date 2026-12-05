@@ -10,11 +10,14 @@
 
 namespace mano::engine::ui {
 
+/** The distance one wheel notch scrolls a region, shared by every scrolling
+    surface. */
+inline constexpr float wheel_step = 56.0f;
+
 namespace widget_detail {
 
 inline constexpr float hover_speed = 8.0f;
 inline constexpr float press_speed = 14.0f;
-inline constexpr float wheel_step = 56.0f;
 inline constexpr float scrollbar_width = 10.0f;
 inline constexpr float scrollbar_bar = 4.0f;
 inline constexpr float scrollbar_minimum = 24.0f;

@@ -35,14 +35,24 @@ bool sync_voice_options(core::state &game, voice_row_state &rows) {
 
     rows.mt_config_enabled = mt_online;
 
+    // The computer players chat only through the online API, so their row's
+    // online switch is forced on and disabled; the main switch binds the room
+    // configuration that travels with the lobby, not a stored setting.
+    rows.bots_checked = game.lobby.bots;
+    rows.bots_online_checked = true;
+    rows.bots_online_enabled = false;
+    rows.bots_config_enabled = game.lobby.bots;
+
     return changed;
 }
 
 void toggle_voice_row(core::state &game, online_config_dialog dialog) {
     if (dialog == online_config_dialog::Tts) {
         game.settings.voice_synthesis = !game.settings.voice_synthesis;
-    } else {
+    } else if (dialog == online_config_dialog::Mt) {
         game.settings.voice_translation = !game.settings.voice_translation;
+    } else {
+        game.lobby.bots = !game.lobby.bots;
     }
 
     voice_row_state rows;

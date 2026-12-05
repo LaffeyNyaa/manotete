@@ -44,8 +44,14 @@ constexpr float subtitle_shadow_alpha_share = 0.65f;
 constexpr float text_shadow_offset = 1.0f;
 
 /** Formats the localized speaker and line; translating here keeps the raw key
-    out of printf, which would print the identifier itself. */
+    out of printf, which would print the identifier itself. A line with no
+    speaker, such as a broadcast, shows as bare text instead of an empty name
+    before the separator. */
 std::string format_subtitle(const std::string &name, const std::string &text) {
+    if (name.empty()) {
+        return text;
+    }
+
     const std::string_view format =
         engine::i18n::tr(key::menuBackgroundSubtitle);
 

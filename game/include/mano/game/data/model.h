@@ -67,6 +67,10 @@ struct character {
     tts_language speech_language = tts_language::Original;
     std::string voice;
     std::string fish_audio_voice;
+
+    /** The persona text an online model reads when it plays this character. */
+    std::string persona;
+
     std::vector<expression> expressions;
     std::vector<term> terms;
 
@@ -114,6 +118,11 @@ struct map {
     std::string name;
     std::string thumbnail;
     int spawn_scene = 0;
+
+    /** The world's standing setup the editor edits as free text; the bots'
+        system prompts embed it like a persona. */
+    std::string background;
+
     std::vector<scene> scenes;
     std::vector<music_track> musics;
 

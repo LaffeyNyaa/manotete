@@ -76,13 +76,27 @@ void post_completion(voice_completion completion) {
 }
 
 engine::ui::widget_id provider_id(stage which) {
-    return widget_key(which == stage::Tts ? "online-tts-provider"
-                                          : "online-mt-provider");
+    if (which == stage::Tts) {
+        return widget_key("online-tts-provider");
+    }
+
+    if (which == stage::Mt) {
+        return widget_key("online-mt-provider");
+    }
+
+    return widget_key("online-bots-provider");
 }
 
 engine::ui::widget_id model_id(stage which) {
-    return widget_key(which == stage::Tts ? "online-tts-model"
-                                          : "online-mt-model");
+    if (which == stage::Tts) {
+        return widget_key("online-tts-model");
+    }
+
+    if (which == stage::Mt) {
+        return widget_key("online-mt-model");
+    }
+
+    return widget_key("online-bots-model");
 }
 
 void show_voice_error(core::state &game, std::string_view key) {
@@ -174,10 +188,69 @@ rect model_box(const rect &content, float top, float model_trailing) {
     return box;
 }
 
+/** The label ids of the provider, model and key rows of one stage; the chat
+    stage labels them with its own chat keys. */
+std::string_view provider_label_key(stage which) {
+    if (which == stage::Tts) {
+        return i18n::key::roomOnlineTtsProvider;
+    }
+
+    if (which == stage::Mt) {
+        return i18n::key::roomOnlineMtProvider;
+    }
+
+    return i18n::key::roomOnlineChatProvider;
+}
+
+std::string_view model_label_key(stage which) {
+    if (which == stage::Tts) {
+        return i18n::key::roomOnlineTtsModel;
+    }
+
+    if (which == stage::Mt) {
+        return i18n::key::roomOnlineMtModel;
+    }
+
+    return i18n::key::roomOnlineChatModel;
+}
+
+std::string_view key_label_key(stage which) {
+    if (which == stage::Tts) {
+        return i18n::key::roomOnlineTtsKey;
+    }
+
+    if (which == stage::Mt) {
+        return i18n::key::roomOnlineMtKey;
+    }
+
+    return i18n::key::roomOnlineChatKey;
+}
+
 } // namespace
 
+const std::vector<std::string> &providers_of(const labels &options,
+                                             stage which) {
+    if (which == stage::Tts) {
+        return options.tts_providers;
+    }
+
+    if (which == stage::Mt) {
+        return options.mt_providers;
+    }
+
+    return options.bots_providers;
+}
+
 engine::ui::widget_id key_id(stage which) {
-    return widget_key(which == stage::Tts ? "online-tts-key" : "online-mt-key");
+    if (which == stage::Tts) {
+        return widget_key("online-tts-key");
+    }
+
+    if (which == stage::Mt) {
+        return widget_key("online-mt-key");
+    }
+
+    return widget_key("online-bots-key");
 }
 
 void sync_labels(labels value) {
@@ -196,15 +269,17 @@ void sync_labels(labels value) {
     value.mt_providers = {
         std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope)),
         std::string(i18n::tr(i18n::key::roomOnlineProviderTokenhub))};
+
+    value.bots_providers = {
+        std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope)),
+        std::string(i18n::tr(i18n::key::roomOnlineProviderTokenhub)),
+        std::string(i18n::tr(i18n::key::roomOnlineProviderDeepseek))};
 }
 
 form_draw draw_form(frame_state &frame, const labels &options, stage which,
                     form value, const rect &content, float top,
                     float model_trailing, float opacity) {
-    const bool tts = which == stage::Tts;
-
-    const std::vector<std::string> &providers =
-        tts ? options.tts_providers : options.mt_providers;
+    const std::vector<std::string> &providers = providers_of(options, which);
 
     if (!providers.empty()) {
         value.provider_index = std::clamp(
@@ -212,8 +287,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     }
 
     const std::vector<std::string> models =
-        tts ? tts_model_ids(value.provider_index)
-            : mt_model_ids(value.provider_index);
+        model_ids(which, value.provider_index);
 
     if (!models.empty()) {
         value.model_index = std::clamp(value.model_index, 0,
@@ -246,9 +320,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
                 {provider_row.label.x, top, provider_row.label.w,
                  engine::ui::row_height},
 
-                i18n::tr(tts ? i18n::key::roomOnlineTtsProvider
-                             : i18n::key::roomOnlineMtProvider),
-                opacity);
+                i18n::tr(provider_label_key(which)), opacity);
 
     if (!providers.empty() &&
         engine::ui::dropdown_button(
@@ -264,9 +336,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
                 {model_row.label.x, model_top, model_row.label.w,
                  engine::ui::row_height},
 
-                i18n::tr(tts ? i18n::key::roomOnlineTtsModel
-                             : i18n::key::roomOnlineMtModel),
-                opacity);
+                i18n::tr(model_label_key(which)), opacity);
 
     if (!models.empty() &&
         engine::ui::dropdown_button(
@@ -281,9 +351,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
         frame,
         {key_row.label.x, key_top, key_row.label.w, engine::ui::row_height},
 
-        i18n::tr(tts ? i18n::key::roomOnlineTtsKey
-                     : i18n::key::roomOnlineMtKey),
-        opacity);
+        i18n::tr(key_label_key(which)), opacity);
 
     const engine::ui::text_input_result typed = password_field(
         frame, key_id(which), key_row.control, value.key, 0, opacity);
@@ -297,14 +365,10 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
 form_result draw_panels(frame_state &frame, const labels &options, stage which,
                         form value, const rect &content, float top,
                         float model_trailing, float opacity) {
-    const bool tts = which == stage::Tts;
-
-    const std::vector<std::string> &providers =
-        tts ? options.tts_providers : options.mt_providers;
+    const std::vector<std::string> &providers = providers_of(options, which);
 
     const std::vector<std::string> models =
-        tts ? tts_model_ids(value.provider_index)
-            : mt_model_ids(value.provider_index);
+        model_ids(which, value.provider_index);
 
     const row_boxes provider_row = split_row(content, top);
     const rect model_control = model_box(content, top, model_trailing);

@@ -9,6 +9,7 @@
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/ui/types.h"
 
+#include "mano/game/net/protocol.h"
 #include "mano/game/ui/dialogue.h"
 #include "mano/game/ui/fade.h"
 
@@ -85,6 +86,51 @@ struct play_notice {
     phase current_phase = phase::FadeIn;
 };
 
+/** One conversation line the bots window keeps for one computer player,
+    copied from the session log so pruning the shared log cannot pull a line
+    out of the pane while it is on screen. */
+struct bot_view_entry {
+    std::uint32_t ordinal = 0;
+    net::bot_entry_kind kind = net::bot_entry_kind::Heard;
+    std::string speaker;
+    std::string text;
+};
+
+/** The conversation pane of one computer player: the lines merged so far, how
+    many extra history pages the window revealed, whether the newest page
+    was already asked for while nothing had arrived, the scroll the pane
+    animates on, and the lines still playing their appear animation. */
+struct bot_window_view {
+    std::vector<bot_view_entry> entries;
+    int pages = 0;
+    bool newest_requested = false;
+
+    /** The newest ordinal the pane showed last frame and the scroll range it
+        had, so a line that arrives while the pane already sat at its bottom
+        keeps the view pinned there instead of jumping off older history. */
+    std::uint32_t newest_seen = 0;
+
+    float maximum_seen = 0.0f;
+
+    /** The pane's logical scroll target, the offset the pane paints and the
+        paint offset's velocity: the paint value follows the target on the
+        stage's critically damped spring, so a wheel step glides there. All
+        three stay per bot, so selecting another computer player resumes each
+        conversation where it was left instead of bleeding one pane's scroll
+        into another's. */
+    float scroll_target = 0.0f;
+
+    float scroll_offset = 0.0f;
+    float scroll_velocity = 0.0f;
+
+    /** Seconds since each line still playing its appear animation first
+        arrived, by ordinal. Only a line that arrived live while the window
+        was watching its pane enters here, and the map drops each one once
+        the animation finished, so history pages and already-seen ordinals
+        never replay it and the map never grows with the conversation. */
+    std::unordered_map<std::uint32_t, float> appear;
+};
+
 /** Label widths of the play HUD buttons, measured once because the labels and
     the font do not change while one room is shown. */
 struct hud_metrics {
@@ -102,6 +148,9 @@ struct play_state {
     bool admin_open = false;
     bool admin_modal_open = false;
     bool kick_modal_open = false;
+    bool bots_open = false;
+    bool bots_add_open = false;
+    bool broadcast_modal_open = false;
     bool move_menu_open = false;
     bool stand_menu_open = false;
     bool expression_menu_open = false;
@@ -137,6 +186,9 @@ struct play_state {
     fade admin{0.0f, 0.0f, 8.0f};
     fade admin_login{0.0f, 0.0f, 8.0f};
     fade kick{0.0f, 0.0f, 8.0f};
+    fade bots{0.0f, 0.0f, 8.0f};
+    fade bots_add{0.0f, 0.0f, 8.0f};
+    fade broadcast{0.0f, 0.0f, 8.0f};
     fade menus{0.0f, 0.0f, menu_fade_speed};
 
     /** The option menu kept on screen while its fade runs out, so closing a
@@ -157,10 +209,12 @@ struct play_state {
     bool voice_status_swapping = false;
     bool login_was_open = false;
 
-    /** The typed chat line, the typed admin password and the notice text. */
+    /** The typed chat line, the typed admin password, the typed broadcast and
+        the notice text. */
     std::string chat;
 
     std::string admin_password;
+    std::string broadcast_text;
     std::string moderation_notice_text;
 
     /** The dialog and menu labels, rebuilt into reused buffers every frame. */
@@ -193,6 +247,14 @@ struct play_state {
     /** Entry heights of the history pass, measured once and reused by the
         draw pass instead of measuring every entry twice. */
     std::vector<float> history_heights;
+
+    /** The bots window: the bot whose conversation is shown, whether an add
+        still waits for the room's answer, and the denial text still shown. */
+    std::uint32_t bots_selected = 0;
+
+    bool bots_add_pending = false;
+    net::bot_add_reason bots_denial = net::bot_add_reason::None;
+    std::unordered_map<std::uint32_t, bot_window_view> bots_views;
 };
 
 } // namespace mano::game::ui

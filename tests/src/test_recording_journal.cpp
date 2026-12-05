@@ -637,6 +637,24 @@ TEST_CASE("recording events round trip every kind", "[recording]") {
     REQUIRE(chat_decoded.chat.scene == 3);
     REQUIRE(chat_decoded.chat.text == "hello");
 
+    /** A map-wide broadcast records as the speakerless chat event: speaker 0
+        and scene -1 survive the round trip with its text. */
+    event broadcast;
+
+    broadcast.time_ms = 2500;
+    broadcast.kind = event_kind::Chat;
+    broadcast.chat.speaker = 0;
+    broadcast.chat.scene = -1;
+    broadcast.chat.text = "attention everyone";
+
+    event broadcast_decoded;
+    REQUIRE(decode_event(encode_event(broadcast), broadcast_decoded));
+    REQUIRE(broadcast_decoded.kind == event_kind::Chat);
+    REQUIRE(broadcast_decoded.chat.speaker == 0);
+    REQUIRE(broadcast_decoded.chat.scene == -1);
+    REQUIRE_FALSE(broadcast_decoded.chat.text.empty());
+    REQUIRE(broadcast_decoded.chat.text == "attention everyone");
+
     event voice;
     voice.time_ms = 3000;
     voice.kind = event_kind::Voice;

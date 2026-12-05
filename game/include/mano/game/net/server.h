@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mano/game/net/boot_digests.h"
+#include "mano/game/net/server_bots.h"
 #include "mano/game/net/session.h"
 
 namespace mano::game::net {
@@ -182,6 +183,11 @@ struct server_state {
     server_catalog_entry *catalog_add(const message_upload_offer &offer);
     server_resource *resource_find(const std::uint8_t hash[hash_size]);
 
+    /** The same lookup for readers that only inspect the room, such as the
+        bot membership's catalog checks. */
+    const server_resource *
+    resource_find(const std::uint8_t hash[hash_size]) const;
+
     server_resource *resource_ensure(const std::uint8_t hash[hash_size],
                                      std::uint32_t size, std::string_view rel);
 
@@ -207,6 +213,20 @@ struct server_state {
     std::vector<server_catalog_entry> catalog;
     std::vector<server_resource> resources;
     std::vector<server_peer> peers;
+    std::vector<server_bot> bots;
+    std::uint32_t next_bot_id = bot_player_id_base;
+
+    /** The online chat model the room's brains call; empty when the room runs
+        without computer players. */
+    std::string bots_provider;
+
+    std::string bots_model;
+    std::string bots_key;
+
+    /** One worker pool for the bots' model calls; the brains submit and poll
+        their own completion slots. */
+    std::unique_ptr<engine::core::task_pool> bot_tasks;
+
     std::array<std::uint64_t, max_scenes> cooldown_until{};
     std::vector<server_role> roles;
 

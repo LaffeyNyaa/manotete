@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -12,7 +14,13 @@
 #include "mano/game/core/state.h"
 #include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
+#include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/state.h"
+
+namespace mano::game::net {
+struct session;
+struct bot_info;
+} // namespace mano::game::net
 
 namespace mano::game::ui {
 
@@ -35,11 +43,54 @@ inline constexpr color play_chat_divider = engine::ui::rgb(0xFFFFFF, 0x10);
 /** Longest chat line that may be sent, in code points. */
 inline constexpr std::size_t play_chat_max_characters = 60;
 
+/** The inner padding of the computer players window panes. */
+inline constexpr float bots_text_padding = 12.0f;
+
+/** Asks for the newest history page: every real ordinal lies below it. */
+inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFu;
+
+/** Seconds a conversation row's fade-in takes while it appears. */
+inline constexpr float bots_appear_fade_seconds = 0.25f;
+
+/** Upward distance in dp a conversation row slides while it appears. */
+inline constexpr float bots_appear_slide = 8.0f;
+
+/** Total seconds a conversation row stays animating after it appeared, also
+    the age at which a pane prunes one entry's animation state. */
+inline constexpr float bots_appear_seconds = 0.6f;
+
+/** Per-second rate of the bots window's critically damped springs, both the
+    conversation pane's scroll and the appearing rows' slide, matched to the
+    stage sprites so every motion in the game settles with the same feel. */
+inline constexpr float bots_spring_omega =
+    play::stage_motion::sprite_slide_omega;
+
+/** How far below its final place a conversation row still sits `age` seconds
+    into its appear animation: the at-rest closed form of the stage's
+    critically damped slide, so the row eases up without an initial jump and
+    reads as settled once the pane prunes it. */
+inline float bots_appear_offset(float age) {
+    if (age >= bots_appear_seconds) {
+        return 0.0f;
+    }
+
+    const float decay = std::exp(-bots_spring_omega * age);
+
+    return bots_appear_slide * (1.0f + bots_spring_omega * age) * decay;
+}
+
+/** The opacity a conversation row still fades in with `age` seconds into its
+    appear animation. */
+inline float bots_appear_alpha(float age) {
+    return std::min(1.0f, age / bots_appear_fade_seconds);
+}
+
 /** Whether an open panel, modal or menu hides the hud over the scene. */
 inline bool play_chat_blocked(const play_state &state) {
     return state.history_open || state.characters_open || state.server_open ||
            state.admin_open || state.admin_modal_open ||
-           state.kick_modal_open || state.move_menu_open ||
+           state.kick_modal_open || state.bots_open || state.bots_add_open ||
+           state.broadcast_modal_open || state.move_menu_open ||
            state.stand_menu_open || state.expression_menu_open ||
            state.teleport_menu_open;
 }
@@ -49,7 +100,9 @@ inline bool play_layers_visible(const play_state &state) {
     return play_chat_blocked(state) || state.history.current > 0.0f ||
            state.characters.current > 0.0f || state.server.current > 0.0f ||
            state.admin.current > 0.0f || state.admin_login.current > 0.0f ||
-           state.kick.current > 0.0f || state.menus.current > 0.0f;
+           state.kick.current > 0.0f || state.bots.current > 0.0f ||
+           state.bots_add.current > 0.0f || state.broadcast.current > 0.0f ||
+           state.menus.current > 0.0f;
 }
 
 /** Whether one of the option menus is open. */
@@ -155,5 +208,27 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
 /** Draws the kick player modal while it fades. */
 void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                      bool open);
+
+/** Draws the broadcast modal while it fades; its confirm sends one map-wide
+    announcement as the logged-in admin. */
+void draw_broadcast_modal(core::state &game, frame_state &frame,
+                          play_state &state, bool open);
+
+/** Draws the computer players window while it fades; it lists the room's bots
+    with the conversation of the selected one. */
+void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
+                      bool open);
+
+/** Draws the add computer player window while it fades; it offers the roles
+    the room runs with, or the characters of this machine's library. */
+void draw_bots_add_window(core::state &game, frame_state &frame,
+                          play_state &state, bool open);
+
+/** Draws the conversation pane of the computer players window: the bot's
+    replies as left bubbles, the messages it heard as right ones and the tool
+    traffic and observed room events between them as centered lines. */
+void draw_conversation(net::session &session_data, frame_state &frame,
+                       const net::bot_info &bot, bot_window_view &view,
+                       const rect &pane, bool ready, float opacity);
 
 } // namespace mano::game::ui

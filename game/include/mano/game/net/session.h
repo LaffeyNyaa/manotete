@@ -68,6 +68,15 @@ struct session_config {
     bool voice_translation = false;
     assets::voice_backend voice_backend;
     bool host_roles = false;
+
+    /** Hosts computer players; their brains run on the serving machine and
+        read this provider configuration. */
+    bool bots = false;
+
+    std::string bots_provider;
+    std::string bots_model;
+    std::string bots_key;
+
     std::size_t map_index = 0;
     std::string join_host;
     std::uint16_t join_port = 0;
@@ -144,6 +153,28 @@ struct pending_download {
     std::uint64_t first_requested_ticks = 0;
 
     bool stall_warned = false;
+};
+
+/** One computer player the admin window lists, as the server reports it. */
+struct bot_info {
+    std::uint32_t player_id = 0;
+    bot_status status = bot_status::WaitingSync;
+    std::uint32_t context_tokens = 0;
+    std::uint32_t cache_permille = 0;
+    std::string character_name;
+
+    /** True when the window has already received the whole conversation. */
+    bool log_complete = false;
+};
+
+/** One conversation line of a computer player; notice texts carry a
+    localization key instead of display text. */
+struct bot_log_entry {
+    std::uint32_t player_id = 0;
+    std::uint32_t ordinal = 0;
+    bot_entry_kind kind = bot_entry_kind::Heard;
+    std::string speaker;
+    std::string text;
 };
 
 /** One net session: a client socket, a host server when this machine hosts, and
@@ -249,6 +280,19 @@ struct session : public play::room, public play::driver {
 
     /** This machine provides the room's role list. */
     bool host_roles = false;
+
+    /** The room was created with computer players allowed, so the host's
+        server wires their brains up; reported to clients by the Welcome
+        message as `bots_enabled`. */
+    bool bots_allowed = false;
+
+    std::string bots_provider;
+    std::string bots_model;
+    std::string bots_key;
+
+    /** The room was created with computer players allowed, so an admin may
+        open their window; reported by the Welcome message. */
+    bool bots_enabled = false;
 
     std::unique_ptr<assets::voice> voice;
 
@@ -367,6 +411,23 @@ struct session : public play::room, public play::driver {
     bool chat_pending = false;
     std::uint64_t chat_sent_ticks = 0;
 
+    /** The computer players and their conversations the server pushes to the
+        admin windows; empty when the room runs without bots. */
+    std::vector<bot_info> bots;
+
+    std::vector<bot_log_entry> bot_log;
+
+    /** The local character the add window last offered a bot from; the room's
+        acceptance then publishes this machine's files for it the way a claim
+        does, and any outcome clears it. */
+    std::string bot_offer_pending;
+
+    /** The outcome of the last add the room answered; the window shows the
+        acceptance or the localized refusal once and then clears the pair. */
+    bool bot_result_seen = false;
+
+    bot_add_reason bot_result = bot_add_reason::None;
+
     std::vector<playable_role> role_catalog;
 };
 
@@ -392,6 +453,27 @@ void apply_global_music(session &session, std::uint32_t index);
 void broadcast_global_music(session &session, std::uint32_t index);
 
 void handle_chat(session &session, const message_chat &chat);
+
+/** Adds one computer player from the admin window: the claim mirrors a
+    joining player's claim, and for a room without its own role list the
+    character comes from the asking machine's library. */
+void send_bot_add(session &session, const message_claim &claim);
+
+/** Asks the room for the current computer players and their conversations. */
+void send_bot_list_request(session &session);
+
+/** Asks the room for `count` older conversation lines of one computer player;
+    the newest loaded ordinal is the one the window has already read. */
+void send_bot_history_request(session &session, std::uint32_t player_id,
+                              std::uint32_t before_ordinal);
+
+void handle_bot_list(session &session, const message_bot_list &list);
+
+void handle_bot_state(session &session, const message_bot_state &bot);
+
+void handle_bot_entry(session &session, const message_bot_entry &entry);
+
+void handle_bot_result(session &session, const message_bot_result &result);
 
 void handle_chat_rejected(session &session,
                           const message_chat_rejected &rejected);

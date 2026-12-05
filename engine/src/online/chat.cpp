@@ -1,0 +1,530 @@
+#include "mano/engine/online/chat.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/http.h"
+#include "mano/engine/online/sse.h"
+#include "mano/engine/online/tokenhub.h"
+
+namespace mano::engine::online {
+
+namespace {
+
+constexpr const char *dashscope_chat_url =
+    "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions";
+
+constexpr const char *tokenhub_chat_url =
+    "https://tokenhub.tencentmaas.com/v1/chat/completions";
+
+constexpr const char *deepseek_chat_url =
+    "https://api.deepseek.com/chat/completions";
+
+constexpr std::size_t error_excerpt_limit = 512;
+
+bool status_failed(long status) { return status < 200 || status >= 300; }
+
+std::string_view trimmed(std::string_view text) {
+    const std::size_t first = text.find_first_not_of(" \t\r\n");
+
+    if (first == std::string_view::npos) {
+        return {};
+    }
+
+    const std::size_t last = text.find_last_not_of(" \t\r\n");
+
+    return text.substr(first, last - first + 1);
+}
+
+std::string excerpt_suffix(const std::string &excerpt) {
+    const std::string_view body = trimmed(excerpt);
+
+    return body.empty() ? std::string() : std::string(": ").append(body);
+}
+
+std::runtime_error refusal_error(long status, const std::string &excerpt) {
+    return std::runtime_error("Chat completion failed (HTTP " +
+                              std::to_string(status) + ")" +
+                              excerpt_suffix(excerpt));
+}
+
+bool read_u32(const nlohmann::json &object, const char *key,
+              std::uint32_t &out) {
+    if (!object.contains(key) || !object[key].is_number()) {
+        return false;
+    }
+
+    const double raw = object[key].get<double>();
+
+    if (raw < 0.0 || raw > 4294967295.0) {
+        return false;
+    }
+
+    out = static_cast<std::uint32_t>(raw);
+
+    return true;
+}
+
+std::string error_message_of(const nlohmann::json &error) {
+    if (error.is_string()) {
+        return error.get<std::string>();
+    }
+
+    if (error.is_object() && error.contains("message") &&
+        error["message"].is_string()) {
+        return error["message"].get<std::string>();
+    }
+
+    if (error.is_object() && error.contains("code") &&
+        error["code"].is_string()) {
+        return error["code"].get<std::string>();
+    }
+
+    return {};
+}
+
+std::string chat_endpoint(const std::string &provider) {
+    if (provider == dashscope_provider_id) {
+        return dashscope_chat_url;
+    }
+
+    if (provider == tokenhub_provider_id) {
+        return tokenhub_chat_url;
+    }
+
+    if (provider == deepseek_provider_id) {
+        return deepseek_chat_url;
+    }
+
+    throw std::invalid_argument("Unknown chat provider: " + provider);
+}
+
+/** One merge implementation for the pure accumulator and the live client,
+    so the tested delta handling cannot drift from what the client runs. */
+struct chat_stream {
+    chat_result result;
+    std::string error;
+    bool done = false;
+    std::map<std::uint32_t, chat_tool_call> tool_slots;
+
+    void apply_data(const std::string &data,
+                    const std::function<void(std::string_view)> *on_reasoning,
+                    const std::function<void(std::string_view)> *on_content);
+
+    void apply_usage(const nlohmann::json &usage);
+
+    bool merge_tool_delta(const nlohmann::json &call);
+
+    /** Rebuilds result.tool_calls in index order, so parallel calls keep
+        their emission order. */
+    void sync_tool_calls();
+};
+
+void chat_stream::apply_data(
+    const std::string &data,
+    const std::function<void(std::string_view)> *on_reasoning,
+    const std::function<void(std::string_view)> *on_content) {
+    if (trimmed(data) == "[DONE]") {
+        done = true;
+        return;
+    }
+
+    const nlohmann::json parsed = nlohmann::json::parse(data, nullptr, false);
+
+    if (parsed.is_discarded() || !parsed.is_object()) {
+        return;
+    }
+
+    if (parsed.contains("error") && !parsed["error"].is_null()) {
+        error = error_message_of(parsed["error"]);
+
+        if (error.empty()) {
+            error = "the provider reported an error";
+        }
+
+        return;
+    }
+
+    if (!parsed.contains("choices") || !parsed["choices"].is_array()) {
+        return;
+    }
+
+    for (const nlohmann::json &choice : parsed["choices"]) {
+        if (!choice.is_object()) {
+            continue;
+        }
+
+        if (choice.contains("finish_reason") &&
+            choice["finish_reason"].is_string()) {
+            const std::string reason =
+                choice["finish_reason"].get<std::string>();
+
+            if (!reason.empty()) {
+                result.finish_reason = reason;
+            }
+        }
+
+        if (!choice.contains("delta") || !choice["delta"].is_object()) {
+            continue;
+        }
+
+        const nlohmann::json &delta = choice["delta"];
+
+        if (delta.contains("content") && delta["content"].is_string()) {
+            const std::string fragment = delta["content"].get<std::string>();
+
+            if (!fragment.empty()) {
+                result.content += fragment;
+
+                if (on_content != nullptr && *on_content) {
+                    (*on_content)(fragment);
+                }
+            }
+        }
+
+        std::string reasoning;
+
+        if (delta.contains("reasoning_content") &&
+            delta["reasoning_content"].is_string()) {
+            reasoning = delta["reasoning_content"].get<std::string>();
+        } else if (delta.contains("reasoning") &&
+                   delta["reasoning"].is_string()) {
+            reasoning = delta["reasoning"].get<std::string>();
+        }
+
+        if (!reasoning.empty()) {
+            result.reasoning += reasoning;
+
+            if (on_reasoning != nullptr && *on_reasoning) {
+                (*on_reasoning)(reasoning);
+            }
+        }
+
+        bool calls_changed = false;
+
+        if (delta.contains("tool_calls") && delta["tool_calls"].is_array()) {
+            for (const nlohmann::json &call : delta["tool_calls"]) {
+                if (merge_tool_delta(call)) {
+                    calls_changed = true;
+                }
+            }
+        }
+
+        if (calls_changed) {
+            sync_tool_calls();
+        }
+    }
+
+    if (parsed.contains("usage") && parsed["usage"].is_object()) {
+        apply_usage(parsed["usage"]);
+    }
+}
+
+void chat_stream::apply_usage(const nlohmann::json &usage) {
+    read_u32(usage, "prompt_tokens", result.usage.prompt_tokens);
+    read_u32(usage, "completion_tokens", result.usage.completion_tokens);
+    read_u32(usage, "total_tokens", result.usage.total_tokens);
+
+    if (usage.contains("prompt_tokens_details") &&
+        usage["prompt_tokens_details"].is_object() &&
+        read_u32(usage["prompt_tokens_details"], "cached_tokens",
+                 result.usage.cached_tokens)) {
+        result.usage.has_cached_tokens = true;
+    }
+
+    if (!result.usage.has_cached_tokens &&
+        read_u32(usage, "prompt_cache_hit_tokens",
+                 result.usage.cached_tokens)) {
+        result.usage.has_cached_tokens = true;
+    }
+}
+
+bool chat_stream::merge_tool_delta(const nlohmann::json &call) {
+    if (!call.is_object() || !call.contains("index") ||
+        !call["index"].is_number()) {
+        return false;
+    }
+
+    const double raw_index = call["index"].get<double>();
+
+    if (raw_index < 0.0 || raw_index > 4294967295.0) {
+        return false;
+    }
+
+    chat_tool_call &slot = tool_slots[static_cast<std::uint32_t>(raw_index)];
+
+    bool changed = false;
+
+    if (call.contains("id") && call["id"].is_string()) {
+        const std::string id = call["id"].get<std::string>();
+
+        if (!id.empty() && id != slot.id) {
+            slot.id = id;
+            changed = true;
+        }
+    }
+
+    if (!call.contains("function") || !call["function"].is_object()) {
+        return changed;
+    }
+
+    const nlohmann::json &function = call["function"];
+
+    if (function.contains("name") && function["name"].is_string()) {
+        const std::string name = function["name"].get<std::string>();
+
+        if (!name.empty() && name != slot.name) {
+            slot.name = name;
+            changed = true;
+        }
+    }
+
+    if (function.contains("arguments") && function["arguments"].is_string()) {
+        const std::string arguments = function["arguments"].get<std::string>();
+
+        if (!arguments.empty()) {
+            slot.arguments += arguments;
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
+void chat_stream::sync_tool_calls() {
+    result.tool_calls.clear();
+    result.tool_calls.reserve(tool_slots.size());
+
+    for (const auto &entry : tool_slots) {
+        result.tool_calls.push_back(entry.second);
+    }
+}
+
+} // namespace
+
+std::string chat_request_body(const chat_options &options,
+                              const std::vector<chat_message> &messages,
+                              const std::vector<chat_tool> &tools) {
+    nlohmann::json body;
+    body["model"] = options.model;
+
+    nlohmann::json message_list = nlohmann::json::array();
+
+    for (const chat_message &message : messages) {
+        nlohmann::json item;
+        item["role"] = message.role;
+        item["content"] = message.content;
+
+        if (message.role == "assistant" && !message.tool_calls.empty()) {
+            nlohmann::json call_list = nlohmann::json::array();
+
+            for (const chat_tool_call &call : message.tool_calls) {
+                nlohmann::json call_item;
+                call_item["id"] = call.id;
+                call_item["type"] = "function";
+
+                nlohmann::json function;
+                function["name"] = call.name;
+                function["arguments"] = call.arguments;
+                call_item["function"] = std::move(function);
+
+                call_list.push_back(std::move(call_item));
+            }
+
+            item["tool_calls"] = std::move(call_list);
+        }
+
+        if (message.role == "tool") {
+            item["tool_call_id"] = message.tool_call_id;
+        }
+
+        message_list.push_back(std::move(item));
+    }
+
+    body["messages"] = std::move(message_list);
+    body["stream"] = true;
+
+    nlohmann::json stream_options;
+    stream_options["include_usage"] = true;
+    body["stream_options"] = std::move(stream_options);
+
+    body["enable_thinking"] = options.thinking;
+
+    if (options.thinking_budget > 0) {
+        body["thinking_budget"] = options.thinking_budget;
+    }
+
+    if (!tools.empty()) {
+        nlohmann::json tool_list = nlohmann::json::array();
+
+        for (const chat_tool &tool : tools) {
+            nlohmann::json tool_item;
+            tool_item["type"] = "function";
+
+            nlohmann::json function;
+            function["name"] = tool.name;
+            function["description"] = tool.description;
+
+            const nlohmann::json parameters =
+                nlohmann::json::parse(tool.parameters_json, nullptr, false);
+
+            function["parameters"] = parameters.is_discarded()
+                                         ? nlohmann::json::object()
+                                         : parameters;
+
+            tool_item["function"] = std::move(function);
+            tool_list.push_back(std::move(tool_item));
+        }
+
+        body["tools"] = std::move(tool_list);
+    }
+
+    return body.dump();
+}
+
+struct chat_accumulator::impl {
+    chat_stream stream;
+    sse_decoder decoder;
+    std::vector<sse_event> events;
+};
+
+chat_accumulator::chat_accumulator() : impl_(std::make_unique<impl>()) {}
+
+chat_accumulator::~chat_accumulator() = default;
+
+void chat_accumulator::feed(std::string_view bytes) {
+    if (bytes.empty() || impl_->stream.done) {
+        return;
+    }
+
+    impl_->events.clear();
+    sse_feed(impl_->decoder, bytes, impl_->events);
+
+    for (const sse_event &event : impl_->events) {
+        impl_->stream.apply_data(event.data, nullptr, nullptr);
+
+        if (impl_->stream.done || !impl_->stream.error.empty()) {
+            break;
+        }
+    }
+
+    if (!impl_->stream.error.empty()) {
+        throw std::runtime_error("Chat completion failed: " +
+                                 impl_->stream.error);
+    }
+}
+
+const chat_result &chat_accumulator::result() const {
+    return impl_->stream.result;
+}
+
+bool chat_accumulator::done() const { return impl_->stream.done; }
+
+struct chat_client::impl {
+    http_client http;
+};
+
+chat_client::chat_client() : impl_(std::make_unique<impl>()) {}
+
+chat_client::~chat_client() = default;
+
+chat_result chat_client::complete(
+    const chat_options &options, const std::vector<chat_message> &messages,
+    const std::vector<chat_tool> &tools, const std::function<bool()> &cancelled,
+    const std::function<void(std::string_view)> &on_reasoning,
+    const std::function<void(std::string_view)> &on_content) {
+    const std::string endpoint = chat_endpoint(options.provider);
+
+    const std::string api_key =
+        resolve_api_key(options.provider, options.api_key);
+
+    if (api_key.empty()) {
+        throw std::runtime_error("No API key for chat provider " +
+                                 options.provider);
+    }
+
+    http_request request;
+    request.url = endpoint;
+    request.body = chat_request_body(options, messages, tools);
+
+    request.headers = {{"Authorization", "Bearer " + api_key},
+                       {"Content-Type", "application/json"}};
+
+    chat_stream stream;
+    sse_decoder decoder;
+    std::vector<sse_event> events;
+    std::string excerpt;
+    std::string abort_message;
+    bool aborted = false;
+
+    const auto on_bytes = [&](std::string_view bytes) {
+        if (excerpt.size() < error_excerpt_limit) {
+            excerpt.append(
+                bytes.substr(0, error_excerpt_limit - excerpt.size()));
+        }
+
+        if (stream.done || aborted) {
+            return;
+        }
+
+        events.clear();
+        sse_feed(decoder, bytes, events);
+
+        for (const sse_event &event : events) {
+            stream.apply_data(event.data, &on_reasoning, &on_content);
+
+            if (stream.done) {
+                break;
+            }
+
+            if (!stream.error.empty()) {
+                abort_message = "Chat completion failed: " + stream.error;
+                aborted = true;
+                break;
+            }
+        }
+    };
+
+    const auto check_cancelled = [&]() -> bool {
+        return aborted || (cancelled && cancelled());
+    };
+
+    const http_result result =
+        impl_->http.post(request, check_cancelled, on_bytes);
+
+    if (aborted) {
+        if (status_failed(result.status)) {
+            throw refusal_error(result.status, excerpt);
+        }
+
+        throw std::runtime_error(abort_message);
+    }
+
+    if (result.cancelled || (cancelled && cancelled())) {
+        throw std::runtime_error("Chat completion cancelled");
+    }
+
+    if (!result.completed) {
+        throw std::runtime_error(
+            "Chat completion failed: " +
+            (result.error.empty() ? "transfer incomplete" : result.error));
+    }
+
+    if (status_failed(result.status)) {
+        throw refusal_error(result.status, excerpt);
+    }
+
+    return std::move(stream.result);
+}
+
+} // namespace mano::engine::online

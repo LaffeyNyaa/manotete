@@ -58,6 +58,13 @@ constexpr float meta_name_top = row_gap;
 constexpr float meta_thumb_row_top =
     meta_name_top + engine::ui::row_height + row_gap;
 
+// The background block hangs a caption band and a fixed number of text lines
+// under the name row; the box height only exists once the text engine has
+// baked its line height, so the rows below shift at draw time.
+constexpr int meta_background_lines = 7;
+
+constexpr float meta_background_top = meta_thumb_row_top;
+
 constexpr float meta_thumb_top =
     meta_thumb_row_top + engine::ui::row_height + row_gap;
 
@@ -160,6 +167,25 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
     store_text(view.name.data(), view.name.size(), map_data.name);
 }
 
+/** Commits the background field once it loses focus; the text is free-form, so
+    it stores verbatim and rewrites the map's JSON without the rename cascade.
+ */
+void commit_map_background(core::state &game, map_state &view,
+                           data::map &map_data) {
+    const std::string value =
+        buffer_text(view.background.data(), view.background.size());
+
+    view.background_edited = false;
+
+    if (value == map_data.background) {
+        return;
+    }
+
+    map_data.background = value;
+    view.background_sync = value;
+    game.data->map_save(map_data);
+}
+
 map_layout measure_layout(const frame_state &frame) {
     const rect area = page_body(frame, body_top_gap);
     const float meta_width = area.w * meta_share;
@@ -210,10 +236,31 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
                                          muted_style, area.w)
             : 0.0f;
 
-    float content_height = meta_music_top + engine::ui::row_height;
+    // The background box wraps `meta_background_lines` lines of the body font,
+    // so the rows below it shift by the height the current font produces.
+    text_style background_style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::body_text,
+        text_align::Left);
+
+    background_style.wrap = true;
+
+    const float background_box_height =
+        static_cast<float>(meta_background_lines) *
+            frame.text->line_height(background_style) +
+        2.0f * engine::ui::text_box_padding_y;
+
+    const float background_shift =
+        engine::ui::row_height + background_box_height + row_gap;
+
+    const float thumb_row_top = meta_thumb_row_top + background_shift;
+    const float thumb_top = meta_thumb_top + background_shift;
+    const float music_row_top = meta_music_top + background_shift;
+    const float spawn_row_top = meta_spawn_top + background_shift;
+
+    float content_height = music_row_top + engine::ui::row_height;
 
     if (!map_data.scenes.empty()) {
-        content_height = meta_spawn_top + engine::ui::row_height;
+        content_height = spawn_row_top + engine::ui::row_height;
     } else {
         content_height += meta_empty_gap + muted_height;
     }
@@ -242,6 +289,30 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
                        engine::ui::theme::stroke);
 
+    // The focused background area owns the wheel over its box once its text
+    // overflows, so the meta panel defers to it before drawing; the box sits
+    // where last frame's scroll put it, one frame of lag a wheel roll cannot
+    // notice.
+    const engine::ui::widget_id background_id = widget_key("map-background");
+
+    if (frame.focus_id == background_id && frame.interactive &&
+        !frame.blocked) {
+        const std::string background_text =
+            buffer_text(view.background.data(), view.background.size());
+
+        if (engine::ui::text_area_height(
+                frame, background_text,
+                area.w - 2.0f * engine::ui::text_box_padding_x,
+                background_style) >
+            background_box_height - 2.0f * engine::ui::text_box_padding_y) {
+            frame.popup_wheel_area = {
+                area.x,
+                area.y - frame.state(widget_key("map-meta")).scroll_shown +
+                    meta_background_top + engine::ui::row_height,
+                area.w, background_box_height};
+        }
+    }
+
     const float offset = engine::ui::scroll_area(
         frame, widget_key("map-meta"), layout.meta_scroll, content_height);
 
@@ -257,7 +328,46 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
         commit_map_name(game, view, map_data);
     }
 
-    const row_boxes thumb_row = split_row(area, top + meta_thumb_row_top);
+    // The map's background is the buffer's to lose: refill it only when the
+    // stored text changed underneath, and commit on focus loss like the name
+    // field, so typing never rewrites the map's JSON every frame.
+    if (view.background_sync != map_data.background) {
+        store_text(view.background.data(), view.background.size(),
+                   map_data.background);
+
+        view.background_sync = map_data.background;
+        view.background_edited = false;
+    }
+
+    flex_caption(
+        frame,
+        {area.x, top + meta_background_top, area.w, engine::ui::row_height},
+
+        tr(engine::i18n::key::mapBackground));
+
+    const rect background_box{
+        area.x, top + meta_background_top + engine::ui::row_height, area.w,
+        background_box_height};
+
+    std::string background_value =
+        buffer_text(view.background.data(), view.background.size());
+
+    const engine::ui::text_input_result background_result =
+        engine::ui::text_area(frame, background_id, background_box,
+                              background_value, view.background.size() - 1);
+
+    if (background_result.changed) {
+        store_text(view.background.data(), view.background.size(),
+                   background_value);
+
+        view.background_edited = true;
+    }
+
+    if (view.background_edited && !background_result.focused) {
+        commit_map_background(game, view, map_data);
+    }
+
+    const row_boxes thumb_row = split_row(area, top + thumb_row_top);
     flex_caption(frame, thumb_row.label, tr(engine::i18n::key::mapThumbnail));
 
     const std::string_view upload = tr(engine::i18n::key::mapUploadThumbnail);
@@ -273,7 +383,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
                           engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
-    const rect thumb{area.x, top + meta_thumb_top,
+    const rect thumb{area.x, top + thumb_top,
                      thumb_size + engine::ui::theme::stroke * 2.0f,
                      thumb_size + engine::ui::theme::stroke * 2.0f};
 
@@ -299,7 +409,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
                    thumb.inset(engine::ui::theme::stroke), photo);
     }
 
-    const row_boxes music_row = split_row(area, top + meta_music_top);
+    const row_boxes music_row = split_row(area, top + music_row_top);
     flex_caption(frame, music_row.label, tr(engine::i18n::key::mapMusic));
 
     const std::string_view manage = tr(engine::i18n::key::mapManageMusic);
@@ -319,13 +429,13 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
         label(frame,
 
               {area.x,
-               top + meta_music_top + engine::ui::row_height + meta_empty_gap,
+               top + music_row_top + engine::ui::row_height + meta_empty_gap,
                area.w, muted_height},
 
               tr(engine::i18n::key::mapNoScenes), engine::ui::theme::body_size,
               engine::ui::theme::secondary, text_align::Left);
     } else {
-        const row_boxes spawn_row = split_row(area, top + meta_spawn_top);
+        const row_boxes spawn_row = split_row(area, top + spawn_row_top);
 
         field_caption(frame, spawn_row.label,
                       tr(engine::i18n::key::mapSpawnPoint));

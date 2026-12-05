@@ -194,6 +194,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/platform/paths.cpp
     engine/src/network/host.cpp
     engine/src/online/base64.cpp
+    engine/src/online/chat.cpp
     engine/src/online/dashscope.cpp
     engine/src/online/fishaudio.cpp
     engine/src/online/http.cpp
@@ -327,10 +328,15 @@ set(MANO_GAME_SOURCES
     game/src/editor/package.cpp
     game/src/net/lobby.cpp
     game/src/net/moderation.cpp
+    game/src/net/bot_brain.cpp
     game/src/net/resource_store.cpp
     game/src/net/server.cpp
     game/src/net/server_accept.cpp
     game/src/net/server_admin.cpp
+    game/src/net/server_bots.cpp
+    game/src/net/server_bots_speech.cpp
+    game/src/net/server_bot_brain.cpp
+    game/src/net/server_broadcast.cpp
     game/src/net/server_handlers.cpp
     game/src/net/server_lobby.cpp
     game/src/net/server_music.cpp
@@ -339,6 +345,7 @@ set(MANO_GAME_SOURCES
     game/src/net/server_roles.cpp
     game/src/net/server_voice.cpp
     game/src/net/session.cpp
+    game/src/net/session_bot.cpp
     game/src/net/session_boot.cpp
     game/src/net/session_load.cpp
     game/src/net/session_messages.cpp
@@ -408,6 +415,8 @@ set(MANO_GAME_SOURCES
     game/src/ui/play_notices.cpp
     game/src/ui/play_options.cpp
     game/src/ui/play_panels.cpp
+    game/src/ui/play_bots.cpp
+    game/src/ui/play_bots_chat.cpp
     game/src/ui/play_server_panels.cpp
     game/src/ui/play_stage.cpp
     game/src/ui/play_status.cpp

@@ -198,7 +198,7 @@ void draw_host_form(frame_state &frame, core::state &game,
     const rect interior = panel.inset(theme::stroke);
 
     const float form_height = section_height + row_gap +
-                              7.0f * (engine::ui::row_height + row_gap) -
+                              8.0f * (engine::ui::row_height + row_gap) -
                               row_gap;
 
     const float scroll_height = form_height + panel_padding * 2.0f;
@@ -240,11 +240,18 @@ void draw_host_form(frame_state &frame, core::state &game,
         engine::ui::make_text_style(theme::small_size, theme::secondary,
                                     text_align::Left, engine::ui::row_height);
 
+    const float tts_label_width =
+        frame.text->measure(i18n::tr(i18n::key::roomTts), voice_label_style);
+
+    const float mt_label_width = frame.text->measure(
+        i18n::tr(i18n::key::roomTtsAutoTranslate), voice_label_style);
+
+    const float bots_label_width =
+        frame.text->measure(i18n::tr(i18n::key::roomBots), voice_label_style);
+
     const float voice_main_x =
-        std::max(frame.text->measure(i18n::tr(i18n::key::roomTts),
-                                     voice_label_style),
-                 frame.text->measure(i18n::tr(i18n::key::roomTtsAutoTranslate),
-                                     voice_label_style)) +
+        std::max({tts_label_width, mt_label_width, bots_label_width}) +
+
         control_gap;
 
     draw_voice_row(frame, game, state, online_config_dialog::Tts,
@@ -267,6 +274,17 @@ void draw_host_form(frame_state &frame, core::state &game,
         i18n::tr(i18n::key::roomConfigureOnlineApi),
         widget_key("new-translation"), widget_key("new-translation-online"),
         widget_key("new-translation-config"), inner, top);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_voice_row(frame, game, state, online_config_dialog::Bots,
+                   rows.bots_checked, rows.bots_online_checked,
+                   rows.bots_online_enabled, rows.bots_config_enabled, true,
+                   voice_main_x, i18n::tr(i18n::key::roomBots),
+                   i18n::tr(i18n::key::roomUseOnlineApi),
+                   i18n::tr(i18n::key::roomConfigureOnlineApi),
+                   widget_key("new-bots"), widget_key("new-bots-online"),
+                   widget_key("new-bots-config"), inner, top);
 
     top += engine::ui::row_height + row_gap;
 
@@ -466,12 +484,17 @@ void handle_escape(frame_state &frame, core::state &game,
     if (online_api_dialog::dropdown_open(state.online,
                                          online_config_dialog::Tts) ||
         online_api_dialog::dropdown_open(state.online,
-                                         online_config_dialog::Mt)) {
+                                         online_config_dialog::Mt) ||
+        online_api_dialog::dropdown_open(state.online,
+                                         online_config_dialog::Bots)) {
         online_api_dialog::close_dropdowns(state.online,
                                            online_config_dialog::Tts);
 
         online_api_dialog::close_dropdowns(state.online,
                                            online_config_dialog::Mt);
+
+        online_api_dialog::close_dropdowns(state.online,
+                                           online_config_dialog::Bots);
 
         return;
     }

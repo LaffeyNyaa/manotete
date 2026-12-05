@@ -75,12 +75,28 @@ void release(online_voices_modal &modal) {
 
 online_config_modal &config_modal(online_api_state &state,
                                   online_config_dialog dialog) {
-    return dialog == online_config_dialog::Tts ? state.tts : state.mt;
+    if (dialog == online_config_dialog::Tts) {
+        return state.tts;
+    }
+
+    if (dialog == online_config_dialog::Mt) {
+        return state.mt;
+    }
+
+    return state.bots;
 }
 
 const online_config_modal &config_modal(const online_api_state &state,
                                         online_config_dialog dialog) {
-    return dialog == online_config_dialog::Tts ? state.tts : state.mt;
+    if (dialog == online_config_dialog::Tts) {
+        return state.tts;
+    }
+
+    if (dialog == online_config_dialog::Mt) {
+        return state.mt;
+    }
+
+    return state.bots;
 }
 
 online_config_fields::voices voices_of(online_api_state &state,
@@ -156,13 +172,26 @@ void online_api_dialog::open_config(core::state &game, online_api_state &state,
         return;
     }
 
-    modal.key = game.settings.online_mt_key;
+    if (dialog == online_config_dialog::Mt) {
+        modal.key = game.settings.online_mt_key;
+
+        modal.provider_index = fields::provider_index_of(
+            fields::stage::Mt, game.settings.online_mt_provider);
+
+        modal.model_index =
+            fields::model_index_of(fields::stage::Mt, modal.provider_index,
+                                   game.settings.online_mt_model);
+
+        return;
+    }
+
+    modal.key = game.settings.bots_key;
 
     modal.provider_index = fields::provider_index_of(
-        fields::stage::Mt, game.settings.online_mt_provider);
+        fields::stage::Bots, game.settings.bots_provider);
 
     modal.model_index = fields::model_index_of(
-        fields::stage::Mt, modal.provider_index, game.settings.online_mt_model);
+        fields::stage::Bots, modal.provider_index, game.settings.bots_model);
 }
 
 void online_api_dialog::close(online_api_state &state) {
@@ -173,13 +202,17 @@ void online_api_dialog::close(online_api_state &state) {
 
     online_config_modal &tts = state.tts;
     online_config_modal &mt = state.mt;
+    online_config_modal &bots = state.bots;
 
     if ((tts.open && (tts.provider_open || tts.model_open)) ||
-        (mt.open && (mt.provider_open || mt.model_open))) {
+        (mt.open && (mt.provider_open || mt.model_open)) ||
+        (bots.open && (bots.provider_open || bots.model_open))) {
         tts.provider_open = false;
         tts.model_open = false;
         mt.provider_open = false;
         mt.model_open = false;
+        bots.provider_open = false;
+        bots.model_open = false;
 
         return;
     }
@@ -198,15 +231,22 @@ void online_api_dialog::close(online_api_state &state) {
 
     if (mt.open && !mt.closing) {
         begin_close_config(state, online_config_dialog::Mt);
+
+        return;
+    }
+
+    if (bots.open && !bots.closing) {
+        begin_close_config(state, online_config_dialog::Bots);
     }
 }
 
 bool online_api_dialog::is_open(const online_api_state &state) {
-    return state.tts.open || state.mt.open || state.voices.open;
+    return state.tts.open || state.mt.open || state.bots.open ||
+           state.voices.open;
 }
 
 void online_api_dialog::cancel(online_api_state &state) {
-    for (online_config_modal *modal : {&state.tts, &state.mt}) {
+    for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
         release(*modal);
     }
 
@@ -219,7 +259,11 @@ bool &online_api_dialog::online_flag(core::state &game,
         return game.settings.online_tts;
     }
 
-    return game.settings.online_mt;
+    if (dialog == online_config_dialog::Mt) {
+        return game.settings.online_mt;
+    }
+
+    return game.settings.bots;
 }
 
 bool online_api_dialog::online_switch_enabled(const core::state &game,
@@ -228,16 +272,24 @@ bool online_api_dialog::online_switch_enabled(const core::state &game,
         return game.inference_available;
     }
 
-    return game.translation_available;
+    if (dialog == online_config_dialog::Mt) {
+        return game.translation_available;
+    }
+
+    return false;
 }
 
 bool online_api_dialog::online_checked(const core::state &game,
                                        online_config_dialog dialog) {
-    const bool stored = dialog == online_config_dialog::Tts
-                            ? game.settings.online_tts
-                            : game.settings.online_mt;
+    if (dialog == online_config_dialog::Tts) {
+        return game.settings.online_tts || !game.inference_available;
+    }
 
-    return stored || !online_switch_enabled(game, dialog);
+    if (dialog == online_config_dialog::Mt) {
+        return game.settings.online_mt || !game.translation_available;
+    }
+
+    return true;
 }
 
 void online_api_dialog::toggle_online(core::state &game,
@@ -273,7 +325,7 @@ void online_api_dialog::draw(core::state &game, online_api_state &state,
     fields::poll(game, voices_of(state, voices_screen),
                  state.voices.open && !state.voices.closing);
 
-    for (online_config_modal *modal : {&state.tts, &state.mt}) {
+    for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
         advance(frame, *modal);
 
         if (modal->fade <= 0.0f && modal->closing) {
@@ -294,6 +346,11 @@ void online_api_dialog::draw(core::state &game, online_api_state &state,
 
     if (state.mt.open) {
         draw_config_window(frame, game, state, online_config_dialog::Mt,
+                           voices_screen);
+    }
+
+    if (state.bots.open) {
+        draw_config_window(frame, game, state, online_config_dialog::Bots,
                            voices_screen);
     }
 

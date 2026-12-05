@@ -204,6 +204,7 @@
 - Floor restoration must not sit inside the map-metadata cache guard, or re-entering an unchanged map skips it and no scene cards show.
 - The map and scene editors share one texture set: opening or closing the scene editor must not release it, only leaving both screens does.
 - `Map name` follows the character name rule and reports its own localized error in the message line.
+- The map's `Background` field is a multi-line text area that commits on focus loss and persists with the map; its text joins the persona in the computer players' system prompts.
 
 ## Script editor
 
@@ -230,11 +231,13 @@
 - When processing utterances, the host must prevent two players speaking in the same scene at the same time from clearing each other.
 - Top notices fade in, hold for 3 s and fade out; several stack downward from the top, at most five at once.
 - Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history; it never fills the dialog box or changes the current standing group. A presence notice names the character and, when it moves to another scene, that destination scene; a player joining or leaving the server names the nickname in every scene.
+- An admin broadcast shows in the dialog box of every scene with no speaker name, enters the history as a speakerless line, ignores the running cooldown, and then starts the cooldown for every scene at once; a replay shows it the same way.
 
 ### Utterance moderation
 
 - Host-authoritative: runs only on the host, clients execute no moderation logic, and it is always on with no toggle.
 - The host logs one `WARN` with the speaker's nickname and the blocked category.
+- An admin broadcast passes the same moderation; a blocked one reports the rejection to the admin, sends nothing and starts no cooldown.
 
 ### Standing
 
@@ -246,3 +249,14 @@
 - A sprite is sized by its width/height ratio only; a character not marked as a humanoid sprite is fitted centred instead of filling the screen, and a character leaving the scene fades out instead of vanishing.
 - Existing characters' movement is animated by a frame-rate-independent critically damped spring that is never interrupted.
 - The side-by-side sprite group is fixed at the moment of the utterance and is not recomposed by later standing changes; only the next utterance replaces it.
+
+### Computer players
+
+- Host-only: the brains run in the host's server; admins on other machines add, watch and kick them through messages.
+- They are members of the one player list, hold slots against the room limit, and pass through the same moderation, cooldown and synthesis pipeline as a player; they hear exactly what a person at their position hears.
+- A heartbeat calls every 30 s, and an audible utterance triggers 1–3 s after it finished; among bots in the speaker's scene only the lowest id answers that utterance, and the speaker's own delivered utterance triggers its next round so it can continue over consecutive replies. A broadcast is heard by every bot, and one bot per scene may answer it.
+- A bot whose call is running still keeps what it hears and sees — utterances, moves, joins and leaves — and the next call opens with one user message bundling everything since the previous one.
+- A bot speaks before it moves: the move a reply asked for applies only once the utterance's speech time has passed, immediately when nothing was published. A bot with nobody else in its scene says nothing and is told so.
+- The system prompt pins replies to spoken dialogue only — no expressions, inner thoughts or bracketed asides, one sentence per reply — and forbids answering its own utterances; the map's `Background` field joins the persona in it, and the full prompt structure lives in `docs/BOT_PROMPTS.md`.
+- Chat always uses the online provider with maximum thinking; over 200K tokens the same model compresses the context, and the conversation window loads history 20 lines per page.
+- An utterance attempted during cooldown is dropped, kept in the bot's context, and the bot is told it was not delivered.
