@@ -9,6 +9,7 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/sha256.h"
+#include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/network/host.h"
 #include "mano/engine/online/fishaudio.h"
@@ -249,6 +250,24 @@ void update(server_state &state) {
     state.collect_reads();
     state.update_downloads();
 
+    /** A finished brain call's pool node is freed here; the result itself was
+        already published, and a room queues one call after another. */
+    while (state.bot_tasks != nullptr && state.bot_tasks->poll()) {
+    }
+
+    /** The passes above are where resources get or lose their last reference:
+        the prune runs only after all of them, so no pointer taken this frame
+        survives across it. */
+    if (now - state.reclaim_ticks >= server_reclaim_interval_ms) {
+        state.reclaim_ticks = now;
+        state.reclaim_resources();
+    }
+
+    if (now - state.memory_log_ticks >= server_memory_log_interval_ms) {
+        state.memory_log_ticks = now;
+        state.log_memory();
+    }
+
     /** A resource can become available anywhere in the passes above, so the
         bots' admission check runs after all of them; the brains drive on the
         server thread right after. */
@@ -262,7 +281,22 @@ void update(server_state &state) {
         state.ping_ticks = now;
 
         for (server_peer &peer : state.peers) {
-            if (!holds_slot(peer) || peer.ping_sent != 0) {
+            if (!holds_slot(peer)) {
+                continue;
+            }
+
+            if (peer.ping_sent != 0) {
+                /** A connection that never answers its heartbeat is a zombie:
+                    it would keep its slot and its transfers forever, so the
+                    room drops it the same way a failed handshake is dropped. */
+                if (now - peer.ping_sent > server_ping_timeout_ms) {
+                    peer.disconnect_at = now + server_kick_delay_ms;
+
+                    engine::core::log_warning(
+                        engine::i18n::key::logPeerTimedOut,
+                        static_cast<unsigned long long>(peer.id));
+                }
+
                 continue;
             }
 
@@ -409,10 +443,7 @@ void remove_peer(server_state &state, std::size_t index) {
         if (server_resource *resource =
                 state.resource_find(peer.uploading_hash.data());
             resource != nullptr) {
-            resource->incoming.clear();
-            resource->incoming_chunks = 0;
-            resource->incoming_chunk_count = 0;
-            resource->uploading_peer = 0;
+            state.drop_incoming(*resource);
         }
 
         peer.uploading = false;
@@ -422,6 +453,13 @@ void remove_peer(server_state &state, std::size_t index) {
     std::erase_if(state.catalog, [owner](const server_catalog_entry &entry) {
         return entry.owner == owner;
     });
+
+    /** A serving-only host has no local client to receive the CatalogRemove
+        below, so the mirror store it keeps for its own room is reclaimed here
+        instead of waiting for a message it never gets. */
+    if (state.owner != nullptr && state.owner->resources != nullptr) {
+        state.owner->resources->remove_owner(owner);
+    }
 
     server_role *role = role_of_peer(state, id);
 
@@ -437,9 +475,14 @@ void remove_peer(server_state &state, std::size_t index) {
         }
     }
 
+    /** Only this peer's catalog rows and transfers could still reference the
+        resources it provided, so they are dropped before the room announces
+        the removal. */
+    state.reclaim_resources();
+
     if (was_member) {
         message_catalog_remove remove{};
-        remove.owner = id;
+        remove.owner = owner;
         state.broadcast(msg::CatalogRemove, &remove, sizeof(remove), false);
         broadcast_room(state);
 

@@ -203,6 +203,21 @@ ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
     return nullptr;
 }
 
+std::size_t queued_command_bytes(ENetList &commands) {
+    std::size_t total = 0;
+
+    for (ENetListIterator iterator = enet_list_begin(&commands);
+         iterator != enet_list_end(&commands);
+         iterator = enet_list_next(iterator)) {
+        const ENetOutgoingCommand *command =
+            reinterpret_cast<ENetOutgoingCommand *>(iterator);
+
+        total += command->fragmentLength;
+    }
+
+    return total;
+}
+
 void handle_receive(const event_fn &on_event, ENetPeer *peer,
                     ENetPacket *packet) {
     const std::uint32_t peer_id = static_cast<std::uint32_t>(
@@ -370,6 +385,22 @@ bool host::send(std::uint32_t peer, std::uint32_t type, const void *data,
     }
 
     return true;
+}
+
+std::size_t host::queued_bytes(std::uint32_t peer) const {
+    if (impl_->host == nullptr) {
+        return 0;
+    }
+
+    ENetPeer *target = find_peer(impl_->host, peer);
+
+    if (target == nullptr) {
+        return 0;
+    }
+
+    return static_cast<std::size_t>(target->reliableDataInTransit) +
+           queued_command_bytes(target->outgoingSendReliableCommands) +
+           queued_command_bytes(target->outgoingCommands);
 }
 
 void host::disconnect(std::uint32_t peer) {

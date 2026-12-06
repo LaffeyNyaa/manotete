@@ -9,7 +9,7 @@
 - The room opens at the instant the host's client arrives on the character-selection screen, which is where the host's start flow lands once its loading screen finishes. From then on remote players are admitted until the room closes.
 - A room served by the headless `--map` mode has no character-selection screen and no local client: it opens as soon as the room is ready and the server starts serving. See [COMMAND_LINE.md](COMMAND_LINE.md).
 - The room closes when the host leaves it for the main menu — from the character-selection screen, the loading screen or a play screen — and when a headless server shuts down. In both cases the server tells every connected player why the room goes away before it drops their connection, so nobody is left with a bare lost connection.
-- A player who leaves the server — by closing the window or returning to the main menu, rather than the host closing the room — drops its connection at once: the client sends a graceful ENet disconnect, the server removes the member on its next poll instead of waiting for the peer timeout, and the other players see `<nickname> disconnected`.
+- A player who leaves the server — by closing the window or returning to the main menu, rather than the host closing the room — drops its connection at once: the client sends a graceful ENet disconnect, the server removes the member on its next poll instead of waiting for the peer timeout, and the other players see `<nickname> disconnected`. A peer that stops answering the server's `5` s heartbeat for `15` s is dropped the same way, so a vanished client never keeps its slot, queued file bytes or connection buffers alive.
 
 ## Joining a room
 

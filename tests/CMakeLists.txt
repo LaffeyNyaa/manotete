@@ -41,6 +41,7 @@ add_executable(
     src/test_script_model.cpp
     src/test_script_package.cpp
     src/test_script_voice_generation.cpp
+    src/test_server_memory.cpp
     src/test_settings.cpp
     src/test_sha256.cpp
     src/test_sse.cpp

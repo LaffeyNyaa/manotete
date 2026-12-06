@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <exception>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -24,51 +26,31 @@ namespace {
     the transfer starts, so the warning must not follow that cadence. */
 constexpr std::uint64_t need_warn_interval_ms = 5000;
 
+/** Reports a cache file the room can no longer read; the requesting client
+    retries the transfer, so one line per interval says the same thing. */
+void warn_read_failed(server_state &state, const std::string &path) {
+    const std::uint64_t now = SDL_GetTicks();
+
+    if (now - state.read_warn_ticks < need_warn_interval_ms) {
+        return;
+    }
+
+    state.read_warn_ticks = now;
+
+    engine::core::log_warning(engine::i18n::key::logResourceReadFailed,
+                              path.c_str());
+}
+
 std::uint32_t chunk_count_of(std::uint32_t total_size) {
     return static_cast<std::uint32_t>(
         (static_cast<std::uint64_t>(total_size) + chunk_size - 1) / chunk_size);
-}
-
-/** Writes a fully downloaded resource into the local cache. */
-bool write_resource(server_state &state, server_resource &resource) {
-    const engine::core::sha256_digest digest = engine::core::sha256(
-        resource.incoming.data(), resource.incoming.size());
-
-    const std::string path =
-        state.owner->resources->cache_file(resource.hash.data(), resource.rel);
-
-    if (path.empty() || !hash_equals(resource.hash.data(), digest.data())) {
-        return false;
-    }
-
-    const std::size_t slash = path.find_last_of('/');
-
-    if (slash != std::string::npos) {
-        engine::platform::file::make_dir(path.substr(0, slash));
-    }
-
-    if (!engine::platform::file::write(path, resource.incoming.data(),
-                                       resource.incoming.size())) {
-        engine::platform::file::remove(path);
-        return false;
-    }
-
-    /** These bytes were hashed just above, so the store may trust the file
-        without spending another worker pass on it. */
-    state.owner->resources->note_verified(
-        resource.hash.data(), resource.rel,
-        static_cast<std::uint32_t>(resource.incoming.size()));
-
-    resource.available = true;
-    resource.path = path;
-    return true;
 }
 
 /** Replaces the digest a changed file was catalogued under with the digest of
     its new bytes, so the room keeps addressing the resource by content and no
     peer ever receives bytes that no longer match what it asked for. */
 void republish_resource(server_state &state, const resource_read &job) {
-    const std::uint32_t size = static_cast<std::uint32_t>(job.data->size());
+    const std::uint32_t size = job.size;
 
     std::size_t updated = 0;
 
@@ -128,10 +110,7 @@ void republish_resource(server_state &state, const resource_read &job) {
         stale != nullptr) {
         stale->available = false;
         stale->path.clear();
-        stale->incoming.clear();
-        stale->incoming_chunks = 0;
-        stale->incoming_chunk_count = 0;
-        stale->uploading_peer = 0;
+        state.drop_incoming(*stale);
         stale->announced = false;
     }
 
@@ -232,101 +211,6 @@ void server_state::announce_available(server_resource &resource) {
     broadcast(msg::ResourceReady, &message, sizeof(message), false);
 }
 
-void server_state::service_uploads() {
-    const std::uint64_t now = SDL_GetTicks();
-
-    for (server_peer &peer : peers) {
-        if (peer.uploading) {
-            server_resource *resource =
-                resource_find(peer.uploading_hash.data());
-
-            /** A provider that re-offered its file after the contents changed
-                no longer has a catalog entry under the old digest, so the ask
-                is answered immediately instead of waiting for the watchdog: the
-                client already sent the new offer and its bytes can be requested
-                again under the new digest. */
-            bool referenced = false;
-
-            for (const server_catalog_entry &entry : catalog) {
-                if (hash_equals(entry.hash.data(),
-                                peer.uploading_hash.data())) {
-                    referenced = true;
-                    break;
-                }
-            }
-
-            if (resource == nullptr || resource->available || !referenced) {
-                peer.uploading = false;
-                peer.uploading_hash.fill(0);
-
-                if (resource != nullptr) {
-                    resource->uploading_peer = 0;
-                }
-            } else if (now - peer.upload_progress_ticks <
-                       server_upload_timeout_ms) {
-                continue;
-            } else {
-                /** The provider went silent with a partial file; dropping it
-                    lets the retry below, or another provider, ask again. */
-                resource->incoming.clear();
-
-                resource->incoming_chunks = 0;
-                resource->incoming_chunk_count = 0;
-                resource->uploading_peer = 0;
-                peer.uploading = false;
-                peer.uploading_hash.fill(0);
-            }
-        }
-
-        if (!holds_slot(peer) || !peer.hello || !peer.manifest_done ||
-            peer.uploads_complete || peer.uploading) {
-            continue;
-        }
-
-        bool waiting_on_other = false;
-        bool requested = false;
-
-        for (const server_catalog_entry &entry : catalog) {
-            if (entry.owner != peer.id && entry.provider != peer.id) {
-                continue;
-            }
-
-            server_resource *resource = resource_find(entry.hash.data());
-
-            if (resource == nullptr || resource->available) {
-                continue;
-            }
-
-            if (resource->uploading_peer != 0 &&
-                resource->uploading_peer != peer.id) {
-                waiting_on_other = true;
-                continue;
-            }
-
-            message_upload_request request{};
-            std::memcpy(request.hash, entry.hash.data(), hash_size);
-            send(peer.id, msg::UploadRequest, &request, sizeof(request));
-
-            peer.uploading = true;
-            peer.uploading_hash = entry.hash;
-            peer.upload_ticks = now;
-            peer.upload_progress_ticks = now;
-            resource->uploading_peer = peer.id;
-            requested = true;
-            break;
-        }
-
-        /** A file another provider is already sending is not missing work: the
-            provider simply has nothing to do until that transfer lands. */
-        if (!requested && !waiting_on_other) {
-            peer.uploads_complete = true;
-
-            const std::uint32_t empty = 0;
-            send(peer.id, msg::UploadDone, &empty, sizeof(empty));
-        }
-    }
-}
-
 void server_state::send_catalog(std::uint32_t peer_id) {
     for (const server_catalog_entry &entry : catalog) {
         const server_resource *resource = resource_find(entry.hash.data());
@@ -346,121 +230,6 @@ void server_state::send_catalog(std::uint32_t peer_id) {
     message_catalog_end end{};
     end.count = static_cast<std::uint32_t>(catalog.size());
     send(peer_id, msg::CatalogEnd, &end, sizeof(end));
-}
-
-void server_state::handle_upload_part(server_peer &peer,
-                                      const message_resource_part &part,
-                                      std::size_t size) {
-    if (!peer.uploading ||
-        !hash_equals(peer.uploading_hash.data(), part.hash) ||
-        part.chunk_count == 0 || part.total_size == 0) {
-        return;
-    }
-
-    const std::uint64_t payload = size - sizeof(part);
-
-    const std::uint64_t expected_chunks =
-        (static_cast<std::uint64_t>(part.total_size) + chunk_size - 1) /
-        chunk_size;
-
-    if (payload > chunk_size || payload != part.bytes ||
-        part.chunk_index >= part.chunk_count ||
-        expected_chunks > max_transfer_chunks ||
-        part.chunk_count != static_cast<std::uint32_t>(expected_chunks)) {
-        return;
-    }
-
-    server_resource *resource = resource_find(part.hash);
-
-    if (resource == nullptr || resource->available) {
-        return;
-    }
-
-    if (resource->incoming.empty()) {
-        resource->incoming.assign(part.total_size, 0);
-        resource->incoming_chunks = 0;
-        resource->incoming_chunk_count = part.chunk_count;
-        resource->size = part.total_size;
-    }
-
-    if (part.chunk_count != resource->incoming_chunk_count) {
-        return;
-    }
-
-    const std::uint64_t offset =
-        static_cast<std::uint64_t>(part.chunk_index) * chunk_size;
-
-    if (offset + payload > resource->incoming.size()) {
-        return;
-    }
-
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(&part + 1);
-    std::memcpy(resource->incoming.data() + offset, bytes, payload);
-    ++resource->incoming_chunks;
-    peer.upload_progress_ticks = SDL_GetTicks();
-
-    if (resource->incoming_chunks < resource->incoming_chunk_count) {
-        return;
-    }
-
-    const bool written = write_resource(*this, *resource);
-
-    resource->incoming.clear();
-    resource->incoming.shrink_to_fit();
-    resource->incoming_chunks = 0;
-    resource->incoming_chunk_count = 0;
-    resource->uploading_peer = 0;
-
-    peer.uploading = false;
-    peer.uploading_hash.fill(0);
-
-    if (written) {
-        announce_available(*resource);
-    }
-
-    /** The provider is free again, so the next file starts now instead of
-        waiting for the next frame. */
-    service_uploads();
-}
-
-void server_state::handle_upload_done(server_peer &peer) {
-    if (peer.uploading) {
-        server_resource *resource = resource_find(peer.uploading_hash.data());
-
-        /** A provider acknowledges a file right after its last chunk, so this
-            notice can arrive once the room already asked for the next file.
-            That request has received no chunk yet and must not be cancelled by
-            the acknowledgement of the file before it. */
-        const bool acknowledges_previous_file = resource != nullptr &&
-                                                !resource->available &&
-                                                resource->incoming_chunks == 0;
-
-        if (!acknowledges_previous_file) {
-            if (resource != nullptr && !resource->available &&
-                !resource->incoming.empty()) {
-                const bool written = write_resource(*this, *resource);
-
-                resource->incoming.clear();
-                resource->incoming.shrink_to_fit();
-                resource->incoming_chunks = 0;
-                resource->incoming_chunk_count = 0;
-
-                if (written) {
-                    announce_available(*resource);
-                }
-            }
-
-            if (resource != nullptr) {
-                resource->uploading_peer = 0;
-            }
-
-            peer.uploading = false;
-            peer.uploading_hash.fill(0);
-        }
-    }
-
-    service_uploads();
-    try_accept(*this);
 }
 
 void server_state::handle_resource_need(server_peer &peer,
@@ -485,9 +254,15 @@ void server_state::handle_resource_need(server_peer &peer,
         return;
     }
 
-    if (!resource->available) {
-        const std::uint64_t now = SDL_GetTicks();
+    const std::uint64_t now = SDL_GetTicks();
 
+    /** The client repeats its need every frame until the first chunk arrives,
+        so the transfer just queued must not be queued again meanwhile. */
+    if (transfer_recent(peer, need.hash, now)) {
+        return;
+    }
+
+    if (!resource->available) {
         if (now - need_warn_ticks >= need_warn_interval_ms) {
             need_warn_ticks = now;
 
@@ -500,14 +275,29 @@ void server_state::handle_resource_need(server_peer &peer,
         return;
     }
 
+    if (reads_running.size() >= server_reads_in_flight_limit) {
+        return;
+    }
+
     std::array<std::uint8_t, hash_size> hash{};
     std::memcpy(hash.data(), need.hash, hash_size);
-    peer.pending_hash = hash;
+
+    std::size_t peer_reads = 0;
 
     for (const std::shared_ptr<resource_read> &pending : reads_running) {
-        if (pending->peer == peer.id && pending->hash == hash) {
+        if (pending->peer != peer.id) {
+            continue;
+        }
+
+        if (pending->hash == hash) {
             return;
         }
+
+        ++peer_reads;
+    }
+
+    if (peer_reads >= server_reads_per_peer_limit) {
+        return;
     }
 
     auto job = std::make_shared<resource_read>();
@@ -515,28 +305,32 @@ void server_state::handle_resource_need(server_peer &peer,
     job->hash = hash;
     job->rel = resource->rel;
     job->path = resource->path;
-    job->data = std::make_shared<std::vector<std::uint8_t>>();
 
     auto *state = this;
     const std::string path = resource->path;
 
     if (!owner->hashes->submit([state, job, path]() {
             try {
-                *job->data = engine::platform::file::read(path);
+                const std::optional<std::size_t> size =
+                    engine::platform::file::size(path);
+
+                if (size.has_value() && *size <= max_offer_bytes) {
+                    job->size = static_cast<std::uint32_t>(*size);
+
+                    /** The file is re-hashed off the frame loop: bytes that
+                        changed after the catalog was built must never reach
+                        the room. */
+                    const engine::core::sha256_digest digest =
+                        engine::core::sha256_file(path);
+
+                    std::memcpy(job->actual.data(), digest.data(), hash_size);
+
+                    job->matched =
+                        hash_equals(job->actual.data(), job->hash.data());
+                }
             } catch (const std::exception &) {
-                job->data->clear();
-            }
-
-            /** The file is re-hashed off the frame loop: bytes that changed
-                after the catalog was built must never reach the room. */
-            if (!job->data->empty()) {
-                const engine::core::sha256_digest digest =
-                    engine::core::sha256(job->data->data(), job->data->size());
-
-                std::memcpy(job->actual.data(), digest.data(), hash_size);
-
-                job->matched =
-                    hash_equals(job->actual.data(), job->hash.data());
+                job->size = 0;
+                job->matched = false;
             }
 
             const std::lock_guard<std::mutex> lock(state->reads_mutex);
@@ -545,6 +339,8 @@ void server_state::handle_resource_need(server_peer &peer,
 
         return;
     }
+
+    peer.pending_hash = hash;
     reads_running.push_back(std::move(job));
 }
 
@@ -566,16 +362,6 @@ void server_state::collect_reads() {
             }
         }
 
-        /** The file changed after it was catalogued: the room is corrected
-            instead of receiving bytes that no longer match its digest. */
-        if (!job->matched) {
-            if (!job->data->empty() && job->data->size() <= max_offer_bytes) {
-                republish_resource(*this, *job);
-            }
-
-            continue;
-        }
-
         server_peer *peer = nullptr;
 
         for (server_peer &candidate : peers) {
@@ -585,9 +371,27 @@ void server_state::collect_reads() {
             }
         }
 
+        /** The read is over, so the marker no longer means the peer waits for
+            anything; leaving it set would pin the resource in the prune. */
+        if (peer != nullptr &&
+            hash_equals(peer->pending_hash.data(), job->hash.data())) {
+            peer->pending_hash.fill(0);
+        }
+
+        /** The file changed after it was catalogued: the room is corrected
+            instead of receiving bytes that no longer match its digest. */
+        if (!job->matched) {
+            if (job->size != 0 && job->size <= max_offer_bytes) {
+                republish_resource(*this, *job);
+            } else {
+                warn_read_failed(*this, job->path);
+            }
+
+            continue;
+        }
+
         if (peer == nullptr || !peer->hello ||
-            peer->transfers.size() >= max_parallel_transfers ||
-            job->data->empty() || job->data->size() > UINT32_MAX) {
+            peer->transfers.size() >= max_parallel_transfers) {
             continue;
         }
 
@@ -597,8 +401,7 @@ void server_state::collect_reads() {
             continue;
         }
 
-        const std::uint32_t size =
-            static_cast<std::uint32_t>(job->data->size());
+        const std::uint32_t size = job->size;
 
         const std::uint32_t chunks = chunk_count_of(size);
 
@@ -621,7 +424,7 @@ void server_state::collect_reads() {
 
         server_transfer transfer;
         transfer.hash = job->hash;
-        transfer.data = std::move(*job->data);
+        transfer.path = job->path;
         transfer.size = size;
         transfer.chunk_count = chunks;
 
@@ -633,8 +436,18 @@ void server_state::update_downloads() {
     alignas(message_resource_part)
         std::uint8_t buffer[sizeof(message_resource_part) + chunk_size];
 
+    const std::uint64_t now = SDL_GetTicks();
+
     for (server_peer &peer : peers) {
         if (peer.transfers.empty()) {
+            continue;
+        }
+
+        /** A peer still draining the chunks already queued gets nothing new
+            this frame; queueing ahead of the drain only grows ENet's buffers.
+         */
+        if (owner != nullptr && owner->server != nullptr &&
+            owner->server->queued_bytes(peer.id) >= server_send_window_bytes) {
             continue;
         }
 
@@ -667,8 +480,17 @@ void server_state::update_downloads() {
                 part->total_size = transfer.size;
                 part->bytes = static_cast<std::uint16_t>(bytes);
 
-                std::memcpy(buffer + sizeof(message_resource_part),
-                            transfer.data.data() + offset, bytes);
+                if (!engine::platform::file::read_range(
+                        transfer.path, offset,
+                        buffer + sizeof(message_resource_part), bytes)) {
+                    /** The cached file cannot serve this chunk any more, so
+                        the transfer ends here; the client asks again and the
+                        next read re-verifies the file. */
+                    warn_read_failed(*this, transfer.path);
+
+                    transfer.index = transfer.chunk_count;
+                    continue;
+                }
 
                 send_bulk(peer.id, msg::ResourcePart, buffer,
                           sizeof(message_resource_part) + bytes);
@@ -683,9 +505,20 @@ void server_state::update_downloads() {
             }
         }
 
-        std::erase_if(peer.transfers, [](const server_transfer &transfer) {
-            return transfer.index >= transfer.chunk_count;
-        });
+        /** Finished transfers are remembered before they are erased, so the
+            peer's repeated need does not restart a file it just received. */
+        for (std::size_t index = peer.transfers.size(); index-- > 0;) {
+            const server_transfer &transfer = peer.transfers[index];
+
+            if (transfer.index < transfer.chunk_count) {
+                continue;
+            }
+
+            remember_transfer(peer, transfer.hash.data(), now);
+
+            peer.transfers.erase(peer.transfers.begin() +
+                                 static_cast<std::ptrdiff_t>(index));
+        }
     }
 }
 

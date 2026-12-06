@@ -31,6 +31,13 @@ struct bot_context_entry {
     std::uint32_t ordinal = 0;
 };
 
+/** The host-side byte budget of one bot's context. The provider transcript
+    already holds everything folded, so the room only needs the unfolded tail
+    the next fold still has to read plus a capped slice of the admin window's
+    history, never the whole conversation; the budget counts the entry object
+    plus its speaker and text bytes. */
+inline constexpr std::size_t bot_context_bytes = 512 * 1024;
+
 /** One computer player the room hosts. It is a full member of the single
     player list: it holds a slot of the room capacity and speaks through the
     same moderation, cooldown and synthesis pipeline as everybody else, while
@@ -80,8 +87,11 @@ struct server_bot {
 
     // ---- Brain state; only the brain sources touch anything below. ----
 
-    /** The whole conversation, ordered by `ordinal`; the situational prompts
-        of past calls are entries like the replies they produced. */
+    /** The conversation entries the room keeps for the admin window and the
+        fold, ordered by `ordinal`; the situational prompts of past calls are
+        entries like the replies they produced. The brain drops the oldest
+        entries once they are folded into `messages`, so this is a retained
+        window, not an unbounded copy of the conversation. */
     std::vector<bot_context_entry> context;
 
     std::uint32_t next_ordinal = 1;
@@ -160,7 +170,9 @@ void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
 void bot_announce_list(server_state &state, std::uint32_t to_peer);
 
 /** Sends `count` conversation entries older than `before_ordinal` of one
-    bot, oldest first, to one admin window. */
+    bot, oldest first, to one admin window. The room may have trimmed the
+    oldest folded entries, so a range below the retained window yields an
+    empty page instead of replaying lines the window already has. */
 void bot_send_history(server_state &state, std::uint32_t to_peer,
                       const message_bot_request &request);
 

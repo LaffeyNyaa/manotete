@@ -191,6 +191,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/platform/archive_writer.cpp
     engine/src/platform/file.cpp
     engine/src/platform/keyboard.cpp
+    engine/src/platform/memory.cpp
     engine/src/platform/paths.cpp
     engine/src/network/host.cpp
     engine/src/online/base64.cpp
@@ -341,10 +342,12 @@ set(MANO_GAME_SOURCES
     game/src/net/server_broadcast.cpp
     game/src/net/server_handlers.cpp
     game/src/net/server_lobby.cpp
+    game/src/net/server_memory.cpp
     game/src/net/server_music.cpp
     game/src/net/server_play.cpp
     game/src/net/server_resources.cpp
     game/src/net/server_roles.cpp
+    game/src/net/server_uploads.cpp
     game/src/net/server_voice.cpp
     game/src/net/session.cpp
     game/src/net/session_bot.cpp

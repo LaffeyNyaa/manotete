@@ -742,29 +742,28 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
         return;
     }
 
-    std::vector<const bot_context_entry *> matching;
+    const std::vector<bot_context_entry> &context = bot->context;
 
-    for (const bot_context_entry &entry : bot->context) {
-        if (entry.ordinal < request.before_ordinal) {
-            matching.push_back(&entry);
-        }
+    std::size_t end = context.size();
+
+    while (end > 0 && context[end - 1].ordinal >= request.before_ordinal) {
+        --end;
     }
 
-    if (matching.size() > request.count) {
-        matching.erase(matching.begin(),
-                       matching.end() -
-                           static_cast<std::ptrdiff_t>(request.count));
-    }
+    const std::size_t count = request.count;
+    const std::size_t begin = end > count ? end - count : 0;
 
-    for (const bot_context_entry *entry : matching) {
+    for (std::size_t index = begin; index < end; ++index) {
+        const bot_context_entry &entry = context[index];
+
         message_bot_entry message{};
         message.player_id = bot->player_id;
-        message.ordinal = entry->ordinal;
-        message.kind = static_cast<std::uint8_t>(entry->kind);
-        wire_copy(message.speaker, sizeof(message.speaker), entry->speaker);
+        message.ordinal = entry.ordinal;
+        message.kind = static_cast<std::uint8_t>(entry.kind);
+        wire_copy(message.speaker, sizeof(message.speaker), entry.speaker);
 
         wire_copy(message.text, sizeof(message.text),
-                  clip_entry_text(entry->text));
+                  clip_entry_text(entry.text));
 
         state.send(to_peer, msg::BotEntry, &message, sizeof(message));
     }

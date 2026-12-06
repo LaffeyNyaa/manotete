@@ -66,6 +66,12 @@ std::vector<std::uint8_t> read(const std::string &path);
 std::vector<std::uint8_t> read_prefix(const std::string &path,
                                       std::size_t max_bytes);
 
+/** Reads `size` bytes starting at `offset` into `data`; false when the file
+    cannot be opened or does not hold that range. Streaming a large resource
+    in chunks keeps it out of memory. */
+bool read_range(const std::string &path, std::uint64_t offset, void *data,
+                std::size_t size);
+
 /** Throws std::runtime_error when the file cannot be read. */
 std::string read_text(const std::string &path);
 

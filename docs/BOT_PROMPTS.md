@@ -191,6 +191,22 @@ lines above. A tone row draws the localized tone label the play screen's tone
 picker also uses, and omitting the tone shows the default label. A result
 without its parallel kind falls back to the raw English line.
 
+## Context retention
+
+The room's context is also the admin window's conversation, and it must not
+grow forever now that the provider transcript already holds every folded line.
+After each fold the brain drops the oldest entries it has already folded until
+the retained copy fits 512 KiB, counting each entry object plus its speaker and
+text bytes. Entries not folded yet are never dropped — they are the next fold's
+input, so an unfolded bundle that alone exceeds the cap still survives whole
+and folds on the next call — and the cap therefore never changes what the model
+reads. The provider transcript keeps the whole folded conversation until a
+compression replaces it.
+
+The admin window reads that same retained copy: a page that starts below the
+oldest retained ordinal comes back empty after trimming, while a fresh window
+still loads the newest retained page.
+
 ## How a reply applies
 
 A finished normal call applies its actions in a fixed order:

@@ -9,8 +9,46 @@ namespace mano::game::net {
 inline constexpr std::uint32_t server_chunks_per_frame = 24;
 inline constexpr std::uint32_t server_chat_cooldown_ms = 5000;
 
+/** Bytes one peer may hold queued in ENet before the room pauses its transfers
+    for that frame: the window bounds data in flight, not the queued commands a
+    fast sender builds up behind it. */
+inline constexpr std::size_t server_send_window_bytes = 512 * 1024;
+
+/** How long a repeated ResourceNeed for a file the room just queued is ignored;
+    the client repeats its request until the first chunk arrives, and a repeat
+    must not start the same transfer a second time. */
+inline constexpr std::uint64_t server_need_grace_ms = 3000;
+
+/** How many recently queued files one peer remembers for that grace window. */
+inline constexpr std::size_t server_recent_transfer_limit = 8;
+
+/** The most partial-upload bytes the room reserves across all providers at
+    once; a request reserves a whole file up front, so one global budget
+    replaces a per-file buffer that could grow to the peer count. */
+inline constexpr std::size_t server_upload_budget_bytes = 64 * 1024 * 1024;
+
+/** How often the room prunes resources nothing references any more. */
+inline constexpr std::uint64_t server_reclaim_interval_ms = 1000;
+
+/** How often the room logs its memory figures; a long-running host is watched
+    for growth without a per-frame record. */
+inline constexpr std::uint64_t server_memory_log_interval_ms = 5 * 60 * 1000;
+
+/** How many file reads the room runs at once, so the worker pool stays bounded
+    while several peers sync at the same time. */
+inline constexpr std::size_t server_reads_in_flight_limit = 8;
+
+/** How many of those reads one peer may own, so one client cannot fill the
+    whole pool. */
+inline constexpr std::size_t server_reads_per_peer_limit = 2;
+
 inline constexpr std::uint64_t server_ping_interval_ms = 5000;
 inline constexpr std::uint64_t server_kick_delay_ms = 200;
+
+/** How long a peer may leave a ping unanswered before the room drops it: a
+    zombie connection otherwise keeps its slot and its transfers forever. */
+inline constexpr std::uint64_t server_ping_timeout_ms = 15000;
+
 inline constexpr std::uint32_t server_max_group = 3;
 
 /** How often the host repeats in the log why a peer has not entered yet. */
@@ -48,6 +86,14 @@ inline constexpr std::size_t server_history_limit = 200;
     screen need a connection of their own to wait for a free slot. */
 inline constexpr std::size_t lobby_viewer_slots = 8;
 
+/** Whether reserving one more whole file of `bytes` still fits the room's
+    buffer budget; the subtraction keeps a `used` near the type's maximum from
+    wrapping the sum into a false positive. */
+inline bool upload_budget_fits(std::size_t used, std::size_t bytes) {
+    return bytes <= server_upload_budget_bytes &&
+           used <= server_upload_budget_bytes - bytes;
+}
+
 struct server_catalog_entry {
     std::array<std::uint8_t, hash_size> hash{};
     std::uint32_t size = 0;
@@ -76,17 +122,37 @@ struct server_resource {
     std::vector<std::uint8_t> incoming;
     std::uint32_t incoming_chunks = 0;
     std::uint32_t incoming_chunk_count = 0;
+
+    /** Bytes this resource reserves from the room's upload budget; the room
+        reserves the whole file when it asks a provider for it, so the buffer
+        it later fills cannot fail to fit, and both are released together. */
+    std::size_t incoming_accounted = 0;
 };
 
 /** One file the room streams to a peer. Several run at once, interleaved a
-    chunk at a time, so a large file never blocks the rest of a catalog. */
+    chunk at a time, so a large file never blocks the rest of a catalog; every
+    chunk is read from the catalogued cached file when it is sent, so a queued
+    transfer holds a path instead of the file's bytes. */
 struct server_transfer {
     std::array<std::uint8_t, hash_size> hash{};
-    std::vector<std::uint8_t> data;
+    std::string path;
     std::uint32_t size = 0;
     std::uint32_t index = 0;
     std::uint32_t chunk_count = 0;
 };
+
+/** One file the room recently queued for a peer, so a repeated need from that
+    peer is ignored until the first transfer's chunks can reach it. */
+struct server_sent_transfer {
+    std::array<std::uint8_t, hash_size> hash{};
+    std::uint64_t ticks = 0;
+};
+
+/** Whether `sent` already records `hash` inside the need grace window, so the
+    client's repeat request does not start the same file a second time. */
+bool transfer_recent_match(const server_sent_transfer &sent,
+                           const std::uint8_t hash[hash_size],
+                           std::uint64_t now);
 
 struct server_peer {
     std::uint32_t id = 0;
@@ -126,6 +192,13 @@ struct server_peer {
         large file never holds back the rest of its catalog. */
     std::vector<server_transfer> transfers;
 
+    /** Files the room queued for this peer lately, so a ResourceNeed it repeats
+        before seeing the first chunks does not queue the same file twice. */
+    std::array<server_sent_transfer, server_recent_transfer_limit>
+        recent_transfers{};
+
+    std::uint8_t recent_transfer_cursor = 0;
+
     /** Whether the room currently asks this peer for one resource's bytes.
         Several providers upload at once, but each sends one file at a time so
         its disk never has to serve several reads at once. */
@@ -145,14 +218,16 @@ struct server_peer {
 };
 
 /** A resource file whose bytes are being read and re-verified on a worker
-    thread; only bytes that still hash to the requested digest are sent. */
+    thread; only bytes that still hash to the requested digest are sent. The
+    worker leaves the verified size only, and the sender streams the file from
+    `path` afterwards, so no whole-file buffer crosses the thread boundary. */
 struct resource_read {
     std::uint32_t peer = 0;
     std::array<std::uint8_t, hash_size> hash{};
     std::array<std::uint8_t, hash_size> actual{};
     std::string rel;
     std::string path;
-    std::shared_ptr<std::vector<std::uint8_t>> data;
+    std::uint32_t size = 0;
     bool matched = false;
 };
 
@@ -257,12 +332,43 @@ struct server_state {
     void collect_reads();
     void update_downloads();
 
+    /** Drops one resource's partial upload and the budget it charged, so every
+        abandonment path releases the buffer's capacity as well. */
+    void drop_incoming(server_resource &resource);
+
+    /** Records a transfer the room just queued for a peer, so the peer's
+        repeat need inside the grace window is recognized. */
+    void remember_transfer(server_peer &peer,
+                           const std::uint8_t hash[hash_size],
+                           std::uint64_t now);
+
+    /** Whether the room already queued this file for the peer inside the grace
+        window. */
+    bool transfer_recent(const server_peer &peer,
+                         const std::uint8_t hash[hash_size],
+                         std::uint64_t now) const;
+
+    /** Drops resources nothing references any more; a room that synced files
+        whose providers left must not hold every entry forever. Called only at
+        points where no caller keeps a resource pointer. */
+    void reclaim_resources();
+
+    /** Logs resident, peak, peer, resource, upload and queued bytes, so a
+        long-serving host shows when it grows; the platform reports nothing on
+        Windows, where this returns silently. */
+    void log_memory();
+
     session *owner = nullptr;
     std::vector<server_catalog_entry> catalog;
     std::vector<server_resource> resources;
     std::vector<server_peer> peers;
     std::vector<server_bot> bots;
     std::uint32_t next_bot_id = bot_player_id_base;
+
+    /** Bytes the room reserves across every partial upload right now; a file
+        is reserved before its provider is asked, so a second provider cannot
+        claim the budget the first one's buffer needs. */
+    std::size_t upload_bytes = 0;
 
     /** The online chat model the room's brains call; empty when the room runs
         without computer players. */
@@ -301,8 +407,19 @@ struct server_state {
         interval says the same thing without flooding the log. */
     std::uint64_t need_warn_ticks = 0;
 
+    /** The last time the log reported a cached file that could not be read; a
+        client retries that transfer, so the warning follows the same interval
+        instead of repeating every retry. */
+    std::uint64_t read_warn_ticks = 0;
+
     /** The last time the log reported why a peer is still held outside. */
     std::uint64_t accept_log_ticks = 0;
+
+    /** The last time the room pruned unreferenced resources. */
+    std::uint64_t reclaim_ticks = 0;
+
+    /** The last time the room logged its memory figures. */
+    std::uint64_t memory_log_ticks = 0;
 
     std::uint64_t ping_ticks = 0;
     std::array<std::uint8_t, hash_size> thumbnail_hash{};
@@ -392,6 +509,11 @@ void broadcast_room(server_state &state);
 
 /** Removes the peer at `index` and cleans up everything it owned. */
 void remove_peer(server_state &state, std::size_t index);
+
+/** Writes one fully uploaded resource into the local cache and records its
+    digest; the caller then releases the accumulated buffer, so the cache and
+    the upload budget stay in step. */
+bool write_resource(server_state &state, server_resource &resource);
 
 /** The group identity of a room presence. */
 std::uint32_t group_key(const message_player &player);

@@ -328,6 +328,28 @@ std::vector<std::uint8_t> read_prefix(const std::string &path,
     return prefix;
 }
 
+bool read_range(const std::string &path, std::uint64_t offset, void *data,
+                std::size_t size) {
+    if (data == nullptr || size == 0 ||
+        offset > static_cast<std::uint64_t>(SDL_MAX_SINT64)) {
+        return false;
+    }
+
+    SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), input_mode);
+
+    if (stream == nullptr) {
+        return false;
+    }
+
+    const Sint64 start = static_cast<Sint64>(offset);
+    const bool seeked = SDL_SeekIO(stream, start, SDL_IO_SEEK_SET) == start;
+    const std::size_t count = seeked ? SDL_ReadIO(stream, data, size) : 0;
+
+    SDL_CloseIO(stream);
+
+    return seeked && count == size;
+}
+
 std::string read_text(const std::string &path) {
     const std::vector<std::uint8_t> data = read(path);
     return std::string(data.begin(), data.end());

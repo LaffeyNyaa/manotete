@@ -8,6 +8,13 @@ services:
     environment:
       XDG_DATA_HOME: /data
     user: "${MANO_UID:-1000}:${MANO_GID:-1000}"
+    mem_limit: ${MANO_MEMORY_LIMIT:-512m}
+    memswap_limit: ${MANO_MEMORY_LIMIT:-512m}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "${MANO_PORT:-13131}:${MANO_PORT:-13131}/udp"
     volumes:

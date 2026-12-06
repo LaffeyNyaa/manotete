@@ -40,6 +40,39 @@ constexpr std::size_t bot_error_log_limit = 200;
 /** The transcript tail a compression keeps beside its summary. */
 constexpr std::size_t bot_compression_keep = 4;
 
+/** The host bytes one retained context entry costs, close enough to what the
+    vector holds to size the budget. */
+std::size_t bot_entry_bytes(const bot_context_entry &entry) {
+    return sizeof(bot_context_entry) + entry.speaker.size() + entry.text.size();
+}
+
+/** Drops the oldest folded context entries until the host-side copy fits its
+    budget; the provider transcript already holds everything folded, while the
+    entries the next fold still has to read are never touched, so an unfolded
+    bundle that alone exceeds the budget survives whole. */
+void bot_trim_context(server_bot &bot) {
+    std::size_t bytes = 0;
+
+    for (const bot_context_entry &entry : bot.context) {
+        bytes += bot_entry_bytes(entry);
+    }
+
+    std::size_t first = 0;
+
+    while (bytes > bot_context_bytes && first < bot.context.size() &&
+           bot.context[first].ordinal <= bot.folded_ordinal) {
+        bytes -= bot_entry_bytes(bot.context[first]);
+        ++first;
+    }
+
+    if (first == 0) {
+        return;
+    }
+
+    bot.context.erase(bot.context.begin(),
+                      bot.context.begin() + static_cast<std::ptrdiff_t>(first));
+}
+
 /** Copies every context entry the transcript does not hold yet into it, in
     ordinal order: all lines the bot experienced since the last fold — heard
     utterances, observed events, the situational prompt and the not-spoken
@@ -50,7 +83,9 @@ constexpr std::size_t bot_compression_keep = 4;
     not-spoken notice folds as a user line: the model must learn its line
     reached nobody, while every other notice stays admin-window-only. A
     cooldown-rejected reply never reaches the context at all, so it needs no
-    line here. */
+    line here. Once the watermark covers the entries, the host-side copy drops
+    the oldest folded ones if it outgrew its budget, so only the admin window's
+    retained history shrinks. */
 void bot_fold_entries(server_bot &bot) {
     std::string lines;
 
@@ -121,6 +156,8 @@ void bot_fold_entries(server_bot &bot) {
     flush_lines();
 
     bot.folded_ordinal = bot.next_ordinal - 1;
+
+    bot_trim_context(bot);
 }
 
 /** Records one finished call's token accounting; the occupancy falls back to
@@ -139,12 +176,27 @@ void bot_record_usage(server_bot &bot,
             : 0u;
 }
 
-/** Submits one model call to the room's worker pool. The job holds copies of
-    the conversation, the tools and the options plus shared pointers to the
+/** Releases the parts of a consumed call the game never reads again: the
+    provider's thinking alone can fill the whole thinking budget, and the
+    answer, the tool calls and the failure text would otherwise stay alive in
+    the shared slot until the worker pool's drain collects the finished job. */
+void bot_release_call_result(bot_call_result &result) {
+    std::string{}.swap(result.result.content);
+    std::string{}.swap(result.result.reasoning);
+    std::string{}.swap(result.result.finish_reason);
+
+    std::vector<engine::online::chat_tool_call>{}.swap(
+        result.result.tool_calls);
+
+    std::string{}.swap(result.error);
+}
+
+/** Submits one model call to the room's worker pool. The job holds the
+    conversation, the tools and the options by move plus shared pointers to the
     client and the completion slot, so the worker never touches the bot's own
-    state and a torn-down room cannot strand the write. A compression call
-    carries no tools: a summarizer that answered with a tool call would drop
-    its summary. */
+    state, a torn-down room cannot strand the write, and no copy of the
+    transcript outlives the call. A compression call carries no tools: a
+    summarizer that answered with a tool call would drop its summary. */
 void bot_start_call(server_state &state, server_bot &bot, bool compression,
                     std::uint64_t now) {
     if (state.bot_tasks == nullptr || bot.chat == nullptr) {
@@ -234,20 +286,28 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
     const std::shared_ptr<engine::online::chat_client> chat = bot.chat;
     const std::shared_ptr<bot_call_result> pending = bot.pending;
 
-    const engine::core::task_pool::job job = [chat, pending, messages, tools,
-                                              options]() {
-        try {
-            pending->result =
-                chat->complete(options, messages, tools, {}, {}, {});
-        } catch (const std::exception &error) {
-            pending->failed = true;
-            pending->error = error.what();
-        }
+    engine::core::task_pool::job job =
+        [chat, pending, messages = std::move(messages),
+         tools = std::move(tools), options = std::move(options)]() mutable {
+            try {
+                pending->result =
+                    chat->complete(options, messages, tools, {}, {}, {});
+            } catch (const std::exception &error) {
+                pending->failed = true;
+                pending->error = error.what();
+            }
 
-        pending->done.store(true);
-    };
+            messages.clear();
+            tools.clear();
 
-    if (!state.bot_tasks->submit(job)) {
+            std::string{}.swap(options.provider);
+            std::string{}.swap(options.model);
+            std::string{}.swap(options.api_key);
+
+            pending->done.store(true);
+        };
+
+    if (!state.bot_tasks->submit(std::move(job))) {
         bot.pending.reset();
         return;
     }
@@ -362,7 +422,7 @@ std::string bot_result_display_text(const bot_action &action,
     of the entries pushed here fold away: their content is already in
     `messages`, so the next fold must not add it a second time. */
 void bot_finish_normal(server_state &state, server_bot &bot,
-                       const bot_call_result &result, std::uint64_t now) {
+                       bot_call_result &result, std::uint64_t now) {
     const data::map *map_ptr = server_map(state);
     const data::map no_map;
     const data::map &map_data = map_ptr != nullptr ? *map_ptr : no_map;
@@ -468,6 +528,8 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     }
 
     bot_record_usage(bot, result.result.usage);
+
+    bot_release_call_result(result);
 }
 
 /** Replaces the transcript with the fresh system prompt, the summary and the
@@ -475,7 +537,7 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     request went out before the replacement, so it saw the whole conversation.
  */
 void bot_finish_compression(server_state &state, server_bot &bot,
-                            const bot_call_result &result) {
+                            bot_call_result &result) {
     engine::online::chat_message system;
     system.role = "system";
 
@@ -511,6 +573,8 @@ void bot_finish_compression(server_state &state, server_bot &bot,
         next normal call. */
 
     bot_record_usage(bot, result.result.usage);
+
+    bot_release_call_result(result);
 }
 
 /** Reports one failed call once; the next attempt waits for the heartbeat,
@@ -572,6 +636,7 @@ void bot_brain_update(server_state &state, server_bot &bot) {
 
         if (failed) {
             bot_log_call_failure(bot, finished->error);
+            bot_release_call_result(*finished);
         } else if (compression) {
             bot_finish_compression(state, bot, *finished);
         } else {

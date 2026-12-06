@@ -51,6 +51,12 @@ class host {
     bool send(std::uint32_t peer, std::uint32_t type, const void *data,
               std::size_t size, std::uint32_t channel);
 
+    /** Bytes this peer still holds in its outgoing queues, including reliable
+        data already sent but not yet acknowledged. A bulk sender uses it to
+        stop queueing faster than the peer drains, because ENet's window only
+        bounds data in flight, not the queued commands behind it. */
+    std::size_t queued_bytes(std::uint32_t peer) const;
+
     void disconnect(std::uint32_t peer);
 
     /** Whether that peer connected from a loopback address, which is the local
