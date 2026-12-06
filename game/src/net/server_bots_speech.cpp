@@ -367,7 +367,11 @@ void bot_hear_broadcast(server_state &state, const std::string &text) {
     const std::string heard = engine::i18n::format(
         engine::i18n::key::botsBroadcastHeard, text.c_str());
 
-    const std::uint64_t trigger_at = SDL_GetTicks() + trigger_jitter();
+    /** A broadcast opens the same cooldown in every scene as soon as it is
+        handled, so an answer scheduled inside that window would be dropped as
+        still cooling down; the reply has to wait the whole cooldown out. */
+    const std::uint64_t trigger_at =
+        SDL_GetTicks() + server_chat_cooldown_ms + trigger_jitter();
 
     std::array<server_bot *, max_scenes> first_in_scene{};
 

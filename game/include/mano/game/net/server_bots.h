@@ -89,7 +89,8 @@ struct server_bot {
     std::uint32_t cache_permille = 0;
 
     /** When the next call may fire; a speech trigger pulls it earlier than
-        the heartbeat would. */
+        the heartbeat would, and a round whose tool calls include `do_nothing`
+        pushes it to the no-op interval. */
     std::uint64_t next_call_ticks = 0;
 
     std::uint64_t call_started_ticks = 0;
@@ -178,7 +179,8 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
 /** Feeds one host-wide broadcast to every bot in the room the way a heard
     utterance is kept, and lets one bot per scene answer it; a broadcast has
     no speaker and no scene, so every standing bot hears it no matter where
-    it stands. */
+    it stands, and the answering bot's call is scheduled only after the
+    cooldown the broadcast opened. */
 void bot_hear_broadcast(server_state &state, const std::string &text);
 
 /** Keeps one room event the bot did not hear but would see: a player or bot

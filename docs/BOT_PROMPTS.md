@@ -189,7 +189,10 @@ A finished normal call applies its actions in a fixed order:
 
 ## When a call happens
 
-- Heartbeat: 30 s after every finished call.
+- Heartbeat: 10 s after every finished call. A round whose tool calls include
+  `do_nothing` pushes that base interval to 30 s, so a round that only steps
+  aside does not immediately spend another call; utterance and broadcast
+  triggers can still pull the next call earlier.
 - Audible utterance: any utterance the bot hears (same scene or an adjacent
   scene the room's voice rule lets through) schedules a call at
   `accepted + scene cooldown remaining + voice estimate + 1–3 s jitter`. The
@@ -201,8 +204,15 @@ A finished normal call applies its actions in a fixed order:
   scheduling.
 - Self-trigger: the speaker's own delivered utterance schedules its next
   round the same way. Combined with the one-sentence-per-reply rule this is
-  how a bot speaks consecutively; a round with an empty reply or only
-  `do_nothing` stops the chain and the heartbeat takes over.
+  how a bot speaks consecutively; a round with an empty reply ends the chain
+  and the heartbeat takes over, at the no-op interval when the round called
+  `do_nothing`.
+- Broadcast: every bot keeps the broadcast in context, and one bot per scene
+  schedules a call at
+  `broadcast accepted + scene cooldown remaining + 1–3 s jitter`. The
+  broadcast opens that cooldown in every scene, so a reply scheduled inside
+  the window would be dropped. A bot whose call is already running keeps the
+  entry but skips the scheduling.
 - A reply attempted while the scene is still cooling down is dropped, kept in
   context, and reported to the bot by the cooldown notice above.
 

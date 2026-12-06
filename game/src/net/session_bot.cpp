@@ -188,7 +188,10 @@ void handle_bot_state(session &session_data, const message_bot_state &bot) {
 }
 
 void handle_bot_entry(session &session_data, const message_bot_entry &entry) {
-    if (entry.kind > static_cast<std::uint8_t>(bot_entry_kind::Notice)) {
+    /** Every kind the room sends belongs to the conversation the admin reads,
+        the observed room events and heard broadcasts included; only a kind
+        byte from outside the protocol is dropped. */
+    if (entry.kind > static_cast<std::uint8_t>(bot_entry_kind::Observed)) {
         return;
     }
 

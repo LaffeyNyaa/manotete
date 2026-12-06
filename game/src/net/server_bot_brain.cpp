@@ -23,9 +23,14 @@
 namespace mano::game::net {
 namespace {
 
-/** The heartbeat between two model calls of one bot; a heard utterance can
-    pull the next call earlier through `next_call_ticks`. */
-constexpr std::uint64_t bot_call_interval_ms = 30000;
+/** The base heartbeat between two model calls of one bot; a heard utterance
+    can pull the next call earlier through `next_call_ticks`. */
+constexpr std::uint64_t bot_call_interval_ms = 10000;
+
+/** The heartbeat a round that only steps aside waits for, so it does not
+    immediately spend another call; a delivered utterance can still pull it
+    earlier through `next_call_ticks`. */
+constexpr std::uint64_t bot_noop_interval_ms = 30000;
 
 /** Provider error texts can carry a whole response body; the log line keeps a
     bounded excerpt. */
@@ -349,6 +354,10 @@ void bot_finish_normal(server_state &state, server_bot &bot,
 
     action.speak = !result.result.content.empty();
     action.speech = result.result.content;
+
+    if (action.noop) {
+        bot.next_call_ticks = now + bot_noop_interval_ms;
+    }
 
     for (std::size_t index = 0; index < result.result.tool_calls.size() &&
                                 index < action.results.size();
