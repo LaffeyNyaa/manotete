@@ -40,7 +40,10 @@ void close_menus(ui::play_state &play);
 /** Closes all play menus and panels, reporting whether a layer was open. */
 bool close_layers(ui::play_state &play);
 
-/** Releases everything the play screen holds. */
+/** Closes all play layers and stops the history voice they started. */
+bool close_layers(core::state &game);
+
+/** Releases everything the play screen holds, including its history voice. */
 void reset(core::state &game);
 
 } // namespace mano::game::play

@@ -220,8 +220,8 @@ bool bot_in_room(bot_status status);
 
 /** Sends one bot's speech through the room's chat pipeline; when the scene is
     still cooling down the text is dropped, kept in context and the bot is
-    told why, and when nobody else shares the scene the utterance is refused
-    the same way. Reports whether the utterance was published. */
+    told why, and when nobody can perceive the utterance it is refused the
+    same way. Reports whether the utterance was published. */
 bool bot_speak(server_state &state, server_bot &bot, const std::string &text);
 
 /** Applies one bot's deferred room actions on the server tick: the move a
@@ -237,10 +237,14 @@ void bot_move(server_state &state, server_bot &bot, std::int32_t scene);
 void bot_set_expression(server_state &state, server_bot &bot,
                         std::uint32_t index);
 
-/** The names of every presence standing in one scene, players first, so the
-    situational prompt can name who the bot shares the scene with. */
-std::vector<std::string> bot_scene_names(const server_state &state,
-                                         std::int32_t scene);
+/** Whether at least one listener standing in one of `listener_scenes` can
+    perceive an utterance from `scene`: listeners in the speaker's own scene
+    always read it, while never-synthesized speech reaches nobody elsewhere and
+    synthesized speech reaches the other scenes the room's voice rule lets
+    through. A missing map therefore keeps the same-scene rule. */
+bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
+                             const std::vector<std::int32_t> &listener_scenes,
+                             bool synthesis);
 
 // ---- Brain, owned by the brain sources. ----
 

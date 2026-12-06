@@ -228,6 +228,7 @@ struct recorder::impl {
         value.kind = event_kind::Chat;
         value.chat.speaker = chat.speaker;
         value.chat.scene = scene;
+        value.chat.utterance = chat.utterance;
 
         value.chat.text =
             std::string(net::wire_text(chat.text, net::chat_capacity));

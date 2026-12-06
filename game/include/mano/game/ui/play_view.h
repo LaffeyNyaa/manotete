@@ -248,6 +248,10 @@ struct play_state {
         draw pass instead of measuring every entry twice. */
     std::vector<float> history_heights;
 
+    /** The history utterance this machine plays, so every utterance's button
+        reads Stop while its clip sounds; zero while no history voice plays. */
+    std::uint32_t history_voice_utterance = 0;
+
     /** The bots window: the bot whose conversation is shown, whether an add
         still waits for the room's answer, and the denial text still shown. */
     std::uint32_t bots_selected = 0;

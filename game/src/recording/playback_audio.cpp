@@ -13,11 +13,15 @@
 #include <utility>
 #include <vector>
 
+#include <SDL3/SDL.h>
+
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
+#include "mano/engine/platform/file.h"
 
+#include "mano/game/play/driver.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/room.h"
 #include "mano/game/recording/definition.h"
@@ -95,8 +99,12 @@ struct replay_voice_result {
     /** The clip was trimmed for playback at the seek target already. */
     bool for_seek = false;
 
+    /** This decode serves the history panel rather than the timeline. */
+    bool history = false;
+
     std::size_t event = 0;
     std::uint64_t epoch = 0;
+    std::uint32_t utterance = 0;
     std::shared_ptr<const engine::media::clip> clip;
 };
 
@@ -118,11 +126,14 @@ void push_result(const std::shared_ptr<replay_voice_sink> &sink,
 void run_voice_job(const std::shared_ptr<replay_voice_sink> &sink,
                    std::size_t event, std::uint64_t epoch,
                    const std::string &path, bool for_seek,
-                   std::uint64_t offset_ms) {
+                   std::uint64_t offset_ms, bool history = false,
+                   std::uint32_t utterance = 0) {
     auto result = std::make_shared<replay_voice_result>();
     result->event = event;
     result->epoch = epoch;
     result->for_seek = for_seek;
+    result->history = history;
+    result->utterance = utterance;
 
     try {
         engine::media::clip decoded = engine::media::decode(path);
@@ -206,6 +217,32 @@ struct playback_audio::impl {
                 std::uint64_t offset_ms);
 
     void prune(std::uint64_t time_ms);
+
+    /** The history utterance this track plays; its clip owns a separate engine
+        token from the timeline's, so stopping one never touches the other. */
+    play::history_voice_playback history;
+
+    /** Recorded voice event of each utterance, so a history button reaches its
+        file without scanning the journal on every click. */
+    std::map<std::uint32_t, std::size_t> history_events;
+
+    /** Invalidates a history decode still running on a worker when the player
+        stops or switches the utterance. */
+    std::uint64_t history_epoch = 0;
+
+    /** Starts the history clip once its sample is known, and reports whether it
+        could sound. */
+    bool start_history_clip(const engine::media::clip &clip, std::uint64_t now);
+
+    bool request_history(std::uint32_t utterance, const std::string &path);
+
+    void accept_history(replay_voice_result &result);
+
+    void drain_history_results();
+
+    void advance_history(std::uint64_t now);
+
+    void finish_history();
 };
 
 void playback_audio::impl::collect(const play::room &room,
@@ -225,6 +262,11 @@ void playback_audio::impl::collect(const play::room &room,
 void playback_audio::impl::accept(replay_voice_result &result,
                                   const play::room &room,
                                   std::uint64_t time_ms) {
+    if (result.history) {
+        accept_history(result);
+        return;
+    }
+
     if (result.for_seek) {
         if (result.epoch != epoch) {
             return;
@@ -477,6 +519,107 @@ void playback_audio::impl::prune(std::uint64_t time_ms) {
         voice_ends.end());
 }
 
+bool playback_audio::impl::start_history_clip(const engine::media::clip &clip,
+                                              std::uint64_t now) {
+    if (audio == nullptr || clip.samples.empty() || clip.sample_rate <= 0) {
+        return false;
+    }
+
+    audio->append_dry_voice(clip, &history.owner);
+
+    const std::uint64_t duration =
+        static_cast<std::uint64_t>(clip.samples.size()) * 1000u /
+        static_cast<std::uint64_t>(clip.sample_rate);
+
+    history.loading = false;
+    history.end_ms = now + std::max<std::uint64_t>(duration, 1);
+
+    return true;
+}
+
+bool playback_audio::impl::request_history(std::uint32_t utterance,
+                                           const std::string &path) {
+    const std::uint64_t current_epoch = history_epoch;
+    std::shared_ptr<replay_voice_sink> target_sink = sink;
+
+    return workers->submit([target_sink, current_epoch, path, utterance] {
+        run_voice_job(target_sink, 0, current_epoch, path, false, 0, true,
+                      utterance);
+    });
+}
+
+void playback_audio::impl::accept_history(replay_voice_result &result) {
+    if (result.epoch != history_epoch || !history.playing || !history.loading ||
+        result.utterance != history.utterance) {
+        return;
+    }
+
+    history.loading = false;
+
+    if (!result.ok || result.clip == nullptr ||
+        !start_history_clip(*result.clip,
+                            static_cast<std::uint64_t>(SDL_GetTicks()))) {
+        finish_history();
+    }
+}
+
+void playback_audio::impl::drain_history_results() {
+    std::deque<std::shared_ptr<replay_voice_result>> results;
+
+    {
+        const std::lock_guard<std::mutex> lock(sink->mutex);
+        results.swap(sink->results);
+    }
+
+    std::deque<std::shared_ptr<replay_voice_result>> timeline;
+
+    for (const std::shared_ptr<replay_voice_result> &result : results) {
+        if (result->history) {
+            accept_history(*result);
+        } else {
+            timeline.push_back(result);
+        }
+    }
+
+    if (timeline.empty()) {
+        return;
+    }
+
+    const std::lock_guard<std::mutex> lock(sink->mutex);
+
+    for (const std::shared_ptr<replay_voice_result> &result : timeline) {
+        sink->results.push_back(result);
+    }
+}
+
+void playback_audio::impl::advance_history(std::uint64_t now) {
+    if (!history.playing || history.loading || history.end_ms == 0) {
+        return;
+    }
+
+    if (now < history.end_ms) {
+        return;
+    }
+
+    finish_history();
+}
+
+void playback_audio::impl::finish_history() {
+    const bool active =
+        history.playing || history.loading || history.utterance != 0;
+
+    ++history_epoch;
+
+    history.playing = false;
+    history.loading = false;
+    history.utterance = 0;
+    history.end_ms = 0;
+
+    if (audio != nullptr && active) {
+        audio->stop_voices(&history.owner);
+    }
+}
+
 playback_audio::playback_audio(engine::core::task_pool &workers,
                                engine::media::audio *audio,
                                std::string directory)
@@ -491,14 +634,31 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
 /** Stops only the voices this track started; those started by a replay or
     backdrop that took the audio over keep sounding. */
 playback_audio::~playback_audio() {
+    stop_history();
+
     if (impl_->audio != nullptr) {
         impl_->audio->stop_voices(impl_.get());
     }
 }
 
 void playback_audio::attach(std::shared_ptr<const replay_source> source) {
+    stop_history();
+
     impl_->source = std::move(source);
     impl_->rebuild_schedule();
+    impl_->history_events.clear();
+
+    if (impl_->source == nullptr) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < impl_->source->events.size(); ++index) {
+        const event &value = impl_->source->events[index];
+
+        if (value.kind == event_kind::Voice && value.voice.utterance != 0) {
+            impl_->history_events.emplace(value.voice.utterance, index);
+        }
+    }
 }
 
 void playback_audio::update(const play::room &room, std::uint64_t time_ms) {
@@ -523,6 +683,7 @@ void playback_audio::update(const play::room &room, std::uint64_t time_ms) {
     }
 
     impl_->prune(time_ms);
+    impl_->advance_history(static_cast<std::uint64_t>(SDL_GetTicks()));
 }
 
 void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
@@ -571,6 +732,8 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
 }
 
 void playback_audio::stop() {
+    impl_->finish_history();
+
     if (impl_->audio != nullptr) {
         impl_->audio->stop_voices(impl_.get());
     }
@@ -593,6 +756,67 @@ bool playback_audio::active(std::uint64_t time_ms) const {
     }
 
     return false;
+}
+
+bool playback_audio::history_available(std::uint32_t utterance) const {
+    if (utterance == 0 || impl_->source == nullptr) {
+        return false;
+    }
+
+    const auto found = impl_->history_events.find(utterance);
+
+    if (found == impl_->history_events.end() ||
+        found->second >= impl_->source->events.size()) {
+        return false;
+    }
+
+    const std::vector<std::uint32_t> &playable =
+        impl_->source->available_utterances;
+
+    return std::binary_search(playable.begin(), playable.end(), utterance);
+}
+
+void playback_audio::play_history(std::uint32_t utterance) {
+    stop_history();
+
+    if (!history_available(utterance)) {
+        return;
+    }
+
+    impl_->history.utterance = utterance;
+    impl_->history.playing = true;
+    impl_->history.loading = false;
+    impl_->history.end_ms = 0;
+
+    const auto found = impl_->history_events.find(utterance);
+    const voice_event &voice = impl_->source->events[found->second].voice;
+    const std::string path = voice_path(impl_->directory, voice.file);
+
+    if (const std::shared_ptr<const engine::media::clip> cached =
+            impl_->sink->cache->find(path);
+        cached != nullptr) {
+        if (!impl_->start_history_clip(
+                *cached, static_cast<std::uint64_t>(SDL_GetTicks()))) {
+            impl_->finish_history();
+        }
+
+        return;
+    }
+
+    impl_->history.loading = true;
+
+    if (!impl_->request_history(utterance, path)) {
+        impl_->finish_history();
+    }
+}
+
+void playback_audio::stop_history() { impl_->finish_history(); }
+
+bool playback_audio::history_playing() const { return impl_->history.playing; }
+
+void playback_audio::pump_history(std::uint64_t now_ms) {
+    impl_->drain_history_results();
+    impl_->advance_history(now_ms);
 }
 
 } // namespace mano::game::recording

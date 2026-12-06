@@ -31,9 +31,9 @@ std::vector<data::term> match_terms(std::string_view text,
 
 namespace server_detail {
 
-void synthesize(session &session_data, std::uint32_t speaker,
-                std::int32_t scene, const std::string &text,
-                const session_character &character_data) {
+std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
+                         std::int32_t scene, const std::string &text,
+                         const session_character &character_data) {
     std::string_view language = text::guess_language(text);
     std::string_view target_language;
     std::vector<data::term> terms;
@@ -52,11 +52,11 @@ void synthesize(session &session_data, std::uint32_t speaker,
         }
     }
 
-    session_data.voice->enqueue(speaker, scene, text, character_data.voice,
-                                std::string{language},
+    return session_data.voice->enqueue(
+        speaker, scene, text, character_data.voice, std::string{language},
 
-                                std::string{target_language}, terms.data(),
-                                terms.size(), character_data.fish_audio_voice);
+        std::string{target_language}, terms.data(), terms.size(),
+        character_data.fish_audio_voice);
 }
 
 } // namespace server_detail

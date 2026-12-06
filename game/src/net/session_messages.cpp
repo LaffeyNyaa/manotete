@@ -463,10 +463,6 @@ void handle_client_message(session &session_data, std::uint32_t type,
         }
 
         if (frame_count > 0) {
-            if (session_data.player_by_id(message->speaker) == nullptr) {
-                return;
-            }
-
             try {
                 clip = engine::media::from_pcm16(
                     reinterpret_cast<const std::int16_t *>(
@@ -476,6 +472,15 @@ void handle_client_message(session &session_data, std::uint32_t type,
             } catch (const std::exception &) {
                 return;
             }
+        }
+
+        retain_voice_chunk(session_data, message->utterance,
+                           static_cast<int>(message->sample_rate),
+                           clip.samples.data(), clip.samples.size(), last);
+
+        if (frame_count > 0 &&
+            session_data.player_by_id(message->speaker) == nullptr) {
+            return;
         }
 
         const session_scene &source =

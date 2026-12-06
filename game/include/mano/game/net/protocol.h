@@ -8,7 +8,7 @@
 
 namespace mano::game::net {
 
-inline constexpr std::uint32_t protocol_version = 13u;
+inline constexpr std::uint32_t protocol_version = 14u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
@@ -333,7 +333,11 @@ static_assert(sizeof(message_global_music) == 8);
 
 struct message_chat {
     std::uint32_t speaker;
-    std::uint32_t padding;
+
+    /** The utterance the room queued for this text, or zero when it was never
+        synthesized; clients use it to replay the voice from their own cache. */
+    std::uint32_t utterance;
+
     char text[chat_capacity];
 };
 
@@ -575,7 +579,13 @@ struct message_history_line {
     char text[chat_capacity];
     std::uint8_t color[3];
     std::uint8_t bot;
-    std::uint8_t padding[4];
+
+    /** Whether the room synthesized a voice for this utterance; a restored line
+        carries no utterance id, so the history panel can only show a disabled
+        button for it. */
+    std::uint8_t voiced;
+
+    std::uint8_t padding[3];
 };
 
 static_assert(sizeof(message_history_line) == 584);

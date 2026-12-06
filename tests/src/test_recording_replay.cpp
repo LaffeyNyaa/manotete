@@ -167,6 +167,14 @@ void write_recording(const std::string &directory) {
 
     REQUIRE(engine::platform::file::write_text(
         engine::platform::file::join(directory, recording::events_name), text));
+
+    const std::string voices =
+        engine::platform::file::join(directory, recording::voices_name);
+
+    REQUIRE(engine::platform::file::make_dir(voices));
+
+    REQUIRE(engine::platform::file::write_text(
+        engine::platform::file::join(voices, "one.mp3"), ""));
 }
 
 struct recording_fixture {
@@ -237,6 +245,14 @@ TEST_CASE("replaying a recording builds its observer base room",
     REQUIRE(hero->expressions[0].path.find("normal.png") != std::string::npos);
 
     REQUIRE(fixture.source.duration_ms == 2500);
+}
+
+TEST_CASE("a replay lists the utterances whose voice file exists",
+          "[recording][replay]") {
+    recording_fixture fixture;
+
+    REQUIRE(fixture.source.available_utterances ==
+            std::vector<std::uint32_t>{1, 2});
 }
 
 TEST_CASE("a room journal keeps the bot marker and the Fish speech flag",
@@ -451,7 +467,45 @@ TEST_CASE("recorded voice trimming starts a clip at an offset",
 
     engine::media::clip long_clip;
     long_clip.sample_rate = 48000;
+
     long_clip.samples.resize(96'000);
 
     REQUIRE(recording::trim_voice(long_clip, 1000).samples.size() == 48'000);
+}
+
+TEST_CASE("a legacy journal pairs a chat line with its following voice",
+          "[recording][replay]") {
+    recording::event first_chat = chat_event(1000, 0, "hello");
+    recording::event second_chat = chat_event(1300, 0, "again");
+    recording::event voiced_chat = chat_event(1500, 0, "already voiced");
+
+    voiced_chat.chat.utterance = 20;
+
+    recording::event earlier = voice_event(900, 5, 800, 300);
+    recording::event wrong_speaker = voice_event(1100, 6, 1050, 300);
+
+    wrong_speaker.voice.speaker = hero_id + 1;
+
+    recording::event first_match = voice_event(1150, 7, 1100, 300);
+    recording::event second_match = voice_event(1200, 8, 1160, 300);
+    recording::event too_early = voice_event(1400, 9, 1250, 300);
+
+    std::vector<recording::event> events{
+        first_chat,   earlier,     wrong_speaker, first_match,
+        second_match, second_chat, too_early,     voiced_chat};
+
+    recording::pair_legacy_voice_utterances(events);
+
+    REQUIRE(events[0].chat.utterance == 7);
+    REQUIRE(events[0].kind == recording::event_kind::Chat);
+
+    /** Only the earliest following voice of one chat line is claimed, so the
+        next chat cannot reuse the same clip and instead stays unvoiced. */
+    REQUIRE(events[5].chat.utterance == 0);
+
+    REQUIRE(events[3].voice.utterance == 7);
+    REQUIRE(events[4].voice.utterance == 8);
+    REQUIRE(events[6].voice.utterance == 9);
+
+    REQUIRE(events[7].chat.utterance == 20);
 }

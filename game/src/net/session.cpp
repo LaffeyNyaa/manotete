@@ -1,7 +1,9 @@
 #include "mano/game/net/session.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -11,6 +13,7 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/media/audio.h"
 #include "mano/engine/online/fishaudio.h"
 
 #include "mano/game/assets/cache.h"
@@ -37,6 +40,14 @@ constexpr std::uint64_t catalog_mirror_interval_ms = 100;
 /** How long to wait after entering the room before reporting a thumbnail the
     catalog never carried. */
 constexpr std::uint64_t thumbnail_grace_ms = 10000;
+
+/** Most utterances retained for history playback; the oldest drop first, and a
+    dropped utterance shows a disabled button instead of a re-synthesis. */
+constexpr std::size_t retained_voice_limit = 128;
+
+/** Cap on retained PCM, 32 MiB, so a long talkative session cannot grow without
+    bound. */
+constexpr std::size_t retained_voice_bytes_limit = 32 * 1024 * 1024;
 
 void send_ready(session &session_data) {
     session_data.ready_sent = true;
@@ -192,7 +203,7 @@ void restore_history(session &session_data, const message_history_line *lines,
 
 void handle_chat(session &session_data, const message_chat &chat) {
     play::handle_chat(session_data, chat.speaker,
-                      wire_text(chat.text, chat_capacity));
+                      wire_text(chat.text, chat_capacity), chat.utterance);
 }
 
 void handle_chat_rejected(session &session_data,
@@ -205,6 +216,146 @@ void handle_chat_rejected(session &session_data,
     session_data.moderation_notice_ticks =
         static_cast<std::uint64_t>(SDL_GetTicks());
 }
+
+namespace {
+
+bool history_mentions(const play::room &target, std::uint32_t utterance) {
+    for (const play::history_line &line : target.history) {
+        for (const std::uint32_t id : line.utterances) {
+            if (id == utterance) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+} // namespace
+
+void retain_voice_chunk(session &session_data, std::uint32_t utterance,
+                        int sample_rate, const float *samples,
+                        std::size_t count, bool last) {
+    if (utterance == 0) {
+        return;
+    }
+
+    retained_voice *entry = nullptr;
+
+    for (retained_voice &candidate : session_data.retained_voices) {
+        if (candidate.utterance == utterance) {
+            entry = &candidate;
+            break;
+        }
+    }
+
+    if (entry == nullptr) {
+        /** A chunk larger than the whole cap can never be kept; dropping it
+            before the eviction below leaves the cache intact. */
+        if (count * sizeof(float) > retained_voice_bytes_limit) {
+            return;
+        }
+
+        /** The room broadcasts voice chunks for scenes this listener cannot
+            hear; keeping those would evict the audio its own history shows. */
+        if (!history_mentions(session_data, utterance)) {
+            return;
+        }
+
+        while (!session_data.retained_voices.empty() &&
+               (session_data.retained_voices.size() >= retained_voice_limit ||
+                session_data.retained_voice_size + count * sizeof(float) >
+                    retained_voice_bytes_limit)) {
+            session_data.retained_voice_size -=
+                session_data.retained_voices.front().samples.size() *
+                sizeof(float);
+
+            session_data.retained_voices.pop_front();
+        }
+
+        retained_voice created;
+        created.utterance = utterance;
+        created.sample_rate = sample_rate;
+
+        session_data.retained_voices.push_back(std::move(created));
+        entry = &session_data.retained_voices.back();
+    }
+
+    if (sample_rate > 0) {
+        entry->sample_rate = sample_rate;
+    }
+
+    if (count > 0) {
+        entry->samples.insert(entry->samples.end(), samples, samples + count);
+
+        session_data.retained_voice_size += count * sizeof(float);
+    }
+
+    if (last) {
+        entry->complete = true;
+    }
+}
+
+namespace {
+
+const retained_voice *find_retained_voice(const session &session_data,
+                                          std::uint32_t utterance) {
+    for (const retained_voice &entry : session_data.retained_voices) {
+        if (entry.utterance == utterance) {
+            return &entry;
+        }
+    }
+
+    return nullptr;
+}
+
+/** Sounds the history utterance the client picked and reports whether it
+    started; a missing or unfinished retention entry cannot sound. */
+bool start_history_clip(session &session_data) {
+    play::history_voice_playback &voice = session_data.history_voice;
+
+    const retained_voice *entry =
+        find_retained_voice(session_data, voice.utterance);
+
+    if (entry == nullptr || !entry->complete || entry->samples.empty() ||
+        entry->sample_rate <= 0 || session_data.game == nullptr ||
+        session_data.game->audio == nullptr) {
+        return false;
+    }
+
+    engine::media::clip clip;
+    clip.samples = entry->samples;
+    clip.sample_rate = entry->sample_rate;
+
+    session_data.game->audio->append_dry_voice(clip, &voice.owner);
+
+    const std::uint64_t duration =
+        static_cast<std::uint64_t>(entry->samples.size()) * 1000u /
+        static_cast<std::uint64_t>(entry->sample_rate);
+
+    voice.loading = false;
+
+    voice.end_ms = static_cast<std::uint64_t>(SDL_GetTicks()) +
+                   std::max<std::uint64_t>(duration, 1);
+
+    return true;
+}
+
+void advance_history_voice(session &session_data) {
+    play::history_voice_playback &voice = session_data.history_voice;
+
+    if (!voice.playing || voice.loading || voice.end_ms == 0) {
+        return;
+    }
+
+    if (static_cast<std::uint64_t>(SDL_GetTicks()) < voice.end_ms) {
+        return;
+    }
+
+    session_data.stop_history_voice();
+}
+
+} // namespace
 
 void session::update() {
     const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
@@ -359,6 +510,7 @@ void session::update() {
     update_speed(*this, now);
     play::update_sprite_targets(*this);
     play::update_animations(*this, delta_time);
+    advance_history_voice(*this);
     update_progress(*this);
 }
 
@@ -429,6 +581,8 @@ session::session(core::state &game_state, const session_config &config)
 }
 
 session::~session() {
+    stop_history_voice();
+
     if (server) {
         server->disconnect_all();
     }
@@ -590,5 +744,49 @@ void session::submit_admin_login(std::string_view password) {
 }
 
 void session::submit_kick(std::uint32_t target) { send_kick(target); }
+
+bool session::history_voice_available(std::uint32_t utterance) const {
+    if (utterance == 0) {
+        return false;
+    }
+
+    const retained_voice *entry = find_retained_voice(*this, utterance);
+
+    return entry != nullptr && entry->complete && !entry->samples.empty() &&
+           entry->sample_rate > 0;
+}
+
+void session::play_history_voice(std::uint32_t utterance) {
+    stop_history_voice();
+
+    if (!history_voice_available(utterance)) {
+        return;
+    }
+
+    history_voice.utterance = utterance;
+    history_voice.playing = true;
+    history_voice.loading = false;
+    history_voice.end_ms = 0;
+
+    if (!start_history_clip(*this)) {
+        stop_history_voice();
+    }
+}
+
+void session::stop_history_voice() {
+    const bool active = history_voice.playing || history_voice.loading ||
+                        history_voice.utterance != 0;
+
+    history_voice.playing = false;
+    history_voice.loading = false;
+    history_voice.utterance = 0;
+    history_voice.end_ms = 0;
+
+    if (active && game != nullptr && game->audio != nullptr) {
+        game->audio->stop_voices(&history_voice.owner);
+    }
+}
+
+bool session::history_voice_playing() const { return history_voice.playing; }
 
 } // namespace mano::game::net

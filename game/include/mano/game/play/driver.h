@@ -5,6 +5,29 @@
 
 namespace mano::game::play {
 
+/** The local playback of one history utterance, so the panel's button beside
+    that utterance can read its state; the live session and the replay share the
+    shape so the button behaves the same for both. */
+struct history_voice_playback {
+    /** The utterance now sounding or still being decoded; zero while idle. */
+    std::uint32_t utterance = 0;
+
+    /** Monotonic tick at which the sounding clip ends; zero while a replay
+        still waits for its decode. */
+    std::uint64_t end_ms = 0;
+
+    /** True while a clip sounds or a replay decode is still on a worker. */
+    bool playing = false;
+
+    /** True while this utterance is still being decoded on a worker. */
+    bool loading = false;
+
+    /** A distinct engine owner token, so a history clip never mixes with the
+        room's spatial voices or with a replay timeline's own voices. */
+    struct token {
+    } owner;
+};
+
 /** The actions the play screen asks from whatever currently drives it: a live
     network session or a recording playback. Keeping these behind one interface
     is what lets both feed the same screen. */
@@ -31,6 +54,21 @@ class driver {
 
     virtual void submit_admin_login(std::string_view password) = 0;
     virtual void submit_kick(std::uint32_t target) = 0;
+
+    /** Whether one history utterance still has playable audio here; a restored
+        line carries no utterance id, so none of its utterances has any. */
+    virtual bool history_voice_available(std::uint32_t utterance) const = 0;
+
+    /** Sounds one history utterance, replacing the one this driver already
+        plays. */
+    virtual void play_history_voice(std::uint32_t utterance) = 0;
+
+    /** Stops the history utterance this driver started; the room's own voices
+        keep sounding, because history playback owns its clips. */
+    virtual void stop_history_voice() = 0;
+
+    /** True while a history utterance sounds or waits for its clip. */
+    virtual bool history_voice_playing() const = 0;
 };
 
 } // namespace mano::game::play

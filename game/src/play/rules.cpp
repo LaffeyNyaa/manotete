@@ -6,6 +6,7 @@
 #include "mano/engine/core/utf8.h"
 
 #include "mano/game/core/state.h"
+#include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
 
 namespace mano::game::play {
@@ -86,6 +87,20 @@ bool close_layers(ui::play_state &play) {
     return open;
 }
 
-void reset(core::state &game) { game.play_view.reset(); }
+bool close_layers(core::state &game) {
+    if (game.active_driver != nullptr) {
+        game.active_driver->stop_history_voice();
+    }
+
+    return game.play_view != nullptr && close_layers(*game.play_view);
+}
+
+void reset(core::state &game) {
+    if (game.active_driver != nullptr) {
+        game.active_driver->stop_history_voice();
+    }
+
+    game.play_view.reset();
+}
 
 } // namespace mano::game::play

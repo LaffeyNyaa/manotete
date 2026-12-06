@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,40 +17,17 @@ using mano::game::net::message_history_line;
 using mano::game::net::message_room_state;
 using mano::game::net::wire_copy;
 using mano::game::play::apply_room_state;
-using mano::game::play::character;
 using mano::game::play::handle_chat;
 using mano::game::play::history_line;
 using mano::game::play::player;
 using mano::game::play::restore_history;
 using mano::game::play::room;
-using mano::game::play::utterance_voiced;
 using mano::game::recording::apply_events_up_to;
 using mano::game::recording::base_room;
 using mano::game::recording::event;
 using mano::game::recording::event_kind;
 using mano::game::recording::replay_cursor;
 using mano::game::recording::replay_source;
-
-/** A character whose imported sample and Fish reference are set independently,
-    so each matrix row fills only the source its backend reads. */
-character make_character(std::string_view sample, std::string_view reference) {
-    character speaker;
-
-    speaker.voice = std::string(sample);
-    speaker.fish_audio_voice = std::string(reference);
-
-    return speaker;
-}
-
-room make_room(bool synthesis, bool online, bool fish) {
-    room target;
-
-    target.voice_synthesis = synthesis;
-    target.voice_online = online;
-    target.voice_fish = fish;
-
-    return target;
-}
 
 player make_player(std::uint32_t id, std::string_view nickname,
                    std::string_view character_name, std::int32_t scene,
@@ -72,7 +50,7 @@ player make_player(std::uint32_t id, std::string_view nickname,
 
 message_history_line make_line(std::string_view name, std::string_view text,
                                const std::array<std::uint8_t, 3> &color,
-                               bool bot) {
+                               bool bot, bool voiced = false) {
     message_history_line line{};
 
     wire_copy(line.name, sizeof(line.name), name);
@@ -82,54 +60,12 @@ message_history_line make_line(std::string_view name, std::string_view text,
     line.color[1] = color[1];
     line.color[2] = color[2];
     line.bot = bot ? 1 : 0;
+    line.voiced = voiced ? 1 : 0;
 
     return line;
 }
 
 } // namespace
-
-TEST_CASE("an utterance is voiced only when its enabled stage finds a source",
-          "[play]") {
-    const character silent = make_character("", "");
-    const character sampled = make_character("voices/a.mp3", "");
-    const character referenced = make_character("", "fish-reference");
-
-    SECTION("synthesis off ignores every source") {
-        REQUIRE_FALSE(utterance_voiced(make_room(false, false, false), silent));
-
-        REQUIRE_FALSE(
-            utterance_voiced(make_room(false, false, false), sampled));
-
-        REQUIRE_FALSE(
-            utterance_voiced(make_room(false, true, true), referenced));
-    }
-
-    SECTION("local synthesis needs an imported sample") {
-        REQUIRE(utterance_voiced(make_room(true, false, false), sampled));
-
-        REQUIRE_FALSE(utterance_voiced(make_room(true, false, false), silent));
-
-        REQUIRE_FALSE(
-            utterance_voiced(make_room(true, false, false), referenced));
-    }
-
-    SECTION("an online DashScope stage needs an imported sample") {
-        REQUIRE(utterance_voiced(make_room(true, true, false), sampled));
-
-        REQUIRE_FALSE(utterance_voiced(make_room(true, true, false), silent));
-
-        REQUIRE_FALSE(
-            utterance_voiced(make_room(true, true, false), referenced));
-    }
-
-    SECTION("an online Fish stage needs a reference id") {
-        REQUIRE(utterance_voiced(make_room(true, true, true), referenced));
-
-        REQUIRE_FALSE(utterance_voiced(make_room(true, true, true), sampled));
-
-        REQUIRE_FALSE(utterance_voiced(make_room(true, true, true), silent));
-    }
-}
 
 TEST_CASE("a room snapshot carries the online speech backend flags", "[play]") {
     message_room_state state{};
@@ -187,6 +123,132 @@ TEST_CASE("restored history keeps a computer player's marker", "[play]") {
         REQUIRE(target.history.front().color == color);
         REQUIRE(target.history.front().text == "hello");
     }
+}
+
+TEST_CASE("restored history keeps the voice marker without utterance ids",
+          "[play]") {
+    const std::array<std::uint8_t, 3> color{10, 20, 30};
+
+    SECTION("the same name, marker and voice state merge into one line") {
+        const std::array lines{make_line("Hiro", "one", color, true, true),
+                               make_line("Hiro", "two", color, true, true)};
+
+        room target;
+
+        restore_history(target, lines.data(), lines.size());
+
+        REQUIRE(target.history.size() == 1);
+        REQUIRE(target.history.front().voiced);
+        REQUIRE(target.history.front().utterances.empty());
+        REQUIRE(target.history.front().id != 0);
+    }
+
+    SECTION("a different voice state splits the run") {
+        const std::array lines{make_line("Hiro", "one", color, true, true),
+                               make_line("Hiro", "two", color, true, false)};
+
+        room target;
+
+        restore_history(target, lines.data(), lines.size());
+
+        REQUIRE(target.history.size() == 2);
+        REQUIRE(target.history[0].voiced);
+        REQUIRE_FALSE(target.history[1].voiced);
+
+        /** A restored line cannot know its utterance ids, so a live line never
+            merges its own utterances into the restored text. */
+        REQUIRE(target.history[0].utterances.empty());
+
+        REQUIRE(target.history[1].utterances.empty());
+    }
+}
+
+TEST_CASE("a voiced utterance records its ids only while it keeps the run",
+          "[play]") {
+    room target;
+
+    target.self_id = 1;
+
+    target.players = {make_player(1, "me", "Self", 0, false),
+                      make_player(2, "bot", "Hiro", 0, true)};
+
+    SECTION("consecutive voiced lines merge and keep every utterance") {
+        handle_chat(target, 2, "hello", 41);
+        handle_chat(target, 2, "again", 42);
+
+        REQUIRE(target.history.size() == 1);
+
+        const history_line &line = target.history.front();
+
+        REQUIRE(line.bot);
+        REQUIRE(line.voiced);
+        REQUIRE(line.utterances == std::vector<std::uint32_t>{41, 42});
+
+        REQUIRE(line.utterance_texts ==
+                std::vector<std::string>{"hello", "again"});
+
+        REQUIRE(line.id != 0);
+        REQUIRE(target.dialog_voice);
+    }
+
+    SECTION("a change of voice state splits the run") {
+        handle_chat(target, 2, "spoken", 7);
+        handle_chat(target, 2, "silent");
+
+        REQUIRE(target.history.size() == 2);
+        REQUIRE(target.history[0].voiced);
+        REQUIRE(target.history[0].utterances == std::vector<std::uint32_t>{7});
+        REQUIRE_FALSE(target.history[1].voiced);
+        REQUIRE(target.history[1].utterances.empty());
+        REQUIRE(target.history[0].id != target.history[1].id);
+    }
+}
+
+TEST_CASE("a replayed voiced utterance marks the history line", "[play]") {
+    replay_source source;
+
+    source.map.id = "map";
+    source.map.name = "Map";
+    source.map.spawn_scene = 0;
+    source.map.scenes.emplace_back();
+    source.map.scenes.front().name = "Hall";
+    source.map.scenes.front().position = {0.0f, 0.0f, 0.0f};
+
+    event snapshot;
+
+    snapshot.time_ms = 0;
+    snapshot.kind = event_kind::Room;
+    snapshot.room.state.capacity = 4;
+    snapshot.room.state.count = 1;
+
+    snapshot.room.state.players[0] =
+        make_player(2, "bot", "Hiro", 0, true).info;
+
+    event utterance;
+
+    utterance.time_ms = 10;
+    utterance.kind = event_kind::Chat;
+    utterance.chat.speaker = 2;
+    utterance.chat.text = "hello";
+    utterance.chat.utterance = 9;
+
+    source.events = {snapshot, utterance};
+
+    room target = base_room(source);
+
+    replay_cursor cursor;
+
+    apply_events_up_to(target, source, 100, cursor);
+
+    REQUIRE(target.history.size() == 1);
+    REQUIRE(target.history.front().voiced);
+    REQUIRE(target.history.front().utterances == std::vector<std::uint32_t>{9});
+
+    REQUIRE(target.history.front().utterance_texts ==
+            std::vector<std::string>{"hello"});
+
+    REQUIRE(target.dialog_voice);
+    REQUIRE(target.dialog_bot);
 }
 
 TEST_CASE("a computer player's utterance is marked in the dialog and history",

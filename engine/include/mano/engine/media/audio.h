@@ -136,6 +136,13 @@ class audio {
                       bool last, int source_scene, bool source_indoor_echo,
                       const void *owner);
 
+    /** Plays one already-decoded clip centered from the listener at the Voice
+        volume, without distance, floor or indoor echo. The history panel uses
+        it so a stored utterance sounds the same wherever the listener stands;
+        `owner` keeps the clip apart from the room's spatial voices, so stopping
+        it never silences them. */
+    void append_dry_voice(const clip &chunk, const void *owner);
+
     /** Stops the voices queued under `owner` and leaves every other owner's
         voices sounding, so a teardown never silences what it did not start. A
         null owner stops every voice and belongs only to tearing the audio

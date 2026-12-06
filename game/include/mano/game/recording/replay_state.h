@@ -19,9 +19,18 @@ namespace mano::game::recording {
 struct replay_source {
     std::string directory;
 
+    /** The protocol version the manifest recorded; zero when the manifest could
+        not be read, which makes the journal legacy. */
+    int protocol_version = 0;
+
     play::map map;
     std::vector<play::character> characters;
     std::vector<event> events;
+
+    /** Utterances whose recorded voice file exists, sorted: the history panel
+        enables its play button only for these, and the check ran on the loading
+        worker so the panel never touches the disk. */
+    std::vector<std::uint32_t> available_utterances;
 
     /** Playable length in milliseconds: the manifest value when it is known,
         otherwise the time of the last journal event. */
@@ -43,6 +52,11 @@ struct replay_cursor {
     or malformed. */
 bool load_replay_source(const std::string &directory, replay_source &out,
                         std::string &error);
+
+/** An older journal stored no utterance on a chat event, so each chat is paired
+    with the same speaker's earliest unclaimed voice event that starts at or
+    after it. Utterances the journal already carries are left alone. */
+void pair_legacy_voice_utterances(std::vector<event> &events);
 
 /** The runtime character recorded under `id`; nullptr when the recording does
     not carry it. */

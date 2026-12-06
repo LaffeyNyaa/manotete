@@ -93,6 +93,10 @@ void audio::append_voice(std::uint32_t speaker, std::uint32_t utterance,
                                source_indoor_echo, owner);
 }
 
+void audio::append_dry_voice(const clip &chunk, const void *owner) {
+    audio_detail::append_dry_voice(impl_->state, chunk, owner);
+}
+
 void audio::stop_voices(const void *owner) {
     audio_detail::stop_voices(impl_->state, owner);
 }

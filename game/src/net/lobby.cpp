@@ -338,6 +338,8 @@ void lobby_leave(core::state &game) {
     }
 
     game.session.reset();
+    game.active_room = nullptr;
+    game.active_driver = nullptr;
     game.play_view.reset();
 }
 

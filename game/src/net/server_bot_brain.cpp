@@ -18,6 +18,7 @@
 #include "mano/game/data/model.h"
 
 #include "mano/game/net/server.h"
+#include "mano/game/net/server_bots_internal.h"
 
 namespace mano::game::net {
 namespace {
@@ -81,8 +82,7 @@ void bot_fold_entries(server_bot &bot) {
                 line = "Your utterance was not delivered: the scene is still "
                        "cooling down, so nobody heard it.";
             } else if (entry.text == "botsNoticeNobody") {
-                line = "Your utterance was not spoken: nobody else is in the "
-                       "scene.";
+                line = "Your utterance was not spoken: nobody can hear it.";
             } else {
                 continue;
             }
@@ -161,9 +161,38 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
             return;
         }
 
+        const std::vector<bot_presence> presences =
+            bot_presences(state.peers, state.bots, state.roles, bot.player_id);
+
+        std::vector<std::string> present_names;
+        std::vector<std::int32_t> nearby_scenes;
+
+        for (const bot_presence &presence : presences) {
+            if (!presence.perceives) {
+                continue;
+            }
+
+            if (presence.scene == bot.info.scene) {
+                present_names.push_back(presence.name);
+            } else {
+                nearby_scenes.push_back(presence.scene);
+            }
+        }
+
+        bool nearby_listeners = false;
+
+        if (present_names.empty() && bot_speech_synthesized(state, bot)) {
+            for (const std::int32_t scene : nearby_scenes) {
+                if (bot_scenes_audible(*map_data, bot.info.scene, scene)) {
+                    nearby_listeners = true;
+                    break;
+                }
+            }
+        }
+
         const std::string situational = bot_situational_prompt(
             map_data->scenes[static_cast<std::size_t>(bot.info.scene)].name,
-            bot_scene_names(state, bot.info.scene));
+            present_names, nearby_listeners);
 
         bot_push_entry(state, bot, bot_entry_kind::Situational,
                        std::string_view{}, situational);

@@ -58,17 +58,19 @@ TEST_CASE("the system prompt is one fixed instruction plus the persona",
     REQUIRE(bot_system_prompt("Miko", "A shrine keeper.") ==
             "You are a character in the game world, and you play Miko. Your "
             "replies are treated directly as your speech; you cannot speak "
-            "while the speech cooldown is active. Your speech can only be "
-            "heard by people in the current scene and the scenes adjacent to "
-            "it. You can call tools regardless of the speech cooldown. Your "
-            "speech is spoken dialogue only: never narrate facial expressions, "
-            "gestures, actions or inner thoughts, and never put anything in "
-            "parentheses or brackets; say everything out loud as plain spoken "
-            "sentences. Say exactly one sentence per reply; you will be "
-            "prompted again after each delivered utterance, so continue "
-            "longer thoughts over your following replies. Never speak to "
-            "yourself: you never answer or continue your own utterances, and "
-            "you only speak when somebody else is present.\n\n"
+            "while the speech cooldown is active. Your speech is perceived by "
+            "everyone in the current scene as text. When the room synthesizes "
+            "voices, everyone in the current scene hears it too, and the sound "
+            "carries to everyone within earshot in nearby scenes. You can call "
+            "tools regardless of the speech cooldown. Your speech is spoken "
+            "dialogue only: never narrate facial expressions, gestures, "
+            "actions or inner thoughts, and never put anything in parentheses "
+            "or brackets; say everything out loud as plain spoken sentences. "
+            "Say exactly one sentence per reply; you will be prompted again "
+            "after each delivered utterance, so continue longer thoughts over "
+            "your following replies. Never speak to yourself: you never answer "
+            "or continue your own utterances, and you only speak when somebody "
+            "else can perceive you.\n\n"
             "Your persona is as follows:\n\n---\nA shrine keeper.\n---");
 }
 
@@ -95,6 +97,16 @@ TEST_CASE("the situational prompt names the scene and the company",
 
     REQUIRE(bot_situational_prompt("Hall", {"Alice", "Bob"}) ==
             "Current scene: Hall. Present here: Alice, Bob.");
+
+    REQUIRE(bot_situational_prompt("Hall", {"Alice"}, true) ==
+            "Current scene: Hall. Present here: Alice.");
+}
+
+TEST_CASE("the situational prompt reports nearby listeners instead of silence",
+          "[net][bots]") {
+    REQUIRE(bot_situational_prompt("Hall", {}, true) ==
+            "Current scene: Hall. Nobody is in this scene, but people nearby "
+            "can hear you.");
 }
 
 TEST_CASE("a heard utterance carries its speaker prefix", "[net][bots]") {

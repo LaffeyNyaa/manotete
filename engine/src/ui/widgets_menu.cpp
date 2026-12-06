@@ -349,14 +349,20 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
                  const card_style &style) {
     widget_state &state = frame.state(id);
     card_result result;
+    const float opacity = std::clamp(style.opacity, 0.0f, 1.0f);
     const bool enabled = !style.disabled;
+    const bool interactive = enabled && opacity >= 1.0f;
+
+    const auto fade = [opacity](const color &value) {
+        return value.scaled_alpha(opacity);
+    };
 
     const rect delete_box = {box.right() - delete_margin - delete_size,
                              box.y + delete_margin, delete_size, delete_size};
 
     bool over_delete = false;
 
-    if (style.deletable && enabled && frame.hot(delete_box) &&
+    if (style.deletable && interactive && frame.hot(delete_box) &&
         frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
         state.dragging = true;
@@ -366,7 +372,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
     // The press decides which action the release completes, so dragging from
     // the body onto the cross must not delete and the other way must not open.
     if (frame.pressed_id == id && frame.mouse_down && style.deletable &&
-        state.dragging && frame.hot(delete_box)) {
+        state.dragging && interactive && frame.hot(delete_box)) {
         over_delete = true;
     }
 
@@ -376,19 +382,21 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
         const bool delete_armed = state.dragging;
         state.dragging = false;
 
-        if (delete_armed && frame.hot(delete_box)) {
-            result.deleted = true;
-        } else if (!delete_armed && frame.hot(box)) {
-            result.pressed = true;
+        if (interactive) {
+            if (delete_armed && frame.hot(delete_box)) {
+                result.deleted = true;
+            } else if (!delete_armed && frame.hot(box)) {
+                result.pressed = true;
+            }
         }
     }
 
-    const bool hot = enabled && frame.hot(box);
+    const bool hot = interactive && frame.hot(box);
 
     frame.approach(state.hover, hot && !over_delete ? 1.0f : 0.0f, hover_speed);
 
-    const bool held =
-        frame.mouse_down && frame.pressed_id == id && !over_delete;
+    const bool held = interactive && frame.mouse_down &&
+                      frame.pressed_id == id && !over_delete;
 
     frame.approach(state.press, held ? 1.0f : 0.0f, card_press_speed);
 
@@ -412,14 +420,17 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
         line = theme::border;
     }
 
-    frame.draw->fill_gradient(box, theme::card_top, theme::surface, radius);
+    frame.draw->fill_gradient(box, fade(theme::card_top), fade(theme::surface),
+                              radius);
 
     if (style.image != gpu::texture_none) {
         image_style picture;
         picture.radius = corners{theme::card_radius};
 
         picture.tint =
-            enabled ? color{255, 255, 255, 255} : color{255, 255, 255, 115};
+            (enabled ? color{255, 255, 255, 255} : color{255, 255, 255, 115})
+
+                .scaled_alpha(opacity);
 
         frame.draw->image(style.image, box, picture, style.image_aspect);
     }
@@ -429,7 +440,8 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
             box.inset(theme::stroke),
 
             color{255, 255, 255,
-                  static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f)},
+                  static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
+                                            opacity)},
 
             corners{theme::card_radius - theme::stroke});
     }
@@ -439,7 +451,8 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
             box.inset(theme::stroke),
 
             color{0, 0, 0,
-                  static_cast<std::uint8_t>(state.press * 0.24f * 255.0f)},
+                  static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
+                                            opacity)},
 
             corners{theme::card_radius - theme::stroke});
     }
@@ -454,12 +467,12 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
         const corners bar_radius{0.0f, 0.0f, theme::card_radius - theme::stroke,
                                  theme::card_radius - theme::stroke};
 
-        frame.draw->fill_rounded(bar, theme::card_bar, bar_radius);
+        frame.draw->fill_rounded(bar, fade(theme::card_bar), bar_radius);
         frame.draw->fill({bar.x, bar.y, bar.w, theme::stroke},
-                         theme::card_bar_line);
+                         fade(theme::card_bar_line));
 
         text_style name_style = make_text_style(
-            theme::card_name_size, theme::body_text, text_align::Center);
+            theme::card_name_size, fade(theme::body_text), text_align::Center);
 
         name_style.line_height = bar_height;
 
@@ -469,13 +482,13 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
     if (style.plus) {
         text_style plus_style =
-            make_text_style(56, rgb(0xB23A46), text_align::Center);
+            make_text_style(56, fade(rgb(0xB23A46)), text_align::Center);
 
         plus_style.line_height = box.h;
         frame.text->draw(*frame.draw, "+", box, plus_style);
     }
 
-    frame.draw->stroke(box, line, radius, theme::stroke);
+    frame.draw->stroke(box, fade(line), radius, theme::stroke);
 
     if (style.deletable && enabled) {
         const corners delete_radius{theme::control_radius};
@@ -487,12 +500,12 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
             cross = theme::on_accent;
         }
 
-        frame.draw->fill_rounded(delete_box, face, delete_radius);
+        frame.draw->fill_rounded(delete_box, fade(face), delete_radius);
 
-        frame.draw->stroke(delete_box, theme::accent_deep, delete_radius,
+        frame.draw->stroke(delete_box, fade(theme::accent_deep), delete_radius,
                            theme::stroke);
 
-        label_centered(frame, delete_box, "\xC3\x97", 16, cross);
+        label_centered(frame, delete_box, "\xC3\x97", 16, fade(cross));
     }
 
     return result;

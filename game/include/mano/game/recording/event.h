@@ -21,6 +21,11 @@ struct room_event {
 struct chat_event {
     std::uint32_t speaker = 0;
     std::int32_t scene = -1;
+
+    /** The voice utterance the room queued for this text, or zero when it was
+        never synthesized; an older journal lacks the field entirely. */
+    std::uint32_t utterance = 0;
+
     std::string text;
 };
 

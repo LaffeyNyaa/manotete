@@ -13,9 +13,7 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
-#include "mano/engine/online/fishaudio.h"
 
-#include "mano/game/assets/online_voice.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
@@ -52,18 +50,27 @@ std::string player_name_of(const player &target) {
 }
 
 void append_history(room &target, const player &speaker, std::string_view text,
-                    bool distant) {
+                    bool distant, std::uint32_t utterance) {
     if (text.empty()) {
         return;
     }
+
+    const bool voiced = utterance != 0;
 
     if (!target.history.empty()) {
         history_line &last = target.history.back();
 
         if (last.speaker == speaker.info.id && last.distant == distant &&
+            last.voiced == voiced &&
             last.text.size() + text.size() + 1 < net::chat_capacity) {
             last.text += '\n';
             last.text.append(text);
+
+            if (voiced) {
+                last.utterances.push_back(utterance);
+                last.utterance_texts.emplace_back(text);
+            }
+
             return;
         }
     }
@@ -73,12 +80,20 @@ void append_history(room &target, const player &speaker, std::string_view text,
     }
 
     history_line entry;
+    entry.id = target.history_next_id++;
     entry.speaker = speaker.info.id;
     entry.name = player_name_of(speaker);
     entry.color = player_color_of(speaker);
     entry.text = std::string(text);
     entry.bot = speaker.info.bot != 0;
+    entry.voiced = voiced;
     entry.distant = distant;
+
+    if (voiced) {
+        entry.utterances.push_back(utterance);
+        entry.utterance_texts.emplace_back(text);
+    }
+
     target.history.push_back(std::move(entry));
 }
 
@@ -491,17 +506,8 @@ std::vector<player> apply_room_state(room &target,
     return removed;
 }
 
-bool utterance_voiced(const room &target, const character &speaker) {
-    return target.voice_synthesis &&
-           assets::voice_source_available(
-               target.voice_online,
-               target.voice_fish ? engine::online::fishaudio_provider_id
-                                 : std::string_view{},
-
-               speaker.voice, speaker.fish_audio_voice);
-}
-
-void handle_chat(room &target, std::uint32_t speaker, std::string_view text) {
+void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
+                 std::uint32_t utterance) {
     if (text.empty()) {
         return;
     }
@@ -536,11 +542,11 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text) {
         ++target.dialog_generation;
         target.dialog_active = true;
 
-        target.dialog_voice = utterance_voiced(target, source->character);
+        target.dialog_voice = utterance != 0;
         target.dialog_bot = source->info.bot != 0;
     }
 
-    append_history(target, *source, text, distant);
+    append_history(target, *source, text, distant, utterance);
 
     if (distant) {
         speech_notice(target, speaker_name, std::string(text));
@@ -580,6 +586,7 @@ void handle_broadcast(room &target, std::string_view text) {
         speaker repeated itself. */
     history_line entry;
 
+    entry.id = target.history_next_id++;
     entry.text = std::string(text);
     target.history.push_back(std::move(entry));
 }
@@ -596,11 +603,13 @@ void restore_history(room &target, const net::message_history_line *lines,
         }
 
         const std::string name{net::wire_text(line.name, net::name_capacity)};
+        const bool voiced = line.voiced != 0;
 
         if (!target.history.empty()) {
             history_line &last = target.history.back();
 
             if (last.name == name && last.bot == (line.bot != 0) &&
+                last.voiced == voiced && last.utterances.empty() &&
                 last.text.size() + text.size() + 1 < net::chat_capacity) {
                 last.text += '\n';
                 last.text.append(text);
@@ -613,10 +622,12 @@ void restore_history(room &target, const net::message_history_line *lines,
         }
 
         history_line entry;
+        entry.id = target.history_next_id++;
         entry.name = name;
         entry.color = {line.color[0], line.color[1], line.color[2]};
         entry.text = text;
         entry.bot = line.bot != 0;
+        entry.voiced = voiced;
         target.history.push_back(std::move(entry));
     }
 }

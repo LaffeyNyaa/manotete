@@ -121,6 +121,9 @@ struct new_game_state {
     /** The map thumbnails of this visit have finished loading. */
     bool maps_ready = false;
 
+    /** Fades the map cards in once their thumbnails are in VRAM. */
+    fade maps_fade{0.0f, 0.0f, 7.0f};
+
     bool role_add_open = false;
     int role_add_index = 0;
     bool role_add_dropdown_open = false;

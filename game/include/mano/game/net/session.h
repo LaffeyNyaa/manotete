@@ -177,6 +177,19 @@ struct bot_log_entry {
     std::string text;
 };
 
+/** The float PCM of one utterance this client received, kept so the history
+    panel can replay it without asking the room to synthesize it again. */
+struct retained_voice {
+    std::uint32_t utterance = 0;
+    int sample_rate = 0;
+
+    /** Set by the terminal voice chunk; a still-streaming utterance is not
+        playable, because the history would cut it off. */
+    bool complete = false;
+
+    std::vector<float> samples;
+};
+
 /** One net session: a client socket, a host server when this machine hosts, and
     the room state both sides share. */
 struct session : public play::room, public play::driver {
@@ -212,6 +225,12 @@ struct session : public play::room, public play::driver {
     bool admin_available() const override;
     void submit_admin_login(std::string_view password) override;
     void submit_kick(std::uint32_t target) override;
+
+    bool history_voice_available(std::uint32_t utterance) const override;
+
+    void play_history_voice(std::uint32_t utterance) override;
+    void stop_history_voice() override;
+    bool history_voice_playing() const override;
 
     /** The error that closed the session, already localized. */
     const char *error_text() const;
@@ -297,6 +316,17 @@ struct session : public play::room, public play::driver {
     std::unique_ptr<assets::voice> voice;
 
     std::uint64_t voice_started = 0;
+
+    /** Recently received PCM of the utterances this client's own history shows;
+        the oldest utterance drops first, and one that dropped shows a disabled
+        button. */
+    std::deque<retained_voice> retained_voices;
+
+    std::size_t retained_voice_size = 0;
+
+    /** The history utterance this client is replaying. Its clip lives under a
+        token nothing else uses, so stopping it never cuts the room's voices. */
+    play::history_voice_playback history_voice;
 
     std::string admin_password;
     playable_role claim;
@@ -453,6 +483,12 @@ void apply_global_music(session &session, std::uint32_t index);
 void broadcast_global_music(session &session, std::uint32_t index);
 
 void handle_chat(session &session, const message_chat &chat);
+
+/** Keeps one decoded voice chunk for later history playback; the terminal chunk
+    marks the utterance complete and therefore playable. */
+void retain_voice_chunk(session &session, std::uint32_t utterance,
+                        int sample_rate, const float *samples,
+                        std::size_t count, bool last);
 
 /** Adds one computer player from the admin window: the claim mirrors a
     joining player's claim, and for a room without its own role list the

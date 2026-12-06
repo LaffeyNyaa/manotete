@@ -43,11 +43,16 @@ std::string bot_system_prompt(std::string_view character_name,
                               std::string_view persona,
                               std::string_view background = {});
 
-/** What a bot sees right now: where it stands and who shares the scene, so a
-    round starts from the room's present state instead of stale memory. */
+/** What a bot sees right now: where it stands and who else shares the scene,
+    so a round starts from the room's present state instead of stale memory.
+    `present_names` lists the other presences in the scene; `nearby_listeners`
+    marks that no listener stands here but synthesized speech will reach people
+    in other scenes within earshot, so the prompt never tells the bot it is
+    alone while they can hear it. */
 std::string
 bot_situational_prompt(std::string_view scene_name,
-                       const std::vector<std::string> &present_names);
+                       const std::vector<std::string> &present_names,
+                       bool nearby_listeners = false);
 
 /** One heard utterance as the model reads it: the speaker prefixed to the
     text, so a bot can tell who said what when several people share the

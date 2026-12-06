@@ -84,9 +84,11 @@ std::string bot_system_prompt(std::string_view character_name,
     prompt += character_name;
 
     prompt += ". Your replies are treated directly as your speech; you cannot "
-              "speak while the speech cooldown is active. Your speech can only "
-              "be heard by people in the current scene and the scenes adjacent "
-              "to it. You can call tools regardless of the speech cooldown. "
+              "speak while the speech cooldown is active. Your speech is "
+              "perceived by everyone in the current scene as text. When the "
+              "room synthesizes voices, everyone in the current scene hears it "
+              "too, and the sound carries to everyone within earshot in nearby "
+              "scenes. You can call tools regardless of the speech cooldown. "
               "Your speech is spoken dialogue only: never narrate facial "
               "expressions, gestures, actions or inner thoughts, and never put "
               "anything in parentheses or brackets; say everything out loud as "
@@ -94,7 +96,8 @@ std::string bot_system_prompt(std::string_view character_name,
               "will be prompted again after each delivered utterance, so "
               "continue longer thoughts over your following replies. Never "
               "speak to yourself: you never answer or continue your own "
-              "utterances, and you only speak when somebody else is present."
+              "utterances, and you only speak when somebody else can perceive "
+              "you."
               "\n\nYour persona is as follows:\n\n---\n";
 
     prompt += persona;
@@ -111,17 +114,20 @@ std::string bot_system_prompt(std::string_view character_name,
 
 std::string
 bot_situational_prompt(std::string_view scene_name,
-                       const std::vector<std::string> &present_names) {
+                       const std::vector<std::string> &present_names,
+                       bool nearby_listeners) {
     std::string prompt = "Current scene: ";
     prompt += scene_name;
     prompt += ". ";
 
-    if (present_names.empty()) {
-        prompt += "You are alone.";
-    } else {
+    if (!present_names.empty()) {
         prompt += "Present here: ";
         prompt += join_names(present_names);
         prompt += ".";
+    } else if (nearby_listeners) {
+        prompt += "Nobody is in this scene, but people nearby can hear you.";
+    } else {
+        prompt += "You are alone.";
     }
 
     return prompt;

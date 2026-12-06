@@ -92,11 +92,27 @@ struct notice {
     player's line so the panel can annotate it for people; the utterance text
     itself stays untouched, because bots also read these lines as context. */
 struct history_line {
+    /** Monotonic identity, so the panel can tell which line its voice button
+        belongs to even after the oldest lines were trimmed. */
+    std::uint64_t id = 0;
+
     std::uint32_t speaker = 0;
     std::string name;
     std::array<std::uint8_t, 3> color{};
     std::string text;
     bool bot = false;
+
+    /** Whether a voice was synthesized for this line; a restored history line
+        carries the flag but no utterance ids. */
+    bool voiced = false;
+
+    /** The utterances the synthesized voice produced, in speaking order. */
+    std::vector<std::uint32_t> utterances;
+
+    /** The bare text of each utterance, aligned with `utterances`, so the panel
+        can put one voice button beside every utterance of a merged line; a
+        restored line carries no ids and therefore no pieces either. */
+    std::vector<std::string> utterance_texts;
 
     /** Marks an utterance heard from a scene other than the local one. */
     bool distant = false;
@@ -167,6 +183,11 @@ struct room {
     struct map map;
     bool map_loaded = false;
     std::vector<history_line> history;
+
+    /** The identity the next appended history line takes, so trimming the
+       oldest line never makes two lines share one. */
+    std::uint64_t history_next_id = 1;
+
     std::deque<notice> notices;
     std::uint64_t notice_generation = 0;
 

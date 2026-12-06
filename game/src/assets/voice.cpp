@@ -328,13 +328,15 @@ voice_phase voice::phase() const {
     return impl_->runtime.phase;
 }
 
-void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
-                    const std::string &text, const std::string &speaker_path,
-                    const std::string &language,
-                    const std::string &target_language, const data::term *terms,
-                    std::size_t term_count, const std::string &reference_id) {
+std::uint32_t voice::enqueue(std::uint32_t speaker, std::int32_t scene,
+                             const std::string &text,
+                             const std::string &speaker_path,
+                             const std::string &language,
+                             const std::string &target_language,
+                             const data::term *terms, std::size_t term_count,
+                             const std::string &reference_id) {
     if (text.empty()) {
-        return;
+        return 0;
     }
 
     const bool translate = !target_language.empty();
@@ -346,12 +348,12 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     if (!voice_source_available(runtime.tts_online,
                                 runtime.online_config.tts_provider,
                                 speaker_path, reference_id)) {
-        return;
+        return 0;
     }
 
     if (runtime.stopping || runtime.state != voice_state::Ready ||
         runtime.requests.size() >= voice_detail::request_capacity) {
-        return;
+        return 0;
     }
 
     voice_detail::voice_request request;
@@ -383,6 +385,7 @@ void voice::enqueue(std::uint32_t speaker, std::int32_t scene,
 
     runtime.requests.push_back(std::move(request));
     runtime.condition.notify_all();
+    return runtime.requests.back().utterance;
 }
 
 void voice::prepare(const std::string &speaker_path) {

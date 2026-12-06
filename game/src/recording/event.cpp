@@ -333,6 +333,7 @@ bool chat_from_json(const json &root, chat_event &out) {
     chat_event result;
     result.speaker = uint32_field(root, "speaker");
     result.scene = int32_field(root, "scene", -1);
+    result.utterance = uint32_field(root, "utterance");
     result.text = string_field(root, "text");
     out = std::move(result);
     return true;
@@ -387,6 +388,7 @@ std::string encode_event(const event &value) {
         root["k"] = kind_chat;
         root["speaker"] = value.chat.speaker;
         root["scene"] = value.chat.scene;
+        root["utterance"] = value.chat.utterance;
         root["text"] = value.chat.text;
         break;
     }

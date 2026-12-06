@@ -91,8 +91,31 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 
     state.cooldown_until[slot] = now + server_chat_cooldown_ms;
 
+    const session_character *voice_character = character;
+
+    if (voice_character == nullptr) {
+        if (const session_player *speaker =
+                state.owner->player_by_id(speaker_id);
+            speaker != nullptr) {
+            voice_character = &speaker->character;
+        }
+    }
+
+    std::uint32_t utterance = 0;
+
+    if (state.owner->voice_synthesis && state.owner->voice &&
+        voice_character != nullptr &&
+        assets::voice_source_available(
+            state.owner->voice_backend.tts_online,
+            state.owner->voice_backend.online.tts_provider,
+            voice_character->voice, voice_character->fish_audio_voice)) {
+        utterance = synthesize(*state.owner, speaker_id, scene,
+                               std::string{text}, *voice_character);
+    }
+
     message_chat message{};
     message.speaker = speaker_id;
+    message.utterance = utterance;
     wire_copy(message.text, sizeof(message.text), text);
     state.broadcast(msg::Chat, &message, sizeof(message), true);
 
@@ -108,27 +131,7 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 
     holder.id = speaker_id;
     holder.info = info;
-    roles_remember(state, holder, text);
-
-    const session_character *voice_character = character;
-
-    if (voice_character == nullptr) {
-        if (const session_player *speaker =
-                state.owner->player_by_id(speaker_id);
-            speaker != nullptr) {
-            voice_character = &speaker->character;
-        }
-    }
-
-    if (state.owner->voice_synthesis && state.owner->voice &&
-        voice_character != nullptr &&
-        assets::voice_source_available(
-            state.owner->voice_backend.tts_online,
-            state.owner->voice_backend.online.tts_provider,
-            voice_character->voice, voice_character->fish_audio_voice)) {
-        synthesize(*state.owner, speaker_id, scene, std::string{text},
-                   *voice_character);
-    }
+    roles_remember(state, holder, text, utterance != 0);
 
     return chat_pipeline::Published;
 }

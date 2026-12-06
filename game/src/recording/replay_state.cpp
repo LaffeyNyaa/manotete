@@ -14,6 +14,7 @@
 #include "mano/game/play/room.h"
 #include "mano/game/recording/definition.h"
 #include "mano/game/recording/journal.h"
+#include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
 
 namespace mano::game::recording {
@@ -126,6 +127,14 @@ bool load_replay_source(const std::string &directory, replay_source &out,
 
     out = replay_source{};
     out.directory = directory;
+
+    manifest meta;
+    std::string manifest_error;
+
+    if (read_manifest(directory, meta, manifest_error)) {
+        out.protocol_version = meta.protocol_version;
+    }
+
     out.map = make_map(directory, map_recorded);
     out.characters.reserve(characters_recorded.size());
 
@@ -135,11 +144,69 @@ bool load_replay_source(const std::string &directory, replay_source &out,
 
     out.events = std::move(events_recorded);
 
+    if (out.protocol_version < static_cast<int>(net::protocol_version)) {
+        pair_legacy_voice_utterances(out.events);
+    }
+
     if (!out.events.empty()) {
         out.duration_ms = out.events.back().time_ms;
     }
 
+    for (const event &value : out.events) {
+        if (value.kind != event_kind::Voice || value.voice.utterance == 0 ||
+            value.voice.file.empty()) {
+            continue;
+        }
+
+        if (engine::platform::file::exists(
+                voice_path(directory, value.voice.file))) {
+            out.available_utterances.push_back(value.voice.utterance);
+        }
+    }
+
+    std::sort(out.available_utterances.begin(), out.available_utterances.end());
+
+    out.available_utterances.erase(std::unique(out.available_utterances.begin(),
+                                               out.available_utterances.end()),
+                                   out.available_utterances.end());
+
     return true;
+}
+
+void pair_legacy_voice_utterances(std::vector<event> &events) {
+    std::vector<bool> claimed(events.size(), false);
+
+    for (event &chat : events) {
+        if (chat.kind != event_kind::Chat || chat.chat.speaker == 0 ||
+            chat.chat.utterance != 0) {
+            continue;
+        }
+
+        std::size_t matched = events.size();
+
+        for (std::size_t index = 0; index < events.size(); ++index) {
+            const event &candidate = events[index];
+
+            if (candidate.kind != event_kind::Voice || claimed[index] ||
+                candidate.voice.speaker != chat.chat.speaker ||
+                candidate.voice.utterance == 0 ||
+                candidate.voice.start_ms < chat.time_ms) {
+                continue;
+            }
+
+            if (matched == events.size() ||
+                candidate.voice.start_ms < events[matched].voice.start_ms) {
+                matched = index;
+            }
+        }
+
+        if (matched == events.size()) {
+            continue;
+        }
+
+        claimed[matched] = true;
+        chat.chat.utterance = events[matched].voice.utterance;
+    }
 }
 
 const play::character *find_character(const replay_source &source,
@@ -205,7 +272,8 @@ void apply_event(play::room &target, const event &value,
         if (value.chat.speaker == 0) {
             play::handle_broadcast(target, value.chat.text);
         } else {
-            play::handle_chat(target, value.chat.speaker, value.chat.text);
+            play::handle_chat(target, value.chat.speaker, value.chat.text,
+                              value.chat.utterance);
         }
 
         if (target.dialog_generation != generation) {

@@ -129,6 +129,11 @@ struct card_style {
     bool disabled = false;
     bool deletable = false;
     bool plus = false;
+
+    /** Fades the whole card, hover and press feedback included; the card only
+        takes input once it is fully opaque, so a card still fading in can
+        neither be clicked nor look disabled. */
+    float opacity = 1.0f;
 };
 
 struct card_result {

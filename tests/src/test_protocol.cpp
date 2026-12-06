@@ -15,7 +15,7 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 13u);
+    REQUIRE(protocol_version == 14u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);
@@ -155,6 +155,9 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
 
     STATIC_REQUIRE(offsetof(message_history_line, bot) ==
                    offsetof(message_history_line, color) + 3);
+
+    STATIC_REQUIRE(offsetof(message_history_line, voiced) ==
+                   offsetof(message_history_line, bot) + 1);
 
     STATIC_REQUIRE(offsetof(message_room_state, voice_fish) ==
                    offsetof(message_room_state, voice_online) + 2);

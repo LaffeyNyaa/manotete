@@ -48,14 +48,12 @@ std::vector<player> apply_room_state(room &target,
                                      const net::message_room_state &state,
                                      bool playing);
 
-/** Whether `room` would synthesize a voice for this character's utterance:
-    the room's enabled speech stage must find a usable source on the speaker,
-    which is an imported sample except for Fish, whose reference id suffices. */
-bool utterance_voiced(const room &target, const character &speaker);
-
 /** Appends an incoming utterance to the dialog, history and standing group. An
-    observer only perceives what reaches its listener. */
-void handle_chat(room &target, std::uint32_t speaker, std::string_view text);
+    observer only perceives what reaches its listener. `utterance` is the id the
+    room queued for its voice, or zero when the utterance was never
+    synthesized. */
+void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
+                 std::uint32_t utterance = 0);
 
 /** Appends a map-wide broadcast to the dialog and history of every scene. A
     broadcast has no speaker, so it shows as bare text everywhere and changes

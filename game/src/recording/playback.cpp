@@ -326,6 +326,7 @@ void playback::impl::update() {
     pump_derive();
 
     if (state != status::Ready || paused || derive_running || derive_pending) {
+        voices->pump_history(static_cast<std::uint64_t>(SDL_GetTicks()));
         last_ns = now;
         return;
     }
@@ -763,5 +764,19 @@ bool playback::admin_available() const { return false; }
 void playback::submit_admin_login(std::string_view) {}
 
 void playback::submit_kick(std::uint32_t) {}
+
+bool playback::history_voice_available(std::uint32_t utterance) const {
+    return impl_->voices->history_available(utterance);
+}
+
+void playback::play_history_voice(std::uint32_t utterance) {
+    impl_->voices->play_history(utterance);
+}
+
+void playback::stop_history_voice() { impl_->voices->stop_history(); }
+
+bool playback::history_voice_playing() const {
+    return impl_->voices->history_playing();
+}
 
 } // namespace mano::game::recording

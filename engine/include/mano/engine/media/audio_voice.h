@@ -31,6 +31,10 @@ struct voice_utterance {
     float gain_left = 0.0f;
     float gain_right = 0.0f;
     bool ended = false;
+
+    /** Centered, non-spatial history playback: it skips the distance gains and
+        the scene echo the room's own voices keep. */
+    bool dry = false;
 };
 
 /** One speaker's queue under one owner; a channel is keyed by both, so a
@@ -54,6 +58,12 @@ void append_voice(audio_state &state, std::uint32_t speaker,
                   std::uint32_t utterance, const clip &chunk,
                   const float source_position[3], bool last, int source_scene,
                   bool source_indoor_echo, const void *owner);
+
+/** Queues one complete already-decoded clip centered from the listener under
+    `owner`; the caller must not hold the lock. It bypasses distance, floor and
+    scene echo, so history playback sounds the same wherever the listener
+    stands, and one owner can stop it without touching a room voice. */
+void append_dry_voice(audio_state &state, const clip &chunk, const void *owner);
 
 /** Erases the channels queued under `owner`, or every channel for a null
     owner; the reverb resets only once no voice remains. A teardown must never

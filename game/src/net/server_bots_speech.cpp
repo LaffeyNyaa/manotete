@@ -7,6 +7,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -14,6 +15,8 @@
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
+
+#include "mano/game/assets/online_voice.h"
 
 #include "mano/game/net/server.h"
 #include "mano/game/net/server_bots_internal.h"
@@ -118,44 +121,71 @@ std::uint64_t bot_voice_estimate_ms(std::string_view text, bool synthesis_on) {
     return std::max(total, bot_voice_minimum_ms);
 }
 
-/** The names of every presence standing in one scene, players first, then
-    standing bots, then unclaimed unique roles; `exclude_id` leaves one bot
-    out, so a bot collecting its scene-mates never counts itself. */
-std::vector<std::string> scene_presence_names(const server_state &state,
-                                              std::int32_t scene,
-                                              std::uint32_t exclude_id) {
-    std::vector<std::string> names;
+bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
+                             const std::vector<std::int32_t> &listener_scenes,
+                             bool synthesis) {
+    if (map != nullptr &&
+        (scene < 0 || static_cast<std::size_t>(scene) >= map->scenes.size())) {
+        return false;
+    }
 
-    for (const server_peer &peer : state.peers) {
-        if (holds_slot(peer) && peer.ingame && !peer.observer &&
-            peer.info.scene == scene) {
-            names.push_back(presence_name(peer.info));
+    for (const std::int32_t listener : listener_scenes) {
+        if (listener == scene) {
+            return true;
+        }
+
+        if (synthesis && map != nullptr &&
+            bot_scenes_audible(*map, scene, listener)) {
+            return true;
         }
     }
 
-    for (const server_bot &bot : state.bots) {
-        if (bot_in_room(bot.status) && bot.player_id != exclude_id &&
-            bot.info.scene == scene) {
-            names.push_back(bot_display_name(bot));
-        }
-    }
-
-    for (const server_role &role : state.roles) {
-        if (role.unique && role.holder == 0 && role.info.scene == scene) {
-            names.push_back(presence_name(role.info));
-        }
-    }
-
-    return names;
+    return false;
 }
 
-std::vector<std::string> bot_scene_names(const server_state &state,
-                                         std::int32_t scene) {
-    if (scene < 0 || scene >= static_cast<std::int32_t>(max_scenes)) {
-        return {};
+std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
+                                        const std::vector<server_bot> &bots,
+                                        const std::vector<server_role> &roles,
+                                        std::uint32_t exclude_id) {
+    std::vector<bot_presence> presences;
+
+    for (const server_peer &peer : peers) {
+        if (holds_slot(peer) && peer.ingame && !peer.observer) {
+            presences.push_back(
+                {peer.info.scene, presence_name(peer.info), true});
+        }
     }
 
-    return scene_presence_names(state, scene, 0);
+    for (const server_bot &bot : bots) {
+        if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
+            presences.push_back({bot.info.scene, bot_display_name(bot), true});
+        }
+    }
+
+    for (const server_role &role : roles) {
+        if (!role.unique || role.holder != 0) {
+            continue;
+        }
+
+        std::string name = presence_name(role.info);
+
+        if (name.empty()) {
+            continue;
+        }
+
+        presences.push_back({role.info.scene, std::move(name), false});
+    }
+
+    return presences;
+}
+
+bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
+    return state.owner != nullptr && state.owner->voice_synthesis &&
+           state.owner->voice != nullptr &&
+           assets::voice_source_available(
+               state.owner->voice_backend.tts_online,
+               state.owner->voice_backend.online.tts_provider,
+               bot.character.voice, bot.character.fish_audio_voice);
 }
 
 void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
@@ -238,7 +268,22 @@ bool bot_speak(server_state &state, server_bot &bot, const std::string &text) {
         return false;
     }
 
-    if (scene_presence_names(state, bot.info.scene, bot.player_id).empty()) {
+    const data::map *map_data = server_map(state);
+
+    const std::vector<bot_presence> presences =
+        bot_presences(state.peers, state.bots, state.roles, bot.player_id);
+
+    std::vector<std::int32_t> listener_scenes;
+    listener_scenes.reserve(presences.size());
+
+    for (const bot_presence &presence : presences) {
+        if (presence.perceives) {
+            listener_scenes.push_back(presence.scene);
+        }
+    }
+
+    if (!bot_utterance_perceived(map_data, bot.info.scene, listener_scenes,
+                                 bot_speech_synthesized(state, bot))) {
         bot_push_entry(state, bot, bot_entry_kind::Notice, std::string_view{},
                        "botsNoticeNobody");
 

@@ -89,6 +89,12 @@ class playback : public play::driver {
     void submit_admin_login(std::string_view password) override;
     void submit_kick(std::uint32_t target) override;
 
+    bool history_voice_available(std::uint32_t utterance) const override;
+
+    void play_history_voice(std::uint32_t utterance) override;
+    void stop_history_voice() override;
+    bool history_voice_playing() const override;
+
   private:
     struct impl;
     std::unique_ptr<impl> impl_;

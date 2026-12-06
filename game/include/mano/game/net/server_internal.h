@@ -81,10 +81,11 @@ void handle_pong(server_state &state, server_peer &peer,
 void reject_peer(server_state &state, server_peer &peer,
                  std::string_view reason);
 
-/** Queues an accepted utterance for translation and synthesis. */
-void synthesize(session &session_data, std::uint32_t speaker,
-                std::int32_t scene, const std::string &text,
-                const session_character &character_data);
+/** Queues an accepted utterance for translation and synthesis; returns the
+    utterance the queue assigned, or zero when nothing was queued. */
+std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
+                         std::int32_t scene, const std::string &text,
+                         const session_character &character_data);
 
 /** The wire flag of a stage the room serves online. */
 std::uint8_t online_flag(bool enabled, bool online);

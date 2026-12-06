@@ -229,7 +229,8 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
 
         utterance.position += ratio;
 
-        const reverb_send mode = select_reverb(state, utterance);
+        const reverb_send mode =
+            utterance.dry ? reverb_send::Dry : select_reverb(state, utterance);
 
         const float mono_gain =
             0.5f * (utterance.gain_left + utterance.gain_right);
@@ -338,6 +339,48 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     }
 }
 
+void append_dry_voice(audio_state &state, const clip &chunk,
+                      const void *owner) {
+    if (chunk.samples.empty() || chunk.sample_rate <= 0) {
+        return;
+    }
+
+    voice_utterance created;
+
+    created.samples = chunk.samples;
+    created.sample_rate = chunk.sample_rate;
+    created.dry = true;
+    created.ended = true;
+
+    const state_guard guard = lock_state(state);
+
+    if (state.stream == nullptr) {
+        return;
+    }
+
+    const float gain = std::sqrt(0.5f) * state.voice_volume;
+
+    created.target = {gain, gain};
+    created.gain_left = gain;
+    created.gain_right = gain;
+
+    voice_channel *channel = nullptr;
+
+    for (voice_channel &candidate : state.channels) {
+        if (candidate.speaker == 0 && candidate.owner == owner) {
+            channel = &candidate;
+            break;
+        }
+    }
+
+    if (channel == nullptr) {
+        state.channels.push_back({0, owner, {}});
+        channel = &state.channels.back();
+    }
+
+    channel->utterances.push_back(std::move(created));
+}
+
 void stop_voices(audio_state &state, const void *owner) {
     const state_guard guard = lock_state(state);
 
@@ -364,6 +407,12 @@ void stop_voices(audio_state &state, const void *owner) {
 void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
     for (voice_channel &channel : state.channels) {
         for (voice_utterance &utterance : channel.utterances) {
+            if (utterance.dry) {
+                const float gain = std::sqrt(0.5f) * state.voice_volume;
+                utterance.target = {gain, gain};
+                continue;
+            }
+
             utterance.target = compute_voice_gains(
                 utterance.source_position, state.listener_position,
                 state.listener_yaw, state.voice_volume);

@@ -19,6 +19,7 @@
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/net/protocol.h"
+#include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/form.h"
@@ -41,6 +42,14 @@ constexpr int history_text_size = 20;
 constexpr float history_text_line = 26.0f;
 constexpr float history_entry_gap = 14.0f;
 constexpr float empty_line_height = 28.0f;
+
+constexpr int history_voice_button_size = 14;
+constexpr float history_voice_button_height = 26.0f;
+constexpr float history_voice_column_gap = 12.0f;
+
+/** The engine draws its scroll bar inside the region it scrolls, so the text
+    and the voice column stop short of that gutter. */
+constexpr float history_scroll_gutter = 10.0f;
 
 constexpr float character_column_width = 160.0f;
 constexpr float character_column_margin = 12.0f;
@@ -99,6 +108,17 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                   float opacity) {
     const play::room &room = *core::active_play_room(game);
     const rect body = overlay_body(frame);
+    play::driver *driver = core::active_play_driver(game);
+
+    if (state.history_voice_utterance != 0 &&
+        (driver == nullptr || !state.history_open ||
+         !driver->history_voice_playing())) {
+        if (driver != nullptr) {
+            driver->stop_history_voice();
+        }
+
+        state.history_voice_utterance = 0;
+    }
 
     if (room.history.empty()) {
         float y = body.y;
@@ -124,11 +144,43 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     heights.clear();
     heights.reserve(room.history.size());
 
-    const std::string ai_notice{
-        engine::i18n::tr(engine::i18n::key::playHistoryAiTextNotice)};
+    const std::string_view text_notice =
+        engine::i18n::tr(engine::i18n::key::playHistoryAiTextNotice);
 
-    std::vector<std::string> texts;
-    texts.reserve(room.history.size());
+    const std::string_view voice_notice =
+        engine::i18n::tr(engine::i18n::key::playHistoryAiVoiceNotice);
+
+    const std::string_view text_voice_notice =
+        engine::i18n::tr(engine::i18n::key::playHistoryAiTextVoiceNotice);
+
+    const std::string_view play_label =
+        engine::i18n::tr(engine::i18n::key::playHistoryPlay);
+
+    const std::string_view stop_label =
+        engine::i18n::tr(engine::i18n::key::playHistoryStop);
+
+    const float play_width =
+        button_width(frame, play_label, history_voice_button_size);
+
+    const float stop_width =
+        button_width(frame, stop_label, history_voice_button_size);
+
+    const float column_width = std::max(play_width, stop_width);
+
+    const float text_width =
+        std::max(1.0f, body.w - history_scroll_gutter - column_width -
+                           history_voice_column_gap);
+
+    /** One text block of a record: a whole unvoiced line, or one utterance that
+        carries its voice control beside it. */
+    struct record_block {
+        std::string text;
+        float height = 0.0f;
+        std::uint32_t utterance = 0;
+    };
+
+    std::vector<std::vector<record_block>> blocks;
+    blocks.reserve(room.history.size());
 
     float content_height = 0.0f;
 
@@ -138,20 +190,73 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         const float name_height =
             entry.name.empty() ? 0.0f : history_name_height;
 
-        std::string text = entry.text;
+        std::vector<record_block> record;
 
-        if (entry.bot) {
-            text.append(ai_notice);
+        const bool per_utterance =
+            entry.voiced &&
+            entry.utterance_texts.size() == entry.utterances.size() &&
+            !entry.utterance_texts.empty();
+
+        if (per_utterance) {
+            record.reserve(entry.utterance_texts.size());
+
+            for (std::size_t piece = 0; piece < entry.utterance_texts.size();
+                 ++piece) {
+                record_block block;
+
+                block.text = entry.utterance_texts[piece];
+                block.utterance = entry.utterances[piece];
+
+                record.push_back(std::move(block));
+            }
+        } else {
+            record_block block;
+
+            block.text = entry.text;
+
+            record.push_back(std::move(block));
         }
 
-        heights.push_back(name_height +
-                          frame.text->measure_height(text, body_style, body.w) +
-                          history_entry_gap);
+        if (entry.voiced) {
+            record.back().text.append(entry.bot ? text_voice_notice
+                                                : voice_notice);
+        } else if (entry.bot) {
+            record.back().text.append(text_notice);
+        }
 
+        float text_height = 0.0f;
+
+        for (record_block &block : record) {
+            block.height =
+                frame.text->measure_height(block.text, body_style, text_width);
+
+            text_height += block.height;
+        }
+
+        heights.push_back(name_height + text_height + history_entry_gap);
         content_height += heights.back();
 
-        texts.push_back(std::move(text));
+        blocks.push_back(std::move(record));
     }
+
+    const auto voice_button = [&](widget_id id, const rect &box,
+                                  std::string_view label, bool enabled) {
+        engine::ui::button_style style;
+
+        style.font_size = history_voice_button_size;
+        style.disabled = !enabled;
+        style.alpha = opacity;
+
+        const bool saved_interactive = frame.interactive;
+
+        frame.interactive = saved_interactive && body.contains(frame.mouse);
+
+        const bool pressed = engine::ui::button(frame, id, box, label, style);
+
+        frame.interactive = saved_interactive;
+
+        return pressed;
+    };
 
     const widget_id scroll_id = widget_key("play-history-scroll");
 
@@ -168,8 +273,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         const float name_height =
             entry.name.empty() ? 0.0f : history_name_height;
 
-        const float text_height =
-            entry_height - name_height - history_entry_gap;
+        const std::vector<record_block> &record = blocks[index];
 
         if (y + entry_height >= body.y && y <= body.bottom()) {
             const engine::ui::color name_tint =
@@ -188,14 +292,83 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
             name_style.ellipsis = true;
 
             frame.text->draw(*frame.draw, entry.name,
-                             {body.x, y, body.w, history_name_height},
+                             {body.x, y, text_width, history_name_height},
 
                              name_style);
 
-            frame.text->draw(*frame.draw, texts[index],
-                             {body.x, y + name_height, body.w, text_height},
+            float block_y = y + name_height;
 
-                             entry.distant ? distant_style : body_style);
+            for (const record_block &block : record) {
+                frame.text->draw(*frame.draw, block.text,
+                                 {body.x, block_y, text_width, block.height},
+
+                                 entry.distant ? distant_style : body_style);
+
+                if (block.utterance != 0 && driver != nullptr) {
+                    const bool playing =
+                        state.history_voice_utterance == block.utterance;
+
+                    const bool enabled =
+                        driver->history_voice_available(block.utterance);
+
+                    const std::string_view label =
+                        playing ? stop_label : play_label;
+
+                    const float label_width =
+                        button_width(frame, label, history_voice_button_size);
+
+                    const float x = body.x + text_width +
+                                    history_voice_column_gap +
+                                    (column_width - label_width);
+
+                    const float button_height =
+                        std::min(history_voice_button_height, block.height);
+
+                    const rect box{x,
+                                   block_y + std::max(0.0f, (block.height -
+                                                             button_height) *
+                                                                0.5f),
+                                   label_width, button_height};
+
+                    const widget_id id =
+                        widget_key("play-history-voice", block.utterance);
+
+                    if (voice_button(id, box, label, enabled)) {
+                        if (playing) {
+                            driver->stop_history_voice();
+                            state.history_voice_utterance = 0;
+                        } else if (enabled) {
+                            driver->play_history_voice(block.utterance);
+                            state.history_voice_utterance = block.utterance;
+                        }
+                    }
+                }
+
+                block_y += block.height;
+            }
+
+            /** A restored line carries the voiced flag but no utterance ids,
+                so its control stays visible and disabled instead of claiming
+                the voice is still here. */
+            if (entry.voiced && driver != nullptr && record.size() == 1 &&
+                record.front().utterance == 0) {
+                const float record_height = entry_height - history_entry_gap;
+
+                const float button_height =
+                    std::min(history_voice_button_height, record_height);
+
+                const float x = body.x + text_width + history_voice_column_gap +
+                                (column_width - play_width);
+
+                const rect box{
+                    x,
+                    y + std::max(0.0f, (record_height - button_height) * 0.5f),
+                    play_width, button_height};
+
+                voice_button(
+                    widget_key("play-history-voice-unavailable", entry.id), box,
+                    play_label, false);
+            }
         }
 
         y += entry_height;

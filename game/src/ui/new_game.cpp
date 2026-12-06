@@ -325,7 +325,7 @@ void draw_host_form(frame_state &frame, core::state &game,
 }
 
 void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
-                    bool assets_ready) {
+                    bool assets_ready, float opacity) {
     const rect interior = panel.inset(theme::stroke);
     const rect inner = interior.inset(panel_padding);
     const std::vector<data::map> &maps = game.data->maps();
@@ -379,6 +379,7 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
             style.image = cover.texture;
             style.image_aspect = cover.aspect();
             style.name = maps[index].name;
+            style.opacity = opacity;
 
             style.selected =
                 game.lobby.map_selected && game.lobby.map_index == index;
@@ -564,6 +565,15 @@ void draw_new(core::state &game) {
         state.maps_ready = assets_ready;
     }
 
+    if (assets_ready) {
+        state.maps_fade.target = 1.0f;
+    } else {
+        state.maps_fade.current = 0.0f;
+        state.maps_fade.target = 0.0f;
+    }
+
+    advance_fade(frame, state.maps_fade);
+
     const std::vector<data::map> &maps = game.data->maps();
 
     const bool map_selected =
@@ -602,7 +612,9 @@ void draw_new(core::state &game) {
         draw_panel(frame, right_panel, theme::panel);
 
         draw_host_form(frame, game, state, left_panel, rows);
-        draw_map_panel(frame, game, right_panel, assets_ready);
+
+        draw_map_panel(frame, game, right_panel, assets_ready,
+                       state.maps_fade.current);
 
         draw_footer(frame, game,
                     {body.x, footer_top, body.w, theme::modal_footer_height},

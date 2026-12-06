@@ -152,6 +152,10 @@ struct server_history_line {
     std::string text;
     std::array<std::uint8_t, 3> color{};
     bool bot = false;
+
+    /** Whether the room queued a voice for this utterance; a restored line
+        carries only the flag, never an utterance id. */
+    bool voiced = false;
 };
 
 /** A playable role the room provides. A unique role keeps a room-owned
@@ -374,7 +378,7 @@ void roles_mirror(server_state &state, const server_peer &peer);
 
 /** Retains what a unique role's player says for its next player. */
 void roles_remember(server_state &state, const server_peer &peer,
-                    std::string_view text);
+                    std::string_view text, bool voiced);
 
 /** Appends the room-owned presences nobody plays to a room snapshot. */
 void roles_fill_room(const server_state &state, message_room_state &room);

@@ -60,7 +60,13 @@ bool navigation_blocked(const core::state &game, const frame_state &frame) {
            overlay_layer_visible(game);
 }
 
-bool handle_escape(play_state &state) {
+bool handle_escape(core::state &game) {
+    if (game.play_view == nullptr) {
+        return false;
+    }
+
+    play_state &state = *game.play_view;
+
     if (state.bots_add_open) {
         state.bots_add_open = false;
         return true;
@@ -93,16 +99,15 @@ bool handle_escape(play_state &state) {
         return true;
     }
 
-    return play::close_layers(state);
+    return play::close_layers(game);
 }
 
-void open_return_menu_confirmation(core::state &game, frame_state &frame,
-                                   play_state &state) {
+void open_return_menu_confirmation(core::state &game, frame_state &frame) {
     if (core::active_play_room(game) == nullptr) {
         return;
     }
 
-    play::close_layers(state);
+    play::close_layers(game);
     game.return_menu_confirm_open = true;
     frame.focus_id = 0;
     frame.text_focus_id = 0;
@@ -122,6 +127,10 @@ void clear_text_focus(frame_state &frame) {
 }
 
 void leave_play(core::state &game) {
+    if (game.active_driver != nullptr) {
+        game.active_driver->stop_history_voice();
+    }
+
     if (game.playback != nullptr) {
         core::stop_recording_playback(game);
         core::set_screen(game, core::screen::RecordingManager);
@@ -266,13 +275,13 @@ void draw_play(core::state &game) {
         if (frame.text_focus_id != 0 ||
             frame.focus_id == widget_key("play-chat")) {
             clear_text_focus(frame);
-        } else if (!handle_escape(state)) {
-            open_return_menu_confirmation(game, frame, state);
+        } else if (!handle_escape(game)) {
+            open_return_menu_confirmation(game, frame);
         }
     }
 
     if (game.return_menu_confirm_open) {
-        play::close_layers(state);
+        play::close_layers(game);
         clear_text_focus(frame);
     }
 
@@ -292,7 +301,7 @@ void draw_play(core::state &game) {
     }
 
     if (game.return_menu_confirm_open) {
-        play::close_layers(state);
+        play::close_layers(game);
         clear_text_focus(frame);
     }
 

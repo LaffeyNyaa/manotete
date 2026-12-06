@@ -1,17 +1,30 @@
+#include <algorithm>
+#include <cstdint>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "mano/game/data/model.h"
 #include "mano/game/net/server_bots.h"
+#include "mano/game/net/server_bots_internal.h"
 
 namespace {
 
 using mano::game::data::map;
 using mano::game::net::bot_in_room;
+using mano::game::net::bot_presence;
+using mano::game::net::bot_presences;
 using mano::game::net::bot_scenes_audible;
 using mano::game::net::bot_status;
+using mano::game::net::bot_utterance_perceived;
 using mano::game::net::bot_voice_estimate_ms;
+using mano::game::net::name_capacity;
+using mano::game::net::server_bot;
+using mano::game::net::server_peer;
+using mano::game::net::server_role;
+using mano::game::net::wire_copy;
 
 /** Two scenes on one floor and two scenes one floor apart; the same-floor
     pair stands within earshot while the upper pair crosses a ceiling. */
@@ -25,6 +38,46 @@ map four_scenes() {
     result.scene_add_adjacent(2, 3);
     result.scene_add_adjacent(0, 2);
     return result;
+}
+
+/** Ground scenes at 0 m, 3 m and 6 m plus one half a floor up, so the hearing
+    matrix covers in range, out of range and the ceiling in between. */
+map perception_scenes() {
+    map result;
+    result.scene_add("ground-a", 0.0f, 0.0f, 0.0f, 0.0f);
+    result.scene_add("ground-b", 3.0f, 0.0f, 0.0f, 0.0f);
+    result.scene_add("ground-far", 6.0f, 0.0f, 0.0f, 0.0f);
+    result.scene_add("upper-a", 0.0f, 3.5f, 0.0f, 0.0f);
+    return result;
+}
+
+server_peer standing_peer(std::uint32_t id, std::int32_t scene,
+                          std::string_view character) {
+    server_peer peer{};
+    peer.id = id;
+    peer.hello = true;
+    peer.ingame = true;
+    peer.info.scene = scene;
+    wire_copy(peer.info.character_name, name_capacity, character);
+    return peer;
+}
+
+server_bot standing_bot(std::uint32_t id, std::int32_t scene,
+                        std::string_view character) {
+    server_bot bot;
+    bot.player_id = id;
+    bot.status = bot_status::Joined;
+    bot.character_name = std::string{character};
+    bot.info.scene = scene;
+    return bot;
+}
+
+server_role placeholder_role(std::int32_t scene, std::string_view character) {
+    server_role role;
+    role.unique = true;
+    role.info.scene = scene;
+    wire_copy(role.info.character_name, name_capacity, character);
+    return role;
 }
 
 } // namespace
@@ -86,4 +139,97 @@ TEST_CASE("a bot that never entered or already left the room may not act",
           "[net][bots]") {
     REQUIRE_FALSE(bot_in_room(bot_status::WaitingSync));
     REQUIRE_FALSE(bot_in_room(bot_status::Removed));
+}
+
+TEST_CASE("without synthesis only the speaker's scene perceives the utterance",
+          "[net][bots]") {
+    const map map_data = perception_scenes();
+
+    REQUIRE(bot_utterance_perceived(&map_data, 0, {0}, false));
+    REQUIRE(bot_utterance_perceived(&map_data, 0, {1, 0}, false));
+    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {1}, false));
+    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {}, false));
+}
+
+TEST_CASE("synthesized speech is perceived across every scene within earshot",
+          "[net][bots]") {
+    const map map_data = perception_scenes();
+
+    REQUIRE(bot_utterance_perceived(&map_data, 0, {0}, true));
+    REQUIRE(bot_utterance_perceived(&map_data, 0, {1}, true));
+    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {2}, true));
+    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {3}, true));
+    REQUIRE(bot_utterance_perceived(&map_data, 0, {3, 2, 1}, true));
+}
+
+TEST_CASE("a listener scene outside the map perceives nothing", "[net][bots]") {
+    const map map_data = perception_scenes();
+
+    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {4}, true));
+    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 9, {9}, false));
+}
+
+TEST_CASE("a room without a map keeps the same-scene rule", "[net][bots]") {
+    REQUIRE(bot_utterance_perceived(nullptr, 0, {0}, true));
+    REQUIRE_FALSE(bot_utterance_perceived(nullptr, 0, {1}, true));
+}
+
+TEST_CASE("only standing players and bots can perceive a bot's utterance",
+          "[net][bots]") {
+    std::vector<server_peer> peers;
+
+    peers.push_back(standing_peer(1, 0, "Alice"));
+
+    server_peer watcher = standing_peer(2, 0, "Watcher");
+    watcher.observer = true;
+    peers.push_back(watcher);
+
+    server_peer browsing = standing_peer(3, 0, "Browsing");
+    browsing.ingame = false;
+    peers.push_back(browsing);
+
+    server_peer leaving = standing_peer(4, 0, "Leaving");
+    leaving.disconnect_at = 1;
+    peers.push_back(leaving);
+
+    std::vector<server_bot> bots;
+
+    bots.push_back(standing_bot(100, 0, "Miko"));
+    bots.push_back(standing_bot(101, 1, "Kaguya"));
+
+    server_bot waiting = standing_bot(102, 0, "Waiting");
+    waiting.status = bot_status::WaitingSync;
+    bots.push_back(waiting);
+
+    std::vector<server_role> roles;
+
+    server_role unclaimed = placeholder_role(0, "Ghost");
+    roles.push_back(unclaimed);
+
+    server_role held = placeholder_role(1, "Held");
+    held.holder = 1;
+    roles.push_back(held);
+
+    const std::vector<bot_presence> presences =
+        bot_presences(peers, bots, roles, 100);
+
+    std::vector<std::int32_t> listening;
+
+    for (const bot_presence &presence : presences) {
+        if (presence.perceives) {
+            listening.push_back(presence.scene);
+        }
+    }
+
+    REQUIRE(listening == std::vector<std::int32_t>{0, 1});
+
+    const auto visible = std::find_if(
+        presences.begin(), presences.end(),
+        [](const bot_presence &presence) { return presence.name == "Ghost"; });
+
+    REQUIRE(visible != presences.end());
+    REQUIRE(visible->scene == 0);
+    REQUIRE_FALSE(visible->perceives);
+
+    REQUIRE(bot_presences(peers, bots, roles).size() == 4);
 }
