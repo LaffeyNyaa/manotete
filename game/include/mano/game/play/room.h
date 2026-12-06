@@ -88,12 +88,15 @@ struct notice {
     std::string text;
 };
 
-/** One utterance retained in the history panel. */
+/** One utterance retained in the history panel. `bot` marks a computer
+    player's line so the panel can annotate it for people; the utterance text
+    itself stays untouched, because bots also read these lines as context. */
 struct history_line {
     std::uint32_t speaker = 0;
     std::string name;
     std::array<std::uint8_t, 3> color{};
     std::string text;
+    bool bot = false;
 
     /** Marks an utterance heard from a scene other than the local one. */
     bool distant = false;
@@ -145,6 +148,15 @@ struct room {
 
     bool voice_synthesis = false;
     bool voice_translation = false;
+
+    /** Whether an enabled speech stage is served online, and whether that
+        service is Fish: Fish characters may synthesize from a reference id
+        without an imported sample, which decides whether an utterance gets a
+        voice at all. */
+    bool voice_online = false;
+
+    bool voice_fish = false;
+
     bool admin_logged = false;
 
     /** The scene the listener is in when the local player has no player entry,
@@ -164,6 +176,9 @@ struct room {
     std::uint32_t dialog_generation = 0;
     bool dialog_active = false;
     bool dialog_voice = false;
+
+    /** Whether the utterance in the dialog came from a computer player. */
+    bool dialog_bot = false;
 
     struct voice_status voice_status;
     struct shown shown;

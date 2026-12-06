@@ -1,5 +1,6 @@
 #include "mano/engine/online/dashscope.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -141,6 +142,13 @@ bool service_failed(const nlohmann::json &body, std::string &out_message) {
 
 bool status_failed(long status) { return status < 200 || status >= 300; }
 
+bool supported_language_hint(const std::string &hint) {
+    return !hint.empty() &&
+           std::find(dashscope_tts_language_hints.begin(),
+                     dashscope_tts_language_hints.end(),
+                     hint) != dashscope_tts_language_hints.end();
+}
+
 http_request json_request(const std::string &path, const std::string &api_key,
                           const nlohmann::json &body, bool sse) {
     http_request request;
@@ -202,6 +210,30 @@ nlohmann::json customization_post(const http_client &http,
 
 } // namespace
 
+http_request dashscope_tts_request(const std::string &api_key,
+                                   const std::string &model,
+                                   const std::string &text,
+                                   const std::string &voice,
+                                   const std::string &language_hint) {
+    nlohmann::json body;
+    body["model"] = model;
+
+    nlohmann::json input;
+    input["text"] = text;
+    input["voice"] = voice;
+    input["format"] = "pcm";
+    input["sample_rate"] = tts_sample_rate;
+    input["volume"] = tts_volume;
+
+    if (supported_language_hint(language_hint)) {
+        input["language_hints"] = nlohmann::json::array({language_hint});
+    }
+
+    body["input"] = std::move(input);
+
+    return json_request(tts_path, api_key, body, true);
+}
+
 struct dashscope_client::impl {
     http_client http;
 };
@@ -213,22 +245,10 @@ dashscope_client::~dashscope_client() = default;
 bool dashscope_client::tts_stream(
     const std::string &api_key, const std::string &model,
     const std::string &text, const std::string &voice,
-    const std::function<bool()> &cancelled,
+    const std::string &language_hint, const std::function<bool()> &cancelled,
     const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
         &on_chunk) const {
     try {
-        nlohmann::json body;
-        body["model"] = model;
-
-        nlohmann::json input;
-        input["text"] = text;
-        input["voice"] = voice;
-        input["format"] = "pcm";
-        input["sample_rate"] = tts_sample_rate;
-        input["volume"] = tts_volume;
-
-        body["input"] = std::move(input);
-
         sse_decoder decoder;
         std::vector<sse_event> events;
         std::vector<std::int16_t> samples;
@@ -311,9 +331,9 @@ bool dashscope_client::tts_stream(
             return aborted;
         };
 
-        const http_result result =
-            impl_->http.post(json_request(tts_path, api_key, body, true),
-                             check_cancelled, on_bytes);
+        const http_result result = impl_->http.post(
+            dashscope_tts_request(api_key, model, text, voice, language_hint),
+            check_cancelled, on_bytes);
 
         if (aborted || result.cancelled) {
             return false;

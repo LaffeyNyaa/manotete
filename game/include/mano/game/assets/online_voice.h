@@ -56,10 +56,14 @@ bool translate_online(const engine::online::dashscope_client &client,
                       std::string &out_text);
 
 /** Synthesizes `text` in the cloned voice `voice_id`, handing every chunk to
-    `on_pcm`; false when cancelled, failed, or no audio arrived. */
+    `on_pcm`; false when cancelled, failed, or no audio arrived. `language_hint`
+    is the TTS code of a translated target and empty otherwise, because a
+    locally sniffed guess must never override the service's own detection; Fish
+    has no language field at all. */
 bool synthesize_online(const engine::online::dashscope_client &client,
                        const voice_online_config &config,
                        const std::string &text, const std::string &voice_id,
+                       const std::string &language_hint,
                        const std::function<bool()> &cancelled,
                        const std::function<void(std::vector<std::int16_t>,
                                                 std::uint32_t)> &on_pcm);

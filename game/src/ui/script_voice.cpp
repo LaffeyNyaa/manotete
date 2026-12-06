@@ -365,7 +365,9 @@ bool synthesize_online(manager &state, voice_job &job,
     set_phase(state, phase::Synthesize);
 
     assets::synthesize_online(
-        *state.online_client, job.online_config, speech, voice_id, cancelled,
+        *state.online_client, job.online_config, speech, voice_id,
+        job.target_language.empty() ? std::string{} : job.language, cancelled,
+
         [&pcm, &sample_rate](std::vector<std::int16_t> chunk,
                              std::uint32_t rate) {
             if (sample_rate == 0) {

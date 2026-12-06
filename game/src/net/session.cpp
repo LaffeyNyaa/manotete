@@ -11,6 +11,7 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/online/fishaudio.h"
 
 #include "mano/game/assets/cache.h"
 #include "mano/game/assets/voice.h"
@@ -138,6 +139,12 @@ void serve_room(session &session_data) {
         session_data.voice_translation && session_data.voice_backend.mt_online
             ? 1
             : 0;
+
+    const bool fish_online = session_data.voice_backend.tts_online &&
+                             session_data.voice_backend.online.tts_provider ==
+                                 engine::online::fishaudio_provider_id;
+
+    room.voice_fish = fish_online ? 1 : 0;
 
     for (const server_peer &peer : state->peers) {
         if (!holds_slot(peer) || !peer.joined || room.count >= max_players) {

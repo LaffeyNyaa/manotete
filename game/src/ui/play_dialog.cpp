@@ -157,7 +157,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
             play_chat_divider);
     }
 
-    if (room.dialog_voice) {
+    if (room.dialog_bot || room.dialog_voice) {
         const rect hint_box{content.x, text_bottom - voice_hint_height,
                             content.w, voice_hint_height};
 
@@ -166,9 +166,16 @@ void draw_play_dialog(core::state &game, frame_state &frame,
         hint_style.tint = engine::ui::theme::secondary;
         hint_style.line_height = voice_hint_height;
 
-        frame.text->draw(*frame.draw,
-                         engine::i18n::tr(engine::i18n::key::playAiVoiceNotice),
-                         hint_box, hint_style);
+        std::string_view notice =
+            engine::i18n::tr(engine::i18n::key::playAiVoiceNotice);
+
+        if (room.dialog_bot) {
+            notice = engine::i18n::tr(
+                room.dialog_voice ? engine::i18n::key::playAiTextVoiceNotice
+                                  : engine::i18n::key::playAiTextNotice);
+        }
+
+        frame.text->draw(*frame.draw, notice, hint_box, hint_style);
 
         text_bottom = hint_box.y;
     }

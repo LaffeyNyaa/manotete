@@ -152,6 +152,12 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
     STATIC_REQUIRE(sizeof(message_role_denied) == 64);
     STATIC_REQUIRE(sizeof(message_history_line) == 584);
     STATIC_REQUIRE(sizeof(message_history) == 8);
+
+    STATIC_REQUIRE(offsetof(message_history_line, bot) ==
+                   offsetof(message_history_line, color) + 3);
+
+    STATIC_REQUIRE(offsetof(message_room_state, voice_fish) ==
+                   offsetof(message_room_state, voice_online) + 2);
 }
 
 TEST_CASE("global music uses a fixed ordinal wire message", "[protocol]") {
@@ -296,6 +302,7 @@ TEST_CASE("a player carries the join flag its room lists by", "[protocol]") {
     message_player player{};
     REQUIRE(player.joined == 0);
     REQUIRE(player.in_game == 0);
+    REQUIRE(player.bot == 0);
 
     player.in_game = 1;
 

@@ -129,6 +129,7 @@ void history_send(server_state &state, std::uint32_t peer_id,
         target.color[0] = source.color[0];
         target.color[1] = source.color[1];
         target.color[2] = source.color[2];
+        target.bot = source.bot ? 1 : 0;
     }
 
     state.send_bulk(peer_id, msg::RoleHistory, buffer.data(), buffer.size());
@@ -339,6 +340,7 @@ void roles_remember(server_state &state, const server_peer &peer,
     line.name = std::string(wire_text(peer.info.character_name, name_capacity));
     line.text = text;
     line.color = {peer.info.color[0], peer.info.color[1], peer.info.color[2]};
+    line.bot = peer.info.bot != 0;
     role->history.push_back(std::move(line));
 }
 

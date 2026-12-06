@@ -195,7 +195,9 @@ struct message_reject {
 static_assert(sizeof(message_reject) == 128);
 
 /** `voice_online` reports the speech stage and `mt_online` the translation
-    stage of the room. */
+    stage of the room; `voice_fish` reports that an online speech stage is
+    served by Fish, whose characters may synthesize from a reference id instead
+    of an imported sample. */
 struct message_room_state {
     char room_name[name_capacity];
     char map_id[id_capacity];
@@ -208,7 +210,8 @@ struct message_room_state {
     message_player players[max_players];
     std::uint8_t voice_online;
     std::uint8_t mt_online;
-    std::uint8_t voice_padding[2];
+    std::uint8_t voice_fish;
+    std::uint8_t voice_padding[1];
     std::uint32_t global_music_index;
 };
 
@@ -565,12 +568,14 @@ static_assert(sizeof(message_role_denied) == 64);
 inline constexpr std::size_t history_restore_limit = 32;
 
 /** One restored history line; the server sends a run of them behind a
-    `message_history` count. */
+    `message_history` count. `bot` marks a line a computer player spoke, so the
+    history panel can annotate it without the stored text ever changing. */
 struct message_history_line {
     char name[name_capacity];
     char text[chat_capacity];
     std::uint8_t color[3];
-    std::uint8_t padding[5];
+    std::uint8_t bot;
+    std::uint8_t padding[4];
 };
 
 static_assert(sizeof(message_history_line) == 584);

@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "mano/engine/i18n/locale.h"
@@ -123,6 +124,12 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     heights.clear();
     heights.reserve(room.history.size());
 
+    const std::string ai_notice{
+        engine::i18n::tr(engine::i18n::key::playHistoryAiTextNotice)};
+
+    std::vector<std::string> texts;
+    texts.reserve(room.history.size());
+
     float content_height = 0.0f;
 
     for (const play::history_line &entry : room.history) {
@@ -131,12 +138,19 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         const float name_height =
             entry.name.empty() ? 0.0f : history_name_height;
 
-        heights.push_back(
-            name_height +
-            frame.text->measure_height(entry.text, body_style, body.w) +
-            history_entry_gap);
+        std::string text = entry.text;
+
+        if (entry.bot) {
+            text.append(ai_notice);
+        }
+
+        heights.push_back(name_height +
+                          frame.text->measure_height(text, body_style, body.w) +
+                          history_entry_gap);
 
         content_height += heights.back();
+
+        texts.push_back(std::move(text));
     }
 
     const widget_id scroll_id = widget_key("play-history-scroll");
@@ -178,7 +192,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
                              name_style);
 
-            frame.text->draw(*frame.draw, entry.text,
+            frame.text->draw(*frame.draw, texts[index],
                              {body.x, y + name_height, body.w, text_height},
 
                              entry.distant ? distant_style : body_style);

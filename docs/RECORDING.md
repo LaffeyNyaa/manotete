@@ -9,7 +9,7 @@
 - `manifest.json`: format version, protocol version, room and map names, wall-clock start and end, playable duration, thumbnail asset path, whether the room synthesized speech, and whether the recording was recovered from an interrupted session.
 - `map.json`: the map the room played on, with every image, music and thumbnail path relative to `assets/`.
 - `characters.jsonl`: one definition line per character seen during the session, appended when the character first appears.
-- `events.jsonl`: one JSON event per line, timestamped in milliseconds from the start: room snapshot, chat line, completed voice clip, voice status stage, and global music ordinal. A map-wide broadcast records as a chat line with no speaker (`speaker` 0) and no scene (`scene` -1).
+- `events.jsonl`: one JSON event per line, timestamped in milliseconds from the start: room snapshot, chat line, completed voice clip, voice status stage, and global music ordinal. A map-wide broadcast records as a chat line with no speaker (`speaker` 0) and no scene (`scene` -1). A room snapshot also records `voice_fish`, and each player entry records the computer-player flag `bot`, so a replay reproduces the dialog's AI text and voice notices and the history annotation exactly as the live screen did; older recordings missing these keys read as non-Fish and human and stay playable.
 - `assets/`: every used asset copied verbatim under its original relative path (map json, thumbnail, scene images, music, character json, sprites, voice samples), so the directory can be played anywhere.
 - `voices/<n>.mp3`: every voice clip of the session, encoded as mono MP3 at the recorded sample rate.
 - `done`: the finalization marker; its absence means the game did not exit normally.

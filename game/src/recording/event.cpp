@@ -183,6 +183,7 @@ json player_to_json(const net::message_player &player) {
 
     item["virtual_role"] = static_cast<int>(player.virtual_role);
     item["observer"] = static_cast<int>(player.observer);
+    item["bot"] = static_cast<int>(player.bot);
     return item;
 }
 
@@ -228,6 +229,7 @@ bool player_from_json(const json &value, net::message_player &out) {
 
     player.virtual_role = byte_field(value, "virtual_role");
     player.observer = byte_field(value, "observer");
+    player.bot = byte_field(value, "bot");
 
     out = player;
     return true;
@@ -264,6 +266,7 @@ json room_to_json(const room_event &value) {
     root["players"] = std::move(players);
     root["voice_online"] = state.voice_online != 0;
     root["mt_online"] = state.mt_online != 0;
+    root["voice_fish"] = state.voice_fish != 0;
     return root;
 }
 
@@ -307,6 +310,7 @@ bool room_from_json(const json &root, room_event &out) {
     state.voice_translation = bool_field(root, "voice_translation") ? 1 : 0;
     state.voice_online = bool_field(root, "voice_online") ? 1 : 0;
     state.mt_online = bool_field(root, "mt_online") ? 1 : 0;
+    state.voice_fish = bool_field(root, "voice_fish") ? 1 : 0;
 
     const std::size_t encoded = std::min(array->size(), players);
 

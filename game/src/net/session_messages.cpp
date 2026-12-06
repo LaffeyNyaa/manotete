@@ -589,6 +589,7 @@ void handle_client_message(session &session_data, std::uint32_t type,
         session_data.shown = {};
         session_data.dialog_active = false;
         session_data.dialog_voice = false;
+        session_data.dialog_bot = false;
         session_data.wait_reason = accept_wait::None;
         session_data.wait_player = 0;
         session_data.wait_missing = 0;

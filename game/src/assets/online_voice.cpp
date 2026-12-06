@@ -258,6 +258,7 @@ bool translate_online(const engine::online::dashscope_client &client,
 bool synthesize_online(const engine::online::dashscope_client &client,
                        const voice_online_config &config,
                        const std::string &text, const std::string &voice_id,
+                       const std::string &language_hint,
                        const std::function<bool()> &cancelled,
                        const std::function<void(std::vector<std::int16_t>,
                                                 std::uint32_t)> &on_pcm) {
@@ -282,7 +283,7 @@ bool synthesize_online(const engine::online::dashscope_client &client,
     } else if (config.tts_provider.empty() ||
                config.tts_provider == engine::online::dashscope_provider_id) {
         client.tts_stream(config.tts_key, config.tts_model, text, voice_id,
-                          cancelled, on_chunk);
+                          language_hint, cancelled, on_chunk);
     }
 
     return delivered;

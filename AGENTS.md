@@ -98,6 +98,7 @@
 - A track loops until an explicit stop or switch instruction arrives; only the host's server lets the global track end, so the global playlist can advance. Replay, the menu backdrop and the script editor preview always loop.
 - Only the owner that started the audible track or voices may stop them, so a teardown never cuts what another owner just started.
 - A voice never crosses floors: a ceiling blocks it completely, so the utterance is imperceptible everywhere — no audio, no dialog text, no history and no notice. A voice heard through a wall from a scene that echoes keeps its muffle and gains that scene's indoor echo.
+- The trailing noise trimmer serves only the local model, which decodes a low-level noise tail; an online service streams exactly the speech it produced, so its chunks are delivered untrimmed or real final consonants and devoiced endings get cut with the closing chunk.
 
 # Language
 
@@ -167,6 +168,7 @@
 - Never silently fall back between backends; an incomplete online configuration disables that stage with a `WARN`.
 - Translation calls the provider's dedicated endpoint: DashScope's native Qwen-MT API or TokenHub's Hy-MT3 `/v1/api/translations`. TokenHub is mainland-only (`tokenhub-cn-guangzhou`); its keys are bound to one site, so never offer the Singapore site.
 - Delivered speech is authoritative: once any audio arrives from an online service, the stage succeeds; only zero audio is an error.
+- DashScope sends `input.language_hints` only for an utterance that was translated, using the translation target's TTS code, never the MT display name; an untranslated utterance sends no hint and lets the service detect the language itself. Fish has no language parameter and never receives a hint.
 
 # Screens
 
@@ -233,6 +235,7 @@
 - Top notices fade in, hold for 3 s and fade out; several stack downward from the top, at most five at once.
 - Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history; it never fills the dialog box or changes the current standing group. A presence notice names the character and, when it moves to another scene, that destination scene; a player joining or leaving the server names the nickname in every scene.
 - An admin broadcast shows in the dialog box of every scene with no speaker name, enters the history as a speakerless line, ignores the running cooldown, and then starts the cooldown for every scene at once; a replay shows it the same way.
+- The dialog's bottom-left marks AI-generated content: a computer player's text alone (`playAiTextNotice`), text and voice together (`playAiTextVoiceNotice`), or a person's voice alone (`playAiVoiceNotice`). A computer player's history line only displays a trailing `playHistoryAiTextNotice`; the stored and recorded line keeps the bare utterance, so the annotation never enters the context a computer player reads.
 
 ### Utterance moderation
 

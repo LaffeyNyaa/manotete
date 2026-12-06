@@ -13,7 +13,9 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
+#include "mano/engine/online/fishaudio.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
@@ -75,6 +77,7 @@ void append_history(room &target, const player &speaker, std::string_view text,
     entry.name = player_name_of(speaker);
     entry.color = player_color_of(speaker);
     entry.text = std::string(text);
+    entry.bot = speaker.info.bot != 0;
     entry.distant = distant;
     target.history.push_back(std::move(entry));
 }
@@ -412,6 +415,8 @@ std::vector<player> apply_room_state(room &target,
     target.capacity = state.capacity;
     target.voice_synthesis = state.voice_synthesis != 0;
     target.voice_translation = state.voice_translation != 0;
+    target.voice_online = state.voice_online != 0;
+    target.voice_fish = state.voice_fish != 0;
 
     const std::size_t count =
         SDL_min(static_cast<std::size_t>(state.count), net::max_players);
@@ -486,6 +491,16 @@ std::vector<player> apply_room_state(room &target,
     return removed;
 }
 
+bool utterance_voiced(const room &target, const character &speaker) {
+    return target.voice_synthesis &&
+           assets::voice_source_available(
+               target.voice_online,
+               target.voice_fish ? engine::online::fishaudio_provider_id
+                                 : std::string_view{},
+
+               speaker.voice, speaker.fish_audio_voice);
+}
+
 void handle_chat(room &target, std::uint32_t speaker, std::string_view text) {
     if (text.empty()) {
         return;
@@ -521,8 +536,8 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text) {
         ++target.dialog_generation;
         target.dialog_active = true;
 
-        target.dialog_voice =
-            target.voice_synthesis && !source->character.voice.empty();
+        target.dialog_voice = utterance_voiced(target, source->character);
+        target.dialog_bot = source->info.bot != 0;
     }
 
     append_history(target, *source, text, distant);
@@ -555,6 +570,7 @@ void handle_broadcast(room &target, std::string_view text) {
     ++target.dialog_generation;
     target.dialog_active = true;
     target.dialog_voice = false;
+    target.dialog_bot = false;
 
     if (target.history.size() >= history_limit) {
         target.history.erase(target.history.begin());
@@ -584,7 +600,7 @@ void restore_history(room &target, const net::message_history_line *lines,
         if (!target.history.empty()) {
             history_line &last = target.history.back();
 
-            if (last.name == name &&
+            if (last.name == name && last.bot == (line.bot != 0) &&
                 last.text.size() + text.size() + 1 < net::chat_capacity) {
                 last.text += '\n';
                 last.text.append(text);
@@ -600,6 +616,7 @@ void restore_history(room &target, const net::message_history_line *lines,
         entry.name = name;
         entry.color = {line.color[0], line.color[1], line.color[2]};
         entry.text = text;
+        entry.bot = line.bot != 0;
         target.history.push_back(std::move(entry));
     }
 }

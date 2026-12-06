@@ -142,7 +142,16 @@ void push_chunk(voice_runtime &runtime, const voice_request &request,
     chunk.samples = std::move(samples);
 
     std::vector<voice_chunk> deliver;
-    voice_tail_process(runtime.voice_tail_state, std::move(chunk), deliver);
+
+    /** Only the local model decodes a low-level noise tail, which is all the
+        trimmer removes; an online service streams exactly what it produced, so
+        trimming its quiet tail would discard real final consonants and
+        devoiced endings with the closing chunk. */
+    if (runtime.tts_online) {
+        deliver.push_back(std::move(chunk));
+    } else {
+        voice_tail_process(runtime.voice_tail_state, std::move(chunk), deliver);
+    }
 
     for (voice_chunk &out : deliver) {
         apply_voice_normalizer(runtime.voice_loudness, out.samples,
@@ -217,6 +226,8 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
     if (runtime.tts_online) {
         synthesized = synthesize_online(
             *runtime.online_client, runtime.online_config, speech, voice_id,
+            request.target_language.empty() ? std::string{} : request.language,
+
             [&runtime]() { return runtime.is_cancelled(); },
 
             [&runtime, &request, &sample_rate,

@@ -144,11 +144,14 @@ struct resource_read {
     bool matched = false;
 };
 
-/** One line of a unique role's conversation, retained on the host. */
+/** One line of a unique role's conversation, retained on the host. `bot`
+    travels with the line so a new player can annotate a computer player's
+    utterance in the history panel without the retained text changing. */
 struct server_history_line {
     std::string name;
     std::string text;
     std::array<std::uint8_t, 3> color{};
+    bool bot = false;
 };
 
 /** A playable role the room provides. A unique role keeps a room-owned

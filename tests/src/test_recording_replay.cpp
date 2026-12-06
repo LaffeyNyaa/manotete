@@ -4,6 +4,7 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/file.h"
@@ -236,6 +237,41 @@ TEST_CASE("replaying a recording builds its observer base room",
     REQUIRE(hero->expressions[0].path.find("normal.png") != std::string::npos);
 
     REQUIRE(fixture.source.duration_ms == 2500);
+}
+
+TEST_CASE("a room journal keeps the bot marker and the Fish speech flag",
+          "[recording][replay]") {
+    recording::event value = room_event(0, 0);
+    value.room.state.players[0].bot = 1;
+    value.room.state.voice_fish = 1;
+
+    recording::event decoded;
+    REQUIRE(recording::decode_event(recording::encode_event(value), decoded));
+
+    REQUIRE(decoded.kind == recording::event_kind::Room);
+    REQUIRE(decoded.room.state.players[0].bot == 1);
+    REQUIRE(decoded.room.state.voice_fish == 1);
+}
+
+TEST_CASE("a room journal written before the markers stays compatible",
+          "[recording][replay]") {
+    recording::event value = room_event(0, 0);
+    value.room.state.players[0].bot = 1;
+    value.room.state.voice_fish = 1;
+
+    nlohmann::ordered_json root =
+        nlohmann::ordered_json::parse(recording::encode_event(value));
+
+    root.erase("voice_fish");
+    root["players"][0].erase("bot");
+
+    recording::event decoded;
+    REQUIRE(recording::decode_event(root.dump(), decoded));
+
+    REQUIRE(decoded.kind == recording::event_kind::Room);
+    REQUIRE(decoded.room.state.players[0].id == hero_id);
+    REQUIRE(decoded.room.state.players[0].bot == 0);
+    REQUIRE_FALSE(decoded.room.state.voice_fish);
 }
 
 TEST_CASE("replay applies journal events up to the playhead time",

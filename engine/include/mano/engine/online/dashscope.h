@@ -11,6 +11,8 @@
 
 #include "mano/engine/inference/bridge.h"
 
+#include "mano/engine/online/http.h"
+
 namespace mano::engine::online {
 
 /** One enrolled voice known to the voice customization service. */
@@ -60,11 +62,28 @@ inline constexpr std::array<std::string_view, 3> dashscope_mt_model_ids = {
     dashscope_mt_model_id, dashscope_mt_flash_model_id,
     dashscope_mt_lite_model_id};
 
+/** Speech language codes DashScope accepts as `input.language_hints`; a code
+    outside this set must be omitted so the service detects the language
+    itself. */
+inline constexpr std::array<std::string_view, 16> dashscope_tts_language_hints =
+
+    {"zh", "en", "fr", "de", "ja", "ko", "ru",  "pt",
+     "es", "it", "th", "id", "vi", "ms", "fil", "ar"};
+
 /** Returns the stored key, falling back to the provider's default environment
     variable when the stored key is empty. An empty provider counts as the
     default vendor, so the environment variable is still consulted. */
 std::string resolve_api_key(const std::string &provider,
                             const std::string &key);
+
+/** Builds the SSE speech request; `language_hint` becomes
+    `input.language_hints` only when it is a supported speech code, so an
+    untranslated utterance lets the service detect the language itself. */
+http_request dashscope_tts_request(const std::string &api_key,
+                                   const std::string &model,
+                                   const std::string &text,
+                                   const std::string &voice,
+                                   const std::string &language_hint);
 
 /** Client for the online speech synthesis, translation and voice enrollment
     services. */
@@ -77,10 +96,12 @@ class dashscope_client {
     dashscope_client &operator=(const dashscope_client &) = delete;
 
     /** Streams speech synthesis and hands every decoded PCM chunk to
-        `on_chunk`. Returns false when cancelled, on failure or when no audio
-        arrived; never throws. */
+        `on_chunk`. `language_hint` is only ever a translated target's code;
+        empty or unsupported leaves detection to the service. Returns false
+        when cancelled, on failure or when no audio arrived; never throws. */
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,
+                    const std::string &language_hint,
                     const std::function<bool()> &cancelled,
                     const std::function<void(const std::int16_t *, std::size_t,
                                              std::uint32_t)> &on_chunk) const;

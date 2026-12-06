@@ -13,6 +13,7 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 
@@ -195,6 +196,17 @@ net::message_room_state initial_room_state(const net::session &session) {
 
     snapshot.mt_online =
         session.voice_translation && session.voice_backend.mt_online ? 1 : 0;
+
+    const bool fish_online = session.voice_synthesis &&
+                             session.voice_backend.tts_online &&
+                             session.voice_backend.online.tts_provider ==
+                                 engine::online::fishaudio_provider_id;
+
+    /** A joined client never receives the host's provider config, so only the
+        room snapshots tell it whether the room speaks through Fish. */
+    snapshot.voice_fish = session.room_state_seen
+                              ? session.last_room_state.voice_fish
+                              : static_cast<std::uint8_t>(fish_online ? 1 : 0);
 
     for (const play::player &member : session.players) {
         if (snapshot.count >= net::max_players) {
