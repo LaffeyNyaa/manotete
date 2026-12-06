@@ -12,10 +12,10 @@ this document in sync when those change.
 
 Every call sends one OpenAI-compatible chat completion with:
 
-- one `system` message: the standing instruction plus the persona, and the
-  world background when the map carries one,
+- one `system` message: the standing instruction plus the character's gender,
+  the persona, and the world background when the map carries one,
 - one `user` message bundling everything the bot experienced since its last
-  call: the heard utterances, the observed events, the undelivered notices and
+  call: the heard utterances, the observed events, the not-spoken notice and
   the situational prompt of this round, one line per entry joined by newlines
   (a single entry yields that line alone),
 - the tool list of this round.
@@ -29,22 +29,22 @@ a compression call instead (see below).
 
 ## System prompt
 
-`bot_system_prompt(character_name, persona, background = {})` builds:
+`bot_system_prompt(character_name, persona, gender, background = {})` builds:
 
 ```text
-You are a character in the game world, and you play <character_name>. Your
-replies are treated directly as your speech; you cannot speak while the speech
-cooldown is active. Your speech is perceived by everyone in the current scene
-as text. When the room synthesizes voices, everyone in the current scene hears
-it too, and the sound carries to everyone within earshot in nearby scenes. You
-can call tools regardless of the speech cooldown. Your speech is spoken
-dialogue only: never narrate facial expressions, gestures, actions or inner
-thoughts, and never put anything in parentheses or brackets; say everything
-out loud as plain spoken sentences. Say exactly one sentence per reply; you
-will be prompted again after each delivered utterance, so continue longer
-thoughts over your following replies. Never speak to yourself: you never
-answer or continue your own utterances, and you only speak when somebody else
-can perceive you.
+You are a character in the game world, and you play <character_name>. You are
+<female|male|other>. Your replies are treated directly as your speech; you
+cannot speak while the speech cooldown is active. Your speech is perceived by
+everyone in the current scene as text. When the room synthesizes voices,
+everyone in the current scene hears it too, and the sound carries to everyone
+within earshot in nearby scenes. You can call tools regardless of the speech
+cooldown. Your speech is spoken dialogue only: never narrate facial
+expressions, gestures, actions or inner thoughts, and never put anything in
+parentheses or brackets; say everything out loud as plain spoken sentences.
+Say exactly one sentence per reply; you will be prompted again after each
+delivered utterance, so continue longer thoughts over your following replies.
+Never speak to yourself: you never answer or continue your own utterances, and
+you only speak when somebody else can perceive you.
 
 Your persona is as follows:
 
@@ -53,9 +53,11 @@ Your persona is as follows:
 ---
 ```
 
-`<persona>` is the character's `人设` field from the character editor. A
-character that never saved a persona yields an empty section; fill the field
-for meaningful behavior.
+The gender is the played character's `Gender` field, written as one fixed
+English word — `female`, `male`, or `other` — so the prompt stays English
+whatever the room's interface language is. `<persona>` is the character's `人设`
+field from the character editor. A character that never saved a persona yields
+an empty section; fill the field for meaningful behavior.
 
 When the map carries a background setup, the same prompt ends with one more
 section after the persona, built the same way:
@@ -93,28 +95,41 @@ entered the game, and unplayed unique roles, because none of them can perceive
 an utterance. A player's entry uses their character name, or their nickname
 before they picked one; another bot's display name is the localized bots label
 followed by the character name (`电脑玩家 <character>` or `Bot <character>`),
-and a held unique role is named through the player holding it.
+and a held unique role is named through the player holding it. Every entry
+carries its gender word in parentheses, e.g. `Present here: 橘雪莉 (female),
+电脑玩家 樱羽艾玛 (female).`, so the model can address each character correctly.
+A peer's gender comes from the character it plays, another bot's from its own
+character, and `other` is the fallback when one is not loaded.
 
 ## Tools
 
-`bot_tools(expressions)` offers, in order:
+`bot_tools(expressions, tone_available)` offers, in order:
 
-| Tool                     | Purpose                                    | Parameters                      |
-| ------------------------ | ------------------------------------------ | ------------------------------- |
-| `move_to_adjacent_scene` | Walk to an adjacent scene                  | `scene` (string, required)      |
-| `query_path_to_scene`    | List the scenes on the route to any scene  | `scene` (string, required)      |
-| `switch_expression`      | Show one of the character's expressions    | `expression` (string, required) |
-| `do_nothing`             | Stay put, keep the expression, say nothing | none                            |
+| Tool                     | Purpose                                        | Parameters                                                                                |
+| ------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `move_to_adjacent_scene` | Walk to an adjacent scene                      | `scene` (string, required)                                                                |
+| `query_path_to_scene`    | List the scenes on the route to any scene      | `scene` (string, required)                                                                |
+| `switch_expression`      | Show one of the character's expressions        | `expression` (string, required)                                                           |
+| `set_delivery_tone`      | Change the tone every later reply is spoken in | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
+| `do_nothing`             | Stay put, keep the expression, say nothing     | none                                                                                      |
 
 `switch_expression` disappears entirely when the character has no expressions,
-because a tool the model can never satisfy only wastes the round. The
-descriptions are fixed English strings; `switch_expression` appends
-`Available expressions: <a>, <b>, ...`. The JSON schemas verbatim:
+and `set_delivery_tone` disappears when the room's speech pipeline cannot
+deliver a tone, because a tool the model can never satisfy only wastes the
+round. The tone tool is offered exactly when the room's `room.voice_tone` is
+set: speech synthesis on, the online backend selected, and the model one that
+supports a delivery tone. The tone is sticky — it stays in effect for every
+later utterance until the tool changes it again — and calling the tool without
+`tone` clears it back to the default. The descriptions are fixed English
+strings; `switch_expression` appends `Available expressions: <a>, <b>, ...` and
+`set_delivery_tone` appends `Available tones: happy, sad, angry, gentle,
+excited, fearful`. The JSON schemas verbatim:
 
 ```json
 {"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]}
 {"type":"object","properties":{"scene":{"type":"string","description":"The name of the scene to find a path to"}},"required":["scene"]}
 {"type":"object","properties":{"expression":{"type":"string","description":"The name of the expression to show"}},"required":["expression"]}
+{"type":"object","properties":{"tone":{"type":"string","enum":["happy","sad","angry","gentle","excited","fearful"],"description":"The delivery tone for all your later replies; omit it to clear the tone"}}}
 {"type":"object","properties":{}}
 ```
 
@@ -136,7 +151,6 @@ empty lines skipped; a single entry yields that line as the whole content:
 | `Heard`                   | `<speaker>: <text>` — the speaker prefix lets the bot tell who said what                    |
 | `Situational`             | verbatim                                                                                    |
 | `Observed`                | verbatim — the room pushes the display sentence of a move, join or leave the bot saw        |
-| `Notice` (cooldown)       | `Your utterance was not delivered: the scene is still cooling down, so nobody heard it.`    |
 | `Notice` (nobody)         | `Your utterance was not spoken: nobody can hear it.`                                        |
 | `Notice` (other)          | not folded — admin-window only                                                              |
 | `ToolCall` / `ToolResult` | not folded here — the brain appends the real provider messages itself when a call completes |
@@ -146,18 +160,21 @@ The real provider traffic of a finished call is appended directly: the
 `assistant` message (content plus `tool_calls`), then one `tool` message per
 call, carrying the call id and one feedback line each:
 
-| Tool call outcome            | Feedback line                          |
-| ---------------------------- | -------------------------------------- |
-| Move accepted                | `You moved to <scene>.`                |
-| Move to a non-adjacent scene | `That scene is not adjacent to you.`   |
-| Unknown scene name           | `Unknown scene.`                       |
-| Path query, already there    | `You are already in <scene>.`          |
-| Path query, reachable        | `The path is: <scene>, <scene>, ...`   |
-| Path query, unreachable      | `No path leads to <scene>.`            |
-| Expression accepted          | `Your expression is now <expression>.` |
-| Unknown expression           | `Unknown expression.`                  |
-| `do_nothing`                 | `You do nothing.`                      |
-| Unknown tool                 | `Unknown tool.`                        |
+| Tool call outcome            | Feedback line                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| Move accepted                | `You moved to <scene>.`                                                       |
+| Move to a non-adjacent scene | `That scene is not adjacent to you.`                                          |
+| Unknown scene name           | `Unknown scene.`                                                              |
+| Path query, already there    | `You are already in <scene>.`                                                 |
+| Path query, reachable        | `The path is: <scene>, <scene>, ...`                                          |
+| Path query, unreachable      | `No path leads to <scene>.`                                                   |
+| Expression accepted          | `Your expression is now <expression>.`                                        |
+| Unknown expression           | `Unknown expression.`                                                         |
+| Tone accepted                | `Tone set to <tone>.`                                                         |
+| Tone cleared                 | `Tone cleared.`                                                               |
+| Unknown tone                 | `Unknown tone. Available tones: happy, sad, angry, gentle, excited, fearful.` |
+| `do_nothing`                 | `You do nothing.`                                                             |
+| Unknown tool                 | `Unknown tool.`                                                               |
 
 When a bot takes over a host-provided unique role, the role's retained history
 enters the context as `Heard` entries (one per line, speaker prefixed), so the
@@ -168,24 +185,37 @@ annotation.
 
 The admin window reads the same tool traffic in its own language: every tool
 call and result becomes an entry rendered through the `botsToolCall*` and
-`botsToolResult*` keys, naming the scene or expression the call was about, so
-the window's language never leaks into the model-facing English lines above.
-A result without its parallel kind falls back to the raw English line.
+`botsToolResult*` keys, naming the scene, expression or tone the call was
+about, so the window's language never leaks into the model-facing English
+lines above. A tone row draws the localized tone label the play screen's tone
+picker also uses, and omitting the tone shows the default label. A result
+without its parallel kind falls back to the raw English line.
 
 ## How a reply applies
 
 A finished normal call applies its actions in a fixed order:
 
-1. the expression switch lands at once — it is cosmetic and never waits;
+1. the tone change and the expression switch land at once, so the reply's own
+   utterance already speaks in the new tone — neither waits for the pipeline;
 2. the utterance publishes through the room's chat pipeline (moderation,
-   cooldown and synthesis). When the scene is still cooling down, or nobody can
-   perceive the utterance — with synthesis on, a listener within earshot in
-   another scene counts; without it, only the bot's own scene does — the
-   utterance is not spoken and the matching undelivered notice enters the
-   context instead;
-3. a move the reply asked for defers: it applies once the utterance's
-   estimated voice has finished playing, or at once on the next tick when
-   nothing was published, so a walk never cuts the bot's own speech off.
+   cooldown and synthesis). When nobody can perceive the utterance — with
+   synthesis on, a listener within earshot in another scene counts; without it,
+   only the bot's own scene does — it is not spoken and the not-spoken notice
+   enters the context instead;
+3. a move the reply asked for defers: it applies once the utterance's estimated
+   voice has finished playing, or at once on the next tick when nothing was
+   published, so a walk never cuts the bot's own speech off.
+
+A reply the scene's cooldown refuses takes a different path: the room drops the
+utterance without broadcasting it, without starting any audio, and without
+telling the bot or anybody else, so the model never gets a line that would only
+make it repeat itself. The finish then drops the assistant message from the
+provider transcript, keeping its `tool_calls` when the round had any so the
+tool messages that followed remain valid, and drops the `Reply` context entry
+it just pushed. The round's tool calls still take effect: the tone, the
+expression switch and the move apply exactly as they would have on a delivered
+reply. The scene's cooldown still runs its full 5 s from the last published
+utterance, and the ordinary heartbeat brings the bot back for another try.
 
 ## When a call happens
 
@@ -211,10 +241,11 @@ A finished normal call applies its actions in a fixed order:
   schedules a call at
   `broadcast accepted + scene cooldown remaining + 1–3 s jitter`. The
   broadcast opens that cooldown in every scene, so a reply scheduled inside
-  the window would be dropped. A bot whose call is already running keeps the
-  entry but skips the scheduling.
-- A reply attempted while the scene is still cooling down is dropped, kept in
-  context, and reported to the bot by the cooldown notice above.
+  the window would be refused by it and rolled back from the bot's context. A
+  bot whose call is already running keeps the entry but skips the scheduling.
+- A reply attempted while the scene is still cooling down is dropped, reported
+  to nobody, and rolled back from the bot's context; the tool calls of that
+  same round still apply.
 
 ## Compression
 
@@ -269,17 +300,18 @@ then sends:
 [
   {
     "role": "system",
-    "content": "You are a character in the game world, and you play 樱羽艾玛. Your replies are treated directly as your speech; you cannot speak while the speech cooldown is active. Your speech is perceived by everyone in the current scene as text. When the room synthesizes voices, everyone in the current scene hears it too, and the sound carries to everyone within earshot in nearby scenes. You can call tools regardless of the speech cooldown. Your speech is spoken dialogue only: never narrate facial expressions, gestures, actions or inner thoughts, and never put anything in parentheses or brackets; say everything out loud as plain spoken sentences. Say exactly one sentence per reply; you will be prompted again after each delivered utterance, so continue longer thoughts over your following replies. Never speak to yourself: you never answer or continue your own utterances, and you only speak when somebody else can perceive you.\n\nYour persona is as follows:\n\n---\n你是幽灵牢房里的少女，说话简短、直接，对陌生人不设防，但对善意毫无抵抗力。\n---"
+    "content": "You are a character in the game world, and you play 樱羽艾玛. You are female. Your replies are treated directly as your speech; you cannot speak while the speech cooldown is active. Your speech is perceived by everyone in the current scene as text. When the room synthesizes voices, everyone in the current scene hears it too, and the sound carries to everyone within earshot in nearby scenes. You can call tools regardless of the speech cooldown. Your speech is spoken dialogue only: never narrate facial expressions, gestures, actions or inner thoughts, and never put anything in parentheses or brackets; say everything out loud as plain spoken sentences. Say exactly one sentence per reply; you will be prompted again after each delivered utterance, so continue longer thoughts over your following replies. Never speak to yourself: you never answer or continue your own utterances, and you only speak when somebody else can perceive you.\n\nYour persona is as follows:\n\n---\n你是幽灵牢房里的少女，说话简短、直接，对陌生人不设防，但对善意毫无抵抗力。\n---"
   },
   {
     "role": "user",
-    "content": "橘雪莉: 艾玛？你也醒了吗？\nCurrent scene: 牢房过道. Present here: 橘雪莉."
+    "content": "橘雪莉: 艾玛？你也醒了吗？\nCurrent scene: 牢房过道. Present here: 橘雪莉 (female)."
   }
 ]
 ```
 
-with the four tools attached. The heard line and the situational prompt of
-this round share the one bundled user message. The model answers
+with the tools attached — four of them, plus `set_delivery_tone` when the room's
+speech model supports a delivery tone. The heard line and the situational
+prompt of this round share the one bundled user message. The model answers
 `我们得先离开这条过道。`, which the room publishes as the bot's utterance once
 moderation, cooldown and synthesis accept it. That delivered utterance then
 schedules the bot's own next round, so the following call bundles the fresh

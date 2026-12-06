@@ -168,6 +168,22 @@ bool store::character_save(const character &character_data) {
 
     root["terms"] = std::move(terms);
 
+    nlohmann::ordered_json presets = nlohmann::ordered_json::array();
+
+    for (const preset &preset_data : character_data.presets) {
+        if (presets.size() >= max_presets) {
+            break;
+        }
+
+        nlohmann::ordered_json item;
+        item["name"] = preset_data.name;
+        item["text"] = preset_data.text;
+        item["voice"] = preset_data.voice;
+        presets.push_back(std::move(item));
+    }
+
+    root["presets"] = std::move(presets);
+
     const std::string path = engine::platform::file::join(
         character_dir(character_data), "character.json");
 

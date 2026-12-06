@@ -87,6 +87,23 @@ void character::term_remove(std::size_t index) {
     terms.erase(terms.begin() + static_cast<long>(index));
 }
 
+preset *character::preset_add() {
+    if (presets.size() >= max_presets) {
+        return nullptr;
+    }
+
+    presets.emplace_back();
+    return &presets.back();
+}
+
+void character::preset_remove(std::size_t index) {
+    if (index >= presets.size()) {
+        return;
+    }
+
+    presets.erase(presets.begin() + static_cast<long>(index));
+}
+
 void scene::add_adjacent(std::size_t other) {
     const int value = static_cast<int>(other);
 

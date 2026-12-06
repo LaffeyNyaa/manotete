@@ -77,6 +77,22 @@ bool rewrite_entity_document(json &document, package_kind kind,
             }
         }
 
+        if (const auto list = document.find("presets");
+            list != document.end() && list->is_array()) {
+            for (json &item : *list) {
+                if (!item.is_object()) {
+                    continue;
+                }
+
+                const auto voice = item.find("voice");
+
+                if (voice != item.end() && voice->is_string()) {
+                    *voice = rewrite_path_prefix(voice->get<std::string>(),
+                                                 from_prefix, to_prefix);
+                }
+            }
+        }
+
         return true;
     }
 

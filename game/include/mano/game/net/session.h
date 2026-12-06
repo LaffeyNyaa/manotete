@@ -218,6 +218,7 @@ struct session : public play::room, public play::driver {
     bool observer_mode() const override;
     std::uint32_t cooldown_remaining(std::uint64_t now_ms) const override;
     void submit_chat(std::string_view text, data::tts_tone tone) override;
+    void submit_preset(std::size_t index) override;
     void submit_move(int scene) override;
     void submit_stand(std::uint32_t target) override;
     void submit_expression(std::uint32_t index) override;

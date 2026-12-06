@@ -26,6 +26,10 @@ struct chat_event {
         never synthesized; an older journal lacks the field entirely. */
     std::uint32_t utterance = 0;
 
+    /** Whether that voice came from a character preset, which carries no
+        AI-generated annotation; an older journal lacks the field too. */
+    bool preset_voiced = false;
+
     std::string text;
 };
 

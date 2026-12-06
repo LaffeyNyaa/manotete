@@ -15,6 +15,9 @@ struct edit_metrics {
     float humanoid_top = 0.0f;
     float tts_top = 0.0f;
 
+    /** Top edge of the preset field row that opens the preset modal. */
+    float presets_top = 0.0f;
+
     /** Top edge of the persona box, taller than one field row. */
     float persona_top = 0.0f;
 

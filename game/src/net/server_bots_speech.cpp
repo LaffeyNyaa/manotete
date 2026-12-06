@@ -146,19 +146,32 @@ bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
 std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
                                         const std::vector<server_bot> &bots,
                                         const std::vector<server_role> &roles,
+                                        const server_state *state,
                                         std::uint32_t exclude_id) {
     std::vector<bot_presence> presences;
 
     for (const server_peer &peer : peers) {
         if (holds_slot(peer) && peer.ingame && !peer.observer) {
+            data::gender_kind gender = data::gender_kind::Other;
+
+            if (state != nullptr && state->owner != nullptr) {
+                const play::player *player =
+                    state->owner->player_by_id(peer.id);
+
+                if (player != nullptr && player->character.loaded) {
+                    gender = player->character.gender;
+                }
+            }
+
             presences.push_back(
-                {peer.info.scene, presence_name(peer.info), true});
+                {peer.info.scene, presence_name(peer.info), gender, true});
         }
     }
 
     for (const server_bot &bot : bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
-            presences.push_back({bot.info.scene, bot_display_name(bot), true});
+            presences.push_back({bot.info.scene, bot_display_name(bot),
+                                 bot.character.gender, true});
         }
     }
 
@@ -173,7 +186,18 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
             continue;
         }
 
-        presences.push_back({role.info.scene, std::move(name), false});
+        data::gender_kind gender = data::gender_kind::Other;
+
+        if (state != nullptr) {
+            const data::character *character =
+                library_character_find(*state, role.character_id);
+
+            if (character != nullptr) {
+                gender = character->gender;
+            }
+        }
+
+        presences.push_back({role.info.scene, std::move(name), gender, false});
     }
 
     return presences;
@@ -258,20 +282,21 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
     }
 }
 
-bool bot_speak(server_state &state, server_bot &bot, const std::string &text) {
+bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
+                            const std::string &text) {
     if (!bot_in_room(bot.status) || text.empty()) {
-        return false;
+        return bot_speak_outcome::Blocked;
     }
 
     if (bot.info.scene < 0 ||
         bot.info.scene >= static_cast<std::int32_t>(max_scenes)) {
-        return false;
+        return bot_speak_outcome::Blocked;
     }
 
     const data::map *map_data = server_map(state);
 
-    const std::vector<bot_presence> presences =
-        bot_presences(state.peers, state.bots, state.roles, bot.player_id);
+    const std::vector<bot_presence> presences = bot_presences(
+        state.peers, state.bots, state.roles, &state, bot.player_id);
 
     std::vector<std::int32_t> listener_scenes;
     listener_scenes.reserve(presences.size());
@@ -287,26 +312,25 @@ bool bot_speak(server_state &state, server_bot &bot, const std::string &text) {
         bot_push_entry(state, bot, bot_entry_kind::Notice, std::string_view{},
                        "botsNoticeNobody");
 
-        return false;
+        return bot_speak_outcome::NotPerceived;
     }
 
     const server_detail::chat_pipeline outcome = server_detail::chat_publish(
-        state, bot.player_id, bot.info, bot.info.scene, text,
-        data::tts_tone::Default, &bot.character);
+        state, bot.player_id, bot.info, bot.info.scene, text, bot.tone,
+        &bot.character);
 
-    if (outcome != server_detail::chat_pipeline::Published) {
-        if (outcome == server_detail::chat_pipeline::Cooldown) {
-            bot_push_entry(state, bot, bot_entry_kind::Notice,
-                           std::string_view{}, "botsNoticeCooldown");
-        }
+    if (outcome == server_detail::chat_pipeline::Cooldown) {
+        return bot_speak_outcome::Cooldown;
+    }
 
-        return false;
+    if (outcome == server_detail::chat_pipeline::Blocked) {
+        return bot_speak_outcome::Blocked;
     }
 
     bot_hear_chat(state, bot.player_id, bot.info.scene, bot.character_name,
                   text);
 
-    return true;
+    return bot_speak_outcome::Delivered;
 }
 
 void bot_speech_update(server_state &state, server_bot &bot) {

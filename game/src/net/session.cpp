@@ -78,6 +78,18 @@ void try_send_join(session &session_data) {
     client_send(session_data, msg::Join, &empty, sizeof(empty));
 }
 
+/** Sends one chat message the room will publish; every utterance shares the
+    same pending flag and timeout, so two chats or presets never overlap. */
+void send_chat_message(session &session_data, const message_chat &chat) {
+    if (!session_data.can_speak()) {
+        return;
+    }
+
+    client_send(session_data, msg::Chat, &chat, sizeof(chat));
+    session_data.chat_pending = true;
+    session_data.chat_sent_ticks = static_cast<std::uint64_t>(SDL_GetTicks());
+}
+
 } // namespace
 
 void set_error(session &session_data, std::string_view key) {
@@ -211,7 +223,8 @@ void restore_history(session &session_data, const message_history_line *lines,
 
 void handle_chat(session &session_data, const message_chat &chat) {
     play::handle_chat(session_data, chat.speaker,
-                      wire_text(chat.text, chat_capacity), chat.utterance);
+                      wire_text(chat.text, chat_capacity), chat.utterance,
+                      chat.preset_voiced != 0);
 }
 
 void handle_chat_rejected(session &session_data,
@@ -680,7 +693,7 @@ bool session::can_speak() const {
 }
 
 void session::send_chat(const std::string &text, data::tts_tone tone) {
-    if (text.empty() || !can_speak()) {
+    if (text.empty()) {
         return;
     }
 
@@ -688,13 +701,10 @@ void session::send_chat(const std::string &text, data::tts_tone tone) {
         tone = data::tts_tone::Default;
     }
 
-    message_chat chat;
-    std::memset(&chat, 0, sizeof(chat));
+    message_chat chat{};
     wire_copy(chat.text, sizeof(chat.text), text);
     chat.tone = static_cast<std::uint8_t>(tone);
-    client_send(*this, msg::Chat, &chat, sizeof(chat));
-    chat_pending = true;
-    chat_sent_ticks = static_cast<std::uint64_t>(SDL_GetTicks());
+    send_chat_message(*this, chat);
 }
 
 void session::send_move(int scene_data) {
@@ -740,6 +750,28 @@ bool session::observer_mode() const { return observer; }
 
 void session::submit_chat(std::string_view text, data::tts_tone tone) {
     send_chat(std::string(text), tone);
+}
+
+void session::submit_preset(std::size_t index) {
+    const session_player *self_player = session::self();
+
+    if (self_player == nullptr ||
+        index >= self_player->character.presets.size()) {
+        return;
+    }
+
+    const play::preset &preset = self_player->character.presets[index];
+
+    if (preset.text.empty()) {
+        return;
+    }
+
+    message_chat chat{};
+    wire_copy(chat.text, sizeof(chat.text), preset.text);
+    chat.tone = static_cast<std::uint8_t>(data::tts_tone::Default);
+    chat.preset = static_cast<std::uint8_t>(index + 1);
+    chat.preset_voiced = preset.voice.empty() ? 0 : 1;
+    send_chat_message(*this, chat);
 }
 
 void session::submit_move(int scene_data) { send_move(scene_data); }

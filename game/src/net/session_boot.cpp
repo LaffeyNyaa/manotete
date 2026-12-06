@@ -297,6 +297,14 @@ void publish_local_room(session &session_data) {
                                        resource_kind::CharacterVoice,
                                        character_data.voice);
                 }
+
+                for (const data::preset &preset_data : character_data.presets) {
+                    if (!preset_data.voice.empty()) {
+                        publish_local_file(session_data,
+                                           resource_kind::CharacterPresetVoice,
+                                           preset_data.voice);
+                    }
+                }
             }
 
             break;

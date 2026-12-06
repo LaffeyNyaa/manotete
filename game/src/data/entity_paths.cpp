@@ -37,6 +37,10 @@ void rewrite_character_paths(character &target, std::string_view old_id,
     for (expression &item : target.expressions) {
         item.sprite = rewrite_path_prefix(item.sprite, from, to);
     }
+
+    for (preset &item : target.presets) {
+        item.voice = rewrite_path_prefix(item.voice, from, to);
+    }
 }
 
 void rewrite_map_paths(map &target, std::string_view old_id,

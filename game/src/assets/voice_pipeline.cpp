@@ -23,17 +23,7 @@ namespace {
 std::vector<std::int16_t> to_pcm16(const float *samples, std::size_t count) {
     std::vector<std::int16_t> pcm(count);
 
-    for (std::size_t index = 0; index < count; ++index) {
-        float value = samples[index];
-
-        if (value > 1.0f) {
-            value = 1.0f;
-        } else if (value < -1.0f) {
-            value = -1.0f;
-        }
-
-        pcm[index] = static_cast<std::int16_t>(value * 32767.0f);
-    }
+    engine::media::to_pcm16(samples, count, pcm.data());
 
     return pcm;
 }

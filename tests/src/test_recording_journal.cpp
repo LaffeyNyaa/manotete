@@ -643,6 +643,12 @@ TEST_CASE("recording events round trip every kind", "[recording]") {
     REQUIRE(decode_event(encode_event(chat), voiced_chat_decoded));
     REQUIRE(voiced_chat_decoded.chat.utterance == 33);
 
+    chat.chat.preset_voiced = true;
+
+    event preset_chat_decoded;
+    REQUIRE(decode_event(encode_event(chat), preset_chat_decoded));
+    REQUIRE(preset_chat_decoded.chat.preset_voiced);
+
     /** A journal written before the field existed reads the text as never
         synthesized instead of rejecting the line. */
     event legacy_chat_decoded;
@@ -653,6 +659,7 @@ TEST_CASE("recording events round trip every kind", "[recording]") {
 
     REQUIRE(legacy_chat_decoded.kind == event_kind::Chat);
     REQUIRE(legacy_chat_decoded.chat.utterance == 0);
+    REQUIRE_FALSE(legacy_chat_decoded.chat.preset_voiced);
     REQUIRE(legacy_chat_decoded.chat.text == "hello");
 
     /** A map-wide broadcast records as the speakerless chat event: speaker 0

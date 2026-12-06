@@ -52,7 +52,9 @@ namespace server_detail {
 chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const message_player &info, std::int32_t scene,
                            std::string_view text, data::tts_tone tone,
-                           const session_character *character) {
+                           const session_character *character,
+                           const play::preset *preset,
+                           std::uint8_t preset_field) {
     if (scene < 0 || static_cast<std::size_t>(scene) >= max_scenes) {
         return chat_pipeline::Blocked;
     }
@@ -91,32 +93,46 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 
     state.cooldown_until[slot] = now + server_chat_cooldown_ms;
 
-    const session_character *voice_character = character;
+    cancel_preset_voice(state, speaker_id);
 
-    if (voice_character == nullptr) {
-        if (const session_player *speaker =
-                state.owner->player_by_id(speaker_id);
-            speaker != nullptr) {
-            voice_character = &speaker->character;
-        }
-    }
+    const bool preset_voiced = preset != nullptr && !preset->voice.empty();
 
     std::uint32_t utterance = 0;
 
-    if (state.owner->voice_synthesis && state.owner->voice &&
-        voice_character != nullptr &&
-        assets::voice_source_available(
-            state.owner->voice_backend.tts_online,
-            state.owner->voice_backend.online.tts_provider,
-            voice_character->voice, voice_character->fish_audio_voice)) {
-        utterance = synthesize(*state.owner, speaker_id, scene,
-                               std::string{text}, *voice_character, tone);
+    if (preset_voiced) {
+        utterance = state.next_preset_utterance++;
+
+        if (state.next_preset_utterance == 0) {
+            state.next_preset_utterance = preset_utterance_base;
+        }
+    } else {
+        const session_character *voice_character = character;
+
+        if (voice_character == nullptr) {
+            if (const session_player *speaker =
+                    state.owner->player_by_id(speaker_id);
+                speaker != nullptr) {
+                voice_character = &speaker->character;
+            }
+        }
+
+        if (state.owner->voice_synthesis && state.owner->voice &&
+            voice_character != nullptr &&
+            assets::voice_source_available(
+                state.owner->voice_backend.tts_online,
+                state.owner->voice_backend.online.tts_provider,
+                voice_character->voice, voice_character->fish_audio_voice)) {
+            utterance = synthesize(*state.owner, speaker_id, scene,
+                                   std::string{text}, *voice_character, tone);
+        }
     }
 
     message_chat message{};
     message.speaker = speaker_id;
     message.utterance = utterance;
     message.tone = static_cast<std::uint8_t>(tone);
+    message.preset = preset_field;
+    message.preset_voiced = preset_voiced ? 1 : 0;
     wire_copy(message.text, sizeof(message.text), text);
     state.broadcast(msg::Chat, &message, sizeof(message), true);
 
@@ -132,7 +148,11 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 
     holder.id = speaker_id;
     holder.info = info;
-    roles_remember(state, holder, text, utterance != 0);
+    roles_remember(state, holder, text, utterance != 0, preset_voiced);
+
+    if (preset_voiced) {
+        start_preset_voice(state, speaker_id, scene, utterance, preset->voice);
+    }
 
     return chat_pipeline::Published;
 }
@@ -146,10 +166,6 @@ void handle_chat(server_state &state, server_peer &peer,
 
     const std::string text{wire_text(chat.text, chat_capacity)};
 
-    if (text.empty()) {
-        return;
-    }
-
     const std::int32_t scene = peer.info.scene;
 
     data::tts_tone tone = static_cast<data::tts_tone>(chat.tone);
@@ -158,8 +174,35 @@ void handle_chat(server_state &state, server_peer &peer,
         tone = data::tts_tone::Default;
     }
 
+    /** A preset names the character's own recorded line, so its stored text is
+        authoritative over whatever the client typed and the host resolves its
+        voice file from the player it loaded. An unknown preset is dropped like
+        any other malformed claim. */
+    const play::preset *preset = nullptr;
+
+    std::uint8_t preset_field = 0;
+    std::string spoken_text = text;
+
+    if (chat.preset != 0) {
+        const session_player *speaker = state.owner->player_by_id(peer.id);
+        const std::size_t index = chat.preset - 1;
+
+        if (speaker == nullptr || index >= speaker->character.presets.size()) {
+            return;
+        }
+
+        preset = &speaker->character.presets[index];
+        preset_field = chat.preset;
+        spoken_text = preset->text;
+    }
+
+    if (spoken_text.empty()) {
+        return;
+    }
+
     const chat_pipeline outcome =
-        chat_publish(state, peer.id, peer.info, scene, text, tone, nullptr);
+        chat_publish(state, peer.id, peer.info, scene, spoken_text, tone,
+                     nullptr, preset, preset_field);
 
     switch (outcome) {
     case chat_pipeline::Cooldown:
@@ -171,7 +214,7 @@ void handle_chat(server_state &state, server_peer &peer,
         break;
     }
 
-    bot_hear_chat(state, peer.id, scene, speaker_name(peer.info), text);
+    bot_hear_chat(state, peer.id, scene, speaker_name(peer.info), spoken_text);
 }
 
 void handle_move(server_state &state, server_peer &peer,

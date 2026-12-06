@@ -379,6 +379,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/character_edit.cpp
     game/src/ui/character_edit_expressions.cpp
     game/src/ui/character_edit_form.cpp
+    game/src/ui/character_edit_presets.cpp
     game/src/ui/character_edit_voice.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp

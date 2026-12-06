@@ -70,6 +70,10 @@ struct server_bot {
         the room's speech pipeline needs once the bot speaks. */
     play::character character;
 
+    /** The sticky delivery tone every later utterance is synthesized with,
+        changed only by the tone tool and surviving across calls. */
+    data::tts_tone tone = data::tts_tone::Default;
+
     /** The unique role this bot plays, or null for a shared role or a room
         without its own role list; the room's role history feeds the bot. */
     std::size_t role_index = SIZE_MAX;
@@ -220,11 +224,22 @@ std::uint64_t bot_voice_estimate_ms(std::string_view text, bool synthesis_on);
     `Removed` has left. */
 bool bot_in_room(bot_status status);
 
-/** Sends one bot's speech through the room's chat pipeline; when the scene is
-    still cooling down the text is dropped, kept in context and the bot is
-    told why, and when nobody can perceive the utterance it is refused the
-    same way. Reports whether the utterance was published. */
-bool bot_speak(server_state &state, server_bot &bot, const std::string &text);
+/** What one attempt to deliver a bot's utterance ended as, so the caller can
+    roll back a reply the pipeline refused instead of guessing from a bool. */
+enum class bot_speak_outcome {
+    Delivered = 0,
+    NotPerceived,
+    Cooldown,
+    Blocked,
+};
+
+/** Sends one bot's speech through the room's chat pipeline in the tone it
+    currently carries; when the scene is still cooling down the text is
+    dropped without telling the bot, and when nobody can perceive the
+    utterance it is refused with a notice. Reports how the pipeline treated
+    the utterance. */
+bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
+                            const std::string &text);
 
 /** Applies one bot's deferred room actions on the server tick: the move a
     reply asked for mid-speech applies here once the utterance's estimated

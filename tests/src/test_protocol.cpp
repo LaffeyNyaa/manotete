@@ -15,7 +15,7 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 15u);
+    REQUIRE(protocol_version == 16u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);
@@ -108,6 +108,9 @@ TEST_CASE("wire enumerations keep their identifiers", "[protocol]") {
         REQUIRE(resource_kind::MapThumbnail == static_cast<resource_kind>(4));
         REQUIRE(resource_kind::MapScene == static_cast<resource_kind>(5));
         REQUIRE(resource_kind::MapMusic == static_cast<resource_kind>(6));
+
+        REQUIRE(resource_kind::CharacterPresetVoice ==
+                static_cast<resource_kind>(7));
     }
 }
 

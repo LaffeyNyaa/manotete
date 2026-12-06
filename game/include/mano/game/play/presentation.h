@@ -51,9 +51,10 @@ std::vector<player> apply_room_state(room &target,
 /** Appends an incoming utterance to the dialog, history and standing group. An
     observer only perceives what reaches its listener. `utterance` is the id the
     room queued for its voice, or zero when the utterance was never
-    synthesized. */
+    synthesized. `preset_voiced` marks a voice that came from a character
+    preset, which carries no AI-generated annotation. */
 void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
-                 std::uint32_t utterance = 0);
+                 std::uint32_t utterance = 0, bool preset_voiced = false);
 
 /** Appends a map-wide broadcast to the dialog and history of every scene. A
     broadcast has no speaker, so it shows as bare text everywhere and changes

@@ -58,7 +58,15 @@ inline constexpr float menu_fade_seconds = 0.35f;
 inline constexpr float menu_fade_speed = 1.0f / menu_fade_seconds;
 
 /** What activating one option menu row does. */
-enum class menu_option_kind { None, Move, Stand, Expression, Tone, Teleport };
+enum class menu_option_kind {
+    None,
+    Move,
+    Stand,
+    Expression,
+    Tone,
+    Preset,
+    Teleport
+};
 
 /** One row of a play option menu, owning its label so the row stays valid
     after the scene or character data behind it changes mid-fade. */
@@ -156,6 +164,7 @@ struct play_state {
     bool stand_menu_open = false;
     bool expression_menu_open = false;
     bool tone_menu_open = false;
+    bool preset_menu_open = false;
     bool teleport_menu_open = false;
 
     /** The replay timeline strip dragged by the pointer. */

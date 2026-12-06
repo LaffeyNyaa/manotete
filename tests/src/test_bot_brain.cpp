@@ -16,16 +16,21 @@ using mano::engine::online::chat_message;
 using mano::engine::online::chat_tool;
 using mano::engine::online::chat_tool_call;
 using mano::engine::online::chat_usage;
+using mano::game::data::gender_kind;
 using mano::game::data::map;
+using mano::game::data::tts_tone;
 using mano::game::net::bot_action;
 using mano::game::net::bot_apply_tool_calls;
 using mano::game::net::bot_compression_messages;
 using mano::game::net::bot_context_needs_compression;
+using mano::game::net::bot_gender_word;
 using mano::game::net::bot_heard_text;
 using mano::game::net::bot_path_to_scene;
+using mano::game::net::bot_present_label;
 using mano::game::net::bot_situational_prompt;
 using mano::game::net::bot_system_prompt;
 using mano::game::net::bot_thinking_budget;
+using mano::game::net::bot_tone_from_token;
 using mano::game::net::bot_tool_argument;
 using mano::game::net::bot_tool_result_kind;
 using mano::game::net::bot_tools;
@@ -55,33 +60,67 @@ map test_map() {
 
 TEST_CASE("the system prompt is one fixed instruction plus the persona",
           "[net][bots]") {
-    REQUIRE(bot_system_prompt("Miko", "A shrine keeper.") ==
-            "You are a character in the game world, and you play Miko. Your "
-            "replies are treated directly as your speech; you cannot speak "
-            "while the speech cooldown is active. Your speech is perceived by "
-            "everyone in the current scene as text. When the room synthesizes "
-            "voices, everyone in the current scene hears it too, and the sound "
-            "carries to everyone within earshot in nearby scenes. You can call "
-            "tools regardless of the speech cooldown. Your speech is spoken "
-            "dialogue only: never narrate facial expressions, gestures, "
-            "actions or inner thoughts, and never put anything in parentheses "
-            "or brackets; say everything out loud as plain spoken sentences. "
-            "Say exactly one sentence per reply; you will be prompted again "
-            "after each delivered utterance, so continue longer thoughts over "
-            "your following replies. Never speak to yourself: you never answer "
-            "or continue your own utterances, and you only speak when somebody "
-            "else can perceive you.\n\n"
-            "Your persona is as follows:\n\n---\nA shrine keeper.\n---");
+    REQUIRE(
+        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Female) ==
+        "You are a character in the game world, and you play Miko. You are "
+        "female. Your "
+        "replies are treated directly as your speech; you cannot speak "
+        "while the speech cooldown is active. Your speech is perceived by "
+        "everyone in the current scene as text. When the room synthesizes "
+        "voices, everyone in the current scene hears it too, and the sound "
+        "carries to everyone within earshot in nearby scenes. You can call "
+        "tools regardless of the speech cooldown. Your speech is spoken "
+        "dialogue only: never narrate facial expressions, gestures, "
+        "actions or inner thoughts, and never put anything in parentheses "
+        "or brackets; say everything out loud as plain spoken sentences. "
+        "Say exactly one sentence per reply; you will be prompted again "
+        "after each delivered utterance, so continue longer thoughts over "
+        "your following replies. Never speak to yourself: you never answer "
+        "or continue your own utterances, and you only speak when somebody "
+        "else can perceive you.\n\n"
+        "Your persona is as follows:\n\n---\nA shrine keeper.\n---");
+}
+
+TEST_CASE("the gender sentence uses one fixed English word", "[net][bots]") {
+    const std::string female =
+        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Female);
+
+    const std::string male =
+        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Male);
+
+    const std::string other =
+        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Other);
+
+    REQUIRE(female.find("and you play Miko. You are female. Your replies") !=
+            std::string::npos);
+
+    REQUIRE(male.find("and you play Miko. You are male. Your replies") !=
+            std::string::npos);
+
+    REQUIRE(other.find("and you play Miko. You are other. Your replies") !=
+            std::string::npos);
+
+    REQUIRE(bot_gender_word(gender_kind::Female) == "female");
+    REQUIRE(bot_gender_word(gender_kind::Male) == "male");
+    REQUIRE(bot_gender_word(gender_kind::Other) == "other");
+
+    REQUIRE(bot_present_label("Alice", gender_kind::Female) ==
+            "Alice (female)");
+
+    REQUIRE(bot_present_label("Bob", gender_kind::Male) == "Bob (male)");
+    REQUIRE(bot_present_label("Rin", gender_kind::Other) == "Rin (other)");
 }
 
 TEST_CASE("the system prompt embeds the world background only when it exists",
           "[net][bots]") {
-    const std::string plain = bot_system_prompt("Miko", "A shrine keeper.");
+    const std::string plain =
+        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Female);
 
-    REQUIRE(bot_system_prompt("Miko", "A shrine keeper.", "") == plain);
+    REQUIRE(bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Female,
+                              "") == plain);
 
-    const std::string with_background =
-        bot_system_prompt("Miko", "A shrine keeper.", "A haunted shrine.");
+    const std::string with_background = bot_system_prompt(
+        "Miko", "A shrine keeper.", gender_kind::Female, "A haunted shrine.");
 
     REQUIRE(with_background.starts_with(plain));
 
@@ -100,6 +139,13 @@ TEST_CASE("the situational prompt names the scene and the company",
 
     REQUIRE(bot_situational_prompt("Hall", {"Alice"}, true) ==
             "Current scene: Hall. Present here: Alice.");
+
+    REQUIRE(bot_situational_prompt(
+
+                "Hall", {bot_present_label("Alice", gender_kind::Female),
+                         bot_present_label("Bob", gender_kind::Male)}) ==
+
+            "Current scene: Hall. Present here: Alice (female), Bob (male).");
 }
 
 TEST_CASE("the situational prompt reports nearby listeners instead of silence",
@@ -114,18 +160,22 @@ TEST_CASE("a heard utterance carries its speaker prefix", "[net][bots]") {
     REQUIRE(bot_heard_text("", "You are alone.") == "You are alone.");
 }
 
-TEST_CASE("the tool list offers the expression switch only when it can apply",
+TEST_CASE("the tool list offers only the tools the room can satisfy",
           "[net][bots]") {
-    const std::vector<chat_tool> tools = bot_tools({"Happy", "Angry"});
+    const std::vector<chat_tool> tools = bot_tools({"Happy", "Angry"}, true);
 
-    REQUIRE(tools.size() == 4);
+    REQUIRE(tools.size() == 5);
     REQUIRE(tools[0].name == "move_to_adjacent_scene");
     REQUIRE(tools[1].name == "query_path_to_scene");
     REQUIRE(tools[2].name == "switch_expression");
-    REQUIRE(tools[3].name == "do_nothing");
+    REQUIRE(tools[3].name == "set_delivery_tone");
+    REQUIRE(tools[4].name == "do_nothing");
 
     REQUIRE(
         tools[2].description.ends_with("Available expressions: Happy, Angry"));
+
+    REQUIRE(tools[3].description.ends_with(
+        "Available tones: happy, sad, angry, gentle, excited, fearful"));
 
     const nlohmann::json move = nlohmann::json::parse(tools[0].parameters_json);
 
@@ -133,17 +183,40 @@ TEST_CASE("the tool list offers the expression switch only when it can apply",
     REQUIRE(move["properties"]["scene"]["type"] == "string");
     REQUIRE(move["required"] == nlohmann::json::array({"scene"}));
 
-    const nlohmann::json noop = nlohmann::json::parse(tools[3].parameters_json);
+    const nlohmann::json tone = nlohmann::json::parse(tools[3].parameters_json);
+
+    REQUIRE(tone["type"] == "object");
+    REQUIRE(tone["properties"]["tone"]["type"] == "string");
+
+    REQUIRE(tone["properties"]["tone"]["enum"] ==
+            nlohmann::json::array(
+                {"happy", "sad", "angry", "gentle", "excited", "fearful"}));
+
+    REQUIRE_FALSE(tone.contains("required"));
+
+    const nlohmann::json noop = nlohmann::json::parse(tools[4].parameters_json);
 
     REQUIRE(noop ==
             nlohmann::json::parse(R"({"type":"object","properties":{}})"));
 
-    const std::vector<chat_tool> bare = bot_tools({});
+    const std::vector<chat_tool> bare = bot_tools({}, false);
 
     REQUIRE(bare.size() == 3);
     REQUIRE(bare[0].name == "move_to_adjacent_scene");
     REQUIRE(bare[1].name == "query_path_to_scene");
     REQUIRE(bare[2].name == "do_nothing");
+
+    const std::vector<chat_tool> expressions_only = bot_tools({"Happy"}, false);
+
+    REQUIRE(expressions_only.size() == 4);
+    REQUIRE(expressions_only[2].name == "switch_expression");
+    REQUIRE(expressions_only[3].name == "do_nothing");
+
+    const std::vector<chat_tool> tone_only = bot_tools({}, true);
+
+    REQUIRE(tone_only.size() == 4);
+    REQUIRE(tone_only[2].name == "set_delivery_tone");
+    REQUIRE(tone_only[3].name == "do_nothing");
 }
 
 TEST_CASE("tool calls apply the room actions they ask for", "[net][bots]") {
@@ -354,6 +427,76 @@ TEST_CASE("tool calls apply the room actions they ask for", "[net][bots]") {
         REQUIRE(action.result_params ==
                 std::vector<std::string>{"teleport_home"});
     }
+}
+
+TEST_CASE("the tone tool sets, clears and rejects tones", "[net][bots]") {
+    const map map_data = test_map();
+
+    SECTION("a listed tone becomes the action's tone") {
+        const bot_action action = bot_apply_tool_calls(
+            {tool_call("set_delivery_tone", R"({"tone":"happy"})")}, map_data,
+
+            0, {});
+
+        REQUIRE(action.tone_set);
+        REQUIRE(action.tone == tts_tone::Happy);
+
+        REQUIRE(action.results ==
+                std::vector<std::string>{"Tone set to happy."});
+
+        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
+                                           bot_tool_result_kind::ToneSet});
+    }
+
+    SECTION("omitting the tone clears it") {
+        const bot_action omitted = bot_apply_tool_calls(
+            {tool_call("set_delivery_tone", "{}")}, map_data, 0, {});
+
+        REQUIRE(omitted.tone_set);
+        REQUIRE(omitted.tone == tts_tone::Default);
+
+        REQUIRE(omitted.results == std::vector<std::string>{"Tone cleared."});
+
+        REQUIRE(omitted.result_kinds == std::vector<bot_tool_result_kind>{
+                                            bot_tool_result_kind::ToneCleared});
+
+        REQUIRE(omitted.result_params == std::vector<std::string>{""});
+
+        const bot_action empty = bot_apply_tool_calls(
+            {tool_call("set_delivery_tone", R"({"tone":""})")}, map_data, 0,
+
+            {});
+
+        REQUIRE(empty.tone_set);
+        REQUIRE(empty.tone == tts_tone::Default);
+    }
+
+    SECTION("an unlisted tone is refused and the action stays untouched") {
+        const bot_action action = bot_apply_tool_calls(
+            {tool_call("set_delivery_tone", R"({"tone":"singing"})")}, map_data,
+
+            0, {});
+
+        REQUIRE_FALSE(action.tone_set);
+        REQUIRE(action.tone == tts_tone::Default);
+
+        REQUIRE(action.results ==
+                std::vector<std::string>{
+                    "Unknown tone. Available tones: happy, sad, angry, gentle, "
+                    "excited, fearful."});
+
+        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
+                                           bot_tool_result_kind::UnknownTone});
+
+        REQUIRE(action.result_params.empty());
+    }
+}
+
+TEST_CASE("only a listed tone token names a tone", "[net][bots]") {
+    REQUIRE(bot_tone_from_token("happy") == tts_tone::Happy);
+    REQUIRE(bot_tone_from_token("fearful") == tts_tone::Fearful);
+    REQUIRE(bot_tone_from_token("") == tts_tone::Default);
+    REQUIRE(bot_tone_from_token("singing") == tts_tone::Default);
 }
 
 TEST_CASE("the tool argument reads the one string a call carries",

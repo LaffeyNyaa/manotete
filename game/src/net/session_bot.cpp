@@ -84,6 +84,13 @@ void offer_bot_character(session &session_data) {
                         resource_kind::CharacterVoice, owner);
     }
 
+    for (const data::preset &preset_data : found->presets) {
+        if (!preset_data.voice.empty()) {
+            queue_bot_offer(session_data, preset_data.voice,
+                            resource_kind::CharacterPresetVoice, owner);
+        }
+    }
+
     queue_manifest(session_data);
 }
 

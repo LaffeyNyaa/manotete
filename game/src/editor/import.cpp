@@ -30,6 +30,12 @@ constexpr double import_max_seconds = 60.0;
 constexpr int import_min_rate = 16000;
 constexpr float import_quality = 90.0f;
 
+std::string file_name(const std::string &path) {
+    const std::size_t slash = path.find_last_of("/\\");
+
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
 /** Short random id used as the stored stem of an imported music file. */
 std::string random_music_id() {
     std::random_device device;
@@ -171,8 +177,13 @@ void import_voice(import_job &job) {
 }
 
 /** Converts a supported voice file to the line's mp3 at any length, normalized
-    to the shared reference loudness so it matches a synthesized voice. */
+    to the shared reference loudness so it matches a synthesized voice. A
+    preset voice additionally follows the character sample's size and rate
+    rules, while a script line keeps the unrestricted custom import. */
 void import_voice_custom(import_job &job) {
+    const bool preset_voice =
+        job.kind == core::dialog_kind::CharacterPresetVoice;
+
     const bool source_ogg = engine::media::detect_audio_format(job.source) ==
                             engine::media::audio_format::Ogg;
 
@@ -206,6 +217,11 @@ void import_voice_custom(import_job &job) {
         return;
     }
 
+    if (preset_voice && clip.sample_rate < import_min_rate) {
+        job.failure = engine::i18n::key::errSampleRateLow;
+        return;
+    }
+
     engine::media::normalize_voice_clip(clip.samples.data(),
                                         clip.samples.size());
 
@@ -217,6 +233,21 @@ void import_voice_custom(import_job &job) {
     } catch (const std::exception &) {
         engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
+        return;
+    }
+
+    const std::optional<std::size_t> size =
+        engine::platform::file::size(staged);
+
+    if (!size.has_value() || *size == 0U) {
+        engine::platform::file::remove(staged);
+        job.failure = engine::i18n::key::errSaveFailed;
+        return;
+    }
+
+    if (preset_voice && *size > max_voice_bytes) {
+        engine::platform::file::remove(staged);
+        job.failure = engine::i18n::key::errVoiceTooLarge;
         return;
     }
 
@@ -308,12 +339,12 @@ void import_music(import_job &job) {
 }
 
 std::string import_target(const std::string &directory, const char *name,
-                          const char *prefix) {
+                          const char *prefix, const char *extension = "webp") {
     if (name != nullptr) {
         return engine::platform::file::join(directory, name);
     }
 
-    return unique_file(directory.c_str(), prefix, "webp");
+    return unique_file(directory.c_str(), prefix, extension);
 }
 
 void apply_import(core::state &game, import_job &job) {
@@ -330,6 +361,7 @@ void apply_import(core::state &game, import_job &job) {
     bool save_script = false;
     bool forget = false;
     bool music = false;
+    bool preset_voice = false;
 
     switch (job.kind) {
     case core::dialog_kind::CharacterSprite:
@@ -363,6 +395,21 @@ void apply_import(core::state &game, import_job &job) {
         category = "characters";
         id = character_data->id.c_str();
         save_character = true;
+        break;
+    case core::dialog_kind::CharacterPresetVoice:
+        if (job.owner_index != editor.character_index ||
+            !editor.presets_modal_open) {
+            return;
+        }
+
+        character_data = current_character(game);
+
+        if (character_data == nullptr ||
+            job.slot_index >= character_data->presets.size()) {
+            return;
+        }
+
+        preset_voice = true;
         break;
     case core::dialog_kind::MapThumbnail:
         if (job.owner_index != map_editor.map_index) {
@@ -446,7 +493,13 @@ void apply_import(core::state &game, import_job &job) {
         return;
     }
 
-    if (music) {
+    if (preset_voice && character_data != nullptr) {
+        const std::string voice_path = "characters/" + character_data->id +
+                                       "/presets/" + file_name(job.target);
+
+        character_data->presets[job.slot_index].voice = voice_path;
+        editor.presets_created_voices.push_back(voice_path);
+    } else if (music) {
         data::music_track track;
         track.id = engine::platform::file::stem(job.target);
         track.name = job.label;
@@ -533,6 +586,24 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         directory = game.data->character_dir(*character_data);
         job->owner_index = editor.character_index;
         name = "voice.mp3";
+        break;
+    case core::dialog_kind::CharacterPresetVoice:
+        character_data = current_character(game);
+
+        if (character_data == nullptr || !editor.presets_modal_open ||
+            editor.preset_voice_target >= character_data->presets.size()) {
+            return;
+        }
+
+        editor.presets_message[0] = '\0';
+
+        directory = engine::platform::file::join(
+            game.data->character_dir(*character_data), "presets");
+
+        engine::platform::file::make_dir(directory);
+        job->owner_index = editor.character_index;
+        job->slot_index = editor.preset_voice_target;
+        prefix = "preset";
         break;
 
     case core::dialog_kind::ScriptVoice: {
@@ -624,7 +695,10 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         return;
     }
 
-    std::string target = import_target(directory, name, prefix);
+    const char *extension =
+        kind == core::dialog_kind::CharacterPresetVoice ? "mp3" : "webp";
+
+    std::string target = import_target(directory, name, prefix, extension);
 
     if (target.empty()) {
         show_import_error(game, engine::i18n::key::errSaveFailed);
@@ -641,7 +715,9 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
             try {
                 if (raw->kind == core::dialog_kind::CharacterVoice) {
                     import_voice(*raw);
-                } else if (raw->kind == core::dialog_kind::ScriptVoice) {
+                } else if (raw->kind == core::dialog_kind::ScriptVoice ||
+                           raw->kind ==
+                               core::dialog_kind::CharacterPresetVoice) {
                     import_voice_custom(*raw);
                 } else if (raw->kind == core::dialog_kind::MapMusic) {
                     import_music(*raw);

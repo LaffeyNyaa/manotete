@@ -229,6 +229,7 @@ struct recorder::impl {
         value.chat.speaker = chat.speaker;
         value.chat.scene = scene;
         value.chat.utterance = chat.utterance;
+        value.chat.preset_voiced = chat.preset_voiced != 0;
 
         value.chat.text =
             std::string(net::wire_text(chat.text, net::chat_capacity));

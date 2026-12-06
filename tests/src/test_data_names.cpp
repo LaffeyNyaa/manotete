@@ -185,6 +185,36 @@ TEST_CASE("renaming frees the old default name and moves the folder",
     mano::tests::remove_temp_dir(user_dir);
 }
 
+TEST_CASE("renaming a character rewrites its preset voice paths",
+          "[data][names]") {
+    const std::string user_dir = mano::tests::make_temp_dir();
+
+    store data(user_dir);
+    character &actor = data.character_create();
+    REQUIRE(mano::game::data::character_rename(data, 0, "Yuki").empty());
+
+    mano::game::data::preset *greeting = actor.preset_add();
+    REQUIRE(greeting != nullptr);
+    greeting->name = "hello";
+    greeting->text = "Hi.";
+    greeting->voice = "characters/Yuki/presets/hello.mp3";
+
+    REQUIRE(data.character_save(actor));
+
+    write_asset(data.path("characters/Yuki/presets/hello.mp3"), "preset voice");
+
+    REQUIRE(mano::game::data::character_rename(data, 0, "Hina").empty());
+
+    REQUIRE(data.characters()[0].presets[0].voice ==
+            "characters/Hina/presets/hello.mp3");
+
+    REQUIRE(file::exists(data.path("characters/Hina/presets/hello.mp3")));
+
+    REQUIRE_FALSE(file::exists(data.path("characters/Yuki/presets/hello.mp3")));
+
+    mano::tests::remove_temp_dir(user_dir);
+}
+
 TEST_CASE("rename validates its name and rejects duplicates", "[data][names]") {
     const std::string user_dir = mano::tests::make_temp_dir();
 

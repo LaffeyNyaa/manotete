@@ -51,7 +51,8 @@ bool file_exists(const char *path) {
     return true;
 }
 
-const char *font_directory(std::size_t index, std::string &scratch) {
+const char *font_directory(std::size_t index,
+                           [[maybe_unused]] std::string &scratch) {
 #if defined(__ANDROID__)
     static const char *const directories[] = {
         "/system/fonts",

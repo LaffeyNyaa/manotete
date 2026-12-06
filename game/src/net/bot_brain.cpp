@@ -1,6 +1,7 @@
 #include "mano/game/net/bot_brain.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -75,13 +76,76 @@ engine::online::chat_tool make_tool(std::string name, std::string description,
     return tool;
 }
 
+/** One delivery tone the model may name: the English token the tool accepts,
+    in the order the schema lists it, and the tone it selects. */
+struct tone_token_entry {
+    std::string_view token;
+    data::tts_tone tone;
+};
+
+constexpr std::array<tone_token_entry, 6> tone_tokens{{
+    {"happy", data::tts_tone::Happy},
+    {"sad", data::tts_tone::Sad},
+    {"angry", data::tts_tone::Angry},
+    {"gentle", data::tts_tone::Gentle},
+    {"excited", data::tts_tone::Excited},
+    {"fearful", data::tts_tone::Fearful},
+}};
+
+std::string tone_token_list() {
+    std::string list;
+
+    for (const tone_token_entry &entry : tone_tokens) {
+        if (!list.empty()) {
+            list += ", ";
+        }
+
+        list += entry.token;
+    }
+
+    return list;
+}
+
+const tone_token_entry *tone_token_find(std::string_view token) {
+    for (const tone_token_entry &entry : tone_tokens) {
+        if (entry.token == token) {
+            return &entry;
+        }
+    }
+
+    return nullptr;
+}
+
 } // namespace
+
+std::string_view bot_gender_word(data::gender_kind gender) {
+    if (gender == data::gender_kind::Male) {
+        return "male";
+    }
+
+    if (gender == data::gender_kind::Female) {
+        return "female";
+    }
+
+    return "other";
+}
+
+std::string bot_present_label(std::string_view name, data::gender_kind gender) {
+    std::string label{name};
+    label += " (";
+    label += bot_gender_word(gender);
+    label += ")";
+    return label;
+}
 
 std::string bot_system_prompt(std::string_view character_name,
                               std::string_view persona,
+                              data::gender_kind gender,
                               std::string_view background) {
     std::string prompt = "You are a character in the game world, and you play ";
     prompt += character_name;
+    prompt += ". You are ";
+    prompt += bot_gender_word(gender);
 
     prompt += ". Your replies are treated directly as your speech; you cannot "
               "speak while the speech cooldown is active. Your speech is "
@@ -142,9 +206,9 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text) {
 }
 
 std::vector<engine::online::chat_tool>
-bot_tools(const std::vector<std::string> &expressions) {
+bot_tools(const std::vector<std::string> &expressions, bool tone_available) {
     std::vector<engine::online::chat_tool> tools;
-    tools.reserve(4);
+    tools.reserve(5);
 
     tools.push_back(make_tool(
         "move_to_adjacent_scene",
@@ -166,6 +230,19 @@ bot_tools(const std::vector<std::string> &expressions) {
             R"({"type":"object","properties":{"expression":{"type":"string","description":"The name of the expression to show"}},"required":["expression"]})"));
     }
 
+    if (tone_available) {
+        std::string description =
+            "Set how all your later replies are delivered; the tone lasts "
+            "until you change it again. Omit the tone to clear it.\n\n"
+            "Available tones: ";
+
+        description += tone_token_list();
+
+        tools.push_back(make_tool(
+            "set_delivery_tone", std::move(description),
+            R"({"type":"object","properties":{"tone":{"type":"string","enum":["happy","sad","angry","gentle","excited","fearful"],"description":"The delivery tone for all your later replies; omit it to clear the tone"}}})"));
+    }
+
     tools.push_back(make_tool(
         "do_nothing",
         "Stay in the scene, keep the current expression and say nothing.",
@@ -177,6 +254,12 @@ bot_tools(const std::vector<std::string> &expressions) {
 std::string bot_tool_argument(std::string_view arguments,
                               std::string_view name) {
     return string_argument(std::string(arguments), name);
+}
+
+data::tts_tone bot_tone_from_token(std::string_view token) {
+    const tone_token_entry *entry = tone_token_find(token);
+
+    return entry != nullptr ? entry->tone : data::tts_tone::Default;
 }
 
 bot_action
@@ -303,6 +386,41 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
 
                 action.result_kinds.push_back(
                     bot_tool_result_kind::ExpressionSet);
+            }
+
+            continue;
+        }
+
+        if (call_data.name == "set_delivery_tone") {
+            const std::string requested =
+                string_argument(call_data.arguments, "tone");
+
+            const tone_token_entry *entry = tone_token_find(requested);
+
+            if (requested.empty()) {
+                action.tone_set = true;
+                action.tone = data::tts_tone::Default;
+
+                action.results.push_back("Tone cleared.");
+                action.result_params.push_back("");
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::ToneCleared);
+            } else if (entry == nullptr) {
+                action.results.push_back("Unknown tone. Available tones: " +
+                                         tone_token_list() + ".");
+
+                action.result_kinds.push_back(
+                    bot_tool_result_kind::UnknownTone);
+            } else {
+                action.tone_set = true;
+                action.tone = entry->tone;
+
+                action.results.push_back("Tone set to " + requested + ".");
+
+                action.result_params.push_back(requested);
+
+                action.result_kinds.push_back(bot_tool_result_kind::ToneSet);
             }
 
             continue;

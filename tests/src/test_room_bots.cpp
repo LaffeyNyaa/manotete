@@ -12,7 +12,9 @@
 
 namespace {
 
+using mano::game::data::gender_kind;
 using mano::game::data::map;
+using mano::game::net::bot_display_name;
 using mano::game::net::bot_in_room;
 using mano::game::net::bot_presence;
 using mano::game::net::bot_presences;
@@ -63,11 +65,13 @@ server_peer standing_peer(std::uint32_t id, std::int32_t scene,
 }
 
 server_bot standing_bot(std::uint32_t id, std::int32_t scene,
-                        std::string_view character) {
+                        std::string_view character,
+                        gender_kind gender = gender_kind::Other) {
     server_bot bot;
     bot.player_id = id;
     bot.status = bot_status::Joined;
     bot.character_name = std::string{character};
+    bot.character.gender = gender;
     bot.info.scene = scene;
     return bot;
 }
@@ -194,10 +198,10 @@ TEST_CASE("only standing players and bots can perceive a bot's utterance",
 
     std::vector<server_bot> bots;
 
-    bots.push_back(standing_bot(100, 0, "Miko"));
-    bots.push_back(standing_bot(101, 1, "Kaguya"));
+    bots.push_back(standing_bot(100, 0, "Miko", gender_kind::Female));
+    bots.push_back(standing_bot(101, 1, "Kaguya", gender_kind::Male));
 
-    server_bot waiting = standing_bot(102, 0, "Waiting");
+    server_bot waiting = standing_bot(102, 0, "Waiting", gender_kind::Other);
     waiting.status = bot_status::WaitingSync;
     bots.push_back(waiting);
 
@@ -211,7 +215,7 @@ TEST_CASE("only standing players and bots can perceive a bot's utterance",
     roles.push_back(held);
 
     const std::vector<bot_presence> presences =
-        bot_presences(peers, bots, roles, 100);
+        bot_presences(peers, bots, roles, nullptr, 100);
 
     std::vector<std::int32_t> listening;
 
@@ -223,12 +227,32 @@ TEST_CASE("only standing players and bots can perceive a bot's utterance",
 
     REQUIRE(listening == std::vector<std::int32_t>{0, 1});
 
-    const auto visible = std::find_if(
-        presences.begin(), presences.end(),
-        [](const bot_presence &presence) { return presence.name == "Ghost"; });
+    const auto find_presence = [&presences](std::string_view name) {
+        return std::find_if(presences.begin(), presences.end(),
+                            [name](const bot_presence &presence) {
+                                return presence.name == name;
+                            });
+    };
+
+    const auto miko = find_presence(bot_display_name(bots[0]));
+
+    REQUIRE(miko == presences.end());
+
+    const auto kaguya = find_presence(bot_display_name(bots[1]));
+
+    REQUIRE(kaguya != presences.end());
+    REQUIRE(kaguya->gender == gender_kind::Male);
+
+    const auto alice = find_presence("Alice");
+
+    REQUIRE(alice != presences.end());
+    REQUIRE(alice->gender == gender_kind::Other);
+
+    const auto visible = find_presence("Ghost");
 
     REQUIRE(visible != presences.end());
     REQUIRE(visible->scene == 0);
+    REQUIRE(visible->gender == gender_kind::Other);
     REQUIRE_FALSE(visible->perceives);
 
     REQUIRE(bot_presences(peers, bots, roles).size() == 4);

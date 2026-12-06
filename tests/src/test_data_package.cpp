@@ -228,10 +228,21 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         actor.persona = "爱丽丝的设定：\n第一行。\nSecond line.";
         actor.expression_add("smile", "characters/Alice/smile.webp");
 
+        mano::game::data::preset *greeting = actor.preset_add();
+        REQUIRE(greeting != nullptr);
+        greeting->name = "hello";
+        greeting->text = "Hi there.";
+        greeting->voice = "characters/Alice/presets/hello.mp3";
+        mano::game::data::preset *farewell = actor.preset_add();
+        REQUIRE(farewell != nullptr);
+        farewell->name = "bye";
+        farewell->text = "See you.";
+
         source.character_save(actor);
 
         write_asset(source.path(actor.voice), "voice");
         write_asset(source.path(actor.expressions[0].sprite), "sprite");
+        write_asset(source.path(actor.presets[0].voice), "preset voice");
 
         const auto exported = export_character(source, actor, package_path);
         REQUIRE(exported.ok);
@@ -265,6 +276,9 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         REQUIRE(mano::engine::platform::file::exists(
             target.path("characters/Alice/smile.webp")));
 
+        REQUIRE(mano::engine::platform::file::exists(
+            target.path("characters/Alice/presets/hello.mp3")));
+
         const std::size_t index = target.character_reload(imported_id);
         REQUIRE(index != SIZE_MAX);
         REQUIRE(target.characters()[index].name == "Alice");
@@ -278,6 +292,17 @@ TEST_CASE("character packages round trip and reload", "[package]") {
 
         REQUIRE(target.characters()[index].expressions.size() == 1);
         REQUIRE(target.characters()[index].expressions[0].name == "smile");
+
+        REQUIRE(target.characters()[index].presets.size() == 2);
+        REQUIRE(target.characters()[index].presets[0].name == "hello");
+        REQUIRE(target.characters()[index].presets[0].text == "Hi there.");
+
+        REQUIRE(target.characters()[index].presets[0].voice ==
+                "characters/Alice/presets/hello.mp3");
+
+        REQUIRE(target.characters()[index].presets[1].name == "bye");
+        REQUIRE(target.characters()[index].presets[1].voice.empty());
+
         REQUIRE(target.character_reload("missing_character") == SIZE_MAX);
     }
 
@@ -303,7 +328,8 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
     manifest["name"] = " Old Alice ";
 
     manifest["assets"] = json::array({"characters/char_001/character.json",
-                                      "characters/char_001/smile.webp"});
+                                      "characters/char_001/smile.webp",
+                                      "characters/char_001/presets/a.mp3"});
 
     json document;
     document["id"] = "char_001";
@@ -314,6 +340,12 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
     expression["sprite"] = "characters/char_001/smile.webp";
     document["expressions"] = json::array({expression});
 
+    json preset;
+    preset["name"] = "hello";
+    preset["text"] = "Hi.";
+    preset["voice"] = "characters/char_001/presets/a.mp3";
+    document["presets"] = json::array({preset});
+
     const std::string text = manifest.dump(4);
     const std::string body = document.dump(4);
 
@@ -322,7 +354,8 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
 
         {{"manifest.json", to_bytes(text)},
          {"assets/characters/char_001/character.json", to_bytes(body)},
-         {"assets/characters/char_001/smile.webp", to_bytes("sprite")}}));
+         {"assets/characters/char_001/smile.webp", to_bytes("sprite")},
+         {"assets/characters/char_001/presets/a.mp3", to_bytes("preset")}}));
 
     {
         store target(user_dir);
@@ -340,6 +373,9 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
         REQUIRE(mano::engine::platform::file::exists(
             target.path("characters/Old Alice/smile.webp")));
 
+        REQUIRE(mano::engine::platform::file::exists(
+            target.path("characters/Old Alice/presets/a.mp3")));
+
         REQUIRE_FALSE(mano::engine::platform::file::exists(
             target.path("characters/char_001")));
 
@@ -353,6 +389,12 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
 
         REQUIRE(target.characters()[index].expressions[0].sprite ==
                 "characters/Old Alice/smile.webp");
+
+        REQUIRE(target.characters()[index].presets.size() == 1);
+        REQUIRE(target.characters()[index].presets[0].name == "hello");
+
+        REQUIRE(target.characters()[index].presets[0].voice ==
+                "characters/Old Alice/presets/a.mp3");
     }
 
     mano::tests::remove_temp_dir(user_dir);

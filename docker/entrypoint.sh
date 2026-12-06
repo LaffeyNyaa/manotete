@@ -27,6 +27,23 @@ whole_number() {
     esac
 }
 
+resolved_key() {
+    local explicit="${1:-}" provider="${2:-}"
+
+    if [ -n "$explicit" ]; then
+        printf '%s' "$explicit"
+        return 0
+    fi
+
+    case "$provider" in
+        '' | dashscope-cn-beijing) printf '%s' "${DASHSCOPE_API_KEY:-}" ;;
+        tokenhub-cn-guangzhou) printf '%s' "${TOKENHUB_API_KEY:-}" ;;
+        fish-audio) printf '%s' "${FISH_API_KEY:-}" ;;
+        deepseek) printf '%s' "${DEEPSEEK_API_KEY:-}" ;;
+        *) printf '' ;;
+    esac
+}
+
 : "${MANO_MAP:?MANO_MAP must name the map the room serves}"
 
 port="${MANO_PORT:-13131}"
@@ -35,13 +52,24 @@ capacity="${MANO_CAPACITY:-13}"
 whole_number MANO_PORT "$port"
 whole_number MANO_CAPACITY "$capacity"
 
+if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+    log "MANO_PORT must be between 1 and 65535, got '${port}'"
+    exit 1
+fi
+
 roles="${MANO_ROLES:-[]}"
 
 if ! printf '%s' "$roles" |
-    jq -e 'type == "array" and all(.[]; type == "object" and (.character_id | type == "string"))' > /dev/null 2>&1; then
+    jq -e 'type == "array" and all(.[];
+        (type == "object")
+        and ((.character_id | type) == "string")
+        and (((.unique | type) == "null") or ((.unique | type) == "boolean"))
+    )' > /dev/null 2>&1; then
     log 'MANO_ROLES must be a JSON array of objects such as [{"character_id":"char1","unique":true}]'
     exit 1
 fi
+
+roles_count="$(printf '%s' "$roles" | jq 'length')"
 
 if ! mkdir -p "$prefs" 2> /dev/null; then
     log "cannot write the user data directory ${prefs}; fix its owner on the host or set MANO_UID/MANO_GID"
@@ -51,6 +79,17 @@ fi
 synthesis="$(as_bool "${MANO_VOICE_SYNTHESIS:-false}")"
 translation="$(as_bool "${MANO_VOICE_TRANSLATION:-false}")"
 host_roles="$(as_bool "${MANO_HOST_ROLES:-false}")"
+bots="$(as_bool "${MANO_BOTS:-false}")"
+
+tts_provider="${MANO_ONLINE_TTS_PROVIDER:-dashscope-cn-beijing}"
+tts_model="${MANO_ONLINE_TTS_MODEL:-}"
+tts_key="${MANO_ONLINE_TTS_KEY:-}"
+mt_provider="${MANO_ONLINE_MT_PROVIDER:-dashscope-cn-beijing}"
+mt_model="${MANO_ONLINE_MT_MODEL:-}"
+mt_key="${MANO_ONLINE_MT_KEY:-}"
+bots_provider="${MANO_BOTS_PROVIDER:-dashscope-cn-beijing}"
+bots_model="${MANO_BOTS_MODEL:-}"
+bots_key="${MANO_BOTS_KEY:-}"
 
 jq -n \
     --arg language "${MANO_LANGUAGE:-en}" \
@@ -62,12 +101,16 @@ jq -n \
     --argjson roles "$roles" \
     --argjson synthesis "$synthesis" \
     --argjson translation "$translation" \
-    --arg tts_provider "${MANO_ONLINE_TTS_PROVIDER:-}" \
-    --arg tts_model "${MANO_ONLINE_TTS_MODEL:-}" \
-    --arg tts_key "${MANO_ONLINE_TTS_KEY:-}" \
-    --arg mt_provider "${MANO_ONLINE_MT_PROVIDER:-}" \
-    --arg mt_model "${MANO_ONLINE_MT_MODEL:-}" \
-    --arg mt_key "${MANO_ONLINE_MT_KEY:-}" \
+    --argjson bots "$bots" \
+    --arg tts_provider "$tts_provider" \
+    --arg tts_model "$tts_model" \
+    --arg tts_key "$tts_key" \
+    --arg mt_provider "$mt_provider" \
+    --arg mt_model "$mt_model" \
+    --arg mt_key "$mt_key" \
+    --arg bots_provider "$bots_provider" \
+    --arg bots_model "$bots_model" \
+    --arg bots_key "$bots_key" \
     '{
         language: $language,
         lobby_room_name: $room_name,
@@ -85,19 +128,36 @@ jq -n \
         online_tts_key: $tts_key,
         online_mt_provider: $mt_provider,
         online_mt_model: $mt_model,
-        online_mt_key: $mt_key
+        online_mt_key: $mt_key,
+        bots: $bots,
+        bots_provider: $bots_provider,
+        bots_model: $bots_model,
+        bots_key: $bots_key
     }' > "$prefs/settings.json"
 
 if [ "$translation" = true ] && [ "$synthesis" = false ]; then
     log 'MANO_VOICE_TRANSLATION needs MANO_VOICE_SYNTHESIS; the room will not translate'
 fi
 
-if [ "$synthesis" = true ] && [ -z "${MANO_ONLINE_TTS_KEY:-}" ] && [ -z "${DASHSCOPE_API_KEY:-}" ]; then
+if [ "$synthesis" = true ] && [ -z "$(resolved_key "$tts_key" "$tts_provider")" ]; then
     log 'speech synthesis is on but no online key is set; the room will not synthesize'
 fi
 
-if [ "$host_roles" = true ] && [ "$roles" = '[]' ]; then
+if [ "$synthesis" = true ] && [ "$translation" = true ] &&
+    [ -z "$(resolved_key "$mt_key" "$mt_provider")" ]; then
+    log 'auto translation is on but no online key is set; the room will not translate'
+fi
+
+if [ "$host_roles" = true ] && [ "$roles_count" = 0 ]; then
     log 'MANO_HOST_ROLES is on but MANO_ROLES is empty; the room will list no characters'
+fi
+
+if [ "$bots" = true ] && [ -z "$(resolved_key "$bots_key" "$bots_provider")" ]; then
+    log 'computer players are on but no online key is set; the room cannot run them'
+fi
+
+if [ "$bots" = true ] && [ -z "${MANO_ADMIN_PASSWORD:-}" ]; then
+    log 'computer players are on but MANO_ADMIN_PASSWORD is empty; nobody can log in as admin to add them'
 fi
 
 [ -f "$state" ] || printf '{"maps":{},"characters":{}}\n' > "$state"

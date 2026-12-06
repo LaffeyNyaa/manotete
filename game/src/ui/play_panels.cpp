@@ -41,6 +41,7 @@ constexpr float history_name_height = 28.0f;
 constexpr int history_text_size = 20;
 constexpr float history_text_line = 26.0f;
 constexpr float history_entry_gap = 14.0f;
+constexpr float history_utterance_gap = 10.0f;
 constexpr float empty_line_height = 28.0f;
 
 constexpr int history_voice_button_size = 14;
@@ -172,10 +173,13 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                            history_voice_column_gap);
 
     /** One text block of a record: a whole unvoiced line, or one utterance that
-        carries its voice control beside it. */
+        carries its voice control beside it. `offset` is the measured distance
+        from the record's first block, so the draw pass reuses the measurement
+        instead of summing the heights again. */
     struct record_block {
         std::string text;
         float height = 0.0f;
+        float offset = 0.0f;
         std::uint32_t utterance = 0;
     };
 
@@ -218,19 +222,29 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         }
 
         if (entry.voiced) {
-            record.back().text.append(entry.bot ? text_voice_notice
-                                                : voice_notice);
+            if (!entry.preset_voiced) {
+                record.back().text.append(entry.bot ? text_voice_notice
+                                                    : voice_notice);
+            }
         } else if (entry.bot) {
             record.back().text.append(text_notice);
         }
 
         float text_height = 0.0f;
 
-        for (record_block &block : record) {
+        for (std::size_t piece_index = 0; piece_index < record.size();
+             ++piece_index) {
+            record_block &block = record[piece_index];
+
             block.height =
                 frame.text->measure_height(block.text, body_style, text_width);
 
+            block.offset = text_height;
             text_height += block.height;
+
+            if (piece_index + 1 < record.size()) {
+                text_height += history_utterance_gap;
+            }
         }
 
         heights.push_back(name_height + text_height + history_entry_gap);
@@ -296,11 +310,13 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
                              name_style);
 
-            float block_y = y + name_height;
+            const float record_top = y + name_height;
 
             for (const record_block &block : record) {
+                const float piece_y = record_top + block.offset;
+
                 frame.text->draw(*frame.draw, block.text,
-                                 {body.x, block_y, text_width, block.height},
+                                 {body.x, piece_y, text_width, block.height},
 
                                  entry.distant ? distant_style : body_style);
 
@@ -325,7 +341,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                         std::min(history_voice_button_height, block.height);
 
                     const rect box{x,
-                                   block_y + std::max(0.0f, (block.height -
+                                   piece_y + std::max(0.0f, (block.height -
                                                              button_height) *
                                                                 0.5f),
                                    label_width, button_height};
@@ -343,8 +359,6 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                         }
                     }
                 }
-
-                block_y += block.height;
             }
 
             /** A restored line carries the voiced flag but no utterance ids,

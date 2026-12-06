@@ -15,6 +15,7 @@
 #include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/data/model.h"
 
 #include "mano/game/net/server.h"
@@ -41,14 +42,15 @@ constexpr std::size_t bot_compression_keep = 4;
 
 /** Copies every context entry the transcript does not hold yet into it, in
     ordinal order: all lines the bot experienced since the last fold — heard
-    utterances, observed events, the situational prompt and an undelivered
+    utterances, observed events, the situational prompt and the not-spoken
     notice — bundle into one user message, so a round starts from a single
     message carrying everything it saw, while a reply folds as the assistant
     message it already was. Tool traffic is skipped because the brain appends
     its real provider messages itself when the call completes. Only the
-    undelivered notices fold as user lines: the model must learn its line was
-    not delivered or not spoken, while every other notice stays
-    admin-window-only. */
+    not-spoken notice folds as a user line: the model must learn its line
+    reached nobody, while every other notice stays admin-window-only. A
+    cooldown-rejected reply never reaches the context at all, so it needs no
+    line here. */
 void bot_fold_entries(server_bot &bot) {
     std::string lines;
 
@@ -83,15 +85,11 @@ void bot_fold_entries(server_bot &bot) {
             break;
 
         case bot_entry_kind::Notice:
-            if (entry.text == "botsNoticeCooldown") {
-                line = "Your utterance was not delivered: the scene is still "
-                       "cooling down, so nobody heard it.";
-            } else if (entry.text == "botsNoticeNobody") {
-                line = "Your utterance was not spoken: nobody can hear it.";
-            } else {
+            if (entry.text != "botsNoticeNobody") {
                 continue;
             }
 
+            line = "Your utterance was not spoken: nobody can hear it.";
             break;
 
         case bot_entry_kind::Reply: {
@@ -166,8 +164,8 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
             return;
         }
 
-        const std::vector<bot_presence> presences =
-            bot_presences(state.peers, state.bots, state.roles, bot.player_id);
+        const std::vector<bot_presence> presences = bot_presences(
+            state.peers, state.bots, state.roles, &state, bot.player_id);
 
         std::vector<std::string> present_names;
         std::vector<std::int32_t> nearby_scenes;
@@ -178,7 +176,8 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
             }
 
             if (presence.scene == bot.info.scene) {
-                present_names.push_back(presence.name);
+                present_names.push_back(
+                    bot_present_label(presence.name, presence.gender));
             } else {
                 nearby_scenes.push_back(presence.scene);
             }
@@ -209,7 +208,17 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
     std::vector<engine::online::chat_tool> tools;
 
     if (!compression) {
-        tools = bot_tools(bot.expressions);
+        bool tone_available = false;
+
+        if (state.owner != nullptr) {
+            tone_available = assets::tts_supports_tone(
+                state.owner->voice_synthesis &&
+                    state.owner->voice_backend.tts_online,
+                state.owner->voice_backend.online.tts_provider,
+                state.owner->voice_backend.online.tts_model);
+        }
+
+        tools = bot_tools(bot.expressions, tone_available);
     }
 
     engine::online::chat_options options;
@@ -272,6 +281,12 @@ std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
                       bot_tool_argument(call.arguments, "expression").c_str());
     }
 
+    if (call.name == "set_delivery_tone") {
+        return format(key::botsToolCallTone,
+                      data::tts_tone_label(bot_tone_from_token(
+                          bot_tool_argument(call.arguments, "tone"))));
+    }
+
     if (call.name == "do_nothing") {
         return std::string(tr(key::botsToolCallNothing));
     }
@@ -322,18 +337,30 @@ std::string bot_result_display_text(const bot_action &action,
 
     case bot_tool_result_kind::UnknownTool:
         return format(key::botsToolResultUnknownTool, param.c_str());
+
+    case bot_tool_result_kind::ToneSet:
+        return format(key::botsToolResultTone,
+                      data::tts_tone_label(bot_tone_from_token(param)));
+
+    case bot_tool_result_kind::ToneCleared:
+        return std::string(tr(key::botsToolResultToneOff));
+
+    case bot_tool_result_kind::UnknownTone:
+        return std::string(tr(key::botsToolResultToneUnknown));
     }
 
     return action.results[index];
 }
 
 /** Appends the provider messages one normal call produced, reports the same
-    traffic to the admin windows, and applies the room actions: the
-    expression switch lands at once, the utterance publishes before anything
-    else moves, and a move the reply asked for defers until the utterance's
-    estimated voice has finished, so a walk never cuts the speech off. The
-    ordinals of the entries pushed here fold away: their content is already
-    in `messages`, so the next fold must not add it a second time. */
+    traffic to the admin windows, and applies the room actions: the tone and
+    the expression switch land at once, the utterance publishes before
+    anything else moves, and a move the reply asked for defers until the
+    utterance's estimated voice has finished, so a walk never cuts the speech
+    off. A reply the scene's cooldown refuses leaves neither its content nor
+    its Reply entry behind, while the round's tools still apply. The ordinals
+    of the entries pushed here fold away: their content is already in
+    `messages`, so the next fold must not add it a second time. */
 void bot_finish_normal(server_state &state, server_bot &bot,
                        const bot_call_result &result, std::uint64_t now) {
     const data::map *map_ptr = server_map(state);
@@ -341,6 +368,8 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     const data::map &map_data = map_ptr != nullptr ? *map_ptr : no_map;
 
     bot_fold_entries(bot);
+
+    const std::size_t assistant_index = bot.messages.size();
 
     engine::online::chat_message assistant;
     assistant.role = "assistant";
@@ -392,14 +421,38 @@ void bot_finish_normal(server_state &state, server_bot &bot,
 
     bot.folded_ordinal = bot.next_ordinal - 1;
 
+    if (action.tone_set) {
+        bot.tone = action.tone;
+    }
+
     if (action.expression) {
         bot_set_expression(state, bot, action.expression_index);
     }
 
+    bot_speak_outcome outcome = bot_speak_outcome::Delivered;
     bool published = false;
 
     if (action.speak && !action.speech.empty()) {
-        published = bot_speak(state, bot, action.speech);
+        outcome = bot_speak(state, bot, action.speech);
+        published = outcome == bot_speak_outcome::Delivered;
+    }
+
+    if (outcome == bot_speak_outcome::Cooldown) {
+        /* The provider transcript must not keep an utterance nobody heard,
+            but the tool calls of the same round did apply, so a reply with
+            calls keeps them and loses only the rejected content while a bare
+            utterance disappears whole. */
+        if (bot.messages[assistant_index].tool_calls.empty()) {
+            bot.messages.erase(bot.messages.begin() +
+                               static_cast<long>(assistant_index));
+        } else {
+            bot.messages[assistant_index].content.clear();
+        }
+
+        if (!bot.context.empty() &&
+            bot.context.back().kind == bot_entry_kind::Reply) {
+            bot.context.pop_back();
+        }
     }
 
     if (action.move) {
@@ -426,8 +479,8 @@ void bot_finish_compression(server_state &state, server_bot &bot,
     engine::online::chat_message system;
     system.role = "system";
 
-    system.content =
-        bot_system_prompt(bot.character_name, bot.persona, bot.background);
+    system.content = bot_system_prompt(bot.character_name, bot.persona,
+                                       bot.character.gender, bot.background);
 
     engine::online::chat_message summary;
     summary.role = "user";
@@ -482,8 +535,8 @@ void bot_brain_prepare(server_bot &bot) {
     engine::online::chat_message system;
     system.role = "system";
 
-    system.content =
-        bot_system_prompt(bot.character_name, bot.persona, bot.background);
+    system.content = bot_system_prompt(bot.character_name, bot.persona,
+                                       bot.character.gender, bot.background);
 
     bot.messages.clear();
     bot.messages.push_back(std::move(system));

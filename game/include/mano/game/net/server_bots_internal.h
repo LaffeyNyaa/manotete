@@ -23,13 +23,15 @@ void bot_mirror_role(server_state &state, const server_bot &bot);
 const data::character *library_character_find(const server_state &state,
                                               const std::string &character_id);
 
-/** One presence a bot can tell stands somewhere: where it stands, the name the
-    room lists it under, and whether somebody behind it can perceive what the
-    bot says. A room-owned role nobody holds keeps a visible presence but no
-    listener, so it stands in a scene without perceiving. */
+/** One presence a bot can tell stands somewhere: where it stands, the name it
+    is prompted under, the gender that name annotates, and whether somebody
+    behind it can perceive what the bot says. A room-owned role nobody holds
+    keeps a visible presence but no listener, so it stands in a scene without
+    perceiving. */
 struct bot_presence {
     std::int32_t scene = -1;
     std::string name;
+    data::gender_kind gender = data::gender_kind::Other;
     bool perceives = false;
 };
 
@@ -37,10 +39,13 @@ struct bot_presence {
     stand in a scene, the room's own bots, and the visible placeholders of
     unclaimed unique roles. An observer only watches and a peer still outside
     the room holds no scene, so neither is a presence; `exclude_id` leaves the
-    speaking bot itself out, and a role with no name adds nothing. */
+    speaking bot itself out, and a role with no name adds nothing. Peer and
+    library-role genders come from `state`, so a null state falls back to
+    `other` for both. */
 std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
                                         const std::vector<server_bot> &bots,
                                         const std::vector<server_role> &roles,
+                                        const server_state *state = nullptr,
                                         std::uint32_t exclude_id = 0);
 
 /** Whether the room will synthesize one of this bot's utterances, by the same

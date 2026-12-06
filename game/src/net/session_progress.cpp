@@ -113,7 +113,9 @@ std::string_view sync_asset_label(const session &session_data) {
                 entry->kind ==
                     static_cast<std::uint8_t>(resource_kind::CharacterSprite) ||
                 entry->kind ==
-                    static_cast<std::uint8_t>(resource_kind::CharacterVoice);
+                    static_cast<std::uint8_t>(resource_kind::CharacterVoice) ||
+                entry->kind == static_cast<std::uint8_t>(
+                                   resource_kind::CharacterPresetVoice);
 
             return character ? engine::i18n::key::netSyncCharacterAssets
                              : engine::i18n::key::netSyncMapAssets;

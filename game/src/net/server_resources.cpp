@@ -708,7 +708,9 @@ void handle_offer(server_state &state, server_peer &peer,
         normalized.kind ==
             static_cast<std::uint8_t>(resource_kind::CharacterSprite) ||
         normalized.kind ==
-            static_cast<std::uint8_t>(resource_kind::CharacterVoice);
+            static_cast<std::uint8_t>(resource_kind::CharacterVoice) ||
+        normalized.kind ==
+            static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice);
 
     if (is_character) {
         if (state.host_characters) {

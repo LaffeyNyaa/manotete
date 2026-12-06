@@ -91,6 +91,15 @@ void offer_character_data(session &session_data,
         offer(session_data, character_data.voice,
               static_cast<std::uint8_t>(resource_kind::CharacterVoice), owner);
     }
+
+    for (const data::preset &preset_data : character_data.presets) {
+        if (!preset_data.voice.empty()) {
+            offer(
+                session_data, preset_data.voice,
+                static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice),
+                owner);
+        }
+    }
 }
 
 void offer_character(session &session_data) {

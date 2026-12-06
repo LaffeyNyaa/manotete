@@ -36,11 +36,20 @@ struct bot_call_result {
     engine::online::chat_result result;
 };
 
+/** The fixed English word a gender is named by in the prompts; the prompt
+    language stays English regardless of the room's UI language. */
+std::string_view bot_gender_word(data::gender_kind gender);
+
+/** One presence as a prompt line names it: the name with its gender word, so
+    the model can address that character correctly. */
+std::string bot_present_label(std::string_view name, data::gender_kind gender);
+
 /** The standing instruction of one computer player, embedding the persona and
     the map's background text so every later call shares the same prefix and
     the provider can cache it; an empty background omits that section. */
 std::string bot_system_prompt(std::string_view character_name,
                               std::string_view persona,
+                              data::gender_kind gender,
                               std::string_view background = {});
 
 /** What a bot sees right now: where it stands and who else shares the scene,
@@ -61,15 +70,20 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text);
 
 /** The tools one bot may call this round. The expression switcher lists the
     character's expressions and disappears entirely when it has none, because
-    a tool the model can never satisfy only wastes its round. */
+    a tool the model can never satisfy only wastes its round; the tone tool
+    likewise disappears when the room's speech model accepts no tone. */
 std::vector<engine::online::chat_tool>
-bot_tools(const std::vector<std::string> &expressions);
+bot_tools(const std::vector<std::string> &expressions, bool tone_available);
 
 /** The one string argument a tool call carries, or empty when the arguments
     do not hold it; the server uses it to name a call in the window's
     language without re-parsing the model-facing result text. */
 std::string bot_tool_argument(std::string_view arguments,
                               std::string_view name);
+
+/** The delivery tone a model-facing `set_delivery_tone` token names, or
+    `Default` when the token is empty or not one the tool offers. */
+data::tts_tone bot_tone_from_token(std::string_view token);
 
 /** What one tool call outcome was. The English result text goes to the model,
     while the admin window names the same outcome in its own language, so the
@@ -86,14 +100,17 @@ enum class bot_tool_result_kind {
     UnknownExpression,
     Nothing,
     UnknownTool,
+    ToneSet,
+    ToneCleared,
+    UnknownTone,
 };
 
 /** What one model reply asks the room to do. Tool calls compose — a move and
     an expression switch in one reply both apply — and `results` holds one
     feedback text per call, in call order, for the model to read back;
     `result_kinds` and `result_params` name the same outcome for the window's
-    localized rendering, where `result_params` carries the scene or expression
-    the result was about. */
+    localized rendering, where `result_params` carries the scene, expression or
+    tone token the result was about. */
 struct bot_action {
     bool speak = false;
     std::string speech;
@@ -101,6 +118,13 @@ struct bot_action {
     std::int32_t scene = 0;
     bool expression = false;
     std::uint32_t expression_index = 0;
+
+    /** The sticky delivery tone the reply asked for, `Default` when it asked
+        to clear it; `tone_set` marks that a call touched it at all. */
+    bool tone_set = false;
+
+    data::tts_tone tone = data::tts_tone::Default;
+
     bool noop = false;
 
     std::vector<std::string> results;

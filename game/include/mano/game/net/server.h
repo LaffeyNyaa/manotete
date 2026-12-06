@@ -25,6 +25,18 @@ inline constexpr std::uint64_t server_upload_timeout_ms = 10000;
     connected peer. */
 inline constexpr std::uint32_t virtual_role_id_base = 0x80000000u;
 
+/** Preset utterances take ids from the top of the range, so a recorded preset
+    voice never reuses an id the speech synthesizer queued for the same room. */
+inline constexpr std::uint32_t preset_utterance_base = 0x80000000u;
+
+/** How much audio one paced preset chunk carries: the room sends a recorded
+    preset voice at the clip's own pace instead of as fast as it can. */
+inline constexpr std::uint32_t preset_voice_chunk_ms = 20;
+
+/** How many chunks one update may send to catch up after a slow frame without
+    flooding a client on a longer stall. */
+inline constexpr std::uint32_t preset_voice_catch_up_chunks = 2;
+
 /** How many lines a unique role keeps on the host for its next player. Both
     host memory and a bot's context grow with this: a computer player taking
     over the role reads the history whole, and RoleHistory restore draws from
@@ -156,6 +168,10 @@ struct server_history_line {
     /** Whether the room queued a voice for this utterance; a restored line
         carries only the flag, never an utterance id. */
     bool voiced = false;
+
+    /** Whether that voice came from a character preset, which carries no
+        AI-generated annotation. */
+    bool preset_voiced = false;
 };
 
 /** A playable role the room provides. A unique role keeps a room-owned
@@ -177,6 +193,28 @@ struct server_role {
 
     message_player info{};
     std::vector<server_history_line> history;
+};
+
+/** One preset voice the room streams: the file is decoded on a worker, then the
+    main thread broadcasts its PCM chunks at the clip's own pace, so a recorded
+    preset voice follows the ordinary voice path and its history replay. */
+struct preset_voice {
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+    std::uint32_t utterance = 0;
+    std::uint32_t sample_rate = 0;
+    std::vector<std::int16_t> samples;
+    std::size_t next_frame = 0;
+    std::uint64_t next_ticks = 0;
+
+    /** Set when the file could not be decoded; the room publishes no audio for
+        the utterance, which already carries its text. */
+    bool failed = false;
+
+    /** Set under `preset_mutex` when a newer utterance replaced this voice
+        while it decoded, so the worker that already passed its liveness check
+        drops the late result instead of streaming it over the replacement. */
+    bool cancelled = false;
 };
 
 struct server_state {
@@ -272,6 +310,22 @@ struct server_state {
     std::mutex reads_mutex;
     std::vector<std::shared_ptr<resource_read>> reads_done;
     std::vector<std::shared_ptr<resource_read>> reads_running;
+
+    /** Guards `preset_pending` and `preset_done`; the decode workers push, the
+        main thread drains. */
+    std::mutex preset_mutex;
+
+    /** Preset voices decoding on a worker; a speaker keeps at most one. */
+    std::vector<std::shared_ptr<preset_voice>> preset_pending;
+
+    std::deque<std::shared_ptr<preset_voice>> preset_done;
+
+    /** Preset voices decoded and streaming their chunks in real time. */
+    std::vector<std::shared_ptr<preset_voice>> preset_streams;
+
+    /** The next id a preset utterance takes; preset voices own the top half of
+        the utterance range so the synthesizer never reuses one. */
+    std::uint32_t next_preset_utterance = preset_utterance_base;
 };
 
 std::unique_ptr<server_state> create(session &session,
@@ -378,7 +432,8 @@ void roles_mirror(server_state &state, const server_peer &peer);
 
 /** Retains what a unique role's player says for its next player. */
 void roles_remember(server_state &state, const server_peer &peer,
-                    std::string_view text, bool voiced);
+                    std::string_view text, bool voiced,
+                    bool preset_voiced = false);
 
 /** Appends the room-owned presences nobody plays to a room snapshot. */
 void roles_fill_room(const server_state &state, message_room_state &room);

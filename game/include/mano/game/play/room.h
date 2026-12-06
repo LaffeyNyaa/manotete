@@ -19,6 +19,15 @@ struct expression {
     std::string path;
 };
 
+/** One canned utterance of a runtime character: the menu label, the speech
+    content, and the preset voice's relative and resolved paths. */
+struct preset {
+    std::string name;
+    std::string text;
+    std::string voice_rel;
+    std::string voice;
+};
+
 /** A character as the room runtime sees it. */
 struct character {
     std::string id;
@@ -32,6 +41,7 @@ struct character {
     data::tts_language speech_language = data::tts_language::Original;
     std::vector<expression> expressions;
     std::vector<data::term> terms;
+    std::vector<preset> presets;
     std::string voice_rel;
     std::string fish_audio_voice;
     std::string voice;
@@ -105,6 +115,10 @@ struct history_line {
     /** Whether a voice was synthesized for this line; a restored history line
         carries the flag but no utterance ids. */
     bool voiced = false;
+
+    /** Whether that voice came from a character preset, which carries no
+        AI-generated annotation. */
+    bool preset_voiced = false;
 
     /** The utterances the synthesized voice produced, in speaking order. */
     std::vector<std::uint32_t> utterances;
@@ -204,6 +218,10 @@ struct room {
 
     /** Whether the utterance in the dialog came from a computer player. */
     bool dialog_bot = false;
+
+    /** Whether the utterance's voice came from a character preset instead of
+        speech synthesis. */
+    bool dialog_preset_voiced = false;
 
     struct voice_status voice_status;
     struct shown shown;

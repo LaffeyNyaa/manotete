@@ -69,15 +69,16 @@ void close_menus(ui::play_state &play) {
     play.stand_menu_open = false;
     play.expression_menu_open = false;
     play.tone_menu_open = false;
+    play.preset_menu_open = false;
     play.teleport_menu_open = false;
 }
 
 bool close_layers(ui::play_state &play) {
     const bool open = play.move_menu_open || play.stand_menu_open ||
                       play.expression_menu_open || play.tone_menu_open ||
-                      play.teleport_menu_open || play.history_open ||
-                      play.characters_open || play.server_open ||
-                      play.admin_open;
+                      play.preset_menu_open || play.teleport_menu_open ||
+                      play.history_open || play.characters_open ||
+                      play.server_open || play.admin_open;
 
     close_menus(play);
     play.history_open = false;

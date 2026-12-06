@@ -19,6 +19,7 @@
 #include "mano/game/ui/character_edit_expressions.h"
 #include "mano/game/ui/character_edit_form.h"
 #include "mano/game/ui/character_edit_layout.h"
+#include "mano/game/ui/character_edit_presets.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
@@ -93,7 +94,8 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
     metrics.gender_top = metrics.color_top + row_step;
     metrics.humanoid_top = metrics.gender_top + row_step;
     metrics.tts_top = metrics.humanoid_top + row_step;
-    metrics.persona_top = metrics.tts_top + row_step;
+    metrics.presets_top = metrics.tts_top + row_step;
+    metrics.persona_top = metrics.presets_top + row_step;
 
     metrics.section_top =
         metrics.persona_top + persona_box_height(frame) + section_margin;
@@ -134,6 +136,7 @@ void draw_character_edit(core::state &game) {
     data::character *entry = editor::current_character(game);
 
     if (entry == nullptr) {
+        close_presets_modal(game);
         frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
         editor::enter_character_list(game);
 
@@ -164,6 +167,7 @@ void draw_character_edit(core::state &game) {
 
     view.expression_modal.target = editor.expression_modal_open ? 1.0f : 0.0f;
     view.terms_modal.target = editor.terms_modal_open ? 1.0f : 0.0f;
+    view.presets_modal.target = editor.presets_modal_open ? 1.0f : 0.0f;
     view.delete_modal.target = game.delete_confirm_open ? 1.0f : 0.0f;
 
     view.package_message_modal.target =
@@ -171,6 +175,7 @@ void draw_character_edit(core::state &game) {
 
     advance_fade(frame, view.expression_modal);
     advance_fade(frame, view.terms_modal);
+    advance_fade(frame, view.presets_modal);
     advance_fade(frame, view.delete_modal);
     advance_fade(frame, view.package_message_modal);
 
@@ -178,10 +183,11 @@ void draw_character_edit(core::state &game) {
 
     const bool blocking =
         overlay || editor.expression_modal_open || editor.terms_modal_open ||
-        game.delete_confirm_open ||
+        editor.presets_modal_open || game.delete_confirm_open ||
         game.package_modal_active != core::package_modal::None ||
         view.expression_modal.current > 0.0f ||
-        view.terms_modal.current > 0.0f || view.delete_modal.current > 0.0f ||
+        view.terms_modal.current > 0.0f || view.presets_modal.current > 0.0f ||
+        view.delete_modal.current > 0.0f ||
         view.package_message_modal.current > 0.0f;
 
     if (blocking) {
@@ -213,6 +219,7 @@ void draw_character_edit(core::state &game) {
 
     if (page_header(frame,
                     engine::i18n::tr(engine::i18n::key::characterEdit))) {
+        close_presets_modal(game);
         close_terms_modal(game);
         core::set_screen(game, core::screen::CharacterList);
     }
@@ -244,6 +251,7 @@ void draw_character_edit(core::state &game) {
     shifted.gender_top -= scroll_offset;
     shifted.humanoid_top -= scroll_offset;
     shifted.tts_top -= scroll_offset;
+    shifted.presets_top -= scroll_offset;
     shifted.persona_top -= scroll_offset;
     shifted.section_top -= scroll_offset;
     shifted.grid_top -= scroll_offset;
@@ -254,6 +262,8 @@ void draw_character_edit(core::state &game) {
         panel_block panel(frame);
 
         draw_fields(game, frame, view, *entry, content, shifted, panel);
+
+        draw_presets_field(game, frame, content, shifted);
 
         draw_persona_field(game, frame, *entry, content, shifted);
 
@@ -279,6 +289,11 @@ void draw_character_edit(core::state &game) {
     if (view.terms_modal.current > 0.0f) {
         draw_terms_modal(game, frame, view.terms_modal.current,
                          editor.terms_modal_open && !overlay);
+    }
+
+    if (view.presets_modal.current > 0.0f) {
+        draw_presets_modal(game, frame, view.presets_modal.current,
+                           editor.presets_modal_open && !overlay);
     }
 
     update_dialogs(game, frame, view);

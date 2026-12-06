@@ -108,6 +108,20 @@ bool tone_available(core::state &game, const play::room &room) {
         sample, self->character.fish_audio_voice);
 }
 
+/** Whether the local player can send a preset: the switch needs a played,
+    loaded character that carries presets, and a driver that sends room
+    messages, so observers and replays never show it. */
+bool preset_available(core::state &game, const play::room &room) {
+    if (core::active_play_driver(game)->observer_mode()) {
+        return false;
+    }
+
+    const play::player *self = room.self();
+
+    return self != nullptr && self->info.in_game != 0 &&
+           self->character.loaded && !self->character.presets.empty();
+}
+
 /** The tone switch label, the chosen tone's name, built into the play state
     buffer so the dialog does not allocate a string for it every frame. */
 const std::string &self_tone_label(play_state &state) {
@@ -183,6 +197,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     const bool observer = core::active_play_driver(game)->observer_mode();
 
     const bool tone_control = tone_available(game, room);
+    const bool preset_control = preset_available(game, room);
 
     if (!tone_control) {
         state.tone = data::tts_tone::Default;
@@ -205,7 +220,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
             play_chat_divider);
     }
 
-    if (room.dialog_bot || room.dialog_voice) {
+    if ((room.dialog_bot || room.dialog_voice) && !room.dialog_preset_voiced) {
         const rect hint_box{content.x, text_bottom - voice_hint_height,
                             content.w, voice_hint_height};
 
@@ -312,27 +327,61 @@ void draw_play_dialog(core::state &game, frame_state &frame,
             tone_width - engine::ui::theme::stroke * 2.0f - 24.0f;
     }
 
-    const float input_width =
-        std::max(chat_minimum_width,
-                 content.w - chat_gap * (tone_control ? 3.0f : 2.0f) -
-                     tone_width - expression_width - send_width);
+    const std::string_view preset_label =
+        engine::i18n::tr(engine::i18n::key::playPreset);
+
+    const float preset_text_width =
+        preset_control
+            ? frame.text->measure(preset_label, measure_style(chat_label_size))
+            : 0.0f;
+
+    const float preset_width =
+        preset_control
+            ? preset_text_width + engine::ui::theme::stroke * 2.0f + 24.0f
+            : 0.0f;
+
+    const float filled_gaps =
+        (preset_control ? 1.0f : 0.0f) + (tone_control ? 1.0f : 0.0f) + 2.0f;
+
+    const float input_width = std::max(
+        chat_minimum_width, content.w - chat_gap * filled_gaps - preset_width -
+                                tone_width - expression_width - send_width);
 
     const rect input_box{content.x, row_top, input_width, chat_height};
 
-    const rect tone_box{input_box.right() + chat_gap, row_top, tone_width,
-                        chat_height};
+    float next_x = input_box.right() + chat_gap;
 
-    const float expression_x =
-        (tone_control ? tone_box.right() : input_box.right()) + chat_gap;
+    const rect preset_box{next_x, row_top, preset_width, chat_height};
 
-    const rect expression_box{expression_x, row_top, expression_width,
-                              chat_height};
+    if (preset_control) {
+        next_x = preset_box.right() + chat_gap;
+    }
+
+    const rect tone_box{next_x, row_top, tone_width, chat_height};
+
+    if (tone_control) {
+        next_x = tone_box.right() + chat_gap;
+    }
+
+    const rect expression_box{next_x, row_top, expression_width, chat_height};
 
     const rect send_box{expression_box.right() + chat_gap, row_top, send_width,
                         chat_height};
 
     engine::ui::text_input(frame, widget_key("play-chat"), input_box,
                            state.chat, 0);
+
+    if (preset_control) {
+        button_style preset_style;
+        preset_style.font_size = chat_label_size;
+        preset_style.disabled = !core::active_play_driver(game)->can_speak();
+
+        if (engine::ui::button(frame, widget_key("play-preset"), preset_box,
+                               preset_label, preset_style)) {
+            play::close_menus(state);
+            state.preset_menu_open = true;
+        }
+    }
 
     if (tone_control) {
         button_style tone_style;

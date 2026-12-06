@@ -173,6 +173,25 @@ void build_tone_rows(const play_state &state,
     }
 }
 
+/** The preset menu lists the local character's canned utterances in their
+    configured order; one row sends that preset with its recorded voice. */
+void build_preset_rows(const play::room &room,
+                       std::vector<menu_option_row> &rows) {
+    const play::player *self = room.self();
+
+    if (self == nullptr) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < self->character.presets.size();
+         ++index) {
+        rows.push_back({.label = self->character.presets[index].name,
+                        .id = widget_key("play-preset-option", index),
+                        .kind = menu_option_kind::Preset,
+                        .value = static_cast<std::uint32_t>(index)});
+    }
+}
+
 /** The teleport menu lists every presence an observer can watch: played
     characters and the unplayed unique roles, each followed by its player. */
 void build_teleport_rows(const play::room &room,
@@ -236,6 +255,9 @@ void activate_option(core::state &game, play_state &state,
         }
 
         break;
+    case menu_option_kind::Preset:
+        driver->submit_preset(static_cast<std::size_t>(row.value));
+        break;
     case menu_option_kind::Teleport:
         driver->submit_teleport(row.value);
         break;
@@ -255,6 +277,10 @@ menu_option_kind open_menu_kind(const play_state &state) {
 
     if (state.tone_menu_open) {
         return menu_option_kind::Tone;
+    }
+
+    if (state.preset_menu_open) {
+        return menu_option_kind::Preset;
     }
 
     if (state.stand_menu_open) {
@@ -289,6 +315,9 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
         break;
     case menu_option_kind::Tone:
         build_tone_rows(state, state.menu_rows);
+        break;
+    case menu_option_kind::Preset:
+        build_preset_rows(room, state.menu_rows);
         break;
     case menu_option_kind::Teleport:
         build_teleport_rows(room, state.menu_rows);

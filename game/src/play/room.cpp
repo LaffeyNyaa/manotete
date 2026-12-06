@@ -50,7 +50,7 @@ std::string player_name_of(const player &target) {
 }
 
 void append_history(room &target, const player &speaker, std::string_view text,
-                    bool distant, std::uint32_t utterance) {
+                    bool distant, std::uint32_t utterance, bool preset_voiced) {
     if (text.empty()) {
         return;
     }
@@ -61,7 +61,7 @@ void append_history(room &target, const player &speaker, std::string_view text,
         history_line &last = target.history.back();
 
         if (last.speaker == speaker.info.id && last.distant == distant &&
-            last.voiced == voiced &&
+            last.voiced == voiced && last.preset_voiced == preset_voiced &&
             last.text.size() + text.size() + 1 < net::chat_capacity) {
             last.text += '\n';
             last.text.append(text);
@@ -87,6 +87,7 @@ void append_history(room &target, const player &speaker, std::string_view text,
     entry.text = std::string(text);
     entry.bot = speaker.info.bot != 0;
     entry.voiced = voiced;
+    entry.preset_voiced = preset_voiced;
     entry.distant = distant;
 
     if (voiced) {
@@ -508,7 +509,7 @@ std::vector<player> apply_room_state(room &target,
 }
 
 void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
-                 std::uint32_t utterance) {
+                 std::uint32_t utterance, bool preset_voiced) {
     if (text.empty()) {
         return;
     }
@@ -545,9 +546,10 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
 
         target.dialog_voice = utterance != 0;
         target.dialog_bot = source->info.bot != 0;
+        target.dialog_preset_voiced = preset_voiced;
     }
 
-    append_history(target, *source, text, distant, utterance);
+    append_history(target, *source, text, distant, utterance, preset_voiced);
 
     if (distant) {
         speech_notice(target, speaker_name, std::string(text));
@@ -578,6 +580,7 @@ void handle_broadcast(room &target, std::string_view text) {
     target.dialog_active = true;
     target.dialog_voice = false;
     target.dialog_bot = false;
+    target.dialog_preset_voiced = false;
 
     if (target.history.size() >= history_limit) {
         target.history.erase(target.history.begin());
@@ -605,12 +608,14 @@ void restore_history(room &target, const net::message_history_line *lines,
 
         const std::string name{net::wire_text(line.name, net::name_capacity)};
         const bool voiced = line.voiced != 0;
+        const bool preset_voiced = line.preset_voiced != 0;
 
         if (!target.history.empty()) {
             history_line &last = target.history.back();
 
             if (last.name == name && last.bot == (line.bot != 0) &&
-                last.voiced == voiced && last.utterances.empty() &&
+                last.voiced == voiced && last.preset_voiced == preset_voiced &&
+                last.utterances.empty() &&
                 last.text.size() + text.size() + 1 < net::chat_capacity) {
                 last.text += '\n';
                 last.text.append(text);
@@ -629,6 +634,7 @@ void restore_history(room &target, const net::message_history_line *lines,
         entry.text = text;
         entry.bot = line.bot != 0;
         entry.voiced = voiced;
+        entry.preset_voiced = preset_voiced;
         target.history.push_back(std::move(entry));
     }
 }

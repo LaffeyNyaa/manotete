@@ -106,4 +106,30 @@ clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
     return result;
 }
 
+void to_pcm16(const float *samples, std::size_t count, std::int16_t *out) {
+    if (samples == nullptr || out == nullptr) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < count; ++index) {
+        float value = samples[index];
+
+        if (value > 1.0f) {
+            value = 1.0f;
+        } else if (value < -1.0f) {
+            value = -1.0f;
+        }
+
+        out[index] = static_cast<std::int16_t>(value * 32767.0f);
+    }
+}
+
+std::vector<std::int16_t> to_pcm16(const clip &source) {
+    std::vector<std::int16_t> result(source.samples.size());
+
+    to_pcm16(source.samples.data(), source.samples.size(), result.data());
+
+    return result;
+}
+
 } // namespace mano::engine::media

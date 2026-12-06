@@ -8,7 +8,7 @@
 
 namespace mano::game::net {
 
-inline constexpr std::uint32_t protocol_version = 15u;
+inline constexpr std::uint32_t protocol_version = 16u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
@@ -96,6 +96,7 @@ enum class resource_kind {
     MapThumbnail,
     MapScene,
     MapMusic,
+    CharacterPresetVoice,
 };
 
 /** The stage a room reports for one utterance after the text is broadcast. */
@@ -346,7 +347,16 @@ struct message_chat {
         that accepts one. Zero is the default delivery. */
     std::uint8_t tone;
 
-    std::uint8_t padding[3];
+    /** The character preset the speaker sent, with one added so zero means an
+        ordinary utterance; the host derives the text and voice from it. */
+    std::uint8_t preset;
+
+    /** Whether the preset carried its own recorded voice, which plays instead
+        of synthesized speech and gets no AI-generated annotation. The host
+        recomputes it from its own copy of the speaker's character. */
+    std::uint8_t preset_voiced;
+
+    std::uint8_t padding[1];
 };
 
 static_assert(sizeof(message_chat) == 524);
@@ -593,7 +603,11 @@ struct message_history_line {
         button for it. */
     std::uint8_t voiced;
 
-    std::uint8_t padding[3];
+    /** Whether the voice came from a character preset, which carries no
+        AI-generated annotation. */
+    std::uint8_t preset_voiced;
+
+    std::uint8_t padding[2];
 };
 
 static_assert(sizeof(message_history_line) == 584);

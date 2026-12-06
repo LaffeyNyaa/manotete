@@ -23,11 +23,15 @@ enum class chat_pipeline { Published = 0, Cooldown, Blocked };
     data when the room's runtime copy is not the source, which is how a bot
     speaks before its player object holds a loaded character. `tone` is the
     delivery the speaker asked for and reaches the model only when it accepts
-    one. */
+    one. `preset` is the character preset the speaker chose, with its one-added
+    wire ordinal in `preset_field`, so a preset with a recorded voice streams
+    that file instead of synthesis. */
 chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const message_player &info, std::int32_t scene,
                            std::string_view text, data::tts_tone tone,
-                           const session_character *character);
+                           const session_character *character,
+                           const play::preset *preset = nullptr,
+                           std::uint8_t preset_field = 0);
 
 /** Adds one computer player for an admin window; a non-admin's request is
     ignored, and the outcome travels in a bot result message. */
@@ -90,6 +94,28 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
                          std::int32_t scene, const std::string &text,
                          const session_character &character_data,
                          data::tts_tone tone);
+
+/** Decodes a preset voice file on a worker; the main thread then streams its
+    PCM chunks in real time. The Chat broadcast already went out, so a file that
+    cannot be decoded simply produces no audio. */
+void start_preset_voice(server_state &state, std::uint32_t speaker,
+                        std::int32_t scene, std::uint32_t utterance,
+                        const std::string &path);
+
+/** Stops whatever preset voice one speaker still decodes or streams, because a
+    new utterance replaces it the way the dialog replaces the last line. */
+void cancel_preset_voice(server_state &state, std::uint32_t speaker);
+
+/** Collects finished preset decodes and streams every preset voice at the pace
+    of its own sample rate, dropping a stream whose speaker left the room. */
+void update_preset_voices(server_state &state);
+
+/** Broadcasts one mono 16-bit PCM chunk on the room's ordinary voice path, so a
+    preset voice reaches clients exactly like synthesized speech. */
+void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
+                         std::int32_t scene, std::uint32_t sample_rate,
+                         const std::int16_t *samples, std::uint32_t frame_count,
+                         std::uint32_t utterance, bool last);
 
 /** The wire flag of a stage the room serves online. */
 std::uint8_t online_flag(bool enabled, bool online);

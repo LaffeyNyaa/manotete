@@ -85,6 +85,31 @@ std::string presence_name(const message_player &info) {
 
 } // namespace
 
+namespace server_detail {
+
+void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
+                         std::int32_t scene, std::uint32_t sample_rate,
+                         const std::int16_t *samples, std::uint32_t frame_count,
+                         std::uint32_t utterance, bool last) {
+    assets::voice_chunk chunk;
+    chunk.speaker = speaker;
+    chunk.scene = scene;
+    chunk.utterance = utterance;
+    chunk.sample_rate = sample_rate;
+    chunk.frame_count = frame_count;
+    chunk.last = last;
+
+    if (frame_count > 0 && samples != nullptr) {
+        chunk.samples.assign(samples,
+                             samples + static_cast<std::size_t>(frame_count));
+    }
+
+    std::vector<std::uint8_t> buffer;
+    broadcast_voice(state, buffer, chunk);
+}
+
+} // namespace server_detail
+
 void broadcast_voice_status(server_state &state, std::uint32_t speaker,
                             std::int32_t scene, voice_status_phase phase) {
     message_voice_status message{};
@@ -187,6 +212,8 @@ void update(server_state &state) {
                                    wire_status_phase(status.status));
         }
     }
+
+    server_detail::update_preset_voices(state);
 
     for (server_peer &peer : state.peers) {
         if (peer.disconnect_at != 0 && now >= peer.disconnect_at) {

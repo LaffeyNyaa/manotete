@@ -56,6 +56,25 @@ struct term {
     std::string target;
 };
 
+/** One canned utterance a player can send from the play screen: a short name
+    the menu lists, the speech content it sends, and an optional recorded voice
+    played instead of synthesized speech. The voice path is relative to the data
+    root like the character's own voice sample, so exporting the character
+    carries it. */
+struct preset {
+    std::string name;
+    std::string text;
+    std::string voice;
+};
+
+/** The most presets one character may hold. */
+inline constexpr std::size_t max_presets = 16;
+
+/** Preset names and speech content are measured in UTF-8 bytes. */
+inline constexpr std::size_t preset_name_capacity = 32;
+
+inline constexpr std::size_t preset_text_capacity = 511;
+
 struct character {
     std::string id;
     std::string name;
@@ -74,6 +93,7 @@ struct character {
 
     std::vector<expression> expressions;
     std::vector<term> terms;
+    std::vector<preset> presets;
 
     expression &expression_add(const std::string &name,
                                const std::string &sprite);
@@ -85,6 +105,11 @@ struct character {
     term *term_add();
 
     void term_remove(std::size_t index);
+
+    /** Adds an empty preset; null when the limit is reached. */
+    preset *preset_add();
+
+    void preset_remove(std::size_t index);
 };
 
 /** An imported background music track. */

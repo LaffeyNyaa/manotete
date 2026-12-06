@@ -161,6 +161,10 @@ package_result export_character(const store &data, const character &target,
         add_asset(assets, item.sprite);
     }
 
+    for (const preset &item : target.presets) {
+        add_asset(assets, item.voice);
+    }
+
     return export_entity(data, root, "character.json", "character", target.id,
                          target.name, assets, output_path);
 }

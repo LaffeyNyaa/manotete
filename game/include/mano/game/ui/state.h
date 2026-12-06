@@ -203,6 +203,7 @@ struct character_state {
     reorder_list_view expressions;
     fade expression_modal{0.0f, 0.0f, 8.0f};
     fade terms_modal{0.0f, 0.0f, 8.0f};
+    fade presets_modal{0.0f, 0.0f, 8.0f};
     fade delete_modal{0.0f, 0.0f, 8.0f};
     fade package_message_modal{0.0f, 0.0f, 8.0f};
 
@@ -211,6 +212,9 @@ struct character_state {
     std::string package_message_text;
 
     float term_scroll = 0.0f;
+
+    /** The preset the modal detail pane edits. */
+    std::size_t preset_index = 0;
 
     std::array<char, data::name_capacity> name{};
     std::array<char, 4> red{};

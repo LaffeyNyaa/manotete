@@ -392,6 +392,41 @@ bool character_load(session &session_data, session_player &player) {
             session_data, player.info.resource_owner, character_data.voice_rel);
     }
 
+    if (const auto it = root.find("presets");
+        it != root.end() && it->is_array()) {
+        for (const json &item : *it) {
+            if (!item.is_object() ||
+                character_data.presets.size() >= data::max_presets) {
+                continue;
+            }
+
+            const auto speech = item.find("text");
+
+            if (speech == item.end() || !speech->is_string()) {
+                continue;
+            }
+
+            play::preset target;
+            target.text = speech->get<std::string>();
+
+            if (const auto preset_name = item.find("name");
+                preset_name != item.end() && preset_name->is_string()) {
+                target.name = preset_name->get<std::string>();
+            }
+
+            if (const auto voice = item.find("voice");
+                voice != item.end() && voice->is_string() &&
+                !voice->get<std::string>().empty()) {
+                target.voice_rel = voice->get<std::string>();
+
+                target.voice = resource_path(
+                    session_data, player.info.resource_owner, target.voice_rel);
+            }
+
+            character_data.presets.push_back(std::move(target));
+        }
+    }
+
     if (const auto it = root.find("expressions");
         it != root.end() && it->is_array()) {
         character_data.expressions.reserve(it->size());
@@ -464,6 +499,13 @@ void resolve_character(session &session_data, session_player &player) {
         player.character.voice =
             resource_path(session_data, player.info.resource_owner,
                           player.character.voice_rel);
+    }
+
+    for (play::preset &preset : player.character.presets) {
+        if (preset.voice.empty() && !preset.voice_rel.empty()) {
+            preset.voice = resource_path(
+                session_data, player.info.resource_owner, preset.voice_rel);
+        }
     }
 
     if (ready) {

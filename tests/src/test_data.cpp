@@ -12,6 +12,8 @@ using mano::game::data::floor_height;
 using mano::game::data::floor_label;
 using mano::game::data::gender_kind;
 using mano::game::data::map;
+using mano::game::data::max_presets;
+using mano::game::data::preset;
 using mano::game::data::scene;
 using mano::game::data::term;
 using mano::game::data::term_capacity;
@@ -94,6 +96,44 @@ TEST_CASE("character term list is bounded", "[data]") {
         character.term_remove(0);
         REQUIRE(character.terms.empty());
         character.term_remove(0);
+    }
+}
+
+TEST_CASE("character preset list is bounded", "[data]") {
+    character character;
+
+    SECTION("add appends empty presets") {
+        preset *added = character.preset_add();
+        REQUIRE(added != nullptr);
+        added->name = "Greeting";
+        added->text = "Hello there.";
+        added->voice = "characters/Miko/presets/greeting.mp3";
+        REQUIRE(character.presets.size() == 1);
+        REQUIRE(character.presets[0].name == "Greeting");
+        REQUIRE(character.presets[0].text == "Hello there.");
+
+        REQUIRE(character.presets[0].voice ==
+                "characters/Miko/presets/greeting.mp3");
+    }
+
+    SECTION("add fails once the capacity is reached") {
+        for (std::size_t index = 0; index < max_presets; ++index) {
+            REQUIRE(character.preset_add() != nullptr);
+        }
+
+        REQUIRE(character.preset_add() == nullptr);
+        REQUIRE(character.presets.size() == max_presets);
+    }
+
+    SECTION("remove erases the indexed preset") {
+        character.preset_add()->name = "one";
+        character.preset_add()->name = "two";
+        character.preset_remove(0);
+        REQUIRE(character.presets.size() == 1);
+        REQUIRE(character.presets[0].name == "two");
+        character.preset_remove(0);
+        character.preset_remove(0);
+        REQUIRE(character.presets.empty());
     }
 }
 

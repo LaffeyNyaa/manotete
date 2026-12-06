@@ -89,6 +89,14 @@ float loudness_gain(const float *samples, std::size_t count);
 clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
                 int sample_rate);
 
+/** Quantizes decoded mono float samples to 16-bit integers, the form the
+    room's voice chunks carry; values outside [-1, 1] clip at full scale. */
+void to_pcm16(const float *samples, std::size_t count, std::int16_t *out);
+
+/** Quantizes a decoded clip to mono 16-bit samples, the form the room's voice
+    chunks and recordings carry; an empty clip yields no samples. */
+std::vector<std::int16_t> to_pcm16(const clip &source);
+
 /** Encodes `frame_count` mono samples to an MP3 file at 128 kbps. Throws
     std::runtime_error when encoding or writing fails. */
 void encode_mp3(const std::string &path, const float *samples,

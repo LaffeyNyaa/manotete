@@ -176,6 +176,13 @@ void bot_publish_character(server_state &state,
                               candidate.voice);
         }
 
+        for (const data::preset &preset_data : candidate.presets) {
+            if (!preset_data.voice.empty()) {
+                bot_publish_local(state, resource_kind::CharacterPresetVoice,
+                                  preset_data.voice);
+            }
+        }
+
         break;
     }
 }

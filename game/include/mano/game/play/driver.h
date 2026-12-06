@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -46,6 +47,10 @@ class driver {
     /** Speaks one line with the expressive delivery the player picked; a driver
         that cannot synthesize speech, such as a replay, ignores the tone. */
     virtual void submit_chat(std::string_view text, data::tts_tone tone) = 0;
+
+    /** Speaks one preset of the local player's current character; a driver
+        that cannot send room messages, such as a replay, does nothing. */
+    virtual void submit_preset(std::size_t index) { (void)index; }
 
     virtual void submit_move(int scene) = 0;
     virtual void submit_stand(std::uint32_t target) = 0;

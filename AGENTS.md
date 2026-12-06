@@ -69,13 +69,14 @@
 - A custom vcpkg triplet links dependencies dynamically; a TLS library comes with the APK's libcurl too (Mbed TLS on Android, OpenSSL on Linux), so its license text is compiled into the binary like every other and shown by the About screen.
 - The APK packs no separate license files: the About screen shows the embedded texts, and the complete source ships with the distribution.
 - Never builds the inference module and never packages `assets/models`; combining `--android` with `--inference` is an error. First launch extracts the APK's assets into the app's private directory and then reads them as ordinary files, re-extracting automatically when the version changes.
+- Uninstalling keeps the app's data: `hasFragileUserData` offers the system uninstall dialog's keep-data toggle on Android 10+, and the Auto Backup / device-transfer rules include every user-data domain in both resource XMLs. Reinstalling must use the same signing key, and system settings is the only uninstall path that can keep data.
 - SDL's official Java layer lives verbatim in `third_party/sdl3/android/java`, pointed back to by the app module's Gradle `sourceSets`.
 
 # Release
 
 - `.github/workflows/release.yml` runs only on a `v<version>` tag that equals the CMake project version: it builds Windows (Clang), Linux and the signed Android APK without inference or models, publishes the GitHub Release, and pushes the headless server image `ghcr.io/laffeynyaa/manotete` for `linux/amd64`. The secret setup and the container usage live in `docs/RELEASE.md`. No package carries license files: the About screen shows every text and the release's source archives carry the corresponding source.
 - The Android job signs with the keystore from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; alias `manotete`, key password equal to the store password.
-- `docker/` holds the self-building server image; `docker-compose.yml`, `.env.example` and the runtime `data`, `maps` and `characters` folders sit at the repository root: the entrypoint rewrites `settings.json` from the environment, imports map and character packages from `/maps` and `/characters`, replacing an imported copy only when the package contents changed, and then serves `--map`.
+- `docker/` holds the self-building server image; `docker-compose.yml`, `.env.example` and the runtime `data`, `maps` and `characters` folders sit at the repository root: the entrypoint rewrites `settings.json` from the environment, imports map and character packages from `/maps` and `/characters`, replacing an imported copy only when the package contents changed, and then serves `--map`. It also exposes the computer-player provider, model and key (`MANO_BOTS*`) and warns when an enabled stage or the bots have no key, or when bots are on without an admin password.
 
 # Rendering
 
@@ -201,6 +202,7 @@
 ## Character editor
 
 - Voice sample imports accept WAV/MP3/OGG and detect the format from the file content, so extension-less Android picks work; non-mp3 converts to `.mp3`, and a rejection names its reason (over 10 MiB, below 16 kHz, or outside `5~60 s`).
+- Presets are edited in a modal inside the character editor: up to 16 per character, each a unique name, its speech text and an optional recorded voice imported with the same rules as the voice sample minus the duration window. Confirm saves; Cancel restores the list and deletes voice files imported while it was open.
 - The expression grid fades in after its images load.
 - Names are unique per kind: trimmed and compared without ASCII case, a colliding rename is rejected with a localized error instead of saving, a new character takes the next free numbered default name, and a package whose name another id already uses is rejected while the same id still asks to overwrite.
 
@@ -229,7 +231,8 @@
 
 ## Main game
 
-- Standing, move, expression and tone menus always end with a `Close menu` row.
+- Standing, move, expression, preset and tone menus always end with a `Close menu` row.
+- A character's presets show in a `Preset` button immediately left of the tone switch, hidden while the character has none: its menu sends one preset's speech, plays the preset's recorded voice directly (even with speech synthesis off, without synthesis or translation, and without an AI annotation), and a preset without a recorded voice goes through the ordinary synthesis path. Presets with their voice files travel inside character packages.
 - The dialog box keeps a fixed height; overflowing text scrolls with the wheel or a one-finger drag.
 - The dialog text types in with the newest character fading in, and a new utterance restarts the reveal from the first character.
 - A status text change (such as `Translating` to `Synthesizing`) fades the old text out first and then fades the new text in; never swap directly.
@@ -237,7 +240,7 @@
 - Top notices fade in, hold for 3 s and fade out; several stack downward from the top, at most five at once.
 - Only speech audible from another scene raises a top notice, naming the character and keeping that utterance in gray in history; it never fills the dialog box or changes the current standing group. A presence notice names the character and, when it moves to another scene, that destination scene; a player joining or leaving the server names the nickname in every scene.
 - An admin broadcast shows in the dialog box of every scene with no speaker name, enters the history as a speakerless line, ignores the running cooldown, and then starts the cooldown for every scene at once; a replay shows it the same way.
-- The dialog's bottom-left marks AI-generated content: a computer player's text alone (`playAiTextNotice`), text and voice together (`playAiTextVoiceNotice`), or a person's voice alone (`playAiVoiceNotice`). History marks its lines the same way (`playHistoryAiTextNotice`, `playHistoryAiTextVoiceNotice`, `playHistoryAiVoiceNotice`), and every utterance of a line whose speech was synthesized shows its own right-side Play/Stop button that plays that utterance alone; the stored and recorded line keeps the bare utterance, so the annotation never enters the context a computer player reads.
+- The dialog's bottom-left marks AI-generated content: a computer player's text alone (`playAiTextNotice`), text and voice together (`playAiTextVoiceNotice`), or a person's voice alone (`playAiVoiceNotice`). History marks its lines the same way (`playHistoryAiTextNotice`, `playHistoryAiTextVoiceNotice`, `playHistoryAiVoiceNotice`), and every utterance of a line whose speech was synthesized shows its own right-side Play/Stop button that plays that utterance alone; the stored and recorded line keeps the bare utterance, so the annotation never enters the context a computer player reads. A preset's recorded voice is not AI-generated, so it shows no annotation, and history utterances still carry their Play/Stop buttons.
 
 ### Utterance moderation
 
@@ -264,5 +267,6 @@
 - A bot whose call is running still keeps what it hears and sees — utterances, moves, joins and leaves — and the next call opens with one user message bundling everything since the previous one.
 - A bot speaks before it moves: the move a reply asked for applies only once the utterance's speech time has passed, immediately when nothing was published. A bot whose utterance nobody can perceive says nothing and is told so: with speech synthesis on, a listener within earshot in another scene counts, otherwise only its own scene does.
 - The system prompt pins replies to spoken dialogue only — no expressions, inner thoughts or bracketed asides, one sentence per reply — and forbids answering its own utterances; the map's `Background` field joins the persona in it, and the full prompt structure lives in `docs/BOT_PROMPTS.md`.
+- A delivery tone is sticky: a tool switches the tone of every later utterance until the bot changes it again or clears it, and the tool is offered only when the room's speech model supports one.
 - Chat always uses the online provider with maximum thinking; over 200K tokens the same model compresses the context, and the conversation window loads history 20 lines per page.
-- An utterance attempted during cooldown is dropped, kept in the bot's context, and the bot is told it was not delivered.
+- An utterance the scene's cooldown refuses is not broadcast, not reported to the bot or anyone, and is removed from the bot's context; the same round's other tool calls still apply.

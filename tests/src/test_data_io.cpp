@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -81,6 +82,17 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         mano::game::data::term *term = created.term_add();
         term->source = "魔贴";
         term->target = "Manotete";
+
+        mano::game::data::preset *greeting = created.preset_add();
+        REQUIRE(greeting != nullptr);
+        greeting->name = "打招呼";
+        greeting->text = "你好，今天天气不错。";
+        greeting->voice = "characters/雪乃/presets/greeting.mp3";
+        mano::game::data::preset *farewell = created.preset_add();
+        REQUIRE(farewell != nullptr);
+        farewell->name = "告别";
+        farewell->text = "再见。";
+
         user_store.character_save(created);
     }
 
@@ -114,6 +126,17 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         REQUIRE(loaded.terms.size() == 1);
         REQUIRE(loaded.terms[0].source == "魔贴");
         REQUIRE(loaded.terms[0].target == "Manotete");
+
+        REQUIRE(loaded.presets.size() == 2);
+        REQUIRE(loaded.presets[0].name == "打招呼");
+        REQUIRE(loaded.presets[0].text == "你好，今天天气不错。");
+
+        REQUIRE(loaded.presets[0].voice ==
+                "characters/雪乃/presets/greeting.mp3");
+
+        REQUIRE(loaded.presets[1].name == "告别");
+        REQUIRE(loaded.presets[1].text == "再见。");
+        REQUIRE(loaded.presets[1].voice.empty());
     }
 
     mano::tests::remove_temp_dir(user_dir);
@@ -163,6 +186,15 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
                     ],
                     "terms": [
                         {"source": "s", "target": "t"}
+                    ],
+                    "presets": [
+                        {"name": "  Greeting  ", "text": "hello",
+                         "voice": "characters/c_1/presets/greeting.mp3"},
+                        {"name": "   ", "text": "blank name"},
+                        {"name": "NoSpeech", "text": "   "},
+                        {"name": "NoText"},
+                        {"name": "Extra", "text": "kept", "voice": 4},
+                        "not an object"
                     ]
                 })");
 
@@ -188,6 +220,51 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
     REQUIRE(loaded.expressions[0].name == "普通");
     REQUIRE(loaded.terms.size() == 1);
     REQUIRE(loaded.terms[0].source == "s");
+
+    REQUIRE(loaded.presets.size() == 2);
+    REQUIRE(loaded.presets[0].name == "Greeting");
+    REQUIRE(loaded.presets[0].text == "hello");
+
+    REQUIRE(loaded.presets[0].voice == "characters/雪乃/presets/greeting.mp3");
+
+    REQUIRE(loaded.presets[1].name == "Extra");
+    REQUIRE(loaded.presets[1].text == "kept");
+    REQUIRE(loaded.presets[1].voice.empty());
+
+    mano::tests::remove_temp_dir(user_dir);
+}
+
+TEST_CASE("load_characters caps the preset list", "[data_io]") {
+    const std::string user_dir = mano::tests::make_temp_dir();
+
+    const std::string character_dir =
+        mano::engine::platform::file::join(user_dir, "characters/c_1");
+
+    mano::engine::platform::file::make_dir(character_dir);
+
+    std::string presets;
+
+    for (std::size_t index = 0; index < mano::game::data::max_presets + 4;
+         ++index) {
+        if (!presets.empty()) {
+            presets += ",";
+        }
+
+        presets += "{\"name\": \"p" + std::to_string(index) +
+                   "\", \"text\": \"line\"}";
+    }
+
+    write_file(
+        mano::engine::platform::file::join(character_dir, "character.json"),
+        "{\"id\": \"c_1\", \"name\": \"Yuki\", \"presets\": [" + presets +
+            "]}");
+
+    store user_store(user_dir);
+    REQUIRE(user_store.characters().size() == 1);
+
+    REQUIRE(user_store.characters()[0].presets.size() ==
+            mano::game::data::max_presets);
+
     mano::tests::remove_temp_dir(user_dir);
 }
 

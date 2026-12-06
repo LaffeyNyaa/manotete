@@ -273,7 +273,7 @@ void apply_event(play::room &target, const event &value,
             play::handle_broadcast(target, value.chat.text);
         } else {
             play::handle_chat(target, value.chat.speaker, value.chat.text,
-                              value.chat.utterance);
+                              value.chat.utterance, value.chat.preset_voiced);
         }
 
         if (target.dialog_generation != generation) {

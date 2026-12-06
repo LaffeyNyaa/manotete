@@ -92,7 +92,8 @@ inline bool play_chat_blocked(const play_state &state) {
            state.kick_modal_open || state.bots_open || state.bots_add_open ||
            state.broadcast_modal_open || state.move_menu_open ||
            state.stand_menu_open || state.expression_menu_open ||
-           state.tone_menu_open || state.teleport_menu_open;
+           state.tone_menu_open || state.preset_menu_open ||
+           state.teleport_menu_open;
 }
 
 /** Whether a full-screen layer still covers the hud and the dialog. */
@@ -109,7 +110,7 @@ inline bool play_layers_visible(const play_state &state) {
 inline bool play_menu_open(const play_state &state) {
     return state.move_menu_open || state.stand_menu_open ||
            state.expression_menu_open || state.tone_menu_open ||
-           state.teleport_menu_open;
+           state.preset_menu_open || state.teleport_menu_open;
 }
 
 /** Whether a player only exists as a room presence and is never played. */

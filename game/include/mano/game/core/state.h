@@ -87,6 +87,7 @@ enum class dialog_kind {
     None = 0,
     CharacterSprite,
     CharacterVoice,
+    CharacterPresetVoice,
     MapThumbnail,
     SceneImage,
     MapMusic,
@@ -161,6 +162,21 @@ struct character_editor_state {
     bool terms_modal_open = false;
     std::vector<data::term> terms_snapshot;
     std::array<char, message_capacity> message{};
+
+    /** The preset modal edits the character's presets in place, so the list it
+        opened with is kept for a cancel rollback. */
+    bool presets_modal_open = false;
+
+    std::vector<data::preset> presets_snapshot;
+
+    /** The preset voices written while the modal was open, deleted again on
+        cancel and when a confirm leaves them unreferenced. */
+    std::vector<std::string> presets_created_voices;
+
+    /** The preset the running voice import belongs to. */
+    std::size_t preset_voice_target = 0;
+
+    std::array<char, message_capacity> presets_message{};
 };
 
 /** The map being edited, its canvas view and the input state. */

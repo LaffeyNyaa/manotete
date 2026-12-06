@@ -32,7 +32,8 @@ namespace {
     path for one sample would clone that sample twice. */
 void resolve_catalog_entry(session &session_data,
                            const message_catalog_entry &entry) {
-    if (entry.kind > static_cast<std::uint8_t>(resource_kind::MapMusic)) {
+    if (entry.kind >
+        static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice)) {
         engine::core::log_warning(engine::i18n::key::logCatalogKind,
                                   static_cast<unsigned long long>(entry.kind));
 

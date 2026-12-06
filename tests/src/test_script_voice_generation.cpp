@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_normalize.h"
 
 #include "mano/game/ui/script_voice_rules.h"
@@ -16,6 +17,8 @@ namespace {
 using mano::game::ui::script_voice::line_generatable;
 
 constexpr std::string_view sample_text = "Hello";
+
+using mano::engine::media::to_pcm16;
 
 double float_rms(const std::vector<float> &samples) {
     double sum_squares = 0.0;
@@ -128,4 +131,18 @@ TEST_CASE("an imported voice clip past full scale is peak-limited",
     }
 
     REQUIRE(peak == Catch::Approx(1.0f).margin(0.01f));
+}
+
+TEST_CASE("a decoded clip quantizes to the room's pcm16 form", "[audio]") {
+    mano::engine::media::clip source;
+    source.sample_rate = 24000;
+    source.samples = {0.0f, 0.5f, -0.5f, 1.5f, -1.5f};
+
+    const std::vector<std::int16_t> pcm = to_pcm16(source);
+
+    REQUIRE(pcm == std::vector<std::int16_t>{0, 16383, -16383, 32767, -32767});
+}
+
+TEST_CASE("an empty clip yields no pcm16 samples", "[audio]") {
+    REQUIRE(to_pcm16(mano::engine::media::clip{}).empty());
 }

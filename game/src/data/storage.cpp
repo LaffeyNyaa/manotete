@@ -188,6 +188,46 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
         }
     }
 
+    if (const auto it = root.find("presets");
+        it != root.end() && it->is_array()) {
+        for (const json &item : *it) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto preset_name = item.find("name");
+            const auto text = item.find("text");
+
+            if (preset_name == item.end() || !preset_name->is_string() ||
+                text == item.end() || !text->is_string()) {
+                continue;
+            }
+
+            const std::string name = name_trim(preset_name->get<std::string>());
+            const std::string speech = text->get<std::string>();
+
+            if (name.empty() || name.size() > preset_name_capacity ||
+                name_trim(speech).empty() ||
+                speech.size() > preset_text_capacity) {
+                continue;
+            }
+
+            preset *preset_data = character_data.preset_add();
+
+            if (preset_data == nullptr) {
+                break;
+            }
+
+            preset_data->name = name;
+            preset_data->text = speech;
+
+            if (const auto voice = item.find("voice");
+                voice != item.end() && voice->is_string()) {
+                preset_data->voice = voice->get<std::string>();
+            }
+        }
+    }
+
     if (!stored_id.empty() && stored_id != dir_id) {
         rewrite_character_paths(character_data, stored_id, dir_id);
         repaired = true;
