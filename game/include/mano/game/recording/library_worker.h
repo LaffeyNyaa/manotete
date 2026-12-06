@@ -1,7 +1,6 @@
 #pragma once
 
 #include <atomic>
-#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,15 +16,12 @@ inline std::string localized(std::string_view key) {
     return std::string(engine::i18n::tr(key));
 }
 
-/** How a worker scan treats a finished recording: `Full` also checks that its
-    journal parses and marks the entry unplayable when it does not, while
-    `Retention` only needs the start time and the size for pruning. */
-enum class scan_mode { Full = 0, Retention };
-
-/** Scans the recordings root; a directory an interrupted session left behind
-    is finalized on the way. */
-std::vector<recording_info> scan_root(const std::string &root,
-                                      scan_mode mode = scan_mode::Full);
+/** Lists the recordings under the root from their manifests alone: a finished
+    recording's journal is never read and no directory size is measured, so the
+    scan cost grows only with the number of recordings, not with how much data
+    they hold. A directory an interrupted session left behind is still finalized
+    on the way, which needs its journal. */
+std::vector<recording_info> scan_root(const std::string &root);
 
 /** Deletes finished recordings shorter than three minutes, leaving the
     protected directories alone. */

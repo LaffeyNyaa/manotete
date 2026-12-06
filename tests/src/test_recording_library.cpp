@@ -82,33 +82,6 @@ bool directory_exists(const std::string &path) {
     return exists && !error;
 }
 
-std::uint64_t size_of(const std::string &directory) {
-    std::uint64_t total = 0;
-    std::error_code error;
-
-    fs::recursive_directory_iterator iterator(
-        file::native_path(directory),
-        fs::directory_options::skip_permission_denied, error);
-
-    const fs::recursive_directory_iterator finish;
-
-    while (!error && iterator != finish) {
-        std::error_code entry_error;
-
-        if (iterator->is_regular_file(entry_error)) {
-            const auto size = iterator->file_size(entry_error);
-
-            if (!entry_error) {
-                total += static_cast<std::uint64_t>(size);
-            }
-        }
-
-        iterator.increment(error);
-    }
-
-    return total;
-}
-
 std::size_t count_subdirectories(const std::string &root) {
     std::size_t count = 0;
     std::error_code error;
@@ -275,15 +248,13 @@ std::size_t index_of(const std::vector<recording_info> &entries,
 
 } // namespace
 
-TEST_CASE("recording library lists recordings with sizes", "[recording]") {
+TEST_CASE("recording library lists playable recordings", "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);
 
-    const std::string newer =
-        make_recording(env.root, seed_of("newer", 2000, 500));
+    make_recording(env.root, seed_of("newer", 2000, 500));
 
-    const std::string older =
-        make_recording(env.root, seed_of("older", 1000, 300));
+    make_recording(env.root, seed_of("older", 1000, 300));
 
     const std::string stray = file::join(env.root, "stray");
     REQUIRE(file::make_dir(stray));
@@ -305,12 +276,7 @@ TEST_CASE("recording library lists recordings with sizes", "[recording]") {
     for (const recording_info &entry : library.entries()) {
         REQUIRE(entry.playable);
         REQUIRE(entry.error.empty());
-        REQUIRE(entry.size_bytes == size_of(entry.directory));
-        REQUIRE(entry.size_bytes > 0);
     }
-
-    REQUIRE(recording::total_bytes(library.entries()) ==
-            size_of(newer) + size_of(older));
 
     REQUIRE(library.consume_changed());
     REQUIRE_FALSE(library.consume_changed());
@@ -434,6 +400,46 @@ TEST_CASE("recording library marks incompatible manifests unplayable",
     REQUIRE(current_index < library.entries().size());
     REQUIRE(library.entries()[current_index].playable);
     REQUIRE(library.entries()[current_index].error.empty());
+}
+
+TEST_CASE("a finished recording with a corrupt journal stays listed",
+          "[recording]") {
+    temp_root env;
+    mano::engine::core::task_pool pool(1);
+
+    const std::string directory =
+        make_recording(env.root, seed_of("corrupt-journal", 2000, 500));
+
+    event chat;
+    chat.time_ms = 100;
+    chat.kind = event_kind::Chat;
+    chat.chat.speaker = 1;
+    chat.chat.scene = 0;
+    chat.chat.text = "hello";
+
+    const std::string journal =
+        std::string("not json\n") + recording::encode_event(chat);
+
+    REQUIRE(file::write_text(file::join(directory, recording::events_name),
+                             journal));
+
+    std::vector<event> events;
+    std::string journal_error;
+
+    REQUIRE_FALSE(recording::read_events(
+        file::join(directory, recording::events_name), events, journal_error));
+
+    // Listing trusts the manifest alone: a corrupt journal is reported only
+    // when the recording is actually opened.
+    recording::library library(env.root, pool);
+    rescan(library);
+
+    REQUIRE(library.entries().size() == 1);
+    REQUIRE(library.consume_changed());
+
+    const recording_info &entry = library.entries().front();
+    REQUIRE(entry.playable);
+    REQUIRE(entry.error.empty());
 }
 
 TEST_CASE("prune keeps recordings within the count limit", "[recording]") {

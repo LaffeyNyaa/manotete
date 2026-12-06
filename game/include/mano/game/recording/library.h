@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,9 +19,6 @@ struct recording_info {
     std::string name;
 
     manifest meta;
-
-    /** Bytes the whole directory occupies. */
-    std::uint64_t size_bytes = 0;
 
     /** False when the recording cannot be played; `error` says why. */
     bool playable = true;
@@ -87,8 +83,5 @@ class library {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
-/** Total bytes the listed recordings occupy. */
-std::uint64_t total_bytes(const std::vector<recording_info> &entries);
 
 } // namespace mano::game::recording

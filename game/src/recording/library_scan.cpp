@@ -64,6 +64,13 @@ std::uint64_t directory_size(const std::string &directory) {
     return total;
 }
 
+/** One recording the retention limits weigh, carrying the directory size
+    measured here so the ordinary list scan never has to walk a recording. */
+struct prune_candidate {
+    recording_info info;
+    std::uint64_t size = 0;
+};
+
 /** read_manifest reports a manifest of another format version as unreadable,
     but such a recording must not be repaired as if it were interrupted. */
 bool manifest_has_incompatible_version(const std::string &directory) {
@@ -171,7 +178,7 @@ short_recordings(const std::string &root,
 
 } // namespace
 
-std::vector<recording_info> scan_root(const std::string &root, scan_mode mode) {
+std::vector<recording_info> scan_root(const std::string &root) {
     std::vector<recording_info> entries;
 
     for (const std::string &name :
@@ -219,20 +226,8 @@ std::vector<recording_info> scan_root(const std::string &root, scan_mode mode) {
                 engine::core::log_warning(keys::logRecordingFailed,
                                           recover_error.c_str());
             }
-        } else if (mode == scan_mode::Full) {
-            std::vector<event> journal;
-
-            if (!read_events(file::join(directory, events_name), journal,
-                             error)) {
-                entry.playable = false;
-                entry.error = localized(keys::recordingErrorOpen);
-
-                engine::core::log_warning(keys::logRecordingLoadFailed,
-                                          name.c_str(), error.c_str());
-            }
         }
 
-        entry.size_bytes = directory_size(directory);
         entries.push_back(std::move(entry));
     }
 
@@ -264,47 +259,58 @@ void prune_short_recordings(
 
 void prune_recordings(const std::string &root,
                       const std::string &keep_directory) {
-    std::vector<recording_info> entries = scan_root(root, scan_mode::Retention);
+    std::vector<recording_info> entries = scan_root(root);
+    std::vector<prune_candidate> candidates;
 
-    std::sort(entries.begin(), entries.end(),
-              [](const recording_info &left, const recording_info &right) {
-                  if (left.meta.start_ms != right.meta.start_ms) {
-                      return left.meta.start_ms < right.meta.start_ms;
+    for (recording_info &entry : entries) {
+        prune_candidate candidate;
+        candidate.size = directory_size(entry.directory);
+        candidate.info = std::move(entry);
+        candidates.push_back(std::move(candidate));
+    }
+
+    std::sort(candidates.begin(), candidates.end(),
+              [](const prune_candidate &left, const prune_candidate &right) {
+                  if (left.info.meta.start_ms != right.info.meta.start_ms) {
+                      return left.info.meta.start_ms < right.info.meta.start_ms;
                   }
 
-                  return left.name < right.name;
+                  return left.info.name < right.info.name;
               });
 
-    std::uint64_t total = total_bytes(entries);
+    std::uint64_t total = 0;
 
-    while (entries.size() > max_recordings || total > max_total_bytes) {
-        std::size_t candidate = entries.size();
+    for (const prune_candidate &candidate : candidates) {
+        total += candidate.size;
+    }
 
-        for (std::size_t index = 0; index + 1 < entries.size(); ++index) {
-            if (entries[index].directory == keep_directory) {
+    while (candidates.size() > max_recordings || total > max_total_bytes) {
+        std::size_t victim = candidates.size();
+
+        for (std::size_t index = 0; index + 1 < candidates.size(); ++index) {
+            if (candidates[index].info.directory == keep_directory) {
                 continue;
             }
 
-            candidate = index;
+            victim = index;
             break;
         }
 
-        if (candidate == entries.size()) {
+        if (victim == candidates.size()) {
             break;
         }
 
-        const recording_info &victim = entries[candidate];
-
-        if (!file::remove_tree(victim.directory)) {
+        if (!file::remove_tree(candidates[victim].info.directory)) {
             break;
         }
 
         engine::core::log_warning(keys::logRecordingPruned,
-                                  victim.name.c_str());
+                                  candidates[victim].info.name.c_str());
 
-        total -= victim.size_bytes;
+        total -= candidates[victim].size;
 
-        entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(candidate));
+        candidates.erase(candidates.begin() +
+                         static_cast<std::ptrdiff_t>(victim));
     }
 }
 

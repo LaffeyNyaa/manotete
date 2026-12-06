@@ -28,7 +28,6 @@ bool entries_differ(const std::vector<recording_info> &left,
         [](const recording_info &before, const recording_info &after) {
             return before.directory == after.directory &&
                    before.name == after.name &&
-                   before.size_bytes == after.size_bytes &&
                    before.playable == after.playable &&
                    before.error == after.error &&
                    before.meta.start_ms == after.meta.start_ms &&
@@ -332,16 +331,6 @@ library_result library::take_result() {
     library_result result = std::move(impl_->results.front());
     impl_->results.pop_front();
     return result;
-}
-
-std::uint64_t total_bytes(const std::vector<recording_info> &entries) {
-    std::uint64_t total = 0;
-
-    for (const recording_info &entry : entries) {
-        total += entry.size_bytes;
-    }
-
-    return total;
 }
 
 } // namespace mano::game::recording
