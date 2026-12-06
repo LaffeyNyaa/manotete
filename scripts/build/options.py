@@ -1,14 +1,13 @@
-from __future__ import annotations
-from argparse import ArgumentParser
-from sys import exit, stderr
+import argparse
+import sys
 
-from build.constants import TOOLCHAINS, Toolchain
+import build.constants
 
 
 class Options:
     def __init__(
         self,
-        toolchain: Toolchain | None,
+        toolchain: build.constants.Toolchain | None,
         configuration: str,
         android: bool,
         inference: bool,
@@ -21,7 +20,7 @@ class Options:
 
 def parse_args(argv: list[str]) -> Options:
     """Return the selected toolchain, configuration and build switches."""
-    parser = ArgumentParser(
+    parser = argparse.ArgumentParser(
         description="Configure and build the project.",
         epilog="Defaults to clang + debug when no options are given.",
     )
@@ -92,12 +91,12 @@ def parse_args(argv: list[str]) -> Options:
     args = parser.parse_args(argv)
 
     if args.android and args.compiler != "clang":
-        stderr.write("error: --android ignores compiler options.\n")
-        exit(1)
+        sys.stderr.write("error: --android ignores compiler options.\n")
+        sys.exit(1)
 
     if args.android and args.inference:
-        stderr.write("error: --android does not support --inference.\n")
-        exit(1)
+        sys.stderr.write("error: --android does not support --inference.\n")
+        sys.exit(1)
 
-    toolchain = None if args.android else TOOLCHAINS[args.compiler]
+    toolchain = None if args.android else build.constants.TOOLCHAINS[args.compiler]
     return Options(toolchain, args.configuration, args.android, args.inference)

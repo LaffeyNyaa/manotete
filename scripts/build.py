@@ -23,7 +23,7 @@ with a ``manotete`` alias, and network access for the Gradle wrapper
 (routed through the local proxy when set).
 """
 
-from build.cli import main
+import build.cli
 
 if __name__ == "__main__":
-    exit(main())
+    exit(build.cli.main())

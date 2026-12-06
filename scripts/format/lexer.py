@@ -1,23 +1,7 @@
-from __future__ import annotations
-from collections.abc import Iterator
+import collections.abc
 
-from format.constants import (
-    ACCESS_SPECIFIERS,
-    BLANK_LINE,
-    CR_BLANK_LINE,
-    DEFINITION_KEYWORDS,
-    DEFINITION_LEADERS,
-    FORMAT_OFF_MARKER,
-    FORMAT_ON_MARKER,
-    FROZEN_DIRECTIVES,
-    LABEL_KEYWORDS,
-    OPENERS,
-    CLOSERS,
-    STATEMENT_BLOCK,
-    TAIL_KEYWORDS,
-)
-
-from format.model import _Blocks, _FileState, _Rules, _Unit
+import format.constants
+import format.model
 
 
 def _blank_until(
@@ -27,10 +11,10 @@ def _blank_until(
     found = line.find(end, index)
 
     if found < 0:
-        masked.append(BLANK_LINE * (len(line) - index))
+        masked.append(format.constants.BLANK_LINE * (len(line) - index))
         return len(line), False
 
-    masked.append(BLANK_LINE * (found + len(end) - index))
+    masked.append(format.constants.BLANK_LINE * (found + len(end) - index))
     return found + len(end), True
 
 
@@ -42,11 +26,11 @@ def _blank_quoted(
         char = line[index]
 
         if char == "\\":
-            masked.append(BLANK_LINE * min(2, len(line) - index))
+            masked.append(format.constants.BLANK_LINE * min(2, len(line) - index))
             index += 2
             continue
 
-        masked.append(BLANK_LINE)
+        masked.append(format.constants.BLANK_LINE)
         index += 1
 
         if char == quote:
@@ -57,8 +41,8 @@ def _blank_quoted(
 
 def _bracket_change(code: str) -> int:
     """Return how much the bracket nesting of one masked line changes."""
-    opened = sum(code.count(char) for char in OPENERS)
-    closed = sum(code.count(char) for char in CLOSERS)
+    opened = sum(code.count(char) for char in format.constants.OPENERS)
+    closed = sum(code.count(char) for char in format.constants.CLOSERS)
     return opened - closed
 
 
@@ -76,7 +60,7 @@ def _format_off_zones(lines: list[str]) -> set[int]:
 
         body = comment[2:].strip(" \t/*")
 
-        if body != FORMAT_OFF_MARKER:
+        if body != format.constants.FORMAT_OFF_MARKER:
             index += 1
             continue
 
@@ -85,7 +69,7 @@ def _format_off_zones(lines: list[str]) -> set[int]:
             closed = lines[index].lstrip()
 
             if closed.startswith(("//", "/*")):
-                if closed[2:].strip(" \t/*") == FORMAT_ON_MARKER:
+                if closed[2:].strip(" \t/*") == format.constants.FORMAT_ON_MARKER:
                     break
 
             index += 1
@@ -106,7 +90,7 @@ def _frozen_directives(codes: list[str]) -> tuple[set[int], set[int]]:
         if not stripped.startswith("#"):
             continue
 
-        if _directive_name(stripped) not in FROZEN_DIRECTIVES:
+        if _directive_name(stripped) not in format.constants.FROZEN_DIRECTIVES:
             continue
 
         last = index
@@ -146,32 +130,32 @@ def _identifier(code: str) -> str:
     return stripped[:end]
 
 
-def _is_blank(index: int, state: _FileState) -> bool:
+def _is_blank(index: int, state: format.model._FileState) -> bool:
     """Return True when the line holds nothing but spaces."""
     return not state.lines[index].strip()
 
 
-def _is_code(index: int, state: _FileState) -> bool:
+def _is_code(index: int, state: format.model._FileState) -> bool:
     """Return True when the line holds code, not only a comment or spaces."""
     return bool(state.codes[index].strip())
 
 
-def _is_comment_only(index: int, state: _FileState) -> bool:
+def _is_comment_only(index: int, state: format.model._FileState) -> bool:
     """Return True when the line holds a comment and nothing else."""
     return bool(state.lines[index].strip()) and not _is_code(index, state)
 
 
-def _is_doc_comment(index: int, state: _FileState) -> bool:
+def _is_doc_comment(index: int, state: format.model._FileState) -> bool:
     """Return True when the line opens a documentation comment."""
     return state.lines[index].lstrip().startswith(state.doc_prefixes)
 
 
-def _leads_comment(state: _FileState, index: int) -> bool:
+def _leads_comment(state: format.model._FileState, index: int) -> bool:
     """Return True when ``index`` is comment text a statement span can absorb."""
     return index not in state.literal and _is_comment_only(index, state)
 
 
-def _prev_non_blank(state: _FileState, index: int) -> int | None:
+def _prev_non_blank(state: format.model._FileState, index: int) -> int | None:
     """Return the closest non-blank line above ``index``."""
     for cursor in range(index - 1, -1, -1):
         if not _is_blank(cursor, state):
@@ -180,7 +164,7 @@ def _prev_non_blank(state: _FileState, index: int) -> int | None:
     return None
 
 
-def _next_non_blank(state: _FileState, index: int) -> int | None:
+def _next_non_blank(state: format.model._FileState, index: int) -> int | None:
     """Return the closest non-blank line below ``index``."""
     for cursor in range(index + 1, len(state.lines)):
         if not _is_blank(cursor, state):
@@ -196,17 +180,17 @@ def _opens_block(code: str) -> bool:
 
 def _closes_block(code: str) -> bool:
     """Return True when a code line ends the brace block it belongs to."""
-    return code.strip().startswith(TAIL_KEYWORDS)
+    return code.strip().startswith(format.constants.TAIL_KEYWORDS)
 
 
 def _is_label(code: str) -> bool:
     """Return True for ``case``/``default`` labels and access specifiers."""
     word = _identifier(code)
 
-    if word in LABEL_KEYWORDS:
+    if word in format.constants.LABEL_KEYWORDS:
         return True
 
-    return word in ACCESS_SPECIFIERS and code.strip().endswith(":")
+    return word in format.constants.ACCESS_SPECIFIERS and code.strip().endswith(":")
 
 
 def _is_preprocessor(code: str) -> bool:
@@ -220,8 +204,8 @@ def _preprocessor_name(code: str) -> str:
 
 
 def _build_unit(
-    state: _FileState, start: int, end: int, definition: bool | None = None
-) -> _Unit:
+    state: format.model._FileState, start: int, end: int, definition: bool | None = None
+) -> format.model._Unit:
     """Attach the leading comment group to a statement span and shape it."""
     head = start
     doc = False
@@ -230,7 +214,7 @@ def _build_unit(
         head -= 1
         doc = doc or _is_doc_comment(head, state)
 
-    return _Unit(
+    return format.model._Unit(
         start=start,
         end=end,
         head=head,
@@ -241,7 +225,7 @@ def _build_unit(
     )
 
 
-def _is_definition(state: _FileState, start: int, end: int) -> bool:
+def _is_definition(state: format.model._FileState, start: int, end: int) -> bool:
     """Return True when the span is a class, struct, union, enum or namespace body."""
     if state.codes[start].strip().startswith("{"):
         return False
@@ -249,37 +233,48 @@ def _is_definition(state: _FileState, start: int, end: int) -> bool:
     for index in range(start, end + 1):
         word = _identifier(state.codes[index])
 
-        if word in DEFINITION_KEYWORDS:
+        if word in format.constants.DEFINITION_KEYWORDS:
             return True
 
-        if word and word not in DEFINITION_LEADERS:
+        if word and word not in format.constants.DEFINITION_LEADERS:
             return False
 
     return False
 
 
-def _block_top(_state: _FileState, blocks: _Blocks, index: int) -> bool:
+def _block_top(
+    _state: format.model._FileState, blocks: format.model._Blocks, index: int
+) -> bool:
     """Return True when ``index`` opens a block whose content follows it."""
     return index in blocks.opens
 
 
-def _block_tail(_state: _FileState, blocks: _Blocks, index: int) -> bool:
+def _block_tail(
+    _state: format.model._FileState, blocks: format.model._Blocks, index: int
+) -> bool:
     """Return True when ``index`` closes the block the content above it belongs to."""
     return index in blocks.closes
 
 
-def _block_open_edge(_state: _FileState, blocks: _Blocks, index: int) -> bool:
+def _block_open_edge(
+    _state: format.model._FileState, blocks: format.model._Blocks, index: int
+) -> bool:
     """Return True when ``index`` is a control block edge that may lose a blank."""
-    return blocks.opens.get(index) == STATEMENT_BLOCK
+    return blocks.opens.get(index) == format.constants.STATEMENT_BLOCK
 
 
-def _block_close_edge(_state: _FileState, blocks: _Blocks, index: int) -> bool:
+def _block_close_edge(
+    _state: format.model._FileState, blocks: format.model._Blocks, index: int
+) -> bool:
     """Return True when ``index`` is a control block edge that may lose a blank."""
-    return blocks.closes.get(index) == STATEMENT_BLOCK
+    return blocks.closes.get(index) == format.constants.STATEMENT_BLOCK
 
 
 def _plan_blank_lines(
-    state: _FileState, units: list[_Unit], blocks: _Blocks, rules: _Rules
+    state: format.model._FileState,
+    units: list[format.model._Unit],
+    blocks: format.model._Blocks,
+    rules: format.model._Rules,
 ) -> tuple[set[int], set[int]]:
     """Decide which lines get a blank above them and which blanks to drop."""
     inserts: set[int] = set()
@@ -309,12 +304,12 @@ def _plan_blank_lines(
     return inserts, _blank_run_deletions(state, inserts, blocks, rules)
 
 
-def _unit_locked(state: _FileState, unit: _Unit) -> bool:
+def _unit_locked(state: format.model._FileState, unit: format.model._Unit) -> bool:
     """Return True when a unit reaches into a hand-written region."""
     return any(index in state.zone for index in range(unit.head, unit.end + 1))
 
 
-def _locked_between(state: _FileState, first: int, second: int) -> bool:
+def _locked_between(state: format.model._FileState, first: int, second: int) -> bool:
     """Return True when an insertion position touches a protected line."""
     if first in state.zone or second in state.zone:
         return True
@@ -323,7 +318,10 @@ def _locked_between(state: _FileState, first: int, second: int) -> bool:
 
 
 def _blank_run_deletions(
-    state: _FileState, inserts: set[int], blocks: _Blocks, rules: _Rules
+    state: format.model._FileState,
+    inserts: set[int],
+    blocks: format.model._Blocks,
+    rules: format.model._Rules,
 ) -> set[int]:
     """Remove the blanks wedged between a control block's edge and its content."""
     deletes: set[int] = set()
@@ -361,12 +359,16 @@ def _blank_run_deletions(
 
 def _terminal_blank(lines: list[str]) -> str:
     """Return the blank line that keeps the terminator the file already uses."""
-    return CR_BLANK_LINE if any(line.endswith("\r") for line in lines) else BLANK_LINE
+    return (
+        format.constants.CR_BLANK_LINE
+        if any(line.endswith("\r") for line in lines)
+        else format.constants.BLANK_LINE
+    )
 
 
 def _build_lines(
     lines: list[str], inserts: set[int], deletes: set[int], blank: str
-) -> Iterator[str]:
+) -> collections.abc.Iterator[str]:
     """Emit the file with the planned blanks inserted and removed."""
     for index, line in enumerate(lines):
         if index in deletes:
@@ -378,7 +380,7 @@ def _build_lines(
         yield line
 
 
-def apply_blank_lines(text: str, rules: _Rules) -> str:
+def apply_blank_lines(text: str, rules: format.model._Rules) -> str:
     """Add the blank lines around multi-line statements, drop the block-edge ones."""
     state = rules.read(text)
     units, blocks = rules.units(state)

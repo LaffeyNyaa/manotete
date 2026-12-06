@@ -1,11 +1,8 @@
-from __future__ import annotations
+import pathlib
+import sys
 
-from pathlib import Path
-from sys import stderr
-
-from build.environment import proxy_url
-
-from build.process import run
+import build.environment
+import build.process
 
 MODEL_NAMES = (
     "Qwen3-TTS-12Hz-0.6B-Base-Q4_K_M.gguf",
@@ -16,7 +13,7 @@ MODEL_NAMES = (
 MODEL_URL = "https://huggingface.co/LaffeyNyaa/manotete/resolve/main/{}?download=true"
 
 
-def _download_command(url: str, path: Path, proxy: str) -> list[str]:
+def _download_command(url: str, path: pathlib.Path, proxy: str) -> list[str]:
     """Build one resumable curl command for a single model file."""
     command = [
         "curl",
@@ -37,7 +34,7 @@ def _download_command(url: str, path: Path, proxy: str) -> list[str]:
     return command
 
 
-def ensure_models(root: Path) -> int:
+def ensure_models(root: pathlib.Path) -> int:
     """Fetch the GGUF models missing from the gitignored assets/models directory."""
     directory = root / "assets" / "models"
     missing = [name for name in MODEL_NAMES if not (directory / name).is_file()]
@@ -47,22 +44,22 @@ def ensure_models(root: Path) -> int:
         return 0
 
     directory.mkdir(parents=True, exist_ok=True)
-    proxy = proxy_url()
+    proxy = build.environment.proxy_url()
 
     for name in missing:
         path = directory / name
         command = _download_command(MODEL_URL.format(name), path, proxy)
-        code = run(command, root)
+        code = build.process.run(command, root)
 
         if code != 0:
-            stderr.write(
+            sys.stderr.write(
                 f"error: failed to download {name} from HuggingFace (exit {code}).\n"
             )
 
             return 1
 
         if not path.is_file():
-            stderr.write(f"error: download of {name} produced no file at {path}.\n")
+            sys.stderr.write(f"error: download of {name} produced no file at {path}.\n")
             return 1
 
     print(f"models: downloaded {len(missing)} file(s) into {directory}")

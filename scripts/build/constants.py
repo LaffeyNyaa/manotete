@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 TRIPLET: str = "x64-windows-static-md"
 LINUX_TRIPLET: str = "x64-linux-static"
 ANDROID_TRIPLET: str = "arm64-android-mano"

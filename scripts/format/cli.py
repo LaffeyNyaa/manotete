@@ -1,55 +1,50 @@
-from __future__ import annotations
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from sys import stderr
-from time import perf_counter
+import concurrent.futures
+import sys
+import time
 
-from format.commands import require_tools, resolve_prettier
-from format.common import _format_duration, repository_root, require_repository_root
-
-from format.concurrent import (
-    _cpu_workers,
-    _io_workers,
-    _run_stages_parallel,
-    _snapshot_parallel,
-    run_final_pass_parallel,
-)
-
-from format.report import _candidates, _classify, report
-from format.targets import _skip_without_config, collect_targets
+import format.commands
+import format.common
+import format.concurrent
+import format.report
+import format.targets
 
 
 def main() -> int:
-    start = perf_counter()
-    root = repository_root()
-    require_repository_root(root)
+    start = time.perf_counter()
+    root = format.common.repository_root()
+    format.common.require_repository_root(root)
 
-    targets = collect_targets(root)
-    _skip_without_config(root, targets)
+    targets = format.targets.collect_targets(root)
+    format.targets._skip_without_config(root, targets)
 
-    if not require_tools(targets):
+    if not format.commands.require_tools(targets):
         return 1
 
-    prettier_executable = resolve_prettier()
+    prettier_executable = format.commands.resolve_prettier()
 
-    candidates = _candidates(targets)
+    candidates = format.report._candidates(targets)
 
     # Pools are created only after all early-return branches, strictly inside
     # main() (never at import time) so a Windows spawn re-import never recurses.
     with (
-        ThreadPoolExecutor(max_workers=_io_workers()) as io_pool,
-        ProcessPoolExecutor(max_workers=_cpu_workers()) as cpu_pool,
+        concurrent.futures.ThreadPoolExecutor(
+            max_workers=format.concurrent._io_workers()
+        ) as io_pool,
+        concurrent.futures.ProcessPoolExecutor(
+            max_workers=format.concurrent._cpu_workers()
+        ) as cpu_pool,
     ):
-        before = _snapshot_parallel(candidates, io_pool)
+        before = format.concurrent._snapshot_parallel(candidates, io_pool)
 
-        outcomes, post_jobs = _run_stages_parallel(
+        outcomes, post_jobs = format.concurrent._run_stages_parallel(
             root, targets, prettier_executable, io_pool
         )
 
         # The final pass runs only after every formatter is done, and fuses each
         # file's blank-line pass, final-newline fix and classification snapshot
         # into a single read/write cycle.
-        final_outcomes, before_newline, final = run_final_pass_parallel(
-            targets.text, post_jobs, cpu_pool
+        final_outcomes, before_newline, final = (
+            format.concurrent.run_final_pass_parallel(targets.text, post_jobs, cpu_pool)
         )
 
         outcomes += final_outcomes
@@ -61,19 +56,19 @@ def main() -> int:
 
         for outcome in ordered:
             if outcome.message:
-                stderr.write(outcome.message)
+                sys.stderr.write(outcome.message)
 
-        stderr.flush()
+        sys.stderr.flush()
 
         failed = [outcome.path for outcome in ordered if outcome.failed]
 
-        listed, unchanged, newline = _classify(
+        listed, unchanged, newline = format.report._classify(
             candidates, before, before_newline, final, failed
         )
 
-        report(listed, unchanged, failed, newline, targets.skipped, root)
+        format.report.report(listed, unchanged, failed, newline, targets.skipped, root)
 
-        print(f"elapsed: {_format_duration(perf_counter() - start)}")
+        print(f"elapsed: {format.common._format_duration(time.perf_counter() - start)}")
 
     # Normalize the exit code to 0 (all good) or 1 (anything to report).
     return 1 if failed else 0

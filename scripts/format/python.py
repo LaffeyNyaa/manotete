@@ -1,31 +1,14 @@
-from __future__ import annotations
-
-from format.constants import (
-    BLANK_LINE,
-    DEFINITION_BLOCK,
-    PYTHON_CHAIN_KEYWORDS,
-    PYTHON_DEFINITION_KEYWORDS,
-    PYTHON_LITERAL_CONSTRUCTS,
-    STATEMENT_BLOCK,
-)
-
-from format.lexer import (
-    _blank_quoted,
-    _blank_until,
-    _bracket_change,
-    _build_unit,
-    _identifier,
-)
-
-from format.model import _Blocks, _FileState, _Masked, _PyLine, _PyScope, _Unit
+import format.constants
+import format.lexer
+import format.model
 
 
-def _read_python(text: str) -> _FileState:
+def _read_python(text: str) -> format.model._FileState:
     """Split Python ``text`` into lines and mask comments and string literals."""
     lines = text.split("\n")
     masked = _mask_python_lines(lines)
 
-    return _FileState(
+    return format.model._FileState(
         lines=lines,
         codes=masked.codes,
         frozen=masked.frozen,
@@ -34,7 +17,7 @@ def _read_python(text: str) -> _FileState:
     )
 
 
-def _mask_python_lines(lines: list[str]) -> _Masked:
+def _mask_python_lines(lines: list[str]) -> format.model._Masked:
     """Blank out Python comments, string literals and docstrings."""
     codes: list[str] = []
     frozen: set[int] = set()
@@ -58,14 +41,18 @@ def _mask_python_lines(lines: list[str]) -> _Masked:
                 continue
 
             if state == "comment":
-                masked.append(BLANK_LINE * (len(line) - position))
+                masked.append(format.constants.BLANK_LINE * (len(line) - position))
                 state, position = "code", len(line)
                 continue
 
             if state == "string":
-                position, closed = _blank_quoted(line, position, closer, masked)
+                position, closed = format.lexer._blank_quoted(
+                    line, position, closer, masked
+                )
             else:
-                position, closed = _blank_until(line, position, closer, masked)
+                position, closed = format.lexer._blank_until(
+                    line, position, closer, masked
+                )
 
             if closed:
                 state = "code"
@@ -76,12 +63,14 @@ def _mask_python_lines(lines: list[str]) -> _Masked:
         if interior:
             frozen.add(index)
 
-            if started_in in PYTHON_LITERAL_CONSTRUCTS:
+            if started_in in format.constants.PYTHON_LITERAL_CONSTRUCTS:
                 literal.add(index)
 
         codes.append("".join(masked))
 
-    return _Masked(codes=codes, frozen=frozen, open_ends=open_ends, literal=literal)
+    return format.model._Masked(
+        codes=codes, frozen=frozen, open_ends=open_ends, literal=literal
+    )
 
 
 def _enter_python_construct(
@@ -95,20 +84,20 @@ def _enter_python_construct(
 
     for quote in ('"""', "'''"):
         if tail.startswith(quote):
-            masked.append(BLANK_LINE * 3)
+            masked.append(format.constants.BLANK_LINE * 3)
             return "docstring", index + 3, quote
 
     if tail[:1] in ('"', "'"):
-        masked.append(BLANK_LINE)
+        masked.append(format.constants.BLANK_LINE)
         return "string", index + 1, tail[0]
 
     masked.append(line[index])
     return "code", index + 1, ""
 
 
-def _python_logical_lines(state: _FileState) -> list[_PyLine]:
+def _python_logical_lines(state: format.model._FileState) -> list[format.model._PyLine]:
     """Group the file's physical lines into the logical lines Python statements use."""
-    logical: list[_PyLine] = []
+    logical: list[format.model._PyLine] = []
     depth = 0
     indent = 0
     start: int | None = None
@@ -123,31 +112,33 @@ def _python_logical_lines(state: _FileState) -> list[_PyLine]:
             indent = len(code) - len(code.lstrip())
             depth = 0
 
-        depth += _bracket_change(code)
+        depth += format.lexer._bracket_change(code)
         last = index
 
         if depth > 0 or index in state.open_ends or code.rstrip().endswith("\\"):
             continue
 
-        logical.append(_PyLine(start=start, end=index, indent=indent))
+        logical.append(format.model._PyLine(start=start, end=index, indent=indent))
         start = None
 
     if start is not None:
-        logical.append(_PyLine(start=start, end=last, indent=indent))
+        logical.append(format.model._PyLine(start=start, end=last, indent=indent))
 
     return logical
 
 
-def _scan_python_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
+def _scan_python_units(
+    state: format.model._FileState,
+) -> tuple[list[format.model._Unit], format.model._Blocks]:
     """Find Python statements and merge compound blocks with their indented bodies."""
     logical = _python_logical_lines(state)
     spans: list[tuple[int, int, bool]] = []
-    blocks = _Blocks()
-    stack: list[_PyScope] = []
+    blocks = format.model._Blocks()
+    stack: list[format.model._PyScope] = []
     tail: int | None = None
 
     for position, line in enumerate(logical):
-        name = _identifier(state.codes[line.start])
+        name = format.lexer._identifier(state.codes[line.start])
 
         while stack and line.indent <= stack[-1].indent:
             if _continues_python_scope(stack[-1], name, line.indent):
@@ -156,10 +147,14 @@ def _scan_python_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
             _close_python_scope(stack.pop(), tail, spans, blocks)
 
         following = logical[position + 1] if position + 1 < len(logical) else None
-        definition = name in PYTHON_DEFINITION_KEYWORDS
+        definition = name in format.constants.PYTHON_DEFINITION_KEYWORDS
 
         if _opens_python_body(state, line, following):
-            kind = DEFINITION_BLOCK if definition else STATEMENT_BLOCK
+            kind = (
+                format.constants.DEFINITION_BLOCK
+                if definition
+                else format.constants.STATEMENT_BLOCK
+            )
 
             chained = bool(stack) and _continues_python_scope(
                 stack[-1], name, line.indent
@@ -168,7 +163,11 @@ def _scan_python_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
             if chained:
                 blocks.closes[line.start] = kind
             else:
-                stack.append(_PyScope(kind=kind, start=line.start, indent=line.indent))
+                stack.append(
+                    format.model._PyScope(
+                        kind=kind, start=line.start, indent=line.indent
+                    )
+                )
 
             blocks.opens[line.end] = kind
         else:
@@ -180,34 +179,39 @@ def _scan_python_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
         _close_python_scope(stack.pop(), tail, spans, blocks)
 
     units = [
-        _build_unit(state, start, end, definition) for start, end, definition in spans
+        format.lexer._build_unit(state, start, end, definition)
+        for start, end, definition in spans
     ]
 
     return units, blocks
 
 
-def _continues_python_scope(scope: _PyScope, name: str, indent: int) -> bool:
+def _continues_python_scope(
+    scope: format.model._PyScope, name: str, indent: int
+) -> bool:
     """Return True when ``name`` is a keyword continuing an open block."""
     return (
-        name in PYTHON_CHAIN_KEYWORDS
+        name in format.constants.PYTHON_CHAIN_KEYWORDS
         and indent == scope.indent
-        and scope.kind == STATEMENT_BLOCK
+        and scope.kind == format.constants.STATEMENT_BLOCK
     )
 
 
 def _close_python_scope(
-    scope: _PyScope,
+    scope: format.model._PyScope,
     tail: int | None,
     spans: list[tuple[int, int, bool]],
-    blocks: _Blocks,
+    blocks: format.model._Blocks,
 ) -> None:
     """Record the merged unit a dedented Python block ends."""
-    definition = scope.kind == DEFINITION_BLOCK
+    definition = scope.kind == format.constants.DEFINITION_BLOCK
     spans.append((scope.start, scope.start if tail is None else tail, definition))
 
 
 def _opens_python_body(
-    state: _FileState, line: _PyLine, following: _PyLine | None
+    state: format.model._FileState,
+    line: format.model._PyLine,
+    following: format.model._PyLine | None,
 ) -> bool:
     """Return True when a logical line is a header whose body is indented."""
     if following is None or following.indent <= line.indent:

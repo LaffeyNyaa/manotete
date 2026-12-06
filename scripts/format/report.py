@@ -1,13 +1,12 @@
-from __future__ import annotations
-from pathlib import Path
+import pathlib
 
-from format.common import _relative
-from format.model import _Targets
+import format.common
+import format.model
 
 
-def _candidates(targets: _Targets) -> list[Path]:
+def _candidates(targets: format.model._Targets) -> list[pathlib.Path]:
     """Return every file the run may have touched, for the final comparison."""
-    candidates: set[Path] = set(targets.text)
+    candidates: set[pathlib.Path] = set(targets.text)
 
     for files in targets.groups():
         candidates.update(files)
@@ -16,16 +15,16 @@ def _candidates(targets: _Targets) -> list[Path]:
 
 
 def _classify(
-    candidates: list[Path],
-    before: dict[Path, bytes],
-    before_newline: dict[Path, bytes],
-    final: dict[Path, bytes],
-    failed: list[Path],
-) -> tuple[list[Path], list[Path], list[Path]]:
+    candidates: list[pathlib.Path],
+    before: dict[pathlib.Path, bytes],
+    before_newline: dict[pathlib.Path, bytes],
+    final: dict[pathlib.Path, bytes],
+    failed: list[pathlib.Path],
+) -> tuple[list[pathlib.Path], list[pathlib.Path], list[pathlib.Path]]:
     """Split the candidates into formatted, unchanged and newline-only files."""
-    listed: list[Path] = []
-    unchanged: list[Path] = []
-    newline: list[Path] = []
+    listed: list[pathlib.Path] = []
+    unchanged: list[pathlib.Path] = []
+    newline: list[pathlib.Path] = []
     broken = set(failed)
 
     for path in candidates:
@@ -48,12 +47,12 @@ def _classify(
 
 
 def report(
-    listed: list[Path],
-    unchanged: list[Path],
-    failed: list[Path],
-    newline: list[Path],
+    listed: list[pathlib.Path],
+    unchanged: list[pathlib.Path],
+    failed: list[pathlib.Path],
+    newline: list[pathlib.Path],
     skipped: int,
-    root: Path,
+    root: pathlib.Path,
 ) -> None:
     """Print the file list, then the counters."""
     listed_label = "[formatted]"
@@ -62,12 +61,12 @@ def report(
     label_width = max(len(listed_label), len(failed_label))
 
     lines = [
-        f"{listed_label:<{label_width}} {_relative(path, root)}"
+        f"{listed_label:<{label_width}} {format.common._relative(path, root)}"
         for path in sorted(listed)
     ]
 
     lines += [
-        f"{failed_label:<{label_width}} {_relative(path, root)}"
+        f"{failed_label:<{label_width}} {format.common._relative(path, root)}"
         for path in sorted(failed)
     ]
 

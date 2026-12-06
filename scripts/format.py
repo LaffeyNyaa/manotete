@@ -25,7 +25,7 @@ files whose only change came from the final stage. Exits 1 when any file
 failed, otherwise 0.
 """
 
-from format.cli import main
+import format.cli
 
 if __name__ == "__main__":
-    exit(main())
+    exit(format.cli.main())

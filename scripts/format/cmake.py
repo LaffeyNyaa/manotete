@@ -1,28 +1,14 @@
-from __future__ import annotations
-
-from format.constants import (
-    BLANK_LINE,
-    CMAKE_BLOCK_CLOSERS,
-    CMAKE_BLOCK_COMMANDS,
-    CMAKE_BLOCK_OPENERS,
-    CMAKE_BRACKET_ARGUMENT,
-    CMAKE_DEFINITION_OPENERS,
-    CMAKE_LITERAL_CONSTRUCTS,
-    CMAKE_STATEMENT_BRANCHES,
-    DEFINITION_BLOCK,
-    STATEMENT_BLOCK,
-)
-
-from format.lexer import _blank_quoted, _blank_until, _build_unit, _identifier
-from format.model import _Blocks, _CmakeScope, _FileState, _Masked, _Unit
+import format.constants
+import format.lexer
+import format.model
 
 
-def _read_cmake(text: str) -> _FileState:
+def _read_cmake(text: str) -> format.model._FileState:
     """Split CMake ``text`` into lines and mask what the pass must not see."""
     lines = text.split("\n")
     masked = _mask_cmake_lines(lines)
 
-    return _FileState(
+    return format.model._FileState(
         lines=lines,
         codes=masked.codes,
         frozen=masked.frozen,
@@ -31,7 +17,7 @@ def _read_cmake(text: str) -> _FileState:
     )
 
 
-def _mask_cmake_lines(lines: list[str]) -> _Masked:
+def _mask_cmake_lines(lines: list[str]) -> format.model._Masked:
     """Blank out CMake comments, quoted strings and bracket arguments."""
     codes: list[str] = []
     frozen: set[int] = set()
@@ -52,9 +38,13 @@ def _mask_cmake_lines(lines: list[str]) -> _Masked:
                 continue
 
             if state == "quoted":
-                position, closed = _blank_quoted(line, position, '"', masked)
+                position, closed = format.lexer._blank_quoted(
+                    line, position, '"', masked
+                )
             else:
-                position, closed = _blank_until(line, position, closer, masked)
+                position, closed = format.lexer._blank_until(
+                    line, position, closer, masked
+                )
 
             if closed:
                 state = "code"
@@ -65,12 +55,14 @@ def _mask_cmake_lines(lines: list[str]) -> _Masked:
         if interior:
             frozen.add(index)
 
-            if started_in in CMAKE_LITERAL_CONSTRUCTS:
+            if started_in in format.constants.CMAKE_LITERAL_CONSTRUCTS:
                 literal.add(index)
 
         codes.append("".join(masked))
 
-    return _Masked(codes=codes, frozen=frozen, open_ends=open_ends, literal=literal)
+    return format.model._Masked(
+        codes=codes, frozen=frozen, open_ends=open_ends, literal=literal
+    )
 
 
 def _enter_cmake_construct(
@@ -80,28 +72,30 @@ def _enter_cmake_construct(
     tail = line[index:]
 
     if tail.startswith("#"):
-        masked.append(BLANK_LINE * len(tail))
+        masked.append(format.constants.BLANK_LINE * len(tail))
         return "code", len(line), ""
 
     if tail.startswith('"'):
-        masked.append(BLANK_LINE)
+        masked.append(format.constants.BLANK_LINE)
         return "quoted", index + 1, ""
 
-    bracket = CMAKE_BRACKET_ARGUMENT.match(tail)
+    bracket = format.constants.CMAKE_BRACKET_ARGUMENT.match(tail)
 
     if bracket:
-        masked.append(BLANK_LINE * len(bracket[0]))
+        masked.append(format.constants.BLANK_LINE * len(bracket[0]))
         return "bracket", index + len(bracket[0]), f"]{bracket[1]}]"
 
     masked.append(line[index])
     return "code", index + 1, ""
 
 
-def _scan_cmake_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
+def _scan_cmake_units(
+    state: format.model._FileState,
+) -> tuple[list[format.model._Unit], format.model._Blocks]:
     """Find every CMake command, merging control blocks opener through closer."""
     spans: list[tuple[int, int, bool]] = []
-    blocks = _Blocks()
-    stack: list[_CmakeScope] = []
+    blocks = format.model._Blocks()
+    stack: list[format.model._CmakeScope] = []
     depth = 0
     opened: int | None = None
     opener = ""
@@ -110,12 +104,12 @@ def _scan_cmake_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
         if not code.strip():
             continue
 
-        name = _identifier(code) if depth == 0 else ""
+        name = format.lexer._identifier(code) if depth == 0 else ""
 
-        if stack and name in CMAKE_BLOCK_CLOSERS:
+        if stack and name in format.constants.CMAKE_BLOCK_CLOSERS:
             _close_cmake_block(stack.pop(), index, spans, blocks)
-        elif name in CMAKE_BLOCK_OPENERS:
-            stack.append(_CmakeScope(kind=_cmake_kind(name), start=index))
+        elif name in format.constants.CMAKE_BLOCK_OPENERS:
+            stack.append(format.model._CmakeScope(kind=_cmake_kind(name), start=index))
 
         for char in code:
             if char == "(":
@@ -134,32 +128,33 @@ def _scan_cmake_units(state: _FileState) -> tuple[list[_Unit], _Blocks]:
             if depth or opened is None:
                 continue
 
-            if stack and opener in CMAKE_BLOCK_COMMANDS:
+            if stack and opener in format.constants.CMAKE_BLOCK_COMMANDS:
                 stack[-1].heads.append(index)
 
-                if opener in CMAKE_STATEMENT_BRANCHES:
+                if opener in format.constants.CMAKE_STATEMENT_BRANCHES:
                     stack[-1].branches.append(index)
-            elif opener not in CMAKE_BLOCK_COMMANDS:
+            elif opener not in format.constants.CMAKE_BLOCK_COMMANDS:
                 spans.append((opened, index, False))
 
             opened = None
             opener = ""
 
     units = [
-        _build_unit(state, start, end, definition) for start, end, definition in spans
+        format.lexer._build_unit(state, start, end, definition)
+        for start, end, definition in spans
     ]
 
     return units, blocks
 
 
 def _close_cmake_block(
-    scope: _CmakeScope,
+    scope: format.model._CmakeScope,
     index: int,
     spans: list[tuple[int, int, bool]],
-    blocks: _Blocks,
+    blocks: format.model._Blocks,
 ) -> None:
     """Record the merged unit a closer completes and the block edges it owns."""
-    spans.append((scope.start, index, scope.kind == DEFINITION_BLOCK))
+    spans.append((scope.start, index, scope.kind == format.constants.DEFINITION_BLOCK))
     blocks.closes[index] = scope.kind
 
     for head in scope.heads:
@@ -171,7 +166,7 @@ def _close_cmake_block(
 
 def _cmake_kind(command: str) -> str:
     """Return whether a CMake block command opens a statement or a definition."""
-    if command in CMAKE_DEFINITION_OPENERS:
-        return DEFINITION_BLOCK
+    if command in format.constants.CMAKE_DEFINITION_OPENERS:
+        return format.constants.DEFINITION_BLOCK
 
-    return STATEMENT_BLOCK
+    return format.constants.STATEMENT_BLOCK

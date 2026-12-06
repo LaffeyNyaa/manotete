@@ -1,5 +1,4 @@
-from __future__ import annotations
-from re import Pattern, compile as re_compile
+import re
 
 CLANG_FORMAT: str = "clang-format"
 
@@ -147,12 +146,12 @@ STATEMENT_BLOCK: str = "statement"
 DEFINITION_BLOCK: str = "definition"
 
 
-CONTROL_PATTERN: Pattern[str] = re_compile(
+CONTROL_PATTERN: re.Pattern[str] = re.compile(
     r"\b(if|for|while|switch|do|try|catch|else|case|default)\b"
 )
 
 
-LAMBDA_PATTERN: Pattern[str] = re_compile(r"\[[^\[\]]*\]\s*(\(|\{)")
+LAMBDA_PATTERN: re.Pattern[str] = re.compile(r"\[[^\[\]]*\]\s*(\(|\{)")
 
 
 DEFINITION_KEYWORDS: set[str] = {"class", "struct", "union", "enum", "namespace"}
@@ -184,7 +183,7 @@ CPP_DOC_PREFIXES: tuple[str, ...] = ("///", "//!", "/**")
 CPP_MULTI_LINE_CONSTRUCTS: set[str] = {"block", "raw"}
 
 
-CMAKE_BRACKET_ARGUMENT: Pattern[str] = re_compile(r"\[(=*)\[")
+CMAKE_BRACKET_ARGUMENT: re.Pattern[str] = re.compile(r"\[(=*)\[")
 
 
 CMAKE_STATEMENT_OPENERS: set[str] = {"if", "foreach", "while"}

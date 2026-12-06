@@ -1,36 +1,26 @@
-from __future__ import annotations
-from json import loads
-from pathlib import Path
-from shutil import which
-from subprocess import DEVNULL, PIPE, run as subprocess_run
-from sys import stderr
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
 
-from format.constants import (
-    BLACK,
-    CLANG_FORMAT,
-    CMAKE_FORMAT,
-    NPX,
-    PRETTIER,
-    PRETTIER_END_OF_LINE,
-    PRETTIER_TAB_WIDTH,
-)
-
-from format.model import _Targets
+import format.constants
+import format.model
 
 
-def clang_command(root: Path, files: list[Path]) -> list[str]:
+def clang_command(root: pathlib.Path, files: list[pathlib.Path]) -> list[str]:
     return [
-        CLANG_FORMAT,
+        format.constants.CLANG_FORMAT,
         "-i",
         f"--style=file:{root / '.clang-format'}",
         *[str(path) for path in files],
     ]
 
 
-def cmake_command(root: Path, files: list[Path]) -> list[str]:
+def cmake_command(root: pathlib.Path, files: list[pathlib.Path]) -> list[str]:
     # `-c/--config-files` is nargs='+': close it with `-i` before the files.
     return [
-        CMAKE_FORMAT,
+        format.constants.CMAKE_FORMAT,
         "-c",
         str(root / ".cmake-format.json"),
         "-i",
@@ -38,66 +28,70 @@ def cmake_command(root: Path, files: list[Path]) -> list[str]:
     ]
 
 
-def python_command(root: Path, files: list[Path]) -> list[str]:
+def python_command(root: pathlib.Path, files: list[pathlib.Path]) -> list[str]:
     """Build the black command for ``files``; black reads no configuration."""
     # ``root`` stays in the signature so every stage builds commands the same way.
-    return [BLACK, *[str(path) for path in files]]
+    return [format.constants.BLACK, *[str(path) for path in files]]
 
 
-def prettier_command(executable: str, parser: str, files: list[Path]) -> list[str]:
+def prettier_command(
+    executable: str, parser: str, files: list[pathlib.Path]
+) -> list[str]:
     return [
         executable,
         "--yes",
-        PRETTIER,
+        format.constants.PRETTIER,
         "--write",
         "--parser",
         parser,
         "--tab-width",
-        PRETTIER_TAB_WIDTH,
+        format.constants.PRETTIER_TAB_WIDTH,
         "--end-of-line",
-        PRETTIER_END_OF_LINE,
+        format.constants.PRETTIER_END_OF_LINE,
         *[str(path) for path in files],
     ]
 
 
-def require_tools(targets: _Targets) -> bool:
+def require_tools(targets: format.model._Targets) -> bool:
     """Return False, after reporting, if a needed formatter is missing from PATH."""
     required: list[str] = []
 
     if targets.clang:
-        required.append(CLANG_FORMAT)
+        required.append(format.constants.CLANG_FORMAT)
 
     if targets.cmake:
-        required.append(CMAKE_FORMAT)
+        required.append(format.constants.CMAKE_FORMAT)
 
     if targets.python:
-        required.append(BLACK)
+        required.append(format.constants.BLACK)
 
     if targets.prettier:
-        required.append(NPX)
+        required.append(format.constants.NPX)
 
-    missing = [tool for tool in required if which(tool) is None]
+    missing = [tool for tool in required if shutil.which(tool) is None]
 
     for tool in missing:
-        stderr.write(f"error: {tool} not found in PATH.\n")
+        sys.stderr.write(f"error: {tool} not found in PATH.\n")
 
     return not missing
 
 
 def resolve_prettier() -> str:
     """Return the ``npx`` executable path that runs prettier."""
-    return which(NPX) or ""
+    return shutil.which(format.constants.NPX) or ""
 
 
-def _run(command: list[str], cwd: Path, capture: bool = True) -> tuple[int, str]:
+def _run(
+    command: list[str], cwd: pathlib.Path, capture: bool = True
+) -> tuple[int, str]:
     """Execute ``command``, returning ``(returncode, combined output)``."""
     if capture:
-        result = subprocess_run(
+        result = subprocess.run(
             command,
             cwd=cwd,
             check=False,
-            stdout=PIPE,
-            stderr=PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -105,21 +99,21 @@ def _run(command: list[str], cwd: Path, capture: bool = True) -> tuple[int, str]
 
         return result.returncode, result.stdout + result.stderr
 
-    result = subprocess_run(
+    result = subprocess.run(
         command,
         cwd=cwd,
         check=False,
-        stdout=DEVNULL,
-        stderr=DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
 
     return result.returncode, ""
 
 
-def check_json(path: Path) -> str:
+def check_json(path: pathlib.Path) -> str:
     """Return why ``path`` is unusable JSON, or ``""`` when it parses."""
     try:
-        loads(path.read_bytes().decode("utf-8-sig"))
+        json.loads(path.read_bytes().decode("utf-8-sig"))
     except (ValueError, UnicodeError, OSError) as error:
         return f"invalid JSON: {error}"
 

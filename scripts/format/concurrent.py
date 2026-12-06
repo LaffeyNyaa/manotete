@@ -1,61 +1,30 @@
-from __future__ import annotations
-from collections.abc import Callable
-from concurrent.futures import Executor
-from functools import partial
-from os import cpu_count
-from pathlib import Path
-from threading import Semaphore
+import collections.abc
+import concurrent.futures
+import functools
+import os
+import pathlib
+import threading
 
-from format.commands import (
-    _run,
-    check_json,
-    clang_command,
-    cmake_command,
-    prettier_command,
-    python_command,
-)
-
-from format.common import _fix_final_newline_data, _read_bytes
-
-from format.constants import (
-    _ADAPTIVE_THRESHOLD,
-    _PRETTIER_LIMIT,
-    BATCH_SIZE,
-    BLACK,
-    CLANG_FORMAT,
-    CMAKE_FORMAT,
-    PRETTIER,
-)
-
-from format.lexer import apply_blank_lines
-
-from format.model import (
-    _BatchCtx,
-    _BlankPassStep,
-    _FinalJob,
-    _FinalResult,
-    _Outcome,
-    _OutcomeKey,
-    _PPStep,
-    _StagePlan,
-    _Targets,
-)
-
-from format.rules import _RULES_BY_KEY
+import format.commands
+import format.common
+import format.constants
+import format.lexer
+import format.model
+import format.rules
 
 
 def _io_workers() -> int:
     """Return a bounded thread-pool size for I/O-bound work."""
-    return max(1, min(cpu_count() or 1, 32))
+    return max(1, min(os.cpu_count() or 1, 32))
 
 
 def _cpu_workers() -> int:
     """Return a bounded process-pool size for lexical, GIL-bound work."""
-    return max(1, min(cpu_count() or 1, 8))
+    return max(1, min(os.cpu_count() or 1, 8))
 
 
 def _format_postprocess_error(
-    path: Path, kind: str | None, arg: str | None
+    path: pathlib.Path, kind: str | None, arg: str | None
 ) -> str | None:
     """Render a worker error into the exact byte-for-byte serial stderr text."""
     if kind == "os":
@@ -68,18 +37,18 @@ def _format_postprocess_error(
 
 
 def _postprocess_outcome(
-    key: _OutcomeKey, path: Path, error: tuple[str, str] | None
-) -> _Outcome:
+    key: format.model._OutcomeKey, path: pathlib.Path, error: tuple[str, str] | None
+) -> format.model._Outcome:
     """Build one stage's outcome from a worker error, or a silent success."""
     if error is None:
-        return _Outcome(key, path, False, None)
+        return format.model._Outcome(key, path, False, None)
 
     message = _format_postprocess_error(path, error[0], error[1])
 
-    return _Outcome(key, path, message is not None, message)
+    return format.model._Outcome(key, path, message is not None, message)
 
 
-def _final_worker(job: _FinalJob) -> _FinalResult:
+def _final_worker(job: format.model._FinalJob) -> format.model._FinalResult:
     """Apply blank passes and the final-newline fix in one read/write cycle."""
     path = job.path
     before_outcome = None
@@ -95,7 +64,7 @@ def _final_worker(job: _FinalJob) -> _FinalResult:
             else None
         )
 
-        return _FinalResult(
+        return format.model._FinalResult(
             before_outcome,
             _postprocess_outcome(job.newline_key, path, failure),
             None,
@@ -112,7 +81,9 @@ def _final_worker(job: _FinalJob) -> _FinalResult:
             before_failure = ("unicode", "")
             break
 
-        formatted = apply_blank_lines(text, _RULES_BY_KEY[step.rules_key])
+        formatted = format.lexer.apply_blank_lines(
+            text, format.rules._RULES_BY_KEY[step.rules_key]
+        )
 
         if formatted != text:
             data = formatted.encode("utf-8")
@@ -121,7 +92,7 @@ def _final_worker(job: _FinalJob) -> _FinalResult:
     newline_failure: tuple[str, str] | None = None
 
     try:
-        final = _fix_final_newline_data(data)
+        final = format.common._fix_final_newline_data(data)
     except UnicodeError:
         final = data
         newline_failure = ("unicode", "")
@@ -136,7 +107,7 @@ def _final_worker(job: _FinalJob) -> _FinalResult:
     if job.before_key is not None:
         before_outcome = _postprocess_outcome(job.before_key, path, before_failure)
 
-    return _FinalResult(
+    return format.model._FinalResult(
         before_outcome,
         _postprocess_outcome(job.newline_key, path, newline_failure),
         before_newline,
@@ -145,16 +116,20 @@ def _final_worker(job: _FinalJob) -> _FinalResult:
 
 
 def run_final_pass_parallel(
-    text_files: list[Path],
-    post_jobs: list[tuple[Path, list[_PPStep], _OutcomeKey]],
-    cpu_pool: Executor,
-) -> tuple[list[_Outcome], dict[Path, bytes], dict[Path, bytes]]:
+    text_files: list[pathlib.Path],
+    post_jobs: list[
+        tuple[pathlib.Path, list[format.model._PPStep], format.model._OutcomeKey]
+    ],
+    cpu_pool: concurrent.futures.Executor,
+) -> tuple[
+    list[format.model._Outcome], dict[pathlib.Path, bytes], dict[pathlib.Path, bytes]
+]:
     """Fuse every file's blank passes and final-newline fix into one pass."""
     steps_by_path = {path: steps for path, steps, _key in post_jobs}
     key_by_path = {path: key for path, _steps, key in post_jobs}
 
     jobs = [
-        _FinalJob(
+        format.model._FinalJob(
             path=path,
             steps=steps_by_path.get(path, []),
             before_key=key_by_path.get(path),
@@ -163,14 +138,14 @@ def run_final_pass_parallel(
         for index, path in enumerate(text_files)
     ]
 
-    if len(jobs) < _ADAPTIVE_THRESHOLD:
+    if len(jobs) < format.constants._ADAPTIVE_THRESHOLD:
         results = [_final_worker(job) for job in jobs]
     else:
         results = list(cpu_pool.map(_final_worker, jobs))
 
-    outcomes: list[_Outcome] = []
-    before_newline: dict[Path, bytes] = {}
-    final: dict[Path, bytes] = {}
+    outcomes: list[format.model._Outcome] = []
+    before_newline: dict[pathlib.Path, bytes] = {}
+    final: dict[pathlib.Path, bytes] = {}
 
     for job, result in zip(jobs, results):
         if result.before_outcome is not None:
@@ -187,34 +162,39 @@ def run_final_pass_parallel(
     return outcomes, before_newline, final
 
 
-def _snapshot_parallel(files: list[Path], io_pool: Executor) -> dict[Path, bytes]:
+def _snapshot_parallel(
+    files: list[pathlib.Path], io_pool: concurrent.futures.Executor
+) -> dict[pathlib.Path, bytes]:
     """Read every file's bytes in the I/O pool, preserving the read points."""
     paths = list(files)
 
     if not paths:
         return {}
 
-    if len(paths) < _ADAPTIVE_THRESHOLD:
-        datas = [_read_bytes(path) for path in paths]
+    if len(paths) < format.constants._ADAPTIVE_THRESHOLD:
+        datas = [format.common._read_bytes(path) for path in paths]
     else:
-        datas = list(io_pool.map(_read_bytes, paths))
+        datas = list(io_pool.map(format.common._read_bytes, paths))
 
     return {path: data for path, data in zip(paths, datas) if data is not None}
 
 
 def _run_limited(
-    command: list[str], root: Path, limit: Semaphore | None, capture: bool
+    command: list[str],
+    root: pathlib.Path,
+    limit: threading.Semaphore | None,
+    capture: bool,
 ) -> tuple[int, str]:
     """Run an external tool, optionally gated and with output suppressed."""
     if limit is None:
-        return _run(command, root, capture)
+        return format.commands._run(command, root, capture)
 
     with limit:
-        return _run(command, root, capture)
+        return format.commands._run(command, root, capture)
 
 
 def _run_batch_task(
-    job: tuple[list[str], Path, Semaphore | None, bool],
+    job: tuple[list[str], pathlib.Path, threading.Semaphore | None, bool],
 ) -> tuple[int, str]:
     """Top-level worker that runs any one batched or re-run tool invocation."""
     command, root, limit, capture = job
@@ -223,21 +203,21 @@ def _run_batch_task(
 
 def _plan_formatter(
     tool: str,
-    command_for: Callable[[list[Path]], list[str]],
-    files: list[Path],
-    root: Path,
+    command_for: collections.abc.Callable[[list[pathlib.Path]], list[str]],
+    files: list[pathlib.Path],
+    root: pathlib.Path,
     group_ord: int,
-    steps_for: Callable[[Path], list[_PPStep]],
-    validate: Callable[[Path], str] | None = None,
-    batch_size: int = BATCH_SIZE,
-    tool_limit: Semaphore | None = None,
-) -> _StagePlan:
+    steps_for: collections.abc.Callable[[pathlib.Path], list[format.model._PPStep]],
+    validate: collections.abc.Callable[[pathlib.Path], str] | None = None,
+    batch_size: int = format.constants.BATCH_SIZE,
+    tool_limit: threading.Semaphore | None = None,
+) -> format.model._StagePlan:
     """Preflight and slice one group into attribute-able batch jobs."""
-    outcomes: list[_Outcome] = []
+    outcomes: list[format.model._Outcome] = []
     index_of = {path: index for index, path in enumerate(files)}
 
     # Preflight stays serial so its (batch_idx=-1) messages keep file order.
-    preflight_targets: list[Path] = []
+    preflight_targets: list[pathlib.Path] = []
 
     for index, path in enumerate(files):
         if validate is not None:
@@ -245,7 +225,7 @@ def _plan_formatter(
 
             if message:
                 outcomes.append(
-                    _Outcome(
+                    format.model._Outcome(
                         (1, group_ord, -1, index, 0),
                         path,
                         True,
@@ -257,7 +237,7 @@ def _plan_formatter(
 
         preflight_targets.append(path)
 
-    batches: list[_BatchCtx] = []
+    batches: list[format.model._BatchCtx] = []
 
     chunks = [
         preflight_targets[i : i + batch_size]
@@ -266,7 +246,7 @@ def _plan_formatter(
 
     for batch_index, chunk in enumerate(chunks):
         batches.append(
-            _BatchCtx(
+            format.model._BatchCtx(
                 tool=tool,
                 group_ord=group_ord,
                 batch_index=batch_index,
@@ -279,38 +259,41 @@ def _plan_formatter(
             )
         )
 
-    return _StagePlan(outcomes=outcomes, batches=batches, direct_post=[])
+    return format.model._StagePlan(outcomes=outcomes, batches=batches, direct_post=[])
 
 
 def _run_stages_parallel(
-    root: Path,
-    targets: _Targets,
+    root: pathlib.Path,
+    targets: format.model._Targets,
     prettier_executable: str,
-    io_pool: Executor,
-) -> tuple[list[_Outcome], list[tuple[Path, list[_PPStep], _OutcomeKey]]]:
+    io_pool: concurrent.futures.Executor,
+) -> tuple[
+    list[format.model._Outcome],
+    list[tuple[pathlib.Path, list[format.model._PPStep], format.model._OutcomeKey]],
+]:
     """Plan every group, run all tools, and hand off the fused final jobs."""
-    prettier_limit = Semaphore(_PRETTIER_LIMIT)
-    plans: list[_StagePlan] = []
+    prettier_limit = threading.Semaphore(format.constants._PRETTIER_LIMIT)
+    plans: list[format.model._StagePlan] = []
 
     if targets.clang:
         plans.append(
             _plan_formatter(
-                CLANG_FORMAT,
-                partial(clang_command, root),
+                format.constants.CLANG_FORMAT,
+                functools.partial(format.commands.clang_command, root),
                 targets.clang,
                 root,
                 0,
-                lambda _path: [_BlankPassStep("cpp")],
+                lambda _path: [format.model._BlankPassStep("cpp")],
             )
         )
 
     if targets.shader:
         plans.append(
-            _StagePlan(
+            format.model._StagePlan(
                 outcomes=[],
                 batches=[],
                 direct_post=[
-                    (path, [_BlankPassStep("cpp")], (1, 1, 0, index, 0))
+                    (path, [format.model._BlankPassStep("cpp")], (1, 1, 0, index, 0))
                     for index, path in enumerate(targets.shader)
                 ],
             )
@@ -319,24 +302,24 @@ def _run_stages_parallel(
     if targets.cmake:
         plans.append(
             _plan_formatter(
-                CMAKE_FORMAT,
-                partial(cmake_command, root),
+                format.constants.CMAKE_FORMAT,
+                functools.partial(format.commands.cmake_command, root),
                 targets.cmake,
                 root,
                 2,
-                lambda _path: [_BlankPassStep("cmake")],
+                lambda _path: [format.model._BlankPassStep("cmake")],
             )
         )
 
     if targets.python:
         plans.append(
             _plan_formatter(
-                BLACK,
-                partial(python_command, root),
+                format.constants.BLACK,
+                functools.partial(format.commands.python_command, root),
                 targets.python,
                 root,
                 3,
-                lambda _path: [_BlankPassStep("python")],
+                lambda _path: [format.model._BlankPassStep("python")],
             )
         )
 
@@ -344,7 +327,7 @@ def _run_stages_parallel(
         files = targets.prettier[parser]
 
         checks = (
-            dict(zip(files, io_pool.map(check_json, files)))
+            dict(zip(files, io_pool.map(format.commands.check_json, files)))
             if parser == "json" and files
             else {}
         )
@@ -353,8 +336,10 @@ def _run_stages_parallel(
 
         plans.append(
             _plan_formatter(
-                PRETTIER,
-                partial(prettier_command, prettier_executable, parser),
+                format.constants.PRETTIER,
+                functools.partial(
+                    format.commands.prettier_command, prettier_executable, parser
+                ),
                 files,
                 root,
                 4 + parser_index,
@@ -365,12 +350,15 @@ def _run_stages_parallel(
         )
 
     # All plans are ready before a single tool is launched.
-    outcomes: list[_Outcome] = [outcome for plan in plans for outcome in plan.outcomes]
+    outcomes: list[format.model._Outcome] = [
+        outcome for plan in plans for outcome in plan.outcomes
+    ]
+
     all_batches = [batch for plan in plans for batch in plan.batches]
 
-    post_jobs: list[tuple[Path, list[_PPStep], _OutcomeKey]] = [
-        job for plan in plans for job in plan.direct_post
-    ]
+    post_jobs: list[
+        tuple[pathlib.Path, list[format.model._PPStep], format.model._OutcomeKey]
+    ] = [job for plan in plans for job in plan.direct_post]
 
     if all_batches:
         # Batches discard their output, so capturing pipes only adds overhead.
@@ -380,7 +368,9 @@ def _run_stages_parallel(
 
         batch_results = list(io_pool.map(_run_batch_task, batch_jobs))
 
-        rerun_jobs: list[tuple[_BatchCtx, Path, int, list[_PPStep]]] = []
+        rerun_jobs: list[
+            tuple[format.model._BatchCtx, pathlib.Path, int, list[format.model._PPStep]]
+        ] = []
 
         for batch, (code, _output) in zip(all_batches, batch_results):
             if code == 0:
@@ -418,7 +408,7 @@ def _run_stages_parallel(
                     )
 
                     outcomes.append(
-                        _Outcome(
+                        format.model._Outcome(
                             (1, batch.group_ord, batch.batch_index, index, 0),
                             path,
                             True,
