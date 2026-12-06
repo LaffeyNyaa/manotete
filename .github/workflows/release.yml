@@ -299,6 +299,11 @@ jobs:
             ghcr.io/laffeynyaa/manotete:latest
           cache-from: type=gha,scope=docker
           cache-to: type=gha,scope=docker,mode=max
+        env:
+          # The build record this action uploads by default is a workflow
+          # artifact of its own, and the release job publishes every artifact
+          # of the run, so it would land next to the game packages.
+          DOCKER_BUILD_RECORD_UPLOAD: false
 
   release:
     name: Publish release
