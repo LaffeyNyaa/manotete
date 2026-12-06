@@ -67,42 +67,22 @@ inline constexpr float text_box_padding_x = 12.0f;
 
 inline constexpr float text_box_padding_y = 5.0f;
 
-/** The byte offset of every line's first character, so a multi-line editor can
-    map between text offsets and rows without rescanning the text inside its
-    layout each time; the first entry is always zero. */
-std::vector<std::size_t> text_line_starts(std::string_view text);
-
-/** The index of the line holding the byte offset `offset`; offsets past the
-    text land on its last line. */
-std::size_t text_line_index(const std::vector<std::size_t> &starts,
-                            std::size_t offset);
-
-/** The characters of one line, without the newline that ends it, so a line
-    lays out as its own row; `line` past the text yields an empty view. */
-std::string_view text_line_text(std::string_view text,
-                                const std::vector<std::size_t> &starts,
-                                std::size_t line);
-
-/** The height the multi-line layout of `text` occupies inside a box `width`
-    wide: every line wraps and counts at least one line box, matching what a
-    text area scrolls, so a caller can tell whether the area overflows before
-    drawing it. */
-float text_area_height(frame_state &frame, std::string_view text, float width,
-                       const text_style &style);
-
 /** Draws a multi-line text field that wraps the text into `box` and edits it
-    in place: Enter starts a new line, Home and End and Ctrl+Left and Ctrl+Right
-    move inside the line, and the view follows the caret. The wheel scrolls the
-    content only while the field is focused, and a caller embedding it in a
-    scroll region must defer the wheel over the box to it while it holds focus
-    (set `popup_wheel_area` before the region draws), or the region consumes
-    the wheel first. `opacity` fades the area with the panel around it, and the
-    result never reports submitted because a new line is a character, not a
-    submit. The caret mapping stays approximate on wrapped segments, like the
-    single-line field, because the text engine measures advance, not layout. */
+    in place: Enter starts a new line, and the caret, selection, click mapping,
+    Home and End and up and down all follow the text engine's actual wrapped
+    rows instead of only the logical lines, so the caret never leaves the text
+    the renderer paints. Ctrl+Home and Ctrl+End jump to the document ends,
+    Ctrl+Z and Ctrl+Y undo and redo, and a double click selects the word under
+    the pointer. While focused and its text overflows, the area keeps the wheel
+    and the one-finger pan over its box for itself and an enclosing scroll
+    region defers both to it through `text_scroll_area`. `enabled` stops the
+    area from taking focus, input and the wheel while it keeps painting the
+    text and the scroll it already had, `opacity` fades the area with the panel
+    around it, and the result never reports submitted because a new line is a
+    character, not a submit. */
 text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                             std::string &text, std::size_t max_length = 0,
-                            float opacity = 1.0f);
+                            bool enabled = true, float opacity = 1.0f);
 
 /** Advances the shared text caret fade and blink; input or a click restarts it
     fully visible, while an active selection holds it steady. */

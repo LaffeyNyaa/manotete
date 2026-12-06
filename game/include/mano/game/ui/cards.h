@@ -89,8 +89,6 @@ card_dialog_action draw_message_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text);
 
-engine::ui::color fade_color(const engine::ui::color &value, float opacity);
-
 /** Whether a message modal has fully closed, so its text may be released
     without resizing the dialog while it is still fading out. */
 bool message_modal_closed(const fade &modal);

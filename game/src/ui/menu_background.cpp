@@ -456,7 +456,6 @@ void menu_background::draw(engine::ui::frame_state &frame) {
 
     draw_menu_stage(*impl_->game, frame, state, scene, impl_->stage);
     draw_menu_stage_mask(frame, impl_->scene_fade_alpha);
-    draw_menu_subtitle(frame, impl_->subtitle);
 }
 
 bool menu_background::ready() const { return impl_->ready; }
@@ -473,6 +472,10 @@ bool menu_background::ended() const {
 
 const std::string &menu_background::directory() const {
     return impl_->directory;
+}
+
+const menu_subtitle &menu_background::subtitle() const {
+    return impl_->subtitle;
 }
 
 } // namespace mano::game::ui

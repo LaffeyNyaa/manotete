@@ -6,11 +6,13 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/widgets.h"
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/online_api_dialog.h"
+#include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_edit_chrome.h"
 #include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/script_edit_panels.h"
@@ -52,13 +54,13 @@ online_row_fit fit_online_row(frame_state &frame, std::string_view label,
 
         const float label_width = frame.text->measure(
             label, engine::ui::make_text_style(
-                       size, faded(engine::ui::theme::body_text, alpha),
+                       size, engine::ui::theme::body_text.scaled_alpha(alpha),
                        text_align::Right, online_check_size));
 
         const float caption_width = frame.text->measure(
             caption,
             engine::ui::make_text_style(
-                caption_size, faded(engine::ui::theme::secondary, alpha),
+                caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
                 text_align::Left, online_check_size));
 
         if (online_check_size + 16.0f + label_width + caption_width <= width) {
@@ -69,15 +71,16 @@ online_row_fit fit_online_row(frame_state &frame, std::string_view label,
     online_row_fit fit;
 
     fit.label_width = frame.text->measure(
-        label, engine::ui::make_text_style(
-                   fit.label_size, faded(engine::ui::theme::body_text, alpha),
-                   text_align::Right, online_check_size));
+        label,
+        engine::ui::make_text_style(
+            fit.label_size, engine::ui::theme::body_text.scaled_alpha(alpha),
+            text_align::Right, online_check_size));
 
     fit.caption_width = frame.text->measure(
         caption,
-        engine::ui::make_text_style(fit.caption_size,
-                                    faded(engine::ui::theme::secondary, alpha),
-                                    text_align::Left, online_check_size));
+        engine::ui::make_text_style(
+            fit.caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
+            text_align::Left, online_check_size));
 
     return fit;
 }
@@ -87,14 +90,14 @@ online_row_fit fit_online_row(frame_state &frame, std::string_view label,
 button_fit fit_config_button(frame_state &frame, std::string_view label,
                              float width) {
     for (int size = 16; size > 11; --size) {
-        const float measured = chrome_button_width(frame, label, size, 8.0f);
+        const float measured = button_width(frame, label, size, 8.0f);
 
         if (measured <= width) {
             return {size, measured};
         }
     }
 
-    return {11, std::min(width, chrome_button_width(frame, label, 11, 8.0f))};
+    return {11, std::min(width, button_width(frame, label, 11, 8.0f))};
 }
 
 void draw_online_row(frame_state &frame, core::state &game, float alpha,
@@ -113,8 +116,8 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
     const bool checked = online_api_dialog::online_checked(game, dialog);
     const bool enabled = online_api_dialog::online_switch_enabled(game, dialog);
 
-    if (chrome_checkbox(frame, check_id, check_box, checked, alpha, enabled) !=
-        checked) {
+    if (engine::ui::checkbox(frame, check_id, check_box, checked, enabled,
+                             alpha) != checked) {
         online_api_dialog::toggle_online(game, dialog);
     }
 
@@ -122,19 +125,19 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
         *frame.draw, caption,
         {check_box.right() + 8.0f, top, fit.caption_width, online_check_size},
 
-        engine::ui::make_text_style(fit.caption_size,
-                                    faded(engine::ui::theme::secondary, alpha),
-                                    text_align::Left, online_check_size));
+        engine::ui::make_text_style(
+            fit.caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
+            text_align::Left, online_check_size));
 
-    frame.text->draw(
-        *frame.draw, label,
+    frame.text->draw(*frame.draw, label,
 
-        {content.right() - fit.label_width, top, fit.label_width,
-         online_check_size},
+                     {content.right() - fit.label_width, top, fit.label_width,
+                      online_check_size},
 
-        engine::ui::make_text_style(fit.label_size,
-                                    faded(engine::ui::theme::body_text, alpha),
-                                    text_align::Right, online_check_size));
+                     engine::ui::make_text_style(
+                         fit.label_size,
+                         engine::ui::theme::body_text.scaled_alpha(alpha),
+                         text_align::Right, online_check_size));
 
     const rect config_box{content.right() - config.width,
                           top + online_check_size + 6.0f, config.width,
@@ -262,10 +265,11 @@ void draw_right_column(core::state &game, frame_state &frame,
     const corners radius{engine::ui::theme::panel_radius};
 
     frame.draw->fill_rounded(
-        panel, faded(engine::ui::theme::panel.with_alpha(0xF0), alpha), radius);
+        panel, engine::ui::theme::panel.with_alpha(0xF0).scaled_alpha(alpha),
+        radius);
 
-    frame.draw->stroke(panel, faded(engine::ui::theme::border, alpha), radius,
-                       engine::ui::theme::stroke);
+    frame.draw->stroke(panel, engine::ui::theme::border.scaled_alpha(alpha),
+                       radius, engine::ui::theme::stroke);
 
     const rect content{
         panel.x + engine::ui::theme::stroke + panel_padding_x,
@@ -291,7 +295,7 @@ void draw_right_column(core::state &game, frame_state &frame,
                      {content.x, y, content.w, 22.0f},
 
                      engine::ui::make_text_style(
-                         18, faded(engine::ui::theme::secondary, alpha),
+                         18, engine::ui::theme::secondary.scaled_alpha(alpha),
                          text_align::Left, 22.0f));
 
     y += 22.0f + 12.0f + 9.0f;

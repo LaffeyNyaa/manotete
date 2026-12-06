@@ -54,8 +54,13 @@ transition cover, such as the frame counter in the top-right corner. They run
 after the cover is filled and take no pointer input.
 
 `frame.popup_wheel_area` holds the box of an open dropdown panel. A scroll area
-leaves the wheel alone while the pointer is inside it, so a dropdown under the
-pointer scrolls instead of the list behind it.
+leaves the wheel and the one-finger pan alone while the pointer is inside it, so
+a dropdown under the pointer scrolls instead of the list behind it. The same
+arbitration covers text areas: while a multi-line field holds the focus and its
+text overflows, it publishes its box in `frame.text_scroll_area` (as a popup, so
+the value is read by the regions of the next frame and cleared after those
+popups ran), and an enclosing scroll area defers both the wheel and the pan to
+it, so a focused editor scrolls its own content instead of the page around it.
 
 ## Layout
 
@@ -66,7 +71,10 @@ and `take_left(width)` advance the rect past the taken strip and return the
 strip, which keeps a vertical or horizontal layout readable.
 
 Text is drawn through `frame.text->draw()` and measured with
-`frame.text->measure()`, `measure_height()` and `elide()`; a `text_style` holds
+`frame.text->measure()`, `measure_height()`, `elide()` and `layout()`; the last
+one returns the visual rows a wrapped run breaks into, including each row's
+source start, so a multi-line editor maps its caret onto exactly the rows the
+renderer paints. A `text_style` holds
 the size, the face (`Body` or `Title`), the tint, the alignment, wrapping, the
 ellipsis flag, the line height and the reveal count. `make_text_style(size,
 tint, align, line_height, face)` fills the struct for the common case, so a
@@ -90,8 +98,9 @@ the same field instead of rasterizing again.
 ## Widgets
 
 `widgets.h` provides the pressable animation, buttons, checkboxes, sliders, text
-input and its caret, tabs, dropdown value and option panel, progress bars, cards,
-the modal backdrop and the scroll area. Every widget takes a `widget_id` built
+input and its caret, the multi-line text area, tabs, dropdown value and option
+panel, progress bars, cards, the modal backdrop and the scroll area. Every
+widget takes a `widget_id` built
 with `widget_key(name)` or `widget_key(name, index)`; the id keeps the hover,
 press, scroll, drag, caret and open state of that widget between frames. Ids must
 stay stable for the whole life of a screen.
@@ -111,10 +120,11 @@ they should be hit.
 
 Hover, press, focus, caret and dropdown reveal are per-widget animation values
 that the widgets advance themselves, so a screen only stores the logical state
-(open, selected, focused) and never an alpha. The caret eases between visible
-and invisible instead of switching at a fixed half-period, restarts fully
-visible on focus, clicks and text changes, and eases out after blur. A dropdown
-separates the two jobs that used to be one call: `dropdown_panel_pick` runs
+(open, selected, focused) and never an alpha. The caret breathes through a
+one-second blink cycle instead of blinking on and off; typing, pasting, a click
+or an active selection restarts it fully visible, and losing the focus fades it
+out over a few frames, so a field never reads as if the cursor went missing. A
+dropdown separates the two jobs that used to be one call: `dropdown_panel_pick` runs
 while the screen is drawn, so the picked index reaches the screen with its own
 state still valid, and `dropdown_panel` only paints the panel from a popup, so
 a capture-free copy is enough and the panel still lands above later rows.
@@ -158,6 +168,22 @@ field already holds. A `text_charset::Digits` field keeps only ASCII digits this
 way, which is how the player-limit and UDP-port rows reject letters. Losing the
 focus collapses the caret onto the anchor, so a stale selection neither stays
 highlighted on an idle field nor comes back when the field is focused again.
+
+`text_area` is the toolkit's one multi-line editor: screens bind it instead of
+drawing their own caret, selection or scrolling. It builds its rows with the
+text engine and maps the caret, the selection highlight, click and drag
+placement, Home and End, up and down and Ctrl+Left/Ctrl+Right through those
+same visual rows, so the caret never runs past a wrapped line, the last wrapped
+row is reachable and a click lands on painted text instead of blank space.
+Ctrl+Home and Ctrl+End jump to the document ends, Ctrl+Z and Ctrl+Y undo and
+redo a bounded history that survives a focus change and is dropped when the
+screen swaps in different text, and a double click selects a word (a Latin run,
+a whole wide character or a run of spaces). While focused and overflowing it
+owns the wheel and the one-finger pan over its box, and it reports the same
+changed/focused result a text input does, never a submit. With `enabled` false
+it still paints the text and the scroll it already had but takes no focus,
+click, key or wheel, so a preview or a fading chrome can show the same editor
+without editing it.
 
 On a device with an on-screen keyboard the window itself never shrinks: Android
 keeps the fullscreen surface and only reports how much of it the input method

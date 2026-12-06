@@ -29,6 +29,7 @@
   "adminPassword": "密码",
   "botsAddTitle": "添加电脑玩家",
   "botsBroadcastHeard": "管理员广播：%s",
+  "botsConversationEmpty": "暂无对话",
   "botsDeniedCapacity": "房间已满，无法添加电脑玩家",
   "botsDeniedNoConfig": "未配置电脑玩家在线 API",
   "botsDeniedNotAdmin": "只有管理员可以添加电脑玩家",

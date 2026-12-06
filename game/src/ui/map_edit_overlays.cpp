@@ -231,12 +231,12 @@ void draw_context_menu(core::state &game, frame_state &frame,
             menu_guard.emplace(frame);
         }
 
-        frame.draw->fill_rounded(box,
-                                 fade_color(engine::ui::theme::dialog, opacity),
-                                 corners{engine::ui::theme::control_radius});
+        frame.draw->fill_rounded(
+            box, engine::ui::theme::dialog.scaled_alpha(opacity),
+            corners{engine::ui::theme::control_radius});
 
         frame.draw->stroke(
-            box, fade_color(engine::ui::theme::border_strong, opacity),
+            box, engine::ui::theme::border_strong.scaled_alpha(opacity),
             corners{engine::ui::theme::control_radius},
 
             engine::ui::theme::stroke);
@@ -248,18 +248,18 @@ void draw_context_menu(core::state &game, frame_state &frame,
             const bool activated =
                 engine::ui::pressable(frame, id, area, state, true);
 
-            color face = fade_color(engine::ui::theme::control, opacity);
-            color line = fade_color(engine::ui::theme::border, opacity);
-            color tint = fade_color(engine::ui::theme::body_text, opacity);
+            color face = engine::ui::theme::control.scaled_alpha(opacity);
+            color line = engine::ui::theme::border.scaled_alpha(opacity);
+            color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
 
             if (state.hover) {
-                face = fade_color(engine::ui::theme::control_hover, opacity);
-                line = fade_color(engine::ui::theme::border_hover, opacity);
+                face = engine::ui::theme::control_hover.scaled_alpha(opacity);
+                line = engine::ui::theme::border_hover.scaled_alpha(opacity);
             }
 
             if (state.press) {
-                face = fade_color(engine::ui::theme::control_press, opacity);
-                line = fade_color(engine::ui::theme::border_press, opacity);
+                face = engine::ui::theme::control_press.scaled_alpha(opacity);
+                line = engine::ui::theme::border_press.scaled_alpha(opacity);
             }
 
             frame.draw->fill_rounded(

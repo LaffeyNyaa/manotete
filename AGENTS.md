@@ -106,7 +106,7 @@
 - Localization IDs are `lowerCamelCase`; only IDs referenced by code or UI are allowed.
 - Every language must define its own `language`-prefixed label key (`languageZh`, `languageEn`) for the language dropdown; the build enforces their presence.
 - All visible text goes through `i18n::tr(i18n::key::id)`; code never holds visible text or a literal format string.
-- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. The four bottom-left buttons of the recording manager are the one exception: they share a width that fills the column, growing past their share only if a label would clip. A button is drawn alone in its own row and never inherits the height of a previous row.
+- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. Two exception groups share a width that fills their column, growing past their share only if a label would clip: the four bottom-left buttons of the recording manager and the admin panel's column buttons. A button is drawn alone in its own row and never inherits the height of a previous row.
 - Buttons, inputs and dropdowns on the same row share one height, and the toolkit centers a button's text in its box; do not give one widget on a row a different height.
 
 # Logging
@@ -129,6 +129,7 @@
 - Interpolate between two opaque colors on hover and press; clickable controls keep the system default arrow cursor, never `pointer`.
 - Disabled controls stop hover and press animation uniformly inside the widgets; do not add separate graying styles at the screen layer.
 - The text input owns its caret and focus; use vertical padding so the content box equals the line height and the caret does not touch the border. Typing and pasting replace the selection before the length limit is checked, and a digits field filters only the incoming characters.
+- One control has one implementation: bind the toolkit widget instead of drawing a copy. In particular the toolkit owns the only multi-line text editor (`text_area`), so a screen with wrapped text binds it and never implements its own caret, selection, scrolling or undo.
 
 ## Cards
 

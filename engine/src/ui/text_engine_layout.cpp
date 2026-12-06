@@ -18,7 +18,9 @@ namespace mano::engine::ui::text_detail {
 
 namespace {
 
+using core::utf8_byte_at;
 using core::utf8_codepoint;
+using core::utf8_codepoints_before;
 using core::utf8_decode;
 
 std::uint64_t layout_key(std::string_view text,
@@ -220,6 +222,53 @@ const text_layout &get_layout(text_engine_state &state, std::string_view text,
     built.used = ++state.layout_clock;
 
     return layouts.emplace(key, std::move(built)).first->second;
+}
+
+text_row_position text_row_at(const text_layout &layout, std::string_view text,
+                              std::size_t offset) {
+    const std::size_t rows =
+        std::min(layout.lines.size(), layout.line_starts.size());
+
+    if (rows == 0) {
+        return {};
+    }
+
+    const std::size_t index =
+        utf8_codepoints_before(text, std::min(offset, text.size()));
+
+    std::size_t row = 0;
+
+    while (row + 1 < rows && layout.line_starts[row + 1] <= index) {
+        ++row;
+    }
+
+    const std::string_view line = layout.lines[row];
+    const std::size_t start = layout.line_starts[row];
+    const std::size_t column_codepoints = index > start ? index - start : 0;
+
+    const std::size_t column =
+        std::min(utf8_byte_at(line, column_codepoints), line.size());
+
+    return {row, column};
+}
+
+std::size_t text_offset_at(const text_layout &layout, std::string_view text,
+                           std::size_t row, std::size_t column) {
+    const std::size_t rows =
+        std::min(layout.lines.size(), layout.line_starts.size());
+
+    if (rows == 0) {
+        return 0;
+    }
+
+    const std::size_t clamped_row = std::min(row, rows - 1);
+    const std::string_view line = layout.lines[clamped_row];
+    const std::size_t clamped_column = std::min(column, line.size());
+
+    const std::size_t index = layout.line_starts[clamped_row] +
+                              utf8_codepoints_before(line, clamped_column);
+
+    return std::min(utf8_byte_at(text, index), text.size());
 }
 
 } // namespace mano::engine::ui::text_detail

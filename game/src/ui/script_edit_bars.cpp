@@ -49,8 +49,8 @@ std::string bar_readout(std::size_t index, std::size_t total,
 void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
                          float &right_edge) {
     const float back_width = std::max(
-        146.0f, chrome_button_width(
-                    frame, engine::i18n::tr(engine::i18n::key::commonBack)));
+        146.0f,
+        button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
 
     const rect back_box{page_padding_x, 12.0f, back_width, 40.0f};
 
@@ -136,7 +136,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         enabled[5] = bool(line_count > 0 && index + 1 < line_count);
     }
 
-    const float nav_width = chrome_button_width(frame, "<", 18, 10);
+    const float nav_width = button_width(frame, "<", 18, 10.0f);
 
     const text_style readout_style = make_text_style(
         18, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -150,7 +150,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         6.0f + nav_width + 6.0f + readout_width + 12.0f + 6.0f + nav_width;
 
     for (std::size_t item = 0; item < op_labels.size(); ++item) {
-        op_widths[item] = chrome_button_width(frame, op_labels[item], 15, 10);
+        op_widths[item] = button_width(frame, op_labels[item], 15, 10.0f);
         total += op_widths[item] + 6.0f;
     }
 
@@ -270,17 +270,17 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     const std::string_view export_label =
         engine::i18n::tr(engine::i18n::key::scriptExportVideo);
 
-    float preview_width = chrome_button_width(frame, preview_scene_label);
+    float preview_width = button_width(frame, preview_scene_label);
 
-    preview_width = std::max(preview_width,
-                             chrome_button_width(frame, preview_script_label));
+    preview_width =
+        std::max(preview_width, button_width(frame, preview_script_label));
 
     if (export_supported) {
         preview_width =
-            std::max(preview_width, chrome_button_width(frame, export_label));
+            std::max(preview_width, button_width(frame, export_label));
     }
 
-    const float stop_width = chrome_button_width(
+    const float stop_width = button_width(
         frame, engine::i18n::tr(engine::i18n::key::scriptStopPreview));
 
     const rect scene_button{buttons_left, 14.0f, preview_width, row_height};

@@ -370,15 +370,6 @@ void update_menu_background(state &game) {
 
     game.menu_background->update();
 
-    if (game.menu_background->ready()) {
-        if (menu_visible) {
-            game.menu_cover = engine::core::approach(
-                game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
-        }
-
-        return;
-    }
-
     if (game.menu_background->failed()) {
         const std::string directory = game.menu_background->directory();
 
@@ -395,6 +386,11 @@ void update_menu_background(state &game) {
         }
 
         return;
+    }
+
+    if (game.menu_background->ready() && menu_visible) {
+        game.menu_cover = engine::core::approach(
+            game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
     }
 
     if (!game.menu_background->ended()) {

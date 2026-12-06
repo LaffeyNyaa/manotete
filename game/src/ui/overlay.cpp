@@ -10,6 +10,8 @@
 
 #include "mano/game/core/state.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/menu_background.h"
+#include "mano/game/ui/menu_background_subtitle.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screens.h"
 #include "mano/game/ui/script_export.h"
@@ -19,9 +21,7 @@ namespace mano::game::ui {
 
 namespace {
 
-using engine::ui::color;
 using engine::ui::corners;
-using engine::ui::font_face;
 using engine::ui::text_align;
 using engine::ui::text_style;
 
@@ -31,13 +31,8 @@ constexpr float hud_width = 240.0f;
 constexpr int hud_size = 18;
 
 constexpr float panel_width = 380.0f;
-constexpr float panel_padding = 20.0f;
-constexpr float modal_title_height = 34.0f;
-constexpr float modal_title_gap = 9.0f;
-constexpr float modal_text_gap = 10.0f;
 constexpr float modal_text_line = 24.0f;
 constexpr float modal_buttons_gap = 16.0f;
-constexpr float modal_button_height = 40.0f;
 constexpr float track_gap = 12.0f;
 constexpr float track_height = 26.0f;
 constexpr float import_flow_speed = 0.65f;
@@ -67,41 +62,12 @@ void draw_hud(core::state &game, overlay_state &state) {
           text_align::Right);
 }
 
-void draw_panel_shell(frame_state &frame, const rect &panel, float alpha) {
-    const corners radius{engine::ui::theme::panel_radius};
-    const color top = engine::ui::theme::dialog_top.scaled_alpha(alpha);
-    const color bottom = engine::ui::theme::dialog_bottom.scaled_alpha(alpha);
-    const color border = engine::ui::theme::border_strong.scaled_alpha(alpha);
+/** Centers a panel whose body needs `body_height`, so the busy and error
+    dialogs share the title bar geometry every other dialog draws. */
+rect modal_panel(const frame_state &frame, float body_height) {
+    const float height = dialog_content_top + body_height + dialog_padding +
+                         engine::ui::theme::stroke;
 
-    frame.draw->fill_gradient(panel, top, bottom, radius);
-    frame.draw->stroke(panel, border, radius, engine::ui::theme::stroke);
-}
-
-float draw_modal_title(frame_state &frame, const rect &panel, float top,
-                       std::string_view title, float alpha) {
-    const rect box{panel.x + panel_padding, top, panel.w - panel_padding * 2.0f,
-                   modal_title_height};
-
-    text_style style = engine::ui::make_text_style(
-        engine::ui::theme::section_size,
-        engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
-        modal_text_line, font_face::Title);
-
-    frame.text->draw(*frame.draw, title, box, style);
-
-    const float line_y = box.bottom() + modal_title_gap;
-    frame.draw->fill({box.x, line_y, box.w, engine::ui::theme::stroke},
-                     engine::ui::theme::accent_line.scaled_alpha(alpha));
-
-    return line_y + engine::ui::theme::stroke + modal_text_gap;
-}
-
-float content_height(float text_extra) {
-    return panel_padding * 2.0f + modal_title_height + modal_title_gap +
-           engine::ui::theme::stroke + modal_text_gap + text_extra;
-}
-
-rect centered_panel(const frame_state &frame, float height) {
     const float width = static_cast<float>(frame.dp_width);
     const float screen_height = static_cast<float>(frame.dp_height);
 
@@ -123,27 +89,21 @@ void draw_busy(core::state &game, overlay_state &state) {
         engine::i18n::tr(exporting ? engine::i18n::key::exportingHint
                                    : engine::i18n::key::importingHint);
 
-    const rect panel = centered_panel(
-        frame, content_height(modal_text_line + track_gap + track_height));
+    const float body = modal_text_line + track_gap + track_height;
 
-    frame.draw->fill(frame.viewport,
-                     engine::ui::theme::dim.scaled_alpha(alpha));
+    const rect panel = modal_panel(frame, body);
 
-    draw_panel_shell(frame, panel, alpha);
+    engine::ui::modal_backdrop(frame, alpha);
 
-    float top =
-        draw_modal_title(frame, panel, panel.y + panel_padding, title, alpha);
+    const rect content = dialog_panel(frame, panel, title, alpha);
 
-    const rect text_box{panel.x + panel_padding, top,
-                        panel.w - panel_padding * 2.0f, modal_text_line};
+    const rect text_box{content.x, content.y, content.w, modal_text_line};
 
     label(frame, text_box, hint, engine::ui::theme::body_size,
           engine::ui::theme::body_text.scaled_alpha(alpha));
 
-    top = text_box.bottom() + track_gap;
-
-    const rect track{panel.x + panel_padding, top,
-                     panel.w - panel_padding * 2.0f, track_height};
+    const rect track{content.x, content.y + modal_text_line + track_gap,
+                     content.w, track_height};
 
     const corners radius{engine::ui::theme::input_radius};
 
@@ -174,7 +134,8 @@ void draw_busy(core::state &game, overlay_state &state) {
 void draw_error(core::state &game, overlay_state &state, bool interactive) {
     frame_state &frame = game.ui->frame();
     const float alpha = state.error.current;
-    const float content_width = panel_width - panel_padding * 2.0f;
+    const float inset = dialog_padding + engine::ui::theme::stroke;
+    const float content_width = panel_width - inset * 2.0f;
 
     std::optional<input_block> guard;
 
@@ -192,27 +153,22 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     const float text_height =
         frame.text->measure_height(state.error_message, style, content_width);
 
-    const rect panel =
-        centered_panel(frame, content_height(text_height + modal_buttons_gap +
-                                             modal_button_height));
+    const float body = text_height + modal_buttons_gap +
+                       engine::ui::theme::modal_footer_height;
 
-    frame.draw->fill(frame.viewport,
-                     engine::ui::theme::dim.scaled_alpha(alpha));
+    const rect panel = modal_panel(frame, body);
 
-    draw_panel_shell(frame, panel, alpha);
+    engine::ui::modal_backdrop(frame, alpha);
 
-    float top = draw_modal_title(frame, panel, panel.y + panel_padding,
-                                 state.error_title, alpha);
+    const rect content = dialog_panel(frame, panel, state.error_title, alpha);
 
-    const rect text_box{panel.x + panel_padding, top, content_width,
-                        text_height};
+    const rect text_box{content.x, content.y, content.w, text_height};
 
     frame.text->draw(*frame.draw, state.error_message, text_box, style);
 
-    top = text_box.bottom() + modal_buttons_gap;
-
-    const rect button_box{panel.x + panel_padding, top, content_width,
-                          modal_button_height};
+    const rect button_box{content.x,
+                          content.y + text_height + modal_buttons_gap,
+                          content.w, engine::ui::theme::modal_footer_height};
 
     engine::ui::button_style button;
     button.alpha = alpha;
@@ -260,6 +216,14 @@ void draw_overlays(core::state &game) {
     frame_state &frame = game.ui->frame();
 
     frame.readouts.push_back([&game, &state]() { draw_hud(game, state); });
+
+    if (game.menu_background != nullptr &&
+        game.current_screen != core::screen::Replay) {
+        frame.readouts.push_back([&game]() {
+            draw_menu_subtitle(game.ui->frame(),
+                               game.menu_background->subtitle());
+        });
+    }
 
     const bool busy = game.import_job != nullptr || game.package_busy ||
                       game.package_export_busy;

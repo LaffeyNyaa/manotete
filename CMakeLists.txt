@@ -225,6 +225,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/ui/scale_policy.cpp
     engine/src/ui/sdf_field.cpp
     engine/src/ui/splash_screen.cpp
+    engine/src/ui/text_area_mapping.cpp
     engine/src/ui/text_atlas.cpp
     engine/src/ui/text_engine.cpp
     engine/src/ui/text_engine_glyphs.cpp
@@ -237,6 +238,7 @@ set(MANO_ENGINE_SOURCES
     engine/src/ui/widgets.cpp
     engine/src/ui/widgets_menu.cpp
     engine/src/ui/widgets_text.cpp
+    engine/src/ui/widgets_text_area.cpp
     engine/src/video/encoder.cpp
     ${MANO_ENGINE_GENERATED_HEADERS})
 

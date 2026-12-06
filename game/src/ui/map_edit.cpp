@@ -76,26 +76,6 @@ constexpr float meta_spawn_top =
 
 constexpr float meta_empty_gap = 8.0f;
 
-// The toolkit centres a 16dp caption 2dp above the reference layout's block
-// field row, so block rows nudge the caption box down while flex rows do not.
-constexpr float field_caption_shift = 2.0f;
-
-void draw_caption(frame_state &frame, const rect &box, std::string_view text,
-                  float shift) {
-    label(frame, {box.x, box.y + shift, box.w, box.h}, text,
-
-          static_cast<int>(engine::ui::theme::small_size),
-          engine::ui::theme::secondary);
-}
-
-void field_caption(frame_state &frame, const rect &box, std::string_view text) {
-    draw_caption(frame, box, text, field_caption_shift);
-}
-
-void flex_caption(frame_state &frame, const rect &box, std::string_view text) {
-    draw_caption(frame, box, text, 0.0f);
-}
-
 /** Fills the localized `%s` of a message with the name the player typed,
     keeping the truncation on a UTF-8 boundary. */
 void report_name_error(core::state &game, std::string_view reason,
@@ -247,6 +227,8 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     const float background_box_height =
         static_cast<float>(meta_background_lines) *
             frame.text->line_height(background_style) +
+        static_cast<float>(meta_background_lines - 1) *
+            background_style.line_gap +
         2.0f * engine::ui::text_box_padding_y;
 
     const float background_shift =
@@ -289,29 +271,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
                        engine::ui::theme::stroke);
 
-    // The focused background area owns the wheel over its box once its text
-    // overflows, so the meta panel defers to it before drawing; the box sits
-    // where last frame's scroll put it, one frame of lag a wheel roll cannot
-    // notice.
     const engine::ui::widget_id background_id = widget_key("map-background");
-
-    if (frame.focus_id == background_id && frame.interactive &&
-        !frame.blocked) {
-        const std::string background_text =
-            buffer_text(view.background.data(), view.background.size());
-
-        if (engine::ui::text_area_height(
-                frame, background_text,
-                area.w - 2.0f * engine::ui::text_box_padding_x,
-                background_style) >
-            background_box_height - 2.0f * engine::ui::text_box_padding_y) {
-            frame.popup_wheel_area = {
-                area.x,
-                area.y - frame.state(widget_key("map-meta")).scroll_shown +
-                    meta_background_top + engine::ui::row_height,
-                area.w, background_box_height};
-        }
-    }
 
     const float offset = engine::ui::scroll_area(
         frame, widget_key("map-meta"), layout.meta_scroll, content_height);
@@ -319,7 +279,9 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     const float top = area.y - offset;
 
     const row_boxes name_row = split_row(area, top + meta_name_top);
-    field_caption(frame, name_row.label, tr(engine::i18n::key::mapName));
+
+    field_label(frame, name_row.label, tr(engine::i18n::key::mapName), 1.0f,
+                field_caption_shift);
 
     const engine::ui::text_input_result name_result =
         text_field(frame, widget_key("map-name"), name_row.control, view.name);
@@ -339,7 +301,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
         view.background_edited = false;
     }
 
-    flex_caption(
+    field_label(
         frame,
         {area.x, top + meta_background_top, area.w, engine::ui::row_height},
 
@@ -368,7 +330,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     }
 
     const row_boxes thumb_row = split_row(area, top + thumb_row_top);
-    flex_caption(frame, thumb_row.label, tr(engine::i18n::key::mapThumbnail));
+    field_label(frame, thumb_row.label, tr(engine::i18n::key::mapThumbnail));
 
     const std::string_view upload = tr(engine::i18n::key::mapUploadThumbnail);
     const float upload_width = button_width(frame, upload);
@@ -401,7 +363,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
               engine::ui::theme::secondary, text_align::Center);
     } else {
         engine::ui::image_style photo;
-        photo.tint = fade_color(rgb(0xFFFFFF), view.canvas_fade.current);
+        photo.tint = rgb(0xFFFFFF).scaled_alpha(view.canvas_fade.current);
         photo.radius = corners{static_cast<float>(thumb_image_radius)};
         photo.cover = true;
 
@@ -410,7 +372,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     }
 
     const row_boxes music_row = split_row(area, top + music_row_top);
-    flex_caption(frame, music_row.label, tr(engine::i18n::key::mapMusic));
+    field_label(frame, music_row.label, tr(engine::i18n::key::mapMusic));
 
     const std::string_view manage = tr(engine::i18n::key::mapManageMusic);
     const float manage_width = button_width(frame, manage);
@@ -437,8 +399,9 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     } else {
         const row_boxes spawn_row = split_row(area, top + spawn_row_top);
 
-        field_caption(frame, spawn_row.label,
-                      tr(engine::i18n::key::mapSpawnPoint));
+        field_label(frame, spawn_row.label,
+                    tr(engine::i18n::key::mapSpawnPoint), 1.0f,
+                    field_caption_shift);
 
         const int scene_count = static_cast<int>(map_data.scenes.size());
         int selected = std::clamp(map_data.spawn_scene, 0, scene_count - 1);

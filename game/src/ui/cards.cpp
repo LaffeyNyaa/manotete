@@ -152,14 +152,14 @@ void draw_name_bar(frame_state &frame, const rect &box, const card_view &card,
                          engine::ui::theme::card_radius - 1.0f};
 
     frame.draw->fill_rounded(
-        bar, fade_color(engine::ui::theme::card_bar, opacity), radius);
+        bar, engine::ui::theme::card_bar.scaled_alpha(opacity), radius);
 
     frame.draw->fill({bar.x, line_y, bar.w, 1.0f},
-                     fade_color(engine::ui::theme::card_bar_line, opacity));
+                     engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
     frame.text->draw(*frame.draw, card.name,
                      bar.inset(name_bar_inset, 0.0f, name_bar_inset, 0.0f),
-                     name_style(fade_color(card.name_tint, opacity)));
+                     name_style(card.name_tint.scaled_alpha(opacity)));
 }
 
 void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
@@ -188,13 +188,14 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
 
     const corners radius{engine::ui::theme::control_radius};
 
-    frame.draw->fill_rounded(box, fade_color(face, opacity), radius);
+    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
 
-    frame.draw->stroke(box, fade_color(engine::ui::theme::accent_deep, opacity),
+    frame.draw->stroke(box,
+                       engine::ui::theme::accent_deep.scaled_alpha(opacity),
                        radius, engine::ui::theme::stroke);
 
     text_style style = engine::ui::make_text_style(
-        19, fade_color(cross, opacity), text_align::Center, box.h);
+        19, cross.scaled_alpha(opacity), text_align::Center, box.h);
 
     frame.text->draw(*frame.draw, "\xC3\x97", box, style);
 }
@@ -222,8 +223,8 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
     }
 
     frame.draw->fill_gradient(
-        box, fade_color(engine::ui::theme::card_top, opacity),
-        fade_color(engine::ui::theme::surface, opacity), radius);
+        box, engine::ui::theme::card_top.scaled_alpha(opacity),
+        engine::ui::theme::surface.scaled_alpha(opacity), radius);
 
     draw_image(frame, content, card, card.disabled ? opacity * 0.45f : opacity);
 
@@ -254,12 +255,12 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
     if (plus) {
         text_style style = engine::ui::make_text_style(
             static_cast<int>(plus_mark_size),
-            fade_color(plus_mark_color, opacity), text_align::Center, box.h);
+            plus_mark_color.scaled_alpha(opacity), text_align::Center, box.h);
 
         frame.text->draw(*frame.draw, "+", box, style);
     }
 
-    frame.draw->stroke(box, fade_color(line, opacity), radius,
+    frame.draw->stroke(box, line.scaled_alpha(opacity), radius,
                        engine::ui::theme::stroke);
 }
 
@@ -293,10 +294,7 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
                    (frame.dp_height - height) * 0.5f, dialog_panel_width,
                    height};
 
-    frame.draw->fill(
-        frame.viewport,
-        engine::ui::theme::dim.with_alpha(static_cast<std::uint8_t>(
-            static_cast<float>(engine::ui::theme::dim.a) * opacity)));
+    engine::ui::modal_backdrop(frame, opacity);
 
     std::optional<input_block> guard;
 
@@ -370,11 +368,6 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
 }
 
 } // namespace
-
-color fade_color(const color &value, float opacity) {
-    return value.with_alpha(static_cast<std::uint8_t>(
-        static_cast<float>(value.a) * std::clamp(opacity, 0.0f, 1.0f)));
-}
 
 bool message_modal_closed(const fade &modal) {
     return modal.target <= 0.0f && modal.settled();

@@ -261,7 +261,7 @@ void draw_links(frame_state &frame, const map_state &view,
         }
 
         frame.draw->fill(
-            box, fade_color(shape.faint ? link_faint : link_solid, opacity));
+            box, (shape.faint ? link_faint : link_solid).scaled_alpha(opacity));
     }
 }
 
@@ -282,26 +282,26 @@ void draw_scene_card(core::state &game, frame_state &frame,
     const float inner_radius = std::max(1.0f, radius - 1.0f);
 
     frame.draw->fill_gradient(content.inset(-engine::ui::theme::stroke),
-                              fade_color(engine::ui::theme::card_top, opacity),
-                              fade_color(engine::ui::theme::surface, opacity),
+                              engine::ui::theme::card_top.scaled_alpha(opacity),
+                              engine::ui::theme::surface.scaled_alpha(opacity),
                               corners{radius + engine::ui::theme::stroke});
 
     const image asset = load_image(game, item.image);
     engine::ui::image_style photo;
-    photo.tint = fade_color(rgb(0xFFFFFF), opacity);
+    photo.tint = rgb(0xFFFFFF).scaled_alpha(opacity);
     photo.radius = corners{inner_radius};
     photo.cover = true;
     draw_image(frame, asset, content, photo);
 
     if (hovered > 0.0f) {
         frame.draw->fill_rounded(content,
-                                 fade_color(overlay_hover, opacity * hovered),
+                                 overlay_hover.scaled_alpha(opacity * hovered),
                                  corners{radius});
     }
 
     if (pressed > 0.0f) {
         frame.draw->fill_rounded(content,
-                                 fade_color(overlay_press, opacity * pressed),
+                                 overlay_press.scaled_alpha(opacity * pressed),
                                  corners{radius});
     }
 
@@ -312,16 +312,16 @@ void draw_scene_card(core::state &game, frame_state &frame,
                    bar_height};
 
     frame.draw->fill_rounded(bar,
-                             fade_color(engine::ui::theme::card_bar, opacity),
+                             engine::ui::theme::card_bar.scaled_alpha(opacity),
                              corners{0.0f, 0.0f, inner_radius, inner_radius});
 
     frame.draw->fill({bar.x, bar.y, bar.w, engine::ui::theme::stroke},
-                     fade_color(engine::ui::theme::card_bar_line, opacity));
+                     engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
     const text_style name_style = engine::ui::make_text_style(
         std::max(8,
                  static_cast<int>(std::lround(editor::card_label_size * unit))),
-        fade_color(engine::ui::theme::body_text, opacity), text_align::Center,
+        engine::ui::theme::body_text.scaled_alpha(opacity), text_align::Center,
         bar_height);
 
     frame.draw->push_clip(bar);
@@ -336,11 +336,11 @@ void draw_scene_card(core::state &game, frame_state &frame,
 
     const corners chip_corners{std::max(1.0f, card_chip_radius * camera.ratio)};
 
-    frame.draw->fill_rounded(chip, fade_color(chip_face, opacity),
+    frame.draw->fill_rounded(chip, chip_face.scaled_alpha(opacity),
                              chip_corners);
 
     frame.draw->stroke(chip,
-                       fade_color(engine::ui::theme::border_strong, opacity),
+                       engine::ui::theme::border_strong.scaled_alpha(opacity),
                        chip_corners, engine::ui::theme::stroke);
 
     const float arrow_size = chip_size * 0.44f;
@@ -351,7 +351,7 @@ void draw_scene_card(core::state &game, frame_state &frame,
                 chip.y + (chip.h - arrow_size) * 0.5f, arrow_size, arrow_size},
 
                yaw_step(item.yaw),
-               fade_color(engine::ui::theme::body_text, opacity));
+               engine::ui::theme::body_text.scaled_alpha(opacity));
 }
 
 } // namespace
@@ -497,11 +497,11 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
     if (!assets_ready || !view.canvas_fade.settled()) {
         const float alpha = 1.0f - view.canvas_fade.current;
 
-        frame.draw->fill(layout.canvas_inner, fade_color(canvas_face, alpha));
+        frame.draw->fill(layout.canvas_inner, canvas_face.scaled_alpha(alpha));
 
         label(frame, layout.canvas_inner, tr(engine::i18n::key::loadingTitle),
               engine::ui::theme::body_size,
-              fade_color(engine::ui::theme::secondary, alpha),
+              engine::ui::theme::secondary.scaled_alpha(alpha),
               text_align::Center);
     }
 }

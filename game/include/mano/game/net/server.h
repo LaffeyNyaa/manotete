@@ -25,8 +25,11 @@ inline constexpr std::uint64_t server_upload_timeout_ms = 10000;
     connected peer. */
 inline constexpr std::uint32_t virtual_role_id_base = 0x80000000u;
 
-/** How many lines a unique role keeps on the host for its next player. */
-inline constexpr std::size_t server_history_limit = 256;
+/** How many lines a unique role keeps on the host for its next player. Both
+    host memory and a bot's context grow with this: a computer player taking
+    over the role reads the history whole, and RoleHistory restore draws from
+    the same store, so the cap stays lean. */
+inline constexpr std::size_t server_history_limit = 200;
 
 /** How many connections the server keeps besides its player capacity. A peer
     counts only once it enters the room, so players who are still on the join

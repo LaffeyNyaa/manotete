@@ -41,6 +41,25 @@ struct text_layout {
     std::uint64_t used = 0;
 };
 
+/** A caret position in the laid-out text: the visual row and the byte offset
+    inside that row's line text, which is what caret_offset/caret_index read. */
+struct text_row_position {
+    std::size_t row = 0;
+    std::size_t column = 0;
+};
+
+/** Maps a source byte offset of `text` to the visual row that paints it and
+    the byte column inside that row; an offset that sits in the spaces a wrap
+    dropped, or on the '\n' that ends the row, clamps to the end of that row
+    instead of jumping to the next one. */
+text_row_position text_row_at(const text_layout &layout, std::string_view text,
+                              std::size_t offset);
+
+/** Maps a visual row and a byte column inside its line text back to the source
+    byte offset of `text`; a row or column past the layout clamps to its end. */
+std::size_t text_offset_at(const text_layout &layout, std::string_view text,
+                           std::size_t row, std::size_t column);
+
 /** The layout of one text run under one style and box width, built on first use
     and cached for later frames. */
 const text_layout &get_layout(text_engine_state &state, std::string_view text,

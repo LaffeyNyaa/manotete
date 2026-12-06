@@ -29,6 +29,7 @@
   "adminPassword": "Password",
   "botsAddTitle": "Add Computer Player",
   "botsBroadcastHeard": "Administration broadcast: %s",
+  "botsConversationEmpty": "No conversation yet",
   "botsDeniedCapacity": "The room is full, no computer player can join",
   "botsDeniedNoConfig": "The computer player online API is not configured",
   "botsDeniedNotAdmin": "Only an admin can add computer players",

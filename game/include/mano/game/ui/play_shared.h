@@ -231,4 +231,10 @@ void draw_conversation(net::session &session_data, frame_state &frame,
                        const net::bot_info &bot, bot_window_view &view,
                        const rect &pane, bool ready, float opacity);
 
+/** Draws the conversation pane with nothing in it: the same panel face the
+    conversation draws with a centered hint, shown while the room has no
+    computer player to select, so the right half never turns a bare hole. */
+void draw_conversation_empty(frame_state &frame, const rect &pane,
+                             float opacity);
+
 } // namespace mano::game::ui

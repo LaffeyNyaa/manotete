@@ -41,16 +41,38 @@ rect page_area(const frame_state &frame);
 /** The page area below the header row, with `gap` between the two. */
 rect page_body(const frame_state &frame, float gap);
 
+/** The fixed areas of a page panel: the panel fill, the stroke inset a
+    scrolling region inside it draws in, and the padding inset the content
+    lays out in. */
+struct page_boxes {
+    rect panel;
+    rect scroll;
+    rect content;
+};
+
+/** Lays out the page body as one inset panel, with `gap` below the header and
+    `padding` between the content and the panel's stroke. */
+page_boxes page_panel_boxes(const frame_state &frame, float gap, float padding);
+
+/** Draws a page panel's fill and border, shared by every list and edit page. */
+void page_panel(frame_state &frame, const rect &box);
+
 /** The box of a right-aligned header action of `width`, kept clear of the frame
     rate readout in the corner. */
 rect header_action_box(const frame_state &frame, float width);
 
+/** The width a button needs for `label`, with `padding` between the text and
+    the border on each side; the script editor passes its narrower padding. */
 float button_width(const frame_state &frame, std::string_view label,
-                   int size = 18);
+                   int size = 18, float padding = 12.0f);
 
 rect button_box(const frame_state &frame, engine::ui::point at,
                 std::string_view label, int size = 18, float height = 36.0f,
                 float padding = 12.0f);
+
+/** Draws a right-aligned header action and reports whether it was pressed. */
+bool draw_header_action(frame_state &frame, widget_id id,
+                        std::string_view label);
 
 /** Returns whether the back button was pressed; Escape goes through the same
     path once the screen below has not consumed it. */
@@ -63,8 +85,13 @@ float label(frame_state &frame, const rect &box, std::string_view text,
             const engine::ui::color &tint = engine::ui::theme::body_text,
             engine::ui::text_align align = engine::ui::text_align::Left);
 
+/** The toolkit centres a 16dp caption 2dp above the reference layout's block
+    field row, so block rows nudge the caption box down while flex rows do
+    not. */
+inline constexpr float field_caption_shift = 2.0f;
+
 void field_label(frame_state &frame, const rect &box, std::string_view text,
-                 float alpha = 1.0f);
+                 float alpha = 1.0f, float shift = 0.0f);
 
 /** An uploaded asset texture together with the size of its image. */
 struct image {

@@ -73,7 +73,7 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
     }
 
     const engine::ui::text_style muted_style = engine::ui::make_text_style(
-        18, faded(engine::ui::theme::secondary, alpha),
+        18, engine::ui::theme::secondary.scaled_alpha(alpha),
         engine::ui::text_align::Left, 22.0f);
 
     const float y = top + row_height + 13.0f;

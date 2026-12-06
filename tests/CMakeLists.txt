@@ -47,6 +47,7 @@ add_executable(
     src/test_typewriter.cpp
     src/test_ui_dialogs.cpp
     src/test_ui_scale.cpp
+    src/test_ui_text_layout.cpp
     src/test_ui_touch.cpp
     src/test_ui_widgets.cpp
     src/test_video_timeline.cpp

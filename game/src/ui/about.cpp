@@ -123,13 +123,6 @@ float content_width(const rect &region) {
     return std::max(1.0f, region.w - scrollbar_width - scroll_gap);
 }
 
-void draw_panel(frame_state &frame, const rect &box) {
-    const corners radius{theme::panel_radius};
-
-    frame.draw->fill_rounded(box, theme::panel, radius);
-    frame.draw->stroke(box, theme::border, radius, theme::stroke);
-}
-
 /** The selected row keeps an accent face so the current document is obvious at
     a glance even while the list scrolls. */
 bool draw_row(frame_state &frame, widget_id id, const rect &box,
@@ -342,8 +335,8 @@ void draw_about(core::state &game) {
                            body.right() - left_panel.right() - column_gap,
                            height};
 
-    draw_panel(frame, left_panel);
-    draw_panel(frame, right_panel);
+    page_panel(frame, left_panel);
+    page_panel(frame, right_panel);
 
     const rect left_inner = left_panel.inset(panel_padding);
     const rect right_inner = right_panel.inset(panel_padding);

@@ -1,0 +1,140 @@
+#include "mano/engine/ui/text_area_mapping.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+
+#include "mano/engine/core/utf8.h"
+
+#include "mano/engine/ui/text_layout.h"
+#include "mano/engine/ui/text_unicode.h"
+
+namespace mano::engine::ui::text_detail {
+
+using core::utf8_codepoint;
+using core::utf8_decode;
+using core::utf8_previous;
+
+std::size_t row_at_y(const text_layout &layout, float first_top, float row_step,
+                     float y) {
+    std::size_t row = 0;
+    float top = first_top;
+
+    while (row + 1 < layout.lines.size() && y >= top + row_step) {
+        top += row_step;
+        ++row;
+    }
+
+    return row;
+}
+
+text_row_position pointer_position(text_engine &engine,
+                                   const text_layout &layout,
+                                   const text_style &style, const rect &content,
+                                   float scroll_shown, float row_step,
+                                   const point &at) {
+    const std::size_t row =
+        row_at_y(layout, content.y - scroll_shown, row_step, at.y);
+
+    return {row,
+            engine.caret_index(layout.lines[row], style, at.x - content.x)};
+}
+
+std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
+                              std::string_view run, const text_style &style,
+                              const rect &content, float scroll_shown,
+                              float row_step, const point &at) {
+    const text_row_position position = pointer_position(
+        engine, layout, style, content, scroll_shown, row_step, at);
+
+    return text_offset_at(layout, run, position.row, position.column);
+}
+
+std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
+                                            std::string_view run,
+                                            const text_row_position &position) {
+    const std::string_view line = layout.lines[position.row];
+    const std::size_t empty = text_offset_at(layout, run, position.row, 0);
+
+    if (line.empty()) {
+        return {empty, empty};
+    }
+
+    std::size_t probe = position.column < line.size()
+                            ? position.column
+                            : utf8_previous(line, line.size());
+
+    std::size_t begin = probe;
+    std::size_t end = probe;
+
+    const utf8_codepoint clicked = utf8_decode(line, probe);
+
+    const auto separated = [](char32_t code) {
+        return code == 0x20u || is_wide(static_cast<std::uint32_t>(code));
+    };
+
+    if (is_wide(clicked.code)) {
+        end += clicked.length;
+    } else if (clicked.code == 0x20u) {
+        while (begin > 0) {
+            const std::size_t previous = utf8_previous(line, begin);
+
+            if (utf8_decode(line, previous).code != 0x20u) {
+                break;
+            }
+
+            begin = previous;
+        }
+
+        while (end < line.size()) {
+            const utf8_codepoint decoded = utf8_decode(line, end);
+
+            if (decoded.code != 0x20u) {
+                break;
+            }
+
+            end += decoded.length;
+        }
+    } else {
+        while (begin > 0) {
+            const std::size_t previous = utf8_previous(line, begin);
+
+            if (separated(utf8_decode(line, previous).code)) {
+                break;
+            }
+
+            begin = previous;
+        }
+
+        while (end < line.size()) {
+            const utf8_codepoint decoded = utf8_decode(line, end);
+
+            if (separated(decoded.code)) {
+                break;
+            }
+
+            end += decoded.length;
+        }
+    }
+
+    return {text_offset_at(layout, run, position.row, begin),
+            text_offset_at(layout, run, position.row, end)};
+}
+
+caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
+                         std::string_view run, const text_style &style,
+                         const rect &content, float scroll_shown,
+                         float row_step, std::size_t offset) {
+    const text_row_position position = text_row_at(layout, run, offset);
+
+    const float x =
+        engine.caret_offset(layout.lines[position.row], style, position.column);
+
+    const float top =
+        content.y - scroll_shown + static_cast<float>(position.row) * row_step;
+
+    return {position.row, position.column, x, top};
+}
+
+} // namespace mano::engine::ui::text_detail

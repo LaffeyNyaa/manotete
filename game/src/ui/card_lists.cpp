@@ -34,42 +34,7 @@ using engine::ui::widget_key;
 constexpr float list_gap = 16.0f;
 constexpr float list_padding = 16.0f;
 
-struct list_boxes {
-    rect panel;
-    rect scroll;
-    rect content;
-};
-
-list_boxes list_layout(const frame_state &frame) {
-    const rect panel = page_body(frame, list_gap);
-
-    const rect scroll = panel.inset(engine::ui::theme::stroke);
-
-    return {panel,
-            scroll,
-
-            {scroll.x + list_padding, scroll.y + list_padding,
-             scroll.w - list_padding * 2.0f, scroll.h - list_padding * 2.0f}};
-}
-
-void draw_panel(frame_state &frame, const list_boxes &boxes) {
-    const engine::ui::corners radius{engine::ui::theme::panel_radius};
-
-    frame.draw->fill_rounded(boxes.panel, engine::ui::theme::panel, radius);
-
-    frame.draw->stroke(boxes.panel, engine::ui::theme::border, radius,
-                       engine::ui::theme::stroke);
-}
-
-bool draw_header_action(frame_state &frame, engine::ui::widget_id id,
-                        std::string_view label) {
-    const float width = button_width(frame, label);
-
-    return engine::ui::button(frame, id, header_action_box(frame, width),
-                              label);
-}
-
-void draw_loading(frame_state &frame, const list_boxes &boxes) {
+void draw_loading(frame_state &frame, const page_boxes &boxes) {
     const engine::ui::text_style style = engine::ui::make_text_style(
         18, engine::ui::theme::secondary, engine::ui::text_align::Center);
 
@@ -234,7 +199,7 @@ void draw_character_list(core::state &game) {
 
     card_list_state &view = *game.editor_view;
     frame_state &frame = game.ui->frame();
-    const list_boxes boxes = list_layout(frame);
+    const page_boxes boxes = page_panel_boxes(frame, list_gap, list_padding);
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
@@ -292,7 +257,7 @@ void draw_character_list(core::state &game) {
                               "manocharacter");
         }
 
-        draw_panel(frame, boxes);
+        page_panel(frame, boxes.panel);
 
         if (!ready) {
             draw_loading(frame, boxes);
@@ -354,7 +319,7 @@ void draw_map_list(core::state &game) {
 
     card_list_state &view = *game.editor_view;
     frame_state &frame = game.ui->frame();
-    const list_boxes boxes = list_layout(frame);
+    const page_boxes boxes = page_panel_boxes(frame, list_gap, list_padding);
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
@@ -405,7 +370,7 @@ void draw_map_list(core::state &game) {
                               engine::i18n::key::packageFilterMap, "manomap");
         }
 
-        draw_panel(frame, boxes);
+        page_panel(frame, boxes.panel);
 
         if (!ready) {
             draw_loading(frame, boxes);

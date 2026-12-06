@@ -217,13 +217,6 @@ struct character_state {
     int tts_index = 0;
     bool gender_open = false;
     bool tts_open = false;
-
-    /** The line start offsets of the edited persona text and the text they
-        were built from, kept so the persona box does not rescan the text
-        every frame; the content key makes a stale cache impossible. */
-    std::string persona_starts_text;
-
-    std::vector<std::size_t> persona_starts;
 };
 
 struct map_state {
@@ -516,12 +509,6 @@ struct script_state {
 
     /** The edited text of the selected line, kept while the keyboard types. */
     std::string line_text;
-
-    /** The line start offsets of `line_text` and the text they were built from,
-        kept so the text area does not rescan the dialogue every frame. */
-    std::string line_starts_text;
-
-    std::vector<std::size_t> line_starts;
 
     std::size_t text_scene = SIZE_MAX;
     std::size_t text_line = SIZE_MAX;

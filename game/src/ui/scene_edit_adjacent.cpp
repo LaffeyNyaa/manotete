@@ -406,7 +406,8 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float row_top = content.y + dialog_row_gap;
     const row_boxes row = split_row(content, row_top);
 
-    field_caption(frame, row.label, tr(engine::i18n::key::labelScene), opacity);
+    field_label(frame, row.label, tr(engine::i18n::key::labelScene), opacity,
+                field_caption_shift);
 
     std::vector<std::string> labels;
     labels.emplace_back(tr(engine::i18n::key::pickScene));

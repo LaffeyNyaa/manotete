@@ -14,6 +14,7 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
+#include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_edit_chrome.h"
 #include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/script_edit_preview.h"
@@ -391,7 +392,7 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
     const std::string_view remove_label =
         engine::i18n::tr(engine::i18n::key::commonDelete);
 
-    const float remove_width = chrome_button_width(frame, remove_label, 18, 10);
+    const float remove_width = button_width(frame, remove_label, 18, 10.0f);
 
     const text_style title_style = make_text_style(
         16, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -543,11 +544,10 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
     const std::string_view label =
         engine::i18n::tr(engine::i18n::key::scriptSpeakerAdd);
 
-    const float button_width =
-        chrome_button_width(frame, label, 18, add_button_padding);
+    const float add_width = button_width(frame, label, 18, add_button_padding);
 
     const rect box{x, bottom - left_padding_bottom - add_button_height,
-                   std::min(button_width, width), add_button_height};
+                   std::min(add_width, width), add_button_height};
 
     if (chrome_button(frame, widget_key("script-speaker-add"), box, label,
                       alpha, false, false, !state.preview_active, 18)) {

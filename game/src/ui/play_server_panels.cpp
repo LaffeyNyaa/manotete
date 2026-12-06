@@ -59,7 +59,6 @@ constexpr float kick_button_height = 26.0f;
 
 constexpr float broadcast_modal_width = 460.0f;
 constexpr float broadcast_modal_height = 184.0f;
-constexpr float broadcast_button_padding = 16.0f;
 
 std::string_view ping_text(std::uint32_t ping, std::array<char, 32> &buffer) {
     SDL_snprintf(buffer.data(), buffer.size(),
@@ -280,26 +279,16 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         state.kick_modal_open = true;
     }
 
-    /** The broadcast entry measures its own label: only it has a text-sized
-        width, the fixed rows would clip a localized label. */
-    const std::string_view broadcast_label =
-        engine::i18n::tr(engine::i18n::key::adminBroadcast);
-
-    const float broadcast_width =
-        frame.text->measure(broadcast_label,
-                            engine::ui::make_text_style(
-                                admin_button_size, engine::ui::theme::body_text,
-                                text_align::Left, 0.0f)) +
-        (broadcast_button_padding + engine::ui::theme::stroke) * 2.0f;
-
     const rect broadcast_box{body.x, kick_box.bottom() + admin_button_gap,
-                             broadcast_width, admin_button_height};
+                             body.w, admin_button_height};
 
     button_style broadcast_style = style;
     broadcast_style.disabled = !room.admin_logged;
 
     if (engine::ui::button(frame, widget_key("play-admin-broadcast"),
-                           broadcast_box, broadcast_label, broadcast_style) &&
+                           broadcast_box,
+                           engine::i18n::tr(engine::i18n::key::adminBroadcast),
+                           broadcast_style) &&
         room.admin_logged && game.session != nullptr) {
         state.broadcast_modal_open = true;
     }
@@ -438,7 +427,7 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
                 engine::i18n::tr(engine::i18n::key::adminBroadcastText),
                 opacity);
 
-    engine::ui::text_input(frame, widget_key("play-admin-broadcast"),
+    engine::ui::text_input(frame, widget_key("play-admin-broadcast-text"),
                            row.control, state.broadcast_text,
                            net::chat_capacity - 1, false, opacity);
 

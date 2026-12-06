@@ -23,7 +23,11 @@ namespace mano::game::play {
 namespace {
 
 constexpr std::size_t notice_queue_limit = 64;
-constexpr std::size_t history_limit = 256;
+
+/** Memory-only cap on the local history panel: it trims only the oldest
+    lines and is never synced whole, so it may run wider than what the server
+    retains; `history_restore_limit` governs the networked restore count. */
+constexpr std::size_t history_limit = 500;
 
 std::array<std::uint8_t, 3> player_color_of(const player &target) {
     if (!target.character.loaded ||

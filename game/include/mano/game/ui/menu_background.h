@@ -13,6 +13,8 @@ struct state;
 
 namespace mano::game::ui {
 
+struct menu_subtitle;
+
 /** Plays one recording as the main menu backdrop: the scene, its standing
     sprites and a fading subtitle for the audible utterance. The recording's
     timeline advances in real time while the watched scene wanders on its own,
@@ -49,6 +51,10 @@ class menu_background {
         playing and drop it from the bag even while its successor is still
         loading. */
     const std::string &directory() const;
+
+    /** The line the watched recording is saying, so the overlay can draw the
+        subtitle on the readout layer above every screen. */
+    const menu_subtitle &subtitle() const;
 
   private:
     struct impl;

@@ -21,11 +21,6 @@ constexpr float splash_track_radius = 12.0f;
 constexpr float splash_fade_in_speed = 6.0f;
 constexpr float splash_fade_out_speed = 4.0f;
 
-color fade_color(const color &value, float alpha) {
-    return value.with_alpha(
-        static_cast<std::uint8_t>(static_cast<float>(value.a) * alpha));
-}
-
 } // namespace
 
 void advance_splash_fade(float &alpha, float delta_time, bool shown) {
@@ -51,17 +46,17 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
                      viewport.center_y() - splash_panel_height * 0.5f,
                      splash_panel_width, splash_panel_height};
 
-    draw.fill_rounded(panel, fade_color(theme::dialog.with_alpha(0xF5), alpha),
+    draw.fill_rounded(panel, theme::dialog.with_alpha(0xF5).scaled_alpha(alpha),
                       theme::panel_radius);
 
-    draw.stroke(panel, fade_color(theme::border_strong, alpha),
+    draw.stroke(panel, theme::border_strong.scaled_alpha(alpha),
                 theme::panel_radius, theme::stroke);
 
     text_style title;
     title.size = 24;
     title.face = font_face::Title;
     title.align = text_align::Center;
-    title.tint = fade_color(theme::body_text, alpha);
+    title.tint = theme::body_text.scaled_alpha(alpha);
     title.line_height = splash_title_height;
 
     text.draw(draw,
@@ -79,18 +74,18 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
                          splash_title_gap,
                      panel.w - splash_padding * 2.0f, splash_track_height};
 
-    draw.fill_rounded(track, fade_color(theme::input, alpha),
+    draw.fill_rounded(track, theme::input.scaled_alpha(alpha),
                       splash_track_radius);
 
-    draw.stroke(track, fade_color(theme::border, alpha), splash_track_radius,
+    draw.stroke(track, theme::border.scaled_alpha(alpha), splash_track_radius,
                 theme::stroke);
 
     if (fraction > 0.0f) {
         const rect filled{track.x, track.y, track.w * fraction, track.h};
 
         draw.fill_gradient(filled,
-                           fade_color(theme::accent_gradient_top, alpha),
-                           fade_color(theme::accent_gradient_bottom, alpha),
+                           theme::accent_gradient_top.scaled_alpha(alpha),
+                           theme::accent_gradient_bottom.scaled_alpha(alpha),
                            splash_track_radius);
     }
 
@@ -102,7 +97,7 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
     text_style label;
     label.size = 14;
     label.align = text_align::Center;
-    label.tint = fade_color(theme::body_text, alpha);
+    label.tint = theme::body_text.scaled_alpha(alpha);
     label.line_height = track.h;
 
     text.draw(draw, percent, track, label);

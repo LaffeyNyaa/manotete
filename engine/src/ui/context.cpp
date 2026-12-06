@@ -352,9 +352,12 @@ void context::end_frame() {
     frame.interactive = true;
     frame.blocked = false;
 
-    // The screen reads this area from the previous frame, because popups paint
-    // after it; clearing here keeps a closed dropdown from blocking the wheel.
+    // The screen reads these areas from the previous frame, because popups
+    // paint after it; clearing here keeps a closed dropdown from blocking the
+    // wheel and a blurred text area from holding it.
     frame.popup_wheel_area = {};
+
+    frame.text_scroll_area = {};
 
     // Popups may queue further popups while they run; each sweep draws a layer
     // above the previous one instead of invalidating the list being iterated.
@@ -507,6 +510,7 @@ void context::clear_widgets() {
     impl_->frame.pressed_id = 0;
     impl_->frame.focus_id = 0;
     impl_->frame.popups.clear();
+    impl_->frame.text_scroll_area = {};
 }
 
 float context::scale() const { return impl_->scale; }

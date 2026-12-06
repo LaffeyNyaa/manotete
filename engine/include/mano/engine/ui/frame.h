@@ -23,6 +23,15 @@ struct key_event {
     bool repeat = false;
 };
 
+/** One state of a multi-line text area kept for undo: snapshots are stored
+    instead of inverse edits because an edit can replace an arbitrary range,
+    and their bounded count keeps the memory flat. */
+struct text_edit_snapshot {
+    std::string text;
+    std::size_t caret = 0;
+    std::size_t anchor = 0;
+};
+
 /** State a widget keeps between frames, such as its hover animation or the
     caret of a text field. */
 struct widget_state {
@@ -36,9 +45,40 @@ struct widget_state {
     bool enabled_known = false;
     float focus = 0.0f;
     float reveal = 0.0f;
-    float caret_phase = 0.0f;
+
+    /** The eased opacity the caret is painted with: it breathes while the field
+        sits idle, restarts fully visible on input or a click, and fades out
+        after the focus moves away. */
     float caret_opacity = 0.0f;
+
+    /** Position in the breathing blink, so the animation continues instead of
+        restarting on every frame the field keeps the focus. */
+    float caret_phase = 0.0f;
+
+    /** Whether the previous frame was focused, which tells a fresh focus from a
+        continuing one so the blink restarts at full opacity. */
     bool caret_focused = false;
+
+    /** Counts down after a press on a text field, so a second press inside the
+        window is a double click that selects a word. */
+    float click_timer = 0.0f;
+
+    /** Where the pointer went down; extending a selection waits until the
+        pointer really moves. */
+    point press_position{};
+
+    /** The text the undo history below belongs to, so a screen that swaps in
+        another line drops the history instead of replaying it into the wrong
+        text. */
+    std::string history_text;
+
+    /** Past states of the text area that undo replays; the editor bounds their
+        count so the memory stays flat. */
+    std::vector<text_edit_snapshot> undo;
+
+    /** States redo replays after an undo, cleared once a new edit lands. */
+    std::vector<text_edit_snapshot> redo;
+
     bool hovered = false;
     float scroll = 0.0f;
 
@@ -99,6 +139,13 @@ struct frame_state {
     /** The area of an open dropdown panel, so the wheel is left to the popup.
      */
     rect popup_wheel_area{};
+
+    /** The box of the text area that held the focus and could scroll when the
+        previous frame's popups ran, so an enclosing scroll region leaves the
+        wheel and the touch pan to it; the region draws before the area can
+        claim its box, which is why only the previous frame's claim is visible
+        here. */
+    rect text_scroll_area{};
 
     touch_gesture touch;
 

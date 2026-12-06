@@ -35,17 +35,6 @@
 
 namespace mano::game::ui {
 
-void field_caption(frame_state &frame, const rect &box, std::string_view text,
-                   float alpha) {
-    // The toolkit centres the 16dp caption above the reference baseline.
-    constexpr float shift = 2.0f;
-
-    label(frame, {box.x, box.y + shift, box.w, box.h}, text,
-
-          static_cast<int>(engine::ui::theme::small_size),
-          engine::ui::theme::secondary.scaled_alpha(alpha));
-}
-
 namespace {
 
 using engine::i18n::tr;
@@ -59,7 +48,6 @@ constexpr float pi = std::numbers::pi_v<float>;
 
 constexpr float body_top_gap = 16.0f;
 constexpr float panel_padding = 16.0f;
-constexpr float panel_radius = 12.0f;
 constexpr float scrollbar_width = 10.0f;
 
 constexpr float preview_width = 384.0f;
@@ -242,7 +230,9 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
                     data::map &map_data, data::scene &item, const rect &area,
                     float top, panel_block &covered) {
     const row_boxes row = split_row(area, top);
-    field_caption(frame, row.label, tr(engine::i18n::key::sceneMusic));
+
+    field_label(frame, row.label, tr(engine::i18n::key::sceneMusic), 1.0f,
+                field_caption_shift);
 
     const widget_id id = widget_key("dd-music");
 
@@ -276,7 +266,9 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
 void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
                    data::scene &item, const rect &area, float top) {
     const row_boxes row = split_row(area, top);
-    field_caption(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho));
+
+    field_label(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho), 1.0f,
+                field_caption_shift);
 
     const rect row_box{area.x, top, area.w, engine::ui::row_height};
     const widget_id row_id = widget_key("scene-indoor-echo-row");
@@ -383,10 +375,12 @@ void draw_scene_edit(core::state &game) {
     }
 
     frame.draw->fill_rounded(layout.panel, engine::ui::theme::panel,
-                             corners{panel_radius});
+                             corners{engine::ui::theme::panel_radius});
 
     frame.draw->stroke(layout.panel, engine::ui::theme::border,
-                       corners{panel_radius}, engine::ui::theme::stroke);
+                       corners{engine::ui::theme::panel_radius},
+
+                       engine::ui::theme::stroke);
 
     std::optional<input_block> outside;
 
@@ -443,7 +437,9 @@ void draw_scene_edit(core::state &game) {
     const float origin = layout.content_top - offset;
 
     const row_boxes name_row = split_row(area, origin + name_top);
-    field_caption(frame, name_row.label, tr(engine::i18n::key::sceneName));
+
+    field_label(frame, name_row.label, tr(engine::i18n::key::sceneName), 1.0f,
+                field_caption_shift);
 
     const engine::ui::text_input_result name_result = text_field(
         frame, widget_key("scene-name"), name_row.control, view.name);
@@ -480,25 +476,33 @@ void draw_scene_edit(core::state &game) {
                   tr(engine::i18n::key::scenePosition));
 
     const row_boxes x_row = split_row(area, origin + x_top);
-    field_caption(frame, x_row.label, tr(engine::i18n::key::scenePositionX));
+
+    field_label(frame, x_row.label, tr(engine::i18n::key::scenePositionX), 1.0f,
+                field_caption_shift);
 
     const engine::ui::text_input_result x_result =
         text_field(frame, widget_key("scene-x"), x_row.control, view.x);
 
     const row_boxes y_row = split_row(area, origin + y_top);
-    field_caption(frame, y_row.label, tr(engine::i18n::key::scenePositionY));
+
+    field_label(frame, y_row.label, tr(engine::i18n::key::scenePositionY), 1.0f,
+                field_caption_shift);
 
     const engine::ui::text_input_result y_result =
         text_field(frame, widget_key("scene-y"), y_row.control, view.y);
 
     const row_boxes z_row = split_row(area, origin + z_top);
-    field_caption(frame, z_row.label, tr(engine::i18n::key::scenePositionZ));
+
+    field_label(frame, z_row.label, tr(engine::i18n::key::scenePositionZ), 1.0f,
+                field_caption_shift);
 
     const engine::ui::text_input_result z_result =
         text_field(frame, widget_key("scene-z"), z_row.control, view.z);
 
     const row_boxes yaw_row = split_row(area, origin + yaw_top);
-    field_caption(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing));
+
+    field_label(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing), 1.0f,
+                field_caption_shift);
 
     const engine::ui::text_input_result yaw_result =
         text_field(frame, widget_key("scene-yaw"), yaw_row.control, view.yaw);

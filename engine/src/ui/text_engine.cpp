@@ -90,6 +90,13 @@ float text_engine::measure_height(std::string_view text,
     return built.height;
 }
 
+const text_detail::text_layout &text_engine::layout(std::string_view text,
+                                                    const text_style &style,
+                                                    float width) const {
+    return text_detail::get_layout(impl_->state, text, style, width, style.wrap,
+                                   style.ellipsis);
+}
+
 float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
                         const text_style &style) {
     text_engine_state &state = impl_->state;

@@ -50,6 +50,12 @@ constexpr float bots_footer_gap = 16.0f;
 constexpr float bots_dot_size = 12.0f;
 constexpr int bots_status_size = 14;
 
+/** The list column's inner top and bottom padding, taken from the
+    conversation pane's content inset so both columns start their lines on
+    the same top edge and the last row clears the pane bottom when the list
+    scrolls to its end. */
+constexpr float bots_list_padding = bots_text_padding;
+
 /** The per-bot conversation copy stops growing here, the way the session log
     does; older lines drop and the "view more" control can fetch them again. */
 constexpr std::size_t bots_view_limit = 2000;
@@ -216,14 +222,15 @@ void draw_bots_list(frame_state &frame, play_state &state,
     const float stride = engine::ui::row_height + bots_row_gap;
 
     const float list_content =
-        stride * static_cast<float>(session_data.bots.size());
+        stride * static_cast<float>(session_data.bots.size()) +
+        bots_list_padding * 2.0f;
 
     const widget_id list_scroll = widget_key("play-bots-list-scroll");
 
     const float offset =
         engine::ui::scroll_area(frame, list_scroll, list_box, list_content);
 
-    float y = list_box.y - offset;
+    float y = list_box.y + bots_list_padding - offset;
 
     for (std::size_t index = 0; index < session_data.bots.size(); ++index) {
         const net::bot_info &row = session_data.bots[index];
@@ -420,14 +427,15 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
         core::active_play_driver(game)->submit_kick(bot->player_id);
     }
 
-    if (bot != nullptr) {
-        const rect pane{list_box.right() + bots_pane_gap, body.y,
-                        body.right() - list_box.right() - bots_pane_gap,
-                        body.h};
+    const rect pane{list_box.right() + bots_pane_gap, body.y,
+                    body.right() - list_box.right() - bots_pane_gap, body.h};
 
+    if (bot != nullptr) {
         draw_conversation(session_data, frame, *bot,
                           state.bots_views[state.bots_selected], pane, ready,
                           opacity);
+    } else {
+        draw_conversation_empty(frame, pane, opacity);
     }
 
     const std::string_view close_label = engine::i18n::tr(key::commonClose);

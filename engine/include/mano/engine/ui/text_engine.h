@@ -16,6 +16,12 @@ namespace mano::engine::ui {
 /** Which end of an overlong single line `text_engine::elide` keeps. */
 enum class elide_side { End, Start };
 
+namespace text_detail {
+
+struct text_layout;
+
+} // namespace text_detail
+
 /** Lays out and paints text from the system fonts: it bakes glyphs into a
     distance-field atlas once, breaks lines for the CJK and Latin scripts the
     game ships in, and caches the measured layouts. */
@@ -45,6 +51,12 @@ class text_engine {
     /** Height the text would occupy inside a box of the given width, in dp. */
     float measure_height(std::string_view text, const text_style &style,
                          float width) const;
+
+    /** The visual rows the text wraps into inside a box of the given width,
+       with each row's source start, so a multi-line editor maps its caret and
+        selection through the same rows it draws. */
+    const text_detail::text_layout &
+    layout(std::string_view text, const text_style &style, float width) const;
 
     /** Lays the text out inside a box and adds its glyphs to the draw list;
         returns the height the text occupied, in dp. */

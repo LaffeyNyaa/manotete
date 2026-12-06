@@ -192,37 +192,6 @@ const std::string &progress_detail(const video::export_job::settings &chosen) {
     return cached.text;
 }
 
-/** Dims the screen behind a dialog that may still be fading; the engine
-    backdrop has one fixed opacity, so the dialog's own fade scales the dim. */
-void dim_backdrop(frame_state &frame, float opacity) {
-    frame.draw->fill(frame.viewport,
-                     engine::ui::theme::dim.scaled_alpha(opacity));
-}
-
-/** Draws the value a dropdown currently shows without any input, so a fading
-    dialog can dim it: the live dropdown_button takes no opacity. */
-void faded_value_box(frame_state &frame, const rect &box,
-                     std::string_view value, float opacity) {
-    const engine::ui::corners radius{engine::ui::theme::control_radius};
-
-    frame.draw->fill_rounded(
-        box, engine::ui::theme::control.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(box, engine::ui::theme::border.scaled_alpha(opacity),
-                       radius, engine::ui::theme::stroke);
-
-    label(frame,
-          box.inset(engine::ui::theme::stroke, 0.0f, engine::ui::theme::stroke,
-                    0.0f),
-          value, 18, engine::ui::theme::body_text.scaled_alpha(opacity),
-          engine::ui::text_align::Center);
-
-    label(frame, {box.right() - 40.0f, box.y, 30.0f, box.h}, "\xE2\x96\xBC", 18,
-
-          engine::ui::theme::secondary.scaled_alpha(opacity),
-          engine::ui::text_align::Center);
-}
-
 /** Whether the chosen target already exists on disk; a content URI only
     resolves through the Android picker, so it is never probed as a path. */
 bool target_exists(const std::string &path) {
@@ -274,14 +243,12 @@ void start_export(core::state &game, video_export_session &session) {
     }
 }
 
-/** Draws one labeled dropdown row of the settings dialog; while the dialog is
-    still fading it shows the plain value, because the live dropdown button
-    cannot take the dialog's opacity. */
+/** Draws one labeled dropdown row of the settings dialog; the widget takes the
+    dialog's opacity, so a fading dialog dims it and ignores its input. */
 void draw_choice_row(frame_state &frame, panel_block &block,
                      const row_boxes &row, std::string_view label_text,
                      const std::vector<std::string> &options, int &selected,
-                     bool &open, engine::ui::widget_id id, float opacity,
-                     bool settled) {
+                     bool &open, engine::ui::widget_id id, float opacity) {
     field_label(frame, row.label, label_text, opacity);
 
     if (options.empty()) {
@@ -291,17 +258,11 @@ void draw_choice_row(frame_state &frame, panel_block &block,
     const int shown =
         std::clamp(selected, 0, static_cast<int>(options.size()) - 1);
 
-    if (!settled) {
-        faded_value_box(frame, row.control,
-                        options[static_cast<std::size_t>(shown)], opacity);
-
-        return;
-    }
-
     dropdown_state state{open, shown};
 
-    dropdown_field(frame, id, row.control, options, state,
-                   [&selected](int picked) { selected = picked; });
+    dropdown_field(
+        frame, id, row.control, options, state,
+        [&selected](int picked) { selected = picked; }, true, opacity);
 
     open = state.open;
     block.cover(open, row.control, options.size());
@@ -359,7 +320,6 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
 void draw_setting_rows(frame_state &frame, core::state &game,
                        video_export_session &session, panel_block &block,
                        const rect &content, float opacity) {
-    const bool settled = session.settings.settled();
     float top = content.y + row_gap;
 
     const row_boxes resolution_row = split_row(content, top);
@@ -368,7 +328,7 @@ void draw_setting_rows(frame_state &frame, core::state &game,
                     engine::i18n::tr(key::videoExportResolution),
                     labels().resolutions, session.resolution,
                     session.resolution_open,
-                    widget_key("video-export-resolution"), opacity, settled);
+                    widget_key("video-export-resolution"), opacity);
 
     top += engine::ui::row_height + row_gap;
 
@@ -378,7 +338,7 @@ void draw_setting_rows(frame_state &frame, core::state &game,
                     engine::i18n::tr(key::videoExportFrameRate),
                     labels().frame_rates, session.frame_rate,
                     session.frame_rate_open, widget_key("video-export-fps"),
-                    opacity, settled);
+                    opacity);
 
     top += engine::ui::row_height + row_gap;
 
@@ -488,7 +448,7 @@ void draw_settings(core::state &game) {
         (static_cast<float>(frame.dp_height) - settings_height) * 0.5f,
         settings_width, settings_height};
 
-    dim_backdrop(frame, opacity);
+    engine::ui::modal_backdrop(frame, opacity);
 
     const rect content = dialog_panel(
         frame, panel, engine::i18n::tr(key::videoExportSettings), opacity);
@@ -678,7 +638,7 @@ void draw_progress(core::state &game) {
         (static_cast<float>(frame.dp_height) - progress_height) * 0.5f,
         progress_width, progress_height};
 
-    dim_backdrop(frame, opacity);
+    engine::ui::modal_backdrop(frame, opacity);
 
     const rect content =
         dialog_panel(frame, panel, session.progress_title, opacity);

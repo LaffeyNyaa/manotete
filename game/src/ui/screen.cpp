@@ -14,7 +14,6 @@ namespace mano::game::ui {
 
 namespace {
 
-constexpr float button_padding = 12.0f;
 constexpr float back_minimum_width = 146.0f;
 constexpr float title_gap = 12.0f;
 constexpr float title_padding = 10.0f;
@@ -37,28 +36,52 @@ rect page_body(const frame_state &frame, float gap) {
             area.h - header_height - gap};
 }
 
+page_boxes page_panel_boxes(const frame_state &frame, float gap,
+                            float padding) {
+    const rect panel = page_body(frame, gap);
+    const rect scroll = panel.inset(engine::ui::theme::stroke);
+
+    return {panel,
+            scroll,
+
+            {scroll.x + padding, scroll.y + padding, scroll.w - padding * 2.0f,
+             scroll.h - padding * 2.0f}};
+}
+
 rect header_action_box(const frame_state &frame, float width) {
     return {static_cast<float>(frame.dp_width) - header_action_margin - width,
             page_padding_y, width, header_action_height};
 }
 
-float button_width(const frame_state &frame, std::string_view text, int size) {
+void page_panel(frame_state &frame, const rect &box) {
+    const engine::ui::corners radius{engine::ui::theme::panel_radius};
+
+    frame.draw->fill_rounded(box, engine::ui::theme::panel, radius);
+
+    frame.draw->stroke(box, engine::ui::theme::border, radius,
+                       engine::ui::theme::stroke);
+}
+
+float button_width(const frame_state &frame, std::string_view text, int size,
+                   float padding) {
     const engine::ui::text_style style = engine::ui::make_text_style(
         size, engine::ui::theme::body_text, engine::ui::text_align::Left);
 
     return frame.text->measure(text, style) +
-           (button_padding + engine::ui::theme::stroke) * 2.0f;
+           (padding + engine::ui::theme::stroke) * 2.0f;
 }
 
 rect button_box(const frame_state &frame, engine::ui::point at,
                 std::string_view text, int size, float height, float padding) {
-    const engine::ui::text_style style = engine::ui::make_text_style(
-        size, engine::ui::theme::body_text, engine::ui::text_align::Left);
-
-    const float width = frame.text->measure(text, style) +
-                        (padding + engine::ui::theme::stroke) * 2.0f;
+    const float width = button_width(frame, text, size, padding);
 
     return rect{at.x, at.y, width, height};
+}
+
+bool draw_header_action(frame_state &frame, widget_id id,
+                        std::string_view text) {
+    return engine::ui::button(
+        frame, id, header_action_box(frame, button_width(frame, text)), text);
 }
 
 bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
@@ -126,13 +149,11 @@ float label(frame_state &frame, const rect &box, std::string_view text,
 }
 
 void field_label(frame_state &frame, const rect &box, std::string_view text,
-                 float alpha) {
-    engine::ui::text_style style = engine::ui::make_text_style(
-        static_cast<int>(engine::ui::theme::small_size),
-        engine::ui::theme::secondary.scaled_alpha(alpha),
-        engine::ui::text_align::Left, box.h);
+                 float alpha, float shift) {
+    label(frame, {box.x, box.y + shift, box.w, box.h}, text,
 
-    frame.text->draw(*frame.draw, text, box, style);
+          static_cast<int>(engine::ui::theme::small_size),
+          engine::ui::theme::secondary.scaled_alpha(alpha));
 }
 
 float image::aspect() const {

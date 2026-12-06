@@ -517,14 +517,16 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
 
         if (frame.interactive && !frame.blocked && frame.hot(box) &&
             frame.wheel != 0.0f && !frame.wheel_used &&
-            !frame.popup_wheel_area.contains(frame.mouse)) {
+            !frame.popup_wheel_area.contains(frame.mouse) &&
+            !frame.text_scroll_area.contains(frame.mouse)) {
             state.scroll -= frame.wheel * wheel_step;
             frame.wheel_used = true;
         }
 
         if (frame.interactive && !frame.blocked && frame.hot(box) &&
             frame.touch.panning &&
-            !frame.popup_wheel_area.contains(frame.mouse)) {
+            !frame.popup_wheel_area.contains(frame.mouse) &&
+            !frame.text_scroll_area.contains(frame.mouse)) {
             state.scroll -= frame.touch.pan_delta.y;
             follow_pointer = true;
         }
