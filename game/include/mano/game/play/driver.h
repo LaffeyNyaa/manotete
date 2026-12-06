@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "mano/game/data/tone.h"
+
 namespace mano::game::play {
 
 /** The local playback of one history utterance, so the panel's button beside
@@ -41,7 +43,10 @@ class driver {
     virtual bool can_speak() const = 0;
     virtual std::uint32_t cooldown_remaining(std::uint64_t now_ms) const = 0;
 
-    virtual void submit_chat(std::string_view text) = 0;
+    /** Speaks one line with the expressive delivery the player picked; a driver
+        that cannot synthesize speech, such as a replay, ignores the tone. */
+    virtual void submit_chat(std::string_view text, data::tts_tone tone) = 0;
+
     virtual void submit_move(int scene) = 0;
     virtual void submit_stand(std::uint32_t target) = 0;
     virtual void submit_expression(std::uint32_t index) = 0;

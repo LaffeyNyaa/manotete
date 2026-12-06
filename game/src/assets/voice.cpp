@@ -328,13 +328,12 @@ voice_phase voice::phase() const {
     return impl_->runtime.phase;
 }
 
-std::uint32_t voice::enqueue(std::uint32_t speaker, std::int32_t scene,
-                             const std::string &text,
-                             const std::string &speaker_path,
-                             const std::string &language,
-                             const std::string &target_language,
-                             const data::term *terms, std::size_t term_count,
-                             const std::string &reference_id) {
+std::uint32_t
+voice::enqueue(std::uint32_t speaker, std::int32_t scene,
+               const std::string &text, const std::string &speaker_path,
+               const std::string &language, const std::string &target_language,
+               const data::term *terms, std::size_t term_count,
+               const std::string &reference_id, data::tts_tone tone) {
     if (text.empty()) {
         return 0;
     }
@@ -362,6 +361,7 @@ std::uint32_t voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     request.utterance = runtime.next_utterance++;
     request.text = text;
     request.speaker_path = speaker_path;
+    request.tone = tone;
 
     if (runtime.tts_online && runtime.online_config.tts_provider ==
                                   engine::online::fishaudio_provider_id) {

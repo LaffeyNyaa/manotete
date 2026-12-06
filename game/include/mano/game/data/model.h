@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "mano/game/data/script.h"
+#include "mano/game/data/tone.h"
 
 namespace mano::game::data {
 

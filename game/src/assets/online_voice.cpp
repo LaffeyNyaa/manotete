@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/wav.h"
+#include "mano/engine/online/dashscope.h"
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/tokenhub.h"
 
@@ -25,6 +27,56 @@ constexpr float clone_min_seconds = 10.0f;
 constexpr std::size_t clone_max_seconds = 20;
 constexpr std::chrono::seconds clone_poll_interval(1);
 constexpr std::chrono::seconds clone_deploy_limit(15);
+
+/** The natural-language delivery prompt of each tone, as the DashScope speech
+    models read it from `input.instruction`. Empty means the default delivery.
+    Kept under the provider's count limit: a Chinese character costs two. */
+constexpr std::string_view tone_instructions[] = {
+    "",
+    "用开心、愉快的语气说。",
+    "用悲伤、低落的语气说。",
+    "用生气、愤怒的语气说。",
+    "用温柔、轻柔的语气说。",
+    "用激动、兴奋的语气说。",
+    "用害怕、紧张的语气说。",
+};
+
+/** The inline delivery tag of each tone, prefixed to the text for Fish, whose
+    request body has no delivery field. Empty means the default delivery. */
+constexpr std::string_view tone_tags[] = {
+    "", "happy", "sad", "angry", "soft tone", "excited", "scared",
+};
+
+template <typename Range>
+bool listed(const Range &values, std::string_view value) {
+    for (const std::string_view item : values) {
+        if (item == value) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::string tone_prompt(data::tts_tone tone) {
+    const auto index = static_cast<std::size_t>(tone);
+
+    if (index >= std::size(tone_instructions)) {
+        return {};
+    }
+
+    return std::string(tone_instructions[index]);
+}
+
+std::string tone_tag(data::tts_tone tone) {
+    const auto index = static_cast<std::size_t>(tone);
+
+    if (index >= std::size(tone_tags)) {
+        return {};
+    }
+
+    return std::string(tone_tags[index]);
+}
 
 /** Fills `error` with a localized reason, so a failure the loading screen shows
     reads as a whole sentence there and the log can name the file itself. */
@@ -232,6 +284,23 @@ bool voice_source_available(bool online, std::string_view provider,
     return !sample.empty();
 }
 
+bool tts_supports_tone(bool tts_online, std::string_view provider,
+                       std::string_view model) {
+    if (!tts_online) {
+        return false;
+    }
+
+    if (provider == engine::online::fishaudio_provider_id) {
+        return listed(engine::online::fishaudio_tts_model_ids, model);
+    }
+
+    if (provider.empty() || provider == engine::online::dashscope_provider_id) {
+        return listed(engine::online::dashscope_tts_model_ids, model);
+    }
+
+    return false;
+}
+
 bool translate_online(const engine::online::dashscope_client &client,
                       const voice_online_config &config,
                       const std::string &text,
@@ -258,7 +327,7 @@ bool translate_online(const engine::online::dashscope_client &client,
 bool synthesize_online(const engine::online::dashscope_client &client,
                        const voice_online_config &config,
                        const std::string &text, const std::string &voice_id,
-                       const std::string &language_hint,
+                       const std::string &language_hint, data::tts_tone tone,
                        const std::function<bool()> &cancelled,
                        const std::function<void(std::vector<std::int16_t>,
                                                 std::uint32_t)> &on_pcm) {
@@ -275,15 +344,24 @@ bool synthesize_online(const engine::online::dashscope_client &client,
         on_pcm(std::vector<std::int16_t>(samples, samples + count), rate);
     };
 
+    const bool toned =
+        tts_supports_tone(true, config.tts_provider, config.tts_model);
+
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         const engine::online::fishaudio_client fish;
 
-        fish.tts_stream(config.tts_key, config.tts_model, text, voice_id,
+        const std::string tag = toned ? tone_tag(tone) : std::string{};
+
+        const std::string tagged = tag.empty() ? text : '[' + tag + "] " + text;
+
+        fish.tts_stream(config.tts_key, config.tts_model, tagged, voice_id,
                         cancelled, on_chunk);
     } else if (config.tts_provider.empty() ||
                config.tts_provider == engine::online::dashscope_provider_id) {
+        const std::string instruction = toned ? tone_prompt(tone) : "";
+
         client.tts_stream(config.tts_key, config.tts_model, text, voice_id,
-                          language_hint, cancelled, on_chunk);
+                          language_hint, instruction, cancelled, on_chunk);
     }
 
     return delivered;

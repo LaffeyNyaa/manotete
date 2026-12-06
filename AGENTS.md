@@ -170,6 +170,7 @@
 - Translation calls the provider's dedicated endpoint: DashScope's native Qwen-MT API or TokenHub's Hy-MT3 `/v1/api/translations`. TokenHub is mainland-only (`tokenhub-cn-guangzhou`); its keys are bound to one site, so never offer the Singapore site.
 - Delivered speech is authoritative: once any audio arrives from an online service, the stage succeeds; only zero audio is an error.
 - DashScope sends `input.language_hints` only for an utterance that was translated, using the translation target's TTS code, never the MT display name; an untranslated utterance sends no hint and lets the service detect the language itself. Fish has no language parameter and never receives a hint.
+- A delivery tone reaches a model only where that model documents one: DashScope reads the natural-language `input.instruction`, Fish reads an inline bracket tag prefixed to the text after translation, and the local model never gets a prompt; the default tone sends nothing, and an unknown model is left untouched instead of receiving a prompt the service might reject.
 
 # Screens
 
@@ -228,7 +229,7 @@
 
 ## Main game
 
-- Standing, move and expression menus always end with a `Close menu` row.
+- Standing, move, expression and tone menus always end with a `Close menu` row.
 - The dialog box keeps a fixed height; overflowing text scrolls with the wheel or a one-finger drag.
 - The dialog text types in with the newest character fading in, and a new utterance restarts the reveal from the first character.
 - A status text change (such as `Translating` to `Synthesizing`) fades the old text out first and then fades the new text in; never swap directly.

@@ -215,7 +215,7 @@ void send_play_chat(core::state &game, play_state &state) {
         return;
     }
 
-    driver->submit_chat(state.chat);
+    driver->submit_chat(state.chat, state.tone);
     state.chat.clear();
 }
 

@@ -25,6 +25,7 @@ using mano::game::data::script_name_available;
 using mano::game::data::script_name_trim;
 using mano::game::data::script_voice_name;
 using mano::game::data::store;
+using mano::game::data::tts_tone;
 
 void write_file(const std::string &path, const std::string &text) {
     std::ofstream stream(path, std::ios::binary);
@@ -348,6 +349,78 @@ TEST_CASE("script creation stays on disk only after save", "[script]") {
     {
         store user_store(user_dir);
         REQUIRE(user_store.scripts().empty());
+    }
+
+    mano::tests::remove_temp_dir(user_dir);
+}
+
+TEST_CASE("script line tones round-trip through script.json", "[script]") {
+    const std::string user_dir = mano::tests::make_temp_dir();
+
+    {
+        store user_store(user_dir);
+        script_document &script = user_store.script_create("Story");
+        REQUIRE(script.scene_add("hall", 0) == 0);
+        REQUIRE(script.line_add(0, "hello") == 0);
+        script.scenes[0].lines[0].tone = tts_tone::Fearful;
+        REQUIRE(user_store.script_save(script));
+    }
+
+    {
+        store user_store(user_dir);
+        REQUIRE(user_store.scripts().size() == 1);
+        REQUIRE(user_store.scripts()[0].scenes.size() == 1);
+        REQUIRE(user_store.scripts()[0].scenes[0].lines.size() == 1);
+
+        REQUIRE(user_store.scripts()[0].scenes[0].lines[0].tone ==
+                tts_tone::Fearful);
+    }
+
+    mano::tests::remove_temp_dir(user_dir);
+}
+
+TEST_CASE("script lines without a valid tone load the default tone",
+          "[script]") {
+    const std::string user_dir = mano::tests::make_temp_dir();
+
+    const std::string script_dir =
+        mano::engine::platform::file::join(user_dir, "scripts/s_1");
+
+    mano::engine::platform::file::make_dir(script_dir);
+
+    write_file(mano::engine::platform::file::join(script_dir, "script.json"),
+               R"({
+                    "id": "s_1",
+                    "name": "tones",
+                    "scenes": [
+                        {
+                            "name": "hall",
+                            "map_scene": 0,
+                            "lines": [
+                                {"text": "missing"},
+                                {"text": "too high", "tone": 99},
+                                {"text": "removed tone", "tone": 7},
+                                {"text": "negative", "tone": -1},
+                                {"text": "not an integer", "tone": "loud"},
+                                {"text": "valid", "tone": 6}
+                            ]
+                        }
+                    ]
+                })");
+
+    {
+        store user_store(user_dir);
+        REQUIRE(user_store.scripts().size() == 1);
+
+        const script_document &script = user_store.scripts()[0];
+        REQUIRE(script.scenes.size() == 1);
+        REQUIRE(script.scenes[0].lines.size() == 6);
+        REQUIRE(script.scenes[0].lines[0].tone == tts_tone::Default);
+        REQUIRE(script.scenes[0].lines[1].tone == tts_tone::Default);
+        REQUIRE(script.scenes[0].lines[2].tone == tts_tone::Default);
+        REQUIRE(script.scenes[0].lines[3].tone == tts_tone::Default);
+        REQUIRE(script.scenes[0].lines[4].tone == tts_tone::Default);
+        REQUIRE(script.scenes[0].lines[5].tone == tts_tone::Fearful);
     }
 
     mano::tests::remove_temp_dir(user_dir);

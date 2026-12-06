@@ -432,6 +432,7 @@ std::vector<player> apply_room_state(room &target,
     target.voice_translation = state.voice_translation != 0;
     target.voice_online = state.voice_online != 0;
     target.voice_fish = state.voice_fish != 0;
+    target.voice_tone = state.voice_tone != 0;
 
     const std::size_t count =
         SDL_min(static_cast<std::size_t>(state.count), net::max_players);

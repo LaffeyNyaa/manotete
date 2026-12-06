@@ -17,6 +17,7 @@
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/net/resource_store.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/room.h"
@@ -207,6 +208,17 @@ net::message_room_state initial_room_state(const net::session &session) {
     snapshot.voice_fish = session.room_state_seen
                               ? session.last_room_state.voice_fish
                               : static_cast<std::uint8_t>(fish_online ? 1 : 0);
+
+    const bool tone_online = assets::tts_supports_tone(
+        session.voice_synthesis && session.voice_backend.tts_online,
+        session.voice_backend.online.tts_provider,
+        session.voice_backend.online.tts_model);
+
+    /** A joined client never receives the host's provider config, so only the
+        room snapshots tell it the backend's delivery capability. */
+    snapshot.voice_tone = session.room_state_seen
+                              ? session.last_room_state.voice_tone
+                              : static_cast<std::uint8_t>(tone_online ? 1 : 0);
 
     for (const play::player &member : session.players) {
         if (snapshot.count >= net::max_players) {

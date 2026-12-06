@@ -267,6 +267,7 @@ json room_to_json(const room_event &value) {
     root["voice_online"] = state.voice_online != 0;
     root["mt_online"] = state.mt_online != 0;
     root["voice_fish"] = state.voice_fish != 0;
+    root["voice_tone"] = state.voice_tone != 0;
     return root;
 }
 
@@ -311,6 +312,13 @@ bool room_from_json(const json &root, room_event &out) {
     state.voice_online = bool_field(root, "voice_online") ? 1 : 0;
     state.mt_online = bool_field(root, "mt_online") ? 1 : 0;
     state.voice_fish = bool_field(root, "voice_fish") ? 1 : 0;
+
+    /** The delivery capability joined the room state with the tone feature, so
+        a journal written before it simply never had one. */
+    const bool tone_recorded =
+        has_boolean(root, "voice_tone") && bool_field(root, "voice_tone");
+
+    state.voice_tone = tone_recorded ? 1 : 0;
 
     const std::size_t encoded = std::min(array->size(), players);
 

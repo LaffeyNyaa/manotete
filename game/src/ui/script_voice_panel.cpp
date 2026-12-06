@@ -1,16 +1,20 @@
 #include "mano/game/ui/script_voice_panel.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
+#include "mano/game/data/tone.h"
 #include "mano/game/ui/online_api_dialog.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_edit_chrome.h"
@@ -33,6 +37,11 @@ constexpr float online_row_gap = 10.0f;
 
 constexpr float online_row_height =
     online_check_size + 6.0f + row_height + online_row_gap;
+
+constexpr float tone_label_column = 56.0f;
+constexpr float tone_label_gap = 8.0f;
+constexpr float tone_row_gap = 9.0f;
+constexpr float tone_arrow_margin = 2.0f;
 
 struct online_row_fit {
     int label_size = 11;
@@ -257,6 +266,75 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
     draw_voice_actions(game, frame, state, alpha, content, top, line);
 }
 
+int tone_count() { return static_cast<int>(data::tts_tone::Count); }
+
+std::vector<std::string> tone_options() {
+    std::vector<std::string> options;
+    options.reserve(static_cast<std::size_t>(tone_count()));
+
+    for (int value = 0; value < tone_count(); ++value) {
+        options.emplace_back(
+            data::tts_tone_label(static_cast<data::tts_tone>(value)));
+    }
+
+    return options;
+}
+
+/** Whether the configured speech backend accepts a tone, resolved from the
+    same online switch, provider and model the generation job uses. */
+bool tone_supported(const core::state &game) {
+    return assets::tts_supports_tone(
+        game.settings.online_tts || !game.inference_available,
+        game.settings.online_tts_provider, game.settings.online_tts_model);
+}
+
+void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
+                   data::script_line *line, const rect &content, float top,
+                   float alpha) {
+    const float dropdown_x = content.x + tone_label_column + tone_label_gap;
+    const float dropdown_width = content.right() - dropdown_x;
+
+    frame.text->draw(*frame.draw,
+                     engine::i18n::tr(engine::i18n::key::scriptToneLabel),
+                     {content.x, top, tone_label_column, row_height},
+
+                     engine::ui::make_text_style(
+                         16, engine::ui::theme::secondary.scaled_alpha(alpha),
+                         text_align::Left, row_height));
+
+    int selected = 0;
+
+    if (line != nullptr) {
+        const int value = static_cast<int>(line->tone);
+        selected = value >= 0 && value < tone_count() ? value : 0;
+    }
+
+    const bool tone_was = state.tone_open;
+
+    chrome_dropdown(
+        frame, widget_key("voice-tone"),
+        {dropdown_x, top, dropdown_width, row_height}, tone_options(), selected,
+
+        state.tone_open, alpha,
+        [&game](int index) {
+            data::script_line *current = selected_line(game);
+
+            if (current == nullptr) {
+                return;
+            }
+
+            current->tone = static_cast<data::tts_tone>(index);
+            save_script(game);
+        },
+
+        line != nullptr, true, 10.0f, 26.0f, tone_arrow_margin,
+        &state.dropdown_area);
+
+    if (!tone_was && state.tone_open) {
+        close_dropdowns(state, &state.tone_open);
+    }
+}
+
 } // namespace
 
 void draw_right_column(core::state &game, frame_state &frame,
@@ -299,6 +377,13 @@ void draw_right_column(core::state &game, frame_state &frame,
                          text_align::Left, 22.0f));
 
     y += 22.0f + 12.0f + 9.0f;
+
+    if (tone_supported(game)) {
+        draw_tone_row(game, frame, state, line, content, y, alpha);
+        y += row_height + tone_row_gap;
+    } else {
+        state.tone_open = false;
+    }
 
     draw_voice_buttons(game, frame, state, line, content, y, alpha);
 }

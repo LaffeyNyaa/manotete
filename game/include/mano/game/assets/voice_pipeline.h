@@ -36,6 +36,10 @@ struct voice_request {
     std::string language;
     std::string target_language;
     std::vector<engine::inference::term> terms;
+
+    /** The expressive delivery the speaker asked for; only an online model
+        that accepts a tone prompt reads it. */
+    data::tts_tone tone = data::tts_tone::Default;
 };
 
 /** Loudness normalizer state, carried across chunks so the gain stays smooth

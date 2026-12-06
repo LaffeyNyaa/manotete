@@ -8,7 +8,7 @@
 
 namespace mano::game::net {
 
-inline constexpr std::uint32_t protocol_version = 14u;
+inline constexpr std::uint32_t protocol_version = 15u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
@@ -197,7 +197,8 @@ static_assert(sizeof(message_reject) == 128);
 /** `voice_online` reports the speech stage and `mt_online` the translation
     stage of the room; `voice_fish` reports that an online speech stage is
     served by Fish, whose characters may synthesize from a reference id instead
-    of an imported sample. */
+    of an imported sample; `voice_tone` reports that the served speech model
+    accepts a delivery prompt. */
 struct message_room_state {
     char room_name[name_capacity];
     char map_id[id_capacity];
@@ -211,7 +212,7 @@ struct message_room_state {
     std::uint8_t voice_online;
     std::uint8_t mt_online;
     std::uint8_t voice_fish;
-    std::uint8_t voice_padding[1];
+    std::uint8_t voice_tone;
     std::uint32_t global_music_index;
 };
 
@@ -339,9 +340,16 @@ struct message_chat {
     std::uint32_t utterance;
 
     char text[chat_capacity];
+
+    /** The expressive delivery the speaker picked; only the host reads it, as
+        it alone synthesizes, and it applies the tone only on a speech model
+        that accepts one. Zero is the default delivery. */
+    std::uint8_t tone;
+
+    std::uint8_t padding[3];
 };
 
-static_assert(sizeof(message_chat) == 520);
+static_assert(sizeof(message_chat) == 524);
 
 struct message_voice {
     std::uint32_t speaker;

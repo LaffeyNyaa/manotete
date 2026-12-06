@@ -33,6 +33,7 @@ using mano::game::data::script_actor;
 using mano::game::data::script_document;
 using mano::game::data::script_line;
 using mano::game::data::store;
+using mano::game::data::tts_tone;
 using mano::game::script::export_script;
 using mano::game::script::import_script;
 
@@ -148,6 +149,7 @@ TEST_CASE("script package round trips under the display name", "[script]") {
         line.actors.push_back(actor);
         line.voice_ready = true;
         line.voice = voice_rel;
+        line.tone = tts_tone::Angry;
         source.script_save(script);
 
         write_asset(source.path("characters/Yuki/smile.webp"), "sprite");
@@ -187,6 +189,7 @@ TEST_CASE("script package round trips under the display name", "[script]") {
         REQUIRE(loaded.scenes.size() == 1);
         REQUIRE(loaded.scenes[0].lines[0].voice == voice_rel);
         REQUIRE(loaded.scenes[0].lines[0].voice_ready);
+        REQUIRE(loaded.scenes[0].lines[0].tone == tts_tone::Angry);
         REQUIRE(loaded.scenes[0].lines[0].music_id == "bgm");
         REQUIRE(loaded.scenes[0].lines[0].actors.size() == 1);
         REQUIRE(loaded.scenes[0].lines[0].actors[0].character_id == "Yuki");

@@ -173,6 +173,10 @@ struct room {
 
     bool voice_fish = false;
 
+    /** Whether the served speech model accepts a tone prompt, so the dialog can
+        offer the tone switch. */
+    bool voice_tone = false;
+
     bool admin_logged = false;
 
     /** The scene the listener is in when the local player has no player entry,

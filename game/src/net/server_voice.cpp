@@ -33,7 +33,8 @@ namespace server_detail {
 
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
                          std::int32_t scene, const std::string &text,
-                         const session_character &character_data) {
+                         const session_character &character_data,
+                         data::tts_tone tone) {
     std::string_view language = text::guess_language(text);
     std::string_view target_language;
     std::vector<data::term> terms;
@@ -56,7 +57,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
         speaker, scene, text, character_data.voice, std::string{language},
 
         std::string{target_language}, terms.data(), terms.size(),
-        character_data.fish_audio_voice);
+        character_data.fish_audio_voice, tone);
 }
 
 } // namespace server_detail

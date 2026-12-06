@@ -228,6 +228,8 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
             *runtime.online_client, runtime.online_config, speech, voice_id,
             request.target_language.empty() ? std::string{} : request.language,
 
+            request.tone,
+
             [&runtime]() { return runtime.is_cancelled(); },
 
             [&runtime, &request, &sample_rate,

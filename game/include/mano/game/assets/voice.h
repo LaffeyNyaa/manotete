@@ -78,12 +78,15 @@ class voice {
     /** Enqueues an utterance and returns the id the queue assigned; zero when
         nothing was queued, which is also the id a recording stores for a text
         that was never synthesized. `target_language` translates the text with
-        the glossary `terms` first. */
+        the glossary `terms` first. `tone` only reaches an online model that
+        accepts a delivery prompt. */
     std::uint32_t
     enqueue(std::uint32_t speaker, std::int32_t scene, const std::string &text,
             const std::string &speaker_path, const std::string &language,
             const std::string &target_language, const data::term *terms,
-            std::size_t term_count, const std::string &reference_id = {});
+            std::size_t term_count, const std::string &reference_id = {},
+
+            data::tts_tone tone = data::tts_tone::Default);
 
     /** Queues the voice print of `speaker_path` before anyone speaks; Fish
         skips sample preparation. Utterances always go first. */

@@ -180,6 +180,7 @@ TEST_CASE("closing a play layer consumes one navigation action", "[ui]") {
         state.move_menu_open = true;
         state.stand_menu_open = true;
         state.expression_menu_open = true;
+        state.tone_menu_open = true;
     }
 
     REQUIRE(close_layers(state));

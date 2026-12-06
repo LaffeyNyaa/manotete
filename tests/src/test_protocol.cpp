@@ -15,7 +15,7 @@ using namespace mano::game::net;
 } // namespace
 
 TEST_CASE("protocol constants keep their wire values", "[protocol]") {
-    REQUIRE(protocol_version == 14u);
+    REQUIRE(protocol_version == 15u);
     REQUIRE(max_players == 32);
     REQUIRE(max_roles == 32);
     REQUIRE(history_restore_limit == 32);
@@ -133,7 +133,7 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
     STATIC_REQUIRE(sizeof(message_catalog_state) == 4);
     STATIC_REQUIRE(sizeof(message_enter_accepted) == 8);
     STATIC_REQUIRE(sizeof(message_wait_status) == 16);
-    STATIC_REQUIRE(sizeof(message_chat) == 520);
+    STATIC_REQUIRE(sizeof(message_chat) == 524);
     STATIC_REQUIRE(sizeof(message_voice) == 24);
     STATIC_REQUIRE(sizeof(message_voice_status) == 16);
     STATIC_REQUIRE(sizeof(message_chat_rejected) == 8);
@@ -161,6 +161,12 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
 
     STATIC_REQUIRE(offsetof(message_room_state, voice_fish) ==
                    offsetof(message_room_state, voice_online) + 2);
+
+    STATIC_REQUIRE(offsetof(message_room_state, voice_tone) ==
+                   offsetof(message_room_state, voice_fish) + 1);
+
+    STATIC_REQUIRE(offsetof(message_chat, tone) ==
+                   offsetof(message_chat, text) + chat_capacity);
 }
 
 TEST_CASE("global music uses a fixed ordinal wire message", "[protocol]") {

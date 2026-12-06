@@ -1,6 +1,7 @@
 #include "mano/game/data/storage.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -140,6 +141,17 @@ bool parse_script(store &data, const std::string &directory,
                     voice_ready != line_item.end() &&
                     voice_ready->is_boolean()) {
                     line.voice_ready = voice_ready->get<bool>();
+                }
+
+                if (const auto tone = line_item.find("tone");
+                    tone != line_item.end() && tone->is_number_integer()) {
+                    const std::int64_t value = tone->get<std::int64_t>();
+
+                    if (value >= 0 &&
+                        value < static_cast<std::int64_t>(tts_tone::Count)) {
+                        line.tone =
+                            static_cast<tts_tone>(static_cast<int>(value));
+                    }
                 }
 
                 const auto actors = line_item.find("actors");

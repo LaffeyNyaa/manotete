@@ -92,6 +92,7 @@ json script_to_json(const data::script_document &script) {
             line_item["spoken_text"] = line.spoken_text;
             line_item["voice"] = line.voice;
             line_item["voice_ready"] = line.voice_ready;
+            line_item["tone"] = static_cast<int>(line.tone);
             line_item["music_id"] = line.music_id;
 
             json actors = json::array();
@@ -278,6 +279,16 @@ bool script_from_json(const json &root, data::script_document &out) {
                 if (const auto ready = line_item.find("voice_ready");
                     ready != line_item.end() && ready->is_boolean()) {
                     line.voice_ready = ready->get<bool>();
+                }
+
+                if (const auto tone = line_item.find("tone");
+                    tone != line_item.end() && tone->is_number_integer()) {
+                    const int value = tone->get<int>();
+
+                    if (value >= 0 &&
+                        value < static_cast<int>(data::tts_tone::Count)) {
+                        line.tone = static_cast<data::tts_tone>(value);
+                    }
                 }
 
                 const auto actors = line_item.find("actors");

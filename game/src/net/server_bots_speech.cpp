@@ -291,7 +291,8 @@ bool bot_speak(server_state &state, server_bot &bot, const std::string &text) {
     }
 
     const server_detail::chat_pipeline outcome = server_detail::chat_publish(
-        state, bot.player_id, bot.info, bot.info.scene, text, &bot.character);
+        state, bot.player_id, bot.info, bot.info.scene, text,
+        data::tts_tone::Default, &bot.character);
 
     if (outcome != server_detail::chat_pipeline::Published) {
         if (outcome == server_detail::chat_pipeline::Cooldown) {

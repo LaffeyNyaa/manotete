@@ -743,7 +743,7 @@ bool playback::can_speak() const { return false; }
 
 std::uint32_t playback::cooldown_remaining(std::uint64_t) const { return 0; }
 
-void playback::submit_chat(std::string_view) {}
+void playback::submit_chat(std::string_view, data::tts_tone) {}
 
 void playback::submit_move(int scene) { impl_->set_camera(scene); }
 

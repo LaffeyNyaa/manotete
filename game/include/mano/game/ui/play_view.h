@@ -9,6 +9,7 @@
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/ui/types.h"
 
+#include "mano/game/data/tone.h"
 #include "mano/game/net/protocol.h"
 #include "mano/game/ui/dialogue.h"
 #include "mano/game/ui/fade.h"
@@ -57,7 +58,7 @@ inline constexpr float menu_fade_seconds = 0.35f;
 inline constexpr float menu_fade_speed = 1.0f / menu_fade_seconds;
 
 /** What activating one option menu row does. */
-enum class menu_option_kind { None, Move, Stand, Expression, Teleport };
+enum class menu_option_kind { None, Move, Stand, Expression, Tone, Teleport };
 
 /** One row of a play option menu, owning its label so the row stays valid
     after the scene or character data behind it changes mid-fade. */
@@ -154,6 +155,7 @@ struct play_state {
     bool move_menu_open = false;
     bool stand_menu_open = false;
     bool expression_menu_open = false;
+    bool tone_menu_open = false;
     bool teleport_menu_open = false;
 
     /** The replay timeline strip dragged by the pointer. */
@@ -209,6 +211,11 @@ struct play_state {
     bool voice_status_swapping = false;
     bool login_was_open = false;
 
+    /** The expressive delivery the local player's next line asks from the
+        online speech model, kept for the room like the typed text that
+        outlives one utterance. */
+    data::tts_tone tone = data::tts_tone::Default;
+
     /** The typed chat line, the typed admin password, the typed broadcast and
         the notice text. */
     std::string chat;
@@ -219,6 +226,8 @@ struct play_state {
 
     /** The dialog and menu labels, rebuilt into reused buffers every frame. */
     std::string expression_label;
+
+    std::string tone_label;
 
     std::string send_label;
     std::string elided_label;

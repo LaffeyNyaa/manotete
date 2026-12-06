@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "mano/engine/online/dashscope.h"
+#include "mano/engine/online/fishaudio.h"
 
 namespace {
 
@@ -141,6 +143,39 @@ TEST_CASE("resolve_api_key falls back to the provider environment variable",
     if (had_previous) {
         set_env_value(name, saved_previous.c_str());
     }
+}
+
+TEST_CASE("every offered online speech model accepts a tone prompt",
+          "[online_voice]") {
+    using mano::game::assets::tts_supports_tone;
+
+    REQUIRE_FALSE(tts_supports_tone(false, {}, {}));
+
+    for (const std::string_view model :
+         mano::engine::online::dashscope_tts_model_ids) {
+        REQUIRE(tts_supports_tone(true, {}, model));
+
+        REQUIRE(tts_supports_tone(
+            true, mano::engine::online::dashscope_provider_id, model));
+    }
+
+    for (const std::string_view model :
+         mano::engine::online::fishaudio_tts_model_ids) {
+        REQUIRE(tts_supports_tone(
+            true, mano::engine::online::fishaudio_provider_id, model));
+
+        REQUIRE_FALSE(tts_supports_tone(true, {}, model));
+    }
+
+    /** The local model has no instruction channel, and a stale or unknown
+        model must hide the control instead of receiving a prompt the service
+        might reject. */
+    REQUIRE_FALSE(tts_supports_tone(true, {}, "qwen3-tts-0.6B-Base"));
+
+    REQUIRE_FALSE(tts_supports_tone(true, "other-provider", "s3-pro"));
+
+    REQUIRE_FALSE(tts_supports_tone(
+        true, mano::engine::online::dashscope_provider_id, "unknown-model"));
 }
 
 TEST_CASE(

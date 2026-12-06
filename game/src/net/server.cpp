@@ -13,6 +13,7 @@
 #include "mano/engine/network/host.h"
 #include "mano/engine/online/fishaudio.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/assets/voice.h"
 #include "mano/game/data/model.h"
 
@@ -340,6 +341,13 @@ void broadcast_room(server_state &state) {
                                  engine::online::fishaudio_provider_id;
 
     room.voice_fish = fish_online ? 1 : 0;
+
+    const bool tone_online = assets::tts_supports_tone(
+        state.owner->voice_synthesis && state.owner->voice_backend.tts_online,
+        state.owner->voice_backend.online.tts_provider,
+        state.owner->voice_backend.online.tts_model);
+
+    room.voice_tone = tone_online ? 1 : 0;
 
     for (const server_peer &peer : state.peers) {
         if (!holds_slot(peer) || !peer.joined || room.count >= max_players) {

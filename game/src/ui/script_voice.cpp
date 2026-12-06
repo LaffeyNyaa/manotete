@@ -64,6 +64,7 @@ struct voice_job {
     std::string voice_dir_abs;
     bool tts_online = false;
     bool mt_online = false;
+    data::tts_tone tone = data::tts_tone::Default;
     assets::voice_online_config online_config;
     std::shared_ptr<std::atomic<bool>> cancelled;
 
@@ -172,6 +173,7 @@ make_job(core::state &game, const data::script_document &script,
     job->line_index = line_index;
     job->script_id = script.id;
     job->text = line.text;
+    job->tone = line.tone;
 
     job->voice_rel = engine::platform::file::join(
         engine::platform::file::join("scripts", script.id),
@@ -366,7 +368,9 @@ bool synthesize_online(manager &state, voice_job &job,
 
     assets::synthesize_online(
         *state.online_client, job.online_config, speech, voice_id,
-        job.target_language.empty() ? std::string{} : job.language, cancelled,
+        job.target_language.empty() ? std::string{} : job.language, job.tone,
+
+        cancelled,
 
         [&pcm, &sample_rate](std::vector<std::int16_t> chunk,
                              std::uint32_t rate) {

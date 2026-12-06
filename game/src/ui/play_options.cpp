@@ -17,6 +17,7 @@
 #include "mano/engine/ui/widgets.h"
 
 #include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
@@ -156,6 +157,22 @@ void build_expression_rows(const play::room &room,
     }
 }
 
+/** The tone menu offers every tone the speech model accepts, with the tone the
+    player already picked marked like the active expression. */
+void build_tone_rows(const play_state &state,
+                     std::vector<menu_option_row> &rows) {
+    for (std::size_t index = 0;
+         index < static_cast<std::size_t>(data::tts_tone::Count); ++index) {
+        const auto tone = static_cast<data::tts_tone>(index);
+
+        rows.push_back({.label = std::string(data::tts_tone_label(tone)),
+                        .id = widget_key("play-tone-option", index),
+                        .kind = menu_option_kind::Tone,
+                        .enabled = tone != state.tone,
+                        .value = static_cast<std::uint32_t>(index)});
+    }
+}
+
 /** The teleport menu lists every presence an observer can watch: played
     characters and the unplayed unique roles, each followed by its player. */
 void build_teleport_rows(const play::room &room,
@@ -213,6 +230,12 @@ void activate_option(core::state &game, play_state &state,
     case menu_option_kind::Expression:
         driver->submit_expression(row.value);
         break;
+    case menu_option_kind::Tone:
+        if (row.value < static_cast<std::uint32_t>(data::tts_tone::Count)) {
+            state.tone = static_cast<data::tts_tone>(row.value);
+        }
+
+        break;
     case menu_option_kind::Teleport:
         driver->submit_teleport(row.value);
         break;
@@ -228,6 +251,10 @@ void activate_option(core::state &game, play_state &state,
 menu_option_kind open_menu_kind(const play_state &state) {
     if (state.expression_menu_open) {
         return menu_option_kind::Expression;
+    }
+
+    if (state.tone_menu_open) {
+        return menu_option_kind::Tone;
     }
 
     if (state.stand_menu_open) {
@@ -259,6 +286,9 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
         break;
     case menu_option_kind::Expression:
         build_expression_rows(room, state.menu_rows);
+        break;
+    case menu_option_kind::Tone:
+        build_tone_rows(state, state.menu_rows);
         break;
     case menu_option_kind::Teleport:
         build_teleport_rows(room, state.menu_rows);

@@ -417,6 +417,7 @@ bool store::script_save(const script_document &script_data) {
             line_item["spoken_text"] = line.spoken_text;
             line_item["voice"] = line.voice;
             line_item["voice_ready"] = line.voice_ready;
+            line_item["tone"] = static_cast<int>(line.tone);
             line_item["music_id"] = line.music_id;
 
             nlohmann::ordered_json actors = nlohmann::ordered_json::array();

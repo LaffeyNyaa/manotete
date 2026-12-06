@@ -78,12 +78,16 @@ std::string resolve_api_key(const std::string &provider,
 
 /** Builds the SSE speech request; `language_hint` becomes
     `input.language_hints` only when it is a supported speech code, so an
-    untranslated utterance lets the service detect the language itself. */
+    untranslated utterance lets the service detect the language itself.
+    `instruction` becomes `input.instruction`, the natural-language delivery
+    prompt every CosyVoice 3.5 and Qwen-Audio-TTS voice accepts; empty leaves
+    the service's own delivery unchanged. */
 http_request dashscope_tts_request(const std::string &api_key,
                                    const std::string &model,
                                    const std::string &text,
                                    const std::string &voice,
-                                   const std::string &language_hint);
+                                   const std::string &language_hint,
+                                   const std::string &instruction);
 
 /** Client for the online speech synthesis, translation and voice enrollment
     services. */
@@ -97,11 +101,14 @@ class dashscope_client {
 
     /** Streams speech synthesis and hands every decoded PCM chunk to
         `on_chunk`. `language_hint` is only ever a translated target's code;
-        empty or unsupported leaves detection to the service. Returns false
-        when cancelled, on failure or when no audio arrived; never throws. */
+        empty or unsupported leaves detection to the service. `instruction`
+        carries the delivery prompt, or empty for the voice's default. Returns
+        false when cancelled, on failure or when no audio arrived; never
+        throws. */
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,
                     const std::string &language_hint,
+                    const std::string &instruction,
                     const std::function<bool()> &cancelled,
                     const std::function<void(const std::int16_t *, std::size_t,
                                              std::uint32_t)> &on_chunk) const;

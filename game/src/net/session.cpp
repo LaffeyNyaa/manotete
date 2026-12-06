@@ -17,6 +17,7 @@
 #include "mano/engine/online/fishaudio.h"
 
 #include "mano/game/assets/cache.h"
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/assets/voice.h"
 #include "mano/game/data/library_index.h"
 #include "mano/game/net/resource_store.h"
@@ -156,6 +157,13 @@ void serve_room(session &session_data) {
                                  engine::online::fishaudio_provider_id;
 
     room.voice_fish = fish_online ? 1 : 0;
+
+    const bool tone_online = assets::tts_supports_tone(
+        session_data.voice_synthesis && session_data.voice_backend.tts_online,
+        session_data.voice_backend.online.tts_provider,
+        session_data.voice_backend.online.tts_model);
+
+    room.voice_tone = tone_online ? 1 : 0;
 
     for (const server_peer &peer : state->peers) {
         if (!holds_slot(peer) || !peer.joined || room.count >= max_players) {
@@ -671,14 +679,19 @@ bool session::can_speak() const {
     return cooldown_remaining(static_cast<std::uint64_t>(SDL_GetTicks())) == 0;
 }
 
-void session::send_chat(const std::string &text) {
+void session::send_chat(const std::string &text, data::tts_tone tone) {
     if (text.empty() || !can_speak()) {
         return;
+    }
+
+    if (tone >= data::tts_tone::Count) {
+        tone = data::tts_tone::Default;
     }
 
     message_chat chat;
     std::memset(&chat, 0, sizeof(chat));
     wire_copy(chat.text, sizeof(chat.text), text);
+    chat.tone = static_cast<std::uint8_t>(tone);
     client_send(*this, msg::Chat, &chat, sizeof(chat));
     chat_pending = true;
     chat_sent_ticks = static_cast<std::uint64_t>(SDL_GetTicks());
@@ -725,8 +738,8 @@ void session::send_kick(std::uint32_t target) {
 
 bool session::observer_mode() const { return observer; }
 
-void session::submit_chat(std::string_view text) {
-    send_chat(std::string(text));
+void session::submit_chat(std::string_view text, data::tts_tone tone) {
+    send_chat(std::string(text), tone);
 }
 
 void session::submit_move(int scene_data) { send_move(scene_data); }

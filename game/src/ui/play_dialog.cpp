@@ -9,12 +9,15 @@
 #include <SDL3/SDL.h>
 
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/online/fishaudio.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
 
+#include "mano/game/assets/online_voice.h"
 #include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
 #include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
 #include "mano/game/play/rules.h"
@@ -43,6 +46,8 @@ constexpr float chat_padding = 8.0f;
 constexpr float chat_minimum_width = 120.0f;
 constexpr float expression_minimum = 112.0f;
 constexpr float expression_maximum = 240.0f;
+constexpr float tone_minimum = 96.0f;
+constexpr float tone_maximum = 200.0f;
 constexpr float send_minimum = 110.0f;
 constexpr int chat_label_size = 18;
 
@@ -73,6 +78,42 @@ const std::string &self_expression_label(core::state &game, play_state &state) {
     if (!name.empty()) {
         label = name;
     }
+
+    return label;
+}
+
+/** Whether the served speech model accepts a tone prompt for the local player.
+    The capability belongs to the room because the host checked the configured
+    model, while the player still needs a voice source that model accepts. */
+bool tone_available(core::state &game, const play::room &room) {
+    if (core::active_play_driver(game)->observer_mode() || !room.voice_tone) {
+        return false;
+    }
+
+    const play::player *self = room.self();
+
+    if (self == nullptr || self->info.in_game == 0) {
+        return false;
+    }
+
+    const std::string &sample = self->character.voice.empty()
+                                    ? self->character.voice_rel
+                                    : self->character.voice;
+
+    return assets::voice_source_available(
+        room.voice_online,
+        room.voice_fish ? engine::online::fishaudio_provider_id
+                        : std::string_view{},
+
+        sample, self->character.fish_audio_voice);
+}
+
+/** The tone switch label, the chosen tone's name, built into the play state
+    buffer so the dialog does not allocate a string for it every frame. */
+const std::string &self_tone_label(play_state &state) {
+    std::string &label = state.tone_label;
+
+    label.assign(data::tts_tone_label(state.tone));
 
     return label;
 }
@@ -140,6 +181,13 @@ void draw_play_dialog(core::state &game, frame_state &frame,
 
     const rect content = dialogue_panel(frame, box, style);
     const bool observer = core::active_play_driver(game)->observer_mode();
+
+    const bool tone_control = tone_available(game, room);
+
+    if (!tone_control) {
+        state.tone = data::tts_tone::Default;
+        state.tone_menu_open = false;
+    }
 
     const float text_area_bottom =
         observer ? content.bottom()
@@ -246,20 +294,64 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     const float send_label_width =
         send_width - engine::ui::theme::stroke * 2.0f - 24.0f;
 
+    float tone_width = 0.0f;
+    float tone_label_width = 0.0f;
+    float tone_text_width = 0.0f;
+
+    if (tone_control) {
+        const std::string &tone = self_tone_label(state);
+
+        tone_text_width =
+            frame.text->measure(tone, measure_style(chat_label_size));
+
+        tone_width = std::clamp(tone_text_width +
+                                    engine::ui::theme::stroke * 2.0f + 24.0f,
+                                tone_minimum, tone_maximum);
+
+        tone_label_width =
+            tone_width - engine::ui::theme::stroke * 2.0f - 24.0f;
+    }
+
     const float input_width =
         std::max(chat_minimum_width,
-                 content.w - chat_gap * 2.0f - expression_width - send_width);
+                 content.w - chat_gap * (tone_control ? 3.0f : 2.0f) -
+                     tone_width - expression_width - send_width);
 
     const rect input_box{content.x, row_top, input_width, chat_height};
 
-    const rect expression_box{input_box.right() + chat_gap, row_top,
-                              expression_width, chat_height};
+    const rect tone_box{input_box.right() + chat_gap, row_top, tone_width,
+                        chat_height};
+
+    const float expression_x =
+        (tone_control ? tone_box.right() : input_box.right()) + chat_gap;
+
+    const rect expression_box{expression_x, row_top, expression_width,
+                              chat_height};
 
     const rect send_box{expression_box.right() + chat_gap, row_top, send_width,
                         chat_height};
 
     engine::ui::text_input(frame, widget_key("play-chat"), input_box,
                            state.chat, 0);
+
+    if (tone_control) {
+        button_style tone_style;
+        tone_style.font_size = chat_label_size;
+
+        const std::string &tone = state.tone_label;
+
+        const std::string_view tone_shown =
+            tone_text_width <= tone_label_width
+                ? std::string_view(tone)
+                : elided(frame, tone, chat_label_size, tone_label_width,
+                         state.elided_label);
+
+        if (engine::ui::button(frame, widget_key("play-tone"), tone_box,
+                               tone_shown, tone_style)) {
+            play::close_menus(state);
+            state.tone_menu_open = true;
+        }
+    }
 
     button_style expression_style;
     expression_style.font_size = chat_label_size;

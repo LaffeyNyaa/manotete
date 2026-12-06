@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "mano/game/data/tone.h"
 #include "mano/game/net/server.h"
 
 /** Message handlers and helpers shared by the server's translation units. The
@@ -20,10 +21,12 @@ enum class chat_pipeline { Published = 0, Cooldown, Blocked };
     cooldown rejects gets its own wire message here; the caller only repeats the
     outcome to whoever else must know. `character` carries the speaker's voice
     data when the room's runtime copy is not the source, which is how a bot
-    speaks before its player object holds a loaded character. */
+    speaks before its player object holds a loaded character. `tone` is the
+    delivery the speaker asked for and reaches the model only when it accepts
+    one. */
 chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const message_player &info, std::int32_t scene,
-                           std::string_view text,
+                           std::string_view text, data::tts_tone tone,
                            const session_character *character);
 
 /** Adds one computer player for an admin window; a non-admin's request is
@@ -85,7 +88,8 @@ void reject_peer(server_state &state, server_peer &peer,
     utterance the queue assigned, or zero when nothing was queued. */
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
                          std::int32_t scene, const std::string &text,
-                         const session_character &character_data);
+                         const session_character &character_data,
+                         data::tts_tone tone);
 
 /** The wire flag of a stage the room serves online. */
 std::uint8_t online_flag(bool enabled, bool online);

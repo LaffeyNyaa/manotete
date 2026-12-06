@@ -43,6 +43,7 @@ bool close_dropdowns(script_state &state, const bool *keep) {
     };
 
     close(state.music_open);
+    close(state.tone_open);
     close(state.scene_open);
     close(state.speaker_open);
 

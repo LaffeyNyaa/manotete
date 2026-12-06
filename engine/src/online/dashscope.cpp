@@ -214,7 +214,8 @@ http_request dashscope_tts_request(const std::string &api_key,
                                    const std::string &model,
                                    const std::string &text,
                                    const std::string &voice,
-                                   const std::string &language_hint) {
+                                   const std::string &language_hint,
+                                   const std::string &instruction) {
     nlohmann::json body;
     body["model"] = model;
 
@@ -224,6 +225,10 @@ http_request dashscope_tts_request(const std::string &api_key,
     input["format"] = "pcm";
     input["sample_rate"] = tts_sample_rate;
     input["volume"] = tts_volume;
+
+    if (!instruction.empty()) {
+        input["instruction"] = instruction;
+    }
 
     if (supported_language_hint(language_hint)) {
         input["language_hints"] = nlohmann::json::array({language_hint});
@@ -245,7 +250,8 @@ dashscope_client::~dashscope_client() = default;
 bool dashscope_client::tts_stream(
     const std::string &api_key, const std::string &model,
     const std::string &text, const std::string &voice,
-    const std::string &language_hint, const std::function<bool()> &cancelled,
+    const std::string &language_hint, const std::string &instruction,
+    const std::function<bool()> &cancelled,
     const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
         &on_chunk) const {
     try {
@@ -331,9 +337,10 @@ bool dashscope_client::tts_stream(
             return aborted;
         };
 
-        const http_result result = impl_->http.post(
-            dashscope_tts_request(api_key, model, text, voice, language_hint),
-            check_cancelled, on_bytes);
+        const http_result result =
+            impl_->http.post(dashscope_tts_request(api_key, model, text, voice,
+                                                   language_hint, instruction),
+                             check_cancelled, on_bytes);
 
         if (aborted || result.cancelled) {
             return false;

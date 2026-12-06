@@ -51,7 +51,7 @@ namespace server_detail {
 
 chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const message_player &info, std::int32_t scene,
-                           std::string_view text,
+                           std::string_view text, data::tts_tone tone,
                            const session_character *character) {
     if (scene < 0 || static_cast<std::size_t>(scene) >= max_scenes) {
         return chat_pipeline::Blocked;
@@ -110,12 +110,13 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
             state.owner->voice_backend.online.tts_provider,
             voice_character->voice, voice_character->fish_audio_voice)) {
         utterance = synthesize(*state.owner, speaker_id, scene,
-                               std::string{text}, *voice_character);
+                               std::string{text}, *voice_character, tone);
     }
 
     message_chat message{};
     message.speaker = speaker_id;
     message.utterance = utterance;
+    message.tone = static_cast<std::uint8_t>(tone);
     wire_copy(message.text, sizeof(message.text), text);
     state.broadcast(msg::Chat, &message, sizeof(message), true);
 
@@ -151,7 +152,16 @@ void handle_chat(server_state &state, server_peer &peer,
 
     const std::int32_t scene = peer.info.scene;
 
-    switch (chat_publish(state, peer.id, peer.info, scene, text, nullptr)) {
+    data::tts_tone tone = static_cast<data::tts_tone>(chat.tone);
+
+    if (tone >= data::tts_tone::Count) {
+        tone = data::tts_tone::Default;
+    }
+
+    const chat_pipeline outcome =
+        chat_publish(state, peer.id, peer.info, scene, text, tone, nullptr);
+
+    switch (outcome) {
     case chat_pipeline::Cooldown:
         send_cooldown(state, peer.id, scene);
         return;

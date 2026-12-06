@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "mano/game/data/tone.h"
+
 namespace mano::game::data {
 
 class store;
@@ -20,7 +22,8 @@ struct script_actor {
     int position = 0;
 };
 
-/** One spoken line. The target language comes from the speaking character. */
+/** One spoken line. The target language comes from the speaking character and
+    the delivery tone is chosen for the line itself. */
 struct script_line {
     std::string text;
 
@@ -31,6 +34,7 @@ struct script_line {
     std::string spoken_text;
     std::string voice;
     bool voice_ready = false;
+    data::tts_tone tone = data::tts_tone::Default;
 
     /** Music track id from the bound map; empty means no music. */
     std::string music_id;

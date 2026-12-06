@@ -502,6 +502,9 @@ struct script_state {
 
     bool music_open = false;
 
+    /** The voice panel's tone dropdown, hidden when the backend has no tone. */
+    bool tone_open = false;
+
     bool scene_open = false;
     bool speaker_open = false;
     std::array<std::array<bool, 3>, 4> actor_open{};

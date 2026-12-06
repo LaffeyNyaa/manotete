@@ -35,6 +35,13 @@ constexpr std::string_view tts_labels[] = {
     engine::i18n::key::langRussian,
 };
 
+constexpr std::string_view tts_tone_labels[] = {
+    engine::i18n::key::toneDefault, engine::i18n::key::toneHappy,
+    engine::i18n::key::toneSad,     engine::i18n::key::toneAngry,
+    engine::i18n::key::toneGentle,  engine::i18n::key::toneExcited,
+    engine::i18n::key::toneFearful,
+};
+
 } // namespace
 
 expression &character::expression_add(const std::string &expression_name,
@@ -199,6 +206,16 @@ const char *tts_label(tts_language lang) {
     }
 
     return engine::i18n::tr(tts_labels[index]).data();
+}
+
+const char *tts_tone_label(tts_tone tone) {
+    const auto index = static_cast<std::size_t>(tone);
+
+    if (index >= std::size(tts_tone_labels)) {
+        return "";
+    }
+
+    return engine::i18n::tr(tts_tone_labels[index]).data();
 }
 
 std::string floor_label(float y) {
