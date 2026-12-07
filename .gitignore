@@ -1,5 +1,4 @@
 /build/
-/out/
 /vcpkg_installed/
 /assets/models/
 /.env
@@ -11,5 +10,13 @@ compile_commands.json
 .cache/
 *.user
 __pycache__/
-/_*.log
-/_*.png
+.vs/
+.idea/
+cmake-build-*/
+/apps/android/.gradle/
+/apps/android/local.properties
+/apps/android/build/
+/apps/android/app/build/
+/apps/android/app/.cxx/
+*.jks
+*.keystore
