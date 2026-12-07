@@ -4,7 +4,6 @@ import re
 import shutil
 import sys
 import time
-import urllib.parse
 
 import build.constants
 import build.environment
@@ -48,9 +47,7 @@ def copy_tree(source: pathlib.Path, target: pathlib.Path) -> None:
 
 
 def write_gradle_properties(apk: pathlib.Path, root: pathlib.Path) -> None:
-    """Write gradle.properties with the download proxy and JVM settings."""
-    parsed = urllib.parse.urlparse(build.environment.proxy_url())
-
+    """Write gradle.properties with the JVM settings."""
     lines = [
         "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8",
         "android.useAndroidX=true",
@@ -58,15 +55,6 @@ def write_gradle_properties(apk: pathlib.Path, root: pathlib.Path) -> None:
         "android.suppressUnsupportedCompileSdk=36",
         f"manoSdlJavaDir={(root / 'third_party' / 'sdl3' / 'android' / 'java').as_posix()}",
     ]
-
-    if parsed.hostname:
-        lines += [
-            f"systemProp.http.proxyHost={parsed.hostname}",
-            f"systemProp.http.proxyPort={parsed.port or 80}",
-            f"systemProp.https.proxyHost={parsed.hostname}",
-            f"systemProp.https.proxyPort={parsed.port or 443}",
-            "systemProp.http.nonProxyHosts=localhost|127.0.0.1",
-        ]
 
     (apk / "gradle.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

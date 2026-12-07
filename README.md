@@ -24,6 +24,8 @@ python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--
 
 The game lands in `build/<toolchain>-<configuration>/dist`. `--inference` additionally builds the local inference library and downloads its GGUF models from HuggingFace. Android builds also need the Android SDK/NDK and a JDK, and are signed with the key named by `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`.
 
+Downloads made while building use each tool's own proxy configuration: vcpkg and curl follow the standard `HTTP_PROXY`/`HTTPS_PROXY` environment variables (vcpkg also picks up the Windows system proxy), and Gradle reads its proxy from the `systemProp.*` properties in `~/.gradle/gradle.properties`. The build scripts never set a proxy themselves.
+
 ## Documentation
 
 - [`docs/`](docs/) — game concept, screens, lobby, recording, command line and release process.

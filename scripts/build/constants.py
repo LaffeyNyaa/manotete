@@ -5,7 +5,6 @@ ANDROID_PLATFORM: str = "android-28"
 ANDROID_ABI: str = "arm64-v8a"
 PACKAGE_NAME: str = "com.laffeynyaa.manotete"
 KEYSTORE_ALIAS: str = "manotete"
-DEFAULT_PROXY: str = "http://127.0.0.1:7897"
 
 
 class Toolchain:

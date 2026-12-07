@@ -21,8 +21,8 @@ Developer Command Prompt with the selected toolchain and ``ninja`` on PATH
 ``--android`` builds the arm64-v8a APK instead of the native host build. It
 requires ``ANDROID_HOME`` (or the SDK under ``%LOCALAPPDATA%/Android/Sdk``),
 the signing variables ``ANDROID_KEYSTORE_PATH`` / ``ANDROID_KEYSTORE_PASSWORD``
-with a ``manotete`` alias, and network access for the Gradle wrapper
-(routed through the local proxy when set).
+with a ``manotete`` alias, and network access for the Gradle wrapper and
+Maven dependencies.
 """
 
 import build.cli

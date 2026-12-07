@@ -24,6 +24,8 @@ python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--
 
 构建产物位于 `build/<工具链>-<配置>/dist`。`--inference` 会额外构建本地推理库并从 HuggingFace 下载 GGUF 模型。Android 构建还需要 Android SDK/NDK 与 JDK，并使用 `ANDROID_KEYSTORE_PATH` 和 `ANDROID_KEYSTORE_PASSWORD` 指定的密钥签名。
 
+构建过程中的下载使用各自工具自身的代理配置：vcpkg 与 curl 遵循标准的 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量（vcpkg 在 Windows 上还会自动使用系统代理），Gradle 则从 `~/.gradle/gradle.properties` 中的 `systemProp.*` 属性读取代理。构建脚本本身不设置任何代理。
+
 ## 文档
 
 - [`docs/`](docs/) —— 游戏概念、界面、大厅、录制、命令行与发布流程。
