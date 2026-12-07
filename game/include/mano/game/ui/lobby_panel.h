@@ -4,7 +4,6 @@
 
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/ui/screen.h"
 
 namespace mano::game::ui {

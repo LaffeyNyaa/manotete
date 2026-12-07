@@ -1,9 +1,9 @@
-#include "mano/engine/media/audio_state.h"
-
+#include <algorithm>
 #include <cstddef>
-#include <vector>
 
 #include <SDL3/SDL.h>
+
+#include "mano/engine/media/audio_state.h"
 
 namespace mano::engine::media::audio_detail {
 
@@ -43,33 +43,43 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
         return;
     }
 
-    std::vector<float> &buffer = state->mix_buffer;
+    float *buffer = state->mix_buffer.data();
 
-    try {
-        buffer.assign(frames * static_cast<std::size_t>(audio_channels), 0.0f);
-    } catch (...) {
-        // Allocation must not escape the device callback; one underrun block
-        // is better than terminating the process.
+    const std::size_t capacity =
+        state->mix_buffer.size() / static_cast<std::size_t>(audio_channels);
+
+    if (capacity == 0) {
         return;
     }
 
-    {
-        const state_guard guard = lock_state(*state);
+    std::size_t mixed = 0;
 
-        mix_voices(*state, buffer.data(), frames);
-        mix_music(*state, buffer.data(), frames);
+    while (mixed < frames) {
+        const std::size_t chunk = std::min(frames - mixed, capacity);
+
+        std::fill_n(buffer, chunk * static_cast<std::size_t>(audio_channels),
+                    0.0f);
+
+        {
+            const state_guard guard = lock_state(*state);
+
+            mix_voices(*state, buffer, chunk);
+            mix_music(*state, buffer, chunk);
+        }
+
+        for (std::size_t frame = 0; frame < chunk; ++frame) {
+            float *sample =
+                buffer + frame * static_cast<std::size_t>(audio_channels);
+
+            sample[0] = SDL_clamp(sample[0], -1.0f, 1.0f);
+            sample[1] = SDL_clamp(sample[1], -1.0f, 1.0f);
+        }
+
+        SDL_PutAudioStreamData(stream, buffer,
+                               static_cast<int>(chunk * frame_bytes));
+
+        mixed += chunk;
     }
-
-    for (std::size_t frame = 0; frame < frames; ++frame) {
-        float *sample =
-            buffer.data() + frame * static_cast<std::size_t>(audio_channels);
-
-        sample[0] = SDL_clamp(sample[0], -1.0f, 1.0f);
-        sample[1] = SDL_clamp(sample[1], -1.0f, 1.0f);
-    }
-
-    SDL_PutAudioStreamData(stream, buffer.data(),
-                           static_cast<int>(frames * frame_bytes));
 }
 
 } // namespace mano::engine::media::audio_detail

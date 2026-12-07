@@ -44,8 +44,6 @@ class playback : public play::driver {
     /** The room state at the current playhead and camera scene. */
     play::room &room();
 
-    const play::room &room() const;
-
     double position() const;
     double duration() const;
 

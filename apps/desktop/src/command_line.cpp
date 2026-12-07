@@ -12,9 +12,12 @@ namespace {
 /** Reports the missing value here so the caller can refuse the whole launch. */
 std::optional<std::string_view> option_value(int argc, char *argv[],
                                              int index) {
-    if (index + 1 < argc && argv[index + 1] != nullptr &&
-        argv[index + 1][0] != '\0') {
-        return std::string_view(argv[index + 1]);
+    if (index + 1 < argc && argv[index + 1] != nullptr) {
+        const std::string_view value(argv[index + 1]);
+
+        if (!value.empty() && !value.starts_with("--")) {
+            return value;
+        }
     }
 
     mano::engine::core::log_error(mano::engine::i18n::key::cliMissingValue,

@@ -10,7 +10,6 @@
 #include "mano/engine/ui/context.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/script_edit_stage.h"
@@ -116,7 +115,7 @@ bool render_frame(export_job_state &state, core::state &game) {
 
     try {
         {
-            view_swap swap(game, state.preview.get());
+            view_swap swap(game, state.preview);
 
             engine::ui::context &ui = *game.ui;
             const float delta = 1.0f / static_cast<float>(state.frame_rate);

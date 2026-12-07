@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "mano/engine/gpu/renderer.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/script_assets.h"
 #include "mano/game/ui/state.h"

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -13,7 +14,6 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
-
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
@@ -28,6 +28,15 @@ constexpr std::size_t notice_queue_limit = 64;
     lines and is never synced whole, so it may run wider than what the server
     retains; `history_restore_limit` governs the networked restore count. */
 constexpr std::size_t history_limit = 500;
+
+/** A process-wide counter, so a room rebuilt from scratch (a replay seek)
+    never repeats a revision the history panel already cached. */
+std::atomic<std::uint64_t> history_revision_counter{1};
+
+void bump_history_revision(room &target) {
+    target.history_revision =
+        history_revision_counter.fetch_add(1, std::memory_order_relaxed);
+}
 
 std::array<std::uint8_t, 3> player_color_of(const player &target) {
     if (!target.character.loaded ||
@@ -71,6 +80,7 @@ void append_history(room &target, const player &speaker, std::string_view text,
                 last.utterance_texts.emplace_back(text);
             }
 
+            bump_history_revision(target);
             return;
         }
     }
@@ -96,6 +106,8 @@ void append_history(room &target, const player &speaker, std::string_view text,
     }
 
     target.history.push_back(std::move(entry));
+
+    bump_history_revision(target);
 }
 
 bool member_of_shown(const room &target, const player &member) {
@@ -593,10 +605,14 @@ void handle_broadcast(room &target, std::string_view text) {
     entry.id = target.history_next_id++;
     entry.text = std::string(text);
     target.history.push_back(std::move(entry));
+
+    bump_history_revision(target);
 }
 
 void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count) {
+    bool changed = false;
+
     for (std::size_t index = 0; index < count; ++index) {
         const net::message_history_line &line = lines[index];
 
@@ -619,6 +635,7 @@ void restore_history(room &target, const net::message_history_line *lines,
                 last.text.size() + text.size() + 1 < net::chat_capacity) {
                 last.text += '\n';
                 last.text.append(text);
+                changed = true;
                 continue;
             }
         }
@@ -636,6 +653,11 @@ void restore_history(room &target, const net::message_history_line *lines,
         entry.voiced = voiced;
         entry.preset_voiced = preset_voiced;
         target.history.push_back(std::move(entry));
+        changed = true;
+    }
+
+    if (changed) {
+        bump_history_revision(target);
     }
 }
 

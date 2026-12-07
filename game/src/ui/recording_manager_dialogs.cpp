@@ -1,5 +1,3 @@
-#include "mano/game/ui/recording_manager_shared.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <optional>
@@ -10,12 +8,12 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/core/recording_flow.h"
 #include "mano/game/core/state.h"
 #include "mano/game/recording/library.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/recording_manager_shared.h"
 #include "mano/game/ui/screen.h"
 
 namespace mano::game::ui {
@@ -92,7 +90,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
     const rect footer{content.x, content.bottom() - theme::modal_footer_height,
                       content.w, theme::modal_footer_height};
 
-    dialog_action action =
+    const dialog_action action =
         dialog_footer(frame, footer, engine::i18n::tr(key::commonOk),
                       engine::i18n::tr(key::commonCancel), true, !name.empty(),
                       alpha, widget_key("recording-rename-confirm"),
@@ -102,11 +100,10 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
         return;
     }
 
-    if (result.submitted && !name.empty()) {
-        action = dialog_action::Confirm;
-    }
+    const dialog_action resolved =
+        result.submitted && !name.empty() ? dialog_action::Confirm : action;
 
-    if (action == dialog_action::Cancel || escape_pressed(frame)) {
+    if (dialog_cancelled(frame, resolved == dialog_action::Cancel)) {
         state.rename_open = false;
         state.rename_modal.target = 0.0f;
         frame.focus_id = 0;
@@ -114,7 +111,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
         return;
     }
 
-    if (action != dialog_action::Confirm) {
+    if (resolved != dialog_action::Confirm) {
         return;
     }
 

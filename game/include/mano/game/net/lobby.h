@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "mano/game/core/state.h"
-
 #include "mano/game/net/roles.h"
 
 namespace mano::game::net {

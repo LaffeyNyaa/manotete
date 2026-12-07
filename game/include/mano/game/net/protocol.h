@@ -31,6 +31,12 @@ inline constexpr std::uint32_t max_parallel_transfers = 4u;
 inline constexpr std::uint64_t max_offer_bytes =
     static_cast<std::uint64_t>(chunk_size) * max_transfer_chunks;
 
+/** How many wire chunks a file of `total_size` bytes occupies. */
+inline std::uint32_t chunk_count_of(std::uint64_t total_size) {
+    return static_cast<std::uint32_t>((total_size + chunk_size - 1) /
+                                      chunk_size);
+}
+
 inline constexpr std::size_t max_scenes = 128;
 
 /** Ordinal in the room's global playlist; the maximum value means no track. */
@@ -234,6 +240,8 @@ struct message_catalog_entry {
 
 static_assert(sizeof(message_catalog_entry) == 556);
 
+/** The catalog end marker only terminates the entry stream, so `count` stays on
+    the wire as reserved and the message layout needs no protocol bump. */
 struct message_catalog_end {
     std::uint32_t count;
 };
@@ -257,6 +265,9 @@ struct message_upload_offer {
 
 static_assert(sizeof(message_upload_offer) == 556);
 
+/** The upload end marker only signals that every offer was sent, so `count`
+    stays on the wire as reserved and the message layout needs no protocol
+    bump. */
 struct message_upload_end {
     std::uint32_t count;
 };
@@ -269,6 +280,8 @@ struct message_upload_request {
 
 static_assert(sizeof(message_upload_request) == 32);
 
+/** The upload done marker carries no data; its field stays on the wire as
+    reserved so the message keeps its fixed layout. */
 struct message_upload_done {
     std::uint32_t unused;
 };
@@ -443,6 +456,8 @@ struct message_kick {
 
 static_assert(sizeof(message_kick) == 4);
 
+/** A kick reports no reason to the client yet; `reason` stays on the wire as
+    reserved so the message layout needs no protocol bump. */
 struct message_kicked {
     std::uint8_t reason;
     std::uint8_t padding[3];

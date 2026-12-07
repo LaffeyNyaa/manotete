@@ -3,7 +3,6 @@
 #include <cstddef>
 
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui::script_edit {

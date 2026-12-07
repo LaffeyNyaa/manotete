@@ -13,7 +13,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_normalize.h"
-
 #include "mano/game/assets/online_voice.h"
 
 namespace mano::game::assets {

@@ -9,14 +9,11 @@
 #include <vector>
 
 #include "mano/engine/core/sha256.h"
+#include "mano/engine/core/term.h"
 
 namespace mano::engine::inference {
 
-/** A glossary term loaded from the translation dictionary. */
-struct term {
-    std::string source;
-    std::string target;
-};
+using term = core::term;
 
 /** Speech synthesis and translation backed by the shared inference library. */
 class bridge {

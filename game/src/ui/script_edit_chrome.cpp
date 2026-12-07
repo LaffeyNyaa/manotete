@@ -8,7 +8,6 @@
 
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/ui/form.h"
 
 namespace mano::game::ui::script_edit {
@@ -49,16 +48,16 @@ bool chrome_button(frame_state &frame, widget_id id, const rect &box,
     return engine::ui::button(frame, id, box, label, style);
 }
 
-void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
-                     const std::vector<std::string> &options, int selected,
-                     bool &open, float alpha, std::function<void(int)> on_pick,
-                     bool enabled, bool centered, float pad_left,
-                     float pad_right, float arrow_right, rect *panel_area) {
-    if (selected < 0 || static_cast<std::size_t>(selected) >= options.size()) {
-        selected = 0;
-    }
+namespace {
 
-    const bool usable = enabled && !options.empty();
+template <typename Animate>
+void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
+                          std::string_view shown, std::size_t count, bool empty,
+                          bool &open, float alpha, bool enabled, bool centered,
+                          float pad_left, float pad_right, float arrow_right,
+                          rect *panel_area, Animate &&animate,
+                          const std::function<void(int)> &on_pick) {
+    const bool usable = enabled && !empty;
 
     if (!usable) {
         open = false;
@@ -111,11 +110,6 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
     const text_align align = centered ? text_align::Center : text_align::Left;
 
-    const std::string_view shown =
-        static_cast<std::size_t>(selected) < options.size()
-            ? std::string_view(options[static_cast<std::size_t>(selected)])
-            : std::string_view();
-
     frame.text->draw(*frame.draw, shown, text_box,
                      engine::ui::make_text_style(18, text.scaled_alpha(alpha),
                                                  align, text_box.h));
@@ -127,44 +121,77 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
         engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
                                     text_align::Center, box.h));
 
-    if (open && frame.mouse_pressed && !box.contains(frame.mouse) &&
-        !engine::ui::dropdown_panel_box(frame, box, options.size(),
-                                        state.reveal)
-             .contains(frame.mouse)) {
-        open = false;
+    const int picked = animate();
 
-        // The press that closes the panel must not reach the control under it.
-        frame.popups.push_back([&frame] { frame.pressed_id = 0; });
+    if (picked >= 0) {
+        on_pick(picked);
     }
 
-    const float reveal = dropdown_reveal(frame, id, open);
-
-    if (open && reveal >= 1.0f) {
-        const int picked =
-            engine::ui::dropdown_panel_pick(frame, id, box, options.size());
-
-        if (picked >= 0) {
-            on_pick(picked);
-            open = false;
-        }
-    }
-
-    if (reveal > 0.0f) {
-        frame.popups.push_back(
-            [&frame, id, box, options, selected, reveal, alpha] {
-                engine::ui::dropdown_panel(frame, id, box, options, selected,
-                                           reveal, alpha);
-            });
-    }
+    const float reveal = frame.state(id).reveal;
 
     if (panel_area != nullptr && (open || reveal > 0.0f)) {
-        *panel_area =
-            engine::ui::dropdown_panel_box(frame, box, options.size(), reveal);
+        *panel_area = engine::ui::dropdown_panel_box(frame, box, count, reveal);
     }
 
     if (!open && reveal <= 0.0f) {
         reset_dropdown_scroll(frame, id);
     }
+}
+
+} // namespace
+
+void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
+                     const std::vector<std::string> &options, int selected,
+                     bool &open, float alpha, std::function<void(int)> on_pick,
+                     bool enabled, bool centered, float pad_left,
+                     float pad_right, float arrow_right, rect *panel_area) {
+    if (selected < 0 || static_cast<std::size_t>(selected) >= options.size()) {
+        selected = 0;
+    }
+
+    const std::string_view shown =
+        static_cast<std::size_t>(selected) < options.size()
+            ? std::string_view(options[static_cast<std::size_t>(selected)])
+            : std::string_view();
+
+    chrome_dropdown_body(
+        frame, id, box, shown, options.size(), options.empty(), open, alpha,
+        enabled, centered, pad_left, pad_right, arrow_right, panel_area,
+        [&] {
+            return dropdown_animated(frame, id, box, options, selected, open,
+                                     alpha);
+        },
+
+        on_pick);
+}
+
+void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
+                     std::shared_ptr<const std::vector<std::string>> options,
+                     int selected, bool &open, float alpha,
+                     std::function<void(int)> on_pick, bool enabled,
+                     bool centered, float pad_left, float pad_right,
+                     float arrow_right, rect *panel_area) {
+    const std::size_t count = options == nullptr ? 0 : options->size();
+
+    if (selected < 0 || static_cast<std::size_t>(selected) >= count) {
+        selected = 0;
+    }
+
+    const std::string_view shown =
+        static_cast<std::size_t>(selected) < count
+            ? std::string_view((*options)[static_cast<std::size_t>(selected)])
+            : std::string_view();
+
+    chrome_dropdown_body(
+        frame, id, box, shown, count, options == nullptr || options->empty(),
+        open, alpha, enabled, centered, pad_left, pad_right, arrow_right,
+        panel_area,
+        [&] {
+            return dropdown_animated(frame, id, box, options, selected, open,
+                                     alpha);
+        },
+
+        on_pick);
 }
 
 float chrome_section_title(frame_state &frame, const rect &box,

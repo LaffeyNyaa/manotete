@@ -6,16 +6,14 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/apps/loading_splash.h"
 #include "mano/engine/core/log.h"
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/app.h"
 #include "mano/engine/ui/context.h"
-
 #include "mano/game/core/controller.h"
-
-#include "mano/apps/loading_splash.h"
 
 #ifdef _WIN32
 #include "mano/apps/console_attach.h"
@@ -94,9 +92,13 @@ int run_windowed(const command_line &args) {
     } catch (const std::exception &error) {
         mano::engine::core::log_error(
             mano::engine::i18n::key::logUnexpectedError, error.what());
+
+        return 1;
     } catch (...) {
         mano::engine::core::log_error(
             mano::engine::i18n::key::logUnexpectedErrorUnknown);
+
+        return 1;
     }
 
     return 0;

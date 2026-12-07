@@ -1,5 +1,3 @@
-#include "mano/inference/tts/state.h"
-
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -7,6 +5,7 @@
 #include <cstring>
 
 #include "mano/inference/tts/gpu_pipeline.h"
+#include "mano/inference/tts/state.h"
 
 namespace mano::inference::tts {
 

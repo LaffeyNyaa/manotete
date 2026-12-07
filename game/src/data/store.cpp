@@ -1,5 +1,3 @@
-#include "mano/game/data/model.h"
-
 #include <exception>
 #include <memory>
 #include <string>
@@ -11,8 +9,8 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/migration.h"
+#include "mano/game/data/model.h"
 #include "mano/game/data/storage.h"
 
 namespace mano::game::data {

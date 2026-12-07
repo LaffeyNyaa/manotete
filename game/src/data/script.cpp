@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/data/model.h"
 
 namespace mano::game::data {
@@ -103,8 +102,6 @@ void script_document::line_move(std::size_t scene_index, std::size_t from,
     lines.erase(lines.begin() + static_cast<long>(from));
     lines.insert(lines.begin() + static_cast<long>(to), std::move(moved));
 }
-
-std::string script_name_trim(std::string_view name) { return name_trim(name); }
 
 bool script_name_available(const store &data, std::string_view name,
                            std::size_t skip_index) {

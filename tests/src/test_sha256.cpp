@@ -1,13 +1,12 @@
-#include "mano/engine/core/sha256.h"
+#include <fstream>
+#include <stdexcept>
+#include <string>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include <fstream>
-#include <stdexcept>
-#include <string>
-
+#include "mano/engine/core/sha256.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -135,7 +134,8 @@ TEST_CASE("sha256_from_hex decodes and rejects malformed input", "[sha256]") {
 }
 
 TEST_CASE("sha256_file hashes file contents", "[sha256]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &directory = temp.path();
     const std::string path = directory + "/sample.bin";
 
     {
@@ -166,6 +166,4 @@ TEST_CASE("sha256_file hashes file contents", "[sha256]") {
                                    Catch::Matchers::StartsWith("failed to "
                                                                "open")));
     }
-
-    mano::tests::remove_temp_dir(directory);
 }

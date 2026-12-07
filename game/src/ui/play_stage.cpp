@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -10,13 +8,13 @@
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/play_shared.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/stage_sprite_layout.h"
 #include "mano/game/ui/state.h"
 

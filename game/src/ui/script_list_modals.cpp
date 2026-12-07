@@ -10,7 +10,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/naming.h"
@@ -59,7 +58,7 @@ void confirm_create(core::state &game, script_state &state) {
         return;
     }
 
-    const std::string name = data::script_name_trim(
+    const std::string name = data::name_trim(
         buffer_text(state.create_name.data(), state.create_name.size()));
 
     if (name.empty()) {
@@ -109,7 +108,7 @@ void confirm_rename(core::state &game, script_state &state) {
         return;
     }
 
-    const std::string name = data::script_name_trim(
+    const std::string name = data::name_trim(
         buffer_text(state.rename_name.data(), state.rename_name.size()));
 
     const std::string_view failure =

@@ -10,15 +10,14 @@
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/play/driver.h"
+#include "mano/game/play/layers.h"
 #include "mano/game/play/room.h"
 #include "mano/game/play/stage_motion.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::net {
-struct session;
 struct bot_info;
 } // namespace mano::game::net
 
@@ -87,30 +86,17 @@ inline float bots_appear_alpha(float age) {
 
 /** Whether an open panel, modal or menu hides the hud over the scene. */
 inline bool play_chat_blocked(const play_state &state) {
-    return state.history_open || state.characters_open || state.server_open ||
-           state.admin_open || state.admin_modal_open ||
-           state.kick_modal_open || state.bots_open || state.bots_add_open ||
-           state.broadcast_modal_open || state.move_menu_open ||
-           state.stand_menu_open || state.expression_menu_open ||
-           state.tone_menu_open || state.preset_menu_open ||
-           state.teleport_menu_open;
+    return play::any_play_layer_open(state);
 }
 
 /** Whether a full-screen layer still covers the hud and the dialog. */
 inline bool play_layers_visible(const play_state &state) {
-    return play_chat_blocked(state) || state.history.current > 0.0f ||
-           state.characters.current > 0.0f || state.server.current > 0.0f ||
-           state.admin.current > 0.0f || state.admin_login.current > 0.0f ||
-           state.kick.current > 0.0f || state.bots.current > 0.0f ||
-           state.bots_add.current > 0.0f || state.broadcast.current > 0.0f ||
-           state.menus.current > 0.0f;
+    return play::any_play_layer_visible(state);
 }
 
 /** Whether one of the option menus is open. */
 inline bool play_menu_open(const play_state &state) {
-    return state.move_menu_open || state.stand_menu_open ||
-           state.expression_menu_open || state.tone_menu_open ||
-           state.preset_menu_open || state.teleport_menu_open;
+    return play::any_play_layer_open(state, play::play_layer_kind::Menu);
 }
 
 /** Whether a player only exists as a room presence and is never played. */
@@ -229,9 +215,9 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 /** Draws the conversation pane of the computer players window: the bot's
     replies as left bubbles, the messages it heard as right ones and the tool
     traffic and observed room events between them as centered lines. */
-void draw_conversation(net::session &session_data, frame_state &frame,
-                       const net::bot_info &bot, bot_window_view &view,
-                       const rect &pane, bool ready, float opacity);
+void draw_conversation(frame_state &frame, const net::bot_info &bot,
+                       bot_window_view &view, const rect &pane, bool ready,
+                       float opacity, play::driver *driver);
 
 /** Draws the conversation pane with nothing in it: the same panel face the
     conversation draws with a centered hint, shown while the room has no

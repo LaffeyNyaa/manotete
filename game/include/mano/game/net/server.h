@@ -1,6 +1,19 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mano/engine/core/task.h"
+#include "mano/game/data/model.h"
 #include "mano/game/net/boot_digests.h"
+#include "mano/game/net/protocol.h"
 #include "mano/game/net/server_bots.h"
 #include "mano/game/net/session.h"
 
@@ -94,6 +107,24 @@ inline bool upload_budget_fits(std::size_t used, std::size_t bytes) {
            used <= server_upload_budget_bytes - bytes;
 }
 
+/** The shortest gap between two room-wide state changes one peer may publish.
+    Every expression, standing, scene-move or observer-teleport change makes
+    the room broadcast its whole snapshot to every peer, so the cheapest way to
+    keep one client from multiplying that traffic is to drop the extras. */
+inline constexpr std::uint64_t server_state_change_interval_ms = 100;
+
+/** Records `now` and reports whether this state change may be applied: the
+    first always may, a repeat after a full interval may, and anything inside
+    the window is dropped. */
+inline bool state_change_due(std::uint64_t &last_ticks, std::uint64_t now) {
+    if (last_ticks != 0 && now - last_ticks < server_state_change_interval_ms) {
+        return false;
+    }
+
+    last_ticks = now;
+    return true;
+}
+
 struct server_catalog_entry {
     std::array<std::uint8_t, hash_size> hash{};
     std::uint32_t size = 0;
@@ -174,6 +205,11 @@ struct server_peer {
     std::uint32_t ping_token = 0;
     std::uint64_t disconnect_at = 0;
 
+    /** The last room-wide state change this peer published, so a flood of
+        expression, standing or scene commands is throttled instead of
+        broadcasting a snapshot per command to every peer. */
+    std::uint64_t state_change_ticks = 0;
+
     /** When this peer started waiting for its voice print; zero once it is in
         the room. */
     std::uint64_t voice_gate_ticks = 0;
@@ -247,6 +283,26 @@ struct server_history_line {
     /** Whether that voice came from a character preset, which carries no
         AI-generated annotation. */
     bool preset_voiced = false;
+};
+
+/** One file a host-library bot's character references, read and hashed on a
+    worker so adding the bot never hashes on the frame loop. `ok` is false when
+    the file was missing, too large or unreadable, which matches a synchronous
+    publish failure. */
+struct bot_publish_file {
+    resource_kind kind = resource_kind::MapJson;
+    std::string rel;
+    std::string path;
+    std::uint32_t size = 0;
+    std::array<std::uint8_t, hash_size> digest{};
+    bool ok = false;
+};
+
+/** A whole character's files hashed as one worker job, so the queue preserves
+    the order a synchronous publish produced and the character.json gates the
+    rest. */
+struct bot_publish_batch {
+    std::vector<bot_publish_file> files;
 };
 
 /** A playable role the room provides. A unique role keeps a room-owned
@@ -428,6 +484,12 @@ struct server_state {
     std::vector<std::shared_ptr<resource_read>> reads_done;
     std::vector<std::shared_ptr<resource_read>> reads_running;
 
+    /** Bot-published host files hashed on a worker; the server thread registers
+        them in batch order before the next admission pass. */
+    std::mutex bot_publish_mutex;
+
+    std::deque<bot_publish_batch> bot_publish_done;
+
     /** Guards `preset_pending` and `preset_done`; the decode workers push, the
         main thread drains. */
     std::mutex preset_mutex;
@@ -503,6 +565,11 @@ bool holds_slot(const server_peer &peer);
 
 /** Returns the selected map from the local data directory. */
 const data::map *server_map(const server_state &state);
+
+/** Builds the room snapshot both a serving room's own client and a broadcast
+    share, so every field and player is filled in exactly one place. */
+message_room_state room_snapshot(const session &session_data,
+                                 const server_state &state);
 
 /** Sends the current room state to every peer holding a slot. */
 void broadcast_room(server_state &state);

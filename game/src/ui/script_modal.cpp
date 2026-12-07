@@ -5,7 +5,6 @@
 #include <string_view>
 
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/cards.h"

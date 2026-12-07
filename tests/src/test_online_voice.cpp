@@ -1,5 +1,3 @@
-#include "mano/game/assets/online_voice.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -11,6 +9,7 @@
 
 #include "mano/engine/online/dashscope.h"
 #include "mano/engine/online/fishaudio.h"
+#include "mano/game/assets/online_voice.h"
 
 namespace {
 

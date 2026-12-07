@@ -1,3 +1,5 @@
+#include "mano/game/data/package.h"
+
 #include <cstdint>
 #include <exception>
 #include <memory>
@@ -7,10 +9,8 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
-#include "mano/game/data/package.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/error_report.h"
 

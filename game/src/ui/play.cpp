@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,7 +7,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/play/driver.h"
 #include "mano/game/play/room.h"
@@ -18,6 +15,7 @@
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {

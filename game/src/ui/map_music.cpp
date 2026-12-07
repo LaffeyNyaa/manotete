@@ -1,5 +1,3 @@
-#include "mano/game/ui/map_edit_actions.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -18,13 +16,13 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/play/music.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/map_edit_actions.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
 

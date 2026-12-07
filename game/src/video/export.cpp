@@ -8,7 +8,6 @@
 #include <thread>
 
 #include "mano/engine/video/encoder.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/state.h"
@@ -101,7 +100,7 @@ void export_job::start(core::state &game, const settings &chosen) {
     job.progress = 0.0f;
 
     {
-        export_detail::view_swap swap(game, job.preview.get());
+        export_detail::view_swap swap(game, job.preview);
         ui::script_edit::begin_script_preview(game, false);
     }
 

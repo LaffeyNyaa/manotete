@@ -2,7 +2,7 @@ import pathlib
 import sys
 
 import build.environment
-import build.process
+import common.process
 
 MODEL_NAMES = (
     "Qwen3-TTS-12Hz-0.6B-Base-Q4_K_M.gguf",
@@ -49,7 +49,7 @@ def ensure_models(root: pathlib.Path) -> int:
     for name in missing:
         path = directory / name
         command = _download_command(MODEL_URL.format(name), path, proxy)
-        code = build.process.run(command, root)
+        code = common.process.run(command, root)
 
         if code != 0:
             sys.stderr.write(

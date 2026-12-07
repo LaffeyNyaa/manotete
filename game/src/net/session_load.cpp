@@ -1,7 +1,6 @@
-#include "mano/game/net/session.h"
-
 #include <cstring>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -11,9 +10,10 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/cache.h"
+#include "mano/game/net/character_json.h"
 #include "mano/game/net/resource_store.h"
+#include "mano/game/net/session.h"
 
 namespace mano::game::net {
 namespace {
@@ -329,9 +329,9 @@ bool character_load(session &session_data, session_player &player) {
         return false;
     }
 
-    const json root = json::parse(text, nullptr, false);
+    const std::optional<character_json> parsed = parse_character_json(text);
 
-    if (root.is_discarded()) {
+    if (!parsed) {
         return false;
     }
 
@@ -343,140 +343,77 @@ bool character_load(session &session_data, session_player &player) {
     character_data.gender = data::gender_kind::Other;
     character_data.loaded = true;
 
-    if (const auto it = root.find("name");
-        it != root.end() && it->is_string()) {
-        character_data.name = it->get<std::string>();
+    if (parsed->name) {
+        character_data.name = *parsed->name;
     }
 
-    if (const auto it = root.find("color");
-        it != root.end() && it->is_array() && it->size() == 3) {
+    if (parsed->color) {
         for (std::size_t channel = 0; channel < 3; ++channel) {
-            const json &value = (*it)[channel];
-
-            if (value.is_number()) {
-                character_data.color[channel] = static_cast<std::uint8_t>(
-                    SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
+            if (parsed->color->present[channel]) {
+                character_data.color[channel] = parsed->color->value[channel];
             }
         }
     }
 
-    if (const auto it = root.find("gender");
-        it != root.end() && it->is_number()) {
-        character_data.gender =
-            static_cast<data::gender_kind>(SDL_clamp(it->get<int>(), 0, 2));
+    if (parsed->gender) {
+        character_data.gender = *parsed->gender;
     }
 
-    if (const auto it = root.find("humanoid");
-        it != root.end() && it->is_boolean()) {
-        character_data.humanoid = it->get<bool>();
+    if (parsed->humanoid) {
+        character_data.humanoid = *parsed->humanoid;
     }
 
-    if (const auto it = root.find("tts_language");
-        it != root.end() && it->is_number()) {
-        character_data.speech_language = static_cast<data::tts_language>(
-            SDL_clamp(it->get<int>(), 0,
-                      static_cast<int>(data::tts_language::Count) - 1));
+    if (parsed->speech_language) {
+        character_data.speech_language = *parsed->speech_language;
     }
 
-    if (const auto it = root.find("fish_audio_voice");
-        it != root.end() && it->is_string()) {
-        character_data.fish_audio_voice = it->get<std::string>();
+    if (parsed->fish_audio_voice) {
+        character_data.fish_audio_voice = *parsed->fish_audio_voice;
     }
 
-    if (const auto it = root.find("voice"); it != root.end() &&
-                                            it->is_string() &&
-                                            !it->get<std::string>().empty()) {
-        character_data.voice_rel = it->get<std::string>();
+    if (parsed->voice && !parsed->voice->empty()) {
+        character_data.voice_rel = *parsed->voice;
 
         character_data.voice = resource_path(
             session_data, player.info.resource_owner, character_data.voice_rel);
     }
 
-    if (const auto it = root.find("presets");
-        it != root.end() && it->is_array()) {
-        for (const json &item : *it) {
-            if (!item.is_object() ||
-                character_data.presets.size() >= data::max_presets) {
-                continue;
-            }
-
-            const auto speech = item.find("text");
-
-            if (speech == item.end() || !speech->is_string()) {
-                continue;
-            }
-
-            play::preset target;
-            target.text = speech->get<std::string>();
-
-            if (const auto preset_name = item.find("name");
-                preset_name != item.end() && preset_name->is_string()) {
-                target.name = preset_name->get<std::string>();
-            }
-
-            if (const auto voice = item.find("voice");
-                voice != item.end() && voice->is_string() &&
-                !voice->get<std::string>().empty()) {
-                target.voice_rel = voice->get<std::string>();
-
-                target.voice = resource_path(
-                    session_data, player.info.resource_owner, target.voice_rel);
-            }
-
-            character_data.presets.push_back(std::move(target));
+    for (const character_preset_json &source : parsed->presets) {
+        if (character_data.presets.size() >= data::max_presets) {
+            break;
         }
+
+        play::preset target;
+        target.text = source.text;
+
+        if (source.name) {
+            target.name = *source.name;
+        }
+
+        if (source.voice) {
+            target.voice_rel = *source.voice;
+
+            target.voice = resource_path(
+                session_data, player.info.resource_owner, target.voice_rel);
+        }
+
+        character_data.presets.push_back(std::move(target));
     }
 
-    if (const auto it = root.find("expressions");
-        it != root.end() && it->is_array()) {
-        character_data.expressions.reserve(it->size());
+    character_data.expressions.reserve(parsed->expressions.size());
 
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
+    for (const character_expression_json &source : parsed->expressions) {
+        session_expression target;
+        target.name = source.name;
+        target.rel = source.sprite;
 
-            const auto expression_name = item.find("name");
-            const auto sprite = item.find("sprite");
+        target.path =
+            resource_path(session_data, player.info.resource_owner, target.rel);
 
-            if (expression_name == item.end() ||
-                !expression_name->is_string() || sprite == item.end() ||
-                !sprite->is_string()) {
-                continue;
-            }
-
-            session_expression target;
-            target.name = expression_name->get<std::string>();
-            target.rel = sprite->get<std::string>();
-
-            target.path = resource_path(session_data,
-                                        player.info.resource_owner, target.rel);
-
-            character_data.expressions.push_back(std::move(target));
-        }
+        character_data.expressions.push_back(std::move(target));
     }
 
-    if (const auto it = root.find("terms");
-        it != root.end() && it->is_array()) {
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto source = item.find("source");
-            const auto target = item.find("target");
-
-            if (source == item.end() || !source->is_string() ||
-                target == item.end() || !target->is_string()) {
-                continue;
-            }
-
-            data::term term_data;
-            term_data.source = source->get<std::string>();
-            term_data.target = target->get<std::string>();
-            character_data.terms.push_back(std::move(term_data));
-        }
-    }
+    character_data.terms = parsed->terms;
 
     return true;
 }
@@ -514,6 +451,147 @@ void resolve_character(session &session_data, session_player &player) {
 }
 
 } // namespace
+
+std::optional<character_json> parse_character_json(std::string_view text) {
+    const json root = json::parse(text.begin(), text.end(), nullptr, false);
+
+    if (root.is_discarded() || !root.is_object()) {
+        return std::nullopt;
+    }
+
+    character_json parsed;
+
+    if (const auto name = root.find("name");
+        name != root.end() && name->is_string()) {
+        parsed.name = name->get<std::string>();
+    }
+
+    if (const auto color = root.find("color");
+        color != root.end() && color->is_array() && color->size() == 3) {
+        character_color_json parsed_color;
+
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            const json &value = (*color)[channel];
+
+            if (value.is_number()) {
+                parsed_color.value[channel] = static_cast<std::uint8_t>(
+                    SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
+
+                parsed_color.present[channel] = true;
+            }
+        }
+
+        parsed.color = parsed_color;
+    }
+
+    if (const auto gender = root.find("gender");
+        gender != root.end() && gender->is_number()) {
+        parsed.gender =
+            static_cast<data::gender_kind>(SDL_clamp(gender->get<int>(), 0, 2));
+    }
+
+    if (const auto humanoid = root.find("humanoid");
+        humanoid != root.end() && humanoid->is_boolean()) {
+        parsed.humanoid = humanoid->get<bool>();
+    }
+
+    if (const auto language = root.find("tts_language");
+        language != root.end() && language->is_number()) {
+        parsed.speech_language = static_cast<data::tts_language>(
+            SDL_clamp(language->get<int>(), 0,
+                      static_cast<int>(data::tts_language::Count) - 1));
+    }
+
+    if (const auto fish = root.find("fish_audio_voice");
+        fish != root.end() && fish->is_string()) {
+        parsed.fish_audio_voice = fish->get<std::string>();
+    }
+
+    if (const auto voice = root.find("voice");
+        voice != root.end() && voice->is_string()) {
+        parsed.voice = voice->get<std::string>();
+    }
+
+    if (const auto persona = root.find("persona");
+        persona != root.end() && persona->is_string()) {
+        parsed.persona = persona->get<std::string>();
+    }
+
+    if (const auto expressions = root.find("expressions");
+        expressions != root.end() && expressions->is_array()) {
+        for (const json &item : *expressions) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto name = item.find("name");
+            const auto sprite = item.find("sprite");
+
+            if (name == item.end() || !name->is_string() ||
+                sprite == item.end() || !sprite->is_string()) {
+                continue;
+            }
+
+            parsed.expressions.push_back(
+                {name->get<std::string>(), sprite->get<std::string>()});
+        }
+    }
+
+    if (const auto presets = root.find("presets");
+        presets != root.end() && presets->is_array()) {
+        for (const json &item : *presets) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto speech = item.find("text");
+
+            if (speech == item.end() || !speech->is_string()) {
+                continue;
+            }
+
+            character_preset_json preset;
+            preset.text = speech->get<std::string>();
+
+            if (const auto name = item.find("name");
+                name != item.end() && name->is_string()) {
+                preset.name = name->get<std::string>();
+            }
+
+            if (const auto voice = item.find("voice");
+                voice != item.end() && voice->is_string() &&
+                !voice->get<std::string>().empty()) {
+                preset.voice = voice->get<std::string>();
+            }
+
+            parsed.presets.push_back(std::move(preset));
+        }
+    }
+
+    if (const auto terms = root.find("terms");
+        terms != root.end() && terms->is_array()) {
+        for (const json &item : *terms) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto source = item.find("source");
+            const auto target = item.find("target");
+
+            if (source == item.end() || !source->is_string() ||
+                target == item.end() || !target->is_string()) {
+                continue;
+            }
+
+            data::term term_data;
+            term_data.source = source->get<std::string>();
+            term_data.target = target->get<std::string>();
+            parsed.terms.push_back(std::move(term_data));
+        }
+    }
+
+    return parsed;
+}
 
 void refresh_runtime(session &session_data) {
     if (!session_data.map_loaded && map_load(session_data)) {

@@ -9,6 +9,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "mano/inference/gpu/backend.h"
@@ -32,6 +33,7 @@ struct device::impl {
     std::vector<buffer> buffers;
     std::vector<std::size_t> arena_slots;
     std::vector<kernel> kernels;
+    std::unordered_map<std::string_view, std::size_t> kernel_index;
     kernel_cache cache;
     std::vector<unsigned char> scratch;
     std::size_t allocated_bytes = 0;
@@ -95,10 +97,10 @@ std::uint64_t device::impl::fingerprint() {
 }
 
 kernel *device::impl::kernel_get(std::string_view name) {
-    for (kernel &entry : kernels) {
-        if (entry.shader->name == name) {
-            return &entry;
-        }
+    const auto found = kernel_index.find(name);
+
+    if (found != kernel_index.end()) {
+        return &kernels[found->second];
     }
 
     const shader *entry_shader = find_shader(name);
@@ -111,9 +113,8 @@ kernel *device::impl::kernel_get(std::string_view name) {
     const bool from_cache = backend_kernel != nullptr;
 
     if (backend_kernel == nullptr &&
-        !backend_ops.kernel_compile(&state, entry_shader->name.data(),
-                                    entry_shader->data, entry_shader->size,
-                                    &backend_kernel)) {
+        !backend_ops.kernel_compile(&state, entry_shader->data,
+                                    entry_shader->size, &backend_kernel)) {
         return nullptr;
     }
 
@@ -121,6 +122,7 @@ kernel *device::impl::kernel_get(std::string_view name) {
     entry.shader = entry_shader;
     entry.backend = backend_kernel;
     entry.from_cache = from_cache;
+    kernel_index.emplace(entry.shader->name, kernels.size() - 1u);
     return &entry;
 }
 

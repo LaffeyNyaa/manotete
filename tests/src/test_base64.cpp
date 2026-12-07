@@ -1,9 +1,9 @@
-#include "mano/engine/online/base64.h"
+#include <string>
+#include <string_view>
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <string>
-#include <string_view>
+#include "mano/engine/online/base64.h"
 
 namespace {
 

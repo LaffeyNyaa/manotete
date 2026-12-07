@@ -19,7 +19,7 @@ Manotete (`mano`) is a multiplayer online visual novel game written in C++20. Ev
 You need Python 3, CMake, a C++20 toolchain (MSVC, Clang or GCC) and vcpkg with `VCPKG_ROOT` configured. Then run:
 
 ```
-python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference]
+python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference] [--no-tests]
 ```
 
 The game lands in `build/<toolchain>-<configuration>/dist`. `--inference` additionally builds the local inference library and downloads its GGUF models from HuggingFace. Android builds also need the Android SDK/NDK and a JDK, and are signed with the key named by `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`.

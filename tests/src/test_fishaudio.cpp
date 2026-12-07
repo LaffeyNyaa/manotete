@@ -1,5 +1,3 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -9,12 +7,12 @@
 #include <utility>
 #include <vector>
 
+#include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/pcm.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/ui/online_config_fields.h"
 

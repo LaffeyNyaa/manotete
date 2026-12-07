@@ -4,15 +4,17 @@
 The native flow runs the Catch2 suite with CTest after a successful build.
 
 Usage:
-    python scripts/build.py [--msvc | --clang | --gcc] [--debug | --release] [--inference]
+    python scripts/build.py [--msvc | --clang | --gcc] [--debug | --release] [--inference] [--no-tests]
     python scripts/build.py --android [--debug | --release]
 
 With no arguments the default is clang + debug. The default native build
 excludes the inference module and models. ``--inference`` builds the
 inference DLL and downloads missing models from HuggingFace into
 ``assets/models``, then syncs them to ``dist/models`` after the build.
-``--android`` cannot be combined with ``--inference``. Must be run from the
-repository root; ``VCPKG_ROOT`` must be set. On Windows, launch from a
+``--no-tests`` disables the Catch2 suite when a caller such as the Docker
+image only needs the executable. ``--android`` cannot be combined with
+``--inference``. Must be run from the repository root; ``VCPKG_ROOT`` must be
+set. On Windows, launch from a
 Developer Command Prompt with the selected toolchain and ``ninja`` on PATH
 (clang/gcc use the Ninja generator, MSVC uses the Visual Studio generator).
 

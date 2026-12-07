@@ -1,5 +1,3 @@
-#include "mano/game/script/package.h"
-
 #include <algorithm>
 #include <filesystem>
 #include <string>
@@ -7,7 +5,6 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
-
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/i18n/locale.h"
@@ -16,7 +13,9 @@
 #include "mano/game/data/model.h"
 #include "mano/game/data/rename.h"
 #include "mano/game/data/script.h"
-
+#include "mano/game/script/package.h"
+#include "mano/tests/test_files.h"
+#include "mano/tests/test_i18n.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -36,40 +35,11 @@ using mano::game::data::store;
 using mano::game::data::tts_tone;
 using mano::game::script::export_script;
 using mano::game::script::import_script;
-
-std::string localized(std::string_view key) {
-    return std::string(mano::engine::i18n::tr(key));
-}
-
-/** The localized text of `key` with `name` filled into its `%s`. */
-std::string message_named(std::string_view key, const std::string &name) {
-    std::string text = localized(key);
-    const std::size_t placeholder = text.find("%s");
-
-    if (placeholder == std::string::npos) {
-        return text;
-    }
-
-    text.replace(placeholder, 2, name);
-    return text;
-}
-
-void write_asset(const std::string &path, const std::string &text) {
-    const std::size_t slash = path.find_last_of("/\\");
-
-    const std::string parent =
-        slash == std::string::npos ? std::string() : path.substr(0, slash);
-
-    if (!parent.empty() && !file::exists(parent)) {
-        REQUIRE(file::make_dir(parent));
-    }
-
-    REQUIRE(file::write_text(path, text));
-}
-
-std::vector<std::uint8_t> to_bytes(const std::string &text) {
-    return std::vector<std::uint8_t>(text.begin(), text.end());
-}
+using mano::tests::localized;
+using mano::tests::message_named;
+using mano::tests::temp_dir;
+using mano::tests::to_bytes;
+using mano::tests::write_file;
 
 void write_package(
     const std::string &path, const json &manifest,
@@ -103,8 +73,10 @@ std::vector<std::string> stored_entries(const store &data) {
 } // namespace
 
 TEST_CASE("script package round trips under the display name", "[script]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/story.manoscript";
 
     const std::string voice_rel = "scripts/Story/voices/s001_l001.mp3";
@@ -152,10 +124,10 @@ TEST_CASE("script package round trips under the display name", "[script]") {
         line.tone = tts_tone::Angry;
         source.script_save(script);
 
-        write_asset(source.path("characters/Yuki/smile.webp"), "sprite");
-        write_asset(source.path("maps/Campus/hall.webp"), "scene");
-        write_asset(source.path("maps/Campus/bgm.ogg"), "music");
-        write_asset(source.path(voice_rel), "voice");
+        write_file(source.path("characters/Yuki/smile.webp"), "sprite");
+        write_file(source.path("maps/Campus/hall.webp"), "scene");
+        write_file(source.path("maps/Campus/bgm.ogg"), "music");
+        write_file(source.path(voice_rel), "voice");
 
         const auto exported = export_script(source, script, package_path);
         REQUIRE(exported.ok);
@@ -201,14 +173,13 @@ TEST_CASE("script package round trips under the display name", "[script]") {
         REQUIRE(reopened.scripts()[0].id == "Blocker");
         REQUIRE(reopened.scripts()[1].id == "Story");
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("script packages with Chinese names round trip", "[script]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/中文剧本.manoscript";
 
     {
@@ -237,15 +208,14 @@ TEST_CASE("script packages with Chinese names round trip", "[script]") {
 
         REQUIRE(file::exists(target.path("scripts/中文剧本/script.json")));
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("script import rejects duplicate names before writing files",
           "[script]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/story.manoscript";
 
     {
@@ -276,13 +246,11 @@ TEST_CASE("script import rejects duplicate names before writing files",
         REQUIRE(target.scripts().size() == 1);
         REQUIRE(stored_entries(target) == before);
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("script import validates package names", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/story.manoscript";
 
     auto make_manifest = [](const std::string &name,
@@ -347,12 +315,11 @@ TEST_CASE("script import validates package names", "[script]") {
         REQUIRE(target.scripts().empty());
         REQUIRE_FALSE(file::exists(target.path("scripts/Story")));
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("legacy script packages import under the display name", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/legacy.manoscript";
 
     json line;
@@ -417,15 +384,14 @@ TEST_CASE("legacy script packages import under the display name", "[script]") {
     REQUIRE(loaded.scenes[0].lines[0].voice == voice_rel);
     REQUIRE(loaded.scenes[0].lines[0].voice_ready);
     REQUIRE(loaded.scenes[0].lines[0].music_id == "theme");
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("import rejects an invalid package", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/bad.manoscript";
 
-    write_asset(package_path, "not a zip");
+    write_file(package_path, "not a zip");
 
     {
         store user_store(user_dir);
@@ -439,6 +405,4 @@ TEST_CASE("import rejects an invalid package", "[script]") {
         REQUIRE(imported_id.empty());
         REQUIRE(user_store.scripts().empty());
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }

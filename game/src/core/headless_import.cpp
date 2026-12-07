@@ -1,12 +1,10 @@
-#include "mano/game/core/headless.h"
-
 #include <exception>
 #include <string>
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
+#include "mano/game/core/headless.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/package.h"
 

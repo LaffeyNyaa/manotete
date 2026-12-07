@@ -14,10 +14,10 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/driver.h"
+#include "mano/game/play/net_driver.h"
 #include "mano/game/play/room.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/recording/library.h"
@@ -466,11 +466,18 @@ void update_recording_flow(state &game) {
             set_screen(game, screen::RecordingManager);
         }
     } else if (game.session != nullptr) {
+        if (game.session_driver == nullptr ||
+            &game.session_driver->session() != game.session.get()) {
+            game.session_driver =
+                std::make_unique<play::net_driver>(*game.session);
+        }
+
         game.active_room = game.session.get();
-        game.active_driver = game.session.get();
+        game.active_driver = game.session_driver.get();
         game.play_loading = false;
         game.play_failed = false;
     } else {
+        game.session_driver.reset();
         game.active_room = nullptr;
         game.active_driver = nullptr;
     }

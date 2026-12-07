@@ -128,8 +128,11 @@ std::string unique_recording_name(const std::string &root,
     const std::vector<std::string> directories = existing_directories(root);
 
     const auto taken = [&directories](const std::string &candidate) {
-        return std::find(directories.begin(), directories.end(), candidate) !=
-               directories.end();
+        return std::any_of(directories.begin(), directories.end(),
+                           [&candidate](const std::string &existing) {
+                               return SDL_strcasecmp(existing.c_str(),
+                                                     candidate.c_str()) == 0;
+                           });
     };
 
     if (!taken(name)) {

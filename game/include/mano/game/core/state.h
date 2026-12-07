@@ -20,7 +20,6 @@
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/app.h"
 #include "mano/engine/ui/context.h"
-
 #include "mano/game/core/controller.h"
 #include "mano/game/data/model.h"
 #include "mano/game/net/protocol.h"
@@ -43,6 +42,7 @@ struct session;
 namespace mano::game::play {
 class driver;
 class music_director;
+class net_driver;
 struct room;
 } // namespace mano::game::play
 
@@ -55,6 +55,10 @@ class recorder;
 namespace mano::game::ui {
 class menu_background;
 struct recording_manager_state;
+
+namespace script_voice {
+struct job_manager;
+} // namespace script_voice
 } // namespace mano::game::ui
 
 namespace mano::game::core {
@@ -173,8 +177,9 @@ struct character_editor_state {
         cancel and when a confirm leaves them unreferenced. */
     std::vector<std::string> presets_created_voices;
 
-    /** The preset the running voice import belongs to. */
-    std::size_t preset_voice_target = 0;
+    /** The name of the preset the running voice import belongs to, so deleting
+        or reordering presets cannot bind the voice to another one. */
+    std::string preset_voice_target;
 
     std::array<char, message_capacity> presets_message{};
 };
@@ -368,6 +373,10 @@ struct state {
     lobby_state lobby;
     std::unique_ptr<mano::game::net::session> session;
 
+    /** The live session wrapped as the play driver, so no screen builds a
+        network message; rebuilt whenever the room is replaced. */
+    std::unique_ptr<play::net_driver> session_driver;
+
     bool fullscreen = false;
 
     bool delete_confirm_open = false;
@@ -389,6 +398,11 @@ struct state {
     std::unique_ptr<engine::core::task_pool> tasks;
     std::unique_ptr<engine::core::task_pool> online_tasks;
     std::unique_ptr<mano::game::editor::import_job> import_job;
+
+    /** The script editor's background voice work and the inference session it
+        reuses, owned here so leaving the editor releases the bridge instead of
+        keeping it for the life of the process. */
+    std::shared_ptr<ui::script_voice::job_manager> script_voice_jobs;
 
     /** The shared error dialog; file and export failures both show through it
         so the player never gets several overlapping popups. */

@@ -1,16 +1,14 @@
-#include "mano/game/ui/screens.h"
-
 #include <string_view>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/lobby_panel.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 
 namespace mano::game::ui {
 

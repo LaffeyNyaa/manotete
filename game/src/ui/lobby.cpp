@@ -1,4 +1,4 @@
-#include "mano/game/ui/screens.h"
+#include "mano/game/net/lobby.h"
 
 #include <algorithm>
 #include <memory>
@@ -9,15 +9,14 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
-#include "mano/game/net/lobby.h"
 #include "mano/game/net/session.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/lobby_panel.h"
 #include "mano/game/ui/room_count.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 
 namespace mano::game::ui {
 

@@ -1,15 +1,14 @@
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string_view>
 #include <vector>
 
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_normalize.h"
-
 #include "mano/game/ui/script_voice_rules.h"
 
 namespace {

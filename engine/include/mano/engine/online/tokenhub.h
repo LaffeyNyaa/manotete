@@ -7,17 +7,13 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/inference/bridge.h"
+#include "mano/engine/core/online_providers.h"
+#include "mano/engine/core/term.h"
 
 namespace mano::engine::online {
 
-/** Provider id of the mainland TokenHub translation site. The international
-    site uses another host and does not accept this site's API keys. */
-inline constexpr std::string_view tokenhub_provider_id =
-    "tokenhub-cn-guangzhou";
-
-/** Lightweight translation model of the TokenHub service. */
-inline constexpr std::string_view tokenhub_mt_model_id = "hy-mt3-lite";
+using core::tokenhub_mt_model_id;
+using core::tokenhub_provider_id;
 
 /** Balanced translation model of the TokenHub service. */
 inline constexpr std::string_view tokenhub_mt_plus_model_id = "hy-mt3-plus";
@@ -43,7 +39,7 @@ class tokenhub_client {
         cancelled or on failure; never throws. */
     bool translate(const std::string &api_key, const std::string &model,
                    const std::string &text, const std::string &target_language,
-                   const engine::inference::term *terms, std::size_t term_count,
+                   const core::term *terms, std::size_t term_count,
                    const std::function<bool()> &cancelled,
                    std::string &out_text) const;
 

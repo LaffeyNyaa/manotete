@@ -8,7 +8,6 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/recording/library.h"

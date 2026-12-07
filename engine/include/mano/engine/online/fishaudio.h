@@ -8,12 +8,13 @@
 #include <string>
 #include <string_view>
 
+#include "mano/engine/core/online_providers.h"
 #include "mano/engine/online/http.h"
 
 namespace mano::engine::online {
 
-inline constexpr std::string_view fishaudio_provider_id = "fish-audio";
-inline constexpr std::string_view fishaudio_tts_model_id = "s3-pro";
+using core::fishaudio_provider_id;
+using core::fishaudio_tts_model_id;
 
 inline constexpr std::array<std::string_view, 5> fishaudio_tts_model_ids = {
     fishaudio_tts_model_id, "s2.1-pro", "s2.1-pro-free", "s2-pro", "drama-3"};

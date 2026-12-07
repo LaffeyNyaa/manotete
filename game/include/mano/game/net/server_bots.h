@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "mano/engine/online/chat.h"
-
+#include "mano/engine/online/chat_client.h"
 #include "mano/game/data/model.h"
 #include "mano/game/net/bot_brain.h"
 #include "mano/game/net/protocol.h"
@@ -37,6 +37,14 @@ struct bot_context_entry {
     history, never the whole conversation; the budget counts the entry object
     plus its speaker and text bytes. */
 inline constexpr std::size_t bot_context_bytes = 512 * 1024;
+
+/** One character's data, its persona and the sprite files it references, as a
+    bot reads them from its character.json. */
+struct bot_character_data {
+    play::character character;
+    std::string persona;
+    std::vector<std::string> sprite_rels;
+};
 
 /** One computer player the room hosts. It is a full member of the single
     player list: it holds a slot of the room capacity and speaks through the
@@ -76,6 +84,13 @@ struct server_bot {
     /** The character parsed from its character.json, carrying the voice data
         the room's speech pipeline needs once the bot speaks. */
     play::character character;
+
+    /** The parse kept while the bot waits for its resources, dropped once it
+        enters; a changed resource digest invalidates it. */
+    bot_character_data parsed;
+
+    std::array<std::uint8_t, hash_size> parsed_hash{};
+    bool parsed_valid = false;
 
     /** The sticky delivery tone every later utterance is synthesized with,
         changed only by the tone tool and surviving across calls. */
@@ -150,11 +165,15 @@ void bot_add(server_state &state, const message_claim &claim,
     role it was holding. */
 void bot_remove(server_state &state, std::uint32_t player_id);
 
+/** The ids of the computer players that can never finish syncing because the
+    peer providing their character left. Only a bot still in `WaitingSync`
+    depends on that provider; one that already joined holds everything it
+    needs. */
+std::vector<std::uint32_t> orphaned_bot_ids(const std::vector<server_bot> &bots,
+                                            std::uint32_t provider_peer);
+
 /** Merges every bot into the room's player array of one room state. */
 void bot_fill_room(const server_state &state, message_room_state &room);
-
-/** How many computer players the room currently hosts. */
-std::size_t bot_count(const server_state &state);
 
 server_bot *bot_find(server_state &state, std::uint32_t player_id);
 

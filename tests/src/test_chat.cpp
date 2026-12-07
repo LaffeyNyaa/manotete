@@ -1,14 +1,15 @@
-#include "mano/engine/online/chat.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <cstddef>
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 
+#include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
+
+#include "mano/engine/online/chat.h"
+#include "mano/engine/online/chat_accumulator.h"
+#include "mano/engine/online/chat_client.h"
 
 namespace {
 

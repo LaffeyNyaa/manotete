@@ -4,9 +4,9 @@
 #include <string>
 
 #include "mano/engine/core/utf8.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/play/driver.h"
+#include "mano/game/play/layers.h"
 #include "mano/game/play/room.h"
 
 namespace mano::game::play {
@@ -65,26 +65,28 @@ void utf8_prefix(const char *text, std::size_t count, char *out,
 }
 
 void close_menus(ui::play_state &play) {
-    play.move_menu_open = false;
-    play.stand_menu_open = false;
-    play.expression_menu_open = false;
-    play.tone_menu_open = false;
-    play.preset_menu_open = false;
-    play.teleport_menu_open = false;
+    for (const play_layer_rule &rule : play_layer_rules) {
+        if (rule.kind == play_layer_kind::Menu) {
+            play.*(rule.open) = false;
+        }
+    }
 }
 
 bool close_layers(ui::play_state &play) {
-    const bool open = play.move_menu_open || play.stand_menu_open ||
-                      play.expression_menu_open || play.tone_menu_open ||
-                      play.preset_menu_open || play.teleport_menu_open ||
-                      play.history_open || play.characters_open ||
-                      play.server_open || play.admin_open;
+    bool open = false;
 
-    close_menus(play);
-    play.history_open = false;
-    play.characters_open = false;
-    play.server_open = false;
-    play.admin_open = false;
+    for (const play_layer_rule &rule : play_layer_rules) {
+        if (rule.kind == play_layer_kind::Modal) {
+            continue;
+        }
+
+        if (play.*(rule.open)) {
+            open = true;
+        }
+
+        play.*(rule.open) = false;
+    }
+
     play.admin_password.clear();
 
     return open;

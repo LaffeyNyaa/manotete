@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -12,8 +10,10 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
-
+#include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
+#include "mano/game/net/library_character.h"
+#include "mano/game/net/server.h"
 
 namespace mano::game::net {
 namespace {
@@ -53,27 +53,6 @@ message_roles roles_payload(const server_state &state) {
     }
 
     return payload;
-}
-
-/** The local file backing a prepared character's first sprite. */
-std::string preview_file(const core::state &game,
-                         const data::character &character_data) {
-    if (character_data.expressions.empty()) {
-        return {};
-    }
-
-    return game.data->path(character_data.expressions.front().sprite);
-}
-
-const data::character *find_character(const core::state &game,
-                                      const std::string &id) {
-    for (const data::character &candidate : game.data->characters()) {
-        if (candidate.id == id) {
-            return &candidate;
-        }
-    }
-
-    return nullptr;
 }
 
 /** The presence a room-owned role keeps in the map. */
@@ -139,6 +118,26 @@ void history_send(server_state &state, std::uint32_t peer_id,
 
 } // namespace
 
+const data::character *library_character(const core::state &game,
+                                         std::string_view id) {
+    for (const data::character &candidate : game.data->characters()) {
+        if (candidate.id == id) {
+            return &candidate;
+        }
+    }
+
+    return nullptr;
+}
+
+std::string character_preview(const core::state &game,
+                              const data::character &character_data) {
+    if (character_data.expressions.empty()) {
+        return {};
+    }
+
+    return game.data->path(character_data.expressions.front().sprite);
+}
+
 std::uint32_t group_key(const message_player &player) {
     return player.stand != 0 && player.stand != player.id ? player.stand
                                                           : player.id;
@@ -195,7 +194,7 @@ void roles_build(server_state &state, const boot_digests &digests) {
         }
 
         const data::character *source =
-            find_character(game, prepared.character_id);
+            library_character(game, prepared.character_id);
 
         if (source == nullptr) {
             engine::core::log_error(engine::i18n::key::logRoleMissing,
@@ -210,7 +209,7 @@ void roles_build(server_state &state, const boot_digests &digests) {
         role.color = source->color;
         role.unique = prepared.unique;
 
-        const std::string path = preview_file(game, *source);
+        const std::string path = character_preview(game, *source);
 
         if (const engine::core::sha256_digest *digest = digests.find(path)) {
             std::memcpy(role.preview.data(), digest->data(), hash_size);

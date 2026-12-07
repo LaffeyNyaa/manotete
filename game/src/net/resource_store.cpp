@@ -95,11 +95,6 @@ bool is_safe_rel(std::string_view rel) {
     return true;
 }
 
-std::uint32_t chunk_count_of(std::uint64_t total_size) {
-    return static_cast<std::uint32_t>((total_size + chunk_size - 1) /
-                                      chunk_size);
-}
-
 /** The verdict of one cache verification, produced by a worker. */
 struct cache_check {
     std::string path;

@@ -1,16 +1,13 @@
-#include "mano/game/assets/voiceprint_cache.h"
-
-#include "mano/game/net/accept_wait.h"
-#include "mano/game/net/voice_prep.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <cstring>
 #include <string>
 #include <vector>
 
-#include "mano/engine/platform/file.h"
+#include <catch2/catch_test_macros.hpp>
 
+#include "mano/engine/platform/file.h"
+#include "mano/game/assets/voiceprint_cache.h"
+#include "mano/game/net/accept_wait.h"
+#include "mano/game/net/voice_prep.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -32,7 +29,6 @@ using mano::game::assets::voiceprint_prune;
 using mano::game::assets::voiceprint_revision;
 using mano::game::net::accept_progress;
 using mano::game::net::accept_wait;
-using mano::game::net::accept_wait_of;
 using mano::game::net::accept_wait_of_voice;
 using mano::game::net::accept_wait_progress_of;
 using mano::game::net::voice_gate_allows;
@@ -352,23 +348,7 @@ TEST_CASE("accept wait reasons follow a client's own progress", "[protocol]") {
     REQUIRE(accept_wait_progress_of(progress) == accept_wait::None);
 }
 
-TEST_CASE("a wait reason names the first thing that blocks the client",
-          "[protocol]") {
-    REQUIRE(accept_wait_of(accept_wait::Ready, accept_wait::Resources,
-                           voice_gate_block::PrintPending) ==
-            accept_wait::Ready);
-
-    REQUIRE(accept_wait_of(accept_wait::None, accept_wait::Resources,
-                           voice_gate_block::PrintPending) ==
-            accept_wait::Resources);
-
-    REQUIRE(accept_wait_of(accept_wait::None, accept_wait::None,
-                           voice_gate_block::PrintPending) ==
-            accept_wait::VoicePrint);
-
-    REQUIRE(accept_wait_of(accept_wait::None, accept_wait::None,
-                           voice_gate_block::None) == accept_wait::None);
-
+TEST_CASE("a voice gate block maps to its wait reason", "[protocol]") {
     REQUIRE(accept_wait_of_voice(voice_gate_block::RoleUnknown) ==
             accept_wait::VoiceRole);
 

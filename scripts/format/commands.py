@@ -110,11 +110,11 @@ def _run(
     return result.returncode, ""
 
 
-def check_json(path: pathlib.Path) -> str:
-    """Return why ``path`` is unusable JSON, or ``""`` when it parses."""
+def check_json(data: bytes) -> str:
+    """Return why ``data`` is unusable JSON, or ``""`` when it parses."""
     try:
-        json.loads(path.read_bytes().decode("utf-8-sig"))
-    except (ValueError, UnicodeError, OSError) as error:
+        json.loads(data.decode("utf-8-sig"))
+    except (ValueError, UnicodeError) as error:
         return f"invalid JSON: {error}"
 
     return ""

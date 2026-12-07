@@ -147,9 +147,6 @@ bool swiglu(pipeline &tg, gpu::buffer_id gate, gpu::buffer_id up,
 std::size_t required_bytes(const backbone &bb, const predictor &pred,
                            const decoder &cw);
 
-/** Reports whether any pipeline weights are resident on the device. */
-bool resident(const pipeline *gpu);
-
 /** Releases every device buffer of the pipeline. */
 void detach(pipeline *&gpu);
 
@@ -166,7 +163,8 @@ bool gpu_code2wav_attach(const decoder &cw, pipeline &tg);
 /** Releases the device buffers of the waveform decoder. */
 void gpu_code2wav_release(pipeline &tg);
 
-/** Clears the device decoder state between utterances. */
+/** Clears the device decoder state between utterances; throws when the device
+    rejects the clear, so a stale state never reaches decoding. */
 void gpu_code2wav_reset(const decoder &cw, pipeline &tg);
 
 /** Decodes group major code frames into PCM on the device. */

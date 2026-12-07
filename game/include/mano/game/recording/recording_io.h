@@ -10,16 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
+#include "mano/game/recording/recording_text.h"
 
 namespace mano::game::recording::recorder_detail {
-
-/** The localized text of one i18n key; errors and logs keep it as a string
-    because `tr` returns a view into the text tables. */
-inline std::string localized(std::string_view key) {
-    return std::string(engine::i18n::tr(key));
-}
 
 /** Fills `error` with the localized text of `key`, so a caller can write
     `return fail(error, key);`. */

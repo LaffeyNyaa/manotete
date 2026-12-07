@@ -1,10 +1,9 @@
-#include "mano/inference/tts/gpu_pipeline.h"
-
 #include <cmath>
 #include <cstdint>
 
 #include "mano/inference/gpu/device.h"
 #include "mano/inference/ops/matmul.h"
+#include "mano/inference/tts/gpu_pipeline.h"
 
 namespace mano::inference::tts {
 

@@ -8,7 +8,6 @@
 
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/data/tone.h"
 #include "mano/game/net/protocol.h"
 #include "mano/game/ui/dialogue.h"
@@ -149,6 +148,39 @@ struct hud_metrics {
     std::array<float, 2> pause{};
 };
 
+/** One measured text block of a history line: a whole unvoiced line, or one
+    utterance that carries its voice control beside it. `offset` is the distance
+    from the record's first block, so the draw pass reuses the measurement
+    instead of summing the heights again. */
+struct history_block {
+    std::string text;
+    float height = 0.0f;
+    float offset = 0.0f;
+    std::uint32_t utterance = 0;
+};
+
+/** One measured history line, kept so a line already on screen is not wrapped
+    again; `source_hash` folds every field its blocks were built from, so a line
+    rewritten in place is rebuilt while untouched neighbours are reused. */
+struct history_layout_entry {
+    std::uint64_t id = 0;
+    std::uint64_t source_hash = 0;
+    float entry_height = 0.0f;
+    std::vector<history_block> blocks;
+};
+
+/** The measured history and the configuration it was wrapped for. The room's
+    history revision avoids hashing lines on idle frames, while language, width
+    and scale changes re-measure the whole list because they move the wrap and
+    the localized annotations. */
+struct history_layout_view {
+    float width = 0.0f;
+    float scale = 0.0f;
+    std::string language;
+    std::uint64_t revision = 0;
+    std::vector<history_layout_entry> entries;
+};
+
 /** Which play panels and menus are open, and the view data they need. */
 struct play_state {
     bool history_open = false;
@@ -262,9 +294,9 @@ struct play_state {
         reused so no row formats its own string every frame. */
     std::array<char, 32> ping_text{};
 
-    /** Entry heights of the history pass, measured once and reused by the
-        draw pass instead of measuring every entry twice. */
-    std::vector<float> history_heights;
+    /** Entry blocks and heights of the history pass, measured once and reused
+        by the draw pass instead of measuring every entry twice or per frame. */
+    history_layout_view history_layout;
 
     /** The history utterance this machine plays, so every utterance's button
         reads Stop while its clip sounds; zero while no history voice plays. */

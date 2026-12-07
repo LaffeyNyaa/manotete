@@ -1,9 +1,8 @@
-#include "mano/engine/ui/widgets.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,6 +17,7 @@
 #include "mano/engine/ui/text_layout.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widget_common.h"
+#include "mano/engine/ui/widgets.h"
 
 namespace mano::engine::ui {
 
@@ -65,13 +65,6 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         state.anchor = text.size();
     }
 
-    // A swapped text belongs to another field, so replaying this field's
-    // history into it would corrupt both.
-    if (state.history_text != text) {
-        state.undo.clear();
-        state.redo.clear();
-    }
-
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
     const float padding = text_box_padding_x;
@@ -115,7 +108,7 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     const float line = frame.text->line_height(style);
     const float row_step = line + style.line_gap;
 
-    const auto layout_now = [&]() -> const text_layout & {
+    const auto layout_now = [&]() -> std::shared_ptr<const text_layout> {
         return frame.text->layout(text, style, content.w);
     };
 
@@ -134,15 +127,15 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
         if (double_click) {
             const text_row_position position =
-                pointer_position(*frame.text, layout_now(), style, content,
+                pointer_position(*frame.text, *layout_now(), style, content,
                                  state.scroll_shown, row_step, frame.mouse);
 
-            const auto [begin, end] = word_at(layout_now(), text, position);
+            const auto [begin, end] = word_at(*layout_now(), text, position);
 
             state.anchor = begin;
             state.caret = end;
         } else {
-            state.caret = offset_at_pointer(*frame.text, layout_now(), text,
+            state.caret = offset_at_pointer(*frame.text, *layout_now(), text,
                                             style, content, state.scroll_shown,
                                             row_step, frame.mouse);
 
@@ -166,7 +159,7 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     if (enabled && state.dragging && frame.mouse_down &&
         frame.pressed_id == id) {
         state.caret =
-            offset_at_pointer(*frame.text, layout_now(), text, style, content,
+            offset_at_pointer(*frame.text, *layout_now(), text, style, content,
                               state.scroll_shown, row_step, frame.mouse);
 
         moved = true;
@@ -185,6 +178,13 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         }
 
         recorded = true;
+
+        // A swapped text belongs to another field, so replaying this field's
+        // history into it would corrupt both.
+        if (state.history_text_valid && state.history_text != text) {
+            state.undo.clear();
+            state.redo.clear();
+        }
 
         if (state.undo.size() >= undo_limit) {
             state.undo.erase(state.undo.begin());
@@ -251,6 +251,22 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         state.anchor = snapshot.anchor;
         result.changed = true;
         moved = true;
+    };
+
+    // A screen may swap the buffer while the area sits idle; validating the
+    // snapshot only when undo or redo is used keeps an idle frame from
+    // scanning and copying a large text just to notice the swap.
+    const auto history_synced = [&] {
+        if (state.history_text_valid && state.history_text == text) {
+            return true;
+        }
+
+        state.undo.clear();
+        state.redo.clear();
+        state.history_text = text;
+        state.history_text_valid = true;
+
+        return false;
     };
 
     const auto move_to = [&](std::size_t offset, bool extend) {
@@ -329,20 +345,21 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                         offset =
                             newline == std::string_view::npos ? 0 : newline + 1;
                     } else {
-                        const text_layout &layout = layout_now();
+                        const std::shared_ptr<const text_layout> layout =
+                            layout_now();
 
                         const text_row_position position =
-                            text_row_at(layout, text, state.caret);
+                            text_row_at(*layout, text, state.caret);
 
                         if (position.column > 0) {
                             offset = text_offset_at(
-                                layout, text, position.row,
-                                utf8_previous(layout.lines[position.row],
+                                *layout, text, position.row,
+                                utf8_previous(layout->lines[position.row],
                                               position.column));
                         } else if (position.row > 0) {
                             offset = text_offset_at(
-                                layout, text, position.row - 1,
-                                layout.lines[position.row - 1].size());
+                                *layout, text, position.row - 1,
+                                layout->lines[position.row - 1].size());
                         }
                     }
 
@@ -366,20 +383,21 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                             offset = newline;
                         }
                     } else {
-                        const text_layout &layout = layout_now();
+                        const std::shared_ptr<const text_layout> layout =
+                            layout_now();
 
                         const text_row_position position =
-                            text_row_at(layout, text, state.caret);
+                            text_row_at(*layout, text, state.caret);
 
                         const std::string &row_text =
-                            layout.lines[position.row];
+                            layout->lines[position.row];
 
                         if (position.column < row_text.size()) {
                             offset = text_offset_at(
-                                layout, text, position.row,
+                                *layout, text, position.row,
                                 utf8_next(row_text, position.column));
-                        } else if (position.row + 1 < layout.lines.size()) {
-                            offset = text_offset_at(layout, text,
+                        } else if (position.row + 1 < layout->lines.size()) {
+                            offset = text_offset_at(*layout, text,
                                                     position.row + 1, 0);
                         }
                     }
@@ -392,12 +410,13 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                     std::size_t offset = 0;
 
                     if (!control) {
-                        const text_layout &layout = layout_now();
+                        const std::shared_ptr<const text_layout> layout =
+                            layout_now();
 
                         const std::size_t row =
-                            text_row_at(layout, text, state.caret).row;
+                            text_row_at(*layout, text, state.caret).row;
 
-                        offset = text_offset_at(layout, text, row, 0);
+                        offset = text_offset_at(*layout, text, row, 0);
                     }
 
                     move_to(offset, extend);
@@ -408,13 +427,14 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                     std::size_t offset = text.size();
 
                     if (!control) {
-                        const text_layout &layout = layout_now();
+                        const std::shared_ptr<const text_layout> layout =
+                            layout_now();
 
                         const std::size_t row =
-                            text_row_at(layout, text, state.caret).row;
+                            text_row_at(*layout, text, state.caret).row;
 
-                        offset = text_offset_at(layout, text, row,
-                                                layout.lines[row].size());
+                        offset = text_offset_at(*layout, text, row,
+                                                layout->lines[row].size());
                     }
 
                     move_to(offset, extend);
@@ -422,16 +442,17 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                 }
                 case SDLK_UP:
                 case SDLK_DOWN: {
-                    const text_layout &layout = layout_now();
+                    const std::shared_ptr<const text_layout> layout =
+                        layout_now();
 
                     const text_row_position position =
-                        text_row_at(layout, text, state.caret);
+                        text_row_at(*layout, text, state.caret);
 
                     const std::size_t target =
                         key.keycode == SDLK_UP
                             ? (position.row > 0 ? position.row - 1
                                                 : position.row)
-                            : (position.row + 1 < layout.lines.size()
+                            : (position.row + 1 < layout->lines.size()
                                    ? position.row + 1
                                    : position.row);
 
@@ -441,15 +462,16 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                         // though the wrapped row above may hold a different
                         // number of characters.
                         const float column = frame.text->caret_offset(
-                            layout.lines[position.row], style, position.column);
+                            layout->lines[position.row], style,
+                            position.column);
 
                         const std::size_t target_column =
-                            frame.text->caret_index(layout.lines[target], style,
-                                                    column);
+                            frame.text->caret_index(layout->lines[target],
+                                                    style, column);
 
-                        move_to(
-                            text_offset_at(layout, text, target, target_column),
-                            extend);
+                        move_to(text_offset_at(*layout, text, target,
+                                               target_column),
+                                extend);
                     }
 
                     break;
@@ -511,13 +533,13 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
                     break;
                 case SDLK_Z:
-                    if (control && !state.undo.empty()) {
+                    if (control && history_synced() && !state.undo.empty()) {
                         replay(state.undo, state.redo);
                     }
 
                     break;
                 case SDLK_Y:
-                    if (control && !state.redo.empty()) {
+                    if (control && history_synced() && !state.redo.empty()) {
                         replay(state.redo, state.undo);
                     }
 
@@ -561,9 +583,9 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     // The layout after the last edit drives the scroll and the painting, and
     // the renderer reads the same cache entry, so both see identical rows.
-    const text_layout &layout = layout_now();
+    const std::shared_ptr<const text_layout> layout = layout_now();
 
-    const float maximum = std::max(0.0f, layout.height - content.h);
+    const float maximum = std::max(0.0f, layout->height - content.h);
 
     // The area takes the wheel only while focused and able to scroll, so an
     // idle or fully shown area leaves it to the region around it.
@@ -589,7 +611,7 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     if (focused && moved) {
         // The view follows the caret only on the frames it moved, or wheeling
         // away from it would snap the content back on every frame.
-        const std::size_t row = text_row_at(layout, text, state.caret).row;
+        const std::size_t row = text_row_at(*layout, text, state.caret).row;
         const float top = static_cast<float>(row) * row_step;
 
         if (top < state.scroll) {
@@ -613,7 +635,7 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     const float blink = caret_opacity(
         frame, state, focused || clicked, selecting,
-        clicked || !frame.keys.empty() || typed || !frame.composition.empty());
+        clicked || typed || !frame.composition.empty() || caret_restart(frame));
 
     frame.approach(state.focus, focused ? 1.0f : 0.0f, hover_speed);
 
@@ -637,13 +659,13 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
         float row_top = content.y - state.scroll_shown;
 
-        for (std::size_t row = 0; row < layout.lines.size(); ++row) {
-            const std::string &row_text = layout.lines[row];
+        for (std::size_t row = 0; row < layout->lines.size(); ++row) {
+            const std::string &row_text = layout->lines[row];
 
-            const std::size_t row_begin = text_offset_at(layout, text, row, 0);
+            const std::size_t row_begin = text_offset_at(*layout, text, row, 0);
 
             const std::size_t row_end =
-                text_offset_at(layout, text, row, row_text.size());
+                text_offset_at(*layout, text, row, row_text.size());
 
             float from = 0.0f;
 
@@ -684,12 +706,12 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     frame.text->draw(
         *frame.draw, text,
-        {content.x, content.y - state.scroll_shown, content.w, layout.height},
+        {content.x, content.y - state.scroll_shown, content.w, layout->height},
 
         visible);
 
     const caret_spot spot =
-        caret_spot_of(*frame.text, layout, text, style, content,
+        caret_spot_of(*frame.text, *layout, text, style, content,
                       state.scroll_shown, row_step, state.caret);
 
     if (!frame.composition.empty()) {
@@ -715,7 +737,10 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     frame.draw->pop_clip();
 
-    state.history_text = text;
+    if (result.changed) {
+        state.history_text = text;
+        state.history_text_valid = true;
+    }
 
     return result;
 }

@@ -1,9 +1,7 @@
-#include "mano/game/ui/screens.h"
-
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/ui/online_api_dialog.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/script_edit_document.h"
 #include "mano/game/ui/script_edit_panels.h"
 #include "mano/game/ui/script_edit_preview.h"

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,16 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      bool enabled = true, bool centered = true,
                      float pad_left = 10.0f, float pad_right = 26.0f,
                      float arrow_right = 8.0f, rect *panel_area = nullptr);
+
+/** The same dropdown from labels the caller keeps across frames, so a panel
+    that stays open does not copy its whole option list every frame. */
+void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
+                     std::shared_ptr<const std::vector<std::string>> options,
+                     int selected, bool &open, float alpha,
+                     std::function<void(int)> on_pick, bool enabled = true,
+                     bool centered = true, float pad_left = 10.0f,
+                     float pad_right = 26.0f, float arrow_right = 8.0f,
+                     rect *panel_area = nullptr);
 
 float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha);

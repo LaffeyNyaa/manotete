@@ -11,7 +11,6 @@
 #include "mano/engine/ui/context.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/play/room.h"
 #include "mano/game/recording/playback.h"
 

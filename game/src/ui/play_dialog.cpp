@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -14,7 +12,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
@@ -23,6 +20,7 @@
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/dialogue.h"
 #include "mano/game/ui/play_shared.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {
@@ -59,8 +57,9 @@ const std::string &self_expression_label(core::state &game, play_state &state) {
     label.assign(engine::i18n::tr(engine::i18n::key::playExpressionSwitch));
 
     const play::room *room = core::active_play_room(game);
+    const play::driver *driver = core::active_play_driver(game);
 
-    if (room == nullptr || core::active_play_driver(game)->observer_mode()) {
+    if (room == nullptr || driver == nullptr || driver->observer_mode()) {
         return label;
     }
 
@@ -86,7 +85,9 @@ const std::string &self_expression_label(core::state &game, play_state &state) {
     The capability belongs to the room because the host checked the configured
     model, while the player still needs a voice source that model accepts. */
 bool tone_available(core::state &game, const play::room &room) {
-    if (core::active_play_driver(game)->observer_mode() || !room.voice_tone) {
+    const play::driver *driver = core::active_play_driver(game);
+
+    if (driver == nullptr || driver->observer_mode() || !room.voice_tone) {
         return false;
     }
 
@@ -112,7 +113,9 @@ bool tone_available(core::state &game, const play::room &room) {
     loaded character that carries presets, and a driver that sends room
     messages, so observers and replays never show it. */
 bool preset_available(core::state &game, const play::room &room) {
-    if (core::active_play_driver(game)->observer_mode()) {
+    const play::driver *driver = core::active_play_driver(game);
+
+    if (driver == nullptr || driver->observer_mode()) {
         return false;
     }
 
@@ -140,14 +143,14 @@ const std::string &send_label(core::state &game, play_state &state) {
     label.assign(engine::i18n::tr(engine::i18n::key::playSpeak));
 
     const play::room *room = core::active_play_room(game);
+    const play::driver *driver = core::active_play_driver(game);
 
-    if (room == nullptr) {
+    if (room == nullptr || driver == nullptr) {
         return label;
     }
 
     const std::uint32_t remaining =
-        core::active_play_driver(game)->cooldown_remaining(
-            static_cast<std::uint64_t>(SDL_GetTicks()));
+        driver->cooldown_remaining(static_cast<std::uint64_t>(SDL_GetTicks()));
 
     if (remaining == 0) {
         return label;
@@ -168,7 +171,14 @@ const std::string &send_label(core::state &game, play_state &state) {
 
 void draw_play_dialog(core::state &game, frame_state &frame,
                       play_state &state) {
-    play::room &room = *core::active_play_room(game);
+    const play::room *room_ptr = core::active_play_room(game);
+
+    if (room_ptr == nullptr) {
+        return;
+    }
+
+    const play::room &room = *room_ptr;
+    play::driver *driver = core::active_play_driver(game);
 
     const rect box = play_dialogue_box(frame);
 
@@ -194,7 +204,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.opacity = 1.0f;
 
     const rect content = dialogue_panel(frame, box, style);
-    const bool observer = core::active_play_driver(game)->observer_mode();
+    const bool observer = driver == nullptr || driver->observer_mode();
 
     const bool tone_control = tone_available(game, room);
     const bool preset_control = preset_available(game, room);
@@ -374,7 +384,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     if (preset_control) {
         button_style preset_style;
         preset_style.font_size = chat_label_size;
-        preset_style.disabled = !core::active_play_driver(game)->can_speak();
+        preset_style.disabled = driver == nullptr || !driver->can_speak();
 
         if (engine::ui::button(frame, widget_key("play-preset"), preset_box,
                                preset_label, preset_style)) {
@@ -423,7 +433,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     speak_style.disabled =
         state.chat.empty() ||
         play::utf8_count(state.chat.c_str()) > play_chat_max_characters ||
-        !core::active_play_driver(game)->can_speak();
+        driver == nullptr || !driver->can_speak();
 
     const std::string_view speak_shown =
         send_text_width <= send_label_width

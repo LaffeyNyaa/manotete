@@ -1,8 +1,5 @@
-#include "mano/engine/video/encoder_platform.h"
-
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -11,16 +8,13 @@
 #include <string>
 #include <thread>
 
-#include <fcntl.h>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
-#include <media/NdkMediaMuxer.h>
-#include <unistd.h>
+#include <sys/types.h>
 
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
+#include "mano/engine/video/android_muxer.h"
 #include "mano/engine/video/codec_input_layout.h"
-#include "mano/engine/video/pending_samples.h"
+#include "mano/engine/video/encoder_platform.h"
 #include "mano/engine/video/video_bitrate.h"
 #include "mano/engine/video/yuv420.h"
 
@@ -46,29 +40,6 @@ constexpr std::int32_t video_color_format_flexible = 0x7F000789;
 constexpr std::int64_t dequeue_timeout_us = 10'000;
 constexpr std::int64_t input_deadline_ms = 2'000;
 constexpr std::int64_t flush_deadline_ms = 5'000;
-constexpr std::size_t max_pending_bytes = 32u * 1024u * 1024u;
-
-bool is_content_uri(const std::string &path) {
-    return path.rfind("content://", 0) == 0;
-}
-
-std::string make_temp_path() {
-    const std::string directory = platform::pref_directory();
-
-    if (directory.empty()) {
-        return {};
-    }
-
-    static std::atomic<unsigned> counter{0};
-
-    const auto stamp =
-        std::chrono::steady_clock::now().time_since_epoch().count();
-
-    const std::string name = "video-" + std::to_string(stamp) + "-" +
-                             std::to_string(counter.fetch_add(1)) + ".mp4";
-
-    return platform::file::join(directory, name);
-}
 
 class android_encoder final : public platform_encoder {
   public:
@@ -87,7 +58,6 @@ class android_encoder final : public platform_encoder {
 
   private:
     bool fail(encoder_error failure);
-    bool create_muxer();
     bool configure_video();
     bool configure_audio();
     bool queue_video_frame(const std::uint8_t *rgba, std::int64_t time);
@@ -97,36 +67,22 @@ class android_encoder final : public platform_encoder {
     bool handle_output(bool video, std::size_t index,
                        const AMediaCodecBufferInfo &info);
 
-    bool write_encoded(bool video, const std::uint8_t *data,
-                       const AMediaCodecBufferInfo &info);
-
-    bool buffer_encoded(bool video, const std::uint8_t *data,
-                        const AMediaCodecBufferInfo &info);
-
     bool add_track(bool video);
-    bool maybe_start(bool require_both);
-    bool flush_pending();
 
     void drain_until_eos(bool video,
                          std::chrono::steady_clock::time_point deadline);
 
     void release_codecs();
-    void release_muxer();
-    void close_file();
-    void teardown(bool remove_file);
+    void teardown();
 
-    AMediaMuxer *muxer_ = nullptr;
+    android_muxer muxer_;
     AMediaCodec *video_codec_ = nullptr;
     AMediaCodec *audio_codec_ = nullptr;
-    ssize_t video_track_ = -1;
-    ssize_t audio_track_ = -1;
-    bool muxer_started_ = false;
     bool video_eos_ = false;
     bool audio_eos_ = false;
     bool semi_planar_ = true;
     bool finished_ = false;
     bool cancelled_ = false;
-    int fd_ = -1;
     int width_ = 0;
     int height_ = 0;
     int video_stride_ = 0;
@@ -134,10 +90,6 @@ class android_encoder final : public platform_encoder {
     int frame_rate_ = 0;
     std::int64_t frame_index_ = 0;
     std::int64_t audio_frames_ = 0;
-    pending_samples pending_;
-    std::string target_;
-    std::string temp_;
-    bool target_is_uri_ = false;
     encoder_error error_ = encoder_error::None;
 };
 
@@ -154,23 +106,19 @@ bool android_encoder::open(const encoder::config &settings) {
     width_ = settings.width;
     height_ = settings.height;
     frame_rate_ = settings.frame_rate;
-    target_ = settings.path;
-    target_is_uri_ = is_content_uri(target_);
-    temp_ = target_is_uri_ ? make_temp_path() : target_;
-    pending_.limit = max_pending_bytes;
 
-    if (temp_.empty() || !create_muxer()) {
-        teardown(true);
-        return false;
+    if (!muxer_.open(settings.path)) {
+        teardown();
+        return fail(encoder_error::OpenFailed);
     }
 
     if (!configure_video()) {
-        teardown(true);
+        teardown();
         return false;
     }
 
     if (!configure_audio()) {
-        teardown(true);
+        teardown();
         return false;
     }
 
@@ -297,44 +245,22 @@ bool android_encoder::finish() {
         }
     }
 
-    if (!maybe_start(false)) {
-        teardown(true);
+    if (!muxer_.ensure_started(false) || !muxer_.started()) {
+        teardown();
+        return fail(encoder_error::FinishFailed);
+    }
+
+    if (error_ != encoder_error::None) {
+        teardown();
         return false;
     }
 
-    if (!muxer_started_) {
-        fail(encoder_error::FinishFailed);
-    }
-
-    if (muxer_started_) {
-        if (AMediaMuxer_stop(muxer_) != AMEDIA_OK) {
-            fail(encoder_error::FinishFailed);
-        }
-
-        muxer_started_ = false;
+    if (!muxer_.finish()) {
+        release_codecs();
+        return fail(encoder_error::FinishFailed);
     }
 
     release_codecs();
-    release_muxer();
-    close_file();
-
-    if (error_ != encoder_error::None) {
-        if (!temp_.empty()) {
-            platform::file::remove(temp_);
-        }
-
-        return false;
-    }
-
-    if (target_is_uri_) {
-        if (!platform::file::copy_stream(temp_, target_)) {
-            platform::file::remove(temp_);
-            return fail(encoder_error::FinishFailed);
-        }
-
-        platform::file::remove(temp_);
-    }
-
     finished_ = true;
     return true;
 }
@@ -345,7 +271,7 @@ void android_encoder::cancel() {
     }
 
     cancelled_ = true;
-    teardown(true);
+    teardown();
 }
 
 bool android_encoder::fail(encoder_error failure) {
@@ -354,22 +280,6 @@ bool android_encoder::fail(encoder_error failure) {
     }
 
     return false;
-}
-
-bool android_encoder::create_muxer() {
-    fd_ = ::open(temp_.c_str(), O_CREAT | O_RDWR | O_TRUNC, 0644);
-
-    if (fd_ < 0) {
-        return fail(encoder_error::OpenFailed);
-    }
-
-    muxer_ = AMediaMuxer_new(fd_, AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4);
-
-    if (muxer_ == nullptr) {
-        return fail(encoder_error::OpenFailed);
-    }
-
-    return true;
 }
 
 bool android_encoder::configure_video() {
@@ -648,7 +558,10 @@ bool android_encoder::handle_output(bool video, std::size_t index,
         } else {
             AMediaCodecBufferInfo payload = info;
             payload.offset = 0;
-            ok = write_encoded(video, buffer + info.offset, payload);
+
+            if (!muxer_.write(video, buffer + info.offset, payload)) {
+                ok = fail(encoder_error::FinishFailed);
+            }
         }
     }
 
@@ -660,37 +573,8 @@ bool android_encoder::handle_output(bool video, std::size_t index,
     return ok;
 }
 
-bool android_encoder::write_encoded(bool video, const std::uint8_t *data,
-                                    const AMediaCodecBufferInfo &info) {
-    if (!muxer_started_) {
-        return buffer_encoded(video, data, info);
-    }
-
-    const ssize_t track = video ? video_track_ : audio_track_;
-
-    if (track < 0) {
-        return true;
-    }
-
-    if (AMediaMuxer_writeSampleData(muxer_, static_cast<std::size_t>(track),
-                                    data, &info) != AMEDIA_OK) {
-        return fail(encoder_error::FinishFailed);
-    }
-
-    return true;
-}
-
-bool android_encoder::buffer_encoded(bool video, const std::uint8_t *data,
-                                     const AMediaCodecBufferInfo &info) {
-    if (!append_pending_sample(pending_, video, info, data)) {
-        return fail(encoder_error::FinishFailed);
-    }
-
-    return true;
-}
-
 bool android_encoder::add_track(bool video) {
-    if ((video ? video_track_ : audio_track_) >= 0) {
+    if (muxer_.has_track(video)) {
         return true;
     }
 
@@ -702,55 +586,13 @@ bool android_encoder::add_track(bool video) {
                           : encoder_error::AudioFailed);
     }
 
-    const ssize_t track = AMediaMuxer_addTrack(muxer_, format);
-    AMediaFormat_delete(format);
-
-    if (track < 0) {
+    if (!muxer_.add_track(video, format)) {
         return fail(video ? encoder_error::VideoFailed
                           : encoder_error::AudioFailed);
     }
 
-    if (video) {
-        video_track_ = track;
-    } else {
-        audio_track_ = track;
-    }
-
-    return maybe_start(true);
-}
-
-bool android_encoder::maybe_start(bool require_both) {
-    if (muxer_started_) {
-        return true;
-    }
-
-    const bool has_video = video_track_ >= 0;
-    const bool has_audio = audio_track_ >= 0;
-
-    if ((require_both && (!has_video || !has_audio)) ||
-        (!has_video && !has_audio)) {
-        return true;
-    }
-
-    if (muxer_ == nullptr) {
-        return fail(encoder_error::FinishFailed);
-    }
-
-    if (AMediaMuxer_start(muxer_) != AMEDIA_OK) {
-        return fail(encoder_error::FinishFailed);
-    }
-
-    muxer_started_ = true;
-
-    return flush_pending();
-}
-
-bool android_encoder::flush_pending() {
-    if (!flush_pending_samples(pending_, muxer_, video_track_, audio_track_)) {
-        return fail(encoder_error::FinishFailed);
-    }
-
-    return true;
+    return muxer_.ensure_started(true) ? true
+                                       : fail(encoder_error::FinishFailed);
 }
 
 void android_encoder::drain_until_eos(
@@ -786,35 +628,9 @@ void android_encoder::release_codecs() {
     }
 }
 
-void android_encoder::release_muxer() {
-    if (muxer_ == nullptr) {
-        return;
-    }
-
-    if (muxer_started_) {
-        AMediaMuxer_stop(muxer_);
-        muxer_started_ = false;
-    }
-
-    AMediaMuxer_delete(muxer_);
-    muxer_ = nullptr;
-}
-
-void android_encoder::close_file() {
-    if (fd_ >= 0) {
-        ::close(fd_);
-        fd_ = -1;
-    }
-}
-
-void android_encoder::teardown(bool remove_file) {
+void android_encoder::teardown() {
     release_codecs();
-    release_muxer();
-    close_file();
-
-    if (remove_file && !temp_.empty()) {
-        platform::file::remove(temp_);
-    }
+    muxer_.abort();
 }
 
 } // namespace

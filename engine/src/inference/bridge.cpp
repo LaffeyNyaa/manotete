@@ -20,13 +20,12 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/inference/log_forward.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/wav.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
 #include "mano/inference/api.h"
-
-#include "mano/engine/inference/log_forward.h"
 
 namespace mano::engine::inference {
 
@@ -224,6 +223,19 @@ struct bridge::impl {
 
     bool speaker_waveform(std::vector<std::uint8_t> &out,
                           const std::string &path);
+
+    /** Decodes the speaker sample once and hands it to `body`; a failed decode
+        reports the caller's zero result without running `body`. */
+    template <typename Body>
+    auto with_waveform(const std::string &speaker_path, Body &&body) {
+        std::vector<std::uint8_t> waveform;
+
+        if (!speaker_waveform(waveform, speaker_path)) {
+            return decltype(body(waveform)){};
+        }
+
+        return body(waveform);
+    }
 };
 
 bridge::impl::~impl() {
@@ -346,6 +358,7 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
         load_function<set_log_fn>(state->module, "mano_inference_set_log");
 
     if (state->create_translation == nullptr || state->destroy == nullptr ||
+        state->free_memory == nullptr || state->unload_translation == nullptr ||
         state->translate == nullptr) {
         throw std::runtime_error("the inference module is missing exports");
     }
@@ -479,16 +492,13 @@ bool bridge::synthesize_stream(
         return false;
     }
 
-    std::vector<std::uint8_t> waveform;
-
-    if (!api.speaker_waveform(waveform, speaker_path)) {
-        return false;
-    }
-
-    return api.synthesize_stream(api.handle, text.c_str(), language.c_str(),
-                                 waveform.data(), waveform.size(),
-                                 cancel_trampoline, cancel_userdata(cancelled),
-                                 chunk_trampoline, chunk_userdata(on_chunk));
+    return api.with_waveform(
+        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
+            return api.synthesize_stream(
+                api.handle, text.c_str(), language.c_str(), waveform.data(),
+                waveform.size(), cancel_trampoline, cancel_userdata(cancelled),
+                chunk_trampoline, chunk_userdata(on_chunk));
+        });
 }
 
 bool bridge::prepare_speaker(const std::string &speaker_path,
@@ -500,14 +510,12 @@ bool bridge::prepare_speaker(const std::string &speaker_path,
         return false;
     }
 
-    std::vector<std::uint8_t> waveform;
-
-    if (!api.speaker_waveform(waveform, speaker_path)) {
-        return false;
-    }
-
-    return api.prepare_speaker(api.handle, waveform.data(), waveform.size(),
-                               cancel_trampoline, cancel_userdata(cancelled));
+    return api.with_waveform(
+        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
+            return api.prepare_speaker(api.handle, waveform.data(),
+                                       waveform.size(), cancel_trampoline,
+                                       cancel_userdata(cancelled));
+        });
 }
 
 bool bridge::voice_print_transferable() const {
@@ -526,29 +534,27 @@ bool bridge::extract_speaker(const std::string &speaker_path,
         return false;
     }
 
-    std::vector<std::uint8_t> waveform;
+    return api.with_waveform(
+        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
+            float *block = nullptr;
+            std::size_t float_count = 0;
 
-    if (!api.speaker_waveform(waveform, speaker_path)) {
-        return false;
-    }
+            if (!api.extract_speaker(api.handle, waveform.data(),
+                                     waveform.size(), cancel_trampoline,
+                                     cancel_userdata(cancelled), &block,
+                                     &float_count)) {
+                return false;
+            }
 
-    float *block = nullptr;
-    std::size_t float_count = 0;
+            if (block == nullptr || float_count == 0) {
+                api.free_memory(block);
+                return false;
+            }
 
-    if (!api.extract_speaker(api.handle, waveform.data(), waveform.size(),
-                             cancel_trampoline, cancel_userdata(cancelled),
-                             &block, &float_count)) {
-        return false;
-    }
-
-    if (block == nullptr || float_count == 0) {
-        api.free_memory(block);
-        return false;
-    }
-
-    out_voice_print.assign(block, block + float_count);
-    api.free_memory(block);
-    return true;
+            out_voice_print.assign(block, block + float_count);
+            api.free_memory(block);
+            return true;
+        });
 }
 
 bool bridge::inject_speaker(const std::string &speaker_path,
@@ -560,15 +566,12 @@ bool bridge::inject_speaker(const std::string &speaker_path,
         return false;
     }
 
-    std::vector<std::uint8_t> waveform;
-
-    if (!api.speaker_waveform(waveform, speaker_path)) {
-        return false;
-    }
-
-    return api.inject_speaker(api.handle, voice_print.data(),
-                              voice_print.size(), waveform.data(),
-                              waveform.size());
+    return api.with_waveform(
+        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
+            return api.inject_speaker(api.handle, voice_print.data(),
+                                      voice_print.size(), waveform.data(),
+                                      waveform.size());
+        });
 }
 
 std::optional<core::sha256_digest>
@@ -579,13 +582,11 @@ bridge::speaker_digest(const std::string &speaker_path) {
         return std::nullopt;
     }
 
-    std::vector<std::uint8_t> waveform;
-
-    if (!api.speaker_waveform(waveform, speaker_path)) {
-        return std::nullopt;
-    }
-
-    return core::sha256(waveform.data(), waveform.size());
+    return api.with_waveform(
+        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
+            return std::optional<core::sha256_digest>{
+                core::sha256(waveform.data(), waveform.size())};
+        });
 }
 
 std::optional<core::sha256_digest> bridge::model_digest() {

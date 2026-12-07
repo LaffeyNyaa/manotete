@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "mano/engine/gpu/renderer.h"
-
 #include "mano/game/ui/state.h"
 #include "mano/game/video/export.h"
 #include "mano/game/video/export_encoder_worker.h"

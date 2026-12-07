@@ -1,7 +1,7 @@
-#include "mano/game/core/state.h"
-
 #include <string>
 #include <string_view>
+
+#include "mano/game/core/state.h"
 
 namespace mano::game::core {
 

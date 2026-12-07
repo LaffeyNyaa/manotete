@@ -11,7 +11,6 @@
 
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/play/room.h"

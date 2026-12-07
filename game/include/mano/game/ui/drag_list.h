@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {

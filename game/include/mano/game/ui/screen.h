@@ -13,7 +13,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/ui/state.h"
 
 namespace mano::game::core {
@@ -122,11 +121,12 @@ template <std::size_t N>
 engine::ui::text_input_result
 text_field(frame_state &frame, widget_id id, const rect &box,
            std::array<char, N> &buffer, std::size_t max_length = N - 1,
-           float opacity = 1.0f) {
+           float opacity = 1.0f,
+           engine::ui::text_charset charset = engine::ui::text_charset::Any) {
     std::string value = buffer_text(buffer.data(), N);
 
     engine::ui::text_input_result result = engine::ui::text_input(
-        frame, id, box, value, max_length, false, opacity);
+        frame, id, box, value, max_length, false, opacity, charset);
 
     if (result.changed) {
         store_text(buffer.data(), N, value);

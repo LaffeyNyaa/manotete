@@ -16,7 +16,9 @@ struct prefix_slot {
     std::uint64_t used = 0;
 };
 
-/** Key value prefixes of the speech backbone, evicted by least recent use. */
+/** Internal data block, not a class: the key value prefixes of the speech
+    backbone, evicted by least recent use. The lookup and eviction live in the
+    backbone prefill unit, so this stays plain data. */
 struct prompt_cache {
     std::vector<prefix_slot> slots;
     std::uint64_t clock = 0;

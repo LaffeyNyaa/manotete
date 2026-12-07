@@ -7,7 +7,6 @@
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/platform/archive.h"
-
 #include "mano/game/data/package.h"
 
 namespace mano::game::data::package_detail {

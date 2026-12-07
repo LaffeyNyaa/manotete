@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -9,11 +7,10 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/data/model.h"
-
 #include "mano/game/net/moderation.h"
+#include "mano/game/net/server.h"
 #include "mano/game/net/server_internal.h"
 
 namespace mano::game::net {
@@ -30,19 +27,6 @@ std::string_view moderation_category_name(moderation_category category) {
     default:
         return {};
     }
-}
-
-/** The name a bot's context uses for a speaker: the character it plays, or
-    the player's own nickname before it picked one. */
-std::string speaker_name(const message_player &info) {
-    const std::string_view character =
-        wire_text(info.character_name, name_capacity);
-
-    if (!character.empty()) {
-        return std::string{character};
-    }
-
-    return std::string{wire_text(info.nickname, name_capacity)};
 }
 
 } // namespace
@@ -214,7 +198,7 @@ void handle_chat(server_state &state, server_peer &peer,
         break;
     }
 
-    bot_hear_chat(state, peer.id, scene, speaker_name(peer.info), spoken_text);
+    bot_hear_chat(state, peer.id, scene, presence_name(peer.info), spoken_text);
 }
 
 void handle_move(server_state &state, server_peer &peer,
@@ -238,6 +222,10 @@ void handle_move(server_state &state, server_peer &peer,
         }
     }
 
+    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
+        return;
+    }
+
     for (server_peer &other : state.peers) {
         if (other.info.stand == peer.id) {
             other.info.stand = 0;
@@ -255,7 +243,7 @@ void handle_move(server_state &state, server_peer &peer,
     /** An observer is no room presence the bots can perceive, so its
         listener's relocation is not an event they would see. */
     if (from_scene != move.scene && !peer.observer) {
-        bot_observe_move(state, peer.id, speaker_name(peer.info), from_scene,
+        bot_observe_move(state, peer.id, presence_name(peer.info), from_scene,
                          move.scene);
     }
 }
@@ -288,6 +276,10 @@ void handle_teleport(server_state &state, server_peer &peer,
         return;
     }
 
+    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
+        return;
+    }
+
     peer.info.scene = scene;
     peer.info.stand = 0;
     broadcast_room(state);
@@ -296,6 +288,10 @@ void handle_teleport(server_state &state, server_peer &peer,
 void handle_stand(server_state &state, server_peer &peer,
                   const message_stand &stand) {
     if (!peer.ingame || peer.observer) {
+        return;
+    }
+
+    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
         return;
     }
 
@@ -346,6 +342,10 @@ void handle_stand(server_state &state, server_peer &peer,
 void handle_expression(server_state &state, server_peer &peer,
                        const message_expression &expression) {
     if (!peer.ingame || peer.observer) {
+        return;
+    }
+
+    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
         return;
     }
 

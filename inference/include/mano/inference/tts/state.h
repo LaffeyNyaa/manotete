@@ -47,8 +47,9 @@ inline int prompt_prefix_rows(const float *speaker_embd) {
     return prompt_head_rows + (speaker_embd != nullptr ? 1 : 0);
 }
 
-/** Host buffers reused across the frames of one utterance; each is grown with
-    `fit` and never shrinks while the model stays loaded. */
+/** Internal data block, not a class: host buffers reused across the frames of
+    one utterance; each is grown with `fit` and never shrinks while the model
+    stays loaded. */
 struct host_pool {
     std::vector<float> vocab;
     std::vector<float> code_vocab;

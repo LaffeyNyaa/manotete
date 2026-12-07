@@ -49,9 +49,8 @@ struct backend {
     bool (*buffer_download)(backend_state *state, const buffer *buffer,
                             void *data, std::size_t bytes, std::size_t offset);
 
-    bool (*kernel_compile)(backend_state *state, const char *name,
-                           const void *code, std::size_t size,
-                           void **out_kernel);
+    bool (*kernel_compile)(backend_state *state, const void *code,
+                           std::size_t size, void **out_kernel);
 
     void (*kernel_destroy)(backend_state *state, void *kernel);
 

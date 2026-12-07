@@ -20,7 +20,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/net/session.h"
@@ -32,6 +31,7 @@
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
 #include "mano/game/recording/recorder_assets.h"
+#include "mano/game/recording/recording_text.h"
 
 namespace mano::game::recording {
 
@@ -47,7 +47,6 @@ using recorder_detail::character_assets;
 using recorder_detail::copy_asset;
 using recorder_detail::initial_room_state;
 using recorder_detail::journal_setup;
-using recorder_detail::localized;
 using recorder_detail::map_assets;
 
 constexpr int worker_count = 2;
@@ -377,8 +376,6 @@ struct recorder::impl {
 
     const std::string &directory() const { return recording_directory; }
 
-    const std::string &error() const { return failure_text; }
-
     void report_failure(std::string reason) {
         {
             const std::lock_guard<std::mutex> lock(failure_mutex);
@@ -388,7 +385,6 @@ struct recorder::impl {
             }
 
             failed_flag.store(true, std::memory_order_release);
-            failure_text = reason;
         }
 
         engine::core::log_error(keys::logRecordingFailed, reason.c_str());
@@ -461,7 +457,6 @@ struct recorder::impl {
     std::uint32_t voice_counter = 0;
     std::unordered_map<std::uint64_t, voice_assembly> voice_assemblies;
     std::unordered_set<std::string> recorded_characters;
-    std::string failure_text;
     std::mutex failure_mutex;
     std::atomic<bool> finishing_flag{false};
     std::atomic<bool> failed_flag{false};
@@ -507,7 +502,6 @@ void recorder::finish() { impl_->finish(); }
 bool recorder::finished() const { return impl_->finished(); }
 bool recorder::failed() const { return impl_->failed(); }
 const std::string &recorder::directory() const { return impl_->directory(); }
-const std::string &recorder::error() const { return impl_->error(); }
 
 void start_recording(core::state &game) {
     if (game.recorder != nullptr || game.session == nullptr) {

@@ -65,7 +65,6 @@ class recorder {
     bool failed() const;
 
     const std::string &directory() const;
-    const std::string &error() const;
 
   private:
     struct impl;

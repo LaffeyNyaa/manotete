@@ -12,7 +12,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/model.h"
 #include "mano/game/data/naming.h"
 #include "mano/game/data/script.h"

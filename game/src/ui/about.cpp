@@ -10,7 +10,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/about/document.h"
 #include "mano/game/about/licenses_embedded.h"
 #include "mano/game/core/state.h"

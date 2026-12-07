@@ -1,5 +1,3 @@
-#include "mano/engine/media/audio.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,6 +9,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "mano/engine/media/audio.h"
 #include "mano/engine/platform/file.h"
 #include "mano/tests/test_temp_dir.h"
 

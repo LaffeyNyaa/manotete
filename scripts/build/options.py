@@ -11,11 +11,13 @@ class Options:
         configuration: str,
         android: bool,
         inference: bool,
+        run_tests: bool,
     ) -> None:
         self.toolchain = toolchain
         self.configuration = configuration
         self.android = android
         self.inference = inference
+        self.run_tests = run_tests
 
 
 def parse_args(argv: list[str]) -> Options:
@@ -81,11 +83,19 @@ def parse_args(argv: list[str]) -> Options:
         help="build the inference DLL and sync models to dist",
     )
 
+    parser.add_argument(
+        "--no-tests",
+        action="store_true",
+        dest="no_tests",
+        help="skip building and running the Catch2 suite",
+    )
+
     parser.set_defaults(
         compiler="clang",
         configuration="Debug",
         android=False,
         inference=False,
+        no_tests=False,
     )
 
     args = parser.parse_args(argv)
@@ -99,4 +109,11 @@ def parse_args(argv: list[str]) -> Options:
         sys.exit(1)
 
     toolchain = None if args.android else build.constants.TOOLCHAINS[args.compiler]
-    return Options(toolchain, args.configuration, args.android, args.inference)
+
+    return Options(
+        toolchain,
+        args.configuration,
+        args.android,
+        args.inference,
+        not args.no_tests,
+    )

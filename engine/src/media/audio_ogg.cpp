@@ -1,5 +1,3 @@
-#include "mano/engine/media/audio.h"
-
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -19,6 +17,7 @@
 #include <vorbis/vorbisenc.h>
 #include <vorbis/vorbisfile.h>
 
+#include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_codec.h"
 #include "mano/engine/media/audio_pcm.h"
 #include "mano/engine/platform/file.h"
@@ -236,8 +235,8 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
         });
 
     if (sample_rate > 0 && stream.rate != sample_rate) {
-        samples =
-            audio_detail::resample_stereo(samples, stream.rate, sample_rate);
+        samples = audio_detail::resample_interleaved(samples, 2U, stream.rate,
+                                                     sample_rate);
     }
 
     stereo_clip result;

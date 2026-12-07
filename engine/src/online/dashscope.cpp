@@ -13,13 +13,13 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/inference/bridge.h"
-
+#include "mano/engine/core/term.h"
 #include "mano/engine/online/base64.h"
 #include "mano/engine/online/chat.h"
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/online/http.h"
 #include "mano/engine/online/pcm.h"
+#include "mano/engine/online/request.h"
 #include "mano/engine/online/sse.h"
 #include "mano/engine/online/tokenhub.h"
 
@@ -140,29 +140,11 @@ bool service_failed(const nlohmann::json &body, std::string &out_message) {
     return false;
 }
 
-bool status_failed(long status) { return status < 200 || status >= 300; }
-
 bool supported_language_hint(const std::string &hint) {
     return !hint.empty() &&
            std::find(dashscope_tts_language_hints.begin(),
                      dashscope_tts_language_hints.end(),
                      hint) != dashscope_tts_language_hints.end();
-}
-
-http_request json_request(const std::string &path, const std::string &api_key,
-                          const nlohmann::json &body, bool sse) {
-    http_request request;
-    request.url = std::string(base_url) + path;
-    request.body = body.dump();
-
-    request.headers = {{"Authorization", "Bearer " + api_key},
-                       {"Content-Type", "application/json"}};
-
-    if (sse) {
-        request.headers.emplace_back("X-DashScope-SSE", "enable");
-    }
-
-    return request;
 }
 
 nlohmann::json customization_post(const http_client &http,
@@ -175,7 +157,8 @@ nlohmann::json customization_post(const http_client &http,
     std::string response;
 
     const http_result result = http.post(
-        json_request(customization_path, api_key, body, false),
+        request_detail::json_request(base_url, customization_path, api_key,
+                                     body),
         [] { return false; },
 
         [&response](std::string_view bytes) { response.append(bytes); });
@@ -199,7 +182,7 @@ nlohmann::json customization_post(const http_client &http,
 
     const bool service_error = service_failed(parsed, message);
 
-    if (status_failed(result.status) || service_error) {
+    if (request_detail::status_failed(result.status) || service_error) {
         throw std::runtime_error("DashScope request failed (HTTP " +
                                  std::to_string(result.status) + ")" +
                                  (message.empty() ? "" : ": " + message));
@@ -236,7 +219,8 @@ http_request dashscope_tts_request(const std::string &api_key,
 
     body["input"] = std::move(input);
 
-    return json_request(tts_path, api_key, body, true);
+    return request_detail::json_request(base_url, tts_path, api_key, body,
+                                        true);
 }
 
 struct dashscope_client::impl {
@@ -359,7 +343,7 @@ bool dashscope_client::tts_stream(
 bool dashscope_client::translate(
     const std::string &api_key, const std::string &model,
     const std::string &text, const std::string &target_language,
-    const engine::inference::term *terms, std::size_t term_count,
+    const core::term *terms, std::size_t term_count,
     const std::function<bool()> &cancelled, std::string &out_text) const {
     try {
         nlohmann::json body;
@@ -398,7 +382,9 @@ bool dashscope_client::translate(
         std::string response;
 
         const http_result result = impl_->http.post(
-            json_request(translation_path, api_key, body, false), cancelled,
+            request_detail::json_request(base_url, translation_path, api_key,
+                                         body),
+            cancelled,
             [&response](std::string_view bytes) { response.append(bytes); });
 
         if (result.cancelled || !result.completed) {
@@ -412,7 +398,8 @@ bool dashscope_client::translate(
         const nlohmann::json parsed =
             nlohmann::json::parse(response, nullptr, false);
 
-        if (parsed.is_discarded() || status_failed(result.status)) {
+        if (parsed.is_discarded() ||
+            request_detail::status_failed(result.status)) {
             return false;
         }
 

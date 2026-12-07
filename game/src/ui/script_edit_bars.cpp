@@ -1,5 +1,3 @@
-#include "mano/game/ui/script_edit_panels.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -10,13 +8,13 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_edit_chrome.h"
 #include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_panels.h"
 #include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/script_export.h"
 #include "mano/game/ui/script_flow.h"

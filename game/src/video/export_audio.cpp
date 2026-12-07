@@ -1,5 +1,3 @@
-#include "mano/game/video/timeline.h"
-
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -13,6 +11,7 @@
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/reverb.h"
 #include "mano/engine/platform/file.h"
+#include "mano/game/video/timeline.h"
 
 namespace mano::game::video {
 

@@ -1,21 +1,20 @@
-#include "mano/game/data/package.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
 
+#include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 #include "mano/game/data/model.h"
+#include "mano/game/data/package.h"
 #include "mano/game/data/rename.h"
-
+#include "mano/tests/test_files.h"
+#include "mano/tests/test_i18n.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -34,33 +33,18 @@ using mano::game::data::music_track;
 using mano::game::data::package_kind;
 using mano::game::data::probe_package;
 using mano::game::data::store;
-
-std::string localized(std::string_view key) {
-    return std::string(mano::engine::i18n::tr(key));
-}
-
-void write_asset(const std::string &path, const std::string &text) {
-    const std::size_t slash = path.find_last_of("/\\");
-
-    const std::string parent =
-        slash == std::string::npos ? std::string() : path.substr(0, slash);
-
-    if (!parent.empty() && !mano::engine::platform::file::exists(parent)) {
-        REQUIRE(mano::engine::platform::file::make_dir(parent));
-    }
-
-    REQUIRE(mano::engine::platform::file::write_text(path, text));
-}
-
-std::vector<std::uint8_t> to_bytes(const std::string &text) {
-    return std::vector<std::uint8_t>(text.begin(), text.end());
-}
+using mano::tests::localized;
+using mano::tests::temp_dir;
+using mano::tests::to_bytes;
+using mano::tests::write_file;
 
 } // namespace
 
 TEST_CASE("map packages round trip and reload", "[package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/level.manomap";
 
     {
@@ -82,9 +66,9 @@ TEST_CASE("map packages round trip and reload", "[package]") {
         level.music_add(track);
 
         source.map_save(level);
-        write_asset(source.path(level.thumbnail), "thumbnail");
-        write_asset(source.path(level.scenes[0].image), "scene");
-        write_asset(source.path(track.rel), "music");
+        write_file(source.path(level.thumbnail), "thumbnail");
+        write_file(source.path(level.scenes[0].image), "scene");
+        write_file(source.path(track.rel), "music");
 
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
@@ -140,15 +124,15 @@ TEST_CASE("map packages round trip and reload", "[package]") {
         REQUIRE(reopened.maps()[0].name == "Sunset Hall");
         REQUIRE(reopened.maps()[0].id == "Sunset Hall");
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("map packages with Chinese names round trip", "[package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
-    const std::string export_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
+    const temp_dir export_temp;
+    const std::string &export_dir = export_temp.path();
     const std::string chinese_dir = export_dir + "/中文地图";
     const std::string package_path = chinese_dir + "/地图包.manomap";
 
@@ -159,7 +143,7 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
         level.thumbnail = "maps/中文地图/thumbnail.webp";
 
         source.map_save(level);
-        write_asset(source.path(level.thumbnail), "thumbnail");
+        write_file(source.path(level.thumbnail), "thumbnail");
 
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
@@ -208,15 +192,13 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
         REQUIRE(index != SIZE_MAX);
         REQUIRE(target.maps()[index].name == "中文地图");
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
-    mano::tests::remove_temp_dir(export_dir);
 }
 
 TEST_CASE("character packages round trip and reload", "[package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/actor.manocharacter";
 
     {
@@ -240,9 +222,9 @@ TEST_CASE("character packages round trip and reload", "[package]") {
 
         source.character_save(actor);
 
-        write_asset(source.path(actor.voice), "voice");
-        write_asset(source.path(actor.expressions[0].sprite), "sprite");
-        write_asset(source.path(actor.presets[0].voice), "preset voice");
+        write_file(source.path(actor.voice), "voice");
+        write_file(source.path(actor.expressions[0].sprite), "sprite");
+        write_file(source.path(actor.presets[0].voice), "preset voice");
 
         const auto exported = export_character(source, actor, package_path);
         REQUIRE(exported.ok);
@@ -312,13 +294,11 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         REQUIRE(reopened.characters()[0].name == "Alice");
         REQUIRE(reopened.characters()[0].id == "Alice");
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("legacy packages import under the display name", "[package]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/legacy.manocharacter";
 
     json manifest;
@@ -396,13 +376,13 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
         REQUIRE(target.characters()[index].presets[0].voice ==
                 "characters/Old Alice/presets/a.mp3");
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("package import refuses conflicts without overwrite", "[package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/level.manomap";
 
     {
@@ -411,7 +391,7 @@ TEST_CASE("package import refuses conflicts without overwrite", "[package]") {
         REQUIRE(mano::game::data::map_rename(source, 0, "New Hall").empty());
         level.thumbnail = "maps/New Hall/thumbnail.webp";
         source.map_save(level);
-        write_asset(source.path(level.thumbnail), "thumbnail");
+        write_file(source.path(level.thumbnail), "thumbnail");
 
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
@@ -423,7 +403,7 @@ TEST_CASE("package import refuses conflicts without overwrite", "[package]") {
         REQUIRE(mano::game::data::map_rename(target, 0, "New Hall").empty());
 
         const std::string orphan = "maps/New Hall/orphan.txt";
-        write_asset(target.path(orphan), "orphan");
+        write_file(target.path(orphan), "orphan");
 
         std::string imported_id;
 
@@ -437,15 +417,14 @@ TEST_CASE("package import refuses conflicts without overwrite", "[package]") {
         REQUIRE(imported_id.empty());
         REQUIRE(mano::engine::platform::file::exists(target.path(orphan)));
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("overwrite cleans orphan files in the entity directory",
           "[package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/level.manomap";
 
     {
@@ -454,7 +433,7 @@ TEST_CASE("overwrite cleans orphan files in the entity directory",
         REQUIRE(mano::game::data::map_rename(source, 0, "Replacement").empty());
         level.thumbnail = "maps/Replacement/thumbnail.webp";
         source.map_save(level);
-        write_asset(source.path(level.thumbnail), "new thumbnail");
+        write_file(source.path(level.thumbnail), "new thumbnail");
 
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
@@ -467,7 +446,7 @@ TEST_CASE("overwrite cleans orphan files in the entity directory",
         REQUIRE(mano::game::data::map_rename(target, 0, "Replacement").empty());
 
         const std::string orphan = "maps/Replacement/orphan.txt";
-        write_asset(target.path(orphan), "orphan");
+        write_file(target.path(orphan), "orphan");
         REQUIRE(mano::engine::platform::file::exists(target.path(orphan)));
 
         std::string imported_id;
@@ -492,13 +471,11 @@ TEST_CASE("overwrite cleans orphan files in the entity directory",
         REQUIRE(target.maps()[index].name == "Replacement");
         REQUIRE(target.maps().size() == 1);
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("package kind must match the import target", "[package]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string map_package = user_dir + "/level.manomap";
     const std::string character_package = user_dir + "/actor.manocharacter";
 
@@ -536,12 +513,11 @@ TEST_CASE("package kind must match the import target", "[package]") {
 
         REQUIRE(imported_id.empty());
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("package import rejects traversal asset paths", "[package]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/evil.manomap";
 
     json manifest;
@@ -576,13 +552,12 @@ TEST_CASE("package import rejects traversal asset paths", "[package]") {
         REQUIRE_FALSE(
             mano::engine::platform::file::exists(target.path("maps/Evil")));
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("export creates nested directories and replaces existing packages",
           "[package]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
 
     const std::string nested = user_dir + "/fresh/nested/deep";
     const std::string package_path = nested + "/level.manomap";
@@ -594,7 +569,7 @@ TEST_CASE("export creates nested directories and replaces existing packages",
         level.thumbnail = "maps/First/thumbnail.webp";
 
         source.map_save(level);
-        write_asset(source.path(level.thumbnail), "image");
+        write_file(source.path(level.thumbnail), "image");
 
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
@@ -625,6 +600,4 @@ TEST_CASE("export creates nested directories and replaces existing packages",
     for (const auto &item : std::filesystem::directory_iterator(nested)) {
         REQUIRE(item.path().filename().string() == "level.manomap");
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }

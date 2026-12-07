@@ -1,16 +1,14 @@
-#include "mano/game/data/model.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <catch2/catch_test_macros.hpp>
+
 #include "mano/engine/platform/file.h"
+#include "mano/game/data/model.h"
 #include "mano/game/data/rename.h"
 #include "mano/game/data/script.h"
-
 #include "mano/tests/test_temp_dir.h"
 
 namespace {

@@ -5,7 +5,6 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/error_report.h"
 #include "mano/game/ui/state.h"

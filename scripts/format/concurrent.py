@@ -162,23 +162,6 @@ def run_final_pass_parallel(
     return outcomes, before_newline, final
 
 
-def _snapshot_parallel(
-    files: list[pathlib.Path], io_pool: concurrent.futures.Executor
-) -> dict[pathlib.Path, bytes]:
-    """Read every file's bytes in the I/O pool, preserving the read points."""
-    paths = list(files)
-
-    if not paths:
-        return {}
-
-    if len(paths) < format.constants._ADAPTIVE_THRESHOLD:
-        datas = [format.common._read_bytes(path) for path in paths]
-    else:
-        datas = list(io_pool.map(format.common._read_bytes, paths))
-
-    return {path: data for path, data in zip(paths, datas) if data is not None}
-
-
 def _run_limited(
     command: list[str],
     root: pathlib.Path,
@@ -327,7 +310,10 @@ def _run_stages_parallel(
         files = targets.prettier[parser]
 
         checks = (
-            dict(zip(files, io_pool.map(format.commands.check_json, files)))
+            {
+                path: format.commands.check_json(targets.text_data[path])
+                for path in files
+            }
             if parser == "json" and files
             else {}
         )

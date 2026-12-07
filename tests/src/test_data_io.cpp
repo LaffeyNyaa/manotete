@@ -1,18 +1,17 @@
-#include "mano/game/data/model.h"
-
-#include "mano/game/data/storage.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <cstddef>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include <catch2/catch_test_macros.hpp>
+
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
+#include "mano/game/data/model.h"
+#include "mano/game/data/storage.h"
+#include "mano/tests/test_files.h"
+#include "mano/tests/test_i18n.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -26,20 +25,14 @@ using mano::game::data::map;
 using mano::game::data::scene;
 using mano::game::data::store;
 using mano::game::data::tts_language;
-
-std::string localized(std::string_view key) {
-    return std::string(mano::engine::i18n::tr(key));
-}
-
-void write_file(const std::string &path, const std::string &text) {
-    std::ofstream stream(path, std::ios::binary);
-    stream << text;
-}
+using mano::tests::localized;
+using mano::tests::write_file;
 
 } // namespace
 
 TEST_CASE("store starts empty and creates characters", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -56,12 +49,11 @@ TEST_CASE("store starts empty and creates characters", "[data_io]") {
         REQUIRE(mano::engine::platform::file::exists(
             user_store.character_dir(created) + "/character.json"));
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("character roundtrips through the user directory", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -138,12 +130,11 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
         REQUIRE(loaded.presets[1].text == "再见。");
         REQUIRE(loaded.presets[1].voice.empty());
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("character deletion removes the stored directory", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -158,12 +149,11 @@ TEST_CASE("character deletion removes the stored directory", "[data_io]") {
         store user_store(user_dir);
         REQUIRE(user_store.characters().empty());
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("load_characters parses stored json", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string character_dir =
         mano::engine::platform::file::join(user_dir, "characters/c_1");
@@ -230,12 +220,11 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
     REQUIRE(loaded.presets[1].name == "Extra");
     REQUIRE(loaded.presets[1].text == "kept");
     REQUIRE(loaded.presets[1].voice.empty());
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("load_characters caps the preset list", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string character_dir =
         mano::engine::platform::file::join(user_dir, "characters/c_1");
@@ -264,12 +253,11 @@ TEST_CASE("load_characters caps the preset list", "[data_io]") {
 
     REQUIRE(user_store.characters()[0].presets.size() ==
             mano::game::data::max_presets);
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("loaders skip directories without their json", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     mano::engine::platform::file::make_dir(
         mano::engine::platform::file::join(user_dir, "characters/empty_dir"));
@@ -280,11 +268,11 @@ TEST_CASE("loaders skip directories without their json", "[data_io]") {
     store user_store(user_dir);
     REQUIRE(user_store.characters().empty());
     REQUIRE(user_store.maps().empty());
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("load_maps parses scenes and adjacency", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string map_dir =
         mano::engine::platform::file::join(user_dir, "maps/m_1");
@@ -340,12 +328,12 @@ TEST_CASE("load_maps parses scenes and adjacency", "[data_io]") {
     REQUIRE(corridor.name == "走廊");
     REQUIRE(corridor.image.empty());
     REQUIRE(corridor.adjacent == std::vector<int>{0});
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("load_maps keeps an unset spawn scene when scenes exist",
           "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string map_dir =
         mano::engine::platform::file::join(user_dir, "maps/m_1");
@@ -369,12 +357,11 @@ TEST_CASE("load_maps keeps an unset spawn scene when scenes exist",
 
     REQUIRE_FALSE(
         mano::engine::platform::file::exists(user_store.path("maps/m_1")));
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("map background persists through a save and reload", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string written =
         "世界的故事\n\nThe bots hear this text.\n最后一行";
@@ -400,12 +387,11 @@ TEST_CASE("map background persists through a save and reload", "[data_io]") {
         REQUIRE(user_store.maps().size() == 1);
         REQUIRE(user_store.maps()[0].background == written);
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("load_maps keeps an absent background empty", "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string map_dir =
         mano::engine::platform::file::join(user_dir, "maps/m_1");
@@ -422,13 +408,12 @@ TEST_CASE("load_maps keeps an absent background empty", "[data_io]") {
     REQUIRE(loaded.id == "旧地图");
     REQUIRE(loaded.name == "旧地图");
     REQUIRE(loaded.background.empty());
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("expression_delete drops the sprite file once unreferenced",
           "[data_io]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const mano::tests::temp_dir temp;
+    const std::string &user_dir = temp.path();
     store user_store(user_dir);
     character &created = user_store.character_create();
     created.expression_add("笑", "sprites/smile.webp");
@@ -457,6 +442,4 @@ TEST_CASE("expression_delete drops the sprite file once unreferenced",
         REQUIRE_FALSE(
             mano::game::data::expression_delete(user_store, created, 2));
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }

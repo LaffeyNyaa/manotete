@@ -1,11 +1,11 @@
-#include "mano/game/ui/online_config_fields.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "mano/game/ui/online_config_fields.h"
 
 namespace mano::game::ui::online_config_fields {
 

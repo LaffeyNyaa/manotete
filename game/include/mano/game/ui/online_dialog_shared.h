@@ -3,7 +3,6 @@
 #include <string_view>
 
 #include "mano/engine/ui/frame.h"
-
 #include "mano/game/ui/online_api_dialog.h"
 #include "mano/game/ui/online_config_fields.h"
 

@@ -1,5 +1,3 @@
-#include "mano/game/net/session.h"
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +7,10 @@
 #include <SDL3/SDL.h>
 
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/assets/voice.h"
 #include "mano/game/net/resource_store.h"
+#include "mano/game/net/session.h"
 #include "mano/game/net/voice_prep.h"
 
 namespace mano::game::net {

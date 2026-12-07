@@ -11,7 +11,6 @@
 #include "mano/inference/gpu/device.h"
 #include "mano/inference/log.h"
 #include "mano/inference/ops/weights.h"
-
 #include "mano/inference/tts/state.h"
 #include "mano/inference/tts/weights.h"
 
@@ -420,8 +419,6 @@ std::size_t required_bytes(const backbone &bb, const predictor &pred,
     }
 }
 
-bool resident(const pipeline *gpu) { return gpu != nullptr; }
-
 void detach(pipeline *&gpu) {
     if (gpu == nullptr) {
         return;
@@ -488,17 +485,15 @@ bool attach(pipeline *&gpu, gpu::device &device, const backbone &bb,
     } catch (const mano::inference::cancelled_error &) {
         detach(gpu);
         throw;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuAttachError,
-                                    error.what());
+                                    mano_log_stage::GpuAttachError);
 
         detach(gpu);
         return false;
     } catch (...) {
         mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuAttachError,
-                                    "unknown error");
+                                    mano_log_stage::GpuAttachError);
 
         detach(gpu);
         return false;

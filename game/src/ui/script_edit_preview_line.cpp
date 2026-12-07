@@ -1,5 +1,3 @@
-#include "mano/game/ui/script_edit_preview.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -8,6 +6,7 @@
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
+#include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/script_edit_voice_preview.h"
 #include "mano/game/ui/state.h"
 

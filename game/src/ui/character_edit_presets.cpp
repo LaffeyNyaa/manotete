@@ -14,7 +14,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -446,7 +445,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     if (engine::ui::button(frame, widget_key("preset-voice-import"), import_box,
                            engine::i18n::tr(engine::i18n::key::commonImport),
                            import_style)) {
-        editor_game.preset_voice_target = view.preset_index;
+        editor_game.preset_voice_target = item.name;
         editor_game.presets_message[0] = '\0';
 
         core::open_dialog(game, core::dialog_kind::CharacterPresetVoice,
@@ -644,7 +643,7 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 
     if (action == dialog_action::Confirm) {
         confirm_presets_modal(game);
-    } else if (action == dialog_action::Cancel || escape_pressed(frame)) {
+    } else if (dialog_cancelled(frame, action == dialog_action::Cancel)) {
         close_presets_modal(game);
     }
 }

@@ -16,7 +16,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -230,9 +229,9 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         return;
     }
 
-    if (action == dialog_action::Confirm || enter_pressed(frame)) {
+    if (dialog_confirmed(frame, action == dialog_action::Confirm)) {
         apply_expression_modal(game);
-    } else if (action == dialog_action::Cancel || escape_pressed(frame)) {
+    } else if (dialog_cancelled(frame, action == dialog_action::Cancel)) {
         close_expression_modal(game);
     }
 }

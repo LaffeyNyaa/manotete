@@ -1,5 +1,3 @@
-#include "mano/game/video/timeline.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -7,6 +5,7 @@
 #include <vector>
 
 #include "mano/engine/core/utf8.h"
+#include "mano/game/video/timeline.h"
 
 namespace mano::game::video {
 

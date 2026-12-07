@@ -1,9 +1,9 @@
-#include "mano/inference/gpu/backend.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <new>
+
+#include "mano/inference/gpu/backend.h"
 
 #define INITGUID
 #include <d3d11.h>
@@ -416,10 +416,9 @@ bool buffer_download(backend_state *state, const buffer *record, void *data,
     return true;
 }
 
-bool kernel_compile(backend_state *state, const char *name, const void *code,
-                    std::size_t size, void **out_kernel) {
+bool kernel_compile(backend_state *state, const void *code, std::size_t size,
+                    void **out_kernel) {
     auto *d3d = static_cast<d3d11 *>(state->platform);
-    (void)name;
 
     if (!device_alive(d3d) || code == nullptr || out_kernel == nullptr) {
         return false;

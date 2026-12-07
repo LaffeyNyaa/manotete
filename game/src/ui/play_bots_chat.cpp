@@ -11,7 +11,6 @@
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widget_common.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/net/session.h"
 #include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/screen.h"
@@ -332,9 +331,9 @@ void draw_conversation_empty(frame_state &frame, const rect &pane,
     draw_conversation_hint(frame, pane, opacity);
 }
 
-void draw_conversation(net::session &session_data, frame_state &frame,
-                       const net::bot_info &bot, bot_window_view &view,
-                       const rect &pane, bool ready, float opacity) {
+void draw_conversation(frame_state &frame, const net::bot_info &bot,
+                       bot_window_view &view, const rect &pane, bool ready,
+                       float opacity, play::driver *driver) {
     draw_conversation_face(frame, pane, opacity);
 
     const rect log_box{pane.x + bots_text_padding, pane.y + bots_text_padding,
@@ -360,16 +359,16 @@ void draw_conversation(net::session &session_data, frame_state &frame,
 
         if (engine::ui::button(frame, widget_key("play-bots-more"), more_box,
                                more_label, more_style) &&
-            ready) {
+            ready && driver != nullptr) {
             /** The oldest line still loaded marks where the older page starts;
                 duplicate answers dedupe by ordinal, so a double press costs
                 nothing but a repeated transfer. */
             view.pages += 1;
 
-            net::send_bot_history_request(session_data, bot.player_id,
-                                          view.entries.empty()
-                                              ? bots_no_ordinal
-                                              : view.entries.front().ordinal);
+            driver->request_bot_history(bot.player_id,
+                                        view.entries.empty()
+                                            ? bots_no_ordinal
+                                            : view.entries.front().ordinal);
         }
 
         y = more_box.bottom() + bots_line_gap;

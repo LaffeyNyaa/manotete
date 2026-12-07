@@ -14,16 +14,14 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/net/lobby.h"
+#include "mano/game/ui/github_icon_embedded.h"
 #include "mano/game/ui/recording_manager.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screens.h"
 #include "mano/game/ui/script_flow.h"
-
-#include "mano/game/ui/github_icon_embedded.h"
 
 namespace mano::game::ui {
 

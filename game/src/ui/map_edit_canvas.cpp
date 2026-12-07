@@ -1,7 +1,6 @@
 #include "mano/game/ui/map_edit_canvas.h"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -10,13 +9,13 @@
 #include <string>
 #include <vector>
 
+#include "mano/engine/core/hash.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -53,54 +52,47 @@ bool same_floor(float left, float right) {
            std::lround(right / data::floor_height);
 }
 
-void append_number(std::string &text, float value) {
-    text += std::to_string(std::bit_cast<std::uint32_t>(value));
-    text += '|';
-}
+/** Folds what the metadata panel shows, so the canvas compares a hash instead
+    of concatenating a fresh signature string every frame. */
+std::uint64_t meta_source_hash(core::state &game, const data::map &map_data) {
+    std::uint64_t hash = engine::core::fnv1a(map_data.name);
 
-std::string meta_signature(core::state &game, const data::map &map_data) {
-    std::string signature;
+    hash = engine::core::fnv1a(map_data.thumbnail, hash);
 
-    signature.reserve(map_data.name.size() + map_data.thumbnail.size() +
-                      map_data.scenes.size() * 24 + 32);
+    const auto texture = static_cast<std::uint32_t>(
+        editor::resolve_texture(game, map_data.thumbnail.c_str()));
 
-    signature += map_data.name;
-    signature += '|';
-    signature += map_data.thumbnail;
-    signature += '|';
-
-    signature += std::to_string(static_cast<std::uint32_t>(
-        editor::resolve_texture(game, map_data.thumbnail.c_str())));
-
-    signature += '|';
+    hash = engine::core::fnv1a_bytes(&texture, sizeof(texture), hash);
 
     for (const data::scene &item : map_data.scenes) {
-        signature += item.name;
-        signature += '|';
-        append_number(signature, item.position[1] / data::floor_height);
+        hash = engine::core::fnv1a(item.name, hash);
+
+        const auto floor = static_cast<std::uint32_t>(
+            std::lround(item.position[1] / data::floor_height));
+
+        hash = engine::core::fnv1a_bytes(&floor, sizeof(floor), hash);
     }
 
-    signature += '|';
-    signature += std::to_string(map_data.spawn_scene);
+    const auto spawn = static_cast<std::uint32_t>(map_data.spawn_scene);
 
-    return signature;
+    hash = engine::core::fnv1a_bytes(&spawn, sizeof(spawn), hash);
+
+    return hash;
 }
 
-std::string floor_signature(const data::map &map_data,
-                            const std::vector<float> &floors) {
-    std::string signature;
+/** Folds the storey of every scene, so the sorted storey list is rebuilt only
+    when a scene moves to another floor. */
+std::uint64_t floor_source_hash(const data::map &map_data) {
+    std::uint64_t hash = engine::core::fnv1a(map_data.id);
 
-    signature.reserve(map_data.id.size() + floors.size() * 8);
+    for (const data::scene &item : map_data.scenes) {
+        const auto floor = static_cast<std::uint32_t>(
+            std::lround(item.position[1] / data::floor_height));
 
-    signature += map_data.id;
-    signature += '|';
-
-    for (const float value : floors) {
-        signature += std::to_string(std::lround(value));
-        signature += '|';
+        hash = engine::core::fnv1a_bytes(&floor, sizeof(floor), hash);
     }
 
-    return signature;
+    return hash;
 }
 
 /** Marks the off-storey scenes that keep a card on the shown storey, so their
@@ -357,26 +349,28 @@ void draw_scene_card(core::state &game, frame_state &frame,
 } // namespace
 
 void sync_meta(core::state &game, map_state &view,
-               core::map_editor_state &editor, data::map &map_data,
-               const std::vector<float> &floors) {
-    const std::string signature = meta_signature(game, map_data);
+               core::map_editor_state &editor, data::map &map_data) {
+    const std::uint64_t meta_hash = meta_source_hash(game, map_data);
 
-    if (view.synced_map != editor.map_index ||
-        view.meta_signature != signature) {
+    if (view.synced_map != editor.map_index || !view.meta_ready ||
+        view.meta_hash != meta_hash) {
         view.synced_map = editor.map_index;
-        view.meta_signature = signature;
+        view.meta_ready = true;
+        view.meta_hash = meta_hash;
         store_text(view.name.data(), view.name.size(), map_data.name);
         view.spawn_open = false;
     }
 
-    const std::string floors_now = floor_signature(map_data, floors);
+    const std::uint64_t floor_hash = floor_source_hash(map_data);
 
-    if (view.floor_signature == floors_now &&
-        (floors.empty() || editor.has_floor)) {
+    if (view.floor_hash_valid && view.floor_hash == floor_hash &&
+        (view.floors.empty() || editor.has_floor)) {
         return;
     }
 
-    view.floor_signature = floors_now;
+    view.floor_hash = floor_hash;
+    view.floor_hash_valid = true;
+    view.floors = map_data.floors();
 
     std::optional<float> wanted;
 
@@ -387,7 +381,7 @@ void sync_meta(core::state &game, map_state &view,
         wanted = stored->second;
     }
 
-    const int shown = core::remembered_floor_index(floors, wanted);
+    const int shown = core::remembered_floor_index(view.floors, wanted);
 
     if (shown < 0) {
         editor.floor_y = 0.0f;
@@ -398,7 +392,7 @@ void sync_meta(core::state &game, map_state &view,
         return;
     }
 
-    editor.floor_y = floors[static_cast<std::size_t>(shown)];
+    editor.floor_y = view.floors[static_cast<std::size_t>(shown)];
     editor.has_floor = true;
 }
 

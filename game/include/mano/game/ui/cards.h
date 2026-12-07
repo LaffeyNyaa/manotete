@@ -11,7 +11,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/ui/state.h"
 
 namespace mano::game::core {

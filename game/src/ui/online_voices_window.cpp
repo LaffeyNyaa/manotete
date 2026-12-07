@@ -6,7 +6,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/form.h"

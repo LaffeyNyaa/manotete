@@ -1,5 +1,3 @@
-#include "mano/game/ui/map_links.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -8,6 +6,8 @@
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include "mano/game/ui/map_links.h"
 
 namespace mano::game::ui {
 namespace {

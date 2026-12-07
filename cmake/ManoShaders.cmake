@@ -1,8 +1,8 @@
 set(MANO_ENGINE_SHADER_DIR "${PROJECT_SOURCE_DIR}/engine/shaders")
 set(MANO_ENGINE_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
 
-file(GLOB MANO_ENGINE_SHADER_SOURCES CONFIGURE_DEPENDS
-     "${MANO_ENGINE_SHADER_DIR}/*.vert" "${MANO_ENGINE_SHADER_DIR}/*.frag")
+set(MANO_ENGINE_SHADER_SOURCES "${MANO_ENGINE_SHADER_DIR}/ui.frag"
+                               "${MANO_ENGINE_SHADER_DIR}/ui.vert")
 
 # Host-scoped build tools live under the host triplet directory, whose name the
 # toolchain does not expose; match any triplet directory instead.

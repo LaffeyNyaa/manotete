@@ -18,9 +18,6 @@ namespace widget_detail {
 
 inline constexpr float hover_speed = 8.0f;
 inline constexpr float press_speed = 14.0f;
-inline constexpr float scrollbar_width = 10.0f;
-inline constexpr float scrollbar_bar = 4.0f;
-inline constexpr float scrollbar_minimum = 24.0f;
 inline constexpr float delete_size = 26.0f;
 inline constexpr float delete_margin = 6.0f;
 

@@ -13,11 +13,9 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/network/host.h"
 #include "mano/engine/online/fishaudio.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/assets/voice.h"
 #include "mano/game/data/model.h"
-
 #include "mano/game/net/resource_store.h"
 #include "mano/game/net/server_internal.h"
 
@@ -69,19 +67,6 @@ voice_status_phase wire_status_phase(assets::voice_status status) {
     default:
         return voice_status_phase::Clear;
     }
-}
-
-/** The name a presence is listed under: the character it plays, or its own
-    nickname before it picked one. */
-std::string presence_name(const message_player &info) {
-    const std::string_view character =
-        wire_text(info.character_name, name_capacity);
-
-    if (!character.empty()) {
-        return std::string{character};
-    }
-
-    return std::string{wire_text(info.nickname, name_capacity)};
 }
 
 } // namespace
@@ -351,6 +336,17 @@ void close_room(server_state &state, std::string_view reason_key) {
 
 namespace server_detail {
 
+std::string presence_name(const message_player &info) {
+    const std::string_view character =
+        wire_text(info.character_name, name_capacity);
+
+    if (!character.empty()) {
+        return std::string{character};
+    }
+
+    return std::string{wire_text(info.nickname, name_capacity)};
+}
+
 std::uint8_t online_flag(bool enabled, bool online) {
     return enabled && online ? 1 : 0;
 }
@@ -381,32 +377,33 @@ const data::map *server_map(const server_state &state) {
     return &session_data.game->data->maps()[session_data.map_index];
 }
 
-void broadcast_room(server_state &state) {
+message_room_state room_snapshot(const session &session_data,
+                                 const server_state &state) {
     message_room_state room{};
-    wire_copy(room.room_name, sizeof(room.room_name), state.owner->room_name);
-    wire_copy(room.map_id, sizeof(room.map_id), state.owner->map_id);
-    wire_copy(room.map_name, sizeof(room.map_name), state.owner->map_name);
-    room.capacity = state.owner->capacity;
-    room.global_music_index = state.owner->global_music_index;
-    room.voice_synthesis = state.owner->voice_synthesis ? 1 : 0;
-    room.voice_translation = state.owner->voice_translation ? 1 : 0;
+    wire_copy(room.room_name, sizeof(room.room_name), session_data.room_name);
+    wire_copy(room.map_id, sizeof(room.map_id), session_data.map_id);
+    wire_copy(room.map_name, sizeof(room.map_name), session_data.map_name);
+    room.capacity = session_data.capacity;
+    room.global_music_index = session_data.global_music_index;
+    room.voice_synthesis = session_data.voice_synthesis ? 1 : 0;
+    room.voice_translation = session_data.voice_translation ? 1 : 0;
 
     room.voice_online = server_detail::online_flag(
-        state.owner->voice_synthesis, state.owner->voice_backend.tts_online);
+        session_data.voice_synthesis, session_data.voice_backend.tts_online);
 
     room.mt_online = server_detail::online_flag(
-        state.owner->voice_translation, state.owner->voice_backend.mt_online);
+        session_data.voice_translation, session_data.voice_backend.mt_online);
 
-    const bool fish_online = state.owner->voice_backend.tts_online &&
-                             state.owner->voice_backend.online.tts_provider ==
+    const bool fish_online = session_data.voice_backend.tts_online &&
+                             session_data.voice_backend.online.tts_provider ==
                                  engine::online::fishaudio_provider_id;
 
     room.voice_fish = fish_online ? 1 : 0;
 
     const bool tone_online = assets::tts_supports_tone(
-        state.owner->voice_synthesis && state.owner->voice_backend.tts_online,
-        state.owner->voice_backend.online.tts_provider,
-        state.owner->voice_backend.online.tts_model);
+        session_data.voice_synthesis && session_data.voice_backend.tts_online,
+        session_data.voice_backend.online.tts_provider,
+        session_data.voice_backend.online.tts_model);
 
     room.voice_tone = tone_online ? 1 : 0;
 
@@ -421,6 +418,11 @@ void broadcast_room(server_state &state) {
     roles_fill_room(state, room);
     bot_fill_room(state, room);
 
+    return room;
+}
+
+void broadcast_room(server_state &state) {
+    const message_room_state room = room_snapshot(*state.owner, state);
     state.broadcast(msg::RoomState, &room, sizeof(room), false);
 }
 
@@ -431,7 +433,7 @@ void remove_peer(server_state &state, std::size_t index) {
     /** Only a peer standing in the map was one the bots could perceive, so a
         member lost on the join screen or while loading was never there. */
     if (peer.ingame && !peer.observer) {
-        bot_observe_leave(state, presence_name(peer.info), id);
+        bot_observe_leave(state, server_detail::presence_name(peer.info), id);
     }
 
     const std::uint32_t owner =
@@ -473,6 +475,13 @@ void remove_peer(server_state &state, std::size_t index) {
         if (other.info.stand == id) {
             other.info.stand = 0;
         }
+    }
+
+    /** A computer player still waiting for this peer's character can never
+        finish syncing, so it leaves through the ordinary removal path and its
+        slot returns to the room instead of being retried forever. */
+    for (const std::uint32_t bot_id : orphaned_bot_ids(state.bots, id)) {
+        bot_remove(state, bot_id);
     }
 
     /** Only this peer's catalog rows and transfers could still reference the

@@ -1,5 +1,3 @@
-#include "mano/engine/video/encoder_platform.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -9,12 +7,13 @@
 #include <mutex>
 #include <string>
 
-#define NOMINMAX
-#include <windows.h>
+#include "mano/engine/video/encoder_platform.h"
 
+#define NOMINMAX
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#include <windows.h>
 
 #include "mano/engine/platform/file.h"
 #include "mano/engine/video/video_bitrate.h"

@@ -1,9 +1,8 @@
-#include "mano/engine/ui/text_layout.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -12,6 +11,7 @@
 #include "mano/engine/core/hash.h"
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/ui/text_engine_state.h"
+#include "mano/engine/ui/text_layout.h"
 #include "mano/engine/ui/text_unicode.h"
 
 namespace mano::engine::ui::text_detail {
@@ -27,8 +27,8 @@ std::uint64_t layout_key(std::string_view text,
                          std::span<const std::int32_t> fields) {
     const std::uint64_t hash = core::fnv1a(text);
 
-    return core::fnv1a(fields.data(), fields.size() * sizeof(std::int32_t),
-                       hash);
+    return core::fnv1a_bytes(fields.data(),
+                             fields.size() * sizeof(std::int32_t), hash);
 }
 
 void build_lines(text_engine_state &state, std::string_view text,
@@ -182,9 +182,9 @@ void build_lines(text_engine_state &state, std::string_view text,
 
 } // namespace
 
-const text_layout &get_layout(text_engine_state &state, std::string_view text,
-                              const text_style &style, float width, bool wrap,
-                              bool ellipsis) {
+std::shared_ptr<const text_layout>
+get_layout(text_engine_state &state, std::string_view text,
+           const text_style &style, float width, bool wrap, bool ellipsis) {
     const std::int32_t fields[] = {
         static_cast<std::int32_t>(style.size),
         static_cast<std::int32_t>(style.face),
@@ -203,7 +203,7 @@ const text_layout &get_layout(text_engine_state &state, std::string_view text,
     if (cached != layouts.end()) {
         cached->second.used = ++state.layout_clock;
 
-        return cached->second;
+        return cached->second.layout;
     }
 
     if (static_cast<int>(layouts.size()) >= maximum_cache_entries) {
@@ -216,12 +216,15 @@ const text_layout &get_layout(text_engine_state &state, std::string_view text,
         layouts.erase(oldest);
     }
 
-    text_layout built;
+    auto built = std::make_shared<text_layout>();
 
-    build_lines(state, text, style, width, wrap, ellipsis, built);
-    built.used = ++state.layout_clock;
+    build_lines(state, text, style, width, wrap, ellipsis, *built);
 
-    return layouts.emplace(key, std::move(built)).first->second;
+    const std::uint64_t used = ++state.layout_clock;
+
+    layouts.emplace(key, layout_cache_entry{built, used});
+
+    return built;
 }
 
 text_row_position text_row_at(const text_layout &layout, std::string_view text,

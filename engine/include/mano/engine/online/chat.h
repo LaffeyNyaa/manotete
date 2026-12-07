@@ -1,16 +1,14 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
-#include <memory>
 #include <string>
-#include <string_view>
 #include <vector>
+
+#include "mano/engine/core/online_providers.h"
 
 namespace mano::engine::online {
 
-/** Provider id of the DeepSeek chat-completion service. */
-inline constexpr std::string_view deepseek_provider_id = "deepseek";
+using core::deepseek_provider_id;
 
 /** One tool the model may call; `parameters_json` holds the JSON schema
     object text sent with the request. */
@@ -74,60 +72,5 @@ struct chat_options {
 std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools);
-
-/** Accumulates one streamed chat completion from raw SSE bytes: feed the
-    bytes as they arrive and read `result()` once the stream ends. Deltas of
-    reasoning and content append to the strings, tool call deltas merge by
-    their `index` field (id and name replace, arguments append), the usage
-    frame fills the usage, and `[DONE]` ends the stream. */
-class chat_accumulator {
-  public:
-    chat_accumulator();
-
-    ~chat_accumulator();
-
-    /** Feeds raw stream bytes; a chunk boundary may fall anywhere, so a
-        split inside a token or an event is safe. Throws std::runtime_error
-        when a data frame reports a provider error. */
-    void feed(std::string_view bytes);
-
-    /** The result accumulated so far; complete once `done()` is true. */
-    const chat_result &result() const;
-
-    /** True once the terminating `[DONE]` frame arrived. */
-    bool done() const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
-
-/** Client for the OpenAI-compatible chat-completion providers the computer
-    players talk to. */
-class chat_client {
-  public:
-    chat_client();
-
-    ~chat_client();
-    chat_client(const chat_client &) = delete;
-    chat_client &operator=(const chat_client &) = delete;
-
-    /** Runs one streaming chat completion to the end and returns the result.
-        Throws std::runtime_error when the provider refuses the request or the
-        transport fails; the message holds the technical detail (status and a
-        short body excerpt). `cancelled` is polled during the call and aborts
-        it with a std::runtime_error. */
-    chat_result
-    complete(const chat_options &options,
-             const std::vector<chat_message> &messages,
-             const std::vector<chat_tool> &tools,
-             const std::function<bool()> &cancelled,
-             const std::function<void(std::string_view)> &on_reasoning,
-             const std::function<void(std::string_view)> &on_content);
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
-};
 
 } // namespace mano::engine::online

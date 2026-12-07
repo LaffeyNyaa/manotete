@@ -1,5 +1,3 @@
-#include "mano/game/data/storage.h"
-
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -10,9 +8,9 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/entity_paths.h"
 #include "mano/game/data/model.h"
+#include "mano/game/data/storage.h"
 #include "mano/game/data/storage_json.h"
 
 namespace mano::game::data {

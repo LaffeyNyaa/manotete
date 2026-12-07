@@ -1,8 +1,4 @@
-#include "mano/game/assets/cache.h"
-#include "mano/game/data/script.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/error_report.h"
-
+#include <cstdint>
 #include <exception>
 #include <format>
 #include <memory>
@@ -18,6 +14,10 @@
 #include "mano/engine/media/audio_normalize.h"
 #include "mano/engine/media/image.h"
 #include "mano/engine/platform/file.h"
+#include "mano/game/assets/cache.h"
+#include "mano/game/data/script.h"
+#include "mano/game/editor/editor.h"
+#include "mano/game/ui/error_report.h"
 
 namespace mano::game::editor {
 
@@ -396,21 +396,25 @@ void apply_import(core::state &game, import_job &job) {
         id = character_data->id.c_str();
         save_character = true;
         break;
-    case core::dialog_kind::CharacterPresetVoice:
-        if (job.owner_index != editor.character_index ||
-            !editor.presets_modal_open) {
-            return;
-        }
 
+    case core::dialog_kind::CharacterPresetVoice: {
         character_data = current_character(game);
 
-        if (character_data == nullptr ||
-            job.slot_index >= character_data->presets.size()) {
+        const std::size_t target =
+            character_data == nullptr
+                ? SIZE_MAX
+                : preset_index_by_name(*character_data, job.preset_name);
+
+        if (job.owner_index != editor.character_index ||
+            !editor.presets_modal_open || target == SIZE_MAX) {
+            engine::platform::file::remove(job.target);
             return;
         }
 
+        job.slot_index = target;
         preset_voice = true;
         break;
+    }
     case core::dialog_kind::MapThumbnail:
         if (job.owner_index != map_editor.map_index) {
             return;
@@ -591,7 +595,8 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         character_data = current_character(game);
 
         if (character_data == nullptr || !editor.presets_modal_open ||
-            editor.preset_voice_target >= character_data->presets.size()) {
+            preset_index_by_name(*character_data, editor.preset_voice_target) ==
+                SIZE_MAX) {
             return;
         }
 
@@ -602,7 +607,7 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
 
         engine::platform::file::make_dir(directory);
         job->owner_index = editor.character_index;
-        job->slot_index = editor.preset_voice_target;
+        job->preset_name = editor.preset_voice_target;
         prefix = "preset";
         break;
 

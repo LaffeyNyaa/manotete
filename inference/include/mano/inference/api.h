@@ -23,7 +23,9 @@ extern "C" {
 enum class mano_log_level : std::int32_t { Info = 0, Warning, Error };
 
 /** Identifies the record; the game maps it to the localized sentence it
-    prints, together with the values and the text the record carries. */
+    prints, together with the values and the text the record carries.
+    `WaveDigest` packs peak then rms as two 32-bit floats in `third`, high word
+    first. */
 enum class mano_log_stage : std::int32_t {
     ModelPathMissing = 0,
     GgufParsed,
@@ -76,11 +78,18 @@ enum class mano_log_stage : std::int32_t {
     TranslationFailed,
     ArenaOverflow,
     DeviceLost,
+    /** Appended error categories so earlier numeric codes keep their meaning.
+     */
+    TranslationRequestInvalid,
+    TranslationGpuAttachFailed,
+    GpuDeviceCreateFailed,
+    Code2WavResetError,
 };
 
 /** Sink that receives one diagnostic record at a time. `stage` chooses the
-    sentence the game prints; only the fields that sentence needs are filled
-    and `text` is null when unused. */
+    sentence the game prints; only the fields that sentence needs are filled.
+    `text` carries a path or a model part name, never a sentence, and is null
+    when unused. */
 using mano_log_callback = void (*)(void *userdata, mano_log_level level,
                                    mano_log_stage stage, std::int64_t first,
                                    std::int64_t second, std::int64_t third,

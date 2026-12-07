@@ -1,5 +1,3 @@
-#include "mano/game/ui/recording_manager_shared.h"
-
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,12 +7,12 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/recording/library.h"
 #include "mano/game/ui/error_report.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/recording_manager_shared.h"
 #include "mano/game/ui/screen.h"
 
 namespace mano::game::ui {

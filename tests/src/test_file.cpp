@@ -1,11 +1,10 @@
-#include "mano/engine/platform/file.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <filesystem>
 #include <fstream>
 #include <string>
 
+#include <catch2/catch_test_macros.hpp>
+
+#include "mano/engine/platform/file.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {

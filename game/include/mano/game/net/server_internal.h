@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/game/data/tone.h"
 #include "mano/game/net/server.h"
@@ -117,6 +118,10 @@ void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
                          const std::int16_t *samples, std::uint32_t frame_count,
                          std::uint32_t utterance, bool last);
 
+/** The name a presence is listed under: the character it plays, or its own
+    nickname before it picked one. */
+std::string presence_name(const message_player &info);
+
 /** The wire flag of a stage the room serves online. */
 std::uint8_t online_flag(bool enabled, bool online);
 
@@ -124,8 +129,29 @@ std::uint8_t online_flag(bool enabled, bool online);
 
 namespace mano::game::net {
 
+/** What one peer's attempt to become a room member ended as; a full room
+    refuses a newcomer, while a peer that is already a member is not refused
+    when a computer player took the last slot in the meantime. */
+enum class join_admission { Joined = 0, AlreadyMember, Full };
+
+/** Whether the room may take one more member. Every path into the room,
+    including a computer player's, consults this one rule. */
+inline join_admission admit_member(bool already_joined, std::uint32_t members,
+                                   std::uint32_t capacity) {
+    if (already_joined) {
+        return join_admission::AlreadyMember;
+    }
+
+    return members < capacity ? join_admission::Joined : join_admission::Full;
+}
+
 /** Everyone the room counts against its capacity: peers that entered plus the
     computer players, which hold a slot each like a peer does. */
 std::uint32_t member_count(const server_state &state);
+
+/** The same count over one room snapshot, so membership rules stay testable
+    without a running server. */
+std::uint32_t member_slots(const std::vector<server_peer> &peers,
+                           const std::vector<server_bot> &bots);
 
 } // namespace mano::game::net

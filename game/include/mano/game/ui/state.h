@@ -13,7 +13,6 @@
 
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/dialogue.h"
@@ -152,6 +151,13 @@ struct card_list_state {
     /** The card images of this visit have finished loading. */
     bool assets_ready = false;
 
+    /** The texture paths this list waits on, kept while it loads so a large
+        list does not resolve every card's path again on every frame; cleared
+        when the list is left and rebuilt when a package import changes it. */
+    std::vector<std::string> asset_paths;
+
+    std::size_t asset_paths_revision = 0;
+
     fade assets_fade{0.0f, 0.0f, 3.0f};
 
     fade delete_modal{0.0f, 0.0f, 8.0f};
@@ -211,8 +217,6 @@ struct character_state {
         text it opened with; see `card_list_state`. */
     std::string package_message_text;
 
-    float term_scroll = 0.0f;
-
     /** The preset the modal detail pane edits. */
     std::size_t preset_index = 0;
 
@@ -263,13 +267,20 @@ struct map_state {
         visiting it. */
     bool background_edited = false;
 
-    std::string meta_signature;
-    std::string floor_signature;
+    /** The edited map's metadata and storeys as last seen, folded to hashes so
+        the canvas re-measures only when the map changed; `floors` keeps the
+        sorted storeys the dropdown and canvas draw. */
+    std::uint64_t meta_hash = 0;
+
+    std::uint64_t floor_hash = 0;
+    bool meta_ready = false;
+    bool floor_hash_valid = false;
+    std::vector<float> floors;
+
     bool spawn_open = false;
     bool floor_open = false;
     std::vector<card_fade> cards;
     std::vector<link_fade> lines;
-
     fade context_menu{0.0f, 0.0f, 8.0f};
     fade delete_modal{0.0f, 0.0f, 8.0f};
     fade music_modal{0.0f, 0.0f, 8.0f};
@@ -298,6 +309,13 @@ struct scene_state {
     std::array<char, 32> yaw{};
     bool music_open = false;
     bool adjacent_open = false;
+
+    /** The music dropdown labels, kept between frames while the panel is open;
+        `music_labels_key` folds the track list and the language they were
+        built for, so a changed map or locale rebuilds them. */
+    std::shared_ptr<const std::vector<std::string>> music_labels;
+
+    std::uint64_t music_labels_key = 0;
 };
 
 /** One sprite of the script editor's stage; it mirrors the played stage's
@@ -508,6 +526,19 @@ struct script_state {
 
     /** The voice panel's tone dropdown, hidden when the backend has no tone. */
     bool tone_open = false;
+
+    /** The script editor's dropdown labels, shared with their option panels
+        while open; each key folds the data and language they were built from,
+        so an edit elsewhere rebuilds only the affected list. */
+    std::shared_ptr<const std::vector<std::string>> music_options;
+
+    std::shared_ptr<const std::vector<std::string>> scene_options;
+    std::shared_ptr<const std::vector<std::string>> speaker_options;
+    std::shared_ptr<const std::vector<std::string>> tone_options;
+    std::uint64_t music_options_key = 0;
+    std::uint64_t scene_options_key = 0;
+    std::uint64_t speaker_options_key = 0;
+    std::uint64_t tone_options_key = 0;
 
     bool scene_open = false;
     bool speaker_open = false;

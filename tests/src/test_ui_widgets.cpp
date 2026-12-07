@@ -1,13 +1,13 @@
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
-
 #include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <string>
 
-#include "mano/engine/ui/widgets.h"
+#include <SDL3/SDL.h>
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
 
+#include "mano/engine/ui/widgets.h"
 #include "mano/game/play/rules.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/state.h"
@@ -15,6 +15,7 @@
 namespace {
 
 using mano::engine::ui::caret_opacity;
+using mano::engine::ui::caret_restart;
 using mano::engine::ui::frame_state;
 using mano::engine::ui::key_event;
 using mano::engine::ui::text_charset;
@@ -259,6 +260,21 @@ TEST_CASE("a blurred caret fades out over several frames", "[ui]") {
 
     REQUIRE_FALSE(state.caret_focused);
     REQUIRE(state.caret_phase == 0.0f);
+}
+
+TEST_CASE("only a fresh non-modifier key restarts the caret blink", "[ui]") {
+    frame_state frame;
+
+    REQUIRE_FALSE(caret_restart(frame));
+
+    frame.keys.push_back({SDLK_LSHIFT, SDL_KMOD_LSHIFT, false});
+    REQUIRE_FALSE(caret_restart(frame));
+
+    frame.keys.push_back({SDLK_A, SDL_KMOD_SHIFT, true});
+    REQUIRE_FALSE(caret_restart(frame));
+
+    frame.keys.push_back({SDLK_A, SDL_KMOD_SHIFT, false});
+    REQUIRE(caret_restart(frame));
 }
 
 TEST_CASE("a scroll claim from a text area steers the region's wheel", "[ui]") {

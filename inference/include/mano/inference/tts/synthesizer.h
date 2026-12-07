@@ -88,8 +88,6 @@ class synthesizer {
                                     const std::int32_t *codes,
                                     std::size_t frame_count);
 
-    std::int32_t vocab_size() const;
-
     /** Makes the pipeline resident on the device, which must outlive it. */
     bool gpu_attach(gpu::device &device, std::size_t budget_bytes);
 

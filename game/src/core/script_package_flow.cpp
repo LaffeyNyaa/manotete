@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/script/package.h"

@@ -1,10 +1,10 @@
-#include "mano/inference/tts/state.h"
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <vector>
+
+#include "mano/inference/tts/state.h"
 
 namespace mano::inference::tts {
 namespace {
@@ -136,7 +136,8 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
         const std::uint32_t chunk_size = read_u32(bytes + offset + 4);
         const std::size_t body = offset + 8;
 
-        if (std::memcmp(bytes + offset, "fmt ", 4) == 0 && chunk_size >= 16) {
+        if (std::memcmp(bytes + offset, "fmt ", 4) == 0 && chunk_size >= 16 &&
+            chunk_size <= size - body) {
             audio_format = read_u16(bytes + body);
             channels = read_u16(bytes + body + 2);
             sample_rate = read_u32(bytes + body + 4);

@@ -1,6 +1,3 @@
-#include "mano/game/data/script.h"
-
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -8,8 +5,9 @@
 
 #include "mano/engine/platform/file.h"
 #include "mano/game/data/model.h"
+#include "mano/game/data/script.h"
 #include "mano/game/data/storage.h"
-
+#include "mano/tests/test_files.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -17,20 +15,17 @@ namespace {
 using mano::game::data::character;
 using mano::game::data::map;
 using mano::game::data::music_track;
+using mano::game::data::name_trim;
 using mano::game::data::script_actor;
 using mano::game::data::script_assets;
 using mano::game::data::script_document;
 using mano::game::data::script_line;
 using mano::game::data::script_name_available;
-using mano::game::data::script_name_trim;
 using mano::game::data::script_voice_name;
 using mano::game::data::store;
 using mano::game::data::tts_tone;
-
-void write_file(const std::string &path, const std::string &text) {
-    std::ofstream stream(path, std::ios::binary);
-    stream << text;
-}
+using mano::tests::temp_dir;
+using mano::tests::write_file;
 
 std::vector<std::string> scene_names(const script_document &script) {
     std::vector<std::string> names;
@@ -93,15 +88,16 @@ TEST_CASE("script_document reorders scenes and lines", "[script]") {
 }
 
 TEST_CASE("script names ignore case and outer whitespace", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
         user_store.script_create("Story");
         user_store.script_create("中文 剧本");
 
-        REQUIRE(script_name_trim(" \tStory\r\n") == "Story");
-        REQUIRE(script_name_trim("  中文剧本  ") == "中文剧本");
+        REQUIRE(name_trim(" \tStory\r\n") == "Story");
+        REQUIRE(name_trim("  中文剧本  ") == "中文剧本");
         REQUIRE_FALSE(script_name_available(user_store, " \t\r\n"));
         REQUIRE_FALSE(script_name_available(user_store, "story"));
         REQUIRE_FALSE(script_name_available(user_store, " STORY "));
@@ -111,8 +107,6 @@ TEST_CASE("script names ignore case and outer whitespace", "[script]") {
         REQUIRE(script_name_available(user_store, "中文 剧本", 1));
         REQUIRE(script_name_available(user_store, "中文剧本"));
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("script_voice_name is deterministic and one-based", "[script]") {
@@ -123,7 +117,8 @@ TEST_CASE("script_voice_name is deterministic and one-based", "[script]") {
 
 TEST_CASE("script_assets collects and deduplicates referenced files",
           "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -205,12 +200,11 @@ TEST_CASE("script_assets collects and deduplicates referenced files",
 
         REQUIRE(script_assets(script, user_store) == assets);
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("script_assets reads music per line and deduplicates", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -243,12 +237,11 @@ TEST_CASE("script_assets reads music per line and deduplicates", "[script]") {
         REQUIRE(script_assets(script, user_store) ==
                 std::vector<std::string>{"music/bgm1.ogg", "music/bgm2.ogg"});
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("load_scripts parses defensively", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string script_dir =
         mano::engine::platform::file::join(user_dir, "scripts/s_1");
@@ -314,12 +307,11 @@ TEST_CASE("load_scripts parses defensively", "[script]") {
         REQUIRE(script.scenes[0].lines[0].actors[1].position == 0);
         REQUIRE(script.scenes[0].lines[0].actors[2].position == 2);
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("script creation stays on disk only after save", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -350,12 +342,11 @@ TEST_CASE("script creation stays on disk only after save", "[script]") {
         store user_store(user_dir);
         REQUIRE(user_store.scripts().empty());
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("script line tones round-trip through script.json", "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -375,13 +366,12 @@ TEST_CASE("script line tones round-trip through script.json", "[script]") {
         REQUIRE(user_store.scripts()[0].scenes[0].lines[0].tone ==
                 tts_tone::Fearful);
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("script lines without a valid tone load the default tone",
           "[script]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string script_dir =
         mano::engine::platform::file::join(user_dir, "scripts/s_1");
@@ -422,6 +412,4 @@ TEST_CASE("script lines without a valid tone load the default tone",
         REQUIRE(script.scenes[0].lines[4].tone == tts_tone::Default);
         REQUIRE(script.scenes[0].lines[5].tone == tts_tone::Fearful);
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }

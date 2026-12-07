@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -16,7 +14,7 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/file.h"
-
+#include "mano/game/net/server.h"
 #include "mano/game/play/music.h"
 
 namespace mano::game::net {

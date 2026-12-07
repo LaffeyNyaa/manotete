@@ -79,9 +79,6 @@ std::string script_voice_name(std::size_t scene_index, std::size_t line_index);
     current scene count so repeated additions stay distinct. */
 std::string script_scene_name(const script_document &script);
 
-/** Removes surrounding ASCII whitespace before a script name is saved. */
-std::string script_name_trim(std::string_view name);
-
 /** Whether a non-empty name is unique after trimming and ASCII case folding;
     `skip_index` excludes the script currently being renamed. */
 bool script_name_available(const store &data, std::string_view name,

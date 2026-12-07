@@ -2,7 +2,6 @@
 
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/ui/state.h"

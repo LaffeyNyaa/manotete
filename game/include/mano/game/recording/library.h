@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "mano/engine/core/task.h"
-
 #include "mano/game/recording/manifest.h"
 
 namespace mano::game::recording {

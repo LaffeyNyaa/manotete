@@ -3,7 +3,7 @@ import time
 
 import build.constants
 import build.environment
-import build.process
+import common.process
 
 
 def native_flow(
@@ -11,6 +11,7 @@ def native_flow(
     toolchain: build.constants.Toolchain,
     configuration: str,
     inference: bool,
+    run_tests: bool,
 ) -> int:
     """Configure and build the native host target."""
     build_directory = f"build/{toolchain.name}-{configuration.lower()}"
@@ -30,6 +31,7 @@ def native_flow(
         *triplet,
         f"-DVCPKG_OVERLAY_PORTS={build.environment.overlay_ports_directory(root)}",
         f"-DMANO_BUILD_INFERENCE={'ON' if inference else 'OFF'}",
+        f"-DMANO_BUILD_TESTS={'ON' if run_tests else 'OFF'}",
     ]
 
     build_cmd = ["cmake", "--build", build_directory, "--parallel"]
@@ -43,40 +45,41 @@ def native_flow(
 
     start = time.perf_counter()
     print(f"[1/3] configure  {label}")
-    rc = build.process.run(configure_cmd, root)
+    rc = common.process.run(configure_cmd, root)
 
     if rc != 0:
         print(f"\n!!! configure failed for {label} (exit {rc})")
         return rc
 
     print(f"[2/3] build      {label}")
-    rc = build.process.run(build_cmd, root)
+    rc = common.process.run(build_cmd, root)
 
     if rc != 0:
         print(f"\n!!! build failed for {label} (exit {rc})")
         return rc
 
-    print(f"[3/3] test       {label}")
+    if run_tests:
+        print(f"[3/3] test       {label}")
 
-    test_cmd = [
-        "ctest",
-        "--test-dir",
-        build_directory,
-        "--output-on-failure",
-        "--no-tests=ignore",
-    ]
+        test_cmd = [
+            "ctest",
+            "--test-dir",
+            build_directory,
+            "--output-on-failure",
+            "--no-tests=ignore",
+        ]
 
-    if toolchain.multi_config:
-        test_cmd += ["-C", configuration]
+        if toolchain.multi_config:
+            test_cmd += ["-C", configuration]
 
-    rc = build.process.run(test_cmd, root)
+        rc = common.process.run(test_cmd, root)
 
-    if rc != 0:
-        print(f"\n!!! tests failed for {label} (exit {rc})")
-        return rc
+        if rc != 0:
+            print(f"\n!!! tests failed for {label} (exit {rc})")
+            return rc
 
     elapsed = time.perf_counter() - start
     print(f"\nsuccess: built {label} in '{build_directory}'")
     print(f"dist: {build_directory}/dist")
-    print(f"elapsed: {build.process._format_duration(elapsed)}")
+    print(f"elapsed: {common.process.format_duration(elapsed)}")
     return 0

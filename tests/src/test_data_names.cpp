@@ -1,7 +1,3 @@
-#include "mano/game/data/package.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -9,12 +5,16 @@
 #include <string_view>
 #include <system_error>
 
+#include <catch2/catch_test_macros.hpp>
+
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/naming.h"
+#include "mano/game/data/package.h"
 #include "mano/game/data/rename.h"
-
+#include "mano/tests/test_files.h"
+#include "mano/tests/test_i18n.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -29,36 +29,10 @@ using mano::game::data::import_character;
 using mano::game::data::import_map;
 using mano::game::data::map;
 using mano::game::data::store;
-
-std::string localized(std::string_view key) {
-    return std::string(mano::engine::i18n::tr(key));
-}
-
-/** The localized text of `key` with `name` filled into its `%s`. */
-std::string message_named(std::string_view key, const std::string &name) {
-    std::string text = localized(key);
-    const std::size_t placeholder = text.find("%s");
-
-    if (placeholder == std::string::npos) {
-        return text;
-    }
-
-    text.replace(placeholder, 2, name);
-    return text;
-}
-
-void write_asset(const std::string &path, const std::string &text) {
-    const std::size_t slash = path.find_last_of("/\\");
-
-    const std::string parent =
-        slash == std::string::npos ? std::string() : path.substr(0, slash);
-
-    if (!parent.empty() && !file::exists(parent)) {
-        REQUIRE(file::make_dir(parent));
-    }
-
-    REQUIRE(file::write_text(path, text));
-}
+using mano::tests::localized;
+using mano::tests::message_named;
+using mano::tests::temp_dir;
+using mano::tests::write_file;
 
 std::size_t entry_count(const std::string &directory) {
     std::error_code error;
@@ -97,7 +71,8 @@ bool staging_leftover(const std::string &directory) {
 } // namespace
 
 TEST_CASE("default character names stay unique", "[data][names]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string base = localized(i18n_keys::characterNew);
 
     {
@@ -126,12 +101,11 @@ TEST_CASE("default character names stay unique", "[data][names]") {
         REQUIRE(reopened.characters()[2].id == base + " 3");
         REQUIRE(reopened.characters()[2].name == base + " 3");
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("default map names stay unique", "[data][names]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string base = localized(i18n_keys::mapNew);
 
     {
@@ -151,13 +125,12 @@ TEST_CASE("default map names stay unique", "[data][names]") {
         REQUIRE(reopened.maps()[1].name == base + " 2");
         REQUIRE(reopened.maps()[1].id == base + " 2");
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("renaming frees the old default name and moves the folder",
           "[data][names]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
     const std::string base = localized(i18n_keys::characterNew);
 
     store data(user_dir);
@@ -181,13 +154,12 @@ TEST_CASE("renaming frees the old default name and moves the folder",
         REQUIRE(item.id == item.name);
         REQUIRE_FALSE(data.character_name_taken(item.name, item.id));
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("renaming a character rewrites its preset voice paths",
           "[data][names]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
 
     store data(user_dir);
     character &actor = data.character_create();
@@ -201,7 +173,7 @@ TEST_CASE("renaming a character rewrites its preset voice paths",
 
     REQUIRE(data.character_save(actor));
 
-    write_asset(data.path("characters/Yuki/presets/hello.mp3"), "preset voice");
+    write_file(data.path("characters/Yuki/presets/hello.mp3"), "preset voice");
 
     REQUIRE(mano::game::data::character_rename(data, 0, "Hina").empty());
 
@@ -211,12 +183,11 @@ TEST_CASE("renaming a character rewrites its preset voice paths",
     REQUIRE(file::exists(data.path("characters/Hina/presets/hello.mp3")));
 
     REQUIRE_FALSE(file::exists(data.path("characters/Yuki/presets/hello.mp3")));
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("rename validates its name and rejects duplicates", "[data][names]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
 
     store data(user_dir);
     data.character_create();
@@ -257,8 +228,6 @@ TEST_CASE("rename validates its name and rejects duplicates", "[data][names]") {
 
     REQUIRE(file::exists(data.path("characters/Yuki") + "/character.json"));
     REQUIRE(file::exists(data.path("maps/Sala") + "/map.json"));
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("names compare trimmed and case folded", "[data][names]") {
@@ -325,7 +294,8 @@ TEST_CASE("name repairs always produce usable folder names", "[data][names]") {
 }
 
 TEST_CASE("name lookups ignore the entity itself", "[data][names]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
 
     store data(user_dir);
 
@@ -360,14 +330,14 @@ TEST_CASE("name lookups ignore the entity itself", "[data][names]") {
 
     REQUIRE_FALSE(data.character_name_taken("Sala"));
     REQUIRE_FALSE(data.map_name_taken("Yuki"));
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("importing a package whose name folds onto another is rejected",
           "[data][names][package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
 
     const std::string doubled_character = source_dir + "/doubled.manocharacter";
     const std::string folded_character = source_dir + "/folded.manocharacter";
@@ -460,15 +430,14 @@ TEST_CASE("importing a package whose name folds onto another is rejected",
     REQUIRE(target.maps().size() == 1);
     REQUIRE(entry_count(target_dir) == entries_before);
     REQUIRE_FALSE(staging_leftover(target_dir));
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }
 
 TEST_CASE("importing the same name updates instead of clashing",
           "[data][names][package]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const std::string &source_dir = source_temp.path();
+    const temp_dir target_temp;
+    const std::string &target_dir = target_temp.path();
 
     const std::string self_path = source_dir + "/self.manocharacter";
 
@@ -479,7 +448,7 @@ TEST_CASE("importing the same name updates instead of clashing",
         REQUIRE(mano::game::data::character_rename(source, 0, "Alice").empty());
         actor.expression_add("smile", "characters/Alice/smile.webp");
         source.character_save(actor);
-        write_asset(source.path("characters/Alice/smile.webp"), "sprite");
+        write_file(source.path("characters/Alice/smile.webp"), "sprite");
 
         REQUIRE(export_character(source, actor, self_path).ok);
     }
@@ -513,7 +482,4 @@ TEST_CASE("importing the same name updates instead of clashing",
     REQUIRE(target.characters()[index].expressions.size() == 1);
 
     REQUIRE(file::exists(target.path("characters/Alice/smile.webp")));
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }

@@ -2,17 +2,17 @@ import shutil
 import sys
 
 import build.android
-import build.environment
 import build.models
 import build.native
 import build.options
+import common.paths
 
 
 def main() -> int:
     options = build.options.parse_args(sys.argv[1:])
 
-    root = build.environment.repository_root()
-    build.environment.require_repository_root(root)
+    root = common.paths.repository_root()
+    common.paths.require_repository_root(root)
 
     if shutil.which("cmake") is None:
         sys.stderr.write("error: cmake not found in PATH.\n")
@@ -29,5 +29,9 @@ def main() -> int:
         return build.android.android_flow(root, options.configuration)
 
     return build.native.native_flow(
-        root, options.toolchain, options.configuration, options.inference
+        root,
+        options.toolchain,
+        options.configuration,
+        options.inference,
+        options.run_tests,
     )

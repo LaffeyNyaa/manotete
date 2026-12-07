@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "mano/engine/inference/bridge.h"
 #include "mano/engine/online/dashscope.h"
-
 #include "mano/game/assets/voice.h"
 
 namespace mano::game::assets {

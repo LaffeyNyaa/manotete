@@ -14,8 +14,13 @@ add_executable(
     src/test_data_names.cpp
     src/test_data_package.cpp
     src/test_digest_memo.cpp
+    src/test_editor_input.cpp
     src/test_file.cpp
+    src/test_files.cpp
     src/test_fishaudio.cpp
+    src/test_i18n.cpp
+    src/test_inference_audio.cpp
+    src/test_inference_log.cpp
     src/test_locales.cpp
     src/test_log.cpp
     src/test_map_floor.cpp
@@ -27,6 +32,7 @@ add_executable(
     src/test_online_models.cpp
     src/test_online_voice.cpp
     src/test_protocol.cpp
+    src/test_recording.cpp
     src/test_recording_journal.cpp
     src/test_recording_package.cpp
     src/test_recording_library.cpp
@@ -57,14 +63,18 @@ add_executable(
     src/test_voice_gains.cpp
     src/test_voice_reverb.cpp
     src/test_voice_tail.cpp
-    src/test_voiceprint.cpp)
+    src/test_voiceprint.cpp
+    # The WAV parser is pure logic, but inference is an optional build target.
+    ${PROJECT_SOURCE_DIR}/inference/src/tts/audio.cpp)
 
-target_include_directories(mano_tests
-                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(
+    mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                       ${PROJECT_SOURCE_DIR}/inference/include)
 
 target_link_libraries(mano_tests PRIVATE mano_engine mano_game
                                          Catch2::Catch2WithMain)
 
-mano_engine_configure_target(mano_tests)
+mano_configure_target(mano_tests)
+set_target_properties(mano_tests PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 catch_discover_tests(mano_tests)

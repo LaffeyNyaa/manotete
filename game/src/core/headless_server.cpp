@@ -1,5 +1,3 @@
-#include "mano/game/core/headless.h"
-
 #include <cstdint>
 #include <exception>
 #include <memory>
@@ -15,8 +13,8 @@
 #include "mano/engine/core/settings.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/dashscope.h"
-
 #include "mano/game/assets/voice.h"
+#include "mano/game/core/headless.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/net/protocol.h"

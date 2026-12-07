@@ -1,18 +1,16 @@
-#include "mano/inference/tts/state.h"
-
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <format>
-#include <string>
 
 #include "mano/inference/log.h"
 #include "mano/inference/tts/code2wav_net.h"
 #include "mano/inference/tts/code2wav_window.h"
 #include "mano/inference/tts/gpu_pipeline.h"
+#include "mano/inference/tts/state.h"
 
 namespace mano::inference::tts {
 
@@ -29,6 +27,16 @@ std::uint64_t digest_hash(const void *data, std::size_t bytes) {
     }
 
     return hash;
+}
+
+std::int64_t pack_levels(float peak, float rms) {
+    const std::uint64_t peak_bits =
+        static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(peak));
+
+    const std::uint64_t rms_bits =
+        static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(rms));
+
+    return static_cast<std::int64_t>((peak_bits << 32) | rms_bits);
 }
 
 /** Logs the code and PCM digests that pin waveform parity; gated by
@@ -56,11 +64,13 @@ void report_wave_digest(const std::int32_t *codes, int frame_count,
                                    static_cast<std::size_t>(codebooks) *
                                    sizeof(std::int32_t);
 
+    const double rms = std::sqrt(energy / static_cast<double>(count));
+
     log_record(mano_log_level::Info, mano_log_stage::WaveDigest,
-               std::format("codes {:x} pcm {:x} peak {:g} rms {:g}",
-                           digest_hash(codes, code_bytes),
-                           digest_hash(device_pcm, count * sizeof(float)), peak,
-                           std::sqrt(energy / static_cast<double>(count))));
+               static_cast<std::int64_t>(digest_hash(codes, code_bytes)),
+               static_cast<std::int64_t>(
+                   digest_hash(device_pcm, count * sizeof(float))),
+               pack_levels(peak, static_cast<float>(rms)));
 }
 
 /** Decodes one emitted window into PCM; persistence carries the convolution

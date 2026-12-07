@@ -12,8 +12,12 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mano/engine/core/utf8.h"
+#include "mano/engine/online/chat_accumulator.h"
+#include "mano/engine/online/chat_client.h"
 #include "mano/engine/online/dashscope.h"
 #include "mano/engine/online/http.h"
+#include "mano/engine/online/request.h"
 #include "mano/engine/online/sse.h"
 #include "mano/engine/online/tokenhub.h"
 
@@ -32,22 +36,8 @@ constexpr const char *deepseek_chat_url =
 
 constexpr std::size_t error_excerpt_limit = 512;
 
-bool status_failed(long status) { return status < 200 || status >= 300; }
-
-std::string_view trimmed(std::string_view text) {
-    const std::size_t first = text.find_first_not_of(" \t\r\n");
-
-    if (first == std::string_view::npos) {
-        return {};
-    }
-
-    const std::size_t last = text.find_last_not_of(" \t\r\n");
-
-    return text.substr(first, last - first + 1);
-}
-
 std::string excerpt_suffix(const std::string &excerpt) {
-    const std::string_view body = trimmed(excerpt);
+    const std::string_view body = core::trim_ascii(excerpt);
 
     return body.empty() ? std::string() : std::string(": ").append(body);
 }
@@ -134,7 +124,7 @@ void chat_stream::apply_data(
     const std::string &data,
     const std::function<void(std::string_view)> *on_reasoning,
     const std::function<void(std::string_view)> *on_content) {
-    if (trimmed(data) == "[DONE]") {
+    if (core::trim_ascii(data) == "[DONE]") {
         done = true;
         return;
     }
@@ -503,7 +493,7 @@ chat_result chat_client::complete(
         impl_->http.post(request, check_cancelled, on_bytes);
 
     if (aborted) {
-        if (status_failed(result.status)) {
+        if (request_detail::status_failed(result.status)) {
             throw refusal_error(result.status, excerpt);
         }
 
@@ -520,7 +510,7 @@ chat_result chat_client::complete(
             (result.error.empty() ? "transfer incomplete" : result.error));
     }
 
-    if (status_failed(result.status)) {
+    if (request_detail::status_failed(result.status)) {
         throw refusal_error(result.status, excerpt);
     }
 

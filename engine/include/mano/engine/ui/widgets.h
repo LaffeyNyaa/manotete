@@ -89,6 +89,10 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 float caret_opacity(frame_state &frame, widget_state &state, bool focused,
                     bool selecting, bool restart);
 
+/** Whether this frame's key events should restart the caret blink: a repeated
+    key or a bare modifier press does not count as typing. */
+bool caret_restart(const frame_state &frame);
+
 /** Draws one tab header of equal width; the selected tab gets the accent
     underline. */
 bool tab(frame_state &frame, widget_id id, const rect &box,
@@ -104,8 +108,8 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
     and slides the panel in from 0 (closed) to 1 (open) and `opacity` fades it
     with the chrome around it. */
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
-                    const std::vector<std::string> &options, int selected,
-                    float reveal, float opacity = 1.0f);
+                    const std::vector<std::string> &options, float reveal,
+                    float opacity = 1.0f);
 
 /** Tracks presses on the fully open option panel and reports the picked index,
     or -1 while nothing was picked. */

@@ -78,6 +78,30 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
     return state.caret_opacity;
 }
 
+bool caret_restart(const frame_state &frame) {
+    return std::any_of(frame.keys.begin(), frame.keys.end(),
+                       [](const key_event &key) {
+                           if (key.repeat) {
+                               return false;
+                           }
+
+                           switch (key.keycode) {
+                           case SDLK_LCTRL:
+                           case SDLK_RCTRL:
+                           case SDLK_LSHIFT:
+                           case SDLK_RSHIFT:
+                           case SDLK_LALT:
+                           case SDLK_RALT:
+                           case SDLK_LGUI:
+                           case SDLK_RGUI:
+                           case SDLK_MODE:
+                               return false;
+                           default:
+                               return true;
+                           }
+                       });
+}
+
 bool pressable(frame_state &frame, widget_id id, const rect &box,
                widget_state &state, bool enabled) {
     if (!state.enabled_known) {
@@ -88,8 +112,6 @@ bool pressable(frame_state &frame, widget_id id, const rect &box,
     frame.approach(state.enabled, enabled ? 1.0f : 0.0f, 6.5f);
 
     const bool hot = frame.hot(box) && enabled;
-
-    state.hovered = hot;
 
     frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
 
@@ -223,9 +245,13 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
     const bool hot = frame.hot(box);
     const float track_height = 4.0f;
     const float thumb_size = 18.0f;
+    const float thumb_radius = thumb_size * 0.5f;
 
-    const rect track{box.x, box.y + (box.h - track_height) * 0.5f, box.w,
-                     track_height};
+    // The track spans the thumb centres, so the thumb stays inside the box at
+    // both ends instead of overhanging the next control.
+    const rect track{box.x + thumb_radius,
+                     box.y + (box.h - track_height) * 0.5f,
+                     std::max(0.0f, box.w - thumb_size), track_height};
 
     const float span = maximum - minimum;
 
@@ -281,8 +307,8 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 
     frame.draw->fill_rounded(
 
-        {thumb_x - 1.0f, box.y + (box.h - thumb_size) * 0.5f, thumb_size,
-         thumb_size},
+        {thumb_x - thumb_radius, box.y + (box.h - thumb_size) * 0.5f,
+         thumb_size, thumb_size},
 
         with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
                    state.press),

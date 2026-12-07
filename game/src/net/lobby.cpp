@@ -11,14 +11,12 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/online/dashscope.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
-#include "mano/game/play/rules.h"
-
 #include "mano/game/net/server.h"
 #include "mano/game/net/session.h"
+#include "mano/game/play/rules.h"
 
 namespace mano::game::net {
 namespace {

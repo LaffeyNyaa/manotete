@@ -7,13 +7,12 @@
 #include <SDL3/SDL_main.h>
 #endif
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-
 #include "mano/apps/command_line.h"
 #include "mano/apps/headless.h"
 #include "mano/apps/startup.h"
 #include "mano/apps/windowed.h"
+#include "mano/engine/core/log.h"
+#include "mano/engine/i18n/locale.h"
 
 #ifdef _WIN32
 #include "mano/apps/console_attach.h"

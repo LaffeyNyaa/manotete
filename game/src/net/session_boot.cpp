@@ -1,11 +1,7 @@
-#include "mano/game/net/session.h"
-
 #include <algorithm>
-#include <cstring>
 #include <format>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,11 +13,13 @@
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/voice.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
+#include "mano/game/net/library_character.h"
+#include "mano/game/net/local_offer.h"
 #include "mano/game/net/server.h"
+#include "mano/game/net/session.h"
 #include "mano/game/net/voice_prep.h"
 
 namespace mano::game::net {
@@ -56,27 +54,6 @@ constexpr std::uint64_t boot_mt_estimate_ms = 60000;
 
 constexpr float boot_progress_done = 0.40f;
 
-/** The local file backing a prepared character's first sprite. */
-std::string preview_file(const core::state &game,
-                         const data::character &character_data) {
-    if (character_data.expressions.empty()) {
-        return {};
-    }
-
-    return game.data->path(character_data.expressions.front().sprite);
-}
-
-const data::character *find_character(const core::state &game,
-                                      const std::string &id) {
-    for (const data::character &candidate : game.data->characters()) {
-        if (candidate.id == id) {
-            return &candidate;
-        }
-    }
-
-    return nullptr;
-}
-
 /** Collects, on the main thread, the files whose digests the server needs. */
 std::vector<std::string> snapshot_boot_paths(const session &session_data) {
     std::vector<std::string> paths;
@@ -96,13 +73,13 @@ std::vector<std::string> snapshot_boot_paths(const session &session_data) {
 
     for (const core::host_role &prepared : game.lobby.prepared_roles) {
         const data::character *source =
-            find_character(game, prepared.character_id);
+            library_character(game, prepared.character_id);
 
         if (source == nullptr) {
             continue;
         }
 
-        const std::string path = preview_file(game, *source);
+        const std::string path = character_preview(game, *source);
 
         if (!path.empty()) {
             paths.push_back(path);
@@ -172,66 +149,12 @@ void start_voice(session &session_data) {
 
 /** Catalogues one file this machine serves straight from its data directory.
     A room without a client has nothing else to offer its players, so the host
-    serves them itself; a file that cannot be hashed is simply not served. The
-    file is registered as owned so this machine keeps reading that original
-    instead of a cached copy of it. */
-bool publish_local_file(session &session_data, resource_kind kind,
-                        const std::string &rel) {
-    const std::string path = session_data.game->data->path(rel);
-    const std::optional<std::size_t> size = engine::platform::file::size(path);
-
-    if (!size || *size == 0 ||
-        static_cast<std::uint64_t>(*size) > max_offer_bytes) {
-        return false;
-    }
-
-    engine::core::sha256_digest digest;
-
-    try {
-        digest = engine::core::sha256_file(path);
-    } catch (const std::exception &) {
-        return false;
-    }
-
-    message_upload_offer offer{};
-    std::copy(digest.begin(), digest.end(), offer.hash);
-    offer.size = static_cast<std::uint32_t>(*size);
-    offer.owner = 0;
-    offer.kind = static_cast<std::uint8_t>(kind);
-    wire_copy(offer.rel, sizeof(offer.rel), rel);
-
-    server_state &state = *session_data.server_state;
-    server_catalog_entry *entry = state.catalog_add(offer);
-
-    if (entry == nullptr) {
-        return false;
-    }
-
-    entry->provider = 0;
-
-    server_resource *resource =
-        state.resource_ensure(entry->hash.data(), entry->size, entry->rel);
-
-    if (resource == nullptr) {
-        return false;
-    }
-
-    resource->available = true;
-    resource->path = path;
-
-    owned_add(session_data, digest.data(), rel.c_str(), path.c_str(),
-              static_cast<std::uint8_t>(kind), 0);
-
-    message_catalog_entry message{};
-    std::memcpy(message.hash, entry->hash.data(), hash_size);
-    message.size = entry->size;
-    message.owner = entry->owner;
-    message.kind = entry->kind;
-    message.available = resource->available ? 1 : 0;
-    wire_copy(message.rel, sizeof(message.rel), entry->rel);
-    state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
-
-    return true;
+    serves them itself; the file stays owned so this machine keeps reading that
+    original instead of a cached copy of it. */
+bool publish_room_file(session &session_data, resource_kind kind,
+                       const std::string &rel) {
+    return ::mano::game::net::publish_local_file(
+        session_data, *session_data.server_state, kind, rel, true);
 }
 
 /** Publishes the map the room plays and, when the room supplies the role list,
@@ -243,28 +166,27 @@ void publish_local_room(session &session_data) {
         return;
     }
 
-    if (!publish_local_file(session_data, resource_kind::MapJson,
-                            std::format("maps/{}/map.json", map_data->id))) {
+    if (!publish_room_file(session_data, resource_kind::MapJson,
+                           std::format("maps/{}/map.json", map_data->id))) {
         set_error(session_data, engine::i18n::key::cliMapUnreadable);
         return;
     }
 
     if (!map_data->thumbnail.empty()) {
-        publish_local_file(session_data, resource_kind::MapThumbnail,
-                           map_data->thumbnail);
+        publish_room_file(session_data, resource_kind::MapThumbnail,
+                          map_data->thumbnail);
     }
 
     for (const data::scene &scene_data : map_data->scenes) {
         if (!scene_data.image.empty()) {
-            publish_local_file(session_data, resource_kind::MapScene,
-                               scene_data.image);
+            publish_room_file(session_data, resource_kind::MapScene,
+                              scene_data.image);
         }
     }
 
     for (const data::music_track &music : map_data->musics) {
         if (!music.rel.empty()) {
-            publish_local_file(session_data, resource_kind::MapMusic,
-                               music.rel);
+            publish_room_file(session_data, resource_kind::MapMusic, music.rel);
         }
     }
 
@@ -280,29 +202,29 @@ void publish_local_room(session &session_data) {
                 continue;
             }
 
-            const bool served = publish_local_file(
+            const bool served = publish_room_file(
                 session_data, resource_kind::CharacterJson,
                 std::format("characters/{}/character.json", character_data.id));
 
             if (served) {
                 for (const data::expression &expression_data :
                      character_data.expressions) {
-                    publish_local_file(session_data,
-                                       resource_kind::CharacterSprite,
-                                       expression_data.sprite);
+                    publish_room_file(session_data,
+                                      resource_kind::CharacterSprite,
+                                      expression_data.sprite);
                 }
 
                 if (!character_data.voice.empty()) {
-                    publish_local_file(session_data,
-                                       resource_kind::CharacterVoice,
-                                       character_data.voice);
+                    publish_room_file(session_data,
+                                      resource_kind::CharacterVoice,
+                                      character_data.voice);
                 }
 
                 for (const data::preset &preset_data : character_data.presets) {
                     if (!preset_data.voice.empty()) {
-                        publish_local_file(session_data,
-                                           resource_kind::CharacterPresetVoice,
-                                           preset_data.voice);
+                        publish_room_file(session_data,
+                                          resource_kind::CharacterPresetVoice,
+                                          preset_data.voice);
                     }
                 }
             }

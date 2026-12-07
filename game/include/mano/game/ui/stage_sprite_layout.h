@@ -1,7 +1,6 @@
 #pragma once
 
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/play/stage_motion.h"
 
 namespace mano::game::ui {

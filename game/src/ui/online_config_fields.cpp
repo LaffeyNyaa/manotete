@@ -18,7 +18,6 @@
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/error_report.h"
 #include "mano/game/ui/form.h"

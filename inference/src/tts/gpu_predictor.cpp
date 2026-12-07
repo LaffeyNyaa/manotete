@@ -1,10 +1,8 @@
-#include "mano/inference/tts/gpu_pipeline.h"
-
 #include <cstddef>
 #include <cstdint>
 
 #include "mano/inference/gpu/device.h"
-
+#include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/weights.h"
 
 namespace mano::inference::tts {

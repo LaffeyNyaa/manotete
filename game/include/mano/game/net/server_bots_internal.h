@@ -23,6 +23,32 @@ void bot_mirror_role(server_state &state, const server_bot &bot);
 const data::character *library_character_find(const server_state &state,
                                               const std::string &character_id);
 
+/** Enters a bot once the room holds its whole character; returns false while
+    anything the character references is still missing. */
+bool bot_enter(server_state &state, server_bot &bot);
+
+/** Copies a bot's identity into the wire presence the room lists it under. */
+void bot_refresh_identity(server_bot &bot);
+
+/** Publishes one host-library character under the room's own ownership, for a
+    bot the host added from a library it also serves. The files are read and
+    hashed on a worker, then registered in batch order. */
+void bot_publish_character(server_state &state,
+                           const std::string &character_id);
+
+/** Registers the host-library files a worker hashed for a bot, in the order the
+    batch queued them; the character.json gates the rest. */
+void collect_bot_publishes(server_state &state);
+
+/** Binds a room-provided role to a bot and hands over the role's history. */
+void bot_take_role(server_state &state, server_bot &bot, server_role &role);
+
+/** The unique role a bot is playing, or nullptr when it holds none. */
+server_role *bot_held_role(server_state &state, const server_bot &bot);
+
+/** The wire statistics of one bot, as the admin windows' list shows them. */
+message_bot_state bot_state_of(const server_bot &bot);
+
 /** One presence a bot can tell stands somewhere: where it stands, the name it
     is prompted under, the gender that name annotates, and whether somebody
     behind it can perceive what the bot says. A room-owned role nobody holds

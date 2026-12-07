@@ -9,7 +9,6 @@
 
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/recording/definition.h"
 #include "mano/game/recording/library.h"

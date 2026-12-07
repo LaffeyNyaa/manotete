@@ -1,10 +1,10 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <exception>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -14,8 +14,9 @@
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
+#include "mano/game/net/local_offer.h"
 #include "mano/game/net/resource_store.h"
+#include "mano/game/net/server.h"
 #include "mano/game/net/server_internal.h"
 
 namespace mano::game::net {
@@ -39,11 +40,6 @@ void warn_read_failed(server_state &state, const std::string &path) {
 
     engine::core::log_warning(engine::i18n::key::logResourceReadFailed,
                               path.c_str());
-}
-
-std::uint32_t chunk_count_of(std::uint32_t total_size) {
-    return static_cast<std::uint32_t>(
-        (static_cast<std::uint64_t>(total_size) + chunk_size - 1) / chunk_size);
 }
 
 /** Replaces the digest a changed file was catalogued under with the digest of
@@ -586,5 +582,76 @@ void handle_offer(server_state &state, server_peer &peer,
 }
 
 } // namespace server_detail
+
+bool register_local_offer(session &session_data, server_state &state,
+                          resource_kind kind, const std::string &rel,
+                          const std::string &path, std::uint32_t size,
+                          const std::array<std::uint8_t, hash_size> &digest,
+                          bool owned) {
+    message_upload_offer offer{};
+    std::copy(digest.begin(), digest.end(), offer.hash);
+    offer.size = size;
+    offer.owner = 0;
+    offer.kind = static_cast<std::uint8_t>(kind);
+    wire_copy(offer.rel, sizeof(offer.rel), rel);
+
+    server_catalog_entry *entry = state.catalog_add(offer);
+
+    if (entry == nullptr) {
+        return false;
+    }
+
+    entry->provider = 0;
+
+    server_resource *resource =
+        state.resource_ensure(entry->hash.data(), entry->size, entry->rel);
+
+    if (resource == nullptr) {
+        return false;
+    }
+
+    resource->available = true;
+    resource->path = path;
+
+    if (owned) {
+        owned_add(session_data, digest.data(), rel.c_str(), path.c_str(),
+                  static_cast<std::uint8_t>(kind), 0);
+    }
+
+    message_catalog_entry message{};
+    std::memcpy(message.hash, entry->hash.data(), hash_size);
+    message.size = entry->size;
+    message.owner = entry->owner;
+    message.kind = entry->kind;
+    message.available = resource->available ? 1 : 0;
+    wire_copy(message.rel, sizeof(message.rel), entry->rel);
+    state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
+
+    return true;
+}
+
+bool publish_local_file(session &session_data, server_state &state,
+                        resource_kind kind, const std::string &rel,
+                        bool owned) {
+    const std::string path = session_data.game->data->path(rel);
+    const std::optional<std::size_t> size = engine::platform::file::size(path);
+
+    if (!size || *size == 0 ||
+        static_cast<std::uint64_t>(*size) > max_offer_bytes) {
+        return false;
+    }
+
+    engine::core::sha256_digest digest;
+
+    try {
+        digest = engine::core::sha256_file(path);
+    } catch (const std::exception &) {
+        return false;
+    }
+
+    return register_local_offer(session_data, state, kind, rel, path,
+                                static_cast<std::uint32_t>(*size), digest,
+                                owned);
+}
 
 } // namespace mano::game::net

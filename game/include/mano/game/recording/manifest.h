@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace mano::game::recording {
@@ -36,6 +37,10 @@ struct manifest {
     missing or unreadable. */
 bool read_manifest(const std::string &directory, manifest &out,
                    std::string &error);
+
+/** The format version recorded in `directory`'s manifest, or nullopt when the
+    manifest cannot be read or names no integer version. */
+std::optional<int> manifest_format_version(const std::string &directory);
 
 /** Writes the manifest of `directory`, replacing the previous copy in one
     rename so an interrupted save cannot leave it truncated. */

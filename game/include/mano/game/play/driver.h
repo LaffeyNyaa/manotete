@@ -6,6 +6,10 @@
 
 #include "mano/game/data/tone.h"
 
+namespace mano::game::net {
+struct playable_role;
+} // namespace mano::game::net
+
 namespace mano::game::play {
 
 /** The local playback of one history utterance, so the panel's button beside
@@ -64,6 +68,30 @@ class driver {
 
     virtual void submit_admin_login(std::string_view password) = 0;
     virtual void submit_kick(std::uint32_t target) = 0;
+
+    /** Sends one room-wide announcement as the logged-in admin; a driver that
+        has no room to announce to, such as a replay, ignores it. */
+    virtual void submit_broadcast(std::string_view text) { (void)text; }
+
+    /** Whether the room runs computer players, so the admin panel offers
+        their window; a driver without a live room reports false. */
+    virtual bool bots_available() const { return false; }
+
+    /** Asks the room to push its computer players and their conversations; a
+        driver without a live room ignores it. */
+    virtual void request_bot_list() {}
+
+    /** Adds one computer player from the character the role names; a driver
+        without a live room, such as a replay, ignores it. */
+    virtual void submit_bot_add(const net::playable_role &role) { (void)role; }
+
+    /** Asks the room for one older page of a computer player's conversation;
+        a driver without a live room ignores it. */
+    virtual void request_bot_history(std::uint32_t player_id,
+                                     std::uint32_t ordinal) {
+        (void)player_id;
+        (void)ordinal;
+    }
 
     /** Whether one history utterance still has playable audio here; a restored
         line carries no utterance id, so none of its utterances has any. */

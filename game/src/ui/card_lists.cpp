@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -13,7 +11,6 @@
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -21,6 +18,7 @@
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {
@@ -29,6 +27,7 @@ namespace {
 
 using engine::ui::frame_state;
 using engine::ui::rect;
+using engine::ui::widget_id;
 using engine::ui::widget_key;
 
 constexpr float list_gap = 16.0f;
@@ -190,9 +189,70 @@ void update_package_modals(core::state &game, frame_state &frame,
     }
 }
 
-} // namespace
+/** One card list's labels, widget ids and callbacks, so the character and map
+    pages share one draw path. */
+struct card_list_spec {
+    core::screen screen = core::screen::CharacterList;
+    std::string_view title;
+    std::string_view plus_label;
+    core::dialog_kind import_kind = core::dialog_kind::None;
+    std::string_view import_filter;
+    const char *import_extension = nullptr;
+    widget_id import_id = 0;
+    std::string_view card_family;
+    widget_id scroll_id = 0;
+    card_grid_style style;
+    core::delete_kind delete_kind = core::delete_kind::None;
+    void (*collect)(core::state &, std::vector<card_view> &) = nullptr;
+    std::size_t (*create)(core::state &) = nullptr;
+    void (*open_edit)(core::state &, std::size_t) = nullptr;
+};
 
-void draw_character_list(core::state &game) {
+void collect_character_cards(core::state &game, std::vector<card_view> &cards) {
+    cards.reserve(game.data->characters().size());
+
+    for (const data::character &entry : game.data->characters()) {
+        card_view card;
+        card.name = entry.name;
+        card.fit = card_fit::Contain;
+
+        if (!entry.expressions.empty()) {
+            card.image = editor::resolve_texture(
+                game, entry.expressions.front().sprite.c_str());
+
+            card.image_aspect = image_aspect(game, card.image);
+        }
+
+        card.deletable = true;
+        cards.push_back(std::move(card));
+    }
+}
+
+void collect_map_cards(core::state &game, std::vector<card_view> &cards) {
+    cards.reserve(game.data->maps().size());
+
+    for (const data::map &entry : game.data->maps()) {
+        card_view card;
+        card.name = entry.name;
+        card.fit = card_fit::Cover;
+        card.image = editor::resolve_texture(game, entry.thumbnail.c_str());
+        card.image_aspect = image_aspect(game, card.image);
+        card.deletable = true;
+        cards.push_back(std::move(card));
+    }
+}
+
+std::size_t create_character_card(core::state &game) {
+    game.data->character_create();
+    return game.data->characters().size() - 1;
+}
+
+std::size_t create_map_card(core::state &game) {
+    game.data->map_create();
+    return game.data->maps().size() - 1;
+}
+
+void draw_card_list_page(core::state &game, const card_list_spec &spec) {
     if (!game.editor_view) {
         game.editor_view = std::make_unique<card_list_state>();
     }
@@ -208,7 +268,9 @@ void draw_character_list(core::state &game) {
     bool ready = view.assets_ready;
 
     if (!ready) {
-        ready = screen_assets_ready(game, core::screen::CharacterList);
+        ready = screen_assets_ready(game, spec.screen, view.asset_paths,
+                                    view.asset_paths_revision);
+
         view.assets_ready = ready;
     }
 
@@ -224,37 +286,19 @@ void draw_character_list(core::state &game) {
     std::vector<card_view> cards;
 
     if (ready) {
-        cards.reserve(game.data->characters().size());
-
-        for (const data::character &entry : game.data->characters()) {
-            card_view card;
-            card.name = entry.name;
-            card.fit = card_fit::Contain;
-
-            if (!entry.expressions.empty()) {
-                card.image = editor::resolve_texture(
-                    game, entry.expressions.front().sprite.c_str());
-
-                card.image_aspect = image_aspect(game, card.image);
-            }
-
-            card.deletable = true;
-            cards.push_back(std::move(card));
-        }
+        spec.collect(game, cards);
     }
 
     {
-        if (page_header(frame, engine::i18n::tr(
-                                   engine::i18n::key::menuCharacterEditor))) {
+        if (page_header(frame, engine::i18n::tr(spec.title))) {
             core::set_screen(game, core::screen::Menu);
         }
 
         if (draw_header_action(
-                frame, widget_key("char-import"),
+                frame, spec.import_id,
                 engine::i18n::tr(engine::i18n::key::commonImport))) {
-            core::open_dialog(game, core::dialog_kind::CharacterImport,
-                              engine::i18n::key::packageFilterCharacter,
-                              "manocharacter");
+            core::open_dialog(game, spec.import_kind, spec.import_filter,
+                              spec.import_extension);
         }
 
         page_panel(frame, boxes.panel);
@@ -262,41 +306,37 @@ void draw_character_list(core::state &game) {
         if (!ready) {
             draw_loading(frame, boxes);
         } else {
-            constexpr card_grid_style style{162.0f, 242.0f, 12.0f};
+            const card_grid_layout layout =
+                measure_card_grid({0.0f, 0.0f, boxes.content.w, 0.0f},
 
-            const card_grid_layout layout = measure_card_grid(
-                {0.0f, 0.0f, boxes.content.w, 0.0f}, cards.size(), true, style);
-
-            const engine::ui::widget_id scroll_id =
-                widget_key("char-list-scroll");
+                                  cards.size(), true, spec.style);
 
             const float offset = engine::ui::scroll_area(
-                frame, scroll_id, boxes.scroll, layout.height);
+                frame, spec.scroll_id, boxes.scroll, layout.height);
 
             const rect grid_area{boxes.content.x, boxes.content.y - offset,
                                  boxes.content.w, layout.height};
 
-            const card_grid_result result = draw_card_grid(
-                frame, "char-card", grid_area, cards,
-                engine::i18n::tr(engine::i18n::key::characterNew), style,
-                nullptr, view.assets_fade.current);
+            const card_grid_result result =
+                draw_card_grid(frame, spec.card_family, grid_area, cards,
+                               engine::i18n::tr(spec.plus_label), spec.style,
+                               nullptr, view.assets_fade.current);
 
             if (result.deleted != no_card) {
                 game.delete_confirm_open = true;
-                game.delete_type = core::delete_kind::Character;
+                game.delete_type = spec.delete_kind;
                 game.delete_index = result.deleted;
             }
 
             if (result.pressed != no_card) {
-                enter_character_edit(game, result.pressed);
+                spec.open_edit(game, result.pressed);
             }
 
             if (result.plus_pressed) {
-                game.data->character_create();
-                enter_character_edit(game, game.data->characters().size() - 1);
+                spec.open_edit(game, spec.create(game));
             }
 
-            engine::ui::scroll_area_end(frame, scroll_id, boxes.scroll,
+            engine::ui::scroll_area_end(frame, spec.scroll_id, boxes.scroll,
                                         layout.height, offset);
         }
     }
@@ -312,117 +352,46 @@ void draw_character_list(core::state &game) {
     }
 }
 
+} // namespace
+
+void draw_character_list(core::state &game) {
+    draw_card_list_page(
+
+        game, {.screen = core::screen::CharacterList,
+               .title = engine::i18n::key::menuCharacterEditor,
+               .plus_label = engine::i18n::key::characterNew,
+               .import_kind = core::dialog_kind::CharacterImport,
+               .import_filter = engine::i18n::key::packageFilterCharacter,
+               .import_extension = "manocharacter",
+               .import_id = widget_key("char-import"),
+               .card_family = "char-card",
+               .scroll_id = widget_key("char-list-scroll"),
+               .style = {162.0f, 242.0f, 12.0f},
+
+               .delete_kind = core::delete_kind::Character,
+               .collect = collect_character_cards,
+               .create = create_character_card,
+               .open_edit = enter_character_edit});
+}
+
 void draw_map_list(core::state &game) {
-    if (!game.editor_view) {
-        game.editor_view = std::make_unique<card_list_state>();
-    }
+    draw_card_list_page(game,
 
-    card_list_state &view = *game.editor_view;
-    frame_state &frame = game.ui->frame();
-    const page_boxes boxes = page_panel_boxes(frame, list_gap, list_padding);
+                        {.screen = core::screen::MapList,
+                         .title = engine::i18n::key::menuMapEditor,
+                         .plus_label = engine::i18n::key::mapNew,
+                         .import_kind = core::dialog_kind::MapImport,
+                         .import_filter = engine::i18n::key::packageFilterMap,
+                         .import_extension = "manomap",
+                         .import_id = widget_key("map-import"),
+                         .card_family = "map-card",
+                         .scroll_id = widget_key("map-list-scroll"),
+                         .style = {162.0f, 162.0f, 12.0f},
 
-    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
-
-    // See draw_character_list: the flag is reset on leaving the list and after
-    // a package import.
-    bool ready = view.assets_ready;
-
-    if (!ready) {
-        ready = screen_assets_ready(game, core::screen::MapList);
-        view.assets_ready = ready;
-    }
-
-    view.assets_fade.target = ready ? 1.0f : 0.0f;
-    advance_fade(frame, view.assets_fade);
-
-    std::optional<input_block> guard;
-
-    if (update_modal_fades(game, frame, view)) {
-        guard.emplace(frame);
-    }
-
-    std::vector<card_view> cards;
-
-    if (ready) {
-        cards.reserve(game.data->maps().size());
-
-        for (const data::map &entry : game.data->maps()) {
-            card_view card;
-            card.name = entry.name;
-            card.fit = card_fit::Cover;
-            card.image = editor::resolve_texture(game, entry.thumbnail.c_str());
-            card.image_aspect = image_aspect(game, card.image);
-            card.deletable = true;
-            cards.push_back(std::move(card));
-        }
-    }
-
-    {
-        if (page_header(frame,
-                        engine::i18n::tr(engine::i18n::key::menuMapEditor))) {
-            core::set_screen(game, core::screen::Menu);
-        }
-
-        if (draw_header_action(
-                frame, widget_key("map-import"),
-                engine::i18n::tr(engine::i18n::key::commonImport))) {
-            core::open_dialog(game, core::dialog_kind::MapImport,
-                              engine::i18n::key::packageFilterMap, "manomap");
-        }
-
-        page_panel(frame, boxes.panel);
-
-        if (!ready) {
-            draw_loading(frame, boxes);
-        } else {
-            constexpr card_grid_style style{162.0f, 162.0f, 12.0f};
-
-            const card_grid_layout layout = measure_card_grid(
-                {0.0f, 0.0f, boxes.content.w, 0.0f}, cards.size(), true, style);
-
-            const engine::ui::widget_id scroll_id =
-                widget_key("map-list-scroll");
-
-            const float offset = engine::ui::scroll_area(
-                frame, scroll_id, boxes.scroll, layout.height);
-
-            const rect grid_area{boxes.content.x, boxes.content.y - offset,
-                                 boxes.content.w, layout.height};
-
-            const card_grid_result result =
-                draw_card_grid(frame, "map-card", grid_area, cards,
-                               engine::i18n::tr(engine::i18n::key::mapNew),
-                               style, nullptr, view.assets_fade.current);
-
-            if (result.deleted != no_card) {
-                game.delete_confirm_open = true;
-                game.delete_type = core::delete_kind::Map;
-                game.delete_index = result.deleted;
-            }
-
-            if (result.pressed != no_card) {
-                enter_map_edit(game, result.pressed);
-            }
-
-            if (result.plus_pressed) {
-                game.data->map_create();
-                enter_map_edit(game, game.data->maps().size() - 1);
-            }
-
-            engine::ui::scroll_area_end(frame, scroll_id, boxes.scroll,
-                                        layout.height, offset);
-        }
-    }
-
-    guard.reset();
-
-    update_delete_modal(game, frame, view);
-    update_package_modals(game, frame, view);
-
-    if (view.package_revision_seen != game.package_revision) {
-        view.package_revision_seen = game.package_revision;
-        view.assets_ready = false;
-    }
+                         .delete_kind = core::delete_kind::Map,
+                         .collect = collect_map_cards,
+                         .create = create_map_card,
+                         .open_edit = enter_map_edit});
 }
 
 } // namespace mano::game::ui

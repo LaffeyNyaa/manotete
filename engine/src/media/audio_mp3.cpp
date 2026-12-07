@@ -1,5 +1,3 @@
-#include "mano/engine/media/audio_codec.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -11,15 +9,15 @@
 #include <utility>
 #include <vector>
 
+#include "mano/engine/media/audio_codec.h"
+
 #define MINIMP3_IMPLEMENTATION
-#include <minimp3/minimp3.h>
-
 #include <lame/lame.h>
-
-#include "mano/engine/platform/file.h"
+#include <minimp3/minimp3.h>
 
 #include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_pcm.h"
+#include "mano/engine/platform/file.h"
 
 namespace mano::engine::media {
 
@@ -80,8 +78,8 @@ decoded_mp3 decode_frames(const std::string &path) {
         if (result.rate == 0) {
             result.rate = info.hz;
         } else if (result.rate != info.hz) {
-            result.samples = audio_detail::resample_stereo(
-                result.samples, result.rate, info.hz);
+            result.samples = audio_detail::resample_interleaved(
+                result.samples, stereo_channels, result.rate, info.hz);
 
             result.rate = info.hz;
         }
@@ -115,20 +113,13 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
     decoded_mp3 decoded = decode_frames(path);
 
     if (target_rate > 0 && decoded.rate != target_rate) {
-        decoded.samples =
-            resample_stereo(decoded.samples, decoded.rate, target_rate);
+        decoded.samples = resample_interleaved(decoded.samples, stereo_channels,
+                                               decoded.rate, target_rate);
 
         decoded.rate = target_rate;
     }
 
-    std::vector<float> samples;
-    samples.reserve(decoded.samples.size() / stereo_channels);
-
-    for (std::size_t index = 0; index < decoded.samples.size();
-         index += stereo_channels) {
-        samples.push_back(
-            (decoded.samples[index] + decoded.samples[index + 1]) * 0.5f);
-    }
+    std::vector<float> samples = downmix_stereo(decoded.samples);
 
     *out_rate = decoded.rate;
     return samples;
@@ -140,8 +131,8 @@ stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate) {
     decoded_mp3 decoded = decode_frames(path);
 
     if (sample_rate > 0 && decoded.rate != sample_rate) {
-        decoded.samples = audio_detail::resample_stereo(
-            decoded.samples, decoded.rate, sample_rate);
+        decoded.samples = audio_detail::resample_interleaved(
+            decoded.samples, stereo_channels, decoded.rate, sample_rate);
 
         decoded.rate = sample_rate;
     }

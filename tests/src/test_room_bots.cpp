@@ -9,11 +9,13 @@
 #include "mano/game/data/model.h"
 #include "mano/game/net/server_bots.h"
 #include "mano/game/net/server_bots_internal.h"
+#include "mano/game/net/server_internal.h"
 
 namespace {
 
 using mano::game::data::gender_kind;
 using mano::game::data::map;
+using mano::game::net::admit_member;
 using mano::game::net::bot_display_name;
 using mano::game::net::bot_in_room;
 using mano::game::net::bot_presence;
@@ -22,7 +24,10 @@ using mano::game::net::bot_scenes_audible;
 using mano::game::net::bot_status;
 using mano::game::net::bot_utterance_perceived;
 using mano::game::net::bot_voice_estimate_ms;
+using mano::game::net::join_admission;
+using mano::game::net::member_slots;
 using mano::game::net::name_capacity;
+using mano::game::net::orphaned_bot_ids;
 using mano::game::net::server_bot;
 using mano::game::net::server_peer;
 using mano::game::net::server_role;
@@ -256,4 +261,91 @@ TEST_CASE("only standing players and bots can perceive a bot's utterance",
     REQUIRE_FALSE(visible->perceives);
 
     REQUIRE(bot_presences(peers, bots, roles).size() == 4);
+}
+
+TEST_CASE("a room admits a new member only while a slot is free",
+          "[net][lobby]") {
+    REQUIRE(admit_member(false, 0, 1) == join_admission::Joined);
+    REQUIRE(admit_member(false, 11, 12) == join_admission::Joined);
+    REQUIRE(admit_member(false, 12, 12) == join_admission::Full);
+    REQUIRE(admit_member(false, 13, 12) == join_admission::Full);
+}
+
+TEST_CASE("a member already in the room is never refused for capacity",
+          "[net][lobby]") {
+    REQUIRE(admit_member(true, 12, 12) == join_admission::AlreadyMember);
+    REQUIRE(admit_member(true, 13, 12) == join_admission::AlreadyMember);
+}
+
+TEST_CASE("the member count shares one list between players and bots",
+          "[net][lobby]") {
+    std::vector<server_peer> peers;
+
+    server_peer member = standing_peer(1, 0, "Alice");
+    member.joined = true;
+    peers.push_back(member);
+
+    server_peer previewing = standing_peer(2, 0, "Previewing");
+    peers.push_back(previewing);
+
+    server_peer leaving = standing_peer(3, 0, "Leaving");
+    leaving.joined = true;
+    leaving.disconnect_at = 1;
+    peers.push_back(leaving);
+
+    const std::vector<server_bot> bots{standing_bot(100, 0, "Miko"),
+                                       standing_bot(101, 1, "Kaguya")};
+
+    REQUIRE(member_slots(peers, bots) == 3);
+}
+
+TEST_CASE("a provider's disconnect orphans only the bots still waiting on it",
+          "[net][bots]") {
+    server_bot waiting_remote = standing_bot(100, 0, "Remote");
+    waiting_remote.status = bot_status::WaitingSync;
+    waiting_remote.resource_peer = 7;
+
+    server_bot waiting_room = standing_bot(101, 0, "Local");
+    waiting_room.status = bot_status::WaitingSync;
+    waiting_room.resource_peer = 0;
+
+    server_bot joined_remote = standing_bot(102, 0, "Joined");
+    joined_remote.resource_peer = 7;
+
+    server_bot waiting_other = standing_bot(103, 0, "Other");
+    waiting_other.status = bot_status::WaitingSync;
+    waiting_other.resource_peer = 8;
+
+    const std::vector<server_bot> bots{waiting_remote, waiting_room,
+                                       joined_remote, waiting_other};
+
+    REQUIRE(orphaned_bot_ids(bots, 7) == std::vector<std::uint32_t>{100});
+    REQUIRE(orphaned_bot_ids(bots, 0).empty());
+    REQUIRE(orphaned_bot_ids(bots, 9).empty());
+}
+
+TEST_CASE("removing a provider's waiting bots returns their slots",
+          "[net][bots][lobby]") {
+    std::vector<server_peer> peers;
+
+    server_peer member = standing_peer(1, 0, "Alice");
+    member.joined = true;
+    peers.push_back(member);
+
+    server_bot waiting_remote = standing_bot(100, 0, "Remote");
+    waiting_remote.status = bot_status::WaitingSync;
+    waiting_remote.resource_peer = 7;
+
+    std::vector<server_bot> bots{waiting_remote};
+
+    REQUIRE(member_slots(peers, bots) == 2);
+
+    const std::vector<std::uint32_t> removed = orphaned_bot_ids(bots, 7);
+
+    std::erase_if(bots, [&removed](const server_bot &bot) {
+        return std::find(removed.begin(), removed.end(), bot.player_id) !=
+               removed.end();
+    });
+
+    REQUIRE(member_slots(peers, bots) == 1);
 }

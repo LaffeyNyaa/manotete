@@ -1,5 +1,3 @@
-#include "mano/game/net/session.h"
-
 #include <cstring>
 #include <exception>
 #include <format>
@@ -12,10 +10,11 @@
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/data/library_index.h"
 #include "mano/game/net/resource_store.h"
+#include "mano/game/net/session.h"
+#include "mano/game/net/session_messages_internal.h"
 
 namespace mano::game::net {
 namespace {
@@ -55,46 +54,28 @@ void send_offer(session &session_data, const offer_job &job) {
     ++session_data.offers_sent;
 }
 
-void offer(session &session_data, const std::string &rel, std::uint8_t kind,
-           std::uint32_t owner) {
-    if (rel.empty() || session_data.self_id == 0) {
-        return;
-    }
-
-    offer_job job;
-    job.path = absolute_path(*session_data.game, rel);
-
-    if (job.path.empty()) {
-        return;
-    }
-
-    job.kind = kind;
-    job.owner = owner;
-    job.rel = rel;
-    session_data.offer_queue.push_back(std::move(job));
-    session_data.manifest_sent = false;
-}
-
 void offer_character_data(session &session_data,
                           const data::character &character_data,
                           std::uint32_t owner) {
-    offer(session_data,
-          std::format("characters/{}/character.json", character_data.id),
-          static_cast<std::uint8_t>(resource_kind::CharacterJson), owner);
+    queue_offer(session_data,
+                std::format("characters/{}/character.json", character_data.id),
+                static_cast<std::uint8_t>(resource_kind::CharacterJson), owner);
 
     for (const data::expression &expression_data : character_data.expressions) {
-        offer(session_data, expression_data.sprite,
-              static_cast<std::uint8_t>(resource_kind::CharacterSprite), owner);
+        queue_offer(session_data, expression_data.sprite,
+                    static_cast<std::uint8_t>(resource_kind::CharacterSprite),
+                    owner);
     }
 
     if (!character_data.voice.empty()) {
-        offer(session_data, character_data.voice,
-              static_cast<std::uint8_t>(resource_kind::CharacterVoice), owner);
+        queue_offer(session_data, character_data.voice,
+                    static_cast<std::uint8_t>(resource_kind::CharacterVoice),
+                    owner);
     }
 
     for (const data::preset &preset_data : character_data.presets) {
         if (!preset_data.voice.empty()) {
-            offer(
+            queue_offer(
                 session_data, preset_data.voice,
                 static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice),
                 owner);
@@ -158,25 +139,25 @@ void offer_map(session &session_data) {
     const data::map &map_data =
         session_data.game->data->maps()[session_data.map_index];
 
-    offer(session_data, std::format("maps/{}/map.json", map_data.id),
-          static_cast<std::uint8_t>(resource_kind::MapJson), 0);
+    queue_offer(session_data, std::format("maps/{}/map.json", map_data.id),
+                static_cast<std::uint8_t>(resource_kind::MapJson), 0);
 
     if (!map_data.thumbnail.empty()) {
-        offer(session_data, map_data.thumbnail,
-              static_cast<std::uint8_t>(resource_kind::MapThumbnail), 0);
+        queue_offer(session_data, map_data.thumbnail,
+                    static_cast<std::uint8_t>(resource_kind::MapThumbnail), 0);
     }
 
     for (const data::scene &scene_data : map_data.scenes) {
         if (!scene_data.image.empty()) {
-            offer(session_data, scene_data.image,
-                  static_cast<std::uint8_t>(resource_kind::MapScene), 0);
+            queue_offer(session_data, scene_data.image,
+                        static_cast<std::uint8_t>(resource_kind::MapScene), 0);
         }
     }
 
     for (const data::music_track &music : map_data.musics) {
         if (!music.rel.empty()) {
-            offer(session_data, music.rel,
-                  static_cast<std::uint8_t>(resource_kind::MapMusic), 0);
+            queue_offer(session_data, music.rel,
+                        static_cast<std::uint8_t>(resource_kind::MapMusic), 0);
         }
     }
 
@@ -206,6 +187,26 @@ bool is_preview_resource(const session &session_data,
 }
 
 } // namespace
+
+void queue_offer(session &session_data, const std::string &rel,
+                 std::uint8_t kind, std::uint32_t owner) {
+    if (rel.empty() || session_data.self_id == 0) {
+        return;
+    }
+
+    offer_job job;
+    job.path = absolute_path(*session_data.game, rel);
+
+    if (job.path.empty()) {
+        return;
+    }
+
+    job.kind = kind;
+    job.owner = owner;
+    job.rel = rel;
+    session_data.offer_queue.push_back(std::move(job));
+    session_data.manifest_sent = false;
+}
 
 const char *resource_path(const session &session_data, std::uint32_t owner,
                           const std::string &rel) {

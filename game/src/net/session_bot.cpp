@@ -1,15 +1,15 @@
-#include "mano/game/net/session.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <format>
-#include <iterator>
 #include <string>
 #include <vector>
 
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
+#include "mano/game/net/library_character.h"
 #include "mano/game/net/protocol.h"
+#include "mano/game/net/session.h"
+#include "mano/game/net/session_messages_internal.h"
 
 namespace mano::game::net {
 namespace {
@@ -23,28 +23,6 @@ constexpr std::size_t bot_log_limit = 2000;
     pages of this size behind its "view more" control. */
 constexpr std::uint16_t bot_history_page = 20;
 
-/** Queues one file of a bot's character for hashing and offering, the same
-    path the claim flow queues its own files through. */
-void queue_bot_offer(session &session_data, const std::string &rel,
-                     resource_kind kind, std::uint32_t owner) {
-    if (rel.empty() || session_data.self_id == 0) {
-        return;
-    }
-
-    offer_job job;
-    job.path = core::absolute_path(*session_data.game, rel);
-
-    if (job.path.empty()) {
-        return;
-    }
-
-    job.kind = static_cast<std::uint8_t>(kind);
-    job.owner = owner;
-    job.rel = rel;
-    session_data.offer_queue.push_back(std::move(job));
-    session_data.manifest_sent = false;
-}
-
 /** Publishes the files of the local character a bot was just added from, so
     the room catalogues them under this peer the way it does for a claim. */
 void offer_bot_character(session &session_data) {
@@ -55,39 +33,37 @@ void offer_bot_character(session &session_data) {
     const std::string character_id = std::move(session_data.bot_offer_pending);
     session_data.bot_offer_pending.clear();
 
-    const std::vector<data::character> &characters =
-        session_data.game->data->characters();
+    const data::character *found =
+        library_character(*session_data.game, character_id);
 
-    const auto found =
-        std::find_if(characters.begin(), characters.end(),
-                     [&character_id](const data::character &entry) {
-                         return entry.id == character_id;
-                     });
-
-    if (found == characters.end()) {
+    if (found == nullptr) {
         return;
     }
 
     const std::uint32_t owner = self_resource_owner(session_data);
 
-    queue_bot_offer(session_data,
-                    std::format("characters/{}/character.json", found->id),
-                    resource_kind::CharacterJson, owner);
+    queue_offer(session_data,
+                std::format("characters/{}/character.json", found->id),
+                static_cast<std::uint8_t>(resource_kind::CharacterJson), owner);
 
     for (const data::expression &entry : found->expressions) {
-        queue_bot_offer(session_data, entry.sprite,
-                        resource_kind::CharacterSprite, owner);
+        queue_offer(session_data, entry.sprite,
+                    static_cast<std::uint8_t>(resource_kind::CharacterSprite),
+                    owner);
     }
 
     if (!found->voice.empty()) {
-        queue_bot_offer(session_data, found->voice,
-                        resource_kind::CharacterVoice, owner);
+        queue_offer(session_data, found->voice,
+                    static_cast<std::uint8_t>(resource_kind::CharacterVoice),
+                    owner);
     }
 
     for (const data::preset &preset_data : found->presets) {
         if (!preset_data.voice.empty()) {
-            queue_bot_offer(session_data, preset_data.voice,
-                            resource_kind::CharacterPresetVoice, owner);
+            queue_offer(
+                session_data, preset_data.voice,
+                static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice),
+                owner);
         }
     }
 

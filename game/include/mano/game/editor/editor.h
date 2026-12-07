@@ -1,8 +1,11 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "mano/game/core/state.h"
 
@@ -47,6 +50,19 @@ engine::gpu::texture_id resolve_texture(core::state &game,
 /** Stores an editor status message into a fixed buffer. */
 void set_message(char *message, const char *text);
 
+/** Parses a whole decimal number with no trailing text, rejecting values that
+    overflow or are not finite, so a scene coordinate never saves `inf`. */
+std::optional<float> parse_finite_float(std::string_view text);
+
+/** Parses a whole decimal integer in `0~255`, the range a theme color channel
+    stores; anything else is rejected instead of silently becoming zero. */
+std::optional<int> parse_channel_value(std::string_view text);
+
+/** The first preset whose name matches exactly, or `SIZE_MAX` when the preset
+    was renamed or removed while its voice import was running. */
+std::size_t preset_index_by_name(const data::character &character,
+                                 std::string_view name);
+
 /** Finds an unused file path with the given prefix and extension. */
 std::string unique_file(const char *directory, const char *prefix,
                         const char *extension);
@@ -78,6 +94,10 @@ struct import_job {
 
     /** The scene or line slot the import replaces, when the kind uses one. */
     std::size_t slot_index = 0;
+
+    /** The preset a voice import belongs to, named so a delete or reorder while
+        the worker runs cannot bind the voice to another preset. */
+    std::string preset_name;
 
     /** Display name of a picked music file, from the source path's stem. */
     std::string label;

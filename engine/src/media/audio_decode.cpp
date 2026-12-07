@@ -1,5 +1,3 @@
-#include "mano/engine/media/audio.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -9,8 +7,10 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_codec.h"
 #include "mano/engine/media/audio_format.h"
+#include "mano/engine/media/audio_pcm.h"
 #include "mano/engine/platform/file.h"
 
 namespace mano::engine::media {
@@ -124,41 +124,6 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
     return samples;
 }
 
-std::vector<float> resample_mono(const std::vector<float> &samples, int rate,
-                                 int target_rate) {
-    if (samples.empty() || rate <= 0 || target_rate <= 0) {
-        return samples;
-    }
-
-    const std::size_t count = static_cast<std::size_t>(
-        static_cast<double>(samples.size()) * static_cast<double>(target_rate) /
-        static_cast<double>(rate));
-
-    if (count == 0) {
-        return {};
-    }
-
-    const double step =
-        static_cast<double>(rate) / static_cast<double>(target_rate);
-
-    std::vector<float> out(count);
-
-    for (std::size_t index = 0; index < count; ++index) {
-        const double source = static_cast<double>(index) * step;
-        const std::size_t first = static_cast<std::size_t>(source);
-
-        const std::size_t second =
-            first + 1 < samples.size() ? first + 1 : first;
-
-        const double fraction = source - static_cast<double>(first);
-
-        out[index] = static_cast<float>(samples[first] * (1.0 - fraction) +
-                                        samples[second] * fraction);
-    }
-
-    return out;
-}
-
 } // namespace
 
 clip decode(const std::string &path) { return decode(path, 0); }
@@ -174,15 +139,8 @@ clip decode(const std::string &path, int sample_rate) {
 
     case audio_format::Ogg: {
         const stereo_clip stereo = decode_ogg_stereo(path, sample_rate);
-        const std::size_t frames = stereo.frame_count();
 
-        result.samples.resize(frames);
-
-        for (std::size_t index = 0; index < frames; ++index) {
-            result.samples[index] =
-                (stereo.samples[index * 2U] + stereo.samples[index * 2U + 1U]) *
-                0.5f;
-        }
+        result.samples = audio_detail::downmix_stereo(stereo.samples);
 
         rate = stereo.sample_rate;
         break;
@@ -207,7 +165,9 @@ clip decode(const std::string &path, int sample_rate) {
     }
 
     if (sample_rate > 0 && rate != sample_rate) {
-        result.samples = resample_mono(result.samples, rate, sample_rate);
+        result.samples = audio_detail::resample_interleaved(result.samples, 1U,
+                                                            rate, sample_rate);
+
         rate = sample_rate;
     }
 

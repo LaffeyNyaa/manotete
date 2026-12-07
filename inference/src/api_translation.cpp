@@ -1,17 +1,34 @@
-#include "mano/inference/api.h"
-
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "mano/inference/api.h"
 #include "mano/inference/cancel.h"
 #include "mano/inference/log.h"
 #include "mano/inference/session.h"
 #include "mano/inference/text/tokenizer.h"
 #include "mano/inference/translate/translator.h"
+
+namespace {
+
+void report_translation_attach(std::uint32_t resident) {
+    if (resident == 0) {
+        mano::inference::log_record(mano_log_level::Warning,
+                                    mano_log_stage::TranslationGpuAttachFailed);
+
+        return;
+    }
+
+    mano::inference::log_record(mano_log_level::Info,
+                                mano_log_stage::TranslationGpuAttached,
+                                static_cast<std::int64_t>(resident));
+}
+
+} // namespace
 
 mano_inference *mano_inference_create_translation(
     const char *model_path, std::int32_t gpu_layers,
@@ -54,9 +71,7 @@ mano_inference *mano_inference_create_translation(
 
             mano::inference::check_cancelled();
 
-            mano::inference::log_record(mano_log_level::Info,
-                                        mano_log_stage::TranslationGpuAttached,
-                                        static_cast<std::int64_t>(resident));
+            report_translation_attach(resident);
         }
 
         inference->translation = std::move(model);
@@ -73,10 +88,9 @@ mano_inference *mano_inference_create_translation(
             mano_log_level::Info, mano_log_stage::TranslationLoadingCancelled);
 
         return nullptr;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::TranslationLoadingFailed,
-                                    error.what());
+                                    mano_log_stage::TranslationLoadingFailed);
 
         return nullptr;
     } catch (...) {
@@ -129,9 +143,7 @@ bool mano_inference_load_translation(mano_inference *inference,
 
             mano::inference::check_cancelled();
 
-            mano::inference::log_record(mano_log_level::Info,
-                                        mano_log_stage::TranslationGpuAttached,
-                                        static_cast<std::int64_t>(resident));
+            report_translation_attach(resident);
         }
 
         inference->translation = std::move(model);
@@ -146,10 +158,9 @@ bool mano_inference_load_translation(mano_inference *inference,
             mano_log_level::Info, mano_log_stage::TranslationLoadingCancelled);
 
         return false;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::TranslationLoadingFailed,
-                                    error.what());
+                                    mano_log_stage::TranslationLoadingFailed);
 
         return false;
     } catch (...) {
@@ -179,8 +190,23 @@ bool mano_inference_translate(mano_inference *inference, const char *text,
                               bool (*cancelled)(void *userdata),
                               void *cancelled_userdata, char **out_text) {
     try {
+        if (out_text == nullptr) {
+            mano::inference::log_record(
+                mano_log_level::Warning,
+                mano_log_stage::TranslationRequestInvalid);
+
+            return false;
+        }
+
+        *out_text = nullptr;
+
         if (inference == nullptr || inference->translation == nullptr ||
-            inference->translation_tokenizer == nullptr || text == nullptr) {
+            inference->translation_tokenizer == nullptr || text == nullptr ||
+            (term_count > 0 && terms == nullptr)) {
+            mano::inference::log_record(
+                mano_log_level::Warning,
+                mano_log_stage::TranslationRequestInvalid);
+
             return false;
         }
 
@@ -217,10 +243,19 @@ bool mano_inference_translate(mano_inference *inference, const char *text,
                                     mano_log_stage::TranslationCancelled);
 
         return false;
-    } catch (const std::exception &error) {
+    } catch (const std::invalid_argument &) {
+        mano::inference::log_record(mano_log_level::Warning,
+                                    mano_log_stage::TranslationRequestInvalid);
+
+        return false;
+    } catch (const std::out_of_range &) {
+        mano::inference::log_record(mano_log_level::Warning,
+                                    mano_log_stage::TranslationRequestInvalid);
+
+        return false;
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::TranslationFailed,
-                                    error.what());
+                                    mano_log_stage::TranslationFailed);
 
         return false;
     } catch (...) {

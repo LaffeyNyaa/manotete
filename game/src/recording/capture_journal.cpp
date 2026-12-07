@@ -8,6 +8,7 @@
 #include <deque>
 #include <exception>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -19,7 +20,6 @@
 #include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/recording/definition.h"
 #include "mano/game/recording/event.h"
 #include "mano/game/recording/journal.h"
@@ -36,6 +36,11 @@ namespace keys = engine::i18n::key;
 
 constexpr std::size_t max_pending_events = 256;
 constexpr std::size_t max_pending_bytes = 64u * 1024u;
+
+/** How often one character batch is rewritten before the recording gives up on
+    it, so a permanently failing disk cannot keep the worker retrying forever.
+ */
+constexpr std::size_t max_character_write_attempts = 3;
 
 /** One encoded event line waiting for the next flush. */
 struct journal_line {
@@ -140,6 +145,10 @@ struct capture_journal::impl {
         report_failure(localized(keys::packageErrorSave));
     }
 
+    /** Writes queued definitions in capture order. An unwritten batch stays
+        queued, so the next append retries the failed definition and everything
+        behind it; only a bounded run of failures gives up and reports, instead
+        of dropping the rest silently or retrying without end. */
     void write_characters() {
         for (;;) {
             std::vector<character_definition> batch;
@@ -151,22 +160,70 @@ struct capture_journal::impl {
 
                 if (batch.empty()) {
                     characters_in_flight = false;
+                    character_attempts = 0;
                     return;
                 }
             }
 
-            for (const character_definition &value : batch) {
+            std::size_t written = 0;
+            std::string failure;
+
+            for (; written < batch.size(); ++written) {
                 std::string error;
 
-                if (append_character_definition(directory, value, error)) {
+                if (append_character_definition(directory, batch[written],
+                                                error)) {
                     continue;
                 }
 
-                report_failure(error.empty() ? localized(keys::packageErrorSave)
-                                             : std::move(error));
+                failure = error.empty() ? localized(keys::packageErrorSave)
+                                        : std::move(error);
 
                 break;
             }
+
+            if (written == batch.size()) {
+                character_attempts = 0;
+                continue;
+            }
+
+            const bool exhausted =
+                ++character_attempts >= max_character_write_attempts;
+
+            {
+                const std::lock_guard<std::mutex> lock(characters_mutex);
+
+                if (exhausted) {
+                    pending_characters.clear();
+                } else {
+                    std::vector<character_definition> remainder;
+
+                    remainder.reserve(batch.size() - written +
+                                      pending_characters.size());
+
+                    remainder.insert(remainder.end(),
+                                     std::make_move_iterator(
+                                         batch.begin() +
+                                         static_cast<std::ptrdiff_t>(written)),
+                                     std::make_move_iterator(batch.end()));
+
+                    remainder.insert(
+                        remainder.end(),
+                        std::make_move_iterator(pending_characters.begin()),
+                        std::make_move_iterator(pending_characters.end()));
+
+                    pending_characters = std::move(remainder);
+                }
+
+                characters_in_flight = false;
+            }
+
+            if (exhausted) {
+                character_attempts = 0;
+            }
+
+            report_failure(failure);
+            return;
         }
     }
 
@@ -436,6 +493,7 @@ struct capture_journal::impl {
     std::vector<character_definition> pending_characters;
     std::mutex characters_mutex;
     bool characters_in_flight = false;
+    std::size_t character_attempts = 0;
     std::atomic<std::size_t> outstanding{0};
     std::atomic<bool> finish_started{false};
     std::atomic<bool> finish_requested{false};

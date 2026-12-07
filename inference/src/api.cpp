@@ -99,9 +99,9 @@ void warmup(mano_inference &inference, bool (*cancelled)(void *userdata),
                                     mano_log_stage::WarmedUp);
     } catch (const mano::inference::cancelled_error &) {
         throw;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::WarmupFailed, error.what());
+                                    mano_log_stage::WarmupFailed);
     }
 }
 
@@ -182,10 +182,9 @@ mano_inference *mano_inference_create(const char *backbone_path,
                                     mano_log_stage::ModelLoadingCancelled);
 
         return nullptr;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::ModelLoadingFailed,
-                                    error.what());
+                                    mano_log_stage::ModelLoadingFailed);
 
         return nullptr;
     } catch (...) {
@@ -228,18 +227,18 @@ bool mano_inference_synthesize(mano_inference *inference, const char *text,
             return false;
         }
 
-        const mano_inference_speaker *speaker =
+        const std::optional<std::vector<float>> speaker =
             speaker_embedding(*inference, speaker_data, speaker_size, cancelled,
                               cancelled_userdata);
 
-        if (speaker == nullptr) {
+        if (!speaker) {
             return false;
         }
 
         const std::int32_t budget = frame_budget(text);
 
         const mano::inference::tts::synthesis result =
-            inference->tts->synthesize(text, language, speaker->embedding, seed,
+            inference->tts->synthesize(text, language, *speaker, seed,
                                        static_cast<std::uint32_t>(budget),
                                        [cancelled, cancelled_userdata] {
                                            return cancelled != nullptr &&
@@ -274,10 +273,9 @@ bool mano_inference_synthesize(mano_inference *inference, const char *text,
                                     mano_log_stage::SynthesisCancelled);
 
         return false;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SynthesisFailed,
-                                    error.what());
+                                    mano_log_stage::SynthesisFailed);
 
         return false;
     } catch (...) {
@@ -306,11 +304,11 @@ bool mano_inference_synthesize_stream(
             return false;
         }
 
-        const mano_inference_speaker *speaker =
+        const std::optional<std::vector<float>> speaker =
             speaker_embedding(*inference, speaker_data, speaker_size, cancelled,
                               cancelled_userdata);
 
-        if (speaker == nullptr) {
+        if (!speaker) {
             return false;
         }
 
@@ -319,8 +317,7 @@ bool mano_inference_synthesize_stream(
         chunk_sink sink{on_chunk, chunk_userdata, 0};
 
         const bool completed = inference->tts->synthesize_stream(
-            text, language, speaker->embedding, seed,
-            static_cast<std::uint32_t>(budget),
+            text, language, *speaker, seed, static_cast<std::uint32_t>(budget),
             [cancelled, cancelled_userdata] {
                 return cancelled != nullptr && cancelled(cancelled_userdata);
             },
@@ -350,10 +347,9 @@ bool mano_inference_synthesize_stream(
                                     mano_log_stage::SynthesisCancelled);
 
         return false;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SynthesisFailed,
-                                    error.what());
+                                    mano_log_stage::SynthesisFailed);
 
         return false;
     } catch (...) {
@@ -382,16 +378,16 @@ bool mano_inference_prepare_speaker(mano_inference *inference,
         }
 
         return speaker_embedding(*inference, speaker_data, speaker_size,
-                                 cancelled, cancelled_userdata) != nullptr;
+                                 cancelled, cancelled_userdata)
+            .has_value();
     } catch (const mano::inference::cancelled_error &) {
         mano::inference::log_record(mano_log_level::Info,
                                     mano_log_stage::SpeakerPrepareCancelled);
 
         return false;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerPrepareFailed,
-                                    error.what());
+                                    mano_log_stage::SpeakerPrepareFailed);
 
         return false;
     } catch (...) {
@@ -425,36 +421,34 @@ bool mano_inference_extract_speaker(mano_inference *inference,
             return false;
         }
 
-        const mano_inference_speaker *speaker =
+        const std::optional<std::vector<float>> speaker =
             speaker_embedding(*inference, speaker_data, speaker_size, cancelled,
                               cancelled_userdata);
 
-        if (speaker == nullptr || speaker->embedding.empty()) {
+        if (!speaker || speaker->empty()) {
             return false;
         }
 
-        auto *block = static_cast<float *>(
-            std::malloc(sizeof(float) * speaker->embedding.size()));
+        auto *block =
+            static_cast<float *>(std::malloc(sizeof(float) * speaker->size()));
 
         if (block == nullptr) {
             return false;
         }
 
-        std::memcpy(block, speaker->embedding.data(),
-                    sizeof(float) * speaker->embedding.size());
+        std::memcpy(block, speaker->data(), sizeof(float) * speaker->size());
 
         *out_embedding = block;
-        *out_float_count = speaker->embedding.size();
+        *out_float_count = speaker->size();
         return true;
     } catch (const mano::inference::cancelled_error &) {
         mano::inference::log_record(mano_log_level::Info,
                                     mano_log_stage::SpeakerExtractCancelled);
 
         return false;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerExtractFailed,
-                                    error.what());
+                                    mano_log_stage::SpeakerExtractFailed);
 
         return false;
     } catch (...) {
@@ -487,10 +481,9 @@ bool mano_inference_inject_speaker(mano_inference *inference,
                        speaker_size);
 
         return true;
-    } catch (const std::exception &error) {
+    } catch (const std::exception &) {
         mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerInjectFailed,
-                                    error.what());
+                                    mano_log_stage::SpeakerInjectFailed);
 
         return false;
     } catch (...) {

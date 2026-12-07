@@ -135,7 +135,7 @@ below leaves the wheel to the open panel, even when every option fits. The
 wheel moves a target offset that the panel eases toward, so a step settles
 smoothly; the pan and the scrollbar follow the pointer 1:1. Every generic
 `scroll_area` uses the same glide, while its pan and scrollbar stay immediate.
-`dropdown_panel(frame, id, value_box, options, selected, reveal, opacity)`
+`dropdown_panel(frame, id, value_box, options, reveal, opacity)`
 takes the dropdown's own `id`, so the panel keeps its target and eased
 offsets between frames, and an `opacity` that fades it with the chrome around
 it. Picking uses the eased offset, so a click lands on the row the player sees

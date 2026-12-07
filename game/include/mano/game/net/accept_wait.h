@@ -42,21 +42,4 @@ inline accept_wait accept_wait_of_voice(voice_gate_block voice) {
     }
 }
 
-/** The reason one client sees: its own progress first, then the first peer
-    still loading, then its own pending voice work. The room enters together,
-    so a client that has finished loading still waits for its slowest peer
-    instead of entering alone. */
-inline accept_wait accept_wait_of(accept_wait own, accept_wait peer,
-                                  voice_gate_block voice) {
-    if (own != accept_wait::None) {
-        return own;
-    }
-
-    if (peer != accept_wait::None) {
-        return peer;
-    }
-
-    return accept_wait_of_voice(voice);
-}
-
 } // namespace mano::game::net

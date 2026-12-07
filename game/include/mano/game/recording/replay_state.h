@@ -2,11 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
 #include "mano/engine/media/audio.h"
-
 #include "mano/game/play/room.h"
 #include "mano/game/recording/event.h"
 
@@ -26,6 +26,15 @@ struct replay_source {
     play::map map;
     std::vector<play::character> characters;
     std::vector<event> events;
+
+    /** Voice event indices ordered by recorded start, so a journal line stamped
+        when its encoding finished can never shift the audio off the timeline.
+        The loading worker sorts it once instead of the playing thread. */
+    std::vector<std::size_t> voice_schedule;
+
+    /** The recorded voice event of each utterance, built while the recording
+        loads so a history button never scans the journal. */
+    std::map<std::uint32_t, std::size_t> utterance_events;
 
     /** Utterances whose recorded voice file exists, sorted: the history panel
         enables its play button only for these, and the check ran on the loading
@@ -57,11 +66,6 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     with the same speaker's earliest unclaimed voice event that starts at or
     after it. Utterances the journal already carries are left alone. */
 void pair_legacy_voice_utterances(std::vector<event> &events);
-
-/** The runtime character recorded under `id`; nullptr when the recording does
-    not carry it. */
-const play::character *find_character(const replay_source &source,
-                                      const std::string &id);
 
 /** The observer room every derivation starts from: map loaded, no player and
     the spawn scene as the listener scene. */
@@ -101,10 +105,6 @@ std::uint32_t music_index_at(const replay_source &source,
     still running. */
 std::vector<std::size_t> voices_at(const std::vector<event> &events,
                                    std::uint64_t time_ms);
-
-/** The first voice event spanning `time_ms`, or nullptr while silent. */
-const voice_event *spanning_voice(const std::vector<event> &events,
-                                  std::uint64_t time_ms);
 
 /** The journal time a seek to `seconds` lands on, clamped to the recording. */
 std::uint64_t seek_time_ms(double seconds, std::uint64_t duration_ms);

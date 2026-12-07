@@ -2,19 +2,12 @@
 
 #include <atomic>
 #include <string>
-#include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-
 #include "mano/game/recording/library.h"
+#include "mano/game/recording/recording_text.h"
 
 namespace mano::game::recording {
-
-/** Owns the text of `key`, for messages that outlive the lookup. */
-inline std::string localized(std::string_view key) {
-    return std::string(engine::i18n::tr(key));
-}
 
 /** Lists the recordings under the root from their manifests alone: a finished
     recording's journal is never read and no directory size is measured, so the

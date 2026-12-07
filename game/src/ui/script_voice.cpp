@@ -23,7 +23,6 @@
 #include "mano/engine/media/audio_normalize.h"
 #include "mano/engine/online/dashscope.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/assets/voice.h"
 #include "mano/game/data/model.h"
@@ -33,20 +32,7 @@
 
 namespace mano::game::ui::script_voice {
 
-namespace {
-
 enum class failure { None = 0, Asset, Backend };
-
-/** The worker stage shown to the editor while a voice job runs. */
-enum class phase {
-    Idle = 0,
-    LoadModel,
-    LoadTranslation,
-    Translate,
-    Prepare,
-    Synthesize,
-    Encode
-};
 
 /** Everything a worker needs, captured on the main thread before submission. */
 struct voice_job {
@@ -72,8 +58,10 @@ struct voice_job {
     std::string spoken_text;
 };
 
-/** Shared state of the editor's voice jobs; the game has a single editor. */
-struct manager {
+/** The editor's background voice work: the jobs still running, the jobs waiting
+    to be collected, and the backend session they reuse. The game owns exactly
+    one, so a worker always finishes before the bridge it used is released. */
+struct job_manager {
     std::mutex mutex;
     std::condition_variable finished;
     std::shared_ptr<std::atomic<bool>> cancelled;
@@ -81,6 +69,7 @@ struct manager {
     std::deque<std::shared_ptr<voice_job>> done;
 
     std::mutex backend_mutex;
+
     std::shared_ptr<engine::inference::bridge> local_bridge;
 
     /** Whether `local_bridge` hosts only the translation model, which is enough
@@ -90,7 +79,7 @@ struct manager {
 
     std::shared_ptr<engine::online::dashscope_client> online_client;
     std::map<std::string, std::string> online_voices;
-    std::atomic<int> phase{static_cast<int>(phase::Idle)};
+    std::atomic<int> phase{0};
     std::size_t failed = 0;
     std::size_t asset_failed = 0;
 
@@ -102,12 +91,32 @@ struct manager {
     std::size_t status_total = 0;
 };
 
-manager &voice_manager() {
-    static manager value;
-    return value;
+namespace {
+
+/** The worker stage shown to the editor while a voice job runs. */
+enum class phase {
+    Idle = 0,
+    LoadModel,
+    LoadTranslation,
+    Translate,
+    Prepare,
+    Synthesize,
+    Encode
+};
+
+job_manager *find_jobs(core::state &game) {
+    return game.script_voice_jobs.get();
 }
 
-void set_phase(manager &state, phase value) {
+job_manager &jobs(core::state &game) {
+    if (game.script_voice_jobs == nullptr) {
+        game.script_voice_jobs = std::make_shared<job_manager>();
+    }
+
+    return *game.script_voice_jobs;
+}
+
+void set_phase(job_manager &state, phase value) {
     state.phase.store(static_cast<int>(value), std::memory_order_relaxed);
 }
 
@@ -244,7 +253,7 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
 /** Loads or reuses the local session the job needs, keeping a translation-only
     session alive while speech runs online instead of reloading the speech
     models. */
-bool prepare_local_bridge(manager &state, voice_job &job,
+bool prepare_local_bridge(job_manager &state, voice_job &job,
                           const std::function<bool()> &cancelled) {
     const bool translation = !job.target_language.empty();
     const bool local_translation = translation && !job.mt_online;
@@ -294,7 +303,7 @@ bool prepare_local_bridge(manager &state, voice_job &job,
 
 /** Translates `job.text` into `speech`; returns false after setting the job's
     failure when the backend could not produce a translation. */
-bool translate_speech(manager &state, voice_job &job,
+bool translate_speech(job_manager &state, voice_job &job,
                       const std::function<bool()> &cancelled,
                       std::string &speech) {
     set_phase(state, phase::Translate);
@@ -337,7 +346,7 @@ bool translate_speech(manager &state, voice_job &job,
 
 /** Clones the sample into the configured online voice and streams the speech
     back; reports the failure through the job. */
-bool synthesize_online(manager &state, voice_job &job,
+bool synthesize_online(job_manager &state, voice_job &job,
                        const std::string &speech,
                        const std::function<bool()> &cancelled,
                        std::vector<std::int16_t> &pcm, int &sample_rate) {
@@ -391,7 +400,8 @@ bool synthesize_online(manager &state, voice_job &job,
 
 /** Prepares the speaker in the local session and streams the speech back;
     reports the failure through the job. */
-bool synthesize_local(manager &state, voice_job &job, const std::string &speech,
+bool synthesize_local(job_manager &state, voice_job &job,
+                      const std::string &speech,
                       const std::function<bool()> &cancelled,
                       std::vector<std::int16_t> &pcm, int &sample_rate) {
     engine::inference::bridge &bridge = *state.local_bridge;
@@ -436,7 +446,7 @@ bool synthesize_local(manager &state, voice_job &job, const std::string &speech,
 }
 
 /** Runs one synthesis entirely on a worker; never touches shared game data. */
-void run_job(manager &state, voice_job &job) {
+void run_job(job_manager &state, voice_job &job) {
     const auto cancelled = [&job]() { return job.cancelled->load(); };
 
     if (job.error != failure::None || cancelled()) {
@@ -492,7 +502,7 @@ void run_job(manager &state, voice_job &job) {
     }
 }
 
-void finish_job(manager &state, const std::shared_ptr<voice_job> &job) {
+void finish_job(job_manager &state, const std::shared_ptr<voice_job> &job) {
     {
         const std::lock_guard<std::mutex> lock(state.mutex);
 
@@ -509,7 +519,7 @@ void finish_job(manager &state, const std::shared_ptr<voice_job> &job) {
     state.finished.notify_all();
 }
 
-void submit_job(core::state &game, manager &state,
+void submit_job(core::state &game, job_manager &state,
                 const std::shared_ptr<voice_job> &job) {
     {
         const std::lock_guard<std::mutex> lock(state.mutex);
@@ -527,7 +537,8 @@ void submit_job(core::state &game, manager &state,
     }
 }
 
-void begin_batch(manager &state, ui::script_state &view, std::size_t total) {
+void begin_batch(job_manager &state, ui::script_state &view,
+                 std::size_t total) {
     state.cancelled = std::make_shared<std::atomic<bool>>(false);
     state.failed = 0;
     state.asset_failed = 0;
@@ -543,7 +554,7 @@ void begin_batch(manager &state, ui::script_state &view, std::size_t total) {
 
 /** Rebuilds the stage line only when its step or count changed, since the
     editor redraws every frame while the batch runs. */
-void set_stage_status(manager &state, ui::script_state &view, phase value,
+void set_stage_status(job_manager &state, ui::script_state &view, phase value,
                       std::size_t line, std::size_t total) {
     const int step = static_cast<int>(value);
 
@@ -567,7 +578,7 @@ void set_stage_status(manager &state, ui::script_state &view, phase value,
 
 void generate(core::state &game, std::size_t scene_index,
               std::size_t line_index) {
-    manager &state = voice_manager();
+    job_manager &state = jobs(game);
 
     if (game.script_view == nullptr || game.script_view->voice_busy) {
         return;
@@ -594,7 +605,7 @@ void generate(core::state &game, std::size_t scene_index,
 }
 
 void generate_all(core::state &game) {
-    manager &state = voice_manager();
+    job_manager &state = jobs(game);
 
     if (game.script_view == nullptr || game.script_view->voice_busy) {
         return;
@@ -666,7 +677,13 @@ void remove(core::state &game, std::size_t scene_index,
 }
 
 void update(core::state &game) {
-    manager &state = voice_manager();
+    job_manager *state_ptr = find_jobs(game);
+
+    if (state_ptr == nullptr) {
+        return;
+    }
+
+    job_manager &state = *state_ptr;
     std::deque<std::shared_ptr<voice_job>> finished;
     bool running = false;
 
@@ -753,20 +770,27 @@ void update(core::state &game) {
 }
 
 void cancel(core::state &game) {
-    manager &state = voice_manager();
+    job_manager *state_ptr = find_jobs(game);
+
+    if (state_ptr == nullptr) {
+        return;
+    }
+
+    job_manager &state = *state_ptr;
 
     {
         std::unique_lock<std::mutex> lock(state.mutex);
 
-        if (state.cancelled == nullptr) {
-            return;
-        }
+        if (state.cancelled != nullptr) {
+            state.cancelled->store(true);
 
-        state.cancelled->store(true);
-        state.finished.wait(lock, [&state]() { return state.running.empty(); });
-        state.done.clear();
-        state.cancelled.reset();
-        state.status_phase = -1;
+            state.finished.wait(lock,
+                                [&state]() { return state.running.empty(); });
+
+            state.done.clear();
+            state.cancelled.reset();
+            state.status_phase = -1;
+        }
     }
 
     if (game.online_tasks != nullptr) {
@@ -777,6 +801,13 @@ void cancel(core::state &game) {
     if (game.tasks != nullptr) {
         while (game.tasks->poll()) {
         }
+    }
+
+    {
+        const std::lock_guard<std::mutex> lock(state.backend_mutex);
+
+        state.local_bridge.reset();
+        state.bridge_translation_only = false;
     }
 
     if (game.script_view != nullptr) {

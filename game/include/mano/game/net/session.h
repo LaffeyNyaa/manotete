@@ -9,15 +9,13 @@
 #include <vector>
 
 #include "mano/engine/network/host.h"
-
 #include "mano/game/assets/voice.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
-#include "mano/game/play/driver.h"
-#include "mano/game/play/room.h"
-
 #include "mano/game/net/boot_digests.h"
 #include "mano/game/net/roles.h"
+#include "mano/game/play/driver.h"
+#include "mano/game/play/room.h"
 
 namespace mano::game::data {
 class library_index;
@@ -93,16 +91,6 @@ using session_scene = play::scene;
 using session_map = play::map;
 
 using session_player = play::player;
-
-using notice_event = play::notice;
-
-using history_entry = play::history_line;
-
-/** The standing group whose sprites stay on screen, frozen when somebody
-    speaks. */
-using shown_group = play::shown;
-
-using session_voice_status = play::voice_status;
 
 struct owned_resource {
     std::array<std::uint8_t, hash_size> hash{};

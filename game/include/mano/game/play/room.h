@@ -206,6 +206,10 @@ struct room {
        oldest line never makes two lines share one. */
     std::uint64_t history_next_id = 1;
 
+    /** Bumped on every history mutation so the panel can skip hashing and
+        measuring lines while nothing changed; it is local to this machine. */
+    std::uint64_t history_revision = 0;
+
     std::deque<notice> notices;
     std::uint64_t notice_generation = 0;
 

@@ -1,15 +1,13 @@
-#include "mano/engine/gpu/backend.h"
-
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
+#include <SDL3/SDL.h>
 #include <stb_image_write.h>
 
-#include <SDL3/SDL.h>
-
 #include "mano/engine/core/log.h"
+#include "mano/engine/gpu/backend.h"
 #include "mano/engine/gpu/shader_cache.h"
 #include "mano/engine/i18n/locale.h"
 

@@ -6,7 +6,6 @@
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/online/chat.h"
-
 #include "mano/game/data/model.h"
 #include "mano/game/net/bot_brain.h"
 

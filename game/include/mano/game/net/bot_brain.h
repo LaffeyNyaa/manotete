@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "mano/engine/online/chat.h"
-
 #include "mano/game/data/model.h"
 
 namespace mano::game::net {

@@ -5,7 +5,6 @@
 
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
-
 #include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/state.h"
 #include "mano/game/video/export.h"
@@ -42,7 +41,7 @@ void end_preview(export_job_state &state, core::state &game) {
         return;
     }
 
-    view_swap swap(game, state.preview.get());
+    view_swap swap(game, state.preview);
     ui::script_edit::end_script_preview(game);
 }
 

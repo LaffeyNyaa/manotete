@@ -12,7 +12,6 @@
 #include "mano/inference/log.h"
 #include "mano/inference/ops/tensor.h"
 #include "mano/inference/ops/weights.h"
-
 #include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/state.h"
 #include "mano/inference/tts/synthesizer_state.h"
@@ -237,8 +236,6 @@ synthesizer::synthesizer(const std::string &backbone_path,
 synthesizer::~synthesizer() { cleanup(*impl_); }
 
 std::int32_t synthesizer::sample_rate() const { return pcm_sample_rate; }
-
-std::int32_t synthesizer::vocab_size() const { return impl_->backbone.vocab; }
 
 std::vector<float> synthesizer::encode_speaker(std::span<const std::byte> wav) {
     float *samples = nullptr;

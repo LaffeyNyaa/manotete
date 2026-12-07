@@ -1,5 +1,3 @@
-#include "mano/engine/ui/widgets.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -11,6 +9,7 @@
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/widget_common.h"
+#include "mano/engine/ui/widgets.h"
 
 namespace mano::engine::ui {
 
@@ -95,18 +94,24 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     const rect content = box.inset(padding, vertical, padding, vertical);
 
-    std::string masked;
-
     if (password) {
-        masked.reserve(text.size() * 3u);
+        const std::size_t codepoints =
+            utf8_codepoints_before(text, text.size());
 
-        for (std::size_t index = 0; index < text.size();) {
-            index = utf8_next(text, index);
-            masked += "\xE2\x80\xA2";
+        if (state.mask_codepoints != codepoints) {
+            state.mask.clear();
+            state.mask.reserve(codepoints * 3u);
+
+            for (std::size_t index = 0; index < codepoints; ++index) {
+                state.mask += "\xE2\x80\xA2";
+            }
+
+            state.mask_codepoints = codepoints;
         }
     }
 
-    const std::string_view shown = password ? masked : std::string_view(text);
+    const std::string_view shown =
+        password ? std::string_view(state.mask) : std::string_view(text);
 
     // The field edits byte offsets of the real text but lays out the bullets.
     const auto shown_caret = [&](std::size_t byte) {
@@ -304,7 +309,7 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     const float blink = caret_opacity(
         frame, state, focused || clicked, selecting,
-        clicked || !frame.keys.empty() || typed || !frame.composition.empty());
+        clicked || typed || !frame.composition.empty() || caret_restart(frame));
 
     const float caret_x =
         frame.text->caret_offset(shown, style, shown_caret(state.caret));

@@ -6,7 +6,6 @@
 #include <string_view>
 
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 

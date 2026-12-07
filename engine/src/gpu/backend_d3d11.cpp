@@ -1,5 +1,3 @@
-#include "mano/engine/gpu/backend.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -7,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/gpu/backend.h"
 #include "mano/engine/gpu/d3d11_output.h"
 #include "mano/engine/gpu/d3d11_states.h"
 

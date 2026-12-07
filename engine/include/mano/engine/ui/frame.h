@@ -67,10 +67,13 @@ struct widget_state {
         pointer really moves. */
     point press_position{};
 
-    /** The text the undo history below belongs to, so a screen that swaps in
-        another line drops the history instead of replaying it into the wrong
-        text. */
+    /** The text the undo history below belongs to, refreshed only when the
+        area itself edits the buffer; an idle frame neither compares nor copies
+        it. Undo validates the snapshot lazily when the screen swapped the text.
+     */
     std::string history_text;
+
+    bool history_text_valid = false;
 
     /** Past states of the text area that undo replays; the editor bounds their
         count so the memory stays flat. */
@@ -79,8 +82,13 @@ struct widget_state {
     /** States redo replays after an undo, cleared once a new edit lands. */
     std::vector<text_edit_snapshot> redo;
 
-    bool hovered = false;
     float scroll = 0.0f;
+
+    /** The bullet string a password field paints, rebuilt only when the code
+        point count of its text changes. */
+    std::string mask;
+
+    std::size_t mask_codepoints = static_cast<std::size_t>(-1);
 
     /** The eased offset the dropdown panel paints, while `scroll` stays the
         wheel target, so a wheel step glides there instead of jumping. */

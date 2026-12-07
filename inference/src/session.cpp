@@ -5,6 +5,7 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <utility>
@@ -82,9 +83,9 @@ std::size_t prepare_device(mano_inference &inference, std::int32_t gpu_layers) {
     if (gpu_layers != 0) {
         try {
             inference.gpu = std::make_unique<gpu::device>();
-        } catch (const std::exception &error) {
-            log_record(mano_log_level::Warning, mano_log_stage::GpuAttachError,
-                       error.what());
+        } catch (const std::exception &) {
+            log_record(mano_log_level::Warning,
+                       mano_log_stage::GpuDeviceCreateFailed);
         }
     }
 
@@ -102,19 +103,23 @@ std::size_t prepare_device(mano_inference &inference, std::int32_t gpu_layers) {
     return budget;
 }
 
-const mano_inference_speaker *
+std::optional<std::vector<float>>
 speaker_embedding(mano_inference &inference, const void *speaker_data,
                   std::size_t speaker_size, bool (*cancelled)(void *userdata),
                   void *cancelled_userdata) {
     const std::uint64_t hash = speaker_hash(speaker_data, speaker_size);
-    const mano_inference_speaker *cached = speaker_find(inference, hash);
 
-    if (cached != nullptr) {
-        return cached;
+    {
+        const std::lock_guard lock(inference.speaker_mutex);
+
+        if (const mano_inference_speaker *cached =
+                speaker_find(inference, hash)) {
+            return cached->embedding;
+        }
     }
 
     if (cancelled != nullptr && cancelled(cancelled_userdata)) {
-        return nullptr;
+        return std::nullopt;
     }
 
     const std::uint64_t encode_started = now_ms();
@@ -126,18 +131,20 @@ speaker_embedding(mano_inference &inference, const void *speaker_data,
                 encode_started);
 
     if (cancelled != nullptr && cancelled(cancelled_userdata)) {
-        return nullptr;
+        return std::nullopt;
     }
 
+    const std::lock_guard lock(inference.speaker_mutex);
     mano_inference_speaker *entry = speaker_reserve(inference);
     entry->embedding = std::move(embedding);
     entry->hash = hash;
-    return entry;
+    return entry->embedding;
 }
 
 void speaker_inject(mano_inference &inference, const float *embedding,
                     std::size_t float_count, const void *speaker_data,
                     std::size_t speaker_size) {
+    const std::lock_guard lock(inference.speaker_mutex);
     mano_inference_speaker *entry = speaker_reserve(inference);
     entry->embedding.assign(embedding, embedding + float_count);
     entry->hash = speaker_hash(speaker_data, speaker_size);

@@ -1,8 +1,8 @@
-#include "mano/game/data/model.h"
+#include <string>
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <string>
+#include "mano/game/data/model.h"
 
 namespace {
 

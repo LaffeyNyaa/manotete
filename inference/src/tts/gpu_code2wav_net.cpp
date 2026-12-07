@@ -1,11 +1,10 @@
-#include "mano/inference/tts/gpu_code2wav.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <vector>
 
+#include "mano/inference/tts/gpu_code2wav.h"
 #include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/state.h"
 

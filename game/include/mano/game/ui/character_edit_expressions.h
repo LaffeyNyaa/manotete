@@ -1,7 +1,6 @@
 #pragma once
 
 #include "mano/engine/ui/frame.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/ui/character_edit_layout.h"

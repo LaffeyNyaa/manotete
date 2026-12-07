@@ -9,8 +9,8 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/inference/bridge.h"
-
+#include "mano/engine/core/online_providers.h"
+#include "mano/engine/core/term.h"
 #include "mano/engine/online/http.h"
 
 namespace mano::engine::online {
@@ -22,13 +22,9 @@ struct dashscope_voice_entry {
     std::string status;
 };
 
-/** Provider id of the default online speech vendor. */
-inline constexpr std::string_view dashscope_provider_id =
-    "dashscope-cn-beijing";
-
-/** Default model of the online speech service. */
-inline constexpr std::string_view dashscope_tts_model_id =
-    "cosyvoice-v3.5-plus";
+using core::dashscope_mt_model_id;
+using core::dashscope_provider_id;
+using core::dashscope_tts_model_id;
 
 /** Fast model of the online speech service. */
 inline constexpr std::string_view dashscope_tts_flash_model_id =
@@ -41,9 +37,6 @@ inline constexpr std::string_view dashscope_tts_alt_model_id =
 /** Fast alternative model of the online speech service. */
 inline constexpr std::string_view dashscope_tts_alt_flash_model_id =
     "qwen-audio-3.1-tts-flash";
-
-/** Model of the online translation service. */
-inline constexpr std::string_view dashscope_mt_model_id = "qwen-mt-plus";
 
 /** Fast model of the online translation service. */
 inline constexpr std::string_view dashscope_mt_flash_model_id = "qwen-mt-flash";
@@ -117,7 +110,7 @@ class dashscope_client {
         cancelled or on failure; never throws. */
     bool translate(const std::string &api_key, const std::string &model,
                    const std::string &text, const std::string &target_language,
-                   const engine::inference::term *terms, std::size_t term_count,
+                   const core::term *terms, std::size_t term_count,
                    const std::function<bool()> &cancelled,
                    std::string &out_text) const;
 

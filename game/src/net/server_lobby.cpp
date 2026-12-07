@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -7,18 +5,28 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/net/roles.h"
+#include "mano/game/net/server.h"
 #include "mano/game/net/server_internal.h"
 
 namespace mano::game::net {
 namespace {
 
 /** Records that a peer entered the room, so every later snapshot lists it and
-    the capacity counts it. Returns false when it was already a member. */
-bool mark_joined(server_peer &peer) {
-    if (peer.joined) {
-        return false;
+    the capacity counts it. The capacity is checked here rather than at one
+    message, so no path can make a peer a member into a room that already
+    filled up. */
+join_admission mark_joined(server_state &state, server_peer &peer) {
+    const join_admission admission =
+        admit_member(peer.joined, member_count(state), state.owner->capacity);
+
+    if (admission == join_admission::Full) {
+        server_detail::reject_peer(state, peer, engine::i18n::key::netRoomFull);
+        return admission;
+    }
+
+    if (admission == join_admission::AlreadyMember) {
+        return admission;
     }
 
     peer.joined = true;
@@ -27,7 +35,7 @@ bool mark_joined(server_peer &peer) {
     engine::core::log_info(engine::i18n::key::logPlayerJoined,
                            static_cast<unsigned long long>(peer.id));
 
-    return true;
+    return admission;
 }
 
 /** Tells a player that the role it asked for is not available. */
@@ -92,7 +100,8 @@ void handle_hello(server_state &state, server_peer &peer,
 
     /** The room's capacity counts everyone in the single player list, so a
         computer player already holds a slot of it like a peer does. */
-    if (member_count(state) >= state.owner->capacity) {
+    if (admit_member(false, member_count(state), state.owner->capacity) ==
+        join_admission::Full) {
         reject_peer(state, peer, engine::i18n::key::netRoomFull);
         return;
     }
@@ -156,7 +165,8 @@ void handle_hello(server_state &state, server_peer &peer,
 /** A client tells the room it clicked into it, which is the moment it becomes
     a member: merely previewing the room on the join screen does not count. */
 void handle_join(server_state &state, server_peer &peer) {
-    if (!peer.hello || !mark_joined(peer)) {
+    if (!peer.hello || peer.disconnect_at != 0 ||
+        mark_joined(state, peer) != join_admission::Joined) {
         return;
     }
 
@@ -167,13 +177,16 @@ void handle_join(server_state &state, server_peer &peer) {
     empty claim joins as an observer, which plays no character. */
 void handle_enter(server_state &state, server_peer &peer,
                   const message_claim &claim) {
-    if (!peer.hello || peer.entered) {
+    if (!peer.hello || peer.entered || peer.disconnect_at != 0) {
         return;
     }
 
     /** Entering implies membership, or a client that skipped the join message
-        would play in the room while missing from every player list. */
-    mark_joined(peer);
+        would play in the room while missing from every player list. A full
+        room refuses the claim before any of it is applied. */
+    if (mark_joined(state, peer) == join_admission::Full) {
+        return;
+    }
 
     if (claim_empty(claim)) {
         peer.observer = true;

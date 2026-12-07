@@ -9,7 +9,6 @@
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/play/stage_motion.h"

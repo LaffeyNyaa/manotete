@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "mano/engine/core/hash.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
@@ -268,16 +269,34 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
 
 int tone_count() { return static_cast<int>(data::tts_tone::Count); }
 
-std::vector<std::string> tone_options() {
-    std::vector<std::string> options;
-    options.reserve(static_cast<std::size_t>(tone_count()));
+/** The tone labels, shared with the dropdown popup and rebuilt only when the
+    language changes. */
+std::shared_ptr<const std::vector<std::string>>
+cached_tone_options(script_state &view) {
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
     for (int value = 0; value < tone_count(); ++value) {
-        options.emplace_back(
-            data::tts_tone_label(static_cast<data::tts_tone>(value)));
+        key = engine::core::fnv1a(
+            data::tts_tone_label(static_cast<data::tts_tone>(value)), key);
     }
 
-    return options;
+    if (view.tone_options == nullptr || view.tone_options_key != key) {
+        std::vector<std::string> options;
+
+        options.reserve(static_cast<std::size_t>(tone_count()));
+
+        for (int value = 0; value < tone_count(); ++value) {
+            options.emplace_back(
+                data::tts_tone_label(static_cast<data::tts_tone>(value)));
+        }
+
+        view.tone_options = std::make_shared<const std::vector<std::string>>(
+            std::move(options));
+
+        view.tone_options_key = key;
+    }
+
+    return view.tone_options;
 }
 
 /** Whether the configured speech backend accepts a tone, resolved from the
@@ -313,7 +332,9 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
 
     chrome_dropdown(
         frame, widget_key("voice-tone"),
-        {dropdown_x, top, dropdown_width, row_height}, tone_options(), selected,
+        {dropdown_x, top, dropdown_width, row_height},
+
+        cached_tone_options(state), selected,
 
         state.tone_open, alpha,
         [&game](int index) {

@@ -73,20 +73,21 @@ struct d3d11_output::impl {
 };
 
 std::uint64_t d3d11_output::impl::fingerprint() const {
-    std::uint64_t hash =
-        core::fnv1a(shader_cache_format, std::strlen(shader_cache_format));
+    std::uint64_t hash = core::fnv1a_bytes(shader_cache_format,
+                                           std::strlen(shader_cache_format));
 
-    hash = core::fnv1a(shaders::ui_vert_cso, shaders::ui_vert_cso_size, hash);
+    hash = core::fnv1a_bytes(shaders::ui_vert_cso, shaders::ui_vert_cso_size,
+                             hash);
 
-    hash = core::fnv1a(shaders::ui_cso, shaders::ui_cso_size, hash);
+    hash = core::fnv1a_bytes(shaders::ui_cso, shaders::ui_cso_size, hash);
 
-    hash = core::fnv1a(adapter_description, std::strlen(adapter_description),
-                       hash);
+    hash = core::fnv1a_bytes(adapter_description,
+                             std::strlen(adapter_description), hash);
 
-    hash = core::fnv1a(&adapter_vendor, sizeof(adapter_vendor), hash);
-    hash = core::fnv1a(&adapter_device, sizeof(adapter_device), hash);
-    hash = core::fnv1a(&adapter_revision, sizeof(adapter_revision), hash);
-    hash = core::fnv1a(&adapter_memory, sizeof(adapter_memory), hash);
+    hash = core::fnv1a_bytes(&adapter_vendor, sizeof(adapter_vendor), hash);
+    hash = core::fnv1a_bytes(&adapter_device, sizeof(adapter_device), hash);
+    hash = core::fnv1a_bytes(&adapter_revision, sizeof(adapter_revision), hash);
+    hash = core::fnv1a_bytes(&adapter_memory, sizeof(adapter_memory), hash);
 
     return hash;
 }

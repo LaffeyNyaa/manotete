@@ -1,7 +1,6 @@
 #pragma once
 
 #include "mano/engine/ui/frame.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/ui/character_edit_layout.h"
@@ -21,6 +20,12 @@ void sync_character(core::state &game, character_state &view,
 void draw_fields(core::state &game, frame_state &frame, character_state &view,
                  data::character &entry, const rect &content,
                  const edit_metrics &metrics, panel_block &panel);
+
+/** Draws the red, green and blue channel inputs of the theme color row and
+    saves the character when one changes. */
+void draw_color_channels(core::state &game, frame_state &frame,
+                         character_state &view, data::character &entry,
+                         const rect &control, float top);
 
 /** Draws the voice sample row and the edit message below the expression
     cards. */

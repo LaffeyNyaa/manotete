@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "mano/engine/media/audio.h"
-
 #include "mano/game/play/room.h"
 
 namespace mano::game::play {

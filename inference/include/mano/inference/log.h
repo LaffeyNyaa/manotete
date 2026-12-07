@@ -16,7 +16,7 @@ void set_log_callback(log_callback callback, void *userdata);
 /** Reports a diagnostic record that carries no values. */
 void log_record(mano_log_level level, mano_log_stage stage);
 
-/** Reports a diagnostic record that carries a path, an error or a part name. */
+/** Reports a diagnostic record that carries a path or a model part name. */
 void log_record(mano_log_level level, mano_log_stage stage,
                 std::string_view text);
 

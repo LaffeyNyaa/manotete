@@ -2,7 +2,7 @@
 
 - The desktop build ships one executable: with no arguments it runs the game with a window, while `--import` and `--map` run it headless, without creating a window, renderer, interface, audio device or inference module. On Windows the executable is a windowed one, so its lines reach a terminal only when it was started from one; see [WINDOWS_CONSOLE.md](WINDOWS_CONSOLE.md).
 - Both headless modes read the options saved on that machine and never write them back. Every line, including every refusal, goes through the logging module in the game's current language: a mode that finished exits with `0`, one that refused to continue exits with `1`.
-- Arguments are read left to right, and a launch mode takes the argument after it as its value. `--import` and `--map` cannot be combined; a second launch mode, a missing value or any other argument logs one localized `ERROR` naming the accepted arguments and exits with `1`.
+- Arguments are read left to right, and a launch mode takes the argument after it as its value. `--import` and `--map` cannot be combined; a second launch mode, a missing value or any other argument logs one localized `ERROR` naming the accepted arguments and exits with `1`. A value that begins with `--` counts as missing, so the next option is never taken as a value.
 
 ## `--no-shader-cache`
 

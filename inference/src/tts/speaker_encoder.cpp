@@ -1,5 +1,3 @@
-#include "mano/inference/tts/state.h"
-
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -7,6 +5,7 @@
 #include <vector>
 
 #include "mano/inference/cancel.h"
+#include "mano/inference/tts/state.h"
 
 namespace mano::inference::tts {
 

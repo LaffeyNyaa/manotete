@@ -1,11 +1,8 @@
-#include "mano/game/ui/screens.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -14,6 +11,7 @@
 #include <vector>
 
 #include "mano/engine/core/anim.h"
+#include "mano/engine/core/hash.h"
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/i18n/locale.h"
@@ -22,7 +20,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -31,6 +28,7 @@
 #include "mano/game/ui/scene_edit_form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {
@@ -84,8 +82,6 @@ scene_layout measure_layout(const frame_state &frame) {
     return layout;
 }
 
-float parse_axis(const char *text) { return std::strtof(text, nullptr); }
-
 void sync_fields(scene_state &view, const data::scene &item) {
     // The buffer may be shorter than a stored name, so never split a code
     // point.
@@ -107,26 +103,28 @@ void sync_fields(scene_state &view, const data::scene &item) {
 
 void apply_position(core::state &game, data::map &map_data, data::scene &item,
                     std::size_t axis, const char *text) {
-    const float value = parse_axis(text);
+    const std::optional<float> value = editor::parse_finite_float(text);
 
-    if (!(std::fabs(value - item.position[axis]) > 0.0001f)) {
+    if (!value.has_value() ||
+        !(std::fabs(*value - item.position[axis]) > 0.0001f)) {
         return;
     }
 
-    item.position[axis] = value;
+    item.position[axis] = *value;
     game.data->map_save(map_data);
     game.map_editor.has_floor = false;
 }
 
 void apply_yaw(core::state &game, data::map &map_data, data::scene &item,
                const char *text) {
-    const float degrees = parse_axis(text);
+    const std::optional<float> degrees = editor::parse_finite_float(text);
 
-    if (!(std::fabs(degrees - item.yaw * 180.0f / pi) > 0.0001f)) {
+    if (!degrees.has_value() ||
+        !(std::fabs(*degrees - item.yaw * 180.0f / pi) > 0.0001f)) {
         return;
     }
 
-    item.yaw = degrees * pi / 180.0f;
+    item.yaw = *degrees * pi / 180.0f;
     game.data->map_save(map_data);
 }
 
@@ -140,6 +138,30 @@ std::vector<std::string> music_labels(const data::map &map_data) {
     }
 
     return labels;
+}
+
+/** The labels the open music panel draws; a panel can stay open for many
+    frames, so they are shared with the popup and rebuilt only when the track
+    list or the language behind them changes. */
+std::shared_ptr<const std::vector<std::string>>
+cached_music_labels(scene_state &view, const data::map &map_data) {
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+
+    key = engine::core::fnv1a(map_data.id, key);
+
+    for (const data::music_track &track : map_data.musics) {
+        key = engine::core::fnv1a(track.id, key);
+        key = engine::core::fnv1a(track.name, key);
+    }
+
+    if (view.music_labels == nullptr || view.music_labels_key != key) {
+        view.music_labels = std::make_shared<const std::vector<std::string>>(
+            music_labels(map_data));
+
+        view.music_labels_key = key;
+    }
+
+    return view.music_labels;
 }
 
 int music_selected(const data::map &map_data, const data::scene &item) {
@@ -245,10 +267,12 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
         return;
     }
 
-    const std::vector<std::string> labels = music_labels(map_data);
+    const std::shared_ptr<const std::vector<std::string>> labels =
+        cached_music_labels(view, map_data);
+
     dropdown_state state{view.music_open, music_selected(map_data, item)};
 
-    covered.cover(state.open, row.control, labels.size());
+    covered.cover(state.open, row.control, labels->size());
 
     dropdown_field(frame, id, row.control, labels, state,
                    [&game, &map_data, &item](int picked) {
@@ -474,6 +498,20 @@ void draw_scene_edit(core::state &game) {
 
     section_title(frame, area, origin + position_section_top,
                   tr(engine::i18n::key::scenePosition));
+
+    const bool position_valid =
+        editor::parse_finite_float(view.x.data()).has_value() &&
+        editor::parse_finite_float(view.y.data()).has_value() &&
+        editor::parse_finite_float(view.z.data()).has_value() &&
+        editor::parse_finite_float(view.yaw.data()).has_value();
+
+    if (!position_valid) {
+        label(frame,
+              {area.x, origin + position_section_top, area.w, section_height},
+
+              tr(engine::i18n::key::scenePositionInvalid), 16,
+              engine::ui::theme::error, text_align::Right);
+    }
 
     const row_boxes x_row = split_row(area, origin + x_top);
 

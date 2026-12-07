@@ -15,7 +15,6 @@
 #include "mano/engine/inference/bridge.h"
 #include "mano/engine/online/dashscope.h"
 #include "mano/engine/online/fishaudio.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/assets/voice_pipeline.h"
 #include "mano/game/assets/voiceprint_cache.h"

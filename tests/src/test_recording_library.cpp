@@ -1,7 +1,3 @@
-#include "mano/game/recording/library.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -12,17 +8,19 @@
 #include <thread>
 #include <vector>
 
+#include <catch2/catch_test_macros.hpp>
+
 #include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 #include "mano/game/net/protocol.h"
 #include "mano/game/recording/event.h"
 #include "mano/game/recording/journal.h"
+#include "mano/game/recording/library.h"
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/package.h"
 #include "mano/game/recording/paths.h"
 #include "mano/game/recording/recorder.h"
-
 #include "mano/tests/test_temp_dir.h"
 
 namespace {

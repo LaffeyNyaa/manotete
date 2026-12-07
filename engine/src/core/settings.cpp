@@ -7,10 +7,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mano/engine/core/online_providers.h"
 #include "mano/engine/i18n/locale.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/engine/online/tokenhub.h"
 #include "mano/engine/platform/file.h"
 
 #include "locales_embedded.h"
@@ -21,44 +19,43 @@ namespace {
 
 using json = nlohmann::ordered_json;
 
-/** Provider id of the DeepSeek chat service and the chat model each provider
-    falls back to while none is stored. The dropdown tables live in the game
-    UI, so the engine pins only each provider's first chat model. */
-constexpr std::string_view deepseek_provider_id = "deepseek";
-
+/** The chat model each provider falls back to while none is stored. The
+    dropdown tables live in the game UI, so the engine pins only each
+    provider's first chat model. */
 constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
+
 constexpr std::string_view tokenhub_bots_model_id = "hy4-flash";
 constexpr std::string_view deepseek_bots_model_id = "deepseek-flash";
 
 void fill_online_defaults(settings &target) {
     if (target.online_tts_provider.empty()) {
-        target.online_tts_provider = online::dashscope_provider_id;
+        target.online_tts_provider = dashscope_provider_id;
     }
 
     if (target.online_tts_model.empty()) {
         target.online_tts_model =
-            target.online_tts_provider == online::fishaudio_provider_id
-                ? online::fishaudio_tts_model_id
-                : online::dashscope_tts_model_id;
+            target.online_tts_provider == fishaudio_provider_id
+                ? fishaudio_tts_model_id
+                : dashscope_tts_model_id;
     }
 
     if (target.online_mt_provider.empty()) {
-        target.online_mt_provider = online::dashscope_provider_id;
+        target.online_mt_provider = dashscope_provider_id;
     }
 
     if (target.online_mt_model.empty()) {
         target.online_mt_model =
-            target.online_mt_provider == online::tokenhub_provider_id
-                ? online::tokenhub_mt_model_id
-                : online::dashscope_mt_model_id;
+            target.online_mt_provider == tokenhub_provider_id
+                ? tokenhub_mt_model_id
+                : dashscope_mt_model_id;
     }
 
     if (target.bots_provider.empty()) {
-        target.bots_provider = online::dashscope_provider_id;
+        target.bots_provider = dashscope_provider_id;
     }
 
     if (target.bots_model.empty()) {
-        if (target.bots_provider == online::tokenhub_provider_id) {
+        if (target.bots_provider == tokenhub_provider_id) {
             target.bots_model = tokenhub_bots_model_id;
         } else if (target.bots_provider == deepseek_provider_id) {
             target.bots_model = deepseek_bots_model_id;

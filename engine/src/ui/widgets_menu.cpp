@@ -1,15 +1,15 @@
-#include "mano/engine/ui/widgets.h"
-
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "mano/engine/core/anim.h"
+#include "mano/engine/ui/progress_draw.h"
+#include "mano/engine/ui/scroll_metrics.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/widget_common.h"
+#include "mano/engine/ui/widgets.h"
 
 namespace mano::engine::ui {
 
@@ -126,8 +126,7 @@ rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
 }
 
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
-                    const std::vector<std::string> &options,
-                    [[maybe_unused]] int selected, float reveal,
+                    const std::vector<std::string> &options, float reveal,
                     float opacity) {
     const float shown = std::clamp(reveal, 0.0f, 1.0f);
     const float tone = std::clamp(opacity, 0.0f, 1.0f);
@@ -141,7 +140,8 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
     const float content =
         static_cast<float>(options.size()) * dropdown_item_height;
 
-    const float maximum = std::max(0.0f, content - inner.h);
+    const scroll_metrics metrics = scroll_metrics_for(inner, content);
+    const float maximum = metrics.maximum;
 
     widget_state &state = frame.state(id);
 
@@ -158,24 +158,16 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
         follow_pointer = true;
     }
 
-    const rect track{inner.right() - scrollbar_width + 3.0f, inner.y + 2.0f,
-                     scrollbar_bar, inner.h - 4.0f};
-
-    const float bar_height = std::max(
-        scrollbar_minimum, track.h * (inner.h / std::max(content, 1.0f)));
-
-    const float range = std::max(track.h - bar_height, 0.0f);
-
     if (maximum > 0.0f && frame.interactive && !frame.blocked &&
         frame.mouse_pressed && frame.pressed_id == 0 &&
-        panel.contains(frame.mouse) && frame.mouse.x >= track.x - 3.0f) {
+        panel.contains(frame.mouse) &&
+        frame.mouse.x >= metrics.track.x - 3.0f) {
         frame.pressed_id = id;
         state.dragging = true;
     }
 
-    if (state.dragging && frame.mouse_down && range > 0.0f) {
-        const float local = frame.mouse.y - track.y - bar_height * 0.5f;
-        state.scroll = std::clamp(local / range, 0.0f, 1.0f) * maximum;
+    if (state.dragging && frame.mouse_down && metrics.range > 0.0f) {
+        state.scroll = scroll_metrics_drag_target(metrics, frame.mouse.y);
         follow_pointer = true;
     }
 
@@ -319,30 +311,17 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
 }
 
 void progress_bar(frame_state &frame, const rect &box, float fraction) {
-    const corners radius{box.h * 0.5f};
+    progress_bar_style style;
+    style.radius = corners{box.h * 0.5f};
+    style.track = theme::input;
+    style.border = theme::border;
+    style.fill_top = theme::accent_gradient_top;
+    style.fill_bottom = theme::accent_gradient_bottom;
+    style.text = theme::body_text;
+    style.label_inset = theme::stroke;
+    style.fill_floor = style.radius.top_left;
 
-    frame.draw->fill_rounded(box, theme::input, radius);
-    frame.draw->stroke(box, theme::border, radius, theme::stroke);
-
-    const float amount = std::clamp(fraction, 0.0f, 1.0f);
-
-    if (amount > 0.0f) {
-        frame.draw->fill_gradient(
-            {box.x, box.y, std::max(radius.top_left, box.w * amount), box.h},
-
-            theme::accent_gradient_top, theme::accent_gradient_bottom, radius);
-    }
-
-    char percent[16] = {};
-
-    std::snprintf(percent, sizeof(percent), "%d%%",
-                  static_cast<int>(std::lround(amount * 100.0f)));
-
-    text_style style =
-        make_text_style(14, theme::body_text, text_align::Center);
-
-    style.line_height = box.h - theme::stroke * 2.0f;
-    draw_text(frame, box.inset(theme::stroke), percent, style);
+    draw_progress_bar(*frame.draw, *frame.text, box, fraction, style);
 }
 
 card_result card(frame_state &frame, widget_id id, const rect &box,
@@ -519,8 +498,8 @@ void modal_backdrop(frame_state &frame, float opacity) {
 float scroll_area(frame_state &frame, widget_id id, const rect &box,
                   float content_height) {
     widget_state &state = frame.state(id);
-    const float view_height = box.h;
-    const float maximum = std::max(0.0f, content_height - view_height);
+    const scroll_metrics metrics = scroll_metrics_for(box, content_height);
+    const float maximum = metrics.maximum;
 
     if (maximum <= 0.0f) {
         state.scroll = 0.0f;
@@ -544,25 +523,15 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
             follow_pointer = true;
         }
 
-        const rect track{box.right() - scrollbar_width + 3.0f, box.y + 2.0f,
-                         scrollbar_bar, box.h - 4.0f};
-
-        const float bar_height =
-            std::max(scrollbar_minimum,
-                     track.h * (view_height / std::max(content_height, 1.0f)));
-
-        const float range = std::max(track.h - bar_height, 0.0f);
-
         if (frame.interactive && !frame.blocked && frame.mouse_pressed &&
             frame.pressed_id == 0 && frame.hot(box) &&
-            frame.mouse.x >= track.x - 3.0f) {
+            frame.mouse.x >= metrics.track.x - 3.0f) {
             frame.pressed_id = id;
             state.dragging = true;
         }
 
-        if (state.dragging && frame.mouse_down && range > 0.0f) {
-            const float local = frame.mouse.y - track.y - bar_height * 0.5f;
-            state.scroll = std::clamp(local / range, 0.0f, 1.0f) * maximum;
+        if (state.dragging && frame.mouse_down && metrics.range > 0.0f) {
+            state.scroll = scroll_metrics_drag_target(metrics, frame.mouse.y);
             follow_pointer = true;
         }
 
@@ -593,27 +562,18 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
-    const float view_height = box.h;
-    const float maximum = std::max(0.0f, content_height - view_height);
+    const scroll_metrics metrics = scroll_metrics_for(box, content_height);
 
-    if (maximum <= 0.0f) {
+    if (metrics.maximum <= 0.0f) {
         return;
     }
 
     widget_state &state = frame.state(id);
 
-    const rect track{box.right() - scrollbar_width + 3.0f, box.y + 2.0f,
-                     scrollbar_bar, box.h - 4.0f};
+    const rect track = metrics.track;
 
-    const float bar_height =
-        std::max(scrollbar_minimum,
-                 track.h * (view_height / std::max(content_height, 1.0f)));
-
-    const float range = std::max(track.h - bar_height, 0.0f);
-    const float position = maximum > 0.0f ? offset / maximum : 0.0f;
-
-    const rect bar{track.x, track.y + position * range, scrollbar_bar,
-                   std::min(bar_height, track.h)};
+    const rect bar{track.x, scroll_metrics_bar_y(metrics, offset),
+                   scrollbar_bar, std::min(metrics.bar_height, track.h)};
 
     const bool hot = frame.interactive && !frame.blocked &&
                      box.contains(frame.mouse) &&

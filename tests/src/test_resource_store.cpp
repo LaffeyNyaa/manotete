@@ -1,7 +1,3 @@
-#include "mano/game/net/resource_store.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -10,12 +6,14 @@
 #include <string_view>
 #include <thread>
 
+#include <catch2/catch_test_macros.hpp>
+
 #include "mano/engine/core/sha256.h"
 #include "mano/engine/core/task.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/library_index.h"
-
+#include "mano/game/net/resource_store.h"
+#include "mano/tests/test_files.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -27,8 +25,8 @@ using mano::game::data::library_index;
 using mano::game::net::chunk_size;
 using mano::game::net::hash_size;
 using mano::game::net::resource_store;
-using mano::tests::make_temp_dir;
-using mano::tests::remove_temp_dir;
+using mano::tests::temp_dir;
+using mano::tests::write_file;
 
 void filled_hash(std::uint8_t hash[hash_size], std::uint8_t seed) {
     for (std::size_t index = 0; index < hash_size; ++index) {
@@ -91,18 +89,6 @@ void cache_resource(resource_store &store, const std::uint8_t hash[hash_size],
     REQUIRE(store.at(static_cast<std::size_t>(index))->available);
 }
 
-void write_file(const std::string &path, const std::string &payload) {
-    const std::size_t slash = path.find_last_of('/');
-
-    if (slash != std::string::npos) {
-        static_cast<void>(
-            mano::engine::platform::file::make_dir(path.substr(0, slash)));
-    }
-
-    REQUIRE(mano::engine::platform::file::write(path, payload.data(),
-                                                payload.size()));
-}
-
 void wait_ready(library_index &index) {
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -125,7 +111,8 @@ constexpr std::string_view character_rel = "characters/hiro/character.json";
 } // namespace
 
 TEST_CASE("every missing resource holds the room", "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     task_pool pool(1);
     resource_store store(user_dir, &pool);
 
@@ -152,13 +139,12 @@ TEST_CASE("every missing resource holds the room", "[resource_store]") {
 
     REQUIRE(store.missing_count() == 0);
     REQUIRE(store.available_bytes() == 4096u + 8192u);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("received_bytes counts a partially downloaded resource",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload(chunk_size + 512, 'p');
 
     std::uint8_t hash[hash_size];
@@ -193,13 +179,12 @@ TEST_CASE("received_bytes counts a partially downloaded resource",
     REQUIRE(completed);
     REQUIRE(store.available_bytes() == size);
     REQUIRE(store.received_bytes() == size);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("an unchanged resource is served from the cache",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload = R"({"id":"hiro","name":"Hiro"})";
 
     std::uint8_t hash[hash_size];
@@ -228,13 +213,12 @@ TEST_CASE("an unchanged resource is served from the cache",
     REQUIRE(entry->available);
     REQUIRE(entry->path == second.cache_file(hash, character_rel));
     REQUIRE(second.missing_count() == 0);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a resource whose contents changed is downloaded again",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string before = R"({"id":"hiro","name":"Hiro"})";
     const std::string after = R"({"id":"hiro","name":"Hiroshi"})";
 
@@ -269,13 +253,12 @@ TEST_CASE("a resource whose contents changed is downloaded again",
 
     REQUIRE(deliver(store, index, after));
     REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a fresh session does not trust the old copy of a changed resource",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string before = R"({"id":"hiro","name":"Hiro"})";
 
     const std::string after =
@@ -312,13 +295,12 @@ TEST_CASE("a fresh session does not trust the old copy of a changed resource",
     REQUIRE(index == cached);
     REQUIRE_FALSE(second.at(static_cast<std::size_t>(index))->available);
     REQUIRE(second.missing_count() == 1);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a resource whose bytes do not match its digest is never cached",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string truth = R"({"id":"hiro","name":"Hiro"})";
     const std::string impostor = R"({"id":"hiro","name":"Nope"})";
 
@@ -340,12 +322,11 @@ TEST_CASE("a resource whose bytes do not match its digest is never cached",
 
     REQUIRE_FALSE(cache_hit_waiting(reloaded, hash, character_rel,
                                     static_cast<std::uint32_t>(truth.size())));
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a damaged cache file is a miss", "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload = R"({"id":"hiro","name":"Hiro"})";
 
     std::uint8_t hash[hash_size];
@@ -399,13 +380,12 @@ TEST_CASE("a damaged cache file is a miss", "[resource_store]") {
         REQUIRE(deliver(store, index, payload));
         REQUIRE(store.at(static_cast<std::size_t>(index))->available);
     }
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("identical content under two names shares one cache file",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload = std::string(512, 'v');
 
     std::uint8_t hash[hash_size];
@@ -436,13 +416,12 @@ TEST_CASE("identical content under two names shares one cache file",
     REQUIRE(entry->available);
     REQUIRE(entry->path == shared_path);
     REQUIRE(store.missing_count() == 0);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("the library index finds a manual import by digest",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload = R"({"id":"hiro","name":"Hiro"})";
 
     const std::string path = mano::engine::platform::file::join(
@@ -457,13 +436,12 @@ TEST_CASE("the library index finds a manual import by digest",
 
     REQUIRE(index.find(digest_object(payload)) == path);
     REQUIRE(index.find(digest_object("nobody wrote this")).empty());
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("the library index keeps the first file with the same content",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload = std::string(64, 'i');
 
     const std::string character_path = mano::engine::platform::file::join(
@@ -482,12 +460,11 @@ TEST_CASE("the library index keeps the first file with the same content",
     wait_ready(index);
 
     REQUIRE(index.find(digest_object(payload)) == character_path);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a restarted download starts over", "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload(chunk_size + 512, 'r');
 
     std::uint8_t hash[hash_size];
@@ -528,13 +505,12 @@ TEST_CASE("a restarted download starts over", "[resource_store]") {
 
     REQUIRE(completed);
     REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a cache check in flight is reported for its own resource",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
     const std::string payload = R"({"id":"hiro","name":"Hiro"})";
 
     std::uint8_t hash[hash_size];
@@ -563,13 +539,12 @@ TEST_CASE("a cache check in flight is reported for its own resource",
 
     REQUIRE(second.cache_hit(hash, character_rel,
                              static_cast<std::uint32_t>(payload.size())));
-
-    remove_temp_dir(user_dir);
 }
 
 TEST_CASE("fetchable follows the announced catalog content",
           "[resource_store]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string before = R"({"id":"hiro","name":"Hiro"})";
     const std::string after = R"({"id":"hiro","name":"Hiroshi"})";
@@ -599,6 +574,4 @@ TEST_CASE("fetchable follows the announced catalog content",
 
     REQUIRE(changed == index);
     REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->fetchable);
-
-    remove_temp_dir(user_dir);
 }

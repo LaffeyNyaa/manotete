@@ -1,9 +1,8 @@
-#include "mano/inference/tts/gpu_code2wav.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
 
+#include "mano/inference/tts/gpu_code2wav.h"
 #include "mano/inference/tts/state.h"
 
 namespace mano::inference::tts {

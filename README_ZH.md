@@ -19,7 +19,7 @@ Manotete（缩写 `mano`）是一款使用 C++20 编写的多人在线视觉小�
 需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C++20 工具链（MSVC、Clang 或 GCC）。然后执行：
 
 ```
-python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference]
+python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference] [--no-tests]
 ```
 
 构建产物位于 `build/<工具链>-<配置>/dist`。`--inference` 会额外构建本地推理库并从 HuggingFace 下载 GGUF 模型。Android 构建还需要 Android SDK/NDK 与 JDK，并使用 `ANDROID_KEYSTORE_PATH` 和 `ANDROID_KEYSTORE_PASSWORD` 指定的密钥签名。

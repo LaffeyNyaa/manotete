@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -15,8 +13,8 @@
 
 #include "mano/engine/core/task.h"
 #include "mano/engine/media/audio.h"
-
 #include "mano/game/data/model.h"
+#include "mano/game/net/server.h"
 #include "mano/game/net/server_internal.h"
 #include "mano/game/text/language.h"
 

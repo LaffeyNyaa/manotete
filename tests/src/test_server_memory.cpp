@@ -1,18 +1,20 @@
-#include "mano/game/net/server.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "mano/game/net/server.h"
 
 namespace {
 
 using mano::game::net::hash_size;
 using mano::game::net::server_need_grace_ms;
 using mano::game::net::server_sent_transfer;
+using mano::game::net::server_state_change_interval_ms;
 using mano::game::net::server_upload_budget_bytes;
+using mano::game::net::state_change_due;
 using mano::game::net::transfer_recent_match;
 using mano::game::net::upload_budget_fits;
 
@@ -88,5 +90,48 @@ TEST_CASE("a repeated need matches only inside the grace window",
 
     SECTION("a now earlier than the recorded tick is not recent") {
         REQUIRE_FALSE(transfer_recent_match(sent, hash.data(), 500));
+    }
+}
+
+TEST_CASE("one peer publishes at most one room-state change per interval",
+          "[server_memory]") {
+    std::uint64_t last = 0;
+
+    SECTION("the first change always passes") {
+        REQUIRE(state_change_due(last, 1000));
+    }
+
+    SECTION("a repeat inside the interval is dropped") {
+        REQUIRE(state_change_due(last, 1000));
+        REQUIRE_FALSE(state_change_due(last, 1000));
+
+        REQUIRE_FALSE(
+            state_change_due(last, 1000 + server_state_change_interval_ms - 1));
+    }
+
+    SECTION("the interval boundary admits the next change") {
+        REQUIRE(state_change_due(last, 1000));
+
+        REQUIRE(state_change_due(last, 1000 + server_state_change_interval_ms));
+
+        REQUIRE(
+            state_change_due(last, 1000 + server_state_change_interval_ms * 2));
+    }
+
+    SECTION("a flood inside one window yields exactly one accepted change") {
+        REQUIRE(state_change_due(last, 5000));
+
+        std::uint64_t accepted = 1;
+
+        for (std::uint64_t offset = 1; offset < server_state_change_interval_ms;
+             ++offset) {
+            if (state_change_due(last, 5000 + offset)) {
+                ++accepted;
+            }
+        }
+
+        REQUIRE(accepted == 1);
+
+        REQUIRE(state_change_due(last, 5000 + server_state_change_interval_ms));
     }
 }

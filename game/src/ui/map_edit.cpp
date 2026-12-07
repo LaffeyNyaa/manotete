@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -17,7 +15,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/package.h"
@@ -31,6 +28,7 @@
 #include "mano/game/ui/map_links.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screen_assets.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {
@@ -471,7 +469,7 @@ void draw_map_edit(core::state &game) {
     view.canvas_fade.target = assets_ready ? 1.0f : 0.0f;
     advance_fade(frame, view.canvas_fade);
 
-    if (view.synced_map != editor.map_index || view.meta_signature.empty()) {
+    if (view.synced_map != editor.map_index || !view.meta_ready) {
         view.lines.clear();
         view.floor_open = false;
         view.spawn_open = false;
@@ -483,9 +481,7 @@ void draw_map_edit(core::state &game) {
         editor.music_modal_open = false;
     }
 
-    const std::vector<float> floors = map_data->floors();
-
-    sync_meta(game, view, editor, *map_data, floors);
+    sync_meta(game, view, editor, *map_data);
 
     if (editor.has_floor) {
         editor.floor_memory[map_data->id] = editor.floor_y;
@@ -588,7 +584,7 @@ void draw_map_edit(core::state &game) {
     panel_block floor_covered(frame);
 
     if (assets_ready) {
-        floor_covered.cover(view.floor_open, floor_box, floors.size());
+        floor_covered.cover(view.floor_open, floor_box, view.floors.size());
     }
 
     const bool area_hover = frame.interactive && !frame.blocked &&
@@ -720,7 +716,7 @@ void draw_map_edit(core::state &game) {
     draw_canvas_body(game, frame, view, *map_data, layout, camera, assets_ready,
                      hovered, card_pressed);
 
-    draw_floor_dropdown(frame, editor, view, layout, assets_ready, floors);
+    draw_floor_dropdown(frame, editor, view, layout, assets_ready, view.floors);
     draw_coordinates(frame, layout, editor, unit, assets_ready);
     draw_context_menu(game, frame, editor, view, *map_data, layout);
 

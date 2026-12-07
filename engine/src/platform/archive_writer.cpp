@@ -1,5 +1,3 @@
-#include "mano/engine/platform/archive.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -12,6 +10,7 @@
 #include <zlib.h>
 
 #include "mano/engine/core/bytes.h"
+#include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/archive_format.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/file_failure.h"

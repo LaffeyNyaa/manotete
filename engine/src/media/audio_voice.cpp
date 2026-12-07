@@ -1,5 +1,3 @@
-#include "mano/engine/media/audio.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -9,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/media/audio.h"
 #include "mano/engine/media/audio_normalize.h"
 #include "mano/engine/media/audio_state.h"
 
@@ -273,7 +272,9 @@ void append_voice(audio_state &state, std::uint32_t speaker,
                   std::uint32_t utterance, const clip &chunk,
                   const float source_position[3], bool last, int source_scene,
                   bool source_indoor_echo, const void *owner) {
-    if (state.stream == nullptr || (chunk.samples.empty() && !last)) {
+    if (state.stream == nullptr ||
+        (!chunk.samples.empty() && chunk.sample_rate <= 0) ||
+        (chunk.samples.empty() && !last)) {
         return;
     }
 

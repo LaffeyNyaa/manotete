@@ -1,7 +1,7 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <memory>
 #include <string>
+
+#include <catch2/catch_test_macros.hpp>
 
 #include "mano/game/core/state.h"
 #include "mano/game/ui/state.h"

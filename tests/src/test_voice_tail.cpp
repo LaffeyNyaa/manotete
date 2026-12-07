@@ -1,11 +1,11 @@
-#include "mano/game/assets/voice_tail.h"
+#include <cstdint>
+#include <utility>
+#include <vector>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstdint>
-#include <utility>
-#include <vector>
+#include "mano/game/assets/voice_tail.h"
 
 namespace {
 

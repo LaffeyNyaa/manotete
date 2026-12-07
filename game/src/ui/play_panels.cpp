@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -10,12 +8,12 @@
 #include <utility>
 #include <vector>
 
+#include "mano/engine/core/hash.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/net/protocol.h"
@@ -25,6 +23,7 @@
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {
@@ -105,6 +104,32 @@ void draw_empty(frame_state &frame, const rect &body, std::string_view text,
     y += empty_line_height;
 }
 
+/** Folds every field a history line's measured blocks depend on, so a line
+    rewritten in place is re-measured while its untouched neighbours are not. */
+std::uint64_t history_source_hash(const play::history_line &entry) {
+    std::uint64_t hash = engine::core::fnv1a(entry.text);
+
+    hash = engine::core::fnv1a(entry.name.empty() ? "" : "named", hash);
+    hash = engine::core::fnv1a(entry.voiced ? "voiced" : "plain", hash);
+
+    hash = engine::core::fnv1a(entry.preset_voiced ? "preset" : "synthesized",
+                               hash);
+
+    hash = engine::core::fnv1a(entry.bot ? "bot" : "person", hash);
+
+    for (const std::string &piece : entry.utterance_texts) {
+        hash = engine::core::fnv1a(piece, hash);
+    }
+
+    if (!entry.utterances.empty()) {
+        hash = engine::core::fnv1a_bytes(
+            entry.utterances.data(),
+            entry.utterances.size() * sizeof(std::uint32_t), hash);
+    }
+
+    return hash;
+}
+
 void draw_history(core::state &game, frame_state &frame, play_state &state,
                   float opacity) {
     const play::room &room = *core::active_play_room(game);
@@ -140,11 +165,6 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     text_style distant_style = body_style;
     distant_style.tint = engine::ui::theme::secondary.scaled_alpha(opacity);
 
-    std::vector<float> &heights = state.history_heights;
-
-    heights.clear();
-    heights.reserve(room.history.size());
-
     const std::string_view text_notice =
         engine::i18n::tr(engine::i18n::key::playHistoryAiTextNotice);
 
@@ -172,85 +192,131 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         std::max(1.0f, body.w - history_scroll_gutter - column_width -
                            history_voice_column_gap);
 
-    /** One text block of a record: a whole unvoiced line, or one utterance that
-        carries its voice control beside it. `offset` is the measured distance
-        from the record's first block, so the draw pass reuses the measurement
-        instead of summing the heights again. */
-    struct record_block {
-        std::string text;
-        float height = 0.0f;
-        float offset = 0.0f;
-        std::uint32_t utterance = 0;
-    };
+    /** The measured list survives between frames: the room's history revision
+        says whether any line changed, its source hash decides which one, and a
+        language, width or scale change re-measures the whole list because it
+        moves the wrap and the localized annotations. */
+    history_layout_view &layout = state.history_layout;
 
-    std::vector<std::vector<record_block>> blocks;
-    blocks.reserve(room.history.size());
+    const std::string_view language = engine::i18n::language();
+
+    if (layout.width != text_width || layout.scale != frame.scale ||
+        std::string_view(layout.language) != language) {
+        layout.entries.clear();
+        layout.width = text_width;
+        layout.scale = frame.scale;
+        layout.language = std::string(language);
+    }
+
+    if (layout.revision != room.history_revision ||
+        layout.entries.size() != room.history.size()) {
+        if (!layout.entries.empty() &&
+            layout.entries.front().id != room.history.front().id) {
+            std::size_t kept = layout.entries.size();
+
+            for (std::size_t index = 0; index < layout.entries.size();
+                 ++index) {
+                if (layout.entries[index].id == room.history.front().id) {
+                    kept = index;
+                    break;
+                }
+            }
+
+            layout.entries.erase(layout.entries.begin(),
+                                 layout.entries.begin() +
+                                     static_cast<std::ptrdiff_t>(kept));
+        }
+
+        if (layout.entries.size() > room.history.size()) {
+            layout.entries.resize(room.history.size());
+        }
+
+        for (std::size_t index = 0; index < layout.entries.size(); ++index) {
+            if (layout.entries[index].id != room.history[index].id ||
+                layout.entries[index].source_hash !=
+                    history_source_hash(room.history[index])) {
+                layout.entries.resize(index);
+                break;
+            }
+        }
+
+        for (std::size_t index = layout.entries.size();
+             index < room.history.size(); ++index) {
+            const play::history_line &entry = room.history[index];
+
+            history_layout_entry measured;
+            measured.id = entry.id;
+            measured.source_hash = history_source_hash(entry);
+
+            /** A broadcast line has no speaker, so it takes only its text's
+                height; an empty name would leave a blank band above it. */
+            const float name_height =
+                entry.name.empty() ? 0.0f : history_name_height;
+
+            const bool per_utterance =
+                entry.voiced &&
+                entry.utterance_texts.size() == entry.utterances.size() &&
+                !entry.utterance_texts.empty();
+
+            if (per_utterance) {
+                measured.blocks.reserve(entry.utterance_texts.size());
+
+                for (std::size_t piece = 0;
+                     piece < entry.utterance_texts.size(); ++piece) {
+                    history_block block;
+
+                    block.text = entry.utterance_texts[piece];
+                    block.utterance = entry.utterances[piece];
+
+                    measured.blocks.push_back(std::move(block));
+                }
+            } else {
+                history_block block;
+
+                block.text = entry.text;
+
+                measured.blocks.push_back(std::move(block));
+            }
+
+            if (entry.voiced) {
+                if (!entry.preset_voiced) {
+                    measured.blocks.back().text.append(
+                        entry.bot ? text_voice_notice : voice_notice);
+                }
+            } else if (entry.bot) {
+                measured.blocks.back().text.append(text_notice);
+            }
+
+            float text_height = 0.0f;
+
+            for (std::size_t piece_index = 0;
+                 piece_index < measured.blocks.size(); ++piece_index) {
+                history_block &block = measured.blocks[piece_index];
+
+                block.height = frame.text->measure_height(
+                    block.text, body_style, text_width);
+
+                block.offset = text_height;
+                text_height += block.height;
+
+                if (piece_index + 1 < measured.blocks.size()) {
+                    text_height += history_utterance_gap;
+                }
+            }
+
+            measured.entry_height =
+                name_height + text_height + history_entry_gap;
+
+            layout.entries.push_back(std::move(measured));
+        }
+
+        layout.revision = room.history_revision;
+    }
 
     float content_height = 0.0f;
 
-    for (const play::history_line &entry : room.history) {
-        /** A broadcast line has no speaker, so it takes only its text's
-            height; an empty name would leave a blank band above it. */
-        const float name_height =
-            entry.name.empty() ? 0.0f : history_name_height;
-
-        std::vector<record_block> record;
-
-        const bool per_utterance =
-            entry.voiced &&
-            entry.utterance_texts.size() == entry.utterances.size() &&
-            !entry.utterance_texts.empty();
-
-        if (per_utterance) {
-            record.reserve(entry.utterance_texts.size());
-
-            for (std::size_t piece = 0; piece < entry.utterance_texts.size();
-                 ++piece) {
-                record_block block;
-
-                block.text = entry.utterance_texts[piece];
-                block.utterance = entry.utterances[piece];
-
-                record.push_back(std::move(block));
-            }
-        } else {
-            record_block block;
-
-            block.text = entry.text;
-
-            record.push_back(std::move(block));
-        }
-
-        if (entry.voiced) {
-            if (!entry.preset_voiced) {
-                record.back().text.append(entry.bot ? text_voice_notice
-                                                    : voice_notice);
-            }
-        } else if (entry.bot) {
-            record.back().text.append(text_notice);
-        }
-
-        float text_height = 0.0f;
-
-        for (std::size_t piece_index = 0; piece_index < record.size();
-             ++piece_index) {
-            record_block &block = record[piece_index];
-
-            block.height =
-                frame.text->measure_height(block.text, body_style, text_width);
-
-            block.offset = text_height;
-            text_height += block.height;
-
-            if (piece_index + 1 < record.size()) {
-                text_height += history_utterance_gap;
-            }
-        }
-
-        heights.push_back(name_height + text_height + history_entry_gap);
-        content_height += heights.back();
-
-        blocks.push_back(std::move(record));
+    for (const history_layout_entry &measured : layout.entries) {
+        content_height += measured.entry_height;
     }
 
     const auto voice_button = [&](widget_id id, const rect &box,
@@ -282,12 +348,13 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     for (std::size_t index = 0; index < room.history.size(); ++index) {
         const play::history_line &entry = room.history[index];
 
-        const float entry_height = heights[index];
+        const history_layout_entry &measured = layout.entries[index];
+        const float entry_height = measured.entry_height;
 
         const float name_height =
             entry.name.empty() ? 0.0f : history_name_height;
 
-        const std::vector<record_block> &record = blocks[index];
+        const std::vector<history_block> &record = measured.blocks;
 
         if (y + entry_height >= body.y && y <= body.bottom()) {
             const engine::ui::color name_tint =
@@ -312,7 +379,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
             const float record_top = y + name_height;
 
-            for (const record_block &block : record) {
+            for (const history_block &block : record) {
                 const float piece_y = record_top + block.offset;
 
                 frame.text->draw(*frame.draw, block.text,

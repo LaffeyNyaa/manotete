@@ -1,25 +1,21 @@
-#include "mano/game/recording/library_worker.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
 
-#include <nlohmann/json.hpp>
-
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/net/protocol.h"
 #include "mano/game/recording/event.h"
 #include "mano/game/recording/journal.h"
+#include "mano/game/recording/library_worker.h"
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
 #include "mano/game/recording/recorder.h"
@@ -35,7 +31,6 @@ namespace keys = engine::i18n::key;
 constexpr std::uint64_t short_recording_ms = 180000;
 
 using file::native_path;
-using json = nlohmann::ordered_json;
 
 std::uint64_t directory_size(const std::string &directory) {
     std::uint64_t total = 0;
@@ -74,23 +69,8 @@ struct prune_candidate {
 /** read_manifest reports a manifest of another format version as unreadable,
     but such a recording must not be repaired as if it were interrupted. */
 bool manifest_has_incompatible_version(const std::string &directory) {
-    try {
-        const json root =
-            json::parse(file::read_text(file::join(directory, manifest_name)),
-                        nullptr, false);
-
-        if (!root.is_object()) {
-            return false;
-        }
-
-        const auto version = root.find("format_version");
-
-        return version != root.end() && version->is_number_integer() &&
-               !format_version_supported(
-                   static_cast<int>(version->get<std::int64_t>()));
-    } catch (const std::exception &) {
-        return false;
-    }
+    const std::optional<int> version = manifest_format_version(directory);
+    return version.has_value() && !format_version_supported(*version);
 }
 
 bool fail_text(std::string &error, const std::string &detail,
@@ -101,7 +81,8 @@ bool fail_text(std::string &error, const std::string &detail,
 
 /** Turns an interrupted recording directory into a finalized one. The journal
     holds every event and the partial manifest keeps whatever the session that
-    crashed already wrote. */
+    crashed already wrote, including the versions the legacy voice pairing
+    needs, so only a missing or zero version takes this build's value. */
 bool finalize_recording(const std::string &directory, const std::string &name,
                         const manifest *partial, manifest &out,
                         std::string &error) {
@@ -114,8 +95,15 @@ bool finalize_recording(const std::string &directory, const std::string &name,
     }
 
     manifest repaired = partial != nullptr ? *partial : manifest{};
-    repaired.format_version = format_version;
-    repaired.protocol_version = static_cast<int>(net::protocol_version);
+
+    if (repaired.format_version == 0) {
+        repaired.format_version = format_version;
+    }
+
+    if (repaired.protocol_version == 0) {
+        repaired.protocol_version = static_cast<int>(net::protocol_version);
+    }
+
     repaired.name = name;
     repaired.recovered = true;
 

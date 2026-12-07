@@ -76,23 +76,23 @@ float text_engine::line_height(const text_style &style) const {
 
 float text_engine::measure(std::string_view text,
                            const text_style &style) const {
-    const text_layout &built =
+    const std::shared_ptr<const text_layout> built =
         get_layout(impl_->state, text, style, 0.0f, false, false);
 
-    return built.width;
+    return built->width;
 }
 
 float text_engine::measure_height(std::string_view text,
                                   const text_style &style, float width) const {
-    const text_layout &built =
+    const std::shared_ptr<const text_layout> built =
         get_layout(impl_->state, text, style, width, style.wrap, false);
 
-    return built.height;
+    return built->height;
 }
 
-const text_detail::text_layout &text_engine::layout(std::string_view text,
-                                                    const text_style &style,
-                                                    float width) const {
+std::shared_ptr<const text_detail::text_layout>
+text_engine::layout(std::string_view text, const text_style &style,
+                    float width) const {
     return text_detail::get_layout(impl_->state, text, style, width, style.wrap,
                                    style.ellipsis);
 }
@@ -101,7 +101,7 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
                         const text_style &style) {
     text_engine_state &state = impl_->state;
 
-    const text_layout &built =
+    const std::shared_ptr<const text_layout> built =
         get_layout(state, text, style, box.w, style.wrap, style.ellipsis);
 
     const font_face face = state.rasterizer.canonical_face(style.face);
@@ -111,7 +111,7 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
                                   ? style.line_height
                                   : natural_line_height(state, face, size);
 
-    const float block_height = built.height;
+    const float block_height = built->height;
 
     float pen_y = box.y + (style.center_vertical
                                ? std::max(0.0f, (box.h - block_height) * 0.5f)
@@ -132,10 +132,10 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
 
     std::size_t revealed = 0;
 
-    for (std::size_t index = 0; index < built.lines.size(); ++index) {
-        const std::string &line = built.lines[index];
+    for (std::size_t index = 0; index < built->lines.size(); ++index) {
+        const std::string &line = built->lines[index];
 
-        revealed = built.line_starts[index];
+        revealed = built->line_starts[index];
 
         const float band_top = pen_y - band_slack;
         const float band_bottom = pen_y + line_span + band_slack;
@@ -153,7 +153,7 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
             continue;
         }
 
-        const float line_width = built.line_widths[index];
+        const float line_width = built->line_widths[index];
 
         float pen_x = box.x;
 
@@ -250,17 +250,17 @@ void text_engine::elide(std::string_view text, const text_style &style,
     adjusted.wrap = false;
     adjusted.ellipsis = true;
 
-    const text_layout &built =
+    const std::shared_ptr<const text_layout> built =
         get_layout(state, text, adjusted, width, false, true);
 
     out.clear();
 
-    for (std::size_t index = 0; index < built.lines.size(); ++index) {
+    for (std::size_t index = 0; index < built->lines.size(); ++index) {
         if (index > 0) {
             out.push_back('\n');
         }
 
-        out.append(built.lines[index]);
+        out.append(built->lines[index]);
     }
 }
 

@@ -13,7 +13,6 @@
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
-
 #include "mano/game/data/naming.h"
 #include "mano/game/data/package_shared.h"
 

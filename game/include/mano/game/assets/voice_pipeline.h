@@ -14,7 +14,6 @@
 
 #include "mano/engine/inference/bridge.h"
 #include "mano/engine/online/dashscope.h"
-
 #include "mano/game/assets/voice.h"
 #include "mano/game/assets/voice_tail.h"
 #include "mano/game/assets/voiceprint_cache.h"

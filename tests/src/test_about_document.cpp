@@ -1,8 +1,8 @@
-#include "mano/game/about/document.h"
+#include <string>
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <string>
+#include "mano/game/about/document.h"
 
 namespace {
 

@@ -1,8 +1,29 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 namespace mano::tests {
+
+/**
+ * Owns a unique directory under the system temporary path and removes it on
+ * destruction, so a failing assertion does not leak the tree.
+ */
+class temp_dir {
+  public:
+    temp_dir();
+    ~temp_dir();
+
+    temp_dir(const temp_dir &) = delete;
+    temp_dir &operator=(const temp_dir &) = delete;
+
+    /** The UTF-8 path of the created directory. */
+    const std::string &path() const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
 
 /** Creates a unique directory under the system temporary path. */
 std::string make_temp_dir();

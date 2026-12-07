@@ -2,8 +2,9 @@ import concurrent.futures
 import sys
 import time
 
+import common.paths
+import common.process
 import format.commands
-import format.common
 import format.concurrent
 import format.report
 import format.targets
@@ -11,11 +12,11 @@ import format.targets
 
 def main() -> int:
     start = time.perf_counter()
-    root = format.common.repository_root()
-    format.common.require_repository_root(root)
+    root = common.paths.repository_root()
+    common.paths.require_repository_root(root)
 
     targets = format.targets.collect_targets(root)
-    format.targets._skip_without_config(root, targets)
+    format.targets._require_config(root, targets)
 
     if not format.commands.require_tools(targets):
         return 1
@@ -34,7 +35,7 @@ def main() -> int:
             max_workers=format.concurrent._cpu_workers()
         ) as cpu_pool,
     ):
-        before = format.concurrent._snapshot_parallel(candidates, io_pool)
+        before = dict(targets.text_data)
 
         outcomes, post_jobs = format.concurrent._run_stages_parallel(
             root, targets, prettier_executable, io_pool
@@ -68,7 +69,7 @@ def main() -> int:
 
         format.report.report(listed, unchanged, failed, newline, targets.skipped, root)
 
-        print(f"elapsed: {format.common._format_duration(time.perf_counter() - start)}")
+        print(f"elapsed: {common.process.format_duration(time.perf_counter() - start)}")
 
     # Normalize the exit code to 0 (all good) or 1 (anything to report).
     return 1 if failed else 0

@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/room.h"
@@ -170,6 +169,30 @@ bool load_replay_source(const std::string &directory, replay_source &out,
                                                out.available_utterances.end()),
                                    out.available_utterances.end());
 
+    out.voice_schedule.reserve(out.events.size());
+
+    for (std::size_t index = 0; index < out.events.size(); ++index) {
+        const event &value = out.events[index];
+
+        if (value.kind != event_kind::Voice) {
+            continue;
+        }
+
+        if (value.voice.duration_ms != 0) {
+            out.voice_schedule.push_back(index);
+        }
+
+        if (value.voice.utterance != 0) {
+            out.utterance_events.emplace(value.voice.utterance, index);
+        }
+    }
+
+    std::stable_sort(out.voice_schedule.begin(), out.voice_schedule.end(),
+                     [&out](std::size_t left, std::size_t right) {
+                         return out.events[left].voice.start_ms <
+                                out.events[right].voice.start_ms;
+                     });
+
     return true;
 }
 
@@ -207,17 +230,6 @@ void pair_legacy_voice_utterances(std::vector<event> &events) {
         claimed[matched] = true;
         chat.chat.utterance = events[matched].voice.utterance;
     }
-}
-
-const play::character *find_character(const replay_source &source,
-                                      const std::string &id) {
-    for (const play::character &candidate : source.characters) {
-        if (candidate.id == id) {
-            return &candidate;
-        }
-    }
-
-    return nullptr;
 }
 
 play::room base_room(const replay_source &source) {
@@ -374,21 +386,6 @@ std::vector<std::size_t> voices_at(const std::vector<event> &events,
     }
 
     return result;
-}
-
-const voice_event *spanning_voice(const std::vector<event> &events,
-                                  std::uint64_t time_ms) {
-    for (const event &value : events) {
-        if (value.kind != event_kind::Voice || time_ms < value.voice.start_ms) {
-            continue;
-        }
-
-        if (time_ms - value.voice.start_ms < value.voice.duration_ms) {
-            return &value.voice;
-        }
-    }
-
-    return nullptr;
 }
 
 std::uint64_t seek_time_ms(double seconds, std::uint64_t duration_ms) {

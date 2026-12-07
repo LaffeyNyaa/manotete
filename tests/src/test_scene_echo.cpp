@@ -1,15 +1,13 @@
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/model.h"
 #include "mano/game/data/package.h"
-
+#include "mano/tests/test_files.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -18,16 +16,14 @@ using mano::game::data::export_map;
 using mano::game::data::import_map;
 using mano::game::data::map;
 using mano::game::data::store;
-
-void write_file(const std::string &path, const std::string &text) {
-    std::ofstream stream(path, std::ios::binary);
-    stream << text;
-}
+using mano::tests::temp_dir;
+using mano::tests::write_file;
 
 } // namespace
 
 TEST_CASE("map scenes roundtrip indoor_echo", "[data_io][scene_echo]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     {
         store user_store(user_dir);
@@ -49,13 +45,12 @@ TEST_CASE("map scenes roundtrip indoor_echo", "[data_io][scene_echo]") {
         REQUIRE(loaded.scenes[1].name == "hall");
         REQUIRE_FALSE(loaded.scenes[1].indoor_echo);
     }
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a map json without indoor_echo defaults it to false",
           "[data_io][scene_echo]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const temp_dir temp;
+    const std::string &user_dir = temp.path();
 
     const std::string map_dir =
         mano::engine::platform::file::join(user_dir, "maps/m_1");
@@ -78,13 +73,13 @@ TEST_CASE("a map json without indoor_echo defaults it to false",
     REQUIRE(loaded.scenes.size() == 2);
     REQUIRE_FALSE(loaded.scenes[0].indoor_echo);
     REQUIRE(loaded.scenes[1].indoor_echo);
-
-    mano::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("a map package carries indoor_echo", "[package][scene_echo]") {
-    const std::string source_dir = mano::tests::make_temp_dir();
-    const std::string target_dir = mano::tests::make_temp_dir();
+    const temp_dir source_temp;
+    const temp_dir target_temp;
+    const std::string &source_dir = source_temp.path();
+    const std::string &target_dir = target_temp.path();
     const std::string package_path = source_dir + "/echo.manomap";
 
     {
@@ -115,7 +110,4 @@ TEST_CASE("a map package carries indoor_echo", "[package][scene_echo]") {
         REQUIRE(target.maps()[index].scenes[0].indoor_echo);
         REQUIRE_FALSE(target.maps()[index].scenes[1].indoor_echo);
     }
-
-    mano::tests::remove_temp_dir(source_dir);
-    mano::tests::remove_temp_dir(target_dir);
 }

@@ -1,11 +1,10 @@
-#include "mano/inference/tts/gpu_pipeline.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 
+#include "mano/inference/tts/gpu_pipeline.h"
 #include "mano/inference/tts/state.h"
 #include "mano/inference/tts/weights.h"
 

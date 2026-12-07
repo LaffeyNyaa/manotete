@@ -54,8 +54,9 @@ class text_engine {
 
     /** The visual rows the text wraps into inside a box of the given width,
        with each row's source start, so a multi-line editor maps its caret and
-        selection through the same rows it draws. */
-    const text_detail::text_layout &
+        selection through the same rows it draws. The shared owner keeps the
+        layout alive even after the cache evicts its entry. */
+    std::shared_ptr<const text_detail::text_layout>
     layout(std::string_view text, const text_style &style, float width) const;
 
     /** Lays the text out inside a box and adds its glyphs to the draw list;

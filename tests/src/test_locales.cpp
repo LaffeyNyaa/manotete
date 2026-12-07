@@ -1,10 +1,10 @@
-#include "mano/engine/i18n/locale.h"
-
-#include <catch2/catch_test_macros.hpp>
-
 #include <cstddef>
 #include <string>
 #include <string_view>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "mano/engine/i18n/locale.h"
 
 namespace {
 

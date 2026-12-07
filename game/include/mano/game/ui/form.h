@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
-#include <optional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +13,9 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
+#include "mano/game/ui/input_block.h"
+#include "mano/game/ui/panel_block.h"
+#include "mano/game/ui/screen.h"
 
 namespace mano::game::ui {
 
@@ -110,24 +113,25 @@ inline float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     return state.reveal;
 }
 
-/** Queues the option panel of a dropdown the caller already drew a value button
-    for, so it paints above everything else; reports the picked option, or -1.
-    A press outside the panel closes it and must not reach the control under
-    it. */
-inline int dropdown_animated(frame_state &frame, widget_id id,
-                             const rect &value_box,
-                             const std::vector<std::string> &options,
-                             int &selected, bool &open, float opacity = 1.0f) {
-    if (options.empty()) {
+namespace dropdown_detail {
+
+/** Shared animation and hit handling of a dropdown's option panel; `queued`
+    runs only while the panel is visible, so the caller decides how its labels
+    outlive this frame without copying them on every idle frame. */
+template <typename Queue>
+inline int animate(frame_state &frame, widget_id id, const rect &value_box,
+                   std::size_t option_count, int &selected, bool &open,
+                   Queue &&queued) {
+    if (option_count == 0) {
         return -1;
     }
 
-    if (selected < 0 || static_cast<std::size_t>(selected) >= options.size()) {
+    if (selected < 0 || static_cast<std::size_t>(selected) >= option_count) {
         selected = 0;
     }
 
     if (open && frame.mouse_pressed && !value_box.contains(frame.mouse) &&
-        !engine::ui::dropdown_panel_box(frame, value_box, options.size(),
+        !engine::ui::dropdown_panel_box(frame, value_box, option_count,
                                         frame.state(id).reveal)
              .contains(frame.mouse)) {
         open = false;
@@ -139,8 +143,8 @@ inline int dropdown_animated(frame_state &frame, widget_id id,
     int picked = -1;
 
     if (open && reveal >= 1.0f) {
-        picked = engine::ui::dropdown_panel_pick(frame, id, value_box,
-                                                 options.size());
+        picked =
+            engine::ui::dropdown_panel_pick(frame, id, value_box, option_count);
 
         if (picked >= 0) {
             selected = picked;
@@ -149,17 +153,88 @@ inline int dropdown_animated(frame_state &frame, widget_id id,
     }
 
     if (reveal > 0.0f) {
-        frame.popups.push_back([&frame, id, value_box, options,
-                                shown = selected, reveal, opacity] {
-            engine::ui::dropdown_panel(frame, id, value_box, options, shown,
-                                       reveal, opacity);
-        });
+        queued(reveal);
     }
 
     return picked;
 }
 
+inline void field_value(frame_state &frame, widget_id id, const rect &value_box,
+                        std::string_view shown, dropdown_state &state,
+                        bool enabled, float opacity) {
+    engine::ui::dropdown_button(frame, id, value_box, shown, state.open,
+                                enabled, opacity);
+}
+
+inline void clamp_selected(dropdown_state &state, std::size_t count) {
+    if (state.selected < 0 ||
+        static_cast<std::size_t>(state.selected) >= count) {
+        state.selected = 0;
+    }
+}
+
+} // namespace dropdown_detail
+
+/** Queues the option panel of a dropdown from options the caller keeps alive
+    between frames; sharing them avoids copying the whole list into the popup
+    on every frame the panel is open. */
+inline int
+dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
+                  std::shared_ptr<const std::vector<std::string>> options,
+                  int &selected, bool &open, float opacity = 1.0f) {
+    const std::size_t count = options == nullptr ? 0 : options->size();
+
+    return dropdown_detail::animate(
+        frame, id, value_box, count, selected, open,
+        [&frame, id, value_box, options, opacity](float reveal) {
+            frame.popups.push_back(
+                [&frame, id, value_box, options, reveal, opacity] {
+                    engine::ui::dropdown_panel(frame, id, value_box, *options,
+                                               reveal, opacity);
+                });
+        });
+}
+
+inline int dropdown_animated(frame_state &frame, widget_id id,
+                             const rect &value_box,
+                             const std::vector<std::string> &options,
+                             int &selected, bool &open, float opacity = 1.0f) {
+    return dropdown_detail::animate(
+        frame, id, value_box, options.size(), selected, open,
+        [&frame, id, value_box, &options, opacity](float reveal) {
+            frame.popups.push_back(
+                [&frame, id, value_box, options, reveal, opacity] {
+                    engine::ui::dropdown_panel(frame, id, value_box, options,
+                                               reveal, opacity);
+                });
+        });
+}
+
 /** Draws a dropdown value button whose option panel is queued as a popup. */
+inline void
+dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
+               std::shared_ptr<const std::vector<std::string>> options,
+               dropdown_state &state, const std::function<void(int)> &on_pick,
+               bool enabled = true, float opacity = 1.0f) {
+    if (options == nullptr || options->empty()) {
+        return;
+    }
+
+    dropdown_detail::clamp_selected(state, options->size());
+
+    dropdown_detail::field_value(
+        frame, id, value_box,
+        (*options)[static_cast<std::size_t>(state.selected)], state, enabled,
+        opacity);
+
+    const int picked = dropdown_animated(frame, id, value_box, options,
+                                         state.selected, state.open, opacity);
+
+    if (picked >= 0) {
+        on_pick(picked);
+    }
+}
+
 inline void dropdown_field(frame_state &frame, widget_id id,
                            const rect &value_box,
                            const std::vector<std::string> &options,
@@ -170,14 +245,11 @@ inline void dropdown_field(frame_state &frame, widget_id id,
         return;
     }
 
-    if (state.selected < 0 ||
-        static_cast<std::size_t>(state.selected) >= options.size()) {
-        state.selected = 0;
-    }
+    dropdown_detail::clamp_selected(state, options.size());
 
-    engine::ui::dropdown_button(
+    dropdown_detail::field_value(
         frame, id, value_box, options[static_cast<std::size_t>(state.selected)],
-        state.open, enabled, opacity);
+        state, enabled, opacity);
 
     const int picked = dropdown_animated(frame, id, value_box, options,
                                          state.selected, state.open, opacity);
@@ -186,51 +258,6 @@ inline void dropdown_field(frame_state &frame, widget_id id,
         on_pick(picked);
     }
 }
-
-/** Keeps every control drawn inside its scope from reacting, as under a modal
-    or a full-screen panel. */
-class input_block {
-  public:
-    explicit input_block(frame_state &frame)
-        : frame_(frame), saved_(frame.interactive) {
-        frame_.interactive = false;
-    }
-
-    ~input_block() { frame_.interactive = saved_; }
-
-    input_block(const input_block &) = delete;
-    input_block &operator=(const input_block &) = delete;
-
-  private:
-    frame_state &frame_;
-    bool saved_;
-};
-
-/** Keeps the controls a dropdown panel covers from taking its clicks while the
-    rest of the screen still reacts, so an outside press can close it. */
-class panel_block {
-  public:
-    explicit panel_block(frame_state &frame) : frame_(frame) {}
-
-    panel_block(const panel_block &) = delete;
-    panel_block &operator=(const panel_block &) = delete;
-
-    /** Blocks input while the panel of an open dropdown covers the mouse. */
-    void cover(bool open, const rect &value_box, std::size_t option_count) {
-        if (block_ || !open || !frame_.interactive) {
-            return;
-        }
-
-        if (engine::ui::dropdown_panel_box(frame_, value_box, option_count)
-                .contains(frame_.mouse)) {
-            block_.emplace(frame_);
-        }
-    }
-
-  private:
-    frame_state &frame_;
-    std::optional<input_block> block_;
-};
 
 /** Draws a modal panel with its title bar and returns the area its content
     starts in; the first row begins one `row_gap` below the returned top. */
@@ -311,6 +338,17 @@ dialog_footer(frame_state &frame, const rect &area, std::string_view confirm,
     }
 
     return dialog_action::None;
+}
+
+/** Whether a footer resolved to confirm, counting Enter as confirm. */
+inline bool dialog_confirmed(frame_state &frame, bool confirm_button) {
+    return confirm_button || enter_pressed(frame);
+}
+
+/** Whether a footer resolved to cancel, counting Escape and Android Back as
+    cancel. */
+inline bool dialog_cancelled(frame_state &frame, bool cancel_button) {
+    return cancel_button || escape_pressed(frame);
 }
 
 } // namespace mano::game::ui

@@ -1,9 +1,9 @@
 #include "mano/engine/ui/splash_screen.h"
 
 #include <algorithm>
-#include <cstdio>
 
 #include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/progress_draw.h"
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/theme.h"
 
@@ -74,33 +74,16 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
                          splash_title_gap,
                      panel.w - splash_padding * 2.0f, splash_track_height};
 
-    draw.fill_rounded(track, theme::input.scaled_alpha(alpha),
-                      splash_track_radius);
+    widget_detail::progress_bar_style bar;
+    bar.radius = corners{splash_track_radius};
+    bar.track = theme::input.scaled_alpha(alpha);
+    bar.border = theme::border.scaled_alpha(alpha);
+    bar.fill_top = theme::accent_gradient_top.scaled_alpha(alpha);
+    bar.fill_bottom = theme::accent_gradient_bottom.scaled_alpha(alpha);
+    bar.text = theme::body_text.scaled_alpha(alpha);
+    bar.round_percent = false;
 
-    draw.stroke(track, theme::border.scaled_alpha(alpha), splash_track_radius,
-                theme::stroke);
-
-    if (fraction > 0.0f) {
-        const rect filled{track.x, track.y, track.w * fraction, track.h};
-
-        draw.fill_gradient(filled,
-                           theme::accent_gradient_top.scaled_alpha(alpha),
-                           theme::accent_gradient_bottom.scaled_alpha(alpha),
-                           splash_track_radius);
-    }
-
-    char percent[16] = {};
-
-    std::snprintf(percent, sizeof(percent), "%d%%",
-                  static_cast<int>(fraction * 100.0f));
-
-    text_style label;
-    label.size = 14;
-    label.align = text_align::Center;
-    label.tint = theme::body_text.scaled_alpha(alpha);
-    label.line_height = track.h;
-
-    text.draw(draw, percent, track, label);
+    widget_detail::draw_progress_bar(draw, text, track, fraction, bar);
 }
 
 std::vector<std::uint32_t> splash_codepoints() {

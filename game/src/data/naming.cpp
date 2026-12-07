@@ -4,7 +4,6 @@
 
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/model.h"
 #include "mano/game/text/utf8.h"
 

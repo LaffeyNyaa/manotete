@@ -73,6 +73,7 @@ class _Targets:
     python: list[pathlib.Path] = dataclasses.field(default_factory=list)
     prettier: dict[str, list[pathlib.Path]] = dataclasses.field(default_factory=dict)
     text: list[pathlib.Path] = dataclasses.field(default_factory=list)
+    text_data: dict[pathlib.Path, bytes] = dataclasses.field(default_factory=dict)
     skipped: int = 0
 
     def groups(self) -> list[list[pathlib.Path]]:

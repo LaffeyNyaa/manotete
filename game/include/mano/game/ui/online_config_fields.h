@@ -14,7 +14,6 @@
 #include "mano/engine/ui/text_engine.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/online_api_dialog.h"

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -10,7 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/platform/file.h"
-
+#include "mano/game/recording/json_fields.h"
 #include "mano/game/recording/paths.h"
 #include "mano/game/recording/recording_io.h"
 
@@ -19,51 +20,10 @@ namespace mano::game::recording {
 namespace {
 
 namespace fs = std::filesystem;
+namespace fields = json_fields;
 
 using json = nlohmann::ordered_json;
 using recorder_detail::fail;
-
-bool read_string(const json &root, const char *key, std::string &out) {
-    const auto value = root.find(key);
-
-    if (value == root.end()) {
-        return false;
-    }
-
-    if (!value->is_string()) {
-        return false;
-    }
-
-    out = value->get<std::string>();
-    return true;
-}
-
-bool read_integer(const json &root, const char *key, std::int64_t &out) {
-    const auto value = root.find(key);
-
-    if (value == root.end() || !value->is_number_integer()) {
-        return false;
-    }
-
-    if (value->is_number_unsigned()) {
-        out = static_cast<std::int64_t>(value->get<std::uint64_t>());
-    } else {
-        out = value->get<std::int64_t>();
-    }
-
-    return true;
-}
-
-bool read_boolean(const json &root, const char *key, bool &out) {
-    const auto value = root.find(key);
-
-    if (value == root.end() || !value->is_boolean()) {
-        return false;
-    }
-
-    out = value->get<bool>();
-    return true;
-}
 
 } // namespace
 
@@ -94,7 +54,7 @@ bool read_manifest(const std::string &directory, manifest &out,
 
     std::int64_t version = 0;
 
-    if (!read_integer(root, "format_version", version) ||
+    if (!fields::required_integer(root, "format_version", version) ||
         !format_version_supported(static_cast<int>(version))) {
         return fail(error, engine::i18n::key::packageErrorFormat);
     }
@@ -105,17 +65,18 @@ bool read_manifest(const std::string &directory, manifest &out,
     std::int64_t end_ms = 0;
     std::int64_t duration_ms = 0;
 
-    if (!read_integer(root, "protocol_version", protocol_version) ||
-        !read_string(root, "name", result.name) ||
-        !read_string(root, "room_name", result.room_name) ||
-        !read_string(root, "map_id", result.map_id) ||
-        !read_string(root, "map_name", result.map_name) ||
-        !read_integer(root, "start_ms", start_ms) ||
-        !read_integer(root, "end_ms", end_ms) ||
-        !read_integer(root, "duration_ms", duration_ms) ||
-        !read_string(root, "thumbnail", result.thumbnail) ||
-        !read_boolean(root, "voice_synthesis", result.voice_synthesis) ||
-        !read_boolean(root, "recovered", result.recovered)) {
+    if (!fields::required_integer(root, "protocol_version", protocol_version) ||
+        !fields::required_string(root, "name", result.name) ||
+        !fields::required_string(root, "room_name", result.room_name) ||
+        !fields::required_string(root, "map_id", result.map_id) ||
+        !fields::required_string(root, "map_name", result.map_name) ||
+        !fields::required_integer(root, "start_ms", start_ms) ||
+        !fields::required_integer(root, "end_ms", end_ms) ||
+        !fields::required_integer(root, "duration_ms", duration_ms) ||
+        !fields::required_string(root, "thumbnail", result.thumbnail) ||
+        !fields::required_boolean(root, "voice_synthesis",
+                                  result.voice_synthesis) ||
+        !fields::required_boolean(root, "recovered", result.recovered)) {
         return fail(error, engine::i18n::key::packageErrorFormat);
     }
 
@@ -130,6 +91,37 @@ bool read_manifest(const std::string &directory, manifest &out,
     result.duration_ms = static_cast<std::uint64_t>(duration_ms);
     out = std::move(result);
     return true;
+}
+
+std::optional<int> manifest_format_version(const std::string &directory) {
+    const std::string path =
+        engine::platform::file::join(directory, manifest_name);
+
+    if (!engine::platform::file::exists(path)) {
+        return std::nullopt;
+    }
+
+    std::string text;
+
+    try {
+        text = engine::platform::file::read_text(path);
+    } catch (const std::exception &) {
+        return std::nullopt;
+    }
+
+    const json root = json::parse(text, nullptr, false);
+
+    if (root.is_discarded() || !root.is_object()) {
+        return std::nullopt;
+    }
+
+    std::int64_t version = 0;
+
+    if (!fields::required_integer(root, "format_version", version)) {
+        return std::nullopt;
+    }
+
+    return static_cast<int>(version);
 }
 
 bool write_manifest(const std::string &directory, const manifest &value,

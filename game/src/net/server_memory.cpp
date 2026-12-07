@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -13,8 +11,8 @@
 #include "mano/engine/network/host.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/memory.h"
-
 #include "mano/game/net/resource_store.h"
+#include "mano/game/net/server.h"
 
 namespace mano::game::net {
 

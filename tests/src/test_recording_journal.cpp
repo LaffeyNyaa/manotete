@@ -1,9 +1,5 @@
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -11,6 +7,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -20,7 +17,15 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
 #include "mano/game/net/protocol.h"
-
+#include "mano/game/recording/capture_journal.h"
+#include "mano/game/recording/definition.h"
+#include "mano/game/recording/event.h"
+#include "mano/game/recording/journal.h"
+#include "mano/game/recording/manifest.h"
+#include "mano/game/recording/paths.h"
+#include "mano/tests/test_files.h"
+#include "mano/tests/test_i18n.h"
+#include "mano/tests/test_recording.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -53,27 +58,11 @@ using mano::game::recording::voice_event;
 using mano::game::recording::voice_status_event;
 using mano::game::recording::write_manifest;
 using mano::game::recording::write_map_definition;
-
-std::string localized(std::string_view key) {
-    return std::string(mano::engine::i18n::tr(key));
-}
-
-void ensure_parent(const std::string &path) {
-    const std::size_t slash = path.find_last_of("/\\");
-
-    if (slash == std::string::npos) {
-        return;
-    }
-
-    std::error_code error;
-    fs::create_directories(native_path(path.substr(0, slash)), error);
-    REQUIRE_FALSE(error);
-}
-
-void write_text(const std::string &path, std::string_view text) {
-    ensure_parent(path);
-    REQUIRE(mano::engine::platform::file::write_text(path, text));
-}
+using mano::tests::ensure_parent;
+using mano::tests::localized;
+using mano::tests::sample_manifest;
+using mano::tests::temp_dir;
+using mano::tests::write_file;
 
 void append_text(const std::string &path, std::string_view text) {
     ensure_parent(path);
@@ -87,26 +76,6 @@ void append_text(const std::string &path, std::string_view text) {
 
 bool digit_at(const std::string &text, std::size_t index) {
     return index < text.size() && text[index] >= '0' && text[index] <= '9';
-}
-
-mano::game::recording::manifest sample_manifest() {
-    mano::game::recording::manifest value;
-    value.format_version = mano::game::recording::format_version;
-
-    value.protocol_version =
-        static_cast<int>(mano::game::net::protocol_version);
-
-    value.name = "session";
-    value.room_name = "room one";
-    value.map_id = "map_001";
-    value.map_name = "Sunset Hall";
-    value.start_ms = 1700000000123;
-    value.end_ms = 1700000045123;
-    value.duration_ms = 45000;
-    value.thumbnail = "maps/map_001/thumbnail.webp";
-    value.voice_synthesis = true;
-    value.recovered = true;
-    return value;
 }
 
 event sample_room_event() {
@@ -221,7 +190,8 @@ TEST_CASE("recording names sanitize components and keep milliseconds",
 }
 
 TEST_CASE("unique recording names append a counter", "[recording]") {
-    const std::string root = mano::tests::make_temp_dir();
+    const temp_dir root_temp;
+    const std::string &root = root_temp.path();
 
     REQUIRE(unique_recording_name(root, "session") == "session");
 
@@ -233,15 +203,14 @@ TEST_CASE("unique recording names append a counter", "[recording]") {
     fs::create_directories(native_path(root + "/session (2)"), error);
     REQUIRE_FALSE(error);
     REQUIRE(unique_recording_name(root, "session") == "session (3)");
-
-    mano::tests::remove_temp_dir(root);
 }
 
 TEST_CASE("recording manifests round trip and reject another version",
           "[recording]") {
     REQUIRE(mano::game::recording::format_version == 2);
 
-    const std::string directory = mano::tests::make_temp_dir();
+    const temp_dir directory_temp;
+    const std::string &directory = directory_temp.path();
 
     const mano::game::recording::manifest value = sample_manifest();
     std::string error;
@@ -281,23 +250,22 @@ TEST_CASE("recording manifests round trip and reject another version",
 
     REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
 
-    const std::string missing = mano::tests::make_temp_dir();
+    const temp_dir missing_temp;
+    const std::string &missing = missing_temp.path();
     REQUIRE_FALSE(read_manifest(missing, loaded, error));
 
     REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
 
-    write_text(missing + "/manifest.json", "{ this is not json");
+    write_file(missing + "/manifest.json", "{ this is not json");
 
     REQUIRE_FALSE(read_manifest(missing, loaded, error));
 
     REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
-
-    mano::tests::remove_temp_dir(directory);
-    mano::tests::remove_temp_dir(missing);
 }
 
 TEST_CASE("recording map definitions round trip", "[recording]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const temp_dir directory_temp;
+    const std::string &directory = directory_temp.path();
 
     map_definition value;
     value.id = "map_001";
@@ -361,24 +329,23 @@ TEST_CASE("recording map definitions round trip", "[recording]") {
     REQUIRE(loaded.musics[0].gain == theme.gain);
     REQUIRE(loaded.musics[0].global == theme.global);
 
-    const std::string missing = mano::tests::make_temp_dir();
+    const temp_dir missing_temp;
+    const std::string &missing = missing_temp.path();
     REQUIRE_FALSE(read_map_definition(missing, loaded, error));
 
     REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
 
-    write_text(missing + "/map.json", "{ broken");
+    write_file(missing + "/map.json", "{ broken");
 
     REQUIRE_FALSE(read_map_definition(missing, loaded, error));
 
     REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
-
-    mano::tests::remove_temp_dir(directory);
-    mano::tests::remove_temp_dir(missing);
 }
 
 TEST_CASE("recording character definitions append and read back",
           "[recording]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const temp_dir directory_temp;
+    const std::string &directory = directory_temp.path();
 
     character_definition alice;
     alice.id = "character_001";
@@ -434,18 +401,99 @@ TEST_CASE("recording character definitions append and read back",
     REQUIRE(read_character_definitions(directory, loaded, error));
     REQUIRE(loaded.size() == 2);
 
-    const std::string missing = mano::tests::make_temp_dir();
+    const temp_dir missing_temp;
+    const std::string &missing = missing_temp.path();
     loaded.clear();
 
     REQUIRE(read_character_definitions(missing, loaded, error));
     REQUIRE(loaded.empty());
+}
 
-    mano::tests::remove_temp_dir(directory);
-    mano::tests::remove_temp_dir(missing);
+TEST_CASE("recording character batches retry after a failed write",
+          "[recording]") {
+    const temp_dir directory_temp;
+    const std::string &directory = directory_temp.path();
+
+    const std::string characters =
+        mano::engine::platform::file::join(directory, "characters.jsonl");
+
+    std::error_code error;
+    fs::create_directories(native_path(characters), error);
+    REQUIRE_FALSE(error);
+
+    std::atomic<int> failures{0};
+
+    mano::game::recording::recorder_detail::journal_setup setup;
+    setup.directory = directory;
+
+    setup.events_path =
+        mano::engine::platform::file::join(directory, "events.jsonl");
+
+    setup.meta.format_version = mano::game::recording::format_version;
+
+    setup.meta.protocol_version =
+        static_cast<int>(mano::game::net::protocol_version);
+
+    setup.worker_count = 1;
+
+    setup.report_failure = [&failures](std::string) {
+        failures.fetch_add(1, std::memory_order_relaxed);
+    };
+
+    setup.failed = [&failures]() {
+        return failures.load(std::memory_order_relaxed) > 0;
+    };
+
+    mano::game::recording::recorder_detail::capture_journal journal(
+        std::move(setup));
+
+    character_definition alice;
+    alice.id = "character_001";
+    alice.name = "Alice";
+
+    character_definition bob;
+    bob.id = "character_002";
+    bob.name = "Bob";
+
+    journal.append_character(alice);
+    journal.append_character(bob);
+
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(10);
+
+    while (failures.load(std::memory_order_relaxed) == 0) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            FAIL("the character write never reported its failure");
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    fs::remove_all(native_path(characters), error);
+    REQUIRE_FALSE(error);
+
+    character_definition carol;
+    carol.id = "character_003";
+    carol.name = "Carol";
+
+    journal.append_character(carol);
+    journal.finish(0, 0);
+    REQUIRE(journal.wait_finished(std::chrono::seconds(10)));
+
+    std::vector<character_definition> loaded;
+    std::string read_error;
+
+    REQUIRE(read_character_definitions(directory, loaded, read_error));
+    REQUIRE(read_error.empty());
+    REQUIRE(loaded.size() == 3);
+    REQUIRE(loaded[0].id == alice.id);
+    REQUIRE(loaded[1].id == bob.id);
+    REQUIRE(loaded[2].id == carol.id);
 }
 
 TEST_CASE("recording journals append and read events", "[recording]") {
-    const std::string root = mano::tests::make_temp_dir();
+    const temp_dir root_temp;
+    const std::string &root = root_temp.path();
     const std::string path = root + "/events.jsonl";
 
     event room = sample_room_event();
@@ -524,8 +572,6 @@ TEST_CASE("recording journals append and read events", "[recording]") {
     REQUIRE_FALSE(read_events(root + "/missing.jsonl", loaded, error));
 
     REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
-
-    mano::tests::remove_temp_dir(root);
 }
 
 TEST_CASE("recording events round trip every kind", "[recording]") {

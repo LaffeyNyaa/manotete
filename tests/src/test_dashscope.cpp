@@ -1,10 +1,9 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/online/dashscope.h"

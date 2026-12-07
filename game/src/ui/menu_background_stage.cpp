@@ -7,7 +7,6 @@
 
 #include "mano/engine/gpu/renderer.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/play/rules.h"

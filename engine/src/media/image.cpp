@@ -9,9 +9,8 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
-#include <stb_image.h>
-
 #include <SDL3/SDL.h>
+#include <stb_image.h>
 #include <webp/decode.h>
 #include <webp/encode.h>
 

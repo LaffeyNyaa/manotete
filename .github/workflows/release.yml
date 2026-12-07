@@ -307,7 +307,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [version, windows, linux, android]
+    needs: [version, windows, linux, android, docker]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8

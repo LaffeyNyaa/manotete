@@ -30,8 +30,7 @@ struct map_state;
 /** Fills the metadata panel edit buffers and restores the floor the view shows.
  */
 void sync_meta(core::state &game, map_state &view,
-               core::map_editor_state &editor, data::map &map_data,
-               const std::vector<float> &floors);
+               core::map_editor_state &editor, data::map &map_data);
 
 /** Rebuilds the card and link state the canvas draws from the edited map. */
 void sync_canvas(engine::ui::frame_state &frame, map_state &view,

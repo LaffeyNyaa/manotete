@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "mano/game/recording/playback_decode.h"
+
+namespace mano::engine::core {
+class task_pool;
+}
+
+namespace mano::engine::media {
+class audio;
+}
+
+namespace mano::game::recording {
+struct replay_source;
+}
+
+namespace mano::game::recording::playback_detail {
+
+/** One history utterance of a replay: it decodes the recorded clip on the
+    worker pool and sounds it centered and dry, owning a separate engine token
+    from the timeline so stopping one never touches the other. */
+class replay_history {
+  public:
+    replay_history(engine::core::task_pool &workers,
+                   engine::media::audio *audio, std::string directory,
+                   std::shared_ptr<voice_decode_sink> sink);
+
+    ~replay_history();
+
+    replay_history(const replay_history &) = delete;
+    replay_history &operator=(const replay_history &) = delete;
+
+    /** Indexes the recorded voice of every utterance in the loaded recording.
+     */
+    void attach(std::shared_ptr<const replay_source> source);
+
+    /** Whether one recorded utterance exists in the package; a line without
+        utterance ids, or with a removed voice file, cannot play. */
+    bool available(std::uint32_t utterance) const;
+
+    /** Decodes the utterance as needed, replacing any history utterance already
+        playing. */
+    void play(std::uint32_t utterance);
+
+    /** Stops the history utterance without touching the timeline's voices. */
+    void stop();
+
+    /** True while a history utterance sounds or waits for its decode. */
+    bool playing() const;
+
+    /** Consumes one finished decode that belongs to the history panel. */
+    void accept(voice_decode_result &result);
+
+    /** Clears the utterance once its clip ends. */
+    void advance(std::uint64_t now);
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace mano::game::recording::playback_detail

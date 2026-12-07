@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -16,7 +18,6 @@
 #include "mano/engine/online/fishaudio.h"
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/net/resource_store.h"
 #include "mano/game/net/session.h"
@@ -59,38 +60,62 @@ void warn_copy_failed(const std::string &rel) {
                               detail.c_str());
 }
 
+/** The asset-relative path the resource store registered for each local path,
+    built once per recording so every lookup costs a hash instead of a scan. */
+class asset_index {
+  public:
+    explicit asset_index(const net::session &session) {
+        if (session.resources == nullptr) {
+            return;
+        }
+
+        rel_by_path_.reserve(session.resources->entries.size() +
+                             session.owned.size());
+
+        for (const net::resource_entry &entry : session.resources->entries) {
+            if (entry.available && !entry.rel.empty()) {
+                rel_by_path_.emplace(entry.path, entry.rel);
+            }
+        }
+
+        for (const net::owned_resource &owned : session.owned) {
+            if (!owned.rel.empty()) {
+                rel_by_path_.emplace(owned.path, owned.rel);
+            }
+        }
+    }
+
+    const std::string *find(const std::string &path) const {
+        const auto found = rel_by_path_.find(path);
+
+        return found == rel_by_path_.end() ? nullptr : &found->second;
+    }
+
+  private:
+    std::unordered_map<std::string, std::string> rel_by_path_;
+};
+
 /** The asset-relative path the resource store registered for a local path;
     empty when the path never passed through the store. */
-std::string stored_rel(const net::session &session, const std::string &path) {
-    if (path.empty() || session.resources == nullptr) {
+std::string stored_rel(const asset_index &index, const std::string &path) {
+    if (path.empty()) {
         return {};
     }
 
-    for (const net::resource_entry &entry : session.resources->entries) {
-        if (entry.available && entry.path == path && !entry.rel.empty()) {
-            return entry.rel;
-        }
-    }
+    const std::string *rel = index.find(path);
 
-    for (const net::owned_resource &owned : session.owned) {
-        if (owned.path == path && !owned.rel.empty()) {
-            return owned.rel;
-        }
-    }
-
-    return {};
+    return rel != nullptr ? *rel : std::string{};
 }
 
-void add_copy(std::vector<asset_copy> &copies, const std::string &source,
-              const std::string &rel) {
+void add_copy(std::vector<asset_copy> &copies,
+              std::unordered_set<std::string> &stored,
+              const std::string &source, const std::string &rel) {
     if (source.empty() || rel.empty()) {
         return;
     }
 
-    for (const asset_copy &existing : copies) {
-        if (existing.rel == rel) {
-            return;
-        }
+    if (!stored.insert(rel).second) {
+        return;
     }
 
     copies.push_back(asset_copy{source, rel});
@@ -98,14 +123,15 @@ void add_copy(std::vector<asset_copy> &copies, const std::string &source,
 
 /** Stores one map asset under its store path, or under a name derived from the
     map id and the source file name when the store does not know it. */
-std::string add_map_asset(const net::session &session,
-                          const std::string &map_id, const std::string &source,
-                          std::vector<asset_copy> &copies) {
+std::string add_map_asset(const asset_index &index, const std::string &map_id,
+                          const std::string &source,
+                          std::vector<asset_copy> &copies,
+                          std::unordered_set<std::string> &stored) {
     if (source.empty()) {
         return {};
     }
 
-    std::string rel = stored_rel(session, source);
+    std::string rel = stored_rel(index, source);
 
     if (rel.empty()) {
         const std::string name = file_name_of(source);
@@ -117,7 +143,7 @@ std::string add_map_asset(const net::session &session,
         rel = "maps/" + map_id + "/" + name;
     }
 
-    add_copy(copies, source, rel);
+    add_copy(copies, stored, source, rel);
     return rel;
 }
 
@@ -130,53 +156,6 @@ void make_directories(const std::string &directory) {
 
     std::filesystem::create_directories(
         engine::platform::file::native_path(directory), code);
-}
-
-bool copy_file(const std::string &source, const std::string &target) {
-    SDL_ClearError();
-
-    SDL_IOStream *input = SDL_IOFromFile(source.c_str(), "rb");
-
-    if (input == nullptr) {
-        return false;
-    }
-
-    SDL_ClearError();
-
-    SDL_IOStream *output = SDL_IOFromFile(target.c_str(), "wb");
-
-    if (output == nullptr) {
-        SDL_CloseIO(input);
-        return false;
-    }
-
-    std::vector<std::uint8_t> buffer(64u * 1024u);
-    bool ok = true;
-
-    for (;;) {
-        const std::size_t count =
-            SDL_ReadIO(input, buffer.data(), buffer.size());
-
-        if (count == 0) {
-            if (SDL_GetIOStatus(input) == SDL_IO_STATUS_ERROR) {
-                ok = false;
-            }
-
-            break;
-        }
-
-        if (SDL_WriteIO(output, buffer.data(), count) != count) {
-            ok = false;
-            break;
-        }
-    }
-
-    if (!SDL_CloseIO(output)) {
-        ok = false;
-    }
-
-    SDL_CloseIO(input);
-    return ok;
 }
 
 } // namespace
@@ -238,6 +217,9 @@ map_assets build_map_assets(const net::session &session) {
     const std::string map_id =
         room_map.id.empty() ? session.map_id : room_map.id;
 
+    const asset_index index(session);
+    std::unordered_set<std::string> stored;
+
     map_definition &definition = result.definition;
 
     definition.id = map_id;
@@ -245,7 +227,7 @@ map_assets build_map_assets(const net::session &session) {
     definition.spawn_scene = room_map.spawn_scene;
 
     definition.thumbnail =
-        add_map_asset(session, map_id, room_map.thumbnail, result.copies);
+        add_map_asset(index, map_id, room_map.thumbnail, result.copies, stored);
 
     definition.scenes.reserve(room_map.scenes.size());
 
@@ -254,7 +236,7 @@ map_assets build_map_assets(const net::session &session) {
         scene.name = source.name;
 
         scene.image =
-            add_map_asset(session, map_id, source.image, result.copies);
+            add_map_asset(index, map_id, source.image, result.copies, stored);
 
         scene.position = source.position;
         scene.yaw = source.yaw;
@@ -270,7 +252,10 @@ map_assets build_map_assets(const net::session &session) {
         music_definition music;
         music.id = source.id;
         music.name = source.name;
-        music.rel = add_map_asset(session, map_id, source.path, result.copies);
+
+        music.rel =
+            add_map_asset(index, map_id, source.path, result.copies, stored);
+
         music.gain = source.gain;
         music.global = source.global;
         definition.musics.push_back(std::move(music));
@@ -283,7 +268,7 @@ map_assets build_map_assets(const net::session &session) {
         if (source.empty()) {
             warn_missing(rel);
         } else {
-            add_copy(result.copies, source, rel);
+            add_copy(result.copies, stored, source, rel);
         }
     }
 
@@ -294,6 +279,8 @@ character_assets build_character_assets(const net::session &session,
                                         const play::character &character,
                                         std::uint32_t owner) {
     character_assets result;
+    std::unordered_set<std::string> stored;
+
     character_definition &definition = result.definition;
 
     definition.id = character.id;
@@ -312,7 +299,7 @@ character_assets build_character_assets(const net::session &session,
                                  : "characters/" + character.id + "/" +
                                        file_name_of(source.path);
 
-            add_copy(result.copies, source.path, expression.rel);
+            add_copy(result.copies, stored, source.path, expression.rel);
         }
 
         definition.expressions.push_back(std::move(expression));
@@ -324,7 +311,7 @@ character_assets build_character_assets(const net::session &session,
                                     : "characters/" + character.id + "/" +
                                           file_name_of(character.voice);
 
-        add_copy(result.copies, character.voice, rel);
+        add_copy(result.copies, stored, character.voice, rel);
     }
 
     const std::string rel = "characters/" + character.id + "/character.json";
@@ -333,7 +320,7 @@ character_assets build_character_assets(const net::session &session,
     if (source.empty()) {
         warn_missing(rel);
     } else {
-        add_copy(result.copies, source, rel);
+        add_copy(result.copies, stored, source, rel);
     }
 
     return result;
@@ -359,7 +346,7 @@ void copy_asset(const std::string &recording_directory,
 
     make_directories(parent_directory_of(target));
 
-    if (!copy_file(copy.source, target)) {
+    if (!file::copy_stream(copy.source, target)) {
         warn_copy_failed(copy.rel);
     }
 }

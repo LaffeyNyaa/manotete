@@ -1,5 +1,3 @@
-#include "mano/game/net/server_bots.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -15,10 +13,9 @@
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
-
 #include "mano/game/assets/online_voice.h"
-
 #include "mano/game/net/server.h"
+#include "mano/game/net/server_bots.h"
 #include "mano/game/net/server_bots_internal.h"
 #include "mano/game/net/server_internal.h"
 
@@ -58,19 +55,6 @@ std::uint64_t trigger_jitter() {
 
     return std::uniform_int_distribution<std::uint64_t>(
         bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator);
-}
-
-/** The name a presence is listed under: the character it plays, or its own
-    nickname before it picked one. */
-std::string presence_name(const message_player &info) {
-    const std::string_view character =
-        wire_text(info.character_name, name_capacity);
-
-    if (!character.empty()) {
-        return std::string{character};
-    }
-
-    return std::string{wire_text(info.nickname, name_capacity)};
 }
 
 } // namespace
@@ -163,8 +147,9 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
                 }
             }
 
-            presences.push_back(
-                {peer.info.scene, presence_name(peer.info), gender, true});
+            presences.push_back({peer.info.scene,
+                                 server_detail::presence_name(peer.info),
+                                 gender, true});
         }
     }
 
@@ -180,7 +165,7 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
             continue;
         }
 
-        std::string name = presence_name(role.info);
+        std::string name = server_detail::presence_name(role.info);
 
         if (name.empty()) {
             continue;

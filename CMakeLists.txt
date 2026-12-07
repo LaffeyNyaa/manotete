@@ -8,7 +8,6 @@ project(
 add_compile_definitions(MANO_PROJECT_VERSION="${PROJECT_VERSION}")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set_property(DIRECTORY PROPERTY EP_BASE "${CMAKE_BINARY_DIR}/ep")
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
@@ -257,7 +256,8 @@ else()
          engine/src/gpu/backend_gl.cpp)
 
     if(ANDROID)
-        list(APPEND MANO_ENGINE_SOURCES engine/src/video/encoder_android.cpp)
+        list(APPEND MANO_ENGINE_SOURCES engine/src/video/android_muxer.cpp
+             engine/src/video/encoder_android.cpp)
     endif()
 endif()
 
@@ -294,7 +294,7 @@ else()
     endif()
 endif()
 
-mano_engine_configure_target(mano_engine)
+mano_configure_target(mano_engine)
 
 set(MANO_GAME_SOURCES
     game/src/about/document.cpp
@@ -337,6 +337,8 @@ set(MANO_GAME_SOURCES
     game/src/net/server_accept.cpp
     game/src/net/server_admin.cpp
     game/src/net/server_bots.cpp
+    game/src/net/server_bots_status.cpp
+    game/src/net/server_bots_sync.cpp
     game/src/net/server_bots_speech.cpp
     game/src/net/server_bot_brain.cpp
     game/src/net/server_broadcast.cpp
@@ -352,12 +354,18 @@ set(MANO_GAME_SOURCES
     game/src/net/session.cpp
     game/src/net/session_bot.cpp
     game/src/net/session_boot.cpp
+    game/src/net/session_commands.cpp
     game/src/net/session_load.cpp
     game/src/net/session_messages.cpp
+    game/src/net/session_messages_room.cpp
+    game/src/net/session_messages_voice.cpp
     game/src/net/session_net.cpp
     game/src/net/session_progress.cpp
+    game/src/net/session_room.cpp
+    game/src/net/session_voice.cpp
     game/src/net/voice_prep.cpp
     game/src/play/music.cpp
+    game/src/play/net_driver.cpp
     game/src/play/room.cpp
     game/src/recording/capture_journal.cpp
     game/src/recording/recorder.cpp
@@ -374,20 +382,28 @@ set(MANO_GAME_SOURCES
     game/src/recording/replay_state.cpp
     game/src/recording/playback.cpp
     game/src/recording/playback_audio.cpp
+    game/src/recording/playback_decode.cpp
+    game/src/recording/playback_history.cpp
+    game/src/recording/playback_output.cpp
+    game/src/recording/playback_timeline.cpp
     game/src/play/rules.cpp
     game/src/script/package.cpp
     game/src/ui/about.cpp
     game/src/ui/cards.cpp
     game/src/ui/card_lists.cpp
     game/src/ui/character_edit.cpp
+    game/src/ui/character_edit_color.cpp
+    game/src/ui/character_edit_dialogs.cpp
     game/src/ui/character_edit_expressions.cpp
     game/src/ui/character_edit_form.cpp
     game/src/ui/character_edit_presets.cpp
+    game/src/ui/character_edit_terms.cpp
     game/src/ui/character_edit_voice.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp
     game/src/ui/error_report.cpp
     game/src/ui/export_result.cpp
+    game/src/ui/input_block.cpp
     game/src/ui/lobby.cpp
     game/src/ui/lobby_loading.cpp
     game/src/ui/map_edit.cpp
@@ -415,6 +431,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/online_config_window.cpp
     game/src/ui/online_voices_window.cpp
     game/src/ui/overlay.cpp
+    game/src/ui/panel_block.cpp
     game/src/ui/play.cpp
     game/src/ui/play_dialog.cpp
     game/src/ui/play_menus.cpp
@@ -462,7 +479,8 @@ set(MANO_GAME_SOURCES
     game/src/video/export_encoder.cpp
     game/src/video/export_snapshot.cpp
     game/src/video/export_teardown.cpp
-    game/src/video/export_timeline.cpp)
+    game/src/video/export_timeline.cpp
+    game/src/video/export_view_swap.cpp)
 
 add_library(mano_game STATIC ${MANO_GAME_SOURCES})
 
@@ -475,7 +493,7 @@ add_dependencies(mano_game mano_locales mano_licenses mano_github_icon)
 
 target_link_libraries(mano_game PUBLIC mano_engine)
 
-mano_engine_configure_target(mano_game)
+mano_configure_target(mano_game)
 
 if(ANDROID)
     add_library(
@@ -493,7 +511,7 @@ if(ANDROID)
     target_include_directories(
         main PRIVATE ${PROJECT_SOURCE_DIR}/apps/desktop/include)
 
-    mano_engine_configure_target(main)
+    mano_configure_target(main)
 
     set_target_properties(main PROPERTIES LIBRARY_OUTPUT_DIRECTORY
                                           "${CMAKE_BINARY_DIR}/obj")
@@ -522,7 +540,7 @@ else()
     if(WIN32)
         set_target_properties(manotete PROPERTIES WIN32_EXECUTABLE TRUE)
     endif()
-    mano_engine_configure_target(manotete)
+    mano_configure_target(manotete)
     mano_dist_configure_target(manotete)
 endif()
 
@@ -538,6 +556,10 @@ if(MANO_BUILD_INFERENCE)
         inference/src/gpu/vram.cpp
         inference/src/log.cpp
         inference/src/model/gguf.cpp
+        inference/src/model/gguf_load.cpp
+        inference/src/model/gguf_metadata.cpp
+        inference/src/model/gguf_reader.cpp
+        inference/src/model/gguf_tensor.cpp
         inference/src/model/weights.cpp
         inference/src/session.cpp
         inference/src/ops/attention.cpp
@@ -553,8 +575,13 @@ if(MANO_BUILD_INFERENCE)
         inference/src/text/tokenizer.cpp
         inference/src/text/unicode.cpp
         inference/src/text/unicode_data.cpp
+        inference/src/text/vocab_decode.cpp
+        inference/src/text/vocab_encode.cpp
+        inference/src/text/vocab_load.cpp
         inference/src/translate/gpu_pipeline.cpp
         inference/src/translate/model.cpp
+        inference/src/translate/model_forward.cpp
+        inference/src/translate/model_load.cpp
         inference/src/translate/translator.cpp
         inference/src/tts/audio.cpp
         inference/src/tts/backbone.cpp
@@ -568,6 +595,10 @@ if(MANO_BUILD_INFERENCE)
         inference/src/tts/gpu_pipeline.cpp
         inference/src/tts/gpu_predictor.cpp
         inference/src/tts/model.cpp
+        inference/src/tts/model_decoder.cpp
+        inference/src/tts/model_mmproj.cpp
+        inference/src/tts/model_predictor.cpp
+        inference/src/tts/model_speaker.cpp
         inference/src/tts/predictor.cpp
         inference/src/tts/speaker_encoder.cpp
         inference/src/tts/synthesizer.cpp
@@ -578,8 +609,10 @@ if(MANO_BUILD_INFERENCE)
         list(APPEND MANO_INFERENCE_CORE_SOURCES
              inference/src/gpu/backend_d3d11.cpp)
     else()
-        list(APPEND MANO_INFERENCE_CORE_SOURCES
-             inference/src/gpu/backend_gl.cpp)
+        list(
+            APPEND MANO_INFERENCE_CORE_SOURCES inference/src/gpu/backend_gl.cpp
+            inference/src/gpu/backend_gl_buffer.cpp
+            inference/src/gpu/backend_gl_kernel.cpp)
     endif()
     add_library(mano_inference_core STATIC ${MANO_INFERENCE_CORE_SOURCES})
     add_dependencies(mano_inference_core mano_inference_shaders)
@@ -599,7 +632,7 @@ if(MANO_BUILD_INFERENCE)
     set_target_properties(mano_inference_core
                           PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-    mano_engine_configure_target(mano_inference_core)
+    mano_configure_target(mano_inference_core)
 
     add_library(
         mano_inference SHARED
@@ -617,7 +650,7 @@ if(MANO_BUILD_INFERENCE)
     set_target_properties(mano_inference PROPERTIES POSITION_INDEPENDENT_CODE
                                                     ON)
 
-    mano_engine_configure_target(mano_inference)
+    mano_configure_target(mano_inference)
     mano_dist_configure_target(mano_inference)
 
     add_dependencies(manotete mano_inference)

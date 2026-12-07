@@ -1,8 +1,8 @@
-#include "mano/inference/text/tokenizer_state.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include "mano/inference/text/tokenizer_state.h"
 
 namespace mano::inference::text {
 

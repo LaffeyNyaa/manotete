@@ -135,6 +135,7 @@ void reset_screen_view(core::state &game, core::screen from) {
     case core::screen::MapList:
         if (game.editor_view) {
             game.editor_view->assets_ready = false;
+            game.editor_view->asset_paths.clear();
         }
 
         break;
@@ -195,6 +196,17 @@ void reset_screen_view(core::state &game, core::screen from) {
 
 bool screen_assets_ready(core::state &game, core::screen target) {
     const std::vector<std::string> paths = screen_textures(game, target);
+
+    return screen_paths_ready(game, paths);
+}
+
+bool screen_assets_ready(core::state &game, core::screen target,
+                         std::vector<std::string> &paths,
+                         std::size_t &revision) {
+    if (revision != game.package_revision || paths.empty()) {
+        paths = screen_textures(game, target);
+        revision = game.package_revision;
+    }
 
     return screen_paths_ready(game, paths);
 }

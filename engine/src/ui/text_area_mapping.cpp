@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "mano/engine/core/utf8.h"
-
 #include "mano/engine/ui/text_layout.h"
 #include "mano/engine/ui/text_unicode.h"
 

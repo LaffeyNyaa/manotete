@@ -8,7 +8,6 @@
 #include "mano/game/assets/voice.h"
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
-
 #include "mano/game/net/session.h"
 
 namespace mano::game::net {

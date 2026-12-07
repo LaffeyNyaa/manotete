@@ -1,5 +1,3 @@
-#include "mano/game/recording/library_worker.h"
-
 #include <cstddef>
 #include <exception>
 #include <string>
@@ -13,7 +11,7 @@
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
+#include "mano/game/recording/library_worker.h"
 #include "mano/game/recording/manifest.h"
 #include "mano/game/recording/package.h"
 #include "mano/game/recording/recorder.h"

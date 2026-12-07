@@ -8,7 +8,6 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/core/headless.h"
 
 #ifdef _WIN32

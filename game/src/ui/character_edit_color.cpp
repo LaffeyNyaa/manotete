@@ -1,0 +1,126 @@
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+#include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
+#include "mano/game/editor/editor.h"
+#include "mano/game/ui/character_edit_form.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/state.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::color;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::text_style;
+using engine::ui::widget_key;
+
+constexpr float channel_label_width = 24.0f;
+constexpr float channel_input_width = 76.0f;
+constexpr float channel_gap = 8.0f;
+constexpr int label_size = 16;
+
+/** Draws centered text that may overflow its narrow column, so it must be
+    painted after the widgets it overlaps. */
+void centered_label(frame_state &frame, float center_x, const rect &row,
+                    std::string_view text, int size, color tint) {
+    const text_style style =
+        engine::ui::make_text_style(size, engine::ui::theme::body_text);
+
+    const float width = frame.text->measure(text, style) + 4.0f;
+
+    label(frame, {center_x - width * 0.5f, row.y, width, row.h}, text, size,
+          tint, text_align::Center);
+}
+
+} // namespace
+
+void draw_color_channels(core::state &game, frame_state &frame,
+                         character_state &view, data::character &entry,
+                         const rect &control, float top) {
+    struct channel {
+        std::array<char, 4> &buffer;
+        std::uint8_t &value;
+        std::string_view label_key;
+    };
+
+    const std::array<channel, 3> channels{{
+        {view.red, entry.color[0], engine::i18n::key::colorRed},
+        {view.green, entry.color[1], engine::i18n::key::colorGreen},
+        {view.blue, entry.color[2], engine::i18n::key::colorBlue},
+    }};
+
+    float x = control.x + channel_label_width;
+    bool color_changed = false;
+
+    for (std::size_t index = 0; index < channels.size(); ++index) {
+        const channel &item = channels[index];
+
+        const bool changed =
+            text_field(frame, widget_key("char-channel", index),
+
+                       {x, top, channel_input_width, engine::ui::row_height},
+
+                       item.buffer, item.buffer.size() - 1, 1.0f,
+                       engine::ui::text_charset::Digits)
+                .changed;
+
+        if (changed) {
+            const std::optional<int> value =
+                editor::parse_channel_value(item.buffer.data());
+
+            if (!value.has_value()) {
+                editor::set_message(
+                    game.character_editor.message.data(),
+                    engine::i18n::tr(engine::i18n::key::characterColorInvalid)
+                        .data());
+            } else {
+                const std::string_view color_error =
+                    engine::i18n::tr(engine::i18n::key::characterColorInvalid);
+
+                if (std::string_view(game.character_editor.message.data()) ==
+                    color_error) {
+                    game.character_editor.message[0] = '\0';
+                }
+
+                if (item.value != *value) {
+                    item.value = static_cast<std::uint8_t>(*value);
+                    color_changed = true;
+                }
+            }
+        }
+
+        x += channel_input_width + channel_label_width + channel_gap;
+    }
+
+    if (color_changed) {
+        game.data->character_save(entry);
+    }
+
+    x = control.x;
+
+    for (std::size_t index = 0; index < channels.size(); ++index) {
+        centered_label(frame, x + channel_label_width * 0.5f,
+                       {x, top, channel_label_width, engine::ui::row_height},
+
+                       engine::i18n::tr(channels[index].label_key), label_size,
+                       engine::ui::theme::secondary);
+
+        x += channel_label_width + channel_input_width + channel_gap;
+    }
+}
+
+} // namespace mano::game::ui

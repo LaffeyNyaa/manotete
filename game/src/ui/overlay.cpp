@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/menu_background.h"

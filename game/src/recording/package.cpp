@@ -6,17 +6,18 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
 #include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/file.h"
 #include "mano/engine/platform/paths.h"
-
 #include "mano/game/recording/paths.h"
 #include "mano/game/recording/recording_io.h"
 
@@ -33,6 +34,10 @@ using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::native_path;
 
 constexpr std::size_t manifest_limit = 1u << 20;
+
+/** A hostile package must not exhaust memory, so the importer refuses one
+    larger than this before reading it; the limit lives in docs/RECORDING.md. */
+constexpr std::uint64_t max_package_bytes = 512ull * 1024ull * 1024ull;
 
 class temp_file {
   public:
@@ -56,6 +61,27 @@ class temp_file {
     void release() { path_.clear(); }
 
     const std::string &path() const { return path_; }
+
+  private:
+    std::string path_;
+};
+
+class temp_directory {
+  public:
+    explicit temp_directory(std::string path) : path_(std::move(path)) {}
+
+    ~temp_directory() {
+        if (!path_.empty()) {
+            engine::platform::file::remove_tree(path_);
+        }
+    }
+
+    temp_directory(const temp_directory &) = delete;
+    temp_directory &operator=(const temp_directory &) = delete;
+
+    /** Keeps the staged directory at `path_`, which a successful rename moved
+        away. */
+    void release() { path_.clear(); }
 
   private:
     std::string path_;
@@ -224,6 +250,35 @@ bool valid_archive_name(const std::string &name) {
     }
 }
 
+/** Two entries that resolve to one path would make the later write silently
+    replace the earlier one, so the archive is refused before extraction. A
+    case-insensitive comparison also covers a directory entry and its file. */
+bool duplicate_entry_names(const std::vector<archive_entry> &entries) {
+    std::vector<std::string> names;
+    names.reserve(entries.size());
+
+    for (const archive_entry &item : entries) {
+        std::string name = item.name;
+
+        if (!name.empty() && name.back() == '/') {
+            name.pop_back();
+        }
+
+        names.push_back(std::move(name));
+    }
+
+    std::sort(names.begin(), names.end(),
+              [](const std::string &left, const std::string &right) {
+                  return SDL_strcasecmp(left.c_str(), right.c_str()) < 0;
+              });
+
+    return std::adjacent_find(
+               names.begin(), names.end(),
+               [](const std::string &left, const std::string &right) {
+                   return SDL_strcasecmp(left.c_str(), right.c_str()) == 0;
+               }) != names.end();
+}
+
 bool extract_file(const archive_entry &item, const std::string &target) {
     const fs::path target_path = native_path(target);
 
@@ -379,10 +434,25 @@ bool import_archive(const std::string &source, const std::string &root,
         local = temporary.path();
     }
 
+    const std::optional<std::size_t> archive_size =
+        engine::platform::file::size(local);
+
+    if (!archive_size) {
+        return fail(error, engine::i18n::key::packageErrorOpen);
+    }
+
+    if (static_cast<std::uint64_t>(*archive_size) > max_package_bytes) {
+        return fail(error, engine::i18n::key::packageErrorImport);
+    }
+
     std::vector<archive_entry> entries;
 
     if (!engine::platform::archive::read(local, entries)) {
         return fail(error, engine::i18n::key::packageErrorOpen);
+    }
+
+    if (duplicate_entry_names(entries)) {
+        return fail(error, engine::i18n::key::packageErrorFormat);
     }
 
     const auto manifest = std::find_if(
@@ -412,31 +482,39 @@ bool import_archive(const std::string &source, const std::string &root,
 
     const std::string unique = unique_recording_name(root, recording);
     const std::string target = engine::platform::file::join(root, unique);
+    const std::string staging = engine::platform::file::temp_path(target);
 
-    fs::create_directories(native_path(target), code);
+    fs::create_directories(native_path(staging), code);
 
     if (code) {
         return fail(error, engine::i18n::key::packageErrorImport);
     }
 
+    temp_directory staged(staging);
+
     bool manifest_seen = false;
 
     const extract_status status =
-        extract_entries(entries, target, manifest_seen);
+        extract_entries(entries, staging, manifest_seen);
 
     if (status != extract_status::Ok) {
-        engine::platform::file::remove_tree(target);
-
         return fail(error, status == extract_status::Invalid
                                ? engine::i18n::key::packageErrorFormat
                                : engine::i18n::key::packageErrorImport);
     }
 
     if (!manifest_seen) {
-        engine::platform::file::remove_tree(target);
         return fail(error, engine::i18n::key::packageErrorFormat);
     }
 
+    std::error_code rename_code;
+    fs::rename(native_path(staging), native_path(target), rename_code);
+
+    if (rename_code) {
+        return fail(error, engine::i18n::key::packageErrorImport);
+    }
+
+    staged.release();
     imported_directory = target;
     return true;
 }

@@ -13,7 +13,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/draw_list.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -168,8 +167,6 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
                    content.y + delete_margin, delete_size, delete_size};
 
     const bool hot = enabled && frame.hot(box);
-
-    state.hovered = hot;
 
     frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
 
@@ -489,8 +486,6 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
             }
         }
 
-        body.hovered = hot;
-
         frame.approach(body.hover, hot && !over_delete ? 1.0f : 0.0f,
                        hover_speed);
 
@@ -540,8 +535,6 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
         const widget_id id = card_widget_key(family, 0, card_widget::Plus);
         widget_state &state = frame.state(id);
         const bool hot = frame.hot(box);
-
-        state.hovered = hot;
 
         frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
 

@@ -1,5 +1,3 @@
-#include "mano/game/video/export_encoder_worker.h"
-
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -13,6 +11,7 @@
 #include <vector>
 
 #include "mano/engine/platform/file.h"
+#include "mano/game/video/export_encoder_worker.h"
 
 namespace mano::game::video {
 

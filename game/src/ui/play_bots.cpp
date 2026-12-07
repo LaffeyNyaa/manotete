@@ -11,7 +11,6 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/net/lobby.h"
 #include "mano/game/net/roles.h"
@@ -323,6 +322,8 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
 
     net::session &session_data = *game.session;
 
+    play::driver *driver = core::active_play_driver(game);
+
     for (auto view = state.bots_views.begin();
          view != state.bots_views.end();) {
         const bool present =
@@ -367,8 +368,10 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
         if (view.entries.empty() && !view.newest_requested) {
             view.newest_requested = true;
 
-            net::send_bot_history_request(session_data, state.bots_selected,
-                                          bots_no_ordinal);
+            if (driver != nullptr) {
+                driver->request_bot_history(state.bots_selected,
+                                            bots_no_ordinal);
+            }
         }
 
         bot->log_complete =
@@ -431,9 +434,8 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
                     body.right() - list_box.right() - bots_pane_gap, body.h};
 
     if (bot != nullptr) {
-        draw_conversation(session_data, frame, *bot,
-                          state.bots_views[state.bots_selected], pane, ready,
-                          opacity);
+        draw_conversation(frame, *bot, state.bots_views[state.bots_selected],
+                          pane, ready, opacity, driver);
     } else {
         draw_conversation_empty(frame, pane, opacity);
     }
@@ -508,6 +510,8 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     net::session &session_data = *game.session;
 
+    play::driver *driver = core::active_play_driver(game);
+
     /** The room's answer to the last add arrives here: an acceptance closes
         the window, a refusal shows its reason until the next attempt. */
     if (session_data.bot_result_seen) {
@@ -567,21 +571,15 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
         const widget_id row_id = widget_key("play-bots-add-row", index);
 
-        const bool choosable =
-            ready && !state.bots_add_pending && !(role.unique && role.taken);
+        const bool choosable = ready && driver != nullptr &&
+                               !state.bots_add_pending &&
+                               !(role.unique && role.taken);
 
         if (draw_row_face(frame, row_id, row_box, choosable, false, opacity)) {
             state.bots_denial = net::bot_add_reason::None;
             state.bots_add_pending = true;
 
-            net::send_bot_add(session_data, net::claim_of(role));
-
-            /** A room without its own role list cannot provide this character
-                itself, so the acceptance must know which local character to
-                publish from this machine. */
-            if (!session_data.host_characters) {
-                session_data.bot_offer_pending = role.id;
-            }
+            driver->submit_bot_add(role);
         }
 
         const rect dot{row_box.x + bots_text_padding,

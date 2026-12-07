@@ -14,7 +14,6 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/inference/bridge.h"
 #include "mano/engine/platform/paths.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/file_dialogs.h"
 #include "mano/game/core/screen_flow.h"

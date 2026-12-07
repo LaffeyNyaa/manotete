@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <vector>
 
 #include "mano/inference/cancel.h"
@@ -42,6 +44,7 @@ struct mano_inference {
             mano::inference::speaker_cache_size);
 
     std::size_t speaker_cursor = 0;
+    std::mutex speaker_mutex;
 };
 
 namespace mano::inference {
@@ -62,9 +65,9 @@ class cancel_scope {
 /** Reports a lost device once per session; true means no further work runs. */
 bool device_lost(mano_inference &inference);
 
-/** Encodes the samples on a cache miss; the entry stays valid until its slot
-    is reused. */
-const mano_inference_speaker *
+/** Encodes the samples on a cache miss and returns a copy of the voice print,
+    which stays valid for the caller even when another call reuses its slot. */
+std::optional<std::vector<float>>
 speaker_embedding(mano_inference &inference, const void *speaker_data,
                   std::size_t speaker_size, bool (*cancelled)(void *userdata),
                   void *cancelled_userdata);

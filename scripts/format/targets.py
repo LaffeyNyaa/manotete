@@ -24,13 +24,17 @@ def collect_targets(root: pathlib.Path) -> format.model._Targets:
     """Walk ``root`` once and split the format targets into their groups."""
     targets = format.model._Targets()
 
-    for dirpath, _dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in os.walk(root):
         directory = pathlib.Path(dirpath)
 
         try:
             rel = directory.relative_to(root).parts
         except ValueError:
             rel = ()
+
+        dirnames[:] = [
+            name for name in dirnames if not _in_skipped_directory(rel + (name,))
+        ]
 
         in_skipped_directory = _in_skipped_directory(rel)
 
@@ -47,17 +51,18 @@ def collect_targets(root: pathlib.Path) -> format.model._Targets:
             if path.suffix in format.constants.SKIP_SUFFIXES:
                 continue
 
-            readable = _is_text_file(path)
+            data = _read_text_file(path)
 
-            if group and readable:
+            if group and data is not None:
                 if group == "prettier":
                     parser = format.constants.PRETTIER_PARSERS[path.suffix.lower()]
                     targets.prettier.setdefault(parser, []).append(path)
                 else:
                     getattr(targets, group).append(path)
 
-            if readable:
+            if data is not None:
                 targets.text.append(path)
+                targets.text_data[path] = data
 
     for files in targets.groups():
         files.sort()
@@ -91,36 +96,39 @@ def _target_group(name: str) -> str:
     return ""
 
 
-def _is_text_file(path: pathlib.Path) -> bool:
-    """Return True when ``path`` is small enough to be UTF-8 text without NULs."""
+def _read_text_file(path: pathlib.Path) -> bytes | None:
+    """Return ``path``'s bytes when it is small UTF-8 text without NULs."""
     try:
         if path.stat().st_size > format.constants.MAX_TEXT_BYTES:
-            return False
+            return None
 
         data = path.read_bytes()
     except OSError:
-        return False
+        return None
 
     if b"\x00" in data:
-        return False
+        return None
 
     try:
         data.decode("utf-8")
     except UnicodeError:
-        return False
+        return None
 
-    return True
+    return data
 
 
-def _skip_without_config(root: pathlib.Path, targets: format.model._Targets) -> None:
-    """Clear the groups whose explicit configuration file is missing."""
-    if targets.clang and not (root / ".clang-format").is_file():
-        sys.stderr.write("warning: .clang-format not found; skipping clang-format.\n")
-        targets.clang = []
+def _require_config(root: pathlib.Path, targets: format.model._Targets) -> None:
+    """Exit with status 1 when a configured formatter's config file is missing."""
+    required = (
+        (".clang-format", targets.clang),
+        (".cmake-format.json", targets.cmake),
+    )
 
-    if targets.cmake and not (root / ".cmake-format.json").is_file():
-        sys.stderr.write(
-            "warning: .cmake-format.json not found; skipping cmake-format.\n"
-        )
+    for name, files in required:
+        if files and not (root / name).is_file():
+            sys.stderr.write(
+                f"error: {root / name} not found; cannot format {len(files)} file(s).\n"
+            )
 
-        targets.cmake = []
+            sys.stderr.write("       Run this script from the repository root.\n")
+            sys.exit(1)

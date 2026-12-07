@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -8,8 +6,9 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
 #include "mano/game/net/accept_wait.h"
+#include "mano/game/net/server.h"
+#include "mano/game/net/server_internal.h"
 #include "mano/game/net/voice_prep.h"
 
 namespace mano::game::net {
@@ -146,19 +145,6 @@ void log_wait(server_state &state, const accept_view &view, std::uint64_t now) {
     }
 }
 
-/** The name a presence is listed under: the character it plays, or its own
-    nickname before it picked one. */
-std::string presence_name(const message_player &info) {
-    const std::string_view character =
-        wire_text(info.character_name, name_capacity);
-
-    if (!character.empty()) {
-        return std::string{character};
-    }
-
-    return std::string{wire_text(info.nickname, name_capacity)};
-}
-
 } // namespace
 
 void send_cooldown(server_state &state, std::uint32_t peer_id,
@@ -261,7 +247,7 @@ void try_accept(server_state &state) {
         /** An observer never speaks and never stands in a scene, so the bots
             cannot perceive it and its entry is not announced to them. */
         if (!peer.observer) {
-            bot_observe_join(state, presence_name(peer.info));
+            bot_observe_join(state, server_detail::presence_name(peer.info));
         }
     }
 

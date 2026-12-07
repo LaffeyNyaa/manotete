@@ -1,11 +1,10 @@
-#include "mano/game/net/server.h"
-
 #include <cstdint>
 #include <cstring>
 
 #include <SDL3/SDL.h>
 
 #include "mano/game/net/resource_store.h"
+#include "mano/game/net/server.h"
 
 namespace mano::game::net {
 

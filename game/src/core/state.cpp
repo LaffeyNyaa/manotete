@@ -4,17 +4,23 @@
 #include "mano/game/editor/editor.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/music.h"
+#include "mano/game/play/net_driver.h"
 #include "mano/game/recording/library.h"
 #include "mano/game/recording/playback.h"
 #include "mano/game/recording/recorder.h"
 #include "mano/game/ui/menu_background.h"
 #include "mano/game/ui/recording_manager.h"
+#include "mano/game/ui/script_voice.h"
 
 namespace mano::game::core {
 
 state::state() = default;
 
 state::~state() {
+    // The voice workers reach into the job manager and the inference bridge it
+    // holds, so they must finish before the pools below are joined.
+    ui::script_voice::cancel(*this);
+
     if (recorder != nullptr) {
         recorder->finish();
         recorder.reset();

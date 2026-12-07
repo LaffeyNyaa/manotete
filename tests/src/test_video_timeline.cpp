@@ -1,5 +1,3 @@
-#include "mano/game/video/timeline.h"
-
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -11,6 +9,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "mano/game/video/timeline.h"
 #include "mano/tests/test_temp_dir.h"
 
 namespace {

@@ -8,7 +8,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mano/engine/core/term.h"
 #include "mano/engine/online/http.h"
+#include "mano/engine/online/request.h"
 
 namespace mano::engine::online {
 
@@ -17,8 +19,6 @@ namespace {
 constexpr const char *base_url = "https://tokenhub.tencentmaas.com";
 constexpr const char *translation_path = "/v1/api/translations";
 constexpr std::size_t reference_limit = 10;
-
-bool status_failed(long status) { return status < 200 || status >= 300; }
 
 struct language_code {
     std::string_view name;
@@ -47,18 +47,6 @@ std::string target_code(std::string_view language) {
     }
 
     return std::string(language);
-}
-
-http_request json_request(const std::string &api_key,
-                          const nlohmann::json &body) {
-    http_request request;
-    request.url = std::string(base_url) + translation_path;
-    request.body = body.dump();
-
-    request.headers = {{"Authorization", "Bearer " + api_key},
-                       {"Content-Type", "application/json"}};
-
-    return request;
 }
 
 bool service_error(const nlohmann::json &body) {
@@ -119,11 +107,13 @@ tokenhub_client::tokenhub_client() : impl_(std::make_unique<impl>()) {}
 
 tokenhub_client::~tokenhub_client() = default;
 
-bool tokenhub_client::translate(
-    const std::string &api_key, const std::string &model,
-    const std::string &text, const std::string &target_language,
-    const engine::inference::term *terms, std::size_t term_count,
-    const std::function<bool()> &cancelled, std::string &out_text) const {
+bool tokenhub_client::translate(const std::string &api_key,
+                                const std::string &model,
+                                const std::string &text,
+                                const std::string &target_language,
+                                const core::term *terms, std::size_t term_count,
+                                const std::function<bool()> &cancelled,
+                                std::string &out_text) const {
     try {
         nlohmann::json body;
         body["model"] = model;
@@ -150,7 +140,9 @@ bool tokenhub_client::translate(
         std::string response;
 
         const http_result result = impl_->http.post(
-            json_request(api_key, body), cancelled,
+            request_detail::json_request(base_url, translation_path, api_key,
+                                         body),
+            cancelled,
             [&response](std::string_view bytes) { response.append(bytes); });
 
         if (result.cancelled || !result.completed) {
@@ -164,7 +156,8 @@ bool tokenhub_client::translate(
         const nlohmann::json parsed =
             nlohmann::json::parse(response, nullptr, false);
 
-        if (parsed.is_discarded() || status_failed(result.status) ||
+        if (parsed.is_discarded() ||
+            request_detail::status_failed(result.status) ||
             service_error(parsed)) {
             return false;
         }

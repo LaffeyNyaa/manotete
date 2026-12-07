@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,9 +37,6 @@ struct text_layout {
 
     float width = 0.0f;
     float height = 0.0f;
-
-    /** Layout clock reading of the last use; the cache evicts the oldest. */
-    std::uint64_t used = 0;
 };
 
 /** A caret position in the laid-out text: the visual row and the byte offset
@@ -61,9 +59,10 @@ std::size_t text_offset_at(const text_layout &layout, std::string_view text,
                            std::size_t row, std::size_t column);
 
 /** The layout of one text run under one style and box width, built on first use
-    and cached for later frames. */
-const text_layout &get_layout(text_engine_state &state, std::string_view text,
-                              const text_style &style, float width, bool wrap,
-                              bool ellipsis);
+    and cached for later frames. The shared owner keeps the layout alive even
+    after a later lookup evicts its cache entry. */
+std::shared_ptr<const text_layout>
+get_layout(text_engine_state &state, std::string_view text,
+           const text_style &style, float width, bool wrap, bool ellipsis);
 
 } // namespace mano::engine::ui::text_detail

@@ -1,22 +1,22 @@
-#include "mano/game/ui/script_edit_panels.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "mano/engine/core/hash.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/script_edit_chrome.h"
 #include "mano/game/ui/script_edit_document.h"
+#include "mano/game/ui/script_edit_panels.h"
 #include "mano/game/ui/script_edit_preview.h"
 #include "mano/game/ui/script_edit_text_area.h"
 #include "mano/game/ui/state.h"
@@ -77,22 +77,47 @@ float left_content_height(core::state &game) {
                (actor_card_height() + card_margin_bottom);
 }
 
-std::vector<std::string> music_options(core::state &game) {
+/** The music labels of the script's bound map, shared with the popup and
+    rebuilt only when the map or the language changes. */
+std::shared_ptr<const std::vector<std::string>>
+cached_music_options(script_state &view, core::state &game) {
     const data::map *map = bound_map(game);
-    std::vector<std::string> options;
 
-    options.reserve(map == nullptr ? 1 : map->musics.size() + 1);
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
-    options.push_back(
-        std::string(engine::i18n::tr(engine::i18n::key::scriptMusicNone)));
+    key = engine::core::fnv1a(
+        engine::i18n::tr(engine::i18n::key::scriptMusicNone), key);
 
     if (map != nullptr) {
+        key = engine::core::fnv1a(map->id, key);
+
         for (const data::music_track &track : map->musics) {
-            options.push_back(track.name);
+            key = engine::core::fnv1a(track.id, key);
+            key = engine::core::fnv1a(track.name, key);
         }
     }
 
-    return options;
+    if (view.music_options == nullptr || view.music_options_key != key) {
+        std::vector<std::string> options;
+
+        options.reserve(map == nullptr ? 1 : map->musics.size() + 1);
+
+        options.push_back(
+            std::string(engine::i18n::tr(engine::i18n::key::scriptMusicNone)));
+
+        if (map != nullptr) {
+            for (const data::music_track &track : map->musics) {
+                options.push_back(track.name);
+            }
+        }
+
+        view.music_options = std::make_shared<const std::vector<std::string>>(
+            std::move(options));
+
+        view.music_options_key = key;
+    }
+
+    return view.music_options;
 }
 
 int music_selected(core::state &game, const data::script_line *line) {
@@ -111,24 +136,46 @@ int music_selected(core::state &game, const data::script_line *line) {
     return index == SIZE_MAX ? 0 : static_cast<int>(index) + 1;
 }
 
-std::vector<std::string> scene_options(core::state &game) {
+/** The scene labels of the script's bound map, shared with the popup and
+    rebuilt only when the map or the language changes. */
+std::shared_ptr<const std::vector<std::string>>
+cached_scene_options(script_state &view, core::state &game) {
     const data::map *map = bound_map(game);
-    std::vector<std::string> options;
 
-    if (map == nullptr || map->scenes.empty()) {
-        options.push_back(
-            std::string(engine::i18n::tr(engine::i18n::key::scriptSceneEmpty)));
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
-        return options;
+    key = engine::core::fnv1a(
+        engine::i18n::tr(engine::i18n::key::scriptSceneEmpty), key);
+
+    if (map != nullptr) {
+        key = engine::core::fnv1a(map->id, key);
+
+        for (const data::scene &entry : map->scenes) {
+            key = engine::core::fnv1a(entry.name, key);
+        }
     }
 
-    options.reserve(map->scenes.size());
+    if (view.scene_options == nullptr || view.scene_options_key != key) {
+        std::vector<std::string> options;
 
-    for (const data::scene &entry : map->scenes) {
-        options.push_back(entry.name);
+        if (map == nullptr || map->scenes.empty()) {
+            options.push_back(std::string(
+                engine::i18n::tr(engine::i18n::key::scriptSceneEmpty)));
+        } else {
+            options.reserve(map->scenes.size());
+
+            for (const data::scene &entry : map->scenes) {
+                options.push_back(entry.name);
+            }
+        }
+
+        view.scene_options = std::make_shared<const std::vector<std::string>>(
+            std::move(options));
+
+        view.scene_options_key = key;
     }
 
-    return options;
+    return view.scene_options;
 }
 
 int scene_selected(core::state &game) {
@@ -143,20 +190,41 @@ int scene_selected(core::state &game) {
     return scene->map_scene;
 }
 
-std::vector<std::string> speaker_options(core::state &game) {
+/** The character labels of the speaker dropdown, shared with its popup and
+    rebuilt only when the character list or the language changes. */
+std::shared_ptr<const std::vector<std::string>>
+cached_speaker_options(script_state &view, core::state &game) {
     const std::vector<data::character> &characters = game.data->characters();
-    std::vector<std::string> options;
 
-    options.reserve(characters.size() + 1);
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
-    options.push_back(
-        std::string(engine::i18n::tr(engine::i18n::key::scriptNone)));
+    key = engine::core::fnv1a(engine::i18n::tr(engine::i18n::key::scriptNone),
+                              key);
 
     for (const data::character &character : characters) {
-        options.push_back(character.name);
+        key = engine::core::fnv1a(character.id, key);
+        key = engine::core::fnv1a(character.name, key);
     }
 
-    return options;
+    if (view.speaker_options == nullptr || view.speaker_options_key != key) {
+        std::vector<std::string> options;
+
+        options.reserve(characters.size() + 1);
+
+        options.push_back(
+            std::string(engine::i18n::tr(engine::i18n::key::scriptNone)));
+
+        for (const data::character &character : characters) {
+            options.push_back(character.name);
+        }
+
+        view.speaker_options = std::make_shared<const std::vector<std::string>>(
+            std::move(options));
+
+        view.speaker_options_key = key;
+    }
+
+    return view.speaker_options;
 }
 
 int speaker_selected(core::state &game, const data::script_line *line) {
@@ -196,8 +264,9 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
     const bool music_was = state.music_open;
 
     chrome_dropdown(
-        frame, widget_key("script-music"), music_box, music_options(game),
-        music_selected(game, line), state.music_open, alpha,
+        frame, widget_key("script-music"), music_box,
+        cached_music_options(state, game), music_selected(game, line),
+        state.music_open, alpha,
         [&game, &state](int index) {
             data::script_line *current = selected_line(game);
             const data::map *map = bound_map(game);
@@ -235,8 +304,9 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
     const bool scene_pickable = map != nullptr && !map->scenes.empty();
 
     chrome_dropdown(
-        frame, widget_key("script-scene"), scene_box, scene_options(game),
-        scene_selected(game), state.scene_open, alpha,
+        frame, widget_key("script-scene"), scene_box,
+        cached_scene_options(state, game), scene_selected(game),
+        state.scene_open, alpha,
         [&game](int index) {
             data::script_scene_entry *entry = selected_scene(game);
 
@@ -265,8 +335,9 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
     const bool speaker_was = state.speaker_open;
 
     chrome_dropdown(
-        frame, widget_key("script-speaker"), speaker_box, speaker_options(game),
-        speaker_selected(game, line), state.speaker_open, alpha,
+        frame, widget_key("script-speaker"), speaker_box,
+        cached_speaker_options(state, game), speaker_selected(game, line),
+        state.speaker_open, alpha,
         [&game](int index) {
             data::script_line *current = selected_line(game);
 

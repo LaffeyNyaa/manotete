@@ -24,6 +24,14 @@ inline constexpr std::uint64_t glyph_pack_budget_microseconds = 800;
 inline constexpr std::array<font_face, 2> baked_faces{font_face::Body,
                                                       font_face::Title};
 
+/** One cached layout with the clock reading of its last use. The layout is
+    shared with callers, so evicting this entry cannot dangle a layout that a
+    caller still reads. */
+struct layout_cache_entry {
+    std::shared_ptr<const text_layout> layout;
+    std::uint64_t used = 0;
+};
+
 /** The live state of one text engine: the glyph cache and atlas, the queued
     background bakes and the layout cache. */
 struct text_engine_state {
@@ -31,7 +39,7 @@ struct text_engine_state {
     text_atlas atlas;
     text_prebaker prebaker;
     std::unordered_map<std::uint64_t, text_glyph> glyphs;
-    std::unordered_map<std::uint64_t, text_layout> layouts;
+    std::unordered_map<std::uint64_t, layout_cache_entry> layouts;
     std::vector<std::uint32_t> prebake_codepoints;
     float scale = 1.0f;
     std::size_t prebake_total = 0;

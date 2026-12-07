@@ -1,5 +1,3 @@
-#include "mano/game/net/server.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -9,7 +7,7 @@
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/i18n/locale.h"
-
+#include "mano/game/net/server.h"
 #include "mano/game/net/server_internal.h"
 
 namespace mano::game::net {

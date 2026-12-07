@@ -1,5 +1,3 @@
-#include "mano/engine/media/audio_state.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -12,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "mano/engine/media/audio_codec.h"
+#include "mano/engine/media/audio_state.h"
 
 namespace mano::engine::media::audio_detail {
 

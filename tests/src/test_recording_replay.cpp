@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -8,14 +9,15 @@
 
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/room.h"
 #include "mano/game/recording/definition.h"
 #include "mano/game/recording/event.h"
+#include "mano/game/recording/library_worker.h"
+#include "mano/game/recording/manifest.h"
 #include "mano/game/recording/paths.h"
+#include "mano/game/recording/recorder.h"
 #include "mano/game/recording/replay_state.h"
-
 #include "mano/tests/test_temp_dir.h"
 
 namespace {
@@ -232,10 +234,13 @@ TEST_CASE("replaying a recording builds its observer base room",
 
     REQUIRE(base.map.musics[0].path.find("theme.mp3") != std::string::npos);
 
-    const play::character *hero =
-        recording::find_character(fixture.source, "hero");
+    const auto hero = std::find_if(fixture.source.characters.begin(),
+                                   fixture.source.characters.end(),
+                                   [](const play::character &candidate) {
+                                       return candidate.id == "hero";
+                                   });
 
-    REQUIRE(hero != nullptr);
+    REQUIRE(hero != fixture.source.characters.end());
     REQUIRE(hero->loaded);
     REQUIRE(hero->name == "Alice");
     REQUIRE(hero->color[0] == 10);
@@ -390,7 +395,7 @@ TEST_CASE("replayed speech follows the audibility of the listener scene",
     REQUIRE(cursor.dialog_time_ms == 500);
 }
 
-TEST_CASE("voice spanning search covers before, inside and after a clip",
+TEST_CASE("voice overlap search covers before, inside and after a clip",
           "[recording][replay]") {
     recording_fixture fixture;
 
@@ -401,7 +406,6 @@ TEST_CASE("voice spanning search covers before, inside and after a clip",
     REQUIRE(second < fixture.source.events.size());
 
     REQUIRE(recording::voices_at(fixture.source.events, 999).empty());
-    REQUIRE(recording::spanning_voice(fixture.source.events, 999) == nullptr);
 
     const std::vector<std::size_t> at_start =
         recording::voices_at(fixture.source.events, 1000);
@@ -409,11 +413,11 @@ TEST_CASE("voice spanning search covers before, inside and after a clip",
     REQUIRE(at_start.size() == 1);
     REQUIRE(at_start[0] == first);
 
-    const recording::voice_event *spanning =
-        recording::spanning_voice(fixture.source.events, 1500);
+    const std::vector<std::size_t> mid =
+        recording::voices_at(fixture.source.events, 1500);
 
-    REQUIRE(spanning != nullptr);
-    REQUIRE(spanning->utterance == 1);
+    REQUIRE(mid.size() == 1);
+    REQUIRE(fixture.source.events[mid[0]].voice.utterance == 1);
 
     const std::vector<std::size_t> overlap =
         recording::voices_at(fixture.source.events, 2600);
@@ -429,7 +433,6 @@ TEST_CASE("voice spanning search covers before, inside and after a clip",
     REQUIRE(later[0] == second);
 
     REQUIRE(recording::voices_at(fixture.source.events, 3200).empty());
-    REQUIRE(recording::spanning_voice(fixture.source.events, 3200) == nullptr);
 }
 
 TEST_CASE("seek targets clamp to the recording duration",
@@ -508,4 +511,61 @@ TEST_CASE("a legacy journal pairs a chat line with its following voice",
     REQUIRE(events[6].voice.utterance == 9);
 
     REQUIRE(events[7].chat.utterance == 20);
+}
+
+TEST_CASE("recovering a legacy recording keeps its voice pairing",
+          "[recording][replay]") {
+    const std::string root = mano::tests::make_temp_dir();
+
+    const std::string directory =
+        engine::platform::file::join(root, "legacy-session");
+
+    write_recording(directory);
+
+    recording::manifest legacy;
+    legacy.format_version = recording::legacy_format_version;
+
+    legacy.protocol_version = static_cast<int>(net::protocol_version) - 1;
+
+    legacy.name = "legacy-session";
+    legacy.room_name = "Test Room";
+    legacy.map_name = "Test Map";
+    legacy.start_ms = 1000;
+    legacy.end_ms = 2000;
+    legacy.duration_ms = 1000;
+    legacy.thumbnail = "map/thumbnail.png";
+    legacy.voice_synthesis = true;
+
+    std::string error;
+    REQUIRE(recording::write_manifest(directory, legacy, error));
+    REQUIRE(error.empty());
+
+    REQUIRE_FALSE(engine::platform::file::exists(
+        engine::platform::file::join(directory, recording::done_name)));
+
+    recording::recover_recordings(root);
+
+    recording::manifest repaired;
+    REQUIRE(recording::read_manifest(directory, repaired, error));
+    REQUIRE(error.empty());
+    REQUIRE(repaired.format_version == legacy.format_version);
+    REQUIRE(repaired.protocol_version == legacy.protocol_version);
+    REQUIRE(repaired.recovered);
+
+    recording::replay_source source;
+    REQUIRE(recording::load_replay_source(directory, source, error));
+    REQUIRE(error.empty());
+    REQUIRE(source.map.scenes.size() == 2);
+
+    std::vector<std::uint32_t> utterances;
+
+    for (const recording::event &value : source.events) {
+        if (value.kind == recording::event_kind::Chat) {
+            utterances.push_back(value.chat.utterance);
+        }
+    }
+
+    REQUIRE(utterances == std::vector<std::uint32_t>{1, 2});
+
+    mano::tests::remove_temp_dir(root);
 }

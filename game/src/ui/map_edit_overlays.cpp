@@ -1,5 +1,3 @@
-#include "mano/game/ui/map_edit_actions.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -15,12 +13,12 @@
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/map_edit_actions.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
 
@@ -343,7 +341,7 @@ void draw_modals(core::state &game, frame_state &frame, map_state &view) {
             view.package_message_text);
 
         if (message_open &&
-            (action == card_dialog_action::Confirm || enter_pressed(frame))) {
+            dialog_confirmed(frame, action == card_dialog_action::Confirm)) {
             core::close_package_modal(game);
         }
     }

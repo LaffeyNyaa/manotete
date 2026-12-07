@@ -1,5 +1,3 @@
-#include "mano/game/recording/library_worker.h"
-
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
@@ -14,6 +12,7 @@
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
+#include "mano/game/recording/library_worker.h"
 
 namespace mano::game::recording {
 

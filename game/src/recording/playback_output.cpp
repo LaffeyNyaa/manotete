@@ -1,0 +1,79 @@
+#include "mano/game/recording/playback_output.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "mano/engine/media/audio.h"
+#include "mano/game/play/room.h"
+#include "mano/game/recording/event.h"
+#include "mano/game/recording/replay_state.h"
+
+namespace mano::game::recording::playback_detail {
+
+namespace {
+
+/** A jump shorter than this is inaudible, so the whole clip is appended and
+    needs no copy. */
+constexpr std::uint64_t voice_trim_threshold_ms = 50;
+
+} // namespace
+
+void append_timeline_voice(engine::media::audio *audio, const play::room &room,
+                           const voice_event &voice,
+                           const engine::media::clip &clip,
+                           std::uint64_t offset_ms, const void *owner) {
+    if (audio == nullptr) {
+        return;
+    }
+
+    engine::media::clip trimmed;
+    const engine::media::clip *chunk = &clip;
+
+    if (offset_ms >= voice_trim_threshold_ms) {
+        trimmed = trim_voice(clip, offset_ms);
+
+        if (trimmed.samples.empty()) {
+            return;
+        }
+
+        chunk = &trimmed;
+    }
+
+    const float *origin = nullptr;
+    const std::array<float, 3> silence{};
+    bool indoor_echo = false;
+
+    if (voice.scene >= 0 &&
+        static_cast<std::size_t>(voice.scene) < room.map.scenes.size()) {
+        const play::scene &source_scene =
+            room.map.scenes[static_cast<std::size_t>(voice.scene)];
+
+        origin = source_scene.position.data();
+        indoor_echo = source_scene.indoor_echo;
+    } else {
+        origin = silence.data();
+    }
+
+    audio->append_voice(voice.speaker, voice.utterance, *chunk, origin, true,
+                        voice.scene, indoor_echo, owner);
+}
+
+bool append_history_voice(engine::media::audio *audio,
+                          const engine::media::clip &clip, const void *owner) {
+    if (audio == nullptr || clip.samples.empty() || clip.sample_rate <= 0) {
+        return false;
+    }
+
+    audio->append_dry_voice(clip, owner);
+
+    return true;
+}
+
+void stop_owner_voices(engine::media::audio *audio, const void *owner) {
+    if (audio != nullptr) {
+        audio->stop_voices(owner);
+    }
+}
+
+} // namespace mano::game::recording::playback_detail

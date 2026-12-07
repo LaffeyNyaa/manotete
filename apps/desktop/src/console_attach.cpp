@@ -4,11 +4,9 @@
 #include <cstdio>
 
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-#include <io.h>
-
 #include <SDL3/SDL.h>
+#include <io.h>
+#include <windows.h>
 
 namespace mano::apps::console {
 namespace {

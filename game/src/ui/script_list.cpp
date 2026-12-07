@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -9,13 +7,13 @@
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/widgets.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/naming.h"
 #include "mano/game/data/script.h"
 #include "mano/game/script/package.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/script_flow.h"
 #include "mano/game/ui/script_list_modals.h"
 #include "mano/game/ui/script_modal.h"
@@ -95,7 +93,7 @@ void duplicate_script(core::state &game) {
     }
 
     const data::script_document source = scripts[index];
-    const std::string trimmed = data::script_name_trim(source.name);
+    const std::string trimmed = data::name_trim(source.name);
 
     const std::string base =
         trimmed.empty()

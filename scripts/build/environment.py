@@ -4,21 +4,7 @@ import shutil
 import sys
 
 import build.constants
-import build.process
-
-
-def repository_root() -> pathlib.Path:
-    """Return the current working directory, treated as the repository root."""
-    return pathlib.Path.cwd()
-
-
-def require_repository_root(root: pathlib.Path) -> None:
-    """Exit with status 1 if the mandatory repo files are missing."""
-    for required in ("CMakeLists.txt", "vcpkg.json"):
-        if not (root / required).is_file():
-            sys.stderr.write(f"error: {required} not found in the current directory.\n")
-            sys.stderr.write("       Run this script from the repository root.\n")
-            sys.exit(1)
+import common.process
 
 
 def vcpkg_toolchain_file() -> pathlib.Path:
@@ -149,8 +135,21 @@ def android_ndk_directory(sdk: pathlib.Path) -> pathlib.Path:
         ):
             return pathlib.Path(value)
 
+    ndk_root = sdk / "ndk"
+
+    if not ndk_root.is_dir():
+        sys.stderr.write(
+            f"error: no NDK directory found under the Android SDK at {ndk_root}.\n"
+        )
+
+        sys.stderr.write(
+            "       Install one with sdkmanager (e.g. 'ndk;27.2.12479018').\n"
+        )
+
+        sys.exit(1)
+
     ndks = sorted(
-        (p for p in (sdk / "ndk").iterdir() if p.is_dir()),
+        (p for p in ndk_root.iterdir() if p.is_dir()),
         key=lambda p: [int(x) for x in p.name.split(".") if x.isdigit()],
     )
 
@@ -201,7 +200,7 @@ def verify_keystore_alias(java: str) -> None:
     if not pathlib.Path(keytool).is_file():
         keytool = "keytool"
 
-    code, output = build.process.capture(
+    code, output = common.process.capture(
         [keytool, "-list", "-keystore", store, "-storepass", password],
         pathlib.Path.cwd(),
     )

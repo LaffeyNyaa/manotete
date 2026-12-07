@@ -1,8 +1,35 @@
 set(MANO_INFERENCE_SHADER_DIR "${PROJECT_SOURCE_DIR}/inference/shaders")
 set(MANO_INFERENCE_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/inference")
 
-file(GLOB MANO_INFERENCE_SHADER_SOURCES CONFIGURE_DEPENDS
-     "${MANO_INFERENCE_SHADER_DIR}/*.comp")
+set(MANO_INFERENCE_SHADER_SOURCES
+    "${MANO_INFERENCE_SHADER_DIR}/add.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/attention_kv.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/attention_swa.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/bias_add.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/broadcast_row.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/clamp.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/col_stats.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/conv1d.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/conv_transpose_1d.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/copy.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/fill.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/gather.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/gelu.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/kv_append.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/layer_norm.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/matmul.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/merge_heads.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/mul_broadcast.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/relu.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/rms_norm.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/rope_1d.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/rope_mrope.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/sigmoid.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/snake.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/softmax.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/split_heads.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/swiglu.comp"
+    "${MANO_INFERENCE_SHADER_DIR}/tanh.comp")
 
 if(WIN32)
     set(MANO_INFERENCE_EMBED_MODE binary)

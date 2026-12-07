@@ -1,6 +1,12 @@
 #include "mano/game/editor/editor.h"
 
+#include <cerrno>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -8,7 +14,6 @@
 
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/cache.h"
 
 namespace mano::game::editor {
@@ -61,6 +66,63 @@ void set_message(char *message, const char *text) {
 
     engine::core::utf8_prefix(text, core::message_capacity - 1U, message,
                               core::message_capacity);
+}
+
+std::optional<float> parse_finite_float(std::string_view text) {
+    const std::string_view trimmed = engine::core::trim_ascii(text);
+
+    if (trimmed.empty()) {
+        return std::nullopt;
+    }
+
+    const std::string owned(trimmed);
+    char *end = nullptr;
+
+    errno = 0;
+
+    const float value = std::strtof(owned.c_str(), &end);
+
+    if (errno == ERANGE || end != owned.c_str() + owned.size() ||
+        !std::isfinite(value)) {
+        return std::nullopt;
+    }
+
+    return value;
+}
+
+std::optional<int> parse_channel_value(std::string_view text) {
+    const std::string_view trimmed = engine::core::trim_ascii(text);
+
+    if (trimmed.empty()) {
+        return std::nullopt;
+    }
+
+    int value = 0;
+
+    for (const char character : trimmed) {
+        if (character < '0' || character > '9') {
+            return std::nullopt;
+        }
+
+        value = value * 10 + (character - '0');
+
+        if (value > 255) {
+            return std::nullopt;
+        }
+    }
+
+    return value;
+}
+
+std::size_t preset_index_by_name(const data::character &character,
+                                 std::string_view name) {
+    for (std::size_t index = 0; index < character.presets.size(); ++index) {
+        if (character.presets[index].name == name) {
+            return index;
+        }
+    }
+
+    return SIZE_MAX;
 }
 
 namespace {

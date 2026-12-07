@@ -12,7 +12,6 @@
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/editor/editor.h"
@@ -164,8 +163,8 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
 
     const bool row_hover = frame.hot(row_box);
 
-    const adjacent_face face{name_state.hovered || row_hover,
-                             name_state.press > 0.0f, remove_state.hover > 0.0f,
+    const adjacent_face face{row_hover, name_state.press > 0.0f,
+                             remove_state.hover > 0.0f,
                              remove_state.press > 0.0f};
 
     draw_adjacent_faces(frame, name_box, name, remove_box, face);

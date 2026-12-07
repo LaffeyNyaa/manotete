@@ -1,16 +1,23 @@
-#include "mano/engine/media/audio.h"
+#include <array>
+#include <cmath>
 
+#include <SDL3/SDL.h>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <array>
-#include <cmath>
+#include "mano/engine/media/audio.h"
+#include "mano/engine/media/audio_state.h"
+#include "mano/engine/media/audio_voice.h"
 
 namespace {
 
 using mano::engine::media::compute_voice_gains;
 using mano::engine::media::voice_floor_blocked;
 using mano::engine::media::voice_gains;
+
+using mano::engine::media::clip;
+using mano::engine::media::audio_detail::append_voice;
+using mano::engine::media::audio_detail::audio_state;
 
 using position = std::array<float, 3>;
 
@@ -140,6 +147,36 @@ TEST_CASE("compute_voice_gains is silent only across a floor change",
         REQUIRE(g.left > 0.0f);
         REQUIRE(g.right > 0.0f);
     }
+}
+
+TEST_CASE("a voice chunk without a sample rate is rejected", "[voice_gains]") {
+    audio_state state;
+    state.stream = reinterpret_cast<SDL_AudioStream *>(&state);
+
+    const position origin = make_position(0.0f, 0.0f, 0.0f);
+    const void *owner = &state;
+
+    clip chunk;
+    chunk.sample_rate = 0;
+    chunk.samples = {0.5f};
+
+    append_voice(state, 1, 7, chunk, origin.data(), true, -1, false, owner);
+
+    REQUIRE(state.channels.empty());
+
+    chunk.sample_rate = 48000;
+    append_voice(state, 1, 7, chunk, origin.data(), false, -1, false, owner);
+
+    REQUIRE(state.channels.size() == 1);
+    REQUIRE(state.channels.front().utterances.size() == 1);
+    REQUIRE_FALSE(state.channels.front().utterances.front().ended);
+
+    clip closing;
+    closing.sample_rate = 0;
+
+    append_voice(state, 1, 7, closing, origin.data(), true, -1, false, owner);
+
+    REQUIRE(state.channels.front().utterances.front().ended);
 }
 
 TEST_CASE("compute_voice_gains pans toward the source side", "[voice_gains]") {

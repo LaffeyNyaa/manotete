@@ -1,10 +1,10 @@
-#include "mano/engine/media/reverb.h"
-
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
 #include <vector>
+
+#include "mano/engine/media/reverb.h"
 
 namespace mano::engine::media {
 

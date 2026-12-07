@@ -1,5 +1,6 @@
 #include "mano/engine/media/audio.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -12,6 +13,38 @@
 #include "mano/engine/media/audio_state.h"
 
 namespace mano::engine::media {
+namespace {
+
+constexpr int fallback_mix_frames = 4096;
+
+/** Reserves the callback's mix buffer once, before the device can call it, so
+    the callback never allocates. The stream callback counts frames in the
+    stream's own rate, so a device buffer at another rate is converted. */
+void reserve_mix_buffer(audio_detail::audio_state &state) {
+    int frames = fallback_mix_frames;
+
+    SDL_AudioSpec format{};
+
+    const SDL_AudioDeviceID device = SDL_GetAudioStreamDevice(state.stream);
+
+    if (!SDL_GetAudioDeviceFormat(device, &format, &frames) || frames <= 0) {
+        frames = fallback_mix_frames;
+    } else if (format.freq > 0 && format.freq != audio_detail::audio_rate) {
+        frames = static_cast<int>(static_cast<long long>(frames) *
+                                      audio_detail::audio_rate / format.freq +
+                                  1);
+    }
+
+    try {
+        state.mix_buffer.assign(static_cast<std::size_t>(frames) *
+                                    audio_detail::audio_channels,
+                                0.0f);
+    } catch (...) {
+        state.mix_buffer.clear();
+    }
+}
+
+} // namespace
 
 struct audio::impl {
     audio_detail::audio_state state;
@@ -43,6 +76,8 @@ audio::audio() : impl_(std::make_unique<impl>()) {
                                   audio_detail::mix_audio, &impl_->state);
 
     if (impl_->state.stream != nullptr) {
+        reserve_mix_buffer(impl_->state);
+
         SDL_ResumeAudioStreamDevice(impl_->state.stream);
 
         const SDL_AudioDeviceID device =

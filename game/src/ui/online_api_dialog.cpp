@@ -5,7 +5,6 @@
 #include <memory>
 
 #include "mano/engine/ui/frame.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/ui/online_config_fields.h"
 #include "mano/game/ui/online_dialog_shared.h"

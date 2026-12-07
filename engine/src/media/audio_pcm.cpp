@@ -13,13 +13,14 @@ namespace mano::engine::media {
 
 namespace audio_detail {
 
-std::vector<float> resample_stereo(const std::vector<float> &samples, int rate,
-                                   int target_rate) {
-    if (samples.empty() || rate <= 0 || target_rate <= 0) {
+std::vector<float> resample_interleaved(const std::vector<float> &samples,
+                                        std::size_t channels, int rate,
+                                        int target_rate) {
+    if (samples.empty() || channels == 0U || rate <= 0 || target_rate <= 0) {
         return samples;
     }
 
-    const std::size_t frames = samples.size() / 2U;
+    const std::size_t frames = samples.size() / channels;
 
     const std::size_t count = static_cast<std::size_t>(
         static_cast<double>(frames) * static_cast<double>(target_rate) /
@@ -32,7 +33,7 @@ std::vector<float> resample_stereo(const std::vector<float> &samples, int rate,
     const double step =
         static_cast<double>(rate) / static_cast<double>(target_rate);
 
-    std::vector<float> out(count * 2U);
+    std::vector<float> out(count * channels);
 
     for (std::size_t index = 0; index < count; ++index) {
         const double source = static_cast<double>(index) * step;
@@ -42,15 +43,25 @@ std::vector<float> resample_stereo(const std::vector<float> &samples, int rate,
 
         const double fraction = source - static_cast<double>(first);
 
-        const float weight = static_cast<float>(fraction);
+        for (std::size_t channel = 0; channel < channels; ++channel) {
+            const double before = samples[first * channels + channel];
+            const double after = samples[second * channels + channel];
 
-        for (std::size_t channel = 0; channel < 2U; ++channel) {
-            const float value =
-                samples[first * 2U + channel] * (1.0f - weight) +
-                samples[second * 2U + channel] * weight;
-
-            out[index * 2U + channel] = value;
+            out[index * channels + channel] = static_cast<float>(
+                before * (1.0 - fraction) + after * fraction);
         }
+    }
+
+    return out;
+}
+
+std::vector<float> downmix_stereo(const std::vector<float> &samples) {
+    const std::size_t frames = samples.size() / 2U;
+
+    std::vector<float> out(frames);
+
+    for (std::size_t index = 0; index < frames; ++index) {
+        out[index] = (samples[index * 2U] + samples[index * 2U + 1U]) * 0.5f;
     }
 
     return out;

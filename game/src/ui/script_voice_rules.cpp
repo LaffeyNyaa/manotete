@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "mano/engine/inference/bridge.h"
-
 #include "mano/game/assets/online_voice.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"

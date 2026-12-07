@@ -6,7 +6,6 @@
 #include <unordered_map>
 
 #include "mano/engine/ui/frame.h"
-
 #include "mano/game/play/room.h"
 #include "mano/game/ui/state.h"
 

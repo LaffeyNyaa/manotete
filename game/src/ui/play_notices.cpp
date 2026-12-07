@@ -1,5 +1,3 @@
-#include "mano/game/ui/screens.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -10,11 +8,11 @@
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/play/room.h"
 #include "mano/game/ui/play_shared.h"
 #include "mano/game/ui/screen.h"
+#include "mano/game/ui/screens.h"
 #include "mano/game/ui/state.h"
 
 namespace mano::game::ui {

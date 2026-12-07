@@ -1,5 +1,3 @@
-#include "mano/engine/platform/archive.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +11,7 @@
 
 #include "mano/engine/core/bytes.h"
 #include "mano/engine/core/utf8.h"
+#include "mano/engine/platform/archive.h"
 #include "mano/engine/platform/archive_format.h"
 #include "mano/engine/platform/file.h"
 

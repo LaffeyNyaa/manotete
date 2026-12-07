@@ -6,7 +6,6 @@
 
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/data/entity_paths.h"
 #include "mano/game/data/naming.h"
 

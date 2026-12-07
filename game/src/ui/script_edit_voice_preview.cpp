@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "mano/engine/media/audio.h"
-
 #include "mano/game/core/state.h"
 #include "mano/game/data/model.h"
 #include "mano/game/data/script.h"

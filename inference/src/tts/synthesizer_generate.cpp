@@ -1,5 +1,3 @@
-#include "mano/inference/tts/synthesizer_state.h"
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -13,8 +11,8 @@
 #include "mano/inference/log.h"
 #include "mano/inference/ops/tensor.h"
 #include "mano/inference/ops/weights.h"
-
 #include "mano/inference/tts/state.h"
+#include "mano/inference/tts/synthesizer_state.h"
 
 namespace mano::inference::tts {
 namespace {

@@ -8,7 +8,7 @@ import urllib.parse
 
 import build.constants
 import build.environment
-import build.process
+import common.process
 
 
 def android_configure(
@@ -99,9 +99,6 @@ def stage_jni_libs(
     main_library = build_directory / "obj" / "libmain.so"
 
     if not main_library.is_file():
-        main_library = build_directory / "dist" / "libmain.so"
-
-    if not main_library.is_file():
         sys.stderr.write(
             f"error: {build_directory}/obj/libmain.so was not produced by the build.\n"
         )
@@ -137,7 +134,7 @@ def stage_jni_libs(
 
 def needed_libraries(library: pathlib.Path, readelf: pathlib.Path) -> list[str]:
     """Return the dynamic dependencies declared by a shared library."""
-    code, output = build.process.capture(
+    code, output = common.process.capture(
         [str(readelf), "-d", str(library)], library.parent
     )
 
@@ -212,7 +209,7 @@ def strip_shared_libraries(destination: pathlib.Path, ndk: pathlib.Path) -> int:
     libraries = sorted(destination.glob("*.so"))
 
     for library in libraries:
-        if build.process.run([str(tool), str(library)], destination) != 0:
+        if common.process.run([str(tool), str(library)], destination) != 0:
             return 1
 
     size = sum(library.stat().st_size for library in libraries) / 1048576
@@ -290,7 +287,7 @@ def build_apk(
     if os.name != "nt":
         gradle.chmod(gradle.stat().st_mode | 0o111)
 
-    code = build.process.run([str(gradle), task, "--no-daemon"], apk, env=environment)
+    code = common.process.run([str(gradle), task, "--no-daemon"], apk, env=environment)
 
     if code != 0:
         return pathlib.Path(), code
@@ -321,7 +318,7 @@ def android_flow(root: pathlib.Path, configuration: str) -> int:
 
     start = time.perf_counter()
     print(f"[1/4] configure  {label}")
-    rc = build.process.run(configure_cmd, root, env=configure_env)
+    rc = common.process.run(configure_cmd, root, env=configure_env)
 
     if rc != 0:
         print(f"\n!!! configure failed for {label} (exit {rc})")
@@ -329,7 +326,7 @@ def android_flow(root: pathlib.Path, configuration: str) -> int:
 
     print(f"[2/4] build      {label}")
 
-    rc = build.process.run(
+    rc = common.process.run(
         ["cmake", "--build", str(build_directory), "--target", "main", "--parallel"],
         root,
         env=configure_env,
@@ -358,6 +355,6 @@ def android_flow(root: pathlib.Path, configuration: str) -> int:
     shutil.copy2(produced, final)
 
     elapsed = time.perf_counter() - start
-    print(f"\nsuccess: built {label} in {build.process._format_duration(elapsed)}")
+    print(f"\nsuccess: built {label} in {common.process.format_duration(elapsed)}")
     print(f"apk: {final} ({build.constants.PACKAGE_NAME})")
     return 0

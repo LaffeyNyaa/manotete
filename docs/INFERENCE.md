@@ -31,7 +31,7 @@
 ## Waveform acceptance baselines
 
 - No micro-benchmark shaders or profiling probes. Judge performance only by the real `generated` and `waveform decoded` timings in the log.
-- Launch with `MANO_WAVE_PARITY=1` and speak with a character that has a voice sample; the logged `wave digest` is the regression reference. The `codes` segment is independent of the convolution kernels, and only `pcm` shifts with accumulation order.
+- Launch with `MANO_WAVE_PARITY=1` and speak with a character that has a voice sample; the logged `wave digest` is the regression reference. The `codes` segment is independent of the convolution kernels, and only `pcm` shifts with accumulation order; the line also prints the clip's peak and rms as plain diagnostics.
 - Under streaming, `wave digest` still aggregates the whole sentence into one line, directly comparable with the one-shot baseline.
 - Non-warm-up baselines, as recorded after mmproj moved to F16 RVQ tensors and before the voiceprint path changed — void, format reference only, as `codes` / `pcm`:
   - Warm-up, 2 frames: `30db81788b5f62df` / `8372e1c51fab9e0`

@@ -1,5 +1,3 @@
-#include "mano/engine/gpu/backend.h"
-
 #include <algorithm>
 #include <cinttypes>
 #include <cstdio>
@@ -12,6 +10,7 @@
 
 #include "mano/engine/core/hash.h"
 #include "mano/engine/core/log.h"
+#include "mano/engine/gpu/backend.h"
 #include "mano/engine/gpu/gl_api.h"
 #include "mano/engine/gpu/shader_cache.h"
 #include "mano/engine/i18n/locale.h"
@@ -713,17 +712,20 @@ class gl_backend final : public backend {
         version = version != nullptr ? version : "";
         renderer_info = renderer_info != nullptr ? renderer_info : "";
 
-        std::uint64_t hash =
-            core::fnv1a(shader_cache_format, std::strlen(shader_cache_format));
+        std::uint64_t hash = core::fnv1a_bytes(
+            shader_cache_format, std::strlen(shader_cache_format));
+
+        hash = core::fnv1a_bytes(shaders::ui_vert,
+                                 std::strlen(shaders::ui_vert), hash);
+
+        hash = core::fnv1a_bytes(shaders::ui_frag,
+                                 std::strlen(shaders::ui_frag), hash);
+
+        hash = core::fnv1a_bytes(version, std::strlen(version), hash);
 
         hash =
-            core::fnv1a(shaders::ui_vert, std::strlen(shaders::ui_vert), hash);
+            core::fnv1a_bytes(renderer_info, std::strlen(renderer_info), hash);
 
-        hash =
-            core::fnv1a(shaders::ui_frag, std::strlen(shaders::ui_frag), hash);
-
-        hash = core::fnv1a(version, std::strlen(version), hash);
-        hash = core::fnv1a(renderer_info, std::strlen(renderer_info), hash);
         return hash;
     }
 

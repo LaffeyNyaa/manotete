@@ -10,20 +10,19 @@
 #include <format>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
-#include <nlohmann/json.hpp>
 
 #include "mano/engine/core/log.h"
 #include "mano/engine/core/task.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/engine/platform/file.h"
-
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
 #include "mano/game/net/protocol.h"
@@ -77,27 +76,8 @@ void push_result(const std::shared_ptr<replay_derive_sink> &sink,
 /** Whether the manifest on disk names another format version, so the load can
     report a version mismatch instead of plain corruption. */
 bool format_version_mismatch(const std::string &directory) {
-    try {
-        const std::string text = engine::platform::file::read_text(
-            engine::platform::file::join(directory, manifest_name));
-
-        const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-
-        if (root.is_discarded() || !root.is_object()) {
-            return false;
-        }
-
-        const auto field = root.find("format_version");
-
-        if (field == root.end() || !field->is_number_integer()) {
-            return false;
-        }
-
-        return !format_version_supported(
-            static_cast<int>(field->get<std::int64_t>()));
-    } catch (const std::exception &) {
-        return false;
-    }
+    const std::optional<int> version = manifest_format_version(directory);
+    return version.has_value() && !format_version_supported(*version);
 }
 
 /** Reads the manifest and every definition, then derives the room at the
@@ -213,7 +193,10 @@ void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
         result->cursor = cursor;
         result->voices = voices_at(source->events, time_ms);
         result->ok = true;
-    } catch (const std::exception &) {
+    } catch (const std::exception &failure) {
+        result->ok = false;
+        result->detail = failure.what();
+    } catch (...) {
         result->ok = false;
     }
 
@@ -274,6 +257,11 @@ struct playback::impl {
     int camera_scene = -1;
 
     double position = 0.0;
+
+    /** The playhead the current room still reflects, so a failed seek can fall
+        back to it instead of leaving the room and the position disagreeing. */
+    double consistent_position = 0.0;
+
     bool paused = false;
     bool ended = false;
     bool resume_on_unpause = false;
@@ -288,6 +276,20 @@ struct playback::impl {
     play::music_director music;
     bool legacy_music = false;
 
+    /** The music selection the director was last reconciled with, so the
+        per-frame update only reaches it when the recording's ordinal, the
+        watched scene or the audible track actually changed. */
+    std::uint32_t synced_music_index = net::no_music_index;
+
+    int synced_music_scene = -1;
+    bool music_sync_valid = false;
+
+    /** A reconciliation the transition cover deferred; it runs as soon as the
+        cover lifts so a track stopped by the outgoing screen comes back. */
+    bool music_sync_deferred = false;
+
+    bool music_playing_last = false;
+
     std::uint64_t position_ms() const;
     bool busy() const;
     bool voice_active() const;
@@ -298,6 +300,7 @@ struct playback::impl {
     void request_derive(std::uint64_t time_ms, int camera);
     void pump_derive();
     void apply_listener();
+    void reconcile_music(std::uint32_t index);
     void sync_music(std::uint32_t index);
     void start_music();
     void prefetch_assets();
@@ -357,7 +360,8 @@ void playback::impl::update() {
         position_ms() > duration_ms ? duration_ms : position_ms();
 
     apply_events_up_to(room, *source, target, cursor);
-    sync_music(room.global_music_index);
+    consistent_position = position;
+    reconcile_music(room.global_music_index);
     voices->update(room, target);
 
     play::update_sprite_targets(room);
@@ -403,6 +407,7 @@ void playback::impl::accept_derive(replay_derive_result &result) {
         cursor = result.cursor;
         legacy_music = !has_music_events(*source);
         position = 0.0;
+        consistent_position = 0.0;
         ended = false;
         last_ns = SDL_GetTicksNS();
         state = status::Ready;
@@ -426,12 +431,30 @@ void playback::impl::accept_derive(replay_derive_result &result) {
 
     derive_running = false;
 
-    if (result.serial != request_serial || !result.ok) {
+    if (result.serial != request_serial) {
+        pump_derive();
+        return;
+    }
+
+    if (!result.ok) {
+        position = consistent_position;
+        ended = position_ms() >= duration_ms;
+
+        const std::string detail =
+            result.detail.empty()
+                ? std::string(engine::i18n::tr(
+                      engine::i18n::key::recordingErrorCorrupt))
+                : result.detail;
+
+        engine::core::log_warning(engine::i18n::key::logRecordingLoadFailed,
+                                  directory.c_str(), detail.c_str());
+
         pump_derive();
         return;
     }
 
     position = static_cast<double>(result.time_ms) / 1000.0;
+    consistent_position = position;
     ended = position_ms() >= duration_ms;
 
     if (room.notice_generation > result.room.notice_generation) {
@@ -512,6 +535,25 @@ void playback::impl::apply_listener() {
     game->audio->set_listener(origin.data(), 0.0f, -1, false);
 }
 
+void playback::impl::reconcile_music(std::uint32_t index) {
+    if (game->audio == nullptr) {
+        return;
+    }
+
+    const bool active = game->audio->music_active();
+    const bool ended = music_playing_last && !active;
+
+    music_playing_last = active;
+
+    if (!music_sync_deferred && music_sync_valid &&
+        index == synced_music_index && camera_scene == synced_music_scene &&
+        !ended) {
+        return;
+    }
+
+    sync_music(index);
+}
+
 void playback::impl::sync_music(std::uint32_t index) {
     if (game->audio == nullptr) {
         return;
@@ -521,12 +563,20 @@ void playback::impl::sync_music(std::uint32_t index) {
     // commits, so music started while the screen is still covered would be cut
     // and never come back until the next instruction; it starts once entered.
     if (game->transition_pending) {
+        music_sync_deferred = true;
         return;
     }
+
+    music_sync_deferred = false;
+    music_sync_valid = true;
+    synced_music_index = index;
+    synced_music_scene = camera_scene;
 
     const std::uint32_t wanted = legacy_music ? net::no_music_index : index;
 
     music.update(room.map, camera_scene, *game->audio, wanted, legacy_music);
+
+    music_playing_last = game->audio->music_active();
 }
 
 void playback::impl::start_music() { sync_music(room.global_music_index); }
@@ -692,8 +742,6 @@ const std::string &playback::directory() const { return impl_->directory; }
 bool playback::busy() const { return impl_->busy(); }
 
 play::room &playback::room() { return impl_->room; }
-
-const play::room &playback::room() const { return impl_->room; }
 
 double playback::position() const { return impl_->position; }
 
