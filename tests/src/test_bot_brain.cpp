@@ -165,7 +165,8 @@ TEST_CASE("a heard utterance carries its speaker prefix", "[net][bots]") {
 
 TEST_CASE("the tool list offers only the tools the room can satisfy",
           "[net][bots]") {
-    const std::vector<chat_tool> tools = bot_tools({"Happy", "Angry"}, true);
+    const std::vector<chat_tool> tools =
+        bot_tools({"b", "c"}, {"Happy", "Angry"}, true);
 
     REQUIRE(tools.size() == 5);
     REQUIRE(tools[0].name == "move_to_adjacent_scene");
@@ -173,6 +174,8 @@ TEST_CASE("the tool list offers only the tools the room can satisfy",
     REQUIRE(tools[2].name == "switch_expression");
     REQUIRE(tools[3].name == "set_delivery_tone");
     REQUIRE(tools[4].name == "do_nothing");
+
+    REQUIRE(tools[0].description.ends_with("Adjacent scenes: b, c"));
 
     REQUIRE(
         tools[2].description.ends_with("Available expressions: Happy, Angry"));
@@ -200,24 +203,39 @@ TEST_CASE("the tool list offers only the tools the room can satisfy",
     REQUIRE(nlohmann::json::parse(tools[4].parameters_json) ==
             nlohmann::json::parse(R"({"type":"object","properties":{}})"));
 
-    const std::vector<chat_tool> bare = bot_tools({}, false);
+    const std::vector<chat_tool> bare = bot_tools({"b"}, {}, false);
 
     REQUIRE(bare.size() == 3);
     REQUIRE(bare[0].name == "move_to_adjacent_scene");
     REQUIRE(bare[1].name == "query_path_to_scene");
     REQUIRE(bare[2].name == "do_nothing");
 
-    const std::vector<chat_tool> expressions_only = bot_tools({"Happy"}, false);
+    const std::vector<chat_tool> expressions_only =
+        bot_tools({"b"}, {"Happy"}, false);
 
     REQUIRE(expressions_only.size() == 4);
     REQUIRE(expressions_only[2].name == "switch_expression");
     REQUIRE(expressions_only[3].name == "do_nothing");
 
-    const std::vector<chat_tool> tone_only = bot_tools({}, true);
+    const std::vector<chat_tool> tone_only = bot_tools({"b"}, {}, true);
 
     REQUIRE(tone_only.size() == 4);
     REQUIRE(tone_only[2].name == "set_delivery_tone");
     REQUIRE(tone_only[3].name == "do_nothing");
+
+    const std::vector<chat_tool> room_only = bot_tools({}, {}, false);
+
+    REQUIRE(room_only.size() == 2);
+    REQUIRE(room_only[0].name == "query_path_to_scene");
+    REQUIRE(room_only[1].name == "do_nothing");
+
+    const std::vector<chat_tool> no_move = bot_tools({}, {"Happy"}, true);
+
+    REQUIRE(no_move.size() == 4);
+    REQUIRE(no_move[0].name == "query_path_to_scene");
+    REQUIRE(no_move[1].name == "switch_expression");
+    REQUIRE(no_move[2].name == "set_delivery_tone");
+    REQUIRE(no_move[3].name == "do_nothing");
 }
 
 TEST_CASE("tool calls apply the room actions they ask for", "[net][bots]") {

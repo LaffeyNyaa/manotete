@@ -206,14 +206,19 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text) {
 }
 
 std::vector<engine::online::chat_tool>
-bot_tools(const std::vector<std::string> &expressions, bool tone_available) {
+bot_tools(const std::vector<std::string> &adjacent_scenes,
+          const std::vector<std::string> &expressions, bool tone_available) {
     std::vector<engine::online::chat_tool> tools;
     tools.reserve(5);
 
-    tools.push_back(make_tool(
-        "move_to_adjacent_scene",
-        "Walk from the scene you are in to one of the scenes adjacent to it.",
-        R"({"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]})"));
+    if (!adjacent_scenes.empty()) {
+        tools.push_back(make_tool(
+            "move_to_adjacent_scene",
+            "Walk from the scene you are in to one of the scenes adjacent to "
+            "it.\n\nAdjacent scenes: " +
+                join_names(adjacent_scenes),
+            R"({"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]})"));
+    }
 
     tools.push_back(make_tool(
         "query_path_to_scene",

@@ -10,7 +10,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/game/assets/online_voice.h"
@@ -28,33 +27,105 @@ constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
 
 constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
 
-/** Per-glyph speaking time the voice estimate pays; wide CJK glyphs speak
-    slower than Latin ones. */
-constexpr std::uint64_t bot_voice_cjk_ms = 300;
-
-constexpr std::uint64_t bot_voice_other_ms = 75;
-
-/** The estimate never falls below one short syllable, so a single Latin word
-    still delays the trigger realistically. */
-constexpr std::uint64_t bot_voice_minimum_ms = 200;
-
-/** Whether one glyph reads as a wide CJK character: kana, Hangul, the CJK
-    ideographs or a fullwidth form, all of which speak slower than Latin. */
-bool wide_glyph(char32_t code) {
-    return (code >= 0x1100u && code <= 0x11FFu) ||
-           (code >= 0x2E80u && code <= 0x9FFFu) ||
-           (code >= 0xAC00u && code <= 0xD7AFu) ||
-           (code >= 0xF900u && code <= 0xFAFFu) ||
-           (code >= 0xFF00u && code <= 0xFFEFu) ||
-           (code >= 0x20000u && code <= 0x2FA1Fu);
-}
-
 /** The scheduling jitter of one speech trigger. */
 std::uint64_t trigger_jitter() {
     static std::mt19937_64 generator{std::random_device{}()};
 
     return std::uniform_int_distribution<std::uint64_t>(
         bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator);
+}
+
+/** Pulls one bot's next call to `trigger_at` unless the heartbeat already sits
+    earlier, which keeps a scheduled answer from delaying the heartbeat. */
+void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
+    if (bot.next_call_ticks == 0) {
+        bot.next_call_ticks = trigger_at;
+
+        return;
+    }
+
+    bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
+}
+
+/** Keeps one utterance's audio as a wait of the bot that has to answer after
+    it, or schedules the old immediate answer when the pipeline published no
+    voice for it. The oldest wait makes room when the table is full, because a
+    bot speaking faster than four overlapping voices is already out of the
+    room's pacing. */
+void bot_voice_wait_push(server_bot &bot, std::uint32_t utterance,
+                         std::int32_t scene, std::uint64_t cooldown_end) {
+    if (utterance == 0) {
+        const std::uint64_t now = SDL_GetTicks();
+
+        const std::uint64_t remaining =
+            cooldown_end > now ? cooldown_end - now : 0;
+
+        bot_schedule_call(bot, now + remaining + trigger_jitter());
+
+        return;
+    }
+
+    if (bot.voice_wait_count >= bot_voice_wait_limit) {
+        for (std::size_t index = 1; index < bot.voice_wait_count; ++index) {
+            bot.voice_waits[index - 1] = bot.voice_waits[index];
+        }
+
+        --bot.voice_wait_count;
+    }
+
+    bot.voice_waits[bot.voice_wait_count++] = bot_voice_wait{utterance, scene};
+}
+
+/** Resolves the audio waits one bot still holds: every stream that drained
+    leaves the table, and once none stays the next call schedules from the
+    latest real audio end plus the answer jitter. A stream the tracker can no
+    longer resolve at all counts as drained, so a lost stream never leaves a
+    bot mute. */
+void bot_resolve_voice_waits(server_state &state, server_bot &bot,
+                             std::uint64_t now) {
+    if (bot.voice_wait_count == 0) {
+        return;
+    }
+
+    std::uint64_t latest = bot.voice_wait_after_ticks;
+    std::size_t kept = 0;
+
+    for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
+        const bot_voice_wait wait = bot.voice_waits[index];
+        std::uint64_t finished_at = 0;
+
+        if (!server_detail::voice_stream_finished_at(state, wait.utterance, now,
+                                                     finished_at)) {
+            bot.voice_waits[kept++] = wait;
+
+            continue;
+        }
+
+        latest = std::max(
+            latest, state.cooldown_until[static_cast<std::size_t>(wait.scene)]);
+
+        latest = std::max(latest, finished_at);
+    }
+
+    bot.voice_wait_count = kept;
+
+    if (kept != 0) {
+        bot.voice_wait_after_ticks = latest;
+
+        return;
+    }
+
+    if (latest != 0) {
+        bot_schedule_call(bot, latest + trigger_jitter());
+
+        /** A heartbeat that was already due may only move back up to the real
+            audio end, never in front of it. */
+        if (bot.next_call_ticks < latest) {
+            bot.next_call_ticks = latest;
+        }
+    }
+
+    bot.voice_wait_after_ticks = 0;
 }
 
 } // namespace
@@ -83,26 +154,6 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
         source.position, listener.position, 0.0f, 1.0f);
 
     return gains.left > 0.0f || gains.right > 0.0f;
-}
-
-std::uint64_t bot_voice_estimate_ms(std::string_view text, bool synthesis_on) {
-    if (!synthesis_on || text.empty()) {
-        return 0;
-    }
-
-    std::uint64_t total = 0;
-
-    for (std::size_t offset = 0; offset < text.size();) {
-        const engine::core::utf8_codepoint decoded =
-            engine::core::utf8_decode(text, offset);
-
-        total +=
-            wide_glyph(decoded.code) ? bot_voice_cjk_ms : bot_voice_other_ms;
-
-        offset += decoded.length;
-    }
-
-    return std::max(total, bot_voice_minimum_ms);
 }
 
 bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
@@ -199,7 +250,7 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
 
 void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
                    std::int32_t scene, const std::string &speaker_name,
-                   const std::string &text) {
+                   const std::string &text, std::uint32_t utterance) {
     const data::map *map_data = server_map(state);
 
     if (map_data == nullptr || scene < 0 ||
@@ -207,15 +258,7 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
         return;
     }
 
-    const std::uint64_t now = SDL_GetTicks();
-    const std::uint64_t until = state.cooldown_until[scene];
-    const std::uint64_t remaining = until > now ? until - now : 0;
-
-    const bool synthesis = state.owner->voice_synthesis && state.owner->voice;
-
-    const std::uint64_t trigger_at = now + remaining +
-                                     bot_voice_estimate_ms(text, synthesis) +
-                                     trigger_jitter();
+    const std::uint64_t cooldown_end = state.cooldown_until[scene];
 
     server_bot *speaker = nullptr;
     server_bot *first_in_scene = nullptr;
@@ -249,12 +292,11 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
             continue;
         }
 
-        bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
+        bot_voice_wait_push(bot, utterance, scene, cooldown_end);
     }
 
     if (first_in_scene != nullptr) {
-        first_in_scene->next_call_ticks =
-            std::min(first_in_scene->next_call_ticks, trigger_at);
+        bot_voice_wait_push(*first_in_scene, utterance, scene, cooldown_end);
     }
 
     /* The speaker's own delivered utterance pulls in its next round the way
@@ -262,13 +304,13 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
         runs before the finish that reaches here, so this shortening survives.
      */
     if (speaker != nullptr && !speaker->call_running) {
-        speaker->next_call_ticks =
-            std::min(speaker->next_call_ticks, trigger_at);
+        bot_voice_wait_push(*speaker, utterance, scene, cooldown_end);
     }
 }
 
 bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
-                            const std::string &text) {
+                            const std::string &text,
+                            std::uint32_t *published_utterance) {
     if (!bot_in_room(bot.status) || text.empty()) {
         return bot_speak_outcome::Blocked;
     }
@@ -300,9 +342,11 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
         return bot_speak_outcome::NotPerceived;
     }
 
+    std::uint32_t utterance = 0;
+
     const server_detail::chat_pipeline outcome = server_detail::chat_publish(
         state, bot.player_id, bot.info, bot.info.scene, text, bot.tone,
-        &bot.character);
+        &bot.character, nullptr, 0, &utterance);
 
     if (outcome == server_detail::chat_pipeline::Cooldown) {
         return bot_speak_outcome::Cooldown;
@@ -313,18 +357,43 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     }
 
     bot_hear_chat(state, bot.player_id, bot.info.scene, bot.character_name,
-                  text);
+                  text, utterance);
+
+    if (published_utterance != nullptr) {
+        *published_utterance = utterance;
+    }
 
     return bot_speak_outcome::Delivered;
 }
 
 void bot_speech_update(server_state &state, server_bot &bot) {
-    if (!bot.pending_move || SDL_GetTicks() < bot.pending_move_at_ticks) {
+    const std::uint64_t now = SDL_GetTicks();
+
+    bot_resolve_voice_waits(state, bot, now);
+
+    if (!bot.pending_move) {
         return;
     }
 
+    if (bot.pending_move_utterance != 0) {
+        std::uint64_t finished_at = 0;
+
+        if (!server_detail::voice_stream_finished_at(
+                state, bot.pending_move_utterance, now, finished_at)) {
+            return;
+        }
+    }
+
     bot.pending_move = false;
+    bot.pending_move_utterance = 0;
     bot_move(state, bot, bot.pending_move_scene);
+}
+
+void bot_reset_voice_wait(server_bot &bot) {
+    bot.voice_wait_count = 0;
+    bot.voice_wait_after_ticks = 0;
+    bot.pending_move = false;
+    bot.pending_move_utterance = 0;
 }
 
 void bot_move(server_state &state, server_bot &bot, std::int32_t scene) {

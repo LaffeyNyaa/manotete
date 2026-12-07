@@ -23,7 +23,6 @@ using mano::game::net::bot_presences;
 using mano::game::net::bot_scenes_audible;
 using mano::game::net::bot_status;
 using mano::game::net::bot_utterance_perceived;
-using mano::game::net::bot_voice_estimate_ms;
 using mano::game::net::join_admission;
 using mano::game::net::member_slots;
 using mano::game::net::name_capacity;
@@ -111,16 +110,6 @@ TEST_CASE("a ceiling separates linked scenes on different floors",
     REQUIRE_FALSE(bot_scenes_audible(map_data, -1, 0));
     REQUIRE_FALSE(bot_scenes_audible(map_data, 0, -1));
     REQUIRE_FALSE(bot_scenes_audible(map_data, 0, 4));
-}
-
-TEST_CASE("the voice estimate scales by glyph without synthesis",
-          "[net][bots]") {
-    REQUIRE(bot_voice_estimate_ms("hello", false) == 0);
-    REQUIRE(bot_voice_estimate_ms("", true) == 0);
-    REQUIRE(bot_voice_estimate_ms("hello", true) == 375);
-    REQUIRE(bot_voice_estimate_ms("\u4f60\u597d", true) == 600);
-    REQUIRE(bot_voice_estimate_ms("\u4f60a", true) == 375);
-    REQUIRE(bot_voice_estimate_ms("hi", true) == 200);
 }
 
 TEST_CASE("a bot may act only while it is still in the room", "[net][bots]") {

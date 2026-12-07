@@ -54,6 +54,7 @@ class recorder;
 
 namespace mano::game::ui {
 class menu_background;
+class voice_preview;
 struct recording_manager_state;
 
 namespace script_voice {
@@ -403,6 +404,10 @@ struct state {
         reuses, owned here so leaving the editor releases the bridge instead of
         keeping it for the life of the process. */
     std::shared_ptr<ui::script_voice::job_manager> script_voice_jobs;
+
+    /** The preset modal's dry voice preview, owned here so closing the modal
+        and destroying the state stop it through the same owner. */
+    std::unique_ptr<ui::voice_preview> preset_voice_preview;
 
     /** The shared error dialog; file and export failures both show through it
         so the player never gets several overlapping popups. */

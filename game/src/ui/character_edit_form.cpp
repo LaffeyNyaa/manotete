@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include <SDL3/SDL.h>
+
 #include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
@@ -23,6 +25,7 @@
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/cards.h"
 #include "mano/game/ui/character_edit_layout.h"
+#include "mano/game/ui/error_report.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/screens.h"
@@ -116,17 +119,24 @@ bool dropdown_visible(frame_state &frame, widget_id id, bool open) {
     return open || frame.state(id).reveal > 0.0f;
 }
 
-/** Fills the localized `%s` of a message with the name the player typed. */
+/** Shows the localized reason a rename was rejected in the shared error dialog
+    and clears the inline message, which remains for the editor's other
+    failures: the field is already back to the stored name, so a line about the
+    rejected text would point at text the player can no longer see. */
 void report_name_error(core::state &game, std::string_view reason,
                        const std::string &name) {
+    game.character_editor.message[0] = '\0';
+
+    const std::string title(engine::i18n::tr(engine::i18n::key::characterEdit));
+
     const std::string message = engine::i18n::format(reason, name.c_str());
 
-    editor::set_message(game.character_editor.message.data(), message.c_str());
+    show_error(game, title, message);
 }
 
 /** Commits the name field once it loses focus or its edit is submitted; the
     rename moves the folder and follows into every reference, or changes
-    nothing and reports why. */
+    nothing, puts the stored name back and reports why in the error dialog. */
 void commit_character_name(core::state &game, character_state &view,
                            data::character &entry) {
     // The field buffer is always null-terminated, so this avoids a copy on the
@@ -162,6 +172,8 @@ void commit_character_name(core::state &game, character_state &view,
         *game.data, game.character_editor.character_index, value);
 
     if (!failure.empty()) {
+        store_text(view.name.data(), view.name.size(), entry.name);
+
         report_name_error(game, failure, std::string(value));
 
         return;
@@ -245,8 +257,9 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     const engine::ui::text_input_result name_result =
         text_field(frame, name_id, name_row.control, view.name);
 
-    if (name_result.submitted || !name_result.focused) {
-        commit_character_name(game, view, entry);
+    if (name_result.submitted) {
+        frame.consume_key(SDLK_RETURN);
+        frame.consume_key(SDLK_KP_ENTER);
     }
 
     tint_input_text(
@@ -254,6 +267,10 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         engine::ui::rgb((static_cast<std::uint32_t>(entry.color[0]) << 16) |
                         (static_cast<std::uint32_t>(entry.color[1]) << 8) |
                         entry.color[2]));
+
+    if (name_result.submitted || !name_result.focused) {
+        commit_character_name(game, view, entry);
+    }
 
     draw_color_channels(game, frame, view, entry, color_row.control,
                         metrics.color_top);

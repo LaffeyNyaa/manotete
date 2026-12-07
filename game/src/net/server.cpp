@@ -34,6 +34,10 @@ void broadcast_voice(server_state &state, std::vector<std::uint8_t> &buffer,
         return;
     }
 
+    server_detail::voice_stream_note_chunk(
+        state, chunk.utterance, chunk.speaker, chunk.scene, chunk.sample_rate,
+        chunk.frame_count, chunk.last, SDL_GetTicks());
+
     const std::size_t payload =
         static_cast<std::size_t>(chunk.frame_count) * sizeof(std::int16_t);
 
@@ -435,6 +439,10 @@ void remove_peer(server_state &state, std::size_t index) {
     if (peer.ingame && !peer.observer) {
         bot_observe_leave(state, server_detail::presence_name(peer.info), id);
     }
+
+    /** The voice this peer still had playing ends with it, so a bot waiting on
+        that audio must stop waiting. */
+    server_detail::voice_stream_forget_speaker(state, id);
 
     const std::uint32_t owner =
         peer.info.resource_owner != 0 ? peer.info.resource_owner : id;

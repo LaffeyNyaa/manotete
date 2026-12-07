@@ -38,6 +38,18 @@ struct bot_context_entry {
     plus its speaker and text bytes. */
 inline constexpr std::size_t bot_context_bytes = 512 * 1024;
 
+/** How many utterances one bot can owe silence to at once: preset voices
+    stream beside the synthesized queue, so more than one can play together. */
+inline constexpr std::size_t bot_voice_wait_limit = 4;
+
+/** One utterance whose audio must finish before a bot's next call may open;
+    the scene is the one the audio plays in, because its cooldown also delays
+    the answer the way the old estimate did. */
+struct bot_voice_wait {
+    std::uint32_t utterance = 0;
+    std::int32_t scene = -1;
+};
+
 /** One character's data, its persona and the sprite files it references, as a
     bot reads them from its character.json. */
 struct bot_character_data {
@@ -144,13 +156,27 @@ struct server_bot {
         the bot heard enters the model's transcript exactly once. */
     std::uint32_t folded_ordinal = 0;
 
+    /** The utterances whose audio the bot still owes silence to before its
+        next call opens; the real stream tracker resolves each one once its
+        client-side playback drained, so a reply never talks over a voice. */
+    std::array<bot_voice_wait, bot_voice_wait_limit> voice_waits{};
+
+    std::size_t voice_wait_count = 0;
+
+    /** The latest tick the resolved waits themselves put off, without the
+        answer jitter: the last resolution schedules the next call from here. */
+    std::uint64_t voice_wait_after_ticks = 0;
+
     /** The move the last reply asked for while its utterance was still
-        speaking; the speech update applies it once the estimated voice has
-        finished, so a move never cuts the reply off. */
+        speaking; the speech update applies it once that utterance's audio has
+        really finished, so a move never cuts the reply off. */
     bool pending_move = false;
 
     std::int32_t pending_move_scene = 0;
-    std::uint64_t pending_move_at_ticks = 0;
+
+    /** The utterance the deferred move waits on, or zero when the reply
+        published nothing and the move applies at once. */
+    std::uint32_t pending_move_utterance = 0;
 };
 
 // ---- Membership, owned by the bot membership sources. ----
@@ -203,13 +229,15 @@ void bot_update(server_state &state);
     where the room's rules allow it, schedules an earlier call; bots standing
     in the speaker's scene answer one utterance one at a time, and the speaker
     itself schedules its own next round from its own utterance, so a longer
-    thought continues over consecutive one-sentence replies. The heartbeat
-    reset in the brain update deliberately runs before the finish that
-    reaches here, so that self-scheduling can only shorten the fresh
-    heartbeat. */
+    thought continues over consecutive one-sentence replies. A scheduled
+    answer waits for the utterance's real audio to drain, tracked through its
+    `utterance`; zero means the pipeline published no voice and the answer
+    follows the old immediate path. The heartbeat reset in the brain update
+    deliberately runs before the finish that reaches here, so that
+    self-scheduling can only shorten the fresh heartbeat. */
 void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
                    std::int32_t scene, const std::string &speaker_name,
-                   const std::string &text);
+                   const std::string &text, std::uint32_t utterance);
 
 /** Feeds one host-wide broadcast to every bot in the room the way a heard
     utterance is kept, and lets one bot per scene answer it; a broadcast has
@@ -244,10 +272,6 @@ void bot_observe_leave(server_state &state, const std::string &name,
 bool bot_scenes_audible(const data::map &map, std::int32_t from,
                         std::int32_t to);
 
-/** How long the synthesized voice of one utterance plays, in milliseconds;
-    zero when the room does not synthesize speech. */
-std::uint64_t bot_voice_estimate_ms(std::string_view text, bool synthesis_on);
-
 /** Whether a bot in this status stands in the room and may act on it: a bot
     that entered counts in both `Joined` and `Thinking`, because the finish of
     its brain call applies the reply, the moves and the expressions while the
@@ -268,13 +292,17 @@ enum class bot_speak_outcome {
     currently carries; when the scene is still cooling down the text is
     dropped without telling the bot, and when nobody can perceive the
     utterance it is refused with a notice. Reports how the pipeline treated
-    the utterance. */
+    the utterance, and hands the published utterance id back through
+    `published_utterance` (zero when nothing was published) so the caller can
+    wait on the real audio. */
 bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
-                            const std::string &text);
+                            const std::string &text,
+                            std::uint32_t *published_utterance = nullptr);
 
-/** Applies one bot's deferred room actions on the server tick: the move a
-    reply asked for mid-speech applies here once the utterance's estimated
-    voice has finished playing. */
+/** Applies one bot's deferred room actions on the server tick: the waits on
+    the audio the bot owes silence to resolve once their streams drained and
+    reschedule the next call from there, and the move a reply asked for
+    applies once its utterance's audio has really finished playing. */
 void bot_speech_update(server_state &state, server_bot &bot);
 
 /** Moves a bot to one scene after validating adjacency the way a peer's move

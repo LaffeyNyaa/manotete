@@ -40,7 +40,11 @@ constexpr float bots_window_width = 720.0f;
 constexpr float bots_window_height = 520.0f;
 
 constexpr float bots_add_window_width = 520.0f;
-constexpr float bots_add_window_height = 430.0f;
+
+/** The add window grew past the unframed list's height so the framed role list
+    keeps the old visible row count once the top gap and the frame's padding
+    moved in. */
+constexpr float bots_add_window_height = 456.0f;
 
 constexpr float bots_list_width = 236.0f;
 constexpr float bots_pane_gap = 16.0f;
@@ -49,10 +53,26 @@ constexpr float bots_footer_gap = 16.0f;
 constexpr float bots_dot_size = 12.0f;
 constexpr int bots_status_size = 14;
 
-/** The list column's inner top and bottom padding, taken from the
-    conversation pane's content inset so both columns start their lines on
-    the same top edge and the last row clears the pane bottom when the list
-    scrolls to its end. */
+/** The gap under the title bar's accent line before the window body starts, so
+    neither the list frame nor the conversation pane touches that line. */
+constexpr float bots_window_top_gap = 14.0f;
+
+/** The gap between the list frame and the row of Add and Kick buttons under
+    it, so the buttons read as their own row instead of hugging the frame. */
+constexpr float bots_list_actions_gap = 12.0f;
+
+/** The gap between the framed role list and the denial line below it in the
+    add window. */
+constexpr float bots_list_denial_gap = 12.0f;
+
+/** The width a scrolling list keeps clear of its rows for the engine's scroll
+    bar, so neither a row nor its status text ever sits under the thumb. */
+constexpr float bots_scrollbar_width = 10.0f;
+
+/** The list frame's inner padding on every side, taken from the conversation
+    pane's content inset so both columns start their lines on the same top edge
+    and a row never touches the frame; the last row still clears the pane
+    bottom when the list scrolls to its end. */
 constexpr float bots_list_padding = bots_text_padding;
 
 /** The per-bot conversation copy stops growing here, the way the session log
@@ -218,23 +238,28 @@ bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
 void draw_bots_list(frame_state &frame, play_state &state,
                     net::session &session_data, const rect &list_box,
                     bool ready, float opacity) {
+    draw_pane_face(frame, list_box, opacity);
+
+    const rect inner = list_box.inset(bots_list_padding);
+
     const float stride = engine::ui::row_height + bots_row_gap;
 
     const float list_content =
-        stride * static_cast<float>(session_data.bots.size()) +
-        bots_list_padding * 2.0f;
+        stride * static_cast<float>(session_data.bots.size());
+
+    const float row_width = inner.w - bots_scrollbar_width;
 
     const widget_id list_scroll = widget_key("play-bots-list-scroll");
 
     const float offset =
-        engine::ui::scroll_area(frame, list_scroll, list_box, list_content);
+        engine::ui::scroll_area(frame, list_scroll, inner, list_content);
 
-    float y = list_box.y + bots_list_padding - offset;
+    float y = inner.y - offset;
 
     for (std::size_t index = 0; index < session_data.bots.size(); ++index) {
         const net::bot_info &row = session_data.bots[index];
 
-        const rect row_box{list_box.x, y, list_box.w, engine::ui::row_height};
+        const rect row_box{inner.x, y, row_width, engine::ui::row_height};
 
         const widget_id row_id = widget_key("play-bots-row", index);
 
@@ -281,13 +306,12 @@ void draw_bots_list(frame_state &frame, play_state &state,
         y += stride;
     }
 
-    engine::ui::scroll_area_end(frame, list_scroll, list_box, list_content,
-                                offset, opacity);
+    engine::ui::scroll_area_end(frame, list_scroll, inner, list_content, offset,
+                                opacity);
 
     if (session_data.bots.empty()) {
-        label(frame, list_box, engine::i18n::tr(key::botsEmpty),
-              theme::small_size, theme::secondary.scaled_alpha(opacity),
-              text_align::Center);
+        label(frame, inner, engine::i18n::tr(key::botsEmpty), theme::small_size,
+              theme::secondary.scaled_alpha(opacity), text_align::Center);
     }
 }
 
@@ -382,13 +406,17 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
 
     const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
 
-    const rect body{area.x, area.y, area.w,
-                    footer.y - bots_footer_gap - area.y};
+    /** The body starts under the accent line, so neither the framed list nor
+        the conversation pane touches it; the footer keeps its own gap below. */
+    const float body_top = area.y + bots_window_top_gap;
+
+    const rect body{area.x, body_top, area.w,
+                    footer.y - bots_footer_gap - body_top};
 
     const float buttons_y = body.bottom() - engine::ui::row_height;
 
     const rect list_box{body.x, body.y, bots_list_width,
-                        buttons_y - bots_row_gap - body.y};
+                        buttons_y - bots_list_actions_gap - body.y};
 
     draw_bots_list(frame, state, session_data, list_box, ready, opacity);
 
@@ -533,41 +561,55 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
 
-    const rect body{area.x, area.y, area.w,
-                    footer.y - bots_footer_gap - area.y};
+    /** The body starts under the accent line, so the framed role list never
+        touches it, and ends one footer gap above the Close button. */
+    const float body_top = area.y + bots_window_top_gap;
+
+    const rect body{area.x, body_top, area.w,
+                    footer.y - bots_footer_gap - body_top};
 
     const std::string_view denial = bot_denial_label(state.bots_denial);
+
+    text_style denial_style;
 
     float denial_height = 0.0f;
 
     if (!denial.empty()) {
-        text_style denial_style = engine::ui::make_text_style(
+        denial_style = engine::ui::make_text_style(
             theme::small_size, theme::secondary.scaled_alpha(opacity),
             text_align::Left, 0.0f);
 
         denial_style.wrap = true;
 
         denial_height =
-            frame.text->measure_height(denial, denial_style, body.w) +
-            bots_row_gap;
+            frame.text->measure_height(denial, denial_style, body.w);
     }
 
-    const rect list_box{body.x, body.y, body.w, body.h - denial_height};
+    const float denial_block =
+        denial.empty() ? 0.0f : denial_height + bots_list_denial_gap;
+
+    const rect list_box{body.x, body.y, body.w, body.h - denial_block};
+
+    draw_pane_face(frame, list_box, opacity);
+
+    const rect inner = list_box.inset(bots_list_padding);
 
     const float stride = engine::ui::row_height + bots_row_gap;
     const float list_content = stride * static_cast<float>(roles.size());
 
+    const float row_width = inner.w - bots_scrollbar_width;
+
     const widget_id list_scroll = widget_key("play-bots-add-scroll");
 
     const float offset =
-        engine::ui::scroll_area(frame, list_scroll, list_box, list_content);
+        engine::ui::scroll_area(frame, list_scroll, inner, list_content);
 
-    float y = list_box.y - offset;
+    float y = inner.y - offset;
 
     for (std::size_t index = 0; index < roles.size(); ++index) {
         const net::playable_role &role = roles[index];
 
-        const rect row_box{list_box.x, y, list_box.w, engine::ui::row_height};
+        const rect row_box{inner.x, y, row_width, engine::ui::row_height};
 
         const widget_id row_id = widget_key("play-bots-add-row", index);
 
@@ -615,20 +657,14 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
         y += stride;
     }
 
-    engine::ui::scroll_area_end(frame, list_scroll, list_box, list_content,
-                                offset, opacity);
+    engine::ui::scroll_area_end(frame, list_scroll, inner, list_content, offset,
+                                opacity);
 
     if (!denial.empty()) {
-        text_style denial_style = engine::ui::make_text_style(
-            theme::small_size, theme::secondary.scaled_alpha(opacity),
-            text_align::Left, 0.0f);
-
-        denial_style.wrap = true;
-
         frame.text->draw(*frame.draw, denial,
 
-                         {body.x, list_box.bottom() + bots_row_gap, body.w,
-                          denial_height - bots_row_gap},
+                         {body.x, list_box.bottom() + bots_list_denial_gap,
+                          body.w, denial_height},
 
                          denial_style);
     }

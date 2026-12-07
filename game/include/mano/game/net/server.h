@@ -348,6 +348,42 @@ struct preset_voice {
     bool cancelled = false;
 };
 
+/** How many broadcast voice streams the room tracks while the bots wait on
+    them; an utterance leaves the table once its projected playback is long
+    past, so a bounded table suffices. */
+inline constexpr std::size_t server_voice_stream_limit = 64;
+
+/** How long the tracker waits for a stream's first chunk before it counts the
+    stream as dropped: the voice pipeline normally pushes a closing chunk even
+    on failure, so a wait that outlives this can only hang on a lost stream. */
+inline constexpr std::uint64_t server_voice_start_timeout_ms = 8000;
+
+/** How long after the projected playback end a stream must stay silent without
+    its closing chunk before the audio is considered drained anyway. */
+inline constexpr std::uint64_t server_voice_stall_ms = 500;
+
+/** The tail a bot leaves between the projected end of a voice and its own
+    speech, so the client's audio buffer never still plays the last samples
+    when the bot starts talking. */
+inline constexpr std::uint64_t server_voice_tail_margin_ms = 200;
+
+/** One broadcast voice stream as the bot scheduling sees it: the utterance id,
+    its projected playback end (clients queue per speaker, so each chunk pushes
+    the end forward by its own duration from the later of the old end and now)
+    and the flags that let a stream resolve even when its closing chunk never
+    arrives. */
+struct server_voice_stream {
+    std::uint32_t utterance = 0;
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+    std::uint64_t started_ticks = 0;
+    std::uint64_t last_chunk_ticks = 0;
+    std::uint64_t projected_end_ticks = 0;
+    std::uint64_t finished_ticks = 0;
+    bool chunk_seen = false;
+    bool terminal_seen = false;
+};
+
 struct server_state {
     server_state(session &session, const boot_digests &digests);
 
@@ -420,6 +456,11 @@ struct server_state {
     std::vector<server_peer> peers;
     std::vector<server_bot> bots;
     std::uint32_t next_bot_id = bot_player_id_base;
+
+    /** The broadcast voices the bots are still waiting on, so a bot speaks only
+        after the previous utterance's audio really drained instead of after a
+        text estimate of its length. */
+    std::vector<server_voice_stream> voice_streams;
 
     /** Bytes the room reserves across every partial upload right now; a file
         is reserved before its provider is asked, so a second provider cannot

@@ -267,7 +267,26 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
                 state.owner->voice_backend.online.tts_model);
         }
 
-        tools = bot_tools(bot.expressions, tone_available);
+        std::vector<std::string> adjacent_scenes;
+
+        const data::map *map_data = server_map(state);
+
+        if (map_data != nullptr && bot.info.scene >= 0 &&
+            static_cast<std::size_t>(bot.info.scene) <
+                map_data->scenes.size()) {
+            const data::scene &current =
+                map_data->scenes[static_cast<std::size_t>(bot.info.scene)];
+
+            for (const int next : current.adjacent) {
+                if (next >= 0 &&
+                    static_cast<std::size_t>(next) < map_data->scenes.size()) {
+                    adjacent_scenes.push_back(
+                        map_data->scenes[static_cast<std::size_t>(next)].name);
+                }
+            }
+        }
+
+        tools = bot_tools(adjacent_scenes, bot.expressions, tone_available);
     }
 
     engine::online::chat_options options;
@@ -413,10 +432,10 @@ std::string bot_result_display_text(const bot_action &action,
     traffic to the admin windows, and applies the room actions: the tone and
     the expression switch land at once, the utterance publishes before
     anything else moves, and a move the reply asked for defers until the
-    utterance's estimated voice has finished, so a walk never cuts the speech
-    off. A reply the scene's cooldown refuses leaves neither its content nor
-    its Reply entry behind, while the round's tools still apply. The ordinals
-    of the entries pushed here fold away: their content is already in
+    utterance's audio has really finished playing, so a walk never cuts the
+    speech off. A reply the scene's cooldown refuses leaves neither its content
+    nor its Reply entry behind, while the round's tools still apply. The
+   ordinals of the entries pushed here fold away: their content is already in
     `messages`, so the next fold must not add it a second time. */
 void bot_finish_normal(server_state &state, server_bot &bot,
                        bot_call_result &result, std::uint64_t now) {
@@ -487,11 +506,10 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     }
 
     bot_speak_outcome outcome = bot_speak_outcome::Delivered;
-    bool published = false;
+    std::uint32_t published_utterance = 0;
 
     if (action.speak && !action.speech.empty()) {
-        outcome = bot_speak(state, bot, action.speech);
-        published = outcome == bot_speak_outcome::Delivered;
+        outcome = bot_speak(state, bot, action.speech, &published_utterance);
     }
 
     if (outcome == bot_speak_outcome::Cooldown) {
@@ -513,15 +531,14 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     }
 
     if (action.move) {
-        const bool synthesis =
-            state.owner->voice_synthesis && state.owner->voice;
-
         bot.pending_move = true;
         bot.pending_move_scene = action.scene;
 
-        bot.pending_move_at_ticks =
-            now +
-            (published ? bot_voice_estimate_ms(action.speech, synthesis) : 0);
+        /** Only an utterance that really published audio defers the move; a
+            reply nobody spoke for, or one the pipeline left without a voice,
+            walks on the next tick the way it always did. */
+        bot.pending_move_utterance =
+            outcome == bot_speak_outcome::Delivered ? published_utterance : 0;
     }
 
     bot_record_usage(bot, result.result.usage);
@@ -610,6 +627,10 @@ void bot_brain_prepare(server_bot &bot) {
     bot.pending.reset();
     bot.call_running = false;
     bot.next_call_ticks = SDL_GetTicks() + bot_call_interval_ms;
+
+    /** A fresh brain, whether it entered for the first time or took over a
+        role, owns no audio from before it existed. */
+    bot_reset_voice_wait(bot);
 }
 
 void bot_brain_update(server_state &state, server_bot &bot) {
@@ -619,6 +640,10 @@ void bot_brain_update(server_state &state, server_bot &bot) {
         const std::shared_ptr<bot_call_result> finished = bot.pending;
         bot.pending.reset();
         bot.call_running = false;
+
+        /** Every wait and deferred move belonged to the reply this finished
+            call answers; the finish itself schedules the next round again. */
+        bot_reset_voice_wait(bot);
 
         const bool failed = finished->failed;
         const bool compression = finished->compression;
@@ -649,7 +674,8 @@ void bot_brain_update(server_state &state, server_bot &bot) {
     }
 
     if (!bot.call_running && bot.status == bot_status::Joined &&
-        state.bot_tasks != nullptr && now >= bot.next_call_ticks) {
+        state.bot_tasks != nullptr && now >= bot.next_call_ticks &&
+        bot.voice_wait_count == 0) {
         bot_start_call(state, bot, false, now);
     }
 }

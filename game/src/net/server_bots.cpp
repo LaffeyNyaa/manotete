@@ -160,6 +160,12 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
 
     bot_brain_detach(*bot);
 
+    /** The audio this bot still had playing ends with it, so the other bots
+        stop waiting on it and its own deferrals die with the brain. */
+    server_detail::voice_stream_forget_speaker(state, player_id);
+
+    bot_reset_voice_wait(*bot);
+
     const std::string display = bot_display_name(*bot);
     const bool held_role = bot_held_role(state, *bot) != nullptr;
 

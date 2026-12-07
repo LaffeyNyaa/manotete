@@ -57,6 +57,29 @@ void stop_preset_stream(server_state &state, const preset_voice &voice) {
                                        voice.utterance, true);
 }
 
+/** The tracked stream for one utterance, or null once it left the table. */
+server_voice_stream *voice_stream_find(server_state &state,
+                                       std::uint32_t utterance) {
+    for (server_voice_stream &stream : state.voice_streams) {
+        if (stream.utterance == utterance) {
+            return &stream;
+        }
+    }
+
+    return nullptr;
+}
+
+/** Adds one record, dropping the oldest when the table is full, so a room that
+    keeps speaking never grows its wait bookkeeping without bound. */
+void voice_stream_store(server_state &state,
+                        const server_voice_stream &record) {
+    if (state.voice_streams.size() >= server_voice_stream_limit) {
+        state.voice_streams.erase(state.voice_streams.begin());
+    }
+
+    state.voice_streams.push_back(record);
+}
+
 } // namespace
 
 namespace server_detail {
@@ -292,6 +315,134 @@ void update_preset_voices(server_state &state) {
 
         ++index;
     }
+}
+
+void voice_stream_publish(server_state &state, std::uint32_t utterance,
+                          std::uint32_t speaker, std::int32_t scene,
+                          std::uint64_t now) {
+    if (utterance == 0) {
+        return;
+    }
+
+    /** The room stops a speaker's previous utterance the way the dialog does,
+        so a wait on that one must resolve the moment this one publishes. */
+    std::erase_if(state.voice_streams,
+                  [speaker](const server_voice_stream &stream) {
+                      return stream.speaker == speaker;
+                  });
+
+    server_voice_stream record;
+
+    record.utterance = utterance;
+    record.speaker = speaker;
+    record.scene = scene;
+    record.started_ticks = now;
+    record.last_chunk_ticks = now;
+    record.projected_end_ticks = now;
+
+    voice_stream_store(state, record);
+}
+
+void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
+                             std::uint32_t speaker, std::int32_t scene,
+                             std::uint32_t sample_rate,
+                             std::uint32_t frame_count, bool last,
+                             std::uint64_t now) {
+    if (utterance == 0) {
+        return;
+    }
+
+    server_voice_stream *stream = voice_stream_find(state, utterance);
+
+    /** A chunk that arrives without a publish still starts a record: a stream
+        the bot knows about must resolve even if the publish raced it away. */
+    if (stream == nullptr) {
+        server_voice_stream record;
+
+        record.utterance = utterance;
+        record.speaker = speaker;
+        record.scene = scene;
+        record.started_ticks = now;
+        record.last_chunk_ticks = now;
+        record.projected_end_ticks = now;
+
+        voice_stream_store(state, record);
+
+        stream = voice_stream_find(state, utterance);
+    }
+
+    /** Rounded up, because a fraction of a millisecond lost per chunk would
+        accumulate into a projected end that drifts ahead of the real audio and
+        lets the bot speak over its last words. */
+    const std::uint64_t duration =
+        sample_rate != 0 ? (static_cast<std::uint64_t>(frame_count) * 1000u +
+                            sample_rate - 1u) /
+                               sample_rate
+                         : 0u;
+
+    /** The client queues a speaker's chunks in arrival order, so a chunk that
+        arrives ahead of the projected end extends it by its own duration and
+        one that already fell behind starts at `now`. */
+    stream->projected_end_ticks =
+        std::max(stream->projected_end_ticks, now) + duration;
+
+    stream->last_chunk_ticks = now;
+    stream->chunk_seen = stream->chunk_seen || frame_count != 0;
+    stream->terminal_seen = stream->terminal_seen || last;
+}
+
+bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
+                              std::uint64_t now, std::uint64_t &finished_at) {
+    server_voice_stream *stream = voice_stream_find(state, utterance);
+
+    /** A stream the table no longer holds has no audio left to play, so the
+        bot may speak immediately. */
+    if (stream == nullptr) {
+        finished_at = now;
+
+        return true;
+    }
+
+    if (stream->finished_ticks == 0) {
+        if (stream->terminal_seen) {
+            if (now < stream->projected_end_ticks) {
+                return false;
+            }
+
+            stream->finished_ticks = stream->projected_end_ticks;
+        } else if (stream->chunk_seen) {
+            /** The closing chunk still travels through the pipeline while the
+                last samples play, so the stream counts as drained only after
+                its projected end and a silent stall. A stream that stopped
+                publishing mid-utterance therefore still finishes. */
+            if (now < stream->projected_end_ticks ||
+                now - stream->last_chunk_ticks < server_voice_stall_ms) {
+                return false;
+            }
+
+            stream->finished_ticks = now;
+        } else {
+            /** The pipeline pushes a closing chunk even for a request it never
+                streamed, so no chunk at all can only be a lost stream, and a
+                wait on it must not hang forever. */
+            if (now - stream->started_ticks < server_voice_start_timeout_ms) {
+                return false;
+            }
+
+            stream->finished_ticks = now;
+        }
+    }
+
+    finished_at = stream->finished_ticks + server_voice_tail_margin_ms;
+
+    return true;
+}
+
+void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker) {
+    std::erase_if(state.voice_streams,
+                  [speaker](const server_voice_stream &stream) {
+                      return stream.speaker == speaker;
+                  });
 }
 
 } // namespace server_detail

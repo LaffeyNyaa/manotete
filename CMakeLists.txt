@@ -472,6 +472,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/screen_assets.cpp
     game/src/ui/script_export.cpp
     game/src/ui/settings.cpp
+    game/src/ui/voice_preview.cpp
     game/src/video/export.cpp
     game/src/video/export_advance.cpp
     game/src/video/export_audio.cpp

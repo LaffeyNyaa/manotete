@@ -517,6 +517,8 @@
   "presetsTitle": "Presets",
   "presetsVoice": "Voice",
   "presetsVoiceNone": "No voice",
+  "presetsVoicePlay": "Play",
+  "presetsVoiceStop": "Stop",
   "playReplayReturnConfirm": "Return to the recording manager?",
   "playReplayReturnTitle": "Recording Manager",
   "playReturnMenuConfirm": "Return to the main menu? Your current session will end.",

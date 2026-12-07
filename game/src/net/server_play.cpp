@@ -38,7 +38,8 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            std::string_view text, data::tts_tone tone,
                            const session_character *character,
                            const play::preset *preset,
-                           std::uint8_t preset_field) {
+                           std::uint8_t preset_field,
+                           std::uint32_t *published_utterance) {
     if (scene < 0 || static_cast<std::size_t>(scene) >= max_scenes) {
         return chat_pipeline::Blocked;
     }
@@ -138,6 +139,14 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
         start_preset_voice(state, speaker_id, scene, utterance, preset->voice);
     }
 
+    if (utterance != 0) {
+        voice_stream_publish(state, utterance, speaker_id, scene, now);
+    }
+
+    if (published_utterance != nullptr) {
+        *published_utterance = utterance;
+    }
+
     return chat_pipeline::Published;
 }
 
@@ -184,9 +193,11 @@ void handle_chat(server_state &state, server_peer &peer,
         return;
     }
 
+    std::uint32_t utterance = 0;
+
     const chat_pipeline outcome =
         chat_publish(state, peer.id, peer.info, scene, spoken_text, tone,
-                     nullptr, preset, preset_field);
+                     nullptr, preset, preset_field, &utterance);
 
     switch (outcome) {
     case chat_pipeline::Cooldown:
@@ -198,7 +209,8 @@ void handle_chat(server_state &state, server_peer &peer,
         break;
     }
 
-    bot_hear_chat(state, peer.id, scene, presence_name(peer.info), spoken_text);
+    bot_hear_chat(state, peer.id, scene, presence_name(peer.info), spoken_text,
+                  utterance);
 }
 
 void handle_move(server_state &state, server_peer &peer,

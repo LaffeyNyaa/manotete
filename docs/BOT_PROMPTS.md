@@ -103,7 +103,7 @@ character, and `other` is the fallback when one is not loaded.
 
 ## Tools
 
-`bot_tools(expressions, tone_available)` offers, in order:
+`bot_tools(adjacent_scenes, expressions, tone_available)` offers, in order:
 
 | Tool                     | Purpose                                        | Parameters                                                                                |
 | ------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -113,15 +113,17 @@ character, and `other` is the fallback when one is not loaded.
 | `set_delivery_tone`      | Change the tone every later reply is spoken in | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
 | `do_nothing`             | Stay put, keep the expression, say nothing     | none                                                                                      |
 
-`switch_expression` disappears entirely when the character has no expressions,
-and `set_delivery_tone` disappears when the room's speech pipeline cannot
-deliver a tone, because a tool the model can never satisfy only wastes the
-round. The tone tool is offered exactly when the room's `room.voice_tone` is
+`move_to_adjacent_scene` disappears entirely when the scene the bot stands in
+has no neighbour, `switch_expression` disappears when the character has no
+expressions, and `set_delivery_tone` disappears when the room's speech pipeline
+cannot deliver a tone, because a tool the model can never satisfy only wastes
+the round. The tone tool is offered exactly when the room's `room.voice_tone` is
 set: speech synthesis on, the online backend selected, and the model one that
 supports a delivery tone. The tone is sticky — it stays in effect for every
 later utterance until the tool changes it again — and calling the tool without
 `tone` clears it back to the default. The descriptions are fixed English
-strings; `switch_expression` appends `Available expressions: <a>, <b>, ...` and
+strings; `move_to_adjacent_scene` appends `Adjacent scenes: <a>, <b>, ...`,
+`switch_expression` appends `Available expressions: <a>, <b>, ...` and
 `set_delivery_tone` appends `Available tones: happy, sad, angry, gentle,
 excited, fearful`. The JSON schemas verbatim:
 
@@ -218,9 +220,9 @@ A finished normal call applies its actions in a fixed order:
    synthesis on, a listener within earshot in another scene counts; without it,
    only the bot's own scene does — it is not spoken and the not-spoken notice
    enters the context instead;
-3. a move the reply asked for defers: it applies once the utterance's estimated
-   voice has finished playing, or at once on the next tick when nothing was
-   published, so a walk never cuts the bot's own speech off.
+3. a move the reply asked for defers: it applies once the utterance's voice has
+   actually finished playing on the clients, or at once on the next tick when
+   nothing was published, so a walk never cuts the bot's own speech off.
 
 A reply the scene's cooldown refuses takes a different path: the room drops the
 utterance without broadcasting it, without starting any audio, and without
@@ -241,9 +243,15 @@ utterance, and the ordinary heartbeat brings the bot back for another try.
   triggers can still pull the next call earlier.
 - Audible utterance: any utterance the bot hears (same scene or an adjacent
   scene the room's voice rule lets through) schedules a call at
-  `accepted + scene cooldown remaining + voice estimate + 1–3 s jitter`. The
-  voice estimate pays 300 ms per CJK glyph and 75 ms per other glyph, at
-  least 200 ms, and zero when the room does not synthesize speech.
+  `latest of (scene cooldown end, real voice playback end) + 1–3 s jitter`. The
+  playback end is tracked from the room's own broadcast audio rather than
+  estimated from the text: each voice chunk pushes the projected end forward by
+  its own duration, a closing chunk resolves the stream at its projected end,
+  and a stream whose closing chunk never arrives still resolves once it stays
+  silent past that end. A voice that published no chunk at all resolves after a
+  start timeout, so a dropped stream never silences a bot forever. Zero
+  utterance ids — no synthesis, a preset without a recorded voice, a blocked
+  utterance — keep the immediate schedule of `cooldown remaining + jitter`.
 - Suppression: among the listener bots standing in the speaker's scene only
   the lowest player id schedules that utterance; bots in adjacent scenes all
   do. A bot whose call is already running keeps the entry but skips the
@@ -325,14 +333,16 @@ then sends:
 ]
 ```
 
-with the tools attached — four of them, plus `set_delivery_tone` when the room's
-speech model supports a delivery tone. The heard line and the situational
-prompt of this round share the one bundled user message. The model answers
-`我们得先离开这条过道。`, which the room publishes as the bot's utterance once
-moderation, cooldown and synthesis accept it. That delivered utterance then
-schedules the bot's own next round, so the following call bundles the fresh
-situational prompt as a one-line user message and the model continues, for
-example with a tool call:
+with the tools attached — `query_path_to_scene` and `do_nothing` always, plus
+`move_to_adjacent_scene` when the bot's scene has a neighbour,
+`switch_expression` when the character has expressions, and
+`set_delivery_tone` when the room's speech model supports a delivery tone. The
+heard line and the situational prompt of this round share the one bundled user
+message. The model answers `我们得先离开这条过道。`, which the room publishes as
+the bot's utterance once moderation, cooldown and synthesis accept it. That
+delivered utterance then schedules the bot's own next round, so the following
+call bundles the fresh situational prompt as a one-line user message and the
+model continues, for example with a tool call:
 
 ```json
 { "name": "query_path_to_scene", "arguments": { "scene": "图书室" } }

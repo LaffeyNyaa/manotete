@@ -79,4 +79,9 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
     usable voice source for the bot's character under the room's backend. */
 bool bot_speech_synthesized(const server_state &state, const server_bot &bot);
 
+/** Drops the audio waits and the deferred move one bot holds, because a fresh
+    brain, a finished call or a departure makes waits on old streams unable to
+    complete on time; a move the caller still wants must be re-asked for. */
+void bot_reset_voice_wait(server_bot &bot);
+
 } // namespace mano::game::net

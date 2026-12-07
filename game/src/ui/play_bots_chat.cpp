@@ -300,20 +300,6 @@ void bot_draw_row(frame_state &frame, const bot_row_layout &row,
         {text_x, y + bots_bubble_padding_y, row.width, row.text_height}, style);
 }
 
-/** The face of the conversation pane: the panel fill and border both the live
-    conversation and its empty shell draw, so the right half of the window
-    keeps its outline however empty it is. */
-void draw_conversation_face(frame_state &frame, const rect &pane,
-                            float opacity) {
-    const corners radius{theme::card_radius};
-
-    frame.draw->fill_rounded(pane, theme::control.scaled_alpha(opacity),
-                             radius);
-
-    frame.draw->stroke(pane, theme::border.scaled_alpha(opacity), radius,
-                       theme::stroke);
-}
-
 /** The centered gray hint a conversation pane with no lines shows, so an
     empty pane reads as an empty conversation instead of a broken one. */
 void draw_conversation_hint(frame_state &frame, const rect &pane,
@@ -327,14 +313,14 @@ void draw_conversation_hint(frame_state &frame, const rect &pane,
 
 void draw_conversation_empty(frame_state &frame, const rect &pane,
                              float opacity) {
-    draw_conversation_face(frame, pane, opacity);
+    draw_pane_face(frame, pane, opacity);
     draw_conversation_hint(frame, pane, opacity);
 }
 
 void draw_conversation(frame_state &frame, const net::bot_info &bot,
                        bot_window_view &view, const rect &pane, bool ready,
                        float opacity, play::driver *driver) {
-    draw_conversation_face(frame, pane, opacity);
+    draw_pane_face(frame, pane, opacity);
 
     const rect log_box{pane.x + bots_text_padding, pane.y + bots_text_padding,
                        pane.w - bots_text_padding * 2.0f,

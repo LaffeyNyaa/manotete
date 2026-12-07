@@ -26,13 +26,48 @@ enum class chat_pipeline { Published = 0, Cooldown, Blocked };
     delivery the speaker asked for and reaches the model only when it accepts
     one. `preset` is the character preset the speaker chose, with its one-added
     wire ordinal in `preset_field`, so a preset with a recorded voice streams
-    that file instead of synthesis. */
+    that file instead of synthesis. `published_utterance` receives the
+    utterance id the pipeline published, so a caller that must wait for the
+    audio can track the real stream; it stays zero when nothing was published.
+ */
 chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const message_player &info, std::int32_t scene,
                            std::string_view text, data::tts_tone tone,
                            const session_character *character,
                            const play::preset *preset = nullptr,
-                           std::uint8_t preset_field = 0);
+                           std::uint8_t preset_field = 0,
+                           std::uint32_t *published_utterance = nullptr);
+
+/** Starts tracking the broadcast voice an accepted utterance will publish; a
+    new utterance of the same speaker replaces its predecessor, because the
+    room stops the old audio the way the dialog stops the last line. */
+void voice_stream_publish(server_state &state, std::uint32_t utterance,
+                          std::uint32_t speaker, std::int32_t scene,
+                          std::uint64_t now);
+
+/** Records one broadcast voice chunk of an utterance, moving its projected
+    playback end forward; both synthesized speech and preset PCM reach this,
+    so a waiting bot never depends on the client's mix. A stream first seen
+    here starts at `now`, so a chunk that arrives without a publish still
+    resolves. */
+void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
+                             std::uint32_t speaker, std::int32_t scene,
+                             std::uint32_t sample_rate,
+                             std::uint32_t frame_count, bool last,
+                             std::uint64_t now);
+
+/** Reports whether one stream's audio really drained and, if so, the first
+    tick a bot may speak after it: the projected playback end plus the tail
+    margin. A stream whose closing chunk never arrives counts as drained once
+    it stays silent past its projected end, and a stream that never produced a
+    chunk resolves after a start timeout, so a wait never hangs on a lost
+    stream. */
+bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
+                              std::uint64_t now, std::uint64_t &finished_at);
+
+/** Drops one speaker's pending stream records, because a departure or a
+    replacement stream means a wait on them can never complete on time. */
+void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker);
 
 /** Adds one computer player for an admin window; a non-admin's request is
     ignored, and the outcome travels in a bot result message. */

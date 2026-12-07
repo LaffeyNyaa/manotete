@@ -67,12 +67,15 @@ bot_situational_prompt(std::string_view scene_name,
     scene; an unknown speaker leaves the text bare. */
 std::string bot_heard_text(std::string_view speaker, std::string_view text);
 
-/** The tools one bot may call this round. The expression switcher lists the
-    character's expressions and disappears entirely when it has none, because
-    a tool the model can never satisfy only wastes its round; the tone tool
-    likewise disappears when the room's speech model accepts no tone. */
+/** The tools one bot may call this round. The move tool names the scenes
+    adjacent to where the bot stands and disappears entirely when it stands
+    nowhere with a neighbour, because a tool the model can never satisfy only
+    wastes its round; the expression switcher likewise lists the character's
+    expressions and disappears when it has none, and the tone tool disappears
+    when the room's speech model accepts no tone. */
 std::vector<engine::online::chat_tool>
-bot_tools(const std::vector<std::string> &expressions, bool tone_available);
+bot_tools(const std::vector<std::string> &adjacent_scenes,
+          const std::vector<std::string> &expressions, bool tone_available);
 
 /** The one string argument a tool call carries, or empty when the arguments
     do not hold it; the server uses it to name a call in the window's

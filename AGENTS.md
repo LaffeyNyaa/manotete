@@ -203,15 +203,15 @@
 ## Character editor
 
 - Voice sample imports accept WAV/MP3/OGG and detect the format from the file content, so extension-less Android picks work; non-mp3 converts to `.mp3`, and a rejection names its reason (over 10 MiB, below 16 kHz, or outside `5~60 s`).
-- Presets are edited in a modal inside the character editor: up to 16 per character, each a unique name, its speech text and an optional recorded voice imported with the same rules as the voice sample minus the duration window. Confirm saves; Cancel restores the list and deletes voice files imported while it was open.
+- Presets are edited in a modal inside the character editor: up to 16 per character, each a unique name, its speech text and an optional recorded voice imported with the same rules as the voice sample minus the duration window; a `Play`/`Stop` button auditions the selected preset's recorded voice. Confirm saves; Cancel restores the list and deletes voice files imported while it was open.
 - The expression grid fades in after its images load.
-- Names are unique per kind: trimmed and compared without ASCII case, a colliding rename is rejected with a localized error instead of saving, a new character takes the next free numbered default name, and a package whose name another id already uses is rejected while the same id still asks to overwrite.
+- Names are unique per kind: trimmed and compared without ASCII case, a colliding rename is rejected instead of saving, the field snaps back to the stored name and a localized error dialog explains the rejection; a new character takes the next free numbered default name, and a package whose name another id already uses is rejected while the same id still asks to overwrite.
 
 ## Map editor
 
 - Floor restoration must not sit inside the map-metadata cache guard, or re-entering an unchanged map skips it and no scene cards show.
 - The map and scene editors share one texture set: opening or closing the scene editor must not release it, only leaving both screens does.
-- `Map name` follows the character name rule and reports its own localized error in the message line.
+- `Map name` follows the character name rule: a rejected rename snaps the field back to the stored name and shows a localized error dialog instead of using the message line.
 - The map's `Background` field is a multi-line text area that commits on focus loss and persists with the map; its text joins the persona in the computer players' system prompts.
 
 ## Script editor
@@ -264,9 +264,9 @@
 
 - Host-only: the brains run in the host's server; admins on other machines add, watch and kick them through messages.
 - They are members of the one player list, hold slots against the room limit, and pass through the same moderation, cooldown and synthesis pipeline as a player; they hear exactly what a person at their position hears.
-- A heartbeat calls every 10 s (a round whose only tool call is `do_nothing` pushes the next heartbeat to 30 s); an audible utterance triggers 1–3 s after it finished, only the lowest id in the speaker's scene answers it, and the speaker's own delivered utterance continues consecutive replies; a broadcast is heard by every bot, and one bot per scene answers once the cooldown it opened has passed.
+- A heartbeat calls every 10 s (a round whose only tool call is `do_nothing` pushes the next heartbeat to 30 s); an audible utterance triggers 1–3 s after its voice finished playing, only the lowest id in the speaker's scene answers it, and the speaker's own delivered utterance continues consecutive replies; a broadcast is heard by every bot, and one bot per scene answers once the cooldown it opened has passed.
 - A bot whose call is running still keeps what it hears and sees — utterances, moves, joins and leaves — and the next call opens with one user message bundling everything since the previous one.
-- A bot speaks before it moves: the move a reply asked for applies only once the utterance's speech time has passed, immediately when nothing was published. A bot whose utterance nobody can perceive says nothing and is told so: with speech synthesis on, a listener within earshot in another scene counts, otherwise only its own scene does.
+- A bot speaks before it moves: the move a reply asked for applies only once the utterance's voice has actually finished playing, immediately when nothing was published. A bot whose utterance nobody can perceive says nothing and is told so: with speech synthesis on, a listener within earshot in another scene counts, otherwise only its own scene does.
 - The system prompt pins replies to spoken dialogue only — no expressions, inner thoughts or bracketed asides, one sentence per reply — and forbids answering its own utterances; the map's `Background` field joins the persona in it, and the full prompt structure lives in `docs/BOT_PROMPTS.md`.
 - A delivery tone is sticky: a tool switches the tone of every later utterance until the bot changes it again or clears it, and the tool is offered only when the room's speech model supports one.
 - Chat always uses the online provider with maximum thinking; over 200K tokens the same model compresses the context, and the conversation window loads history 20 lines per page.

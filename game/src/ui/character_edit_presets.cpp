@@ -21,6 +21,7 @@
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/screen.h"
 #include "mano/game/ui/state.h"
+#include "mano/game/ui/voice_preview.h"
 
 namespace mano::game::ui {
 
@@ -37,7 +38,7 @@ using engine::ui::widget_state;
 constexpr float presets_panel_width = 760.0f;
 constexpr float list_share = 0.34f;
 constexpr float column_gap = 20.0f;
-constexpr float field_gap = 4.0f;
+constexpr float field_gap = 6.0f;
 constexpr float list_row_gap = 4.0f;
 constexpr float list_inset = 8.0f;
 constexpr float scrollbar_width = 10.0f;
@@ -46,12 +47,53 @@ constexpr float row_pitch = engine::ui::row_height + list_row_gap;
 constexpr std::size_t speech_lines = 8;
 constexpr std::size_t speech_min_lines = 3;
 constexpr int caption_size = 16;
+constexpr float dialog_body_gap = 14.0f;
+constexpr float list_gap = 10.0f;
+constexpr float list_padding = 6.0f;
+constexpr float caption_gap = 14.0f;
+constexpr float voice_gap = 14.0f;
+constexpr float detail_label_max_share = 0.34f;
+constexpr float voice_label_gap = 10.0f;
+constexpr float voice_button_gap = 8.0f;
+
+/** The share the detail rows give their label, measured from the widest of
+    their labels so the name and voice controls line up while the voice row
+    still leaves room for its buttons. */
+float detail_label_share(frame_state &frame, const rect &pane) {
+    const text_style style = engine::ui::make_text_style(
+        static_cast<int>(engine::ui::theme::small_size),
+        engine::ui::theme::secondary, engine::ui::text_align::Left);
+
+    const float widest =
+        std::max(frame.text->measure(
+                     engine::i18n::tr(engine::i18n::key::presetsName), style),
+                 frame.text->measure(
+                     engine::i18n::tr(engine::i18n::key::presetsVoice), style));
+
+    if (pane.w <= 0.0f) {
+        return 0.0f;
+    }
+
+    return std::clamp((widest + voice_label_gap) / pane.w, 0.0f,
+                      detail_label_max_share);
+}
 
 /** The file name part of a stored data-root-relative path. */
 std::string_view file_name(std::string_view path) {
     const std::size_t slash = path.find_last_of("/\\");
 
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
+}
+
+/** The item a running voice preview belongs to, so selecting another preset
+    stops the preview even when two presets share a voice file. */
+std::string preset_preview_key(const data::character &entry,
+                               std::size_t index) {
+    if (index >= entry.presets.size()) {
+        return {};
+    }
+
+    return std::to_string(index) + '\n' + entry.presets[index].voice;
 }
 
 void set_presets_message(core::state &game, std::string_view key) {
@@ -123,6 +165,10 @@ void open_presets_modal(core::state &game, frame_state &frame) {
         return;
     }
 
+    if (game.preset_voice_preview != nullptr) {
+        game.preset_voice_preview->stop();
+    }
+
     editor.presets_snapshot = entry->presets;
     editor.presets_created_voices.clear();
     editor.presets_message[0] = '\0';
@@ -176,6 +222,10 @@ void close_presets_modal(core::state &game) {
         return;
     }
 
+    if (game.preset_voice_preview != nullptr) {
+        game.preset_voice_preview->stop();
+    }
+
     if (data::character *entry = editor::current_character(game)) {
         entry->presets = editor.presets_snapshot;
         game.data->character_save(*entry);
@@ -223,12 +273,16 @@ void confirm_presets_modal(core::state &game) {
 
     game.data->character_save(*entry);
 
+    if (game.preset_voice_preview != nullptr) {
+        game.preset_voice_preview->stop();
+    }
+
     editor.presets_created_voices.clear();
     editor.presets_modal_open = false;
 }
 
-/** Lays out the left preset-name column and reports the pressed row, or null.
- */
+/** Lays out the left preset-name column inside its framed panel and reports the
+    pressed row, or null. */
 std::optional<std::size_t>
 draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                   character_state &view, const rect &content, float body_bottom,
@@ -276,42 +330,65 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         }
     }
 
-    const float list_top = content.y + engine::ui::row_height + list_row_gap;
+    const float frame_top = content.y + engine::ui::row_height + list_gap;
 
-    const float list_height =
-        std::max(0.0f, delete_box.y - list_row_gap - list_top);
+    const rect frame_box{content.x, frame_top, content.w,
+                         std::max(0.0f, delete_box.y - list_gap - frame_top)};
 
-    const rect list_box{content.x, list_top, content.w, list_height};
+    const engine::ui::corners frame_radius{engine::ui::theme::card_radius};
+
+    frame.draw->fill_rounded(
+        frame_box, engine::ui::theme::panel.scaled_alpha(alpha), frame_radius);
+
+    frame.draw->stroke(frame_box, engine::ui::theme::border.scaled_alpha(alpha),
+                       frame_radius, engine::ui::theme::stroke);
+
+    const rect list_box{frame_box.x + list_padding, frame_box.y + list_padding,
+                        std::max(0.0f, frame_box.w - list_padding * 2.0f),
+                        std::max(0.0f, frame_box.h - list_padding * 2.0f)};
+
+    if (count == 0) {
+        const float empty_line =
+            frame.text->line_height(engine::ui::make_text_style(
+                caption_size, engine::ui::theme::secondary));
+
+        label(frame,
+
+              {list_box.x + list_inset, list_box.y,
+               std::max(0.0f, list_box.w - list_inset * 2.0f), empty_line},
+
+              engine::i18n::tr(engine::i18n::key::presetsEmpty), caption_size,
+              engine::ui::theme::secondary.scaled_alpha(alpha));
+
+        return std::nullopt;
+    }
+
     const float rows_height = static_cast<float>(count) * row_pitch;
 
-    if (rows_height > list_height) {
+    if (rows_height > list_box.h) {
         // Rows hidden by the clip keep their hit boxes, so the add and delete
-        // buttons above and below must claim presses first.
+        // buttons and the frame padding must claim presses first.
         const widget_id top_id = widget_key("presets-list-top");
         const widget_id bottom_id = widget_key("presets-list-bottom");
 
         engine::ui::pressable(frame, top_id,
 
                               {content.x, content.y, content.w,
-                               engine::ui::row_height + list_row_gap},
+                               std::max(0.0f, list_box.y - content.y)},
 
                               frame.state(top_id), true);
 
-        engine::ui::pressable(frame, bottom_id,
+        engine::ui::pressable(
+            frame, bottom_id,
 
-                              {content.x, delete_box.y - list_row_gap,
-                               content.w,
-                               engine::ui::row_height + list_row_gap},
+            {content.x, list_box.y + list_box.h, content.w,
+             std::max(0.0f, delete_box.bottom() - (list_box.y + list_box.h))},
 
-                              frame.state(bottom_id), true);
+            frame.state(bottom_id), true);
     }
 
-    float offset = 0.0f;
-
-    if (count > 0) {
-        offset = engine::ui::scroll_area(frame, widget_key("presets-scroll"),
-                                         list_box, rows_height);
-    }
+    const float offset = engine::ui::scroll_area(
+        frame, widget_key("presets-scroll"), list_box, rows_height);
 
     std::optional<std::size_t> pressed;
 
@@ -319,16 +396,22 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         const rect row{list_box.x,
                        list_box.y + static_cast<float>(index) * row_pitch -
                            offset,
-                       list_box.w - scrollbar_width, engine::ui::row_height};
+                       std::max(0.0f, list_box.w - scrollbar_width),
+                       engine::ui::row_height};
+
+        const engine::ui::corners row_radius{engine::ui::theme::control_radius};
+        frame.draw->push_clip(list_box);
 
         if (index == view.preset_index) {
-            frame.draw->fill(
-                row, engine::ui::theme::accent_soft.scaled_alpha(alpha));
+            frame.draw->fill_rounded(
+                row, engine::ui::theme::accent_soft.scaled_alpha(alpha),
+                row_radius);
         }
 
         if (frame.hot(row)) {
-            frame.draw->fill(
-                row, engine::ui::theme::control_hover.scaled_alpha(alpha));
+            frame.draw->fill_rounded(
+                row, engine::ui::theme::control_hover.scaled_alpha(alpha),
+                row_radius);
         }
 
         const widget_id row_id = widget_key("preset-row", index);
@@ -341,31 +424,36 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         frame.draw->push_clip(row);
 
         label(frame,
-              {row.x + list_inset, row.y, row.w - list_inset * 2.0f, row.h},
+
+              {row.x + list_inset, row.y,
+               std::max(0.0f, row.w - list_inset * 2.0f), row.h},
 
               entry.presets[index].name, engine::ui::theme::body_size,
               engine::ui::theme::body_text.scaled_alpha(alpha));
 
         frame.draw->pop_clip();
+        frame.draw->pop_clip();
     }
 
-    if (count > 0) {
-        engine::ui::scroll_area_end(frame, widget_key("presets-scroll"),
-                                    list_box, rows_height, offset, alpha);
-    }
+    engine::ui::scroll_area_end(frame, widget_key("presets-scroll"), list_box,
+                                rows_height, offset, alpha);
 
     return pressed;
 }
 
-/** Lays out the right detail pane of the preset the list selected. */
+/** Lays out the right detail pane of the preset the list selected, including
+    its recorded-voice preview button. */
 void draw_preset_detail(core::state &game, frame_state &frame,
                         data::character &entry, character_state &view,
                         const rect &pane, float body_bottom, float alpha,
                         bool ready) {
     core::character_editor_state &editor_game = game.character_editor;
     data::preset &item = entry.presets[view.preset_index];
+    voice_preview *preview = game.preset_voice_preview.get();
 
-    const row_boxes name_row = split_row(pane, pane.y);
+    const float label_share = detail_label_share(frame, pane);
+
+    const row_boxes name_row = split_row(pane, pane.y, label_share);
 
     field_label(frame, name_row.label,
                 engine::i18n::tr(engine::i18n::key::presetsName), alpha);
@@ -380,7 +468,8 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     const float line = frame.text->line_height(engine::ui::make_text_style(
         caption_size, engine::ui::theme::secondary));
 
-    const float speech_caption_top = pane.y + engine::ui::row_height + body_gap;
+    const float speech_caption_top =
+        pane.y + engine::ui::row_height + caption_gap;
 
     label(frame, {pane.x, speech_caption_top, pane.w, line},
 
@@ -391,7 +480,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     const float speech_top = speech_caption_top + line + field_gap;
 
     const rect speech_box{pane.x, speech_top, pane.w,
-                          std::max(0.0f, voice_top - speech_top - body_gap)};
+                          std::max(0.0f, voice_top - speech_top - voice_gap)};
 
     if (engine::ui::text_area(frame, widget_key("preset-speech"), speech_box,
                               item.text, data::preset_text_capacity, ready,
@@ -400,10 +489,11 @@ void draw_preset_detail(core::state &game, frame_state &frame,
         editor_game.presets_message[0] = '\0';
     }
 
-    const row_boxes voice_row = split_row(pane, voice_top);
+    const std::string_view voice_caption =
+        engine::i18n::tr(engine::i18n::key::presetsVoice);
 
-    field_label(frame, voice_row.label,
-                engine::i18n::tr(engine::i18n::key::presetsVoice), alpha);
+    const row_boxes voice_row = split_row(pane, voice_top, label_share);
+    field_label(frame, voice_row.label, voice_caption, alpha);
 
     const float import_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonImport)) +
@@ -414,15 +504,34 @@ void draw_preset_detail(core::state &game, frame_state &frame,
                      engine::i18n::tr(engine::i18n::key::scriptVoiceDelete)) +
         side_button_extra;
 
-    const rect remove_box{voice_row.control.right() - remove_width, voice_top,
-                          remove_width, engine::ui::row_height};
+    const float play_width =
+        std::max(
+            button_width(frame,
+                         engine::i18n::tr(engine::i18n::key::presetsVoicePlay)),
+            button_width(
+                frame, engine::i18n::tr(engine::i18n::key::presetsVoiceStop))) +
+        side_button_extra;
 
-    const rect import_box{remove_box.x - column_gap - import_width, voice_top,
-                          import_width, engine::ui::row_height};
+    const std::string identity = preset_preview_key(entry, view.preset_index);
+
+    const bool previewing = preview != nullptr && preview->active() &&
+                            preview->source() == identity;
+
+    const float row_left = voice_row.control.x;
+    const float row_right = voice_row.control.right();
+
+    const rect remove_box{row_right - remove_width, voice_top, remove_width,
+                          engine::ui::row_height};
+
+    const rect import_box{remove_box.x - voice_button_gap - import_width,
+                          voice_top, import_width, engine::ui::row_height};
+
+    const rect play_box{import_box.x - voice_button_gap - play_width, voice_top,
+                        play_width, engine::ui::row_height};
 
     const rect display_box{
-        voice_row.control.x, voice_top,
-        std::max(0.0f, import_box.x - voice_row.control.x - column_gap),
+        row_left, voice_top,
+        std::max(0.0f, play_box.x - row_left - voice_button_gap),
         engine::ui::row_height};
 
     if (display_box.w > 0.0f) {
@@ -436,6 +545,22 @@ void draw_preset_detail(core::state &game, frame_state &frame,
               engine::ui::theme::secondary.scaled_alpha(alpha));
 
         frame.draw->pop_clip();
+    }
+
+    button_style play_style;
+    play_style.alpha = alpha;
+    play_style.disabled = item.voice.empty() || !ready;
+
+    if (engine::ui::button(
+            frame, widget_key("preset-voice-play"), play_box,
+            previewing ? engine::i18n::tr(engine::i18n::key::presetsVoiceStop)
+                       : engine::i18n::tr(engine::i18n::key::presetsVoicePlay),
+            play_style)) {
+        if (previewing) {
+            preview->stop();
+        } else if (preview != nullptr && game.data != nullptr) {
+            preview->play(game.audio, identity, game.data->path(item.voice));
+        }
     }
 
     button_style import_style;
@@ -462,6 +587,10 @@ void draw_preset_detail(core::state &game, frame_state &frame,
             remove_style)) {
         item.voice.clear();
         editor_game.presets_message[0] = '\0';
+
+        if (preview != nullptr) {
+            preview->stop();
+        }
     }
 }
 
@@ -491,8 +620,21 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
                         bool interactive) {
     core::character_editor_state &editor_game = game.character_editor;
     data::character *entry = editor::current_character(game);
+    voice_preview *preview = game.preset_voice_preview.get();
+
+    if (preview != nullptr) {
+        preview->update(frame.dt);
+
+        if (preview->failed()) {
+            set_presets_message(game, engine::i18n::key::errVoiceUnreadable);
+        }
+    }
 
     if (entry == nullptr || game.character_view == nullptr) {
+        if (preview != nullptr) {
+            preview->stop();
+        }
+
         return;
     }
 
@@ -527,13 +669,13 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
         static_cast<float>(speech_min_lines) * wrapped_line +
         static_cast<float>(speech_min_lines - 1) * wrap_gap;
 
-    const float fixed_body = engine::ui::row_height + body_gap + line +
-                             field_gap + body_gap + engine::ui::row_height;
+    const float fixed_body = engine::ui::row_height + caption_gap + line +
+                             field_gap + voice_gap + engine::ui::row_height;
 
     float speech_height = default_speech;
 
-    float height = dialog_content_top + fixed_body + speech_height +
-                   message_gap + line + message_gap +
+    float height = dialog_content_top + dialog_body_gap + fixed_body +
+                   speech_height + message_gap + line + message_gap +
                    engine::ui::theme::modal_footer_height + dialog_padding +
                    engine::ui::theme::stroke;
 
@@ -582,13 +724,14 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
                               : "";
 
     const float list_width = content.w * list_share;
+    const float body_top = content.y + dialog_body_gap;
 
-    const rect list_area{content.x, content.y, list_width,
-                         std::max(0.0f, body_bottom - content.y)};
+    const rect list_area{content.x, body_top, list_width,
+                         std::max(0.0f, body_bottom - body_top)};
 
-    const rect pane{content.x + list_width + column_gap, content.y,
+    const rect pane{content.x + list_width + column_gap, body_top,
                     std::max(0.0f, content.w - list_width - column_gap),
-                    std::max(0.0f, body_bottom - content.y)};
+                    std::max(0.0f, body_bottom - body_top)};
 
     if (const std::optional<std::size_t> picked = draw_preset_names(
             game, frame, *entry, view, list_area, body_bottom, alpha, ready)) {
@@ -600,23 +743,24 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 
     if (current == 0) {
         view.preset_index = 0;
+    } else if (view.preset_index >= current) {
+        view.preset_index = current - 1;
+    }
 
-        label(frame,
+    if (preview != nullptr) {
+        const std::string wanted =
+            current == 0 ? std::string{}
 
-              {list_area.x, list_area.y + engine::ui::row_height + list_row_gap,
-               list_area.w, line},
+                         : preset_preview_key(*entry, view.preset_index);
 
-              engine::i18n::tr(engine::i18n::key::presetsEmpty), caption_size,
-              engine::ui::theme::secondary.scaled_alpha(alpha));
-    } else {
-        if (view.preset_index >= current) {
-            view.preset_index = current - 1;
+        if (preview->active() && (!ready || preview->source() != wanted)) {
+            preview->stop();
         }
+    }
 
-        if (pane.w > 0.0f) {
-            draw_preset_detail(game, frame, *entry, view, pane, body_bottom,
-                               alpha, ready);
-        }
+    if (current > 0 && pane.w > 0.0f) {
+        draw_preset_detail(game, frame, *entry, view, pane, body_bottom, alpha,
+                           ready);
     }
 
     if (message[0] != '\0') {

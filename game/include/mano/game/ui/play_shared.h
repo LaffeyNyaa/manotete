@@ -9,6 +9,7 @@
 
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/text_engine.h"
+#include "mano/engine/ui/theme.h"
 #include "mano/engine/ui/types.h"
 #include "mano/game/core/state.h"
 #include "mano/game/play/driver.h"
@@ -44,6 +45,20 @@ inline constexpr std::size_t play_chat_max_characters = 60;
 
 /** The inner padding of the computer players window panes. */
 inline constexpr float bots_text_padding = 12.0f;
+
+/** The face of a framed pane: the inset fill and border the computer players
+    window's conversation and its two lists share, so every column reads as the
+    same kind of surface instead of only the conversation being framed. */
+inline void draw_pane_face(frame_state &frame, const rect &pane,
+                           float opacity) {
+    const engine::ui::corners radius{engine::ui::theme::card_radius};
+
+    frame.draw->fill_rounded(
+        pane, engine::ui::theme::control.scaled_alpha(opacity), radius);
+
+    frame.draw->stroke(pane, engine::ui::theme::border.scaled_alpha(opacity),
+                       radius, engine::ui::theme::stroke);
+}
 
 /** Asks for the newest history page: every real ordinal lies below it. */
 inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFu;

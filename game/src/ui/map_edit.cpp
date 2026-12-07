@@ -1,15 +1,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <SDL3/SDL.h>
+
 #include "mano/engine/core/anim.h"
-#include "mano/engine/core/utf8.h"
 #include "mano/engine/i18n/locale.h"
 #include "mano/engine/ui/frame.h"
 #include "mano/engine/ui/theme.h"
@@ -21,6 +21,7 @@
 #include "mano/game/data/rename.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/ui/cards.h"
+#include "mano/game/ui/error_report.h"
 #include "mano/game/ui/form.h"
 #include "mano/game/ui/map_edit_actions.h"
 #include "mano/game/ui/map_edit_canvas.h"
@@ -73,36 +74,24 @@ constexpr float meta_spawn_top =
 
 constexpr float meta_empty_gap = 8.0f;
 
-/** Fills the localized `%s` of a message with the name the player typed,
-    keeping the truncation on a UTF-8 boundary. */
+/** Shows the localized reason a rename was rejected in the shared error dialog
+    and clears the inline message, which remains for the editor's other
+    failures: the field is already back to the stored name, so a line about the
+    rejected text would point at text the player can no longer see. */
 void report_name_error(core::state &game, std::string_view reason,
                        const std::string &name) {
-    const std::string format(engine::i18n::tr(reason));
-    const int needed = std::snprintf(nullptr, 0, format.c_str(), name.c_str());
+    game.map_editor.message[0] = '\0';
 
-    if (needed <= 0) {
-        editor::set_message(game.map_editor.message.data(), "");
+    const std::string title(tr(engine::i18n::key::mapEdit));
 
-        return;
-    }
+    const std::string message = engine::i18n::format(reason, name.c_str());
 
-    std::string message(static_cast<std::size_t>(needed) + 1, '\0');
-
-    std::snprintf(message.data(), message.size(), format.c_str(), name.c_str());
-    message.resize(static_cast<std::size_t>(needed));
-
-    constexpr std::size_t limit = core::message_capacity - 1;
-
-    if (message.size() > limit) {
-        message.resize(engine::core::utf8_previous(message, limit + 1));
-    }
-
-    editor::set_message(game.map_editor.message.data(), message.c_str());
+    show_error(game, title, message);
 }
 
 /** Commits the name field once it loses focus or its edit is submitted; the
     rename moves the folder and follows into every reference, or changes
-    nothing and reports why. */
+    nothing, puts the stored name back and reports why in the error dialog. */
 void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
     const std::string_view raw{view.name.data()};
 
@@ -124,6 +113,8 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
         data::map_rename(*game.data, game.map_editor.map_index, value);
 
     if (!failure.empty()) {
+        store_text(view.name.data(), view.name.size(), map_data.name);
+
         report_name_error(game, failure, value);
 
         return;
@@ -277,6 +268,11 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     const engine::ui::text_input_result name_result =
         text_field(frame, widget_key("map-name"), name_row.control, view.name);
 
+    if (name_result.submitted) {
+        frame.consume_key(SDLK_RETURN);
+        frame.consume_key(SDLK_KP_ENTER);
+    }
+
     if (name_result.submitted || !name_result.focused) {
         commit_map_name(game, view, map_data);
     }
@@ -425,8 +421,10 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
         commit_map_background(game, view, map_data);
     }
 
-    if (!message.empty()) {
-        frame.text->draw(*frame.draw, message,
+    const std::string_view shown_message{editor.message.data()};
+
+    if (!shown_message.empty()) {
+        frame.text->draw(*frame.draw, shown_message,
                          {area.x, top + message_top, area.w, message_height},
 
                          message_style);

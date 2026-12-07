@@ -517,6 +517,8 @@
   "presetsTitle": "预设",
   "presetsVoice": "语音",
   "presetsVoiceNone": "无语音",
+  "presetsVoicePlay": "播放",
+  "presetsVoiceStop": "停止",
   "playReplayReturnConfirm": "确定返回录像管理器吗？",
   "playReplayReturnTitle": "录像管理器",
   "playReturnMenuConfirm": "确定返回主菜单吗？当前游戏连接将会断开。",
