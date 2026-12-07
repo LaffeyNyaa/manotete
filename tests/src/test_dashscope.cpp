@@ -68,13 +68,9 @@ TEST_CASE("DashScope hints a language only for a supported translated target",
         REQUIRE(input.contains("language_hints"));
         REQUIRE(input["language_hints"].is_array());
         REQUIRE(input["language_hints"].size() == 1);
-
         REQUIRE(input["language_hints"][0].get<std::string>() == code);
     }
 
-    /** Empty means the utterance was not translated, so the service has to
-        detect the spoken language itself; the translation target's display name
-        must never become a hint. */
     for (const std::string &hint :
          {"", "xx", "en-US", "Chinese", "English", "ZH"}) {
         const nlohmann::json input = request_input(hint);
@@ -89,8 +85,6 @@ TEST_CASE("DashScope carries a tone prompt only when one is asked for",
 
     REQUIRE(toned["instruction"] == "speak happily");
 
-    /** The default delivery sends no field at all, so the service keeps the
-        voice as the speaker recorded it. */
     const nlohmann::json plain = request_input("en", "");
 
     REQUIRE_FALSE(plain.contains("instruction"));

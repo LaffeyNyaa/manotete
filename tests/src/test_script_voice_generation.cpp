@@ -13,11 +13,17 @@
 
 namespace {
 
+using mano::engine::media::clip;
+using mano::engine::media::normalize_voice_clip;
+using mano::engine::media::pcm16_rms;
+using mano::engine::media::to_pcm16;
+using mano::engine::media::voice_clip_knee;
+using mano::engine::media::voice_gate_rms;
+using mano::engine::media::voice_min_gain;
+using mano::engine::media::voice_target_rms;
 using mano::game::ui::script_voice::line_generatable;
 
 constexpr std::string_view sample_text = "Hello";
-
-using mano::engine::media::to_pcm16;
 
 double float_rms(const std::vector<float> &samples) {
     double sum_squares = 0.0;
@@ -31,101 +37,55 @@ double float_rms(const std::vector<float> &samples) {
 
 } // namespace
 
-TEST_CASE("an eligible line is generatable", "[script_voice]") {
-    REQUIRE(line_generatable(false, true, sample_text));
-
-    REQUIRE(line_generatable(false, true, "  Hello\n"));
-}
-
-TEST_CASE("an already voiced line is not generatable", "[script_voice]") {
-    REQUIRE_FALSE(line_generatable(true, true, sample_text));
-}
-
-TEST_CASE("a line whose speaker has no voice sample is not generatable",
+TEST_CASE("a line is generatable only with speech, a voice sample and text",
           "[script_voice]") {
+    REQUIRE(line_generatable(false, true, sample_text));
+    REQUIRE(line_generatable(false, true, "  Hello\n"));
+    REQUIRE_FALSE(line_generatable(true, true, sample_text));
     REQUIRE_FALSE(line_generatable(false, false, sample_text));
-}
-
-TEST_CASE("a line without visible text is not generatable", "[script_voice]") {
     REQUIRE_FALSE(line_generatable(false, true, ""));
-
     REQUIRE_FALSE(line_generatable(false, true, " \t"));
-
     REQUIRE_FALSE(line_generatable(false, true, "\r\n\f\v"));
 }
 
-TEST_CASE("a quiet voice is boosted to the playback reference",
-          "[script_voice]") {
-    std::vector<std::int16_t> pcm16(4800U, 1638);
+TEST_CASE("voice clips normalize to the playback reference", "[script_voice]") {
+    std::vector<std::int16_t> quiet16(4800U, 1638);
 
-    const float gain =
-        mano::engine::media::normalize_voice_clip(pcm16.data(), pcm16.size());
+    REQUIRE(normalize_voice_clip(quiet16.data(), quiet16.size()) ==
+            Catch::Approx(4.8f).epsilon(0.01f));
 
-    REQUIRE(gain == Catch::Approx(4.8f).epsilon(0.01f));
+    REQUIRE(pcm16_rms(quiet16.data(), quiet16.size()) ==
+            Catch::Approx(voice_target_rms).epsilon(0.01f));
 
-    const float target = mano::engine::media::voice_target_rms;
+    std::vector<float> quiet(4800U, 0.05f);
+    normalize_voice_clip(quiet.data(), quiet.size());
+    REQUIRE(float_rms(quiet) == Catch::Approx(voice_target_rms).epsilon(0.01f));
 
-    REQUIRE(mano::engine::media::pcm16_rms(pcm16.data(), pcm16.size()) ==
-            Catch::Approx(target).epsilon(0.01f));
+    std::vector<std::int16_t> silent16(4800U, 0);
+    REQUIRE(normalize_voice_clip(silent16.data(), silent16.size()) == 1.0f);
+    REQUIRE(silent16 == std::vector<std::int16_t>(4800U, 0));
+    std::vector<float> silent(4800U, 0.0f);
+    normalize_voice_clip(silent.data(), silent.size());
+    REQUIRE(silent == std::vector<float>(4800U, 0.0f));
+    std::vector<float> gated(4800U, voice_gate_rms);
+    normalize_voice_clip(gated.data(), gated.size());
+    REQUIRE(gated == std::vector<float>(4800U, voice_gate_rms));
 
-    std::vector<float> pcm(4800U, 0.05f);
+    std::vector<float> loud(4800U, 1.0f);
+    normalize_voice_clip(loud.data(), loud.size());
+    REQUIRE(float_rms(loud) == Catch::Approx(voice_min_gain).epsilon(0.01f));
 
-    mano::engine::media::normalize_voice_clip(pcm.data(), pcm.size());
+    std::vector<float> peaked(4800U, 0.05f);
 
-    REQUIRE(float_rms(pcm) == Catch::Approx(target).epsilon(0.01f));
-}
-
-TEST_CASE("a silent voice is left untouched", "[script_voice]") {
-    std::vector<std::int16_t> pcm16(4800U, 0);
-
-    REQUIRE(mano::engine::media::normalize_voice_clip(pcm16.data(),
-                                                      pcm16.size()) == 1.0f);
-
-    REQUIRE(pcm16 == std::vector<std::int16_t>(4800U, 0));
-
-    std::vector<float> pcm(4800U, 0.0f);
-
-    mano::engine::media::normalize_voice_clip(pcm.data(), pcm.size());
-
-    REQUIRE(pcm == std::vector<float>(4800U, 0.0f));
-
-    const float gate = mano::engine::media::voice_gate_rms;
-
-    std::vector<float> gated(4800U, gate);
-
-    mano::engine::media::normalize_voice_clip(gated.data(), gated.size());
-
-    REQUIRE(gated == std::vector<float>(4800U, gate));
-}
-
-TEST_CASE("a loud imported voice clip is attenuated", "[script_voice]") {
-    std::vector<float> pcm(4800U, 1.0f);
-
-    mano::engine::media::normalize_voice_clip(pcm.data(), pcm.size());
-
-    const float min_gain = mano::engine::media::voice_min_gain;
-
-    REQUIRE(float_rms(pcm) == Catch::Approx(min_gain).epsilon(0.01f));
-}
-
-TEST_CASE("an imported voice clip past full scale is peak-limited",
-          "[script_voice]") {
-    std::vector<float> pcm(4800U, 0.05f);
-
-    for (std::size_t index = 0; index < pcm.size(); index += 100U) {
-        pcm[index] = 1.0f;
+    for (std::size_t index = 0; index < peaked.size(); index += 100U) {
+        peaked[index] = 1.0f;
     }
 
-    const double unclamped_gain =
-        mano::engine::media::voice_target_rms / float_rms(pcm);
-
-    REQUIRE(unclamped_gain > mano::engine::media::voice_clip_knee);
-
-    mano::engine::media::normalize_voice_clip(pcm.data(), pcm.size());
-
+    REQUIRE(voice_target_rms / float_rms(peaked) > voice_clip_knee);
+    normalize_voice_clip(peaked.data(), peaked.size());
     float peak = 0.0f;
 
-    for (const float value : pcm) {
+    for (const float value : peaked) {
         peak = std::max(peak, std::fabs(value));
     }
 
@@ -133,15 +93,12 @@ TEST_CASE("an imported voice clip past full scale is peak-limited",
 }
 
 TEST_CASE("a decoded clip quantizes to the room's pcm16 form", "[audio]") {
-    mano::engine::media::clip source;
+    clip source;
     source.sample_rate = 24000;
     source.samples = {0.0f, 0.5f, -0.5f, 1.5f, -1.5f};
 
-    const std::vector<std::int16_t> pcm = to_pcm16(source);
+    REQUIRE(to_pcm16(source) ==
+            std::vector<std::int16_t>{0, 16383, -16383, 32767, -32767});
 
-    REQUIRE(pcm == std::vector<std::int16_t>{0, 16383, -16383, 32767, -32767});
-}
-
-TEST_CASE("an empty clip yields no pcm16 samples", "[audio]") {
-    REQUIRE(to_pcm16(mano::engine::media::clip{}).empty());
+    REQUIRE(to_pcm16(clip{}).empty());
 }

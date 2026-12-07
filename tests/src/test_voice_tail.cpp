@@ -33,6 +33,12 @@ std::vector<std::int16_t> quiet_samples(std::size_t count) {
     return std::vector<std::int16_t>(count, 131);
 }
 
+std::vector<voice_chunk> step(voice_tail &tail, voice_chunk chunk) {
+    std::vector<voice_chunk> deliver;
+    voice_tail_process(tail, std::move(chunk), deliver);
+    return deliver;
+}
+
 } // namespace
 
 TEST_CASE("voice_tail_rms_of measures pcm loudness", "[voice_tail]") {
@@ -48,29 +54,32 @@ TEST_CASE("voice_tail_rms_of measures pcm loudness", "[voice_tail]") {
 TEST_CASE("the trailing trim holds quiet chunks until speech continues",
           "[voice_tail]") {
     voice_tail tail;
-    std::vector<voice_chunk> deliver;
 
-    voice_tail_process(tail, make_chunk(1, false, loud_samples(4)), deliver);
-    REQUIRE(deliver.size() == 1);
+    const std::vector<voice_chunk> first =
+        step(tail, make_chunk(1, false, loud_samples(4)));
 
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, false, quiet_samples(4)), deliver);
-    REQUIRE(deliver.empty());
+    REQUIRE(first.size() == 1);
+
+    const std::vector<voice_chunk> quiet =
+        step(tail, make_chunk(1, false, quiet_samples(4)));
+
+    REQUIRE(quiet.empty());
     REQUIRE(tail.held.size() == 1);
 
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, false, loud_samples(4)), deliver);
-    REQUIRE(deliver.size() == 2);
-    REQUIRE(deliver[0].samples == quiet_samples(4));
-    REQUIRE(deliver[1].samples == loud_samples(4));
+    const std::vector<voice_chunk> resumed =
+        step(tail, make_chunk(1, false, loud_samples(4)));
+
+    REQUIRE(resumed.size() == 2);
+    REQUIRE(resumed[0].samples == quiet_samples(4));
+    REQUIRE(resumed[1].samples == loud_samples(4));
     REQUIRE(tail.held.empty());
 }
 
 TEST_CASE("a soft onset passes without waiting", "[voice_tail]") {
     voice_tail tail;
-    std::vector<voice_chunk> deliver;
 
-    voice_tail_process(tail, make_chunk(1, false, quiet_samples(4)), deliver);
+    const std::vector<voice_chunk> deliver =
+        step(tail, make_chunk(1, false, quiet_samples(4)));
 
     REQUIRE(deliver.size() == 1);
     REQUIRE(deliver[0].samples == quiet_samples(4));
@@ -79,61 +88,49 @@ TEST_CASE("a soft onset passes without waiting", "[voice_tail]") {
 
 TEST_CASE("the closing chunk discards the held tail", "[voice_tail]") {
     voice_tail tail;
-    std::vector<voice_chunk> deliver;
-
-    voice_tail_process(tail, make_chunk(1, false, loud_samples(4)), deliver);
-
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, false, quiet_samples(4)), deliver);
+    step(tail, make_chunk(1, false, loud_samples(4)));
+    step(tail, make_chunk(1, false, quiet_samples(4)));
     REQUIRE(tail.held.size() == 1);
 
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, true, {}), deliver);
+    const std::vector<voice_chunk> closing =
+        step(tail, make_chunk(1, true, {}));
 
-    REQUIRE(deliver.size() == 1);
-    REQUIRE(deliver[0].last);
+    REQUIRE(closing.size() == 1);
+    REQUIRE(closing[0].last);
     REQUIRE(tail.held.empty());
 }
 
 TEST_CASE("a new utterance drops the tail held for the previous one",
           "[voice_tail]") {
     voice_tail tail;
-    std::vector<voice_chunk> deliver;
-
-    voice_tail_process(tail, make_chunk(1, false, loud_samples(4)), deliver);
-
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, false, quiet_samples(4)), deliver);
+    step(tail, make_chunk(1, false, loud_samples(4)));
+    step(tail, make_chunk(1, false, quiet_samples(4)));
     REQUIRE(tail.held.size() == 1);
 
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(2, false, loud_samples(4)), deliver);
+    const std::vector<voice_chunk> next =
+        step(tail, make_chunk(2, false, loud_samples(4)));
 
-    REQUIRE(deliver.size() == 1);
-    REQUIRE(deliver[0].utterance == 2);
+    REQUIRE(next.size() == 1);
+    REQUIRE(next[0].utterance == 2);
     REQUIRE(tail.held.empty());
 }
 
 TEST_CASE("a capped utterance keeps its speech and drops the noise tail",
           "[voice_tail]") {
     voice_tail tail;
-    std::vector<voice_chunk> deliver;
 
-    voice_tail_process(tail, make_chunk(1, false, loud_samples(4)), deliver);
-    REQUIRE(deliver.size() == 1);
+    const std::vector<voice_chunk> first =
+        step(tail, make_chunk(1, false, loud_samples(4)));
 
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, false, quiet_samples(4)), deliver);
-
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, false, quiet_samples(8)), deliver);
-    REQUIRE(deliver.empty());
+    REQUIRE(first.size() == 1);
+    step(tail, make_chunk(1, false, quiet_samples(4)));
+    step(tail, make_chunk(1, false, quiet_samples(8)));
     REQUIRE(tail.held.size() == 2);
 
-    deliver.clear();
-    voice_tail_process(tail, make_chunk(1, true, {}), deliver);
+    const std::vector<voice_chunk> closing =
+        step(tail, make_chunk(1, true, {}));
 
-    REQUIRE(deliver.size() == 1);
-    REQUIRE(deliver[0].last);
+    REQUIRE(closing.size() == 1);
+    REQUIRE(closing[0].last);
     REQUIRE(tail.held.empty());
 }

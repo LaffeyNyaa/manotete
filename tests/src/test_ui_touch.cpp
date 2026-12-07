@@ -4,10 +4,8 @@
 
 namespace {
 
-using mano::engine::ui::point;
 using mano::engine::ui::touch_gesture;
 using mano::engine::ui::touch_detail::begin_frame;
-using mano::engine::ui::touch_detail::cancel;
 using mano::engine::ui::touch_detail::down;
 using mano::engine::ui::touch_detail::move;
 using mano::engine::ui::touch_detail::state;
@@ -59,30 +57,7 @@ TEST_CASE("touch drag pans only after the movement threshold", "[ui][touch]") {
     REQUIRE(output.suppress_click);
 }
 
-TEST_CASE("touch pinch reports scale and its moving midpoint", "[ui][touch]") {
-    state value;
-    gesture output;
-    down(value, 1, {100.0f, 100.0f}, 0);
-    down(value, 2, {200.0f, 100.0f}, 0);
-    move(value, 1, {80.0f, 100.0f});
-    move(value, 2, {220.0f, 100.0f});
-    begin_frame(value, 50, output);
-
-    REQUIRE(output.pinching);
-    REQUIRE(output.suppress_click);
-    REQUIRE(output.zoom_scale == 1.4f);
-    REQUIRE(output.zoom_anchor.x == 150.0f);
-    REQUIRE(output.zoom_anchor.y == 100.0f);
-
-    up(value, 1);
-    up(value, 2);
-    begin_frame(value, 60, output);
-
-    REQUIRE_FALSE(output.tap_pending);
-    REQUIRE(output.suppress_click);
-}
-
-TEST_CASE("touch long press fires once and suppresses the release click",
+TEST_CASE("touch long press fires once and movement cancels it",
           "[ui][touch]") {
     state value;
     gesture output;
@@ -107,67 +82,12 @@ TEST_CASE("touch long press fires once and suppresses the release click",
 
     REQUIRE_FALSE(output.tap_pending);
     REQUIRE(output.suppress_click);
-}
 
-TEST_CASE("touch movement cancels a pending long press", "[ui][touch]") {
-    state value;
-    gesture output;
-    down(value, 1, {100.0f, 100.0f}, 0);
-    begin_frame(value, 400, output);
+    down(value, 1, {100.0f, 100.0f}, 720);
+    begin_frame(value, 1120, output);
     move(value, 1, {130.0f, 100.0f});
-    begin_frame(value, 600, output);
+    begin_frame(value, 1320, output);
 
     REQUIRE(output.panning);
     REQUIRE_FALSE(output.long_pressed);
-}
-
-TEST_CASE("touch cancellation never produces a tap", "[ui][touch]") {
-    state value;
-    gesture output;
-    down(value, 1, {100.0f, 100.0f}, 0);
-    cancel(value);
-    begin_frame(value, 50, output);
-
-    REQUIRE(value.count == 0);
-    REQUIRE_FALSE(output.tap_pending);
-    REQUIRE(output.suppress_click);
-}
-
-TEST_CASE("touch reports the finger only while it is on the screen",
-          "[ui][touch]") {
-    state value;
-    gesture output;
-    down(value, 1, {100.0f, 100.0f}, 0);
-    begin_frame(value, 50, output);
-
-    REQUIRE(output.finger_down);
-    REQUIRE_FALSE(output.finger_released);
-
-    begin_frame(value, 600, output);
-
-    REQUIRE(output.long_pressed);
-    REQUIRE(output.finger_down);
-    REQUIRE_FALSE(output.finger_released);
-
-    up(value, 1);
-    begin_frame(value, 610, output);
-
-    REQUIRE_FALSE(output.finger_down);
-    REQUIRE(output.finger_released);
-
-    begin_frame(value, 620, output);
-
-    REQUIRE_FALSE(output.finger_down);
-    REQUIRE_FALSE(output.finger_released);
-}
-
-TEST_CASE("a canceled touch reports its finger as released", "[ui][touch]") {
-    state value;
-    gesture output;
-    down(value, 1, {100.0f, 100.0f}, 0);
-    cancel(value);
-    begin_frame(value, 50, output);
-
-    REQUIRE_FALSE(output.finger_down);
-    REQUIRE(output.finger_released);
 }

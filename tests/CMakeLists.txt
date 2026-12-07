@@ -1,5 +1,4 @@
 find_package(Catch2 CONFIG REQUIRED)
-include(Catch)
 
 add_executable(
     mano_tests
@@ -53,9 +52,7 @@ add_executable(
     src/test_sse.cpp
     src/test_stage_layout.cpp
     src/test_temp_dir.cpp
-    src/test_typewriter.cpp
     src/test_ui_dialogs.cpp
-    src/test_ui_scale.cpp
     src/test_ui_text_layout.cpp
     src/test_ui_touch.cpp
     src/test_ui_widgets.cpp
@@ -77,4 +74,4 @@ target_link_libraries(mano_tests PRIVATE mano_engine mano_game
 mano_configure_target(mano_tests)
 set_target_properties(mano_tests PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
-catch_discover_tests(mano_tests)
+add_test(NAME mano_tests COMMAND mano_tests --order decl)

@@ -11,19 +11,13 @@ using mano::game::about::format_markdown;
 
 } // namespace
 
-TEST_CASE("license text rejoins hard wraps and splits paragraphs") {
-    const std::string text = "first line\nsecond line\n\nnew paragraph\n";
+TEST_CASE("license text folds into paragraphs and ASCII") {
+    REQUIRE(format_license("first line\nsecond line\n\nnew paragraph\n") ==
+            "first line second line\n\nnew paragraph");
 
-    REQUIRE(format_license(text) == "first line second line\n\nnew paragraph");
-}
-
-TEST_CASE("license text folds typographic symbols and keeps separators apart") {
     REQUIRE(format_license("Copyright \u00A9 2026") == "Copyright (c) 2026");
-
     REQUIRE(format_license("a \u2014 b") == "a  -  b");
-
     REQUIRE(format_license("x\u2603y") == "xy");
-
     REQUIRE(format_license("one\n-----\ntwo") == "one\n\n-----\n\ntwo");
 }
 

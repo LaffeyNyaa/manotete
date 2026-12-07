@@ -1,4 +1,6 @@
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -7,67 +9,45 @@
 #include "mano/engine/online/tokenhub.h"
 #include "mano/game/ui/online_config_fields.h"
 
-TEST_CASE("DashScope speech model menu lists every model and round-trips",
+TEST_CASE("speech and translation model menus list every model and round-trip",
           "[online_models]") {
     namespace fields = mano::game::ui::online_config_fields;
 
-    const int p =
-        fields::provider_index_of(fields::stage::Tts, "dashscope-cn-beijing");
+    struct menu_case {
+        fields::stage stage;
+        std::string_view provider;
+        std::vector<std::string> (*ids)(int);
+        std::vector<std::string> expected;
+    };
 
-    const std::vector<std::string> expected{
-        "cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash",
-        "qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-flash"};
+    const std::vector<menu_case> cases{
+        {fields::stage::Tts,
+         "dashscope-cn-beijing",
+         &fields::tts_model_ids,
 
-    const std::vector<std::string> actual = fields::tts_model_ids(p);
+         {"cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash",
+          "qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-flash"}},
 
-    REQUIRE(actual == expected);
+        {fields::stage::Mt,
+         "dashscope-cn-beijing",
+         &fields::mt_model_ids,
+         {"qwen-mt-plus", "qwen-mt-flash", "qwen-mt-lite"}},
 
-    REQUIRE(fields::model_id_at(fields::stage::Tts, p, 0) ==
-            "cosyvoice-v3.5-plus");
+        {fields::stage::Mt,
+         "tokenhub-cn-guangzhou",
+         &fields::mt_model_ids,
+         {"hy-mt3-lite", "hy-mt3-plus", "hy-mt3-pro"}}};
 
-    for (const std::string &id : expected) {
-        const int index = fields::model_index_of(fields::stage::Tts, p, id);
-        REQUIRE(fields::model_id_at(fields::stage::Tts, p, index) == id);
-    }
-}
+    for (const menu_case &data : cases) {
+        const int p = fields::provider_index_of(data.stage, data.provider);
 
-TEST_CASE("DashScope translation model menu lists every model and round-trips",
-          "[online_models]") {
-    namespace fields = mano::game::ui::online_config_fields;
+        REQUIRE(data.ids(p) == data.expected);
+        REQUIRE(fields::model_id_at(data.stage, p, 0) == data.expected.front());
 
-    const int p =
-        fields::provider_index_of(fields::stage::Mt, "dashscope-cn-beijing");
-
-    const std::vector<std::string> expected{"qwen-mt-plus", "qwen-mt-flash",
-                                            "qwen-mt-lite"};
-
-    const std::vector<std::string> actual = fields::mt_model_ids(p);
-
-    REQUIRE(actual == expected);
-
-    for (const std::string &id : expected) {
-        const int index = fields::model_index_of(fields::stage::Mt, p, id);
-        REQUIRE(fields::model_id_at(fields::stage::Mt, p, index) == id);
-    }
-}
-
-TEST_CASE("TokenHub translation model menu lists every model and round-trips",
-          "[online_models]") {
-    namespace fields = mano::game::ui::online_config_fields;
-
-    const int p =
-        fields::provider_index_of(fields::stage::Mt, "tokenhub-cn-guangzhou");
-
-    const std::vector<std::string> expected{"hy-mt3-lite", "hy-mt3-plus",
-                                            "hy-mt3-pro"};
-
-    const std::vector<std::string> actual = fields::mt_model_ids(p);
-
-    REQUIRE(actual == expected);
-
-    for (const std::string &id : expected) {
-        const int index = fields::model_index_of(fields::stage::Mt, p, id);
-        REQUIRE(fields::model_id_at(fields::stage::Mt, p, index) == id);
+        for (const std::string &id : data.expected) {
+            const int index = fields::model_index_of(data.stage, p, id);
+            REQUIRE(fields::model_id_at(data.stage, p, index) == id);
+        }
     }
 }
 
@@ -76,25 +56,22 @@ TEST_CASE("every chat provider lists its bots models and round-trips",
     namespace fields = mano::game::ui::online_config_fields;
 
     const std::vector<std::pair<std::string, std::vector<std::string>>>
-        expected{
-            {"dashscope-cn-beijing",
 
-             {"qwen3.8-flash", "qwen3.8-max", "qwen4-max",
-              "deepseek-v4.1-flash"}},
+        expected{{"dashscope-cn-beijing",
 
-            {"tokenhub-cn-guangzhou",
-             {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"}},
+                  {"qwen3.8-flash", "qwen3.8-max", "qwen4-max",
+                   "deepseek-v4.1-flash"}},
 
-            {"deepseek", {"deepseek-flash"}},
-    };
+                 {"tokenhub-cn-guangzhou",
+                  {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"}},
+
+                 {"deepseek", {"deepseek-flash"}}};
 
     for (const auto &[provider_id, models] : expected) {
         const int p =
             fields::provider_index_of(fields::stage::Bots, provider_id);
 
-        const std::vector<std::string> actual = fields::bots_model_ids(p);
-
-        REQUIRE(actual == models);
+        REQUIRE(fields::bots_model_ids(p) == models);
 
         for (const std::string &id : models) {
             const int index =

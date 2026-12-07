@@ -24,7 +24,6 @@ namespace {
 
 using namespace mano;
 using namespace mano::game;
-
 constexpr std::uint32_t hero_id = 7;
 
 net::message_player hero_player(int scene) {
@@ -36,7 +35,6 @@ net::message_player hero_player(int scene) {
     player.color[0] = 10;
     player.color[1] = 20;
     player.color[2] = 30;
-
     net::wire_copy(player.nickname, net::name_capacity, "alice");
     net::wire_copy(player.character_id, net::id_capacity, "hero");
     net::wire_copy(player.character_name, net::name_capacity, "Alice");
@@ -47,13 +45,10 @@ recording::event room_event(std::uint64_t time_ms, int scene) {
     recording::event value;
     value.time_ms = time_ms;
     value.kind = recording::event_kind::Room;
-
     net::message_room_state &state = value.room.state;
-
     net::wire_copy(state.room_name, net::name_capacity, "Test Room");
     net::wire_copy(state.map_id, net::id_capacity, "test-map");
     net::wire_copy(state.map_name, net::name_capacity, "Test Map");
-
     state.capacity = 4;
     state.count = 1;
     state.voice_synthesis = 1;
@@ -111,14 +106,12 @@ void write_recording(const std::string &directory) {
     map.name = "Test Map";
     map.spawn_scene = 0;
     map.thumbnail = "map/thumbnail.png";
-
     recording::scene_definition hall;
     hall.name = "Hall";
     hall.image = "scenes/hall.png";
     hall.position = {0.0f, 0.0f, 0.0f};
     hall.adjacent = {1};
     hall.music_id = "theme";
-
     recording::scene_definition yard;
     yard.name = "Yard";
     yard.image = "scenes/yard.png";
@@ -135,13 +128,11 @@ void write_recording(const std::string &directory) {
 
     std::string error;
     REQUIRE(recording::write_map_definition(directory, map, error));
-
     recording::character_definition hero;
     hero.id = "hero";
     hero.name = "Alice";
     hero.color = {10, 20, 30};
     hero.humanoid = false;
-
     play::expression expression;
     expression.name = "Normal";
     expression.rel = "characters/hero/normal.png";
@@ -149,17 +140,15 @@ void write_recording(const std::string &directory) {
 
     REQUIRE(recording::append_character_definition(directory, hero, error));
 
-    std::vector<recording::event> events;
-
-    events.push_back(room_event(0, 0));
-    events.push_back(chat_event(500, 0, "hello"));
-    events.push_back(room_event(1000, 1));
-    events.push_back(voice_event(1000, 1, 1000, 2000));
-    events.push_back(chat_event(1500, 1, "moved"));
-    events.push_back(music_event(1750, 2));
-    events.push_back(music_event(2450, 4));
-    events.push_back(voice_event(2500, 2, 2500, 700));
-    events.push_back(status_event(2500));
+    std::vector<recording::event> events{room_event(0, 0),
+                                         chat_event(500, 0, "hello"),
+                                         room_event(1000, 1),
+                                         voice_event(1000, 1, 1000, 2000),
+                                         chat_event(1500, 1, "moved"),
+                                         music_event(1750, 2),
+                                         music_event(2450, 4),
+                                         voice_event(2500, 2, 2500, 700),
+                                         status_event(2500)};
 
     std::string text;
 
@@ -216,9 +205,7 @@ std::size_t voice_index(const recording::replay_source &source,
 TEST_CASE("replaying a recording builds its observer base room",
           "[recording][replay]") {
     recording_fixture fixture;
-
     const play::room base = recording::base_room(fixture.source);
-
     REQUIRE(base.observer);
     REQUIRE(base.self_id == 0);
     REQUIRE(base.listener_scene == 0);
@@ -227,11 +214,9 @@ TEST_CASE("replaying a recording builds its observer base room",
     REQUIRE(base.map.scenes.size() == 2);
     REQUIRE(base.map.spawn_scene == 0);
     REQUIRE(base.map.musics.size() == 1);
-
     REQUIRE(base.map.scenes[0].image.find("hall.png") != std::string::npos);
     REQUIRE(base.map.scenes[1].image.find("yard.png") != std::string::npos);
     REQUIRE(base.map.scenes[0].image.find("assets") != std::string::npos);
-
     REQUIRE(base.map.musics[0].path.find("theme.mp3") != std::string::npos);
 
     const auto hero = std::find_if(fixture.source.characters.begin(),
@@ -248,62 +233,50 @@ TEST_CASE("replaying a recording builds its observer base room",
     REQUIRE(hero->voice.empty());
     REQUIRE(hero->expressions.size() == 1);
     REQUIRE(hero->expressions[0].path.find("normal.png") != std::string::npos);
-
     REQUIRE(fixture.source.duration_ms == 2500);
-}
-
-TEST_CASE("a replay lists the utterances whose voice file exists",
-          "[recording][replay]") {
-    recording_fixture fixture;
 
     REQUIRE(fixture.source.available_utterances ==
             std::vector<std::uint32_t>{1, 2});
 }
 
-TEST_CASE("a room journal keeps the bot marker and the Fish speech flag",
+TEST_CASE("a room journal keeps its markers and stays backward compatible",
           "[recording][replay]") {
     recording::event value = room_event(0, 0);
     value.room.state.players[0].bot = 1;
     value.room.state.voice_fish = 1;
 
-    recording::event decoded;
-    REQUIRE(recording::decode_event(recording::encode_event(value), decoded));
+    SECTION("round trip") {
+        recording::event decoded;
 
-    REQUIRE(decoded.kind == recording::event_kind::Room);
-    REQUIRE(decoded.room.state.players[0].bot == 1);
-    REQUIRE(decoded.room.state.voice_fish == 1);
-}
+        REQUIRE(
+            recording::decode_event(recording::encode_event(value), decoded));
 
-TEST_CASE("a room journal written before the markers stays compatible",
-          "[recording][replay]") {
-    recording::event value = room_event(0, 0);
-    value.room.state.players[0].bot = 1;
-    value.room.state.voice_fish = 1;
+        REQUIRE(decoded.kind == recording::event_kind::Room);
+        REQUIRE(decoded.room.state.players[0].bot == 1);
+        REQUIRE(decoded.room.state.voice_fish == 1);
+    }
 
-    nlohmann::ordered_json root =
-        nlohmann::ordered_json::parse(recording::encode_event(value));
+    SECTION("written before the markers") {
+        nlohmann::ordered_json root =
+            nlohmann::ordered_json::parse(recording::encode_event(value));
 
-    root.erase("voice_fish");
-    root["players"][0].erase("bot");
-
-    recording::event decoded;
-    REQUIRE(recording::decode_event(root.dump(), decoded));
-
-    REQUIRE(decoded.kind == recording::event_kind::Room);
-    REQUIRE(decoded.room.state.players[0].id == hero_id);
-    REQUIRE(decoded.room.state.players[0].bot == 0);
-    REQUIRE_FALSE(decoded.room.state.voice_fish);
+        root.erase("voice_fish");
+        root["players"][0].erase("bot");
+        recording::event decoded;
+        REQUIRE(recording::decode_event(root.dump(), decoded));
+        REQUIRE(decoded.kind == recording::event_kind::Room);
+        REQUIRE(decoded.room.state.players[0].id == hero_id);
+        REQUIRE(decoded.room.state.players[0].bot == 0);
+        REQUIRE_FALSE(decoded.room.state.voice_fish);
+    }
 }
 
 TEST_CASE("replay applies journal events up to the playhead time",
           "[recording][replay]") {
     recording_fixture fixture;
-
     play::room room = recording::base_room(fixture.source);
     recording::replay_cursor cursor;
-
     recording::apply_events_up_to(room, fixture.source, 600, cursor);
-
     REQUIRE(cursor.next_event == 2);
     REQUIRE(cursor.dialog_time_ms == 500);
     REQUIRE(room.players.size() == 1);
@@ -317,17 +290,13 @@ TEST_CASE("replay applies journal events up to the playhead time",
     REQUIRE(room.history.size() == 1);
     REQUIRE(room.history[0].text == "hello");
     REQUIRE_FALSE(room.history[0].distant);
-
     recording::apply_events_up_to(room, fixture.source, 1600, cursor);
-
     REQUIRE(cursor.next_event == 5);
     REQUIRE(room.players[0].info.scene == 1);
     REQUIRE(room.dialog_text == "hello");
     REQUIRE(cursor.dialog_time_ms == 500);
     REQUIRE(room.history.size() == 1);
-
     recording::apply_events_up_to(room, fixture.source, 2500, cursor);
-
     REQUIRE(cursor.next_event == 9);
     REQUIRE(room.voice_status.speaker == hero_id);
     REQUIRE(room.voice_status.scene == 1);
@@ -348,11 +317,9 @@ TEST_CASE("replay music index follows the journal at seek targets",
     REQUIRE(recording::music_index_at(fixture.source, 1750) == 2);
     REQUIRE(recording::music_index_at(fixture.source, 2449) == 2);
     REQUIRE(recording::music_index_at(fixture.source, 2500) == 4);
-
     play::room room = recording::base_room(fixture.source);
     recording::replay_cursor cursor;
     recording::apply_events_up_to(room, fixture.source, 1800, cursor);
-
     REQUIRE(room.global_music_index == 2);
 
     const play::room sought =
@@ -364,7 +331,6 @@ TEST_CASE("replay music index follows the journal at seek targets",
 TEST_CASE("replayed speech follows the audibility of the listener scene",
           "[recording][replay]") {
     recording_fixture fixture;
-
     recording::replay_cursor cursor;
 
     const play::room yard =
@@ -398,20 +364,14 @@ TEST_CASE("replayed speech follows the audibility of the listener scene",
 TEST_CASE("voice overlap search covers before, inside and after a clip",
           "[recording][replay]") {
     recording_fixture fixture;
-
     const std::size_t first = voice_index(fixture.source, 1);
     const std::size_t second = voice_index(fixture.source, 2);
-
     REQUIRE(first < fixture.source.events.size());
     REQUIRE(second < fixture.source.events.size());
-
     REQUIRE(recording::voices_at(fixture.source.events, 999).empty());
 
-    const std::vector<std::size_t> at_start =
-        recording::voices_at(fixture.source.events, 1000);
-
-    REQUIRE(at_start.size() == 1);
-    REQUIRE(at_start[0] == first);
+    REQUIRE(recording::voices_at(fixture.source.events, 1000) ==
+            std::vector<std::size_t>{first});
 
     const std::vector<std::size_t> mid =
         recording::voices_at(fixture.source.events, 1500);
@@ -419,18 +379,11 @@ TEST_CASE("voice overlap search covers before, inside and after a clip",
     REQUIRE(mid.size() == 1);
     REQUIRE(fixture.source.events[mid[0]].voice.utterance == 1);
 
-    const std::vector<std::size_t> overlap =
-        recording::voices_at(fixture.source.events, 2600);
+    REQUIRE(recording::voices_at(fixture.source.events, 2600) ==
+            std::vector<std::size_t>{first, second});
 
-    REQUIRE(overlap.size() == 2);
-    REQUIRE(overlap[0] == first);
-    REQUIRE(overlap[1] == second);
-
-    const std::vector<std::size_t> later =
-        recording::voices_at(fixture.source.events, 3000);
-
-    REQUIRE(later.size() == 1);
-    REQUIRE(later[0] == second);
+    REQUIRE(recording::voices_at(fixture.source.events, 3000) ==
+            std::vector<std::size_t>{second});
 
     REQUIRE(recording::voices_at(fixture.source.events, 3200).empty());
 }
@@ -458,21 +411,16 @@ TEST_CASE("recorded voice trimming starts a clip at an offset",
     }
 
     REQUIRE(recording::trim_voice(clip, 0).samples.size() == 100);
-
     const engine::media::clip trimmed = recording::trim_voice(clip, 25);
-
     REQUIRE(trimmed.sample_rate == 1000);
     REQUIRE(trimmed.samples.size() == 75);
     REQUIRE(trimmed.samples.front() == 25.0f);
-
     REQUIRE(recording::trim_voice(clip, 100).samples.empty());
     REQUIRE(recording::trim_voice(clip, 4000).samples.empty());
-
     engine::media::clip long_clip;
     long_clip.sample_rate = 48000;
 
     long_clip.samples.resize(96'000);
-
     REQUIRE(recording::trim_voice(long_clip, 1000).samples.size() == 48'000);
 }
 
@@ -481,14 +429,10 @@ TEST_CASE("a legacy journal pairs a chat line with its following voice",
     recording::event first_chat = chat_event(1000, 0, "hello");
     recording::event second_chat = chat_event(1300, 0, "again");
     recording::event voiced_chat = chat_event(1500, 0, "already voiced");
-
     voiced_chat.chat.utterance = 20;
-
     recording::event earlier = voice_event(900, 5, 800, 300);
     recording::event wrong_speaker = voice_event(1100, 6, 1050, 300);
-
     wrong_speaker.voice.speaker = hero_id + 1;
-
     recording::event first_match = voice_event(1150, 7, 1100, 300);
     recording::event second_match = voice_event(1200, 8, 1160, 300);
     recording::event too_early = voice_event(1400, 9, 1250, 300);
@@ -498,18 +442,12 @@ TEST_CASE("a legacy journal pairs a chat line with its following voice",
         second_match, second_chat, too_early,     voiced_chat};
 
     recording::pair_legacy_voice_utterances(events);
-
     REQUIRE(events[0].chat.utterance == 7);
     REQUIRE(events[0].kind == recording::event_kind::Chat);
-
-    /** Only the earliest following voice of one chat line is claimed, so the
-        next chat cannot reuse the same clip and instead stays unvoiced. */
     REQUIRE(events[5].chat.utterance == 0);
-
     REQUIRE(events[3].voice.utterance == 7);
     REQUIRE(events[4].voice.utterance == 8);
     REQUIRE(events[6].voice.utterance == 9);
-
     REQUIRE(events[7].chat.utterance == 20);
 }
 
@@ -521,12 +459,9 @@ TEST_CASE("recovering a legacy recording keeps its voice pairing",
         engine::platform::file::join(root, "legacy-session");
 
     write_recording(directory);
-
     recording::manifest legacy;
     legacy.format_version = recording::legacy_format_version;
-
     legacy.protocol_version = static_cast<int>(net::protocol_version) - 1;
-
     legacy.name = "legacy-session";
     legacy.room_name = "Test Room";
     legacy.map_name = "Test Map";
@@ -535,7 +470,6 @@ TEST_CASE("recovering a legacy recording keeps its voice pairing",
     legacy.duration_ms = 1000;
     legacy.thumbnail = "map/thumbnail.png";
     legacy.voice_synthesis = true;
-
     std::string error;
     REQUIRE(recording::write_manifest(directory, legacy, error));
     REQUIRE(error.empty());
@@ -544,19 +478,16 @@ TEST_CASE("recovering a legacy recording keeps its voice pairing",
         engine::platform::file::join(directory, recording::done_name)));
 
     recording::recover_recordings(root);
-
     recording::manifest repaired;
     REQUIRE(recording::read_manifest(directory, repaired, error));
     REQUIRE(error.empty());
     REQUIRE(repaired.format_version == legacy.format_version);
     REQUIRE(repaired.protocol_version == legacy.protocol_version);
     REQUIRE(repaired.recovered);
-
     recording::replay_source source;
     REQUIRE(recording::load_replay_source(directory, source, error));
     REQUIRE(error.empty());
     REQUIRE(source.map.scenes.size() == 2);
-
     std::vector<std::uint32_t> utterances;
 
     for (const recording::event &value : source.events) {
@@ -566,6 +497,5 @@ TEST_CASE("recovering a legacy recording keeps its voice pairing",
     }
 
     REQUIRE(utterances == std::vector<std::uint32_t>{1, 2});
-
     mano::tests::remove_temp_dir(root);
 }

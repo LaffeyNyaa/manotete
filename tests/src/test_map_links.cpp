@@ -287,49 +287,35 @@ void check_avoids_other_cards(const branch_fixture &fixture,
 
 } // namespace
 
-TEST_CASE("same-row cards leave from their facing side edges", "[map]") {
+TEST_CASE("route_link leaves from facing card edges", "[map]") {
     const link_card left{100.0f, 100.0f, 160.0f, 96.0f, true, false};
     const link_card right{600.0f, 100.0f, 160.0f, 96.0f, true, false};
 
     const link_route route = route_link(left, right, false);
-    REQUIRE(route.points.size() == 2);
     REQUIRE_FALSE(route.faint);
-    REQUIRE(route.points[0].x == 260.0f);
-    REQUIRE(route.points[0].y == 148.0f);
-    REQUIRE(route.points[1].x == 600.0f);
-    REQUIRE(route.points[1].y == 148.0f);
+    check_points(route, {{260.0f, 148.0f}, {600.0f, 148.0f}});
 
     const link_route reverse = route_link(right, left, false);
-    REQUIRE(reverse.points.size() == 2);
-    REQUIRE(reverse.points[0].x == 600.0f);
-    REQUIRE(reverse.points[0].y == 148.0f);
-    REQUIRE(reverse.points[1].x == 260.0f);
-    REQUIRE(reverse.points[1].y == 148.0f);
+    check_points(reverse, {{600.0f, 148.0f}, {260.0f, 148.0f}});
 
     REQUIRE(route_link(left, right, true).faint);
-}
 
-TEST_CASE("cards below or above leave from their horizontal edges", "[map]") {
     const link_card upper{100.0f, 100.0f, 160.0f, 96.0f, true, false};
     const link_card lower{600.0f, 400.0f, 160.0f, 96.0f, true, false};
 
     const link_route down = route_link(upper, lower, false);
-    REQUIRE(down.points.size() == 4);
-    REQUIRE(down.points[0].x == 180.0f);
-    REQUIRE(down.points[0].y == 196.0f);
-    REQUIRE(down.points[1].y == 298.0f);
-    REQUIRE(down.points[2].y == 298.0f);
-    REQUIRE(down.points[3].x == 680.0f);
-    REQUIRE(down.points[3].y == 400.0f);
+
+    check_points(down, {{180.0f, 196.0f},
+                        {180.0f, 298.0f},
+                        {680.0f, 298.0f},
+                        {680.0f, 400.0f}});
 
     const link_route up = route_link(lower, upper, false);
-    REQUIRE(up.points.size() == 4);
-    REQUIRE(up.points[0].x == 680.0f);
-    REQUIRE(up.points[0].y == 400.0f);
-    REQUIRE(up.points[1].y == 298.0f);
-    REQUIRE(up.points[2].y == 298.0f);
-    REQUIRE(up.points[3].x == 180.0f);
-    REQUIRE(up.points[3].y == 196.0f);
+
+    check_points(up, {{680.0f, 400.0f},
+                      {680.0f, 298.0f},
+                      {180.0f, 298.0f},
+                      {180.0f, 196.0f}});
 }
 
 TEST_CASE("route_links share one trunk across a visual row", "[map]") {
@@ -372,8 +358,7 @@ TEST_CASE("route_links share one trunk across a visual row", "[map]") {
     REQUIRE(routes[3].points[0].x != routes[3].points[1].x);
 }
 
-TEST_CASE("collinear horizontal legs merge into one spanning rectangle",
-          "[map]") {
+TEST_CASE("build_segments rasterises legs into strokes", "[map]") {
     const std::vector<link_route> routes{
         {{{100.0f, 100.0f}, {200.0f, 100.0f}}, false},
         {{{200.0f, 100.0f}, {300.0f, 100.0f}}, false}};
@@ -384,24 +369,22 @@ TEST_CASE("collinear horizontal legs merge into one spanning rectangle",
     REQUIRE(segments[0].top == 99);
     REQUIRE(segments[0].width == 201);
     REQUIRE(segments[0].height == 2);
-}
 
-TEST_CASE("bent routes rasterise to non-overlapping two-dp strokes", "[map]") {
     const link_card upper{100.0f, 100.0f, 160.0f, 96.0f, true, false};
     const link_card lower{600.0f, 400.0f, 160.0f, 96.0f, true, false};
 
-    const std::vector<link_segment> segments =
+    const std::vector<link_segment> bent_segments =
         build_segments({route_link(upper, lower, false)});
 
-    REQUIRE(segments.size() == 3);
+    REQUIRE(bent_segments.size() == 3);
 
-    for (std::size_t i = 0; i < segments.size(); ++i) {
-        for (std::size_t j = i + 1; j < segments.size(); ++j) {
-            REQUIRE_FALSE(overlaps(segments[i], segments[j]));
+    for (std::size_t i = 0; i < bent_segments.size(); ++i) {
+        for (std::size_t j = i + 1; j < bent_segments.size(); ++j) {
+            REQUIRE_FALSE(overlaps(bent_segments[i], bent_segments[j]));
         }
     }
 
-    for (const link_segment &segment : segments) {
+    for (const link_segment &segment : bent_segments) {
         REQUIRE(std::min(segment.width, segment.height) == 2);
         REQUIRE_FALSE((segment.width == 2 && segment.height == 2));
     }
@@ -500,7 +483,6 @@ TEST_CASE("rectangle sweep matches per-rectangle pixels", "[map]") {
             card.height *= scale;
         }
 
-        INFO("scale " + std::to_string(scale));
         check_equivalent(route_links(view, requests));
     }
 }
@@ -534,14 +516,12 @@ TEST_CASE("twelve-card branch map shares row-pair trunks and side entry",
 
     for (std::size_t i = 0; i < 7; ++i) {
         const link_route &route = routes[i];
-        REQUIRE(route.points.size() == 4);
-        REQUIRE(route.points[0].x == fixture.cards[i].x + 75.0f);
-        REQUIRE(route.points[0].y == 180.0f);
-        REQUIRE(route.points[1].x == route.points[0].x);
-        REQUIRE(route.points[1].y == 270.0f);
-        REQUIRE(route.points[2].y == 270.0f);
-        REQUIRE(route.points[3].x == 610.0f);
-        REQUIRE(route.points[3].y == 360.0f);
+
+        check_points(route, {{fixture.cards[i].x + 75.0f, 180.0f},
+                             {fixture.cards[i].x + 75.0f, 270.0f},
+                             {610.0f, 270.0f},
+                             {610.0f, 360.0f}});
+
         upper_trunks.insert(route.points[1].y);
     }
 
@@ -550,24 +530,17 @@ TEST_CASE("twelve-card branch map shares row-pair trunks and side entry",
     for (std::size_t i = 7; i < 9; ++i) {
         const link_route &route = routes[i];
         const link_card &lower = fixture.cards[fixture.requests[i].to];
-        REQUIRE(route.points.size() == 4);
-        REQUIRE(route.points[0].x == 610.0f);
-        REQUIRE(route.points[0].y == 460.0f);
-        REQUIRE(route.points[1].x == 610.0f);
-        REQUIRE(route.points[1].y == 550.0f);
-        REQUIRE(route.points[2].y == 550.0f);
-        REQUIRE(route.points[3].x == lower.x + 90.0f);
-        REQUIRE(route.points[3].y == lower.y);
-    }
 
-    INFO("same-row central entrance route");
+        check_points(route, {{610.0f, 460.0f},
+                             {610.0f, 550.0f},
+                             {lower.x + 90.0f, 550.0f},
+                             {lower.x + 90.0f, lower.y}});
+    }
 
     check_points(routes[9], {{700.0f, 410.0f},
                              {750.0f, 410.0f},
                              {750.0f, 460.0f},
                              {800.0f, 460.0f}});
-
-    INFO("punishment to passage route");
 
     check_points(routes[10],
                  {{1140.0f, 590.0f}, {1140.0f, 710.0f}, {220.0f, 710.0f}});
@@ -581,7 +554,7 @@ TEST_CASE("twelve-card branch map shares row-pair trunks and side entry",
     }
 }
 
-TEST_CASE("hidden non-ghost cards do not join or bridge visual rows", "[map]") {
+TEST_CASE("hidden and misaligned cards stay consistent", "[map]") {
     const branch_fixture fixture = make_branch_fixture();
 
     const std::vector<link_route> baseline =
@@ -596,9 +569,7 @@ TEST_CASE("hidden non-ghost cards do not join or bridge visual rows", "[map]") {
 
     REQUIRE(canonical(build_segments(route_links(cards, requests))) ==
             canonical(build_segments(baseline)));
-}
 
-TEST_CASE("misaligned same-row links stay orthogonal at both ports", "[map]") {
     const link_card left{100.0f, 100.0f, 160.0f, 96.0f, true, false};
     const link_card right{600.0f, 140.0f, 160.0f, 96.0f, true, false};
 
@@ -607,13 +578,12 @@ TEST_CASE("misaligned same-row links stay orthogonal at both ports", "[map]") {
           route_links({left, right}, {{0, 1, false}})}) {
         REQUIRE(routes.size() == 1);
         const link_route &route = routes[0];
-        REQUIRE(route.points.size() == 4);
-        REQUIRE(route.points[0].x == 260.0f);
-        REQUIRE(route.points[0].y == 148.0f);
-        REQUIRE(route.points[1].x == 430.0f);
-        REQUIRE(route.points[2].y == 188.0f);
-        REQUIRE(route.points[3].x == 600.0f);
-        REQUIRE(route.points[3].y == 188.0f);
+
+        check_points(route, {{260.0f, 148.0f},
+                             {430.0f, 148.0f},
+                             {430.0f, 188.0f},
+                             {600.0f, 188.0f}});
+
         check_orthogonal(routes);
         check_equivalent(routes);
     }
@@ -676,11 +646,8 @@ TEST_CASE("orthogonal routes detour around unrelated cards", "[map]") {
     const std::vector<link_route> routes = route_links(cards, fixture.requests);
 
     for (std::size_t i = 0; i < 7; ++i) {
-        INFO("upper route " << i);
         check_orthogonal({routes[i]});
-    }
 
-    for (std::size_t i = 0; i < 7; ++i) {
         for (std::size_t j = 1; j < routes[i].points.size(); ++j) {
             REQUIRE_FALSE(segment_enters_card(routes[i].points[j - 1],
                                               routes[i].points[j], cards[12]));
@@ -744,16 +711,12 @@ TEST_CASE("a central card joins the upper trunk and a far branch enters the "
         FAIL("missing request");
     };
 
-    INFO("central card joins the trunk above instead of drawing a second one");
-
     for (std::size_t i = 5; i < 7; ++i) {
         const link_route &route = routes[i];
         REQUIRE(route.points.size() == 4);
         REQUIRE(route.points[1].y == 461.0f);
         REQUIRE(route.points[2].y == 461.0f);
     }
-
-    INFO("no stale trunk survives on either wrong row level");
 
     for (const link_route &route : routes) {
         for (std::size_t i = 1; i < route.points.size(); ++i) {
@@ -764,12 +727,8 @@ TEST_CASE("a central card joins the upper trunk and a far branch enters the "
         }
     }
 
-    INFO("far-left branch enters the bottom card from its facing side");
-
     check_points(find(12, 13),
                  {{443.0f, 1037.0f}, {-336.0f, 1037.0f}, {-336.0f, 886.0f}});
-
-    INFO("same-row links run straight under the card drawn over them");
 
     const link_route &straight = find(8, 10);
     const link_card &covered = fixture.cards[9];

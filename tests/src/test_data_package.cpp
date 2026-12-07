@@ -1,5 +1,4 @@
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -19,16 +18,18 @@
 
 namespace {
 
+namespace file = mano::engine::platform::file;
 namespace i18n_keys = mano::engine::i18n::key;
 
 using json = nlohmann::ordered_json;
-using mano::engine::platform::archive::entry;
 using mano::game::data::character;
+using mano::game::data::character_rename;
 using mano::game::data::export_character;
 using mano::game::data::export_map;
 using mano::game::data::import_character;
 using mano::game::data::import_map;
 using mano::game::data::map;
+using mano::game::data::map_rename;
 using mano::game::data::music_track;
 using mano::game::data::package_kind;
 using mano::game::data::probe_package;
@@ -37,6 +38,20 @@ using mano::tests::localized;
 using mano::tests::temp_dir;
 using mano::tests::to_bytes;
 using mano::tests::write_file;
+
+std::string make_map_package(const std::string &directory,
+                             const std::string &name,
+                             const std::string &thumbnail) {
+    const std::string path = directory + "/level.manomap";
+    store source(directory);
+    map &level = source.map_create();
+    REQUIRE(map_rename(source, 0, name).empty());
+    level.thumbnail = "maps/" + name + "/thumbnail.webp";
+    source.map_save(level);
+    write_file(source.path(level.thumbnail), thumbnail);
+    REQUIRE(export_map(source, level, path).ok);
+    return path;
+}
 
 } // namespace
 
@@ -50,7 +65,7 @@ TEST_CASE("map packages round trip and reload", "[package]") {
     {
         store source(source_dir);
         map &level = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "Sunset Hall").empty());
+        REQUIRE(map_rename(source, 0, "Sunset Hall").empty());
 
         level.thumbnail = "maps/Sunset Hall/thumbnail.webp";
 
@@ -73,7 +88,7 @@ TEST_CASE("map packages round trip and reload", "[package]") {
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
         REQUIRE(exported.error.empty());
-        REQUIRE(mano::engine::platform::file::exists(package_path));
+        REQUIRE(file::exists(package_path));
     }
 
     {
@@ -93,17 +108,13 @@ TEST_CASE("map packages round trip and reload", "[package]") {
         REQUIRE(imported.error.empty());
         REQUIRE(imported_id == "Sunset Hall");
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/Sunset Hall/map.json")));
+        REQUIRE(file::exists(target.path("maps/Sunset Hall/map.json")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/Sunset Hall/thumbnail.webp")));
+        REQUIRE(file::exists(target.path("maps/Sunset Hall/thumbnail.webp")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/Sunset Hall/hall.webp")));
+        REQUIRE(file::exists(target.path("maps/Sunset Hall/hall.webp")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/Sunset Hall/music/theme.ogg")));
+        REQUIRE(file::exists(target.path("maps/Sunset Hall/music/theme.ogg")));
 
         const std::size_t index = target.map_reload(imported_id);
         REQUIRE(index != SIZE_MAX);
@@ -139,7 +150,7 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
     {
         store source(source_dir);
         map &level = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "中文地图").empty());
+        REQUIRE(map_rename(source, 0, "中文地图").empty());
         level.thumbnail = "maps/中文地图/thumbnail.webp";
 
         source.map_save(level);
@@ -148,7 +159,7 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
         REQUIRE(exported.error.empty());
-        REQUIRE(mano::engine::platform::file::exists(package_path));
+        REQUIRE(file::exists(package_path));
 
         const auto probed = probe_package(package_path);
         REQUIRE(probed.ok);
@@ -182,11 +193,9 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
         REQUIRE(imported.error.empty());
         REQUIRE(imported_id == "中文地图");
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/中文地图/map.json")));
+        REQUIRE(file::exists(target.path("maps/中文地图/map.json")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/中文地图/thumbnail.webp")));
+        REQUIRE(file::exists(target.path("maps/中文地图/thumbnail.webp")));
 
         const std::size_t index = target.map_reload(imported_id);
         REQUIRE(index != SIZE_MAX);
@@ -204,7 +213,7 @@ TEST_CASE("character packages round trip and reload", "[package]") {
     {
         store source(source_dir);
         character &actor = source.character_create();
-        REQUIRE(mano::game::data::character_rename(source, 0, "Alice").empty());
+        REQUIRE(character_rename(source, 0, "Alice").empty());
 
         actor.voice = "characters/Alice/voice.mp3";
         actor.persona = "爱丽丝的设定：\n第一行。\nSecond line.";
@@ -229,7 +238,7 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         const auto exported = export_character(source, actor, package_path);
         REQUIRE(exported.ok);
         REQUIRE(exported.error.empty());
-        REQUIRE(mano::engine::platform::file::exists(package_path));
+        REQUIRE(file::exists(package_path));
     }
 
     {
@@ -249,41 +258,28 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         REQUIRE(imported.error.empty());
         REQUIRE(imported_id == "Alice");
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Alice/character.json")));
+        const std::string base = "characters/Alice";
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Alice/voice.mp3")));
-
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Alice/smile.webp")));
-
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Alice/presets/hello.mp3")));
+        for (const char *name : {"character.json", "voice.mp3", "smile.webp",
+                                 "presets/hello.mp3"}) {
+            REQUIRE(file::exists(target.path(base + "/" + name)));
+        }
 
         const std::size_t index = target.character_reload(imported_id);
         REQUIRE(index != SIZE_MAX);
-        REQUIRE(target.characters()[index].name == "Alice");
-        REQUIRE(target.characters()[index].id == "Alice");
-
-        REQUIRE(target.characters()[index].voice ==
-                "characters/Alice/voice.mp3");
-
-        REQUIRE(target.characters()[index].persona ==
-                "爱丽丝的设定：\n第一行。\nSecond line.");
-
-        REQUIRE(target.characters()[index].expressions.size() == 1);
-        REQUIRE(target.characters()[index].expressions[0].name == "smile");
-
-        REQUIRE(target.characters()[index].presets.size() == 2);
-        REQUIRE(target.characters()[index].presets[0].name == "hello");
-        REQUIRE(target.characters()[index].presets[0].text == "Hi there.");
-
-        REQUIRE(target.characters()[index].presets[0].voice ==
-                "characters/Alice/presets/hello.mp3");
-
-        REQUIRE(target.characters()[index].presets[1].name == "bye");
-        REQUIRE(target.characters()[index].presets[1].voice.empty());
+        const character &loaded = target.characters()[index];
+        REQUIRE(loaded.name == "Alice");
+        REQUIRE(loaded.id == "Alice");
+        REQUIRE(loaded.voice == "characters/Alice/voice.mp3");
+        REQUIRE(loaded.persona == "爱丽丝的设定：\n第一行。\nSecond line.");
+        REQUIRE(loaded.expressions.size() == 1);
+        REQUIRE(loaded.expressions[0].name == "smile");
+        REQUIRE(loaded.presets.size() == 2);
+        REQUIRE(loaded.presets[0].name == "hello");
+        REQUIRE(loaded.presets[0].text == "Hi there.");
+        REQUIRE(loaded.presets[0].voice == base + "/presets/hello.mp3");
+        REQUIRE(loaded.presets[1].name == "bye");
+        REQUIRE(loaded.presets[1].voice.empty());
 
         REQUIRE(target.character_reload("missing_character") == SIZE_MAX);
     }
@@ -301,30 +297,14 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
     const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/legacy.manocharacter";
 
-    json manifest;
-    manifest["version"] = 1;
-    manifest["kind"] = "character";
-    manifest["id"] = "char_001";
-    manifest["name"] = " Old Alice ";
+    json manifest =
+        json::parse(R"({"version":1,"kind":"character","id":"char_001",
+        "name":" Old Alice ","assets":["characters/char_001/character.json",
+        "characters/char_001/smile.webp","characters/char_001/presets/a.mp3"]})");
 
-    manifest["assets"] = json::array({"characters/char_001/character.json",
-                                      "characters/char_001/smile.webp",
-                                      "characters/char_001/presets/a.mp3"});
-
-    json document;
-    document["id"] = "char_001";
-    document["name"] = "Old Alice";
-
-    json expression;
-    expression["name"] = "smile";
-    expression["sprite"] = "characters/char_001/smile.webp";
-    document["expressions"] = json::array({expression});
-
-    json preset;
-    preset["name"] = "hello";
-    preset["text"] = "Hi.";
-    preset["voice"] = "characters/char_001/presets/a.mp3";
-    document["presets"] = json::array({preset});
+    json document = json::parse(R"({"id":"char_001","name":"Old Alice",
+        "expressions":[{"name":"smile","sprite":"characters/char_001/smile.webp"}],
+        "presets":[{"name":"hello","text":"Hi.","voice":"characters/char_001/presets/a.mp3"}]})");
 
     const std::string text = manifest.dump(4);
     const std::string body = document.dump(4);
@@ -347,17 +327,15 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
         REQUIRE(imported.ok);
         REQUIRE(imported_id == "Old Alice");
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Old Alice/character.json")));
+        REQUIRE(
+            file::exists(target.path("characters/Old Alice/character.json")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Old Alice/smile.webp")));
+        REQUIRE(file::exists(target.path("characters/Old Alice/smile.webp")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("characters/Old Alice/presets/a.mp3")));
+        REQUIRE(
+            file::exists(target.path("characters/Old Alice/presets/a.mp3")));
 
-        REQUIRE_FALSE(mano::engine::platform::file::exists(
-            target.path("characters/char_001")));
+        REQUIRE_FALSE(file::exists(target.path("characters/char_001")));
 
         const std::size_t index = target.character_reload(imported_id);
 
@@ -383,24 +361,14 @@ TEST_CASE("package import refuses conflicts without overwrite", "[package]") {
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/level.manomap";
 
-    {
-        store source(source_dir);
-        map &level = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "New Hall").empty());
-        level.thumbnail = "maps/New Hall/thumbnail.webp";
-        source.map_save(level);
-        write_file(source.path(level.thumbnail), "thumbnail");
-
-        const auto exported = export_map(source, level, package_path);
-        REQUIRE(exported.ok);
-    }
+    const std::string package_path =
+        make_map_package(source_dir, "New Hall", "thumbnail");
 
     {
         store target(target_dir);
         target.map_create();
-        REQUIRE(mano::game::data::map_rename(target, 0, "New Hall").empty());
+        REQUIRE(map_rename(target, 0, "New Hall").empty());
 
         const std::string orphan = "maps/New Hall/orphan.txt";
         write_file(target.path(orphan), "orphan");
@@ -415,7 +383,7 @@ TEST_CASE("package import refuses conflicts without overwrite", "[package]") {
         REQUIRE(imported.error == localized(i18n_keys::packageErrorConflict));
 
         REQUIRE(imported_id.empty());
-        REQUIRE(mano::engine::platform::file::exists(target.path(orphan)));
+        REQUIRE(file::exists(target.path(orphan)));
     }
 }
 
@@ -425,29 +393,19 @@ TEST_CASE("overwrite cleans orphan files in the entity directory",
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/level.manomap";
 
-    {
-        store source(source_dir);
-        map &level = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "Replacement").empty());
-        level.thumbnail = "maps/Replacement/thumbnail.webp";
-        source.map_save(level);
-        write_file(source.path(level.thumbnail), "new thumbnail");
-
-        const auto exported = export_map(source, level, package_path);
-        REQUIRE(exported.ok);
-    }
+    const std::string package_path =
+        make_map_package(source_dir, "Replacement", "new thumbnail");
 
     {
         store target(target_dir);
         target.map_create();
 
-        REQUIRE(mano::game::data::map_rename(target, 0, "Replacement").empty());
+        REQUIRE(map_rename(target, 0, "Replacement").empty());
 
         const std::string orphan = "maps/Replacement/orphan.txt";
         write_file(target.path(orphan), "orphan");
-        REQUIRE(mano::engine::platform::file::exists(target.path(orphan)));
+        REQUIRE(file::exists(target.path(orphan)));
 
         std::string imported_id;
 
@@ -457,14 +415,11 @@ TEST_CASE("overwrite cleans orphan files in the entity directory",
         REQUIRE(imported.ok);
         REQUIRE(imported_id == "Replacement");
 
-        REQUIRE_FALSE(
-            mano::engine::platform::file::exists(target.path(orphan)));
+        REQUIRE_FALSE(file::exists(target.path(orphan)));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/Replacement/map.json")));
+        REQUIRE(file::exists(target.path("maps/Replacement/map.json")));
 
-        REQUIRE(mano::engine::platform::file::exists(
-            target.path("maps/Replacement/thumbnail.webp")));
+        REQUIRE(file::exists(target.path("maps/Replacement/thumbnail.webp")));
 
         const std::size_t index = target.map_reload(imported_id);
         REQUIRE(index != SIZE_MAX);
@@ -520,12 +475,8 @@ TEST_CASE("package import rejects traversal asset paths", "[package]") {
     const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/evil.manomap";
 
-    json manifest;
-    manifest["version"] = 1;
-    manifest["kind"] = "map";
-    manifest["id"] = "map_001";
-    manifest["name"] = "Evil";
-    manifest["assets"] = json::array({"maps/map_001/../evil.txt"});
+    json manifest = json::parse(
+        R"({"version":1,"kind":"map","id":"map_001","name":"Evil","assets":["maps/map_001/../evil.txt"]})");
 
     const std::string text = manifest.dump(4);
 
@@ -546,11 +497,9 @@ TEST_CASE("package import rejects traversal asset paths", "[package]") {
 
         REQUIRE(imported_id.empty());
 
-        REQUIRE_FALSE(
-            mano::engine::platform::file::exists(target.path("maps/map_001")));
+        REQUIRE_FALSE(file::exists(target.path("maps/map_001")));
 
-        REQUIRE_FALSE(
-            mano::engine::platform::file::exists(target.path("maps/Evil")));
+        REQUIRE_FALSE(file::exists(target.path("maps/Evil")));
     }
 }
 
@@ -565,7 +514,7 @@ TEST_CASE("export creates nested directories and replaces existing packages",
     {
         store source(user_dir);
         map &level = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "First").empty());
+        REQUIRE(map_rename(source, 0, "First").empty());
         level.thumbnail = "maps/First/thumbnail.webp";
 
         source.map_save(level);
@@ -573,7 +522,7 @@ TEST_CASE("export creates nested directories and replaces existing packages",
 
         const auto exported = export_map(source, level, package_path);
         REQUIRE(exported.ok);
-        REQUIRE(mano::engine::platform::file::exists(package_path));
+        REQUIRE(file::exists(package_path));
 
         const auto probed = probe_package(package_path);
         REQUIRE(probed.ok);
@@ -584,7 +533,7 @@ TEST_CASE("export creates nested directories and replaces existing packages",
     {
         store source(user_dir);
         map &level = source.maps()[0];
-        REQUIRE(mano::game::data::map_rename(source, 0, "Second").empty());
+        REQUIRE(map_rename(source, 0, "Second").empty());
 
         source.map_save(level);
 

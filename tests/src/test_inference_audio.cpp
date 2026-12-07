@@ -50,7 +50,6 @@ void append_fmt(std::vector<unsigned char> &bytes, std::uint32_t sample_rate) {
 TEST_CASE("audio_load decodes a mono 16-bit wav", "[inference][audio]") {
     const std::int16_t samples[] = {0, 16384, -16384, 32767};
     const auto data_bytes = static_cast<std::uint32_t>(sizeof(samples));
-
     std::vector<unsigned char> bytes = wav_start(data_bytes);
     append_fmt(bytes, 24000);
     append_tag(bytes, "data");
@@ -62,7 +61,6 @@ TEST_CASE("audio_load decodes a mono 16-bit wav", "[inference][audio]") {
 
     float *out = nullptr;
     int count = 0;
-
     REQUIRE(audio_load(bytes.data(), bytes.size(), &out, &count) == 0);
     REQUIRE(count == 4);
     REQUIRE(out != nullptr);
@@ -79,22 +77,17 @@ TEST_CASE("audio_load decodes a mono 16-bit wav", "[inference][audio]") {
 TEST_CASE("audio_load rejects a fmt chunk that overruns the buffer",
           "[inference][audio]") {
     std::vector<unsigned char> bytes = wav_start(0);
-
     append_tag(bytes, "JUNK");
     append_u32(bytes, 8);
     bytes.insert(bytes.end(), 8, 0);
-
     append_tag(bytes, "fmt ");
     append_u32(bytes, 16);
     append_u16(bytes, 1);
     append_u16(bytes, 1);
     append_u32(bytes, 24000);
-
     REQUIRE(bytes.size() == 44);
-
     float *out = nullptr;
     int count = 0;
-
     REQUIRE(audio_load(bytes.data(), bytes.size(), &out, &count) == -1);
     REQUIRE(out == nullptr);
     REQUIRE(count == 0);

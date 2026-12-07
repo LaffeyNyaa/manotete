@@ -18,17 +18,14 @@ using mano::engine::ui::text_detail::text_row_position;
 text_layout make_layout(std::vector<std::string> lines,
                         std::vector<std::size_t> line_starts) {
     text_layout layout;
-
     layout.lines = std::move(lines);
     layout.line_starts = std::move(line_starts);
-
     return layout;
 }
 
 void check_row(const text_layout &layout, std::string_view text,
                std::size_t offset, std::size_t row, std::size_t column) {
     const text_row_position position = text_row_at(layout, text, offset);
-
     REQUIRE(position.row == row);
     REQUIRE(position.column == column);
 }

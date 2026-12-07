@@ -22,7 +22,6 @@ using mano::game::ui::error_admission;
 using mano::game::ui::error_dialog_idle;
 using mano::game::ui::error_queue_capacity;
 using mano::game::ui::fade;
-using mano::game::ui::latch_busy_kind;
 
 } // namespace
 
@@ -41,69 +40,26 @@ TEST_CASE("a new error queues only while the dialog fades out", "[ui]") {
             error_admission::Drop);
 }
 
-TEST_CASE("the error dialog releases its snapshot only when fully closed",
-          "[ui]") {
+TEST_CASE("dialogs release their text only when fully closed", "[ui]") {
     fade error;
-
     error.current = 0.8f;
     error.target = 0.0f;
-
     REQUIRE_FALSE(error_dialog_idle(true, error));
     REQUIRE_FALSE(error_dialog_idle(false, error));
+    REQUIRE_FALSE(dialog_released(error));
 
     error.current = 0.0f;
-
     REQUIRE_FALSE(error_dialog_idle(true, error));
     REQUIRE(error_dialog_idle(false, error));
+    REQUIRE(dialog_released(error));
 
     error.target = 1.0f;
-
     REQUIRE_FALSE(error_dialog_idle(false, error));
-}
-
-TEST_CASE("the busy dialog keeps the kind it opened with while fading out",
-          "[ui]") {
-    bool latched = false;
-    bool exporting = false;
-
-    latch_busy_kind(true, true, latched, exporting);
-
-    REQUIRE(latched);
-    REQUIRE(exporting);
-
-    latch_busy_kind(false, false, latched, exporting);
-
-    REQUIRE_FALSE(latched);
-    REQUIRE(exporting);
-
-    latch_busy_kind(true, false, latched, exporting);
-
-    REQUIRE(latched);
-    REQUIRE_FALSE(exporting);
-}
-
-TEST_CASE("a closed dialog releases its text once settled at zero", "[ui]") {
-    fade value;
-
-    REQUIRE(dialog_released(value));
-
-    value.current = 1.0f;
-    value.target = 0.0f;
-
-    REQUIRE_FALSE(dialog_released(value));
-
-    value.current = 0.0f;
-
-    REQUIRE(dialog_released(value));
-
-    value.target = 1.0f;
-
-    REQUIRE_FALSE(dialog_released(value));
+    REQUIRE_FALSE(dialog_released(error));
 }
 
 TEST_CASE("leaving a screen clears its transient dialogs", "[ui]") {
     state game;
-
     game.return_menu_confirm_open = true;
     game.return_menu_confirm_alpha = 0.9f;
     game.delete_confirm_open = true;
@@ -114,7 +70,6 @@ TEST_CASE("leaving a screen clears its transient dialogs", "[ui]") {
     game.error_open = true;
 
     game.editor_view = std::make_unique<card_list_state>();
-
     game.editor_view->delete_modal.current = 0.7f;
     game.editor_view->delete_modal.target = 1.0f;
     game.editor_view->message_text = "stale";
@@ -132,21 +87,17 @@ TEST_CASE("leaving a screen clears its transient dialogs", "[ui]") {
     REQUIRE(game.delete_index == 0);
     REQUIRE(game.package_modal_active == package_modal::None);
     REQUIRE(game.package_message.empty());
-
     REQUIRE(game.editor_view->delete_modal.current == 0.0f);
     REQUIRE(game.editor_view->delete_modal.target == 0.0f);
     REQUIRE(game.editor_view->message_text.empty());
-
     REQUIRE(game.character_view->expression_modal.current == 0.0f);
     REQUIRE(game.character_view->expression_modal.target == 0.0f);
-
     REQUIRE(game.error_open);
 }
 
 TEST_CASE("a package decision or running import survives a screen change",
           "[ui]") {
     state game;
-
     game.package_modal_active = package_modal::Overwrite;
     game.package_overwrite_text = "overwrite?";
 

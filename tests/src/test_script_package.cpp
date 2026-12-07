@@ -26,9 +26,10 @@ namespace file = mano::engine::platform::file;
 using json = nlohmann::ordered_json;
 using mano::engine::platform::archive::entry;
 using mano::game::data::character;
+using mano::game::data::character_rename;
 using mano::game::data::map;
+using mano::game::data::map_rename;
 using mano::game::data::music_track;
-using mano::game::data::script_actor;
 using mano::game::data::script_document;
 using mano::game::data::script_line;
 using mano::game::data::store;
@@ -85,13 +86,13 @@ TEST_CASE("script package round trips under the display name", "[script]") {
         store source(source_dir);
 
         character &actor_character = source.character_create();
-        REQUIRE(mano::game::data::character_rename(source, 0, "Yuki").empty());
+        REQUIRE(character_rename(source, 0, "Yuki").empty());
 
         actor_character.expression_add("smile", "characters/Yuki/smile.webp");
         source.character_save(actor_character);
 
         map &bound_map = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "Campus").empty());
+        REQUIRE(map_rename(source, 0, "Campus").empty());
 
         bound_map.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
         bound_map.scenes[0].image = "maps/Campus/hall.webp";
@@ -105,20 +106,11 @@ TEST_CASE("script package round trips under the display name", "[script]") {
         script_document &script = source.script_create("Story");
         script.map_id = "Campus";
 
-        const int scene_index = script.scene_add("hall", 0);
-
-        const int line_index =
-            script.line_add(static_cast<std::size_t>(scene_index), "hello");
-
-        script_line &line = script.scenes[static_cast<std::size_t>(scene_index)]
-                                .lines[static_cast<std::size_t>(line_index)];
-
+        REQUIRE(script.scene_add("hall", 0) == 0);
+        REQUIRE(script.line_add(0, "hello") == 0);
+        script_line &line = script.scenes[0].lines[0];
         line.music_id = "bgm";
-
-        script_actor actor;
-        actor.character_id = "Yuki";
-        actor.expression = "smile";
-        line.actors.push_back(actor);
+        line.actors.push_back({"Yuki", "smile"});
         line.voice_ready = true;
         line.voice = voice_rel;
         line.tone = tts_tone::Angry;
@@ -255,22 +247,12 @@ TEST_CASE("script import validates package names", "[script]") {
 
     auto make_manifest = [](const std::string &name,
                             const std::string &map_name) {
-        json script_json;
-        script_json["id"] = "script_001";
-        script_json["name"] = name;
-        script_json["map_id"] = "map_001";
-        script_json["scenes"] = json::array();
-
-        json map_json;
-        map_json["id"] = "map_001";
-        map_json["name"] = map_name;
-
-        json manifest;
-        manifest["version"] = 1;
-        manifest["script"] = script_json;
-        manifest["map"] = map_json;
-        manifest["assets"] = json::array();
-        return manifest;
+        return json::parse(
+            "{\"version\":1,\"script\":{\"id\":\"script_001\",\"name\":\"" +
+            name +
+            "\",\"map_id\":\"map_001\",\"scenes\":[]},\"map\":{\"id\":"
+            "\"map_001\",\"name\":\"" +
+            map_name + "\"},\"assets\":[]}");
     };
 
     store target(user_dir);
@@ -315,6 +297,17 @@ TEST_CASE("script import validates package names", "[script]") {
         REQUIRE(target.scripts().empty());
         REQUIRE_FALSE(file::exists(target.path("scripts/Story")));
     }
+
+    SECTION("a non-archive package is rejected") {
+        write_file(package_path, "not a zip");
+
+        const auto result = import_script(target, package_path, imported_id);
+
+        REQUIRE_FALSE(result.ok);
+        REQUIRE_FALSE(result.error.empty());
+        REQUIRE(imported_id.empty());
+        REQUIRE(target.scripts().empty());
+    }
 }
 
 TEST_CASE("legacy script packages import under the display name", "[script]") {
@@ -322,37 +315,8 @@ TEST_CASE("legacy script packages import under the display name", "[script]") {
     const std::string &user_dir = user_temp.path();
     const std::string package_path = user_dir + "/legacy.manoscript";
 
-    json line;
-    line["text"] = "hello";
-    line["speaker"] = "";
-    line["spoken_text"] = "";
-    line["voice"] = "scripts/script_001/voices/s001_l001.mp3";
-    line["voice_ready"] = true;
-    line["music_id"] = "theme";
-    line["actors"] = json::array();
-
-    json scene;
-    scene["name"] = "hall";
-    scene["map_scene"] = 0;
-    scene["lines"] = json::array({line});
-
-    json script_json;
-    script_json["id"] = "script_001";
-    script_json["name"] = "Old Story";
-    script_json["map_id"] = "map_001";
-    script_json["scenes"] = json::array({scene});
-
-    json map_json;
-    map_json["id"] = "map_001";
-    map_json["name"] = "Campus";
-
-    json manifest;
-    manifest["version"] = 1;
-    manifest["script"] = script_json;
-    manifest["map"] = map_json;
-
-    manifest["assets"] = json::array(
-        {"scripts/script_001/voices/s001_l001.mp3", "maps/map_001/hall.webp"});
+    json manifest = json::parse(
+        R"({"version":1,"script":{"id":"script_001","name":"Old Story","map_id":"map_001","scenes":[{"name":"hall","map_scene":0,"lines":[{"text":"hello","speaker":"","spoken_text":"","voice":"scripts/script_001/voices/s001_l001.mp3","voice_ready":true,"music_id":"theme","actors":[]}]}]},"map":{"id":"map_001","name":"Campus"},"assets":["scripts/script_001/voices/s001_l001.mp3","maps/map_001/hall.webp"]})");
 
     write_package(package_path, manifest,
                   {{"scripts/script_001/voices/s001_l001.mp3", "voice"},
@@ -384,25 +348,4 @@ TEST_CASE("legacy script packages import under the display name", "[script]") {
     REQUIRE(loaded.scenes[0].lines[0].voice == voice_rel);
     REQUIRE(loaded.scenes[0].lines[0].voice_ready);
     REQUIRE(loaded.scenes[0].lines[0].music_id == "theme");
-}
-
-TEST_CASE("import rejects an invalid package", "[script]") {
-    const temp_dir user_temp;
-    const std::string &user_dir = user_temp.path();
-    const std::string package_path = user_dir + "/bad.manoscript";
-
-    write_file(package_path, "not a zip");
-
-    {
-        store user_store(user_dir);
-        std::string imported_id;
-
-        const auto result =
-            import_script(user_store, package_path, imported_id);
-
-        REQUIRE_FALSE(result.ok);
-        REQUIRE_FALSE(result.error.empty());
-        REQUIRE(imported_id.empty());
-        REQUIRE(user_store.scripts().empty());
-    }
 }

@@ -61,11 +61,10 @@ TEST_CASE("Fish error and non-PCM responses never become audio",
         REQUIRE_FALSE(fishaudio_audio_response({status, "audio/pcm"}));
     }
 
-    REQUIRE_FALSE(fishaudio_audio_response({200, "application/json"}));
-    REQUIRE_FALSE(fishaudio_audio_response({200, "text/html"}));
-    REQUIRE_FALSE(fishaudio_audio_response({200, "audio/wav"}));
-    REQUIRE_FALSE(fishaudio_audio_response({200, "audio/mpeg"}));
-    REQUIRE_FALSE(fishaudio_audio_response({200, ""}));
+    for (const char *content_type :
+         {"application/json", "text/html", "audio/wav", "audio/mpeg", ""}) {
+        REQUIRE_FALSE(fishaudio_audio_response({200, content_type}));
+    }
 }
 
 TEST_CASE("PCM preserves every signed sample at every byte split",
@@ -135,9 +134,8 @@ TEST_CASE("Fish references bypass enrollment and never read the sample",
         REQUIRE(assets::ensure_online_voice(
                     client, config, sample, voices, [] { return false; },
 
-                    &error, "external-fish-voice-id") ==
-
-                "external-fish-voice-id");
+                    &error,
+                    "external-fish-voice-id") == "external-fish-voice-id");
 
         REQUIRE(error.empty());
     }
@@ -149,6 +147,7 @@ TEST_CASE("Fish references bypass enrollment and never read the sample",
             client, config, "", voices, [] { return true; }, &error, "voice-id")
 
             .empty());
+
     config.tts_provider = "dashscope-cn-beijing";
 
     REQUIRE(assets::ensure_online_voice(

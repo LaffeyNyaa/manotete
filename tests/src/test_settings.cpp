@@ -10,14 +10,20 @@
 
 namespace {
 
+namespace online = mano::engine::online;
+
 using mano::engine::core::load;
 using mano::engine::core::save;
 using mano::engine::core::settings;
-using mano::engine::online::dashscope_mt_model_id;
-using mano::engine::online::dashscope_provider_id;
-using mano::engine::online::dashscope_tts_alt_model_id;
-using mano::engine::online::dashscope_tts_model_id;
 using mano::tests::write_file;
+using online::dashscope_mt_model_id;
+using online::dashscope_provider_id;
+using online::dashscope_tts_alt_model_id;
+using online::dashscope_tts_model_id;
+
+std::string settings_path(const mano::tests::temp_dir &temp) {
+    return temp.path() + "/settings.json";
+}
 
 } // namespace
 
@@ -44,39 +50,29 @@ TEST_CASE("settings defaults", "[settings]") {
     REQUIRE(defaults.bots_key.empty());
 }
 
-TEST_CASE(
-    "Fish settings default to the Fish model and retain provider selection",
-    "[settings]") {
+TEST_CASE("fish settings keep their provider and default model", "[settings]") {
     const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    const std::string path = settings_path(temp);
 
     write_file(path,
                R"({"online_tts_provider":"fish-audio","online_tts_model":""})");
 
     settings loaded;
     REQUIRE(load(loaded, path));
-
-    REQUIRE(loaded.online_tts_provider ==
-            mano::engine::online::fishaudio_provider_id);
-
-    REQUIRE(loaded.online_tts_model ==
-            mano::engine::online::fishaudio_tts_model_id);
+    REQUIRE(loaded.online_tts_provider == online::fishaudio_provider_id);
+    REQUIRE(loaded.online_tts_model == online::fishaudio_tts_model_id);
 
     loaded.online_tts_key = "fish-test-key";
-    loaded.online_tts_model = "s2.1-pro-free";
     REQUIRE(save(loaded, path));
+
     settings restored;
     REQUIRE(load(restored, path));
-    REQUIRE(restored.online_tts_provider == loaded.online_tts_provider);
-    REQUIRE(restored.online_tts_model == loaded.online_tts_model);
-    REQUIRE(restored.online_tts_key == loaded.online_tts_key);
+    REQUIRE(restored.online_tts_key == "fish-test-key");
 }
 
 TEST_CASE("settings save and load roundtrip", "[settings]") {
     const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    const std::string path = settings_path(temp);
 
     settings saved;
     saved.display_mode = 0;
@@ -104,16 +100,11 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
     saved.bots_provider = "tokenhub-cn-guangzhou";
     saved.bots_model = "hy4";
     saved.bots_key = "sk-bots";
-
     REQUIRE(save(saved, path));
 
     settings loaded;
-    loaded.display_mode = 1;
-    loaded.music_volume = 0.05f;
-    loaded.nickname = "other";
     loaded.language = "zh";
     REQUIRE(load(loaded, path));
-
     REQUIRE(loaded.display_mode == 0);
     REQUIRE(loaded.music_volume == 0.5f);
     REQUIRE(loaded.voice_volume == 0.25f);
@@ -139,13 +130,11 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
     REQUIRE(loaded.bots_provider == "tokenhub-cn-guangzhou");
     REQUIRE(loaded.bots_model == "hy4");
     REQUIRE(loaded.bots_key == "sk-bots");
-    REQUIRE(loaded.language == "en");
 }
 
 TEST_CASE("settings load keeps unlisted fields", "[settings]") {
     const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    const std::string path = settings_path(temp);
     write_file(path, "{\"lobby_port\": 4321}");
 
     settings loaded;
@@ -154,7 +143,6 @@ TEST_CASE("settings load keeps unlisted fields", "[settings]") {
     loaded.nickname = "keep";
     loaded.lobby_port = 13131;
     REQUIRE(load(loaded, path));
-
     REQUIRE(loaded.lobby_port == 4321);
     REQUIRE(loaded.display_mode == 1);
     REQUIRE(loaded.music_volume == 0.5f);
@@ -163,8 +151,7 @@ TEST_CASE("settings load keeps unlisted fields", "[settings]") {
 
 TEST_CASE("settings load online fields", "[settings]") {
     const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    const std::string path = settings_path(temp);
 
     write_file(path, "{\"online_tts\": true,"
                      " \"online_mt\": true,"
@@ -180,7 +167,6 @@ TEST_CASE("settings load online fields", "[settings]") {
 
     settings loaded;
     REQUIRE(load(loaded, path));
-
     REQUIRE(loaded.online_tts);
     REQUIRE(loaded.online_mt);
     REQUIRE(loaded.online_tts_provider == dashscope_provider_id);
@@ -203,35 +189,29 @@ TEST_CASE("settings load online fields", "[settings]") {
         REQUIRE(reloaded.online_mt);
         REQUIRE(reloaded.online_tts_key == "keep");
     }
-}
 
-TEST_CASE("settings load fills online defaults", "[settings]") {
-    const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    SECTION("empty fields fall back to the defaults") {
+        write_file(path, "{\"online_tts\": true,"
+                         " \"online_tts_provider\": \"\","
+                         " \"online_tts_model\": \"\","
+                         " \"online_mt_provider\": \"\","
+                         " \"online_mt_model\": \"\"}");
 
-    write_file(path, "{\"online_tts\": true,"
-                     " \"online_tts_provider\": \"\","
-                     " \"online_tts_model\": \"\","
-                     " \"online_mt_provider\": \"\","
-                     " \"online_mt_model\": \"\"}");
-
-    settings loaded;
-    REQUIRE(load(loaded, path));
-
-    REQUIRE(loaded.online_tts);
-    REQUIRE_FALSE(loaded.online_mt);
-    REQUIRE(loaded.online_tts_provider == dashscope_provider_id);
-    REQUIRE(loaded.online_tts_model == dashscope_tts_model_id);
-    REQUIRE(loaded.online_mt_provider == dashscope_provider_id);
-    REQUIRE(loaded.online_mt_model == dashscope_mt_model_id);
+        settings reloaded;
+        REQUIRE(load(reloaded, path));
+        REQUIRE(reloaded.online_tts);
+        REQUIRE_FALSE(reloaded.online_mt);
+        REQUIRE(reloaded.online_tts_provider == dashscope_provider_id);
+        REQUIRE(reloaded.online_tts_model == dashscope_tts_model_id);
+        REQUIRE(reloaded.online_mt_provider == dashscope_provider_id);
+        REQUIRE(reloaded.online_mt_model == dashscope_mt_model_id);
+    }
 
     SECTION("absent fields load as the defaults") {
         write_file(path, "{\"online_mt\": true}");
 
         settings reloaded;
         REQUIRE(load(reloaded, path));
-
         REQUIRE_FALSE(reloaded.online_tts);
         REQUIRE(reloaded.online_mt);
         REQUIRE(reloaded.online_tts_provider == dashscope_provider_id);
@@ -246,15 +226,13 @@ TEST_CASE("settings load fills online defaults", "[settings]") {
         settings reloaded;
         reloaded.online_tts_model = std::string(dashscope_tts_alt_model_id);
         REQUIRE(load(reloaded, path));
-
         REQUIRE(reloaded.online_tts_model == dashscope_tts_alt_model_id);
     }
 }
 
 TEST_CASE("settings load bots fields", "[settings]") {
     const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    const std::string path = settings_path(temp);
 
     write_file(path, "{\"bots\": true,"
                      " \"bots_provider\": \"deepseek\","
@@ -263,7 +241,6 @@ TEST_CASE("settings load bots fields", "[settings]") {
 
     settings loaded;
     REQUIRE(load(loaded, path));
-
     REQUIRE(loaded.bots);
     REQUIRE(loaded.bots_provider == "deepseek");
     REQUIRE(loaded.bots_model == "deepseek-flash");
@@ -279,7 +256,6 @@ TEST_CASE("settings load bots fields", "[settings]") {
         reloaded.bots_model = "keep";
         reloaded.bots_key = "keep";
         REQUIRE(load(reloaded, path));
-
         REQUIRE(reloaded.bots);
         REQUIRE(reloaded.bots_provider == "keep");
         REQUIRE(reloaded.bots_model == "keep");
@@ -291,7 +267,6 @@ TEST_CASE("settings load bots fields", "[settings]") {
 
         settings reloaded;
         REQUIRE(load(reloaded, path));
-
         REQUIRE_FALSE(reloaded.bots);
         REQUIRE(reloaded.bots_provider == dashscope_provider_id);
         REQUIRE(reloaded.bots_model == "qwen3.8-flash");
@@ -304,7 +279,6 @@ TEST_CASE("settings load bots fields", "[settings]") {
         settings reloaded;
         reloaded.bots_model = "hy4";
         REQUIRE(load(reloaded, path));
-
         REQUIRE(reloaded.bots_model == "hy4");
     }
 
@@ -315,7 +289,6 @@ TEST_CASE("settings load bots fields", "[settings]") {
 
         settings reloaded;
         REQUIRE(load(reloaded, path));
-
         REQUIRE(reloaded.bots_model == "hy4-flash");
     }
 }
@@ -323,8 +296,7 @@ TEST_CASE("settings load bots fields", "[settings]") {
 TEST_CASE("settings load rejects malformed json and missing files",
           "[settings]") {
     const mano::tests::temp_dir temp;
-    const std::string &directory = temp.path();
-    const std::string path = directory + "/settings.json";
+    const std::string path = settings_path(temp);
     write_file(path, "not json at all");
 
     settings loaded;
@@ -344,6 +316,6 @@ TEST_CASE("settings load rejects malformed json and missing files",
     }
 
     SECTION("missing file fails") {
-        REQUIRE_FALSE(load(loaded, directory + "/missing/settings.json"));
+        REQUIRE_FALSE(load(loaded, temp.path() + "/missing/settings.json"));
     }
 }

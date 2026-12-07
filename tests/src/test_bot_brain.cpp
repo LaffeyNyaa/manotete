@@ -1,5 +1,9 @@
+#include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -42,8 +46,6 @@ chat_tool_call tool_call(std::string name, std::string arguments) {
     return result;
 }
 
-/** A linear map a - b - c plus the unlinked d, the smallest graph that
-    exercises every path answer. */
 map test_map() {
     map map_data;
     map_data.scene_add("a", 0.0f, 0.0f, 0.0f, 0.0f);
@@ -55,6 +57,21 @@ map test_map() {
     return map_data;
 }
 
+bot_action apply(std::string name, std::string arguments, const map &map_data,
+                 std::vector<std::string> expressions = {}) {
+    return bot_apply_tool_calls(
+        {tool_call(std::move(name), std::move(arguments))}, map_data, 0,
+
+        std::move(expressions));
+}
+
+chat_message message(std::string role, std::string content = {}) {
+    chat_message result;
+    result.role = std::move(role);
+    result.content = std::move(content);
+    return result;
+}
+
 } // namespace
 
 TEST_CASE("the system prompt is one fixed instruction plus the persona",
@@ -62,52 +79,42 @@ TEST_CASE("the system prompt is one fixed instruction plus the persona",
     REQUIRE(
         bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Female) ==
         "You are a character in the game world, and you play Miko. You are "
-        "female. Your "
-        "replies are treated directly as your speech; you cannot speak "
-        "while the speech cooldown is active. Your speech is perceived by "
-        "everyone in the current scene as text. When the room synthesizes "
-        "voices, everyone in the current scene hears it too, and the sound "
-        "carries to everyone within earshot in nearby scenes. You can call "
-        "tools regardless of the speech cooldown. Your speech is spoken "
-        "dialogue only: never narrate facial expressions, gestures, "
-        "actions or inner thoughts, and never put anything in parentheses "
-        "or brackets; say everything out loud as plain spoken sentences. "
-        "Say exactly one sentence per reply; you will be prompted again "
-        "after each delivered utterance, so continue longer thoughts over "
-        "your following replies. Never speak to yourself: you never answer "
-        "or continue your own utterances, and you only speak when somebody "
-        "else can perceive you.\n\n"
+        "female. Your replies are treated directly as your speech; you "
+        "cannot speak while the speech cooldown is active. Your speech is "
+        "perceived by everyone in the current scene as text. When the room "
+        "synthesizes voices, everyone in the current scene hears it too, and "
+        "the sound carries to everyone within earshot in nearby scenes. You "
+        "can call tools regardless of the speech cooldown. Your speech is "
+        "spoken dialogue only: never narrate facial expressions, gestures, "
+        "actions or inner thoughts, and never put anything in parentheses or "
+        "brackets; say everything out loud as plain spoken sentences. Say "
+        "exactly one sentence per reply; you will be prompted again after "
+        "each delivered utterance, so continue longer thoughts over your "
+        "following replies. Never speak to yourself: you never answer or "
+        "continue your own utterances, and you only speak when somebody else "
+        "can perceive you.\n\n"
         "Your persona is as follows:\n\n---\nA shrine keeper.\n---");
 }
 
 TEST_CASE("the gender sentence uses one fixed English word", "[net][bots]") {
-    const std::string female =
-        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Female);
+    const std::array<
+        std::tuple<gender_kind, std::string_view, std::string_view>, 3>
+        words{{{gender_kind::Female, "female", "Alice"},
+               {gender_kind::Male, "male", "Bob"},
+               {gender_kind::Other, "other", "Rin"}}};
 
-    const std::string male =
-        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Male);
+    for (const auto &[gender, word, name] : words) {
+        REQUIRE(bot_gender_word(gender) == word);
 
-    const std::string other =
-        bot_system_prompt("Miko", "A shrine keeper.", gender_kind::Other);
+        REQUIRE(bot_present_label(name, gender) ==
+                std::string(name) + " (" + std::string(word) + ")");
 
-    REQUIRE(female.find("and you play Miko. You are female. Your replies") !=
-            std::string::npos);
+        const std::string prompt =
+            bot_system_prompt("Miko", "A shrine keeper.", gender);
 
-    REQUIRE(male.find("and you play Miko. You are male. Your replies") !=
-            std::string::npos);
-
-    REQUIRE(other.find("and you play Miko. You are other. Your replies") !=
-            std::string::npos);
-
-    REQUIRE(bot_gender_word(gender_kind::Female) == "female");
-    REQUIRE(bot_gender_word(gender_kind::Male) == "male");
-    REQUIRE(bot_gender_word(gender_kind::Other) == "other");
-
-    REQUIRE(bot_present_label("Alice", gender_kind::Female) ==
-            "Alice (female)");
-
-    REQUIRE(bot_present_label("Bob", gender_kind::Male) == "Bob (male)");
-    REQUIRE(bot_present_label("Rin", gender_kind::Other) == "Rin (other)");
+        REQUIRE(prompt.find("and you play Miko. You are " + std::string(word) +
+                            ". Your replies") != std::string::npos);
+    }
 }
 
 TEST_CASE("the system prompt embeds the world background only when it exists",
@@ -145,10 +152,7 @@ TEST_CASE("the situational prompt names the scene and the company",
                          bot_present_label("Bob", gender_kind::Male)}) ==
 
             "Current scene: Hall. Present here: Alice (female), Bob (male).");
-}
 
-TEST_CASE("the situational prompt reports nearby listeners instead of silence",
-          "[net][bots]") {
     REQUIRE(bot_situational_prompt("Hall", {}, true) ==
             "Current scene: Hall. Nobody is in this scene, but people nearby "
             "can hear you.");
@@ -193,9 +197,7 @@ TEST_CASE("the tool list offers only the tools the room can satisfy",
 
     REQUIRE_FALSE(tone.contains("required"));
 
-    const nlohmann::json noop = nlohmann::json::parse(tools[4].parameters_json);
-
-    REQUIRE(noop ==
+    REQUIRE(nlohmann::json::parse(tools[4].parameters_json) ==
             nlohmann::json::parse(R"({"type":"object","properties":{}})"));
 
     const std::vector<chat_tool> bare = bot_tools({}, false);
@@ -221,274 +223,265 @@ TEST_CASE("the tool list offers only the tools the room can satisfy",
 TEST_CASE("tool calls apply the room actions they ask for", "[net][bots]") {
     const map map_data = test_map();
 
-    SECTION("an adjacent move resolves folded names") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("move_to_adjacent_scene", R"({"scene":"  B  "})")},
+    struct tool_case {
+        std::string name;
+        std::string arguments;
+        std::vector<std::string> expressions;
+        bool move;
+        std::int32_t scene;
+        bool expression;
+        std::uint32_t expression_index;
+        bool noop;
+        std::string result;
+        bot_tool_result_kind kind;
+        std::vector<std::string> params;
+    };
 
-            map_data, 0, {});
+    const std::vector<tool_case> cases{{"move_to_adjacent_scene",
+                                        R"({"scene":"  B  "})",
+                                        {},
 
-        REQUIRE(action.move);
-        REQUIRE(action.scene == 1);
-        REQUIRE(action.results == std::vector<std::string>{"You moved to b."});
+                                        true,
+                                        1,
+                                        false,
+                                        0,
+                                        false,
+                                        "You moved to b.",
+                                        bot_tool_result_kind::Moved,
+                                        {"b"}},
+
+                                       {"move_to_adjacent_scene",
+                                        R"({"scene":"c"})",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "That scene is not adjacent to you.",
+                                        bot_tool_result_kind::NotAdjacent,
+                                        {}},
+
+                                       {"move_to_adjacent_scene",
+                                        R"({"scene":"z"})",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "Unknown scene.",
+                                        bot_tool_result_kind::UnknownScene,
+                                        {}},
+
+                                       {"query_path_to_scene",
+                                        R"({"scene":"c"})",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "The path is: b, c.",
+                                        bot_tool_result_kind::PathFound,
+                                        {"b, c"}},
+
+                                       {"query_path_to_scene",
+                                        R"({"scene":"a"})",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "You are already in a.",
+                                        bot_tool_result_kind::AlreadyThere,
+                                        {"a"}},
+
+                                       {"query_path_to_scene",
+                                        R"({"scene":"d"})",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "No path leads to d.",
+                                        bot_tool_result_kind::PathNone,
+                                        {"d"}},
+
+                                       {"switch_expression",
+                                        R"({"expression":"Happy"})",
+                                        {"Happy", "Angry"},
+
+                                        false,
+                                        0,
+                                        true,
+                                        0,
+                                        false,
+                                        "Your expression is now Happy.",
+                                        bot_tool_result_kind::ExpressionSet,
+                                        {"Happy"}},
+
+                                       {"switch_expression",
+                                        R"({"expression":"Sad"})",
+                                        {"Happy", "Angry"},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "Unknown expression.",
+                                        bot_tool_result_kind::UnknownExpression,
+                                        {}},
+
+                                       {"do_nothing",
+                                        "{}",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        true,
+                                        "You do nothing.",
+                                        bot_tool_result_kind::Nothing,
+                                        {}},
+
+                                       {"move_to_adjacent_scene",
+                                        "not-json",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "Unknown scene.",
+                                        bot_tool_result_kind::UnknownScene,
+                                        {}},
+
+                                       {"switch_expression",
+                                        "not-json",
+                                        {"Happy"},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "Unknown expression.",
+                                        bot_tool_result_kind::UnknownExpression,
+                                        {}},
+
+                                       {"teleport_home",
+                                        "{}",
+                                        {},
+
+                                        false,
+                                        0,
+                                        false,
+                                        0,
+                                        false,
+                                        "Unknown tool.",
+                                        bot_tool_result_kind::UnknownTool,
+                                        {"teleport_home"}}};
+
+    for (const tool_case &data : cases) {
+        const bot_action action =
+            bot_apply_tool_calls({tool_call(data.name, data.arguments)},
+
+                                 map_data, 0, data.expressions);
+
+        REQUIRE(action.move == data.move);
+        REQUIRE(action.scene == data.scene);
+        REQUIRE(action.expression == data.expression);
+        REQUIRE(action.expression_index == data.expression_index);
+        REQUIRE(action.noop == data.noop);
+        REQUIRE(action.results == std::vector<std::string>{data.result});
 
         REQUIRE(action.result_kinds ==
-                std::vector<bot_tool_result_kind>{bot_tool_result_kind::Moved});
+                std::vector<bot_tool_result_kind>{data.kind});
 
-        REQUIRE(action.result_params == std::vector<std::string>{"b"});
+        REQUIRE(action.result_params == data.params);
     }
 
-    SECTION("a non-adjacent scene is refused without moving") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("move_to_adjacent_scene", R"({"scene":"c"})")}, map_data,
+    const bot_action composed = bot_apply_tool_calls(
 
-            0, {});
+        {tool_call("move_to_adjacent_scene", R"({"scene":"b"})"),
+         tool_call("switch_expression", R"({"expression":"Angry"})")},
 
-        REQUIRE_FALSE(action.move);
+        map_data, 0, {"Happy", "Angry"});
 
-        REQUIRE(action.results ==
-                std::vector<std::string>{"That scene is not adjacent to you."});
+    REQUIRE(composed.move);
+    REQUIRE(composed.scene == 1);
+    REQUIRE(composed.expression);
+    REQUIRE(composed.expression_index == 1);
 
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::NotAdjacent});
+    REQUIRE(composed.results ==
 
-        REQUIRE(action.result_params.empty());
-    }
+            std::vector<std::string>{"You moved to b.",
+                                     "Your expression is now Angry."});
 
-    SECTION("an unknown scene is refused without moving") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("move_to_adjacent_scene", R"({"scene":"z"})")}, map_data,
+    REQUIRE(composed.result_kinds == std::vector<bot_tool_result_kind>{
+                                         bot_tool_result_kind::Moved,
+                                         bot_tool_result_kind::ExpressionSet});
 
-            0, {});
-
-        REQUIRE_FALSE(action.move);
-        REQUIRE(action.results == std::vector<std::string>{"Unknown scene."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::UnknownScene});
-
-        REQUIRE(action.result_params.empty());
-    }
-
-    SECTION("a path query lists the scenes between the two ends") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("query_path_to_scene", R"({"scene":"c"})")}, map_data, 0,
-
-            {});
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{"The path is: b, c."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::PathFound});
-
-        REQUIRE(action.result_params == std::vector<std::string>{"b, c"});
-    }
-
-    SECTION("a path query to the standing scene reports already there") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("query_path_to_scene", R"({"scene":"a"})")}, map_data, 0,
-
-            {});
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{"You are already in a."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::AlreadyThere});
-
-        REQUIRE(action.result_params == std::vector<std::string>{"a"});
-    }
-
-    SECTION("an unreachable target says so") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("query_path_to_scene", R"({"scene":"d"})")}, map_data, 0,
-
-            {});
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{"No path leads to d."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::PathNone});
-
-        REQUIRE(action.result_params == std::vector<std::string>{"d"});
-    }
-
-    SECTION("an expression switch applies by name") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("switch_expression", R"({"expression":"Happy"})")},
-
-            map_data, 0, {"Happy", "Angry"});
-
-        REQUIRE(action.expression);
-        REQUIRE(action.expression_index == 0);
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{"Your expression is now Happy."});
-
-        REQUIRE(action.result_kinds ==
-                std::vector<bot_tool_result_kind>{
-                    bot_tool_result_kind::ExpressionSet});
-
-        REQUIRE(action.result_params == std::vector<std::string>{"Happy"});
-    }
-
-    SECTION("an unknown expression is refused") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("switch_expression", R"({"expression":"Sad"})")},
-
-            map_data, 0, {"Happy", "Angry"});
-
-        REQUIRE_FALSE(action.expression);
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{"Unknown expression."});
-
-        REQUIRE(action.result_kinds ==
-                std::vector<bot_tool_result_kind>{
-                    bot_tool_result_kind::UnknownExpression});
-
-        REQUIRE(action.result_params.empty());
-    }
-
-    SECTION("doing nothing is an explicit action") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("do_nothing", "{}")}, map_data, 0, {});
-
-        REQUIRE(action.noop);
-        REQUIRE(action.results == std::vector<std::string>{"You do nothing."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::Nothing});
-
-        REQUIRE(action.result_params.empty());
-    }
-
-    SECTION("several calls compose and report in call order") {
-        const bot_action action = bot_apply_tool_calls(
-
-            {tool_call("move_to_adjacent_scene", R"({"scene":"b"})"),
-             tool_call("switch_expression", R"({"expression":"Angry"})")},
-
-            map_data, 0, {"Happy", "Angry"});
-
-        REQUIRE(action.move);
-        REQUIRE(action.scene == 1);
-        REQUIRE(action.expression);
-        REQUIRE(action.expression_index == 1);
-        REQUIRE(action.results.size() == 2);
-        REQUIRE(action.results[0] == "You moved to b.");
-        REQUIRE(action.results[1] == "Your expression is now Angry.");
-
-        REQUIRE(action.result_kinds ==
-                std::vector<bot_tool_result_kind>{
-                    bot_tool_result_kind::Moved,
-                    bot_tool_result_kind::ExpressionSet});
-
-        REQUIRE(action.result_params == std::vector<std::string>{"b", "Angry"});
-    }
-
-    SECTION("broken arguments fail their one call without throwing") {
-        const bot_action moved = bot_apply_tool_calls(
-            {tool_call("move_to_adjacent_scene", "not-json")}, map_data, 0, {});
-
-        REQUIRE(moved.results == std::vector<std::string>{"Unknown scene."});
-
-        REQUIRE(moved.result_kinds == std::vector<bot_tool_result_kind>{
-                                          bot_tool_result_kind::UnknownScene});
-
-        REQUIRE(moved.result_params.empty());
-
-        const bot_action switched =
-            bot_apply_tool_calls({tool_call("switch_expression", "not-json")},
-
-                                 map_data, 0, {"Happy"});
-
-        REQUIRE(switched.results ==
-                std::vector<std::string>{"Unknown expression."});
-
-        REQUIRE(switched.result_kinds ==
-                std::vector<bot_tool_result_kind>{
-                    bot_tool_result_kind::UnknownExpression});
-
-        REQUIRE(switched.result_params.empty());
-    }
-
-    SECTION("an unknown tool is refused") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("teleport_home", "{}")}, map_data, 0, {});
-
-        REQUIRE(action.results == std::vector<std::string>{"Unknown tool."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::UnknownTool});
-
-        REQUIRE(action.result_params ==
-                std::vector<std::string>{"teleport_home"});
-    }
+    REQUIRE(composed.result_params == std::vector<std::string>{"b", "Angry"});
 }
 
 TEST_CASE("the tone tool sets, clears and rejects tones", "[net][bots]") {
     const map map_data = test_map();
 
-    SECTION("a listed tone becomes the action's tone") {
+    struct tone_case {
+        std::string arguments;
+        bool tone_set;
+        tts_tone tone;
+        std::string result;
+        bot_tool_result_kind kind;
+    };
+
+    const std::vector<tone_case> cases{
+        {R"({"tone":"happy"})", true, tts_tone::Happy, "Tone set to happy.",
+         bot_tool_result_kind::ToneSet},
+
+        {"{}", true, tts_tone::Default, "Tone cleared.",
+         bot_tool_result_kind::ToneCleared},
+
+        {R"({"tone":"singing"})", false, tts_tone::Default,
+         "Unknown tone. Available tones: happy, sad, angry, gentle, excited, "
+         "fearful.",
+         bot_tool_result_kind::UnknownTone}};
+
+    for (const tone_case &data : cases) {
         const bot_action action = bot_apply_tool_calls(
-            {tool_call("set_delivery_tone", R"({"tone":"happy"})")}, map_data,
+            {tool_call("set_delivery_tone", data.arguments)}, map_data, 0, {});
 
-            0, {});
+        REQUIRE(action.tone_set == data.tone_set);
+        REQUIRE(action.tone == data.tone);
+        REQUIRE(action.results == std::vector<std::string>{data.result});
 
-        REQUIRE(action.tone_set);
-        REQUIRE(action.tone == tts_tone::Happy);
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{"Tone set to happy."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::ToneSet});
+        REQUIRE(action.result_kinds ==
+                std::vector<bot_tool_result_kind>{data.kind});
     }
 
-    SECTION("omitting the tone clears it") {
-        const bot_action omitted = bot_apply_tool_calls(
-            {tool_call("set_delivery_tone", "{}")}, map_data, 0, {});
+    REQUIRE(apply("set_delivery_tone", "{}", map_data).result_params ==
+            std::vector<std::string>{""});
 
-        REQUIRE(omitted.tone_set);
-        REQUIRE(omitted.tone == tts_tone::Default);
+    const bot_action empty =
+        apply("set_delivery_tone", R"({"tone":""})", map_data);
 
-        REQUIRE(omitted.results == std::vector<std::string>{"Tone cleared."});
+    REQUIRE(empty.tone_set);
+    REQUIRE(empty.tone == tts_tone::Default);
 
-        REQUIRE(omitted.result_kinds == std::vector<bot_tool_result_kind>{
-                                            bot_tool_result_kind::ToneCleared});
-
-        REQUIRE(omitted.result_params == std::vector<std::string>{""});
-
-        const bot_action empty = bot_apply_tool_calls(
-            {tool_call("set_delivery_tone", R"({"tone":""})")}, map_data, 0,
-
-            {});
-
-        REQUIRE(empty.tone_set);
-        REQUIRE(empty.tone == tts_tone::Default);
-    }
-
-    SECTION("an unlisted tone is refused and the action stays untouched") {
-        const bot_action action = bot_apply_tool_calls(
-            {tool_call("set_delivery_tone", R"({"tone":"singing"})")}, map_data,
-
-            0, {});
-
-        REQUIRE_FALSE(action.tone_set);
-        REQUIRE(action.tone == tts_tone::Default);
-
-        REQUIRE(action.results ==
-                std::vector<std::string>{
-                    "Unknown tone. Available tones: happy, sad, angry, gentle, "
-                    "excited, fearful."});
-
-        REQUIRE(action.result_kinds == std::vector<bot_tool_result_kind>{
-                                           bot_tool_result_kind::UnknownTone});
-
-        REQUIRE(action.result_params.empty());
-    }
+    REQUIRE(apply("set_delivery_tone", R"({"tone":"singing"})", map_data)
+                .result_params.empty());
 }
 
 TEST_CASE("only a listed tone token names a tone", "[net][bots]") {
@@ -510,13 +503,11 @@ TEST_CASE("the tool argument reads the one string a call carries",
 TEST_CASE("the scene path walks the adjacency graph", "[net][bots]") {
     const map map_data = test_map();
 
-    const std::vector<std::int32_t> forward = bot_path_to_scene(map_data, 0, 2);
+    REQUIRE(bot_path_to_scene(map_data, 0, 2) ==
+            std::vector<std::int32_t>{1, 2});
 
-    REQUIRE(forward == std::vector<std::int32_t>{1, 2});
-
-    const std::vector<std::int32_t> back = bot_path_to_scene(map_data, 2, 0);
-
-    REQUIRE(back == std::vector<std::int32_t>{1, 0});
+    REQUIRE(bot_path_to_scene(map_data, 2, 0) ==
+            std::vector<std::int32_t>{1, 0});
 
     REQUIRE(bot_path_to_scene(map_data, 0, 3).empty());
     REQUIRE(bot_path_to_scene(map_data, 0, 0).empty());
@@ -534,39 +525,24 @@ TEST_CASE("the thinking budget depends on the model", "[net][bots]") {
 TEST_CASE("compression starts past the token threshold", "[net][bots]") {
     chat_usage usage;
     usage.total_tokens = 200000;
-
     REQUIRE_FALSE(bot_context_needs_compression(usage));
 
     usage.total_tokens = 200001;
-
     REQUIRE(bot_context_needs_compression(usage));
 }
 
 TEST_CASE("the transcript serializes one line per provider message",
           "[net][bots]") {
-    chat_message system;
-    system.role = "system";
-    system.content = "Be polite.";
-
-    chat_message heard;
-    heard.role = "user";
-    heard.content = "Alice says: hi";
-
-    chat_message said;
-    said.role = "assistant";
-    said.content = "Hello there.";
-
-    chat_message called;
-    called.role = "assistant";
+    chat_message called = message("assistant");
 
     called.tool_calls.push_back(
         tool_call("move_to_adjacent_scene", R"({"scene":"b"})"));
 
-    chat_message tool;
-    tool.role = "tool";
-    tool.content = "You moved to b.";
+    REQUIRE(bot_transcript_text({message("system", "Be polite."),
+                                 message("user", "Alice says: hi"),
+                                 message("assistant", "Hello there."), called,
+                                 message("tool", "You moved to b.")}) ==
 
-    REQUIRE(bot_transcript_text({system, heard, said, called, tool}) ==
             "[system] Be polite.\n"
             "Alice says: hi\n"
             "You said: Hello there.\n"
@@ -576,9 +552,7 @@ TEST_CASE("the transcript serializes one line per provider message",
 
 TEST_CASE("the compression call carries the instruction and the transcript",
           "[net][bots]") {
-    chat_message heard;
-    heard.role = "user";
-    heard.content = "Alice says: hi";
+    const chat_message heard = message("user", "Alice says: hi");
 
     const std::vector<chat_message> messages =
         bot_compression_messages({heard});

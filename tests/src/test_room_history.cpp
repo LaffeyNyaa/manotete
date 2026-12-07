@@ -1,4 +1,5 @@
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -33,7 +34,6 @@ player make_player(std::uint32_t id, std::string_view nickname,
                    std::string_view character_name, std::int32_t scene,
                    bool bot) {
     player member;
-
     member.info.id = id;
     member.info.joined = 1;
     member.info.in_game = 1;
@@ -67,6 +67,60 @@ message_history_line make_line(std::string_view name, std::string_view text,
     return line;
 }
 
+room restored(const message_history_line *lines, std::size_t count) {
+    room target;
+    restore_history(target, lines, count);
+    return target;
+}
+
+room chat_room() {
+    room target;
+    target.self_id = 1;
+
+    target.players = {make_player(1, "me", "Self", 0, false),
+                      make_player(2, "bot", "Hiro", 0, true)};
+
+    return target;
+}
+
+replay_source bot_replay(std::uint32_t utterance, bool preset_voiced = false) {
+    replay_source source;
+
+    source.map.id = "map";
+    source.map.name = "Map";
+    source.map.spawn_scene = 0;
+    source.map.scenes.emplace_back();
+    source.map.scenes.front().name = "Hall";
+    source.map.scenes.front().position = {0.0f, 0.0f, 0.0f};
+
+    event snapshot;
+    snapshot.time_ms = 0;
+    snapshot.kind = event_kind::Room;
+    snapshot.room.state.capacity = 4;
+    snapshot.room.state.count = 1;
+
+    snapshot.room.state.players[0] =
+        make_player(2, "bot", "Hiro", 0, true).info;
+
+    event utterance_event;
+    utterance_event.time_ms = 10;
+    utterance_event.kind = event_kind::Chat;
+    utterance_event.chat.speaker = 2;
+    utterance_event.chat.text = "hello";
+    utterance_event.chat.utterance = utterance;
+    utterance_event.chat.preset_voiced = preset_voiced;
+
+    source.events = {snapshot, utterance_event};
+    return source;
+}
+
+room replayed(const replay_source &source) {
+    room target = base_room(source);
+    replay_cursor cursor;
+    apply_events_up_to(target, source, 100, cursor);
+    return target;
+}
+
 } // namespace
 
 TEST_CASE("a room snapshot carries the online speech backend flags", "[play]") {
@@ -77,7 +131,6 @@ TEST_CASE("a room snapshot carries the online speech backend flags", "[play]") {
     state.voice_fish = 1;
 
     room target;
-
     apply_room_state(target, state, false);
 
     REQUIRE(target.voice_online);
@@ -91,9 +144,7 @@ TEST_CASE("restored history keeps a computer player's marker", "[play]") {
         const std::array lines{make_line("Hiro", "one", color, true),
                                make_line("Hiro", "two", color, true)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 1);
         REQUIRE(target.history.front().bot);
@@ -104,9 +155,7 @@ TEST_CASE("restored history keeps a computer player's marker", "[play]") {
         const std::array lines{make_line("Hiro", "one", color, false),
                                make_line("Hiro", "two", color, true)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 2);
         REQUIRE_FALSE(target.history[0].bot);
@@ -116,9 +165,7 @@ TEST_CASE("restored history keeps a computer player's marker", "[play]") {
     SECTION("the marker and color survive the restore") {
         const std::array lines{make_line("Hiro", "hello", color, true)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 1);
         REQUIRE(target.history.front().bot);
@@ -135,9 +182,7 @@ TEST_CASE("restored history keeps the voice marker without utterance ids",
         const std::array lines{make_line("Hiro", "one", color, true, true),
                                make_line("Hiro", "two", color, true, true)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 1);
         REQUIRE(target.history.front().voiced);
@@ -149,30 +194,19 @@ TEST_CASE("restored history keeps the voice marker without utterance ids",
         const std::array lines{make_line("Hiro", "one", color, true, true),
                                make_line("Hiro", "two", color, true, false)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 2);
         REQUIRE(target.history[0].voiced);
         REQUIRE_FALSE(target.history[1].voiced);
-
-        /** A restored line cannot know its utterance ids, so a live line never
-            merges its own utterances into the restored text. */
         REQUIRE(target.history[0].utterances.empty());
-
         REQUIRE(target.history[1].utterances.empty());
     }
 }
 
 TEST_CASE("a voiced utterance records its ids only while it keeps the run",
           "[play]") {
-    room target;
-
-    target.self_id = 1;
-
-    target.players = {make_player(1, "me", "Self", 0, false),
-                      make_player(2, "bot", "Hiro", 0, true)};
+    room target = chat_room();
 
     SECTION("consecutive voiced lines merge and keep every utterance") {
         handle_chat(target, 2, "hello", 41);
@@ -207,40 +241,7 @@ TEST_CASE("a voiced utterance records its ids only while it keeps the run",
 }
 
 TEST_CASE("a replayed voiced utterance marks the history line", "[play]") {
-    replay_source source;
-
-    source.map.id = "map";
-    source.map.name = "Map";
-    source.map.spawn_scene = 0;
-    source.map.scenes.emplace_back();
-    source.map.scenes.front().name = "Hall";
-    source.map.scenes.front().position = {0.0f, 0.0f, 0.0f};
-
-    event snapshot;
-
-    snapshot.time_ms = 0;
-    snapshot.kind = event_kind::Room;
-    snapshot.room.state.capacity = 4;
-    snapshot.room.state.count = 1;
-
-    snapshot.room.state.players[0] =
-        make_player(2, "bot", "Hiro", 0, true).info;
-
-    event utterance;
-
-    utterance.time_ms = 10;
-    utterance.kind = event_kind::Chat;
-    utterance.chat.speaker = 2;
-    utterance.chat.text = "hello";
-    utterance.chat.utterance = 9;
-
-    source.events = {snapshot, utterance};
-
-    room target = base_room(source);
-
-    replay_cursor cursor;
-
-    apply_events_up_to(target, source, 100, cursor);
+    const room target = replayed(bot_replay(9));
 
     REQUIRE(target.history.size() == 1);
     REQUIRE(target.history.front().voiced);
@@ -261,9 +262,7 @@ TEST_CASE("restored history keeps the preset voice marker", "[play]") {
             make_line("Hiro", "one", color, true, true, true),
             make_line("Hiro", "two", color, true, true, true)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 1);
         REQUIRE(target.history.front().voiced);
@@ -275,9 +274,7 @@ TEST_CASE("restored history keeps the preset voice marker", "[play]") {
             make_line("Hiro", "one", color, true, true, true),
             make_line("Hiro", "two", color, true, true, false)};
 
-        room target;
-
-        restore_history(target, lines.data(), lines.size());
+        const room target = restored(lines.data(), lines.size());
 
         REQUIRE(target.history.size() == 2);
         REQUIRE(target.history[0].preset_voiced);
@@ -286,12 +283,7 @@ TEST_CASE("restored history keeps the preset voice marker", "[play]") {
 }
 
 TEST_CASE("a preset utterance marks the dialog and history", "[play]") {
-    room target;
-
-    target.self_id = 1;
-
-    target.players = {make_player(1, "me", "Self", 0, false),
-                      make_player(2, "bot", "Hiro", 0, true)};
+    room target = chat_room();
 
     handle_chat(target, 2, "hello", 41, true);
 
@@ -318,41 +310,7 @@ TEST_CASE("a preset utterance marks the dialog and history", "[play]") {
 }
 
 TEST_CASE("a replayed preset utterance marks the history line", "[play]") {
-    replay_source source;
-
-    source.map.id = "map";
-    source.map.name = "Map";
-    source.map.spawn_scene = 0;
-    source.map.scenes.emplace_back();
-    source.map.scenes.front().name = "Hall";
-    source.map.scenes.front().position = {0.0f, 0.0f, 0.0f};
-
-    event snapshot;
-
-    snapshot.time_ms = 0;
-    snapshot.kind = event_kind::Room;
-    snapshot.room.state.capacity = 4;
-    snapshot.room.state.count = 1;
-
-    snapshot.room.state.players[0] =
-        make_player(2, "bot", "Hiro", 0, true).info;
-
-    event utterance;
-
-    utterance.time_ms = 10;
-    utterance.kind = event_kind::Chat;
-    utterance.chat.speaker = 2;
-    utterance.chat.text = "hello";
-    utterance.chat.utterance = 9;
-    utterance.chat.preset_voiced = true;
-
-    source.events = {snapshot, utterance};
-
-    room target = base_room(source);
-
-    replay_cursor cursor;
-
-    apply_events_up_to(target, source, 100, cursor);
+    const room target = replayed(bot_replay(9, true));
 
     REQUIRE(target.history.size() == 1);
 
@@ -366,12 +324,7 @@ TEST_CASE("a replayed preset utterance marks the history line", "[play]") {
 
 TEST_CASE("a computer player's utterance is marked in the dialog and history",
           "[play]") {
-    room target;
-
-    target.self_id = 1;
-
-    target.players = {make_player(1, "me", "Self", 0, false),
-                      make_player(2, "bot", "Hiro", 0, true)};
+    room target = chat_room();
 
     handle_chat(target, 2, "hello");
 
@@ -384,12 +337,7 @@ TEST_CASE("a computer player's utterance is marked in the dialog and history",
 }
 
 TEST_CASE("a person's utterance clears the computer player marker", "[play]") {
-    room target;
-
-    target.self_id = 1;
-
-    target.players = {make_player(1, "me", "Self", 0, false),
-                      make_player(2, "bot", "Hiro", 0, true)};
+    room target = chat_room();
 
     handle_chat(target, 2, "hello");
     handle_chat(target, 1, "welcome");
@@ -403,39 +351,7 @@ TEST_CASE("a person's utterance clears the computer player marker", "[play]") {
 
 TEST_CASE("a replayed utterance keeps the computer player marker",
           "[play][recording]") {
-    replay_source source;
-
-    source.map.id = "map";
-    source.map.name = "Map";
-    source.map.spawn_scene = 0;
-    source.map.scenes.emplace_back();
-    source.map.scenes.front().name = "Hall";
-    source.map.scenes.front().position = {0.0f, 0.0f, 0.0f};
-
-    event snapshot;
-
-    snapshot.time_ms = 0;
-    snapshot.kind = event_kind::Room;
-    snapshot.room.state.capacity = 4;
-    snapshot.room.state.count = 1;
-
-    snapshot.room.state.players[0] =
-        make_player(2, "bot", "Hiro", 0, true).info;
-
-    event utterance;
-
-    utterance.time_ms = 10;
-    utterance.kind = event_kind::Chat;
-    utterance.chat.speaker = 2;
-    utterance.chat.text = "hello";
-
-    source.events = {snapshot, utterance};
-
-    room target = base_room(source);
-
-    replay_cursor cursor;
-
-    apply_events_up_to(target, source, 100, cursor);
+    const room target = replayed(bot_replay(0));
 
     REQUIRE(target.history.size() == 1);
 

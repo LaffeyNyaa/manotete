@@ -1,7 +1,4 @@
-#include <array>
 #include <cstdint>
-#include <cstdio>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -11,6 +8,7 @@
 #include "mano/game/net/protocol.h"
 #include "mano/game/play/presentation.h"
 #include "mano/game/play/room.h"
+#include "mano/tests/test_i18n.h"
 
 namespace keys = mano::engine::i18n::key;
 using mano::game::net::wire_copy;
@@ -18,38 +16,9 @@ using mano::game::play::emit_room_notices;
 using mano::game::play::handle_chat;
 using mano::game::play::player;
 using mano::game::play::room;
+using mano::tests::message_named;
 
 namespace {
-
-/** The notice text `emit_room_notices` is expected to queue, built the same way
-    so a wrong key or a wrong name still fails the comparison. */
-std::string localized(std::string_view message, std::string_view name) {
-    std::array<char, mano::game::net::name_capacity + 16> buffer{};
-
-    const std::string text{name};
-
-    const std::string_view format = mano::engine::i18n::tr(message);
-
-    std::snprintf(buffer.data(), buffer.size(), format.data(), text.c_str());
-
-    return std::string(buffer.data());
-}
-
-/** Like `localized`, for a notice that names both a character and a scene. */
-std::string localized2(std::string_view message, std::string_view a,
-                       std::string_view b) {
-    std::array<char, mano::game::net::name_capacity * 2 + 16> buffer{};
-
-    const std::string first{a};
-    const std::string second{b};
-
-    const std::string_view format = mano::engine::i18n::tr(message);
-
-    std::snprintf(buffer.data(), buffer.size(), format.data(), first.c_str(),
-                  second.c_str());
-
-    return std::string(buffer.data());
-}
 
 player make_player(std::uint32_t id, std::string_view nickname,
                    std::string_view character, std::int32_t scene,
@@ -69,13 +38,25 @@ player make_player(std::uint32_t id, std::string_view nickname,
     return member;
 }
 
-} // namespace
-
-TEST_CASE("a player joining the room is announced by its own name", "[play]") {
+room notice_board() {
     mano::engine::i18n::set_language("zh");
 
     room board;
     board.self_id = 1;
+    return board;
+}
+
+std::string only_notice(room &board, const std::vector<player> &previous,
+                        const std::vector<player> &updated) {
+    emit_room_notices(board, previous, updated, 0);
+    REQUIRE(board.notices.size() == 1);
+    return board.notices.front().text;
+}
+
+} // namespace
+
+TEST_CASE("a player joining the room is announced by its own name", "[play]") {
+    room board = notice_board();
 
     const std::vector<player> previous{make_player(1, "me", "self", 0, true)};
 
@@ -83,20 +64,13 @@ TEST_CASE("a player joining the room is announced by its own name", "[play]") {
         make_player(1, "me", "self", 0, true),
         make_player(2, "understudy", "", -1, false)};
 
-    emit_room_notices(board, previous, updated, 0);
-
-    REQUIRE(board.notices.size() == 1);
-
-    REQUIRE(board.notices.front().text ==
-            localized(keys::playNoticeConnected, "understudy"));
+    REQUIRE(only_notice(board, previous, updated) ==
+            message_named(keys::playNoticeConnected, "understudy"));
 }
 
 TEST_CASE("a character appearing in the local scene is named, not its player",
           "[play]") {
-    mano::engine::i18n::set_language("zh");
-
-    room board;
-    board.self_id = 1;
+    room board = notice_board();
 
     SECTION("arriving from elsewhere") {
         const std::vector<player> previous{
@@ -107,12 +81,8 @@ TEST_CASE("a character appearing in the local scene is named, not its player",
             make_player(1, "me", "self", 0, true),
             make_player(2, "understudy", "Hiro", 0, true)};
 
-        emit_room_notices(board, previous, updated, 0);
-
-        REQUIRE(board.notices.size() == 1);
-
-        REQUIRE(board.notices.front().text ==
-                localized(keys::playNoticeArrived, "Hiro"));
+        REQUIRE(only_notice(board, previous, updated) ==
+                message_named(keys::playNoticeArrived, "Hiro"));
     }
 
     SECTION("picking a role in place") {
@@ -124,20 +94,13 @@ TEST_CASE("a character appearing in the local scene is named, not its player",
             make_player(1, "me", "self", 0, true),
             make_player(2, "understudy", "Hiro", 0, true)};
 
-        emit_room_notices(board, previous, updated, 0);
-
-        REQUIRE(board.notices.size() == 1);
-
-        REQUIRE(board.notices.front().text ==
-                localized(keys::playNoticeArrived, "Hiro"));
+        REQUIRE(only_notice(board, previous, updated) ==
+                message_named(keys::playNoticeArrived, "Hiro"));
     }
 }
 
 TEST_CASE("a character loaded into another scene raises no notice", "[play]") {
-    mano::engine::i18n::set_language("zh");
-
-    room board;
-    board.self_id = 1;
+    room board = notice_board();
 
     const std::vector<player> previous{
         make_player(1, "me", "self", 0, true),
@@ -154,10 +117,8 @@ TEST_CASE("a character loaded into another scene raises no notice", "[play]") {
 
 TEST_CASE("characters crossing the local scene are announced in order",
           "[play]") {
-    mano::engine::i18n::set_language("zh");
+    room board = notice_board();
 
-    room board;
-    board.self_id = 1;
     board.map.scenes.resize(3);
     board.map.scenes[0].name = "Hall";
     board.map.scenes[1].name = "Kitchen";
@@ -177,19 +138,17 @@ TEST_CASE("characters crossing the local scene are announced in order",
 
     REQUIRE(board.notices.size() == 2);
 
-    REQUIRE(board.notices[0].text ==
-            localized2(keys::playNoticeWentTo, "Hiro", "Kitchen"));
+    REQUIRE(
+        board.notices[0].text ==
+        mano::engine::i18n::format(keys::playNoticeWentTo, "Hiro", "Kitchen"));
 
     REQUIRE(board.notices[1].text ==
-            localized(keys::playNoticeArrived, "Kiang"));
+            message_named(keys::playNoticeArrived, "Kiang"));
 }
 
 TEST_CASE("a member leaving from the local scene is named after its player",
           "[play]") {
-    mano::engine::i18n::set_language("zh");
-
-    room board;
-    board.self_id = 1;
+    room board = notice_board();
 
     const std::vector<player> previous{
         make_player(1, "me", "self", 0, true),
@@ -197,19 +156,12 @@ TEST_CASE("a member leaving from the local scene is named after its player",
 
     const std::vector<player> updated{make_player(1, "me", "self", 0, true)};
 
-    emit_room_notices(board, previous, updated, 0);
-
-    REQUIRE(board.notices.size() == 1);
-
-    REQUIRE(board.notices.front().text ==
-            localized(keys::playNoticeDisconnected, "understudy"));
+    REQUIRE(only_notice(board, previous, updated) ==
+            message_named(keys::playNoticeDisconnected, "understudy"));
 }
 
 TEST_CASE("a member leaving from elsewhere is named after itself", "[play]") {
-    mano::engine::i18n::set_language("zh");
-
-    room board;
-    board.self_id = 1;
+    room board = notice_board();
 
     const std::vector<player> previous{
         make_player(1, "me", "self", 0, true),
@@ -223,55 +175,51 @@ TEST_CASE("a member leaving from elsewhere is named after itself", "[play]") {
     REQUIRE(board.notices.size() == 2);
 
     REQUIRE(board.notices[0].text ==
-            localized(keys::playNoticeDisconnected, "understudy"));
+            message_named(keys::playNoticeDisconnected, "understudy"));
 
     REQUIRE(board.notices[1].text ==
-            localized(keys::playNoticeDisconnected, "latecomer"));
+            message_named(keys::playNoticeDisconnected, "latecomer"));
 }
 
-TEST_CASE("the first snapshot of a room raises no notice", "[play]") {
-    mano::engine::i18n::set_language("zh");
+TEST_CASE("nothing is announced for a first snapshot or an invisible presence",
+          "[play]") {
+    SECTION("the first snapshot of a room raises no notice") {
+        room board = notice_board();
 
-    room board;
-    board.self_id = 1;
+        const std::vector<player> updated{
+            make_player(1, "me", "self", 0, true),
+            make_player(2, "understudy", "Hiro", 0, true)};
 
-    const std::vector<player> updated{
-        make_player(1, "me", "self", 0, true),
-        make_player(2, "understudy", "Hiro", 0, true)};
+        emit_room_notices(board, {}, updated, 0);
 
-    emit_room_notices(board, {}, updated, 0);
+        REQUIRE(board.notices.empty());
+    }
 
-    REQUIRE(board.notices.empty());
-}
+    SECTION("observers and unplayed presences raise no notice") {
+        room board = notice_board();
 
-TEST_CASE("observers and unplayed presences raise no notice", "[play]") {
-    mano::engine::i18n::set_language("zh");
+        player watcher = make_player(2, "watcher", "", -1, false);
+        watcher.info.observer = 1;
 
-    room board;
-    board.self_id = 1;
+        player presence = make_player(0x80000000u, "-", "Hiro", 0, true);
+        presence.info.virtual_role = 1;
+        presence.info.joined = 0;
 
-    player watcher = make_player(2, "watcher", "", -1, false);
-    watcher.info.observer = 1;
+        const std::vector<player> previous{
+            make_player(1, "me", "self", 0, true)};
 
-    player presence = make_player(0x80000000u, "-", "Hiro", 0, true);
-    presence.info.virtual_role = 1;
-    presence.info.joined = 0;
+        const std::vector<player> updated{make_player(1, "me", "self", 0, true),
+                                          watcher, presence};
 
-    const std::vector<player> previous{make_player(1, "me", "self", 0, true)};
+        emit_room_notices(board, previous, updated, 0);
 
-    const std::vector<player> updated{make_player(1, "me", "self", 0, true),
-                                      watcher, presence};
-
-    emit_room_notices(board, previous, updated, 0);
-
-    REQUIRE(board.notices.empty());
+        REQUIRE(board.notices.empty());
+    }
 }
 
 TEST_CASE("a voice never carries between floors", "[play]") {
-    mano::engine::i18n::set_language("zh");
+    room board = notice_board();
 
-    room board;
-    board.self_id = 1;
     board.map.scenes.resize(2);
     board.map.scenes[0].position = {0.0f, 0.0f, 0.0f};
 

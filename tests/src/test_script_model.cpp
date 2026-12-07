@@ -12,11 +12,12 @@
 
 namespace {
 
+namespace file = mano::engine::platform::file;
+
 using mano::game::data::character;
 using mano::game::data::map;
 using mano::game::data::music_track;
 using mano::game::data::name_trim;
-using mano::game::data::script_actor;
 using mano::game::data::script_assets;
 using mano::game::data::script_document;
 using mano::game::data::script_line;
@@ -150,17 +151,10 @@ TEST_CASE("script_assets collects and deduplicates referenced files",
 
         line.music_id = "bgm";
 
-        script_actor actor;
-        actor.character_id = character_id;
-        actor.expression = "smile";
-        line.actors.push_back(actor);
+        line.actors.push_back({character_id, "smile"});
         line.voice_ready = true;
         line.voice = "scripts/script_001/voices/s001_l001.mp3";
-
-        script_actor unknown;
-        unknown.character_id = "missing";
-        unknown.expression = "smile";
-        line.actors.push_back(unknown);
+        line.actors.push_back({"missing", "smile"});
 
         const std::vector<std::string> assets =
             script_assets(script, user_store);
@@ -173,30 +167,24 @@ TEST_CASE("script_assets collects and deduplicates referenced files",
         const int invalid_scene = script.scene_add("invalid", 99);
         const int invalid_line = script.line_add(invalid_scene, "skip");
 
-        script.scenes[static_cast<std::size_t>(invalid_scene)]
-            .lines[static_cast<std::size_t>(invalid_line)]
-            .music_id = "missing";
+        script_line &invalid =
+            script.scenes[static_cast<std::size_t>(invalid_scene)]
+                .lines[static_cast<std::size_t>(invalid_line)];
 
+        invalid.music_id = "missing";
         const int duplicate_scene = script.scene_add("repeat", 0);
 
         const int duplicate_line =
             script.line_add(static_cast<std::size_t>(duplicate_scene), "again");
 
-        script.scenes[static_cast<std::size_t>(duplicate_scene)]
-            .lines[static_cast<std::size_t>(duplicate_line)]
-            .music_id = "bgm";
+        script_line &duplicate =
+            script.scenes[static_cast<std::size_t>(duplicate_scene)]
+                .lines[static_cast<std::size_t>(duplicate_line)];
 
-        script.scenes[static_cast<std::size_t>(duplicate_scene)]
-            .lines[static_cast<std::size_t>(duplicate_line)]
-            .voice_ready = true;
-
-        script.scenes[static_cast<std::size_t>(duplicate_scene)]
-            .lines[static_cast<std::size_t>(duplicate_line)]
-            .voice = "scripts/script_001/voices/s001_l001.mp3";
-
-        script.scenes[static_cast<std::size_t>(duplicate_scene)]
-            .lines[static_cast<std::size_t>(duplicate_line)]
-            .actors.push_back(actor);
+        duplicate.music_id = "bgm";
+        duplicate.voice_ready = true;
+        duplicate.voice = "scripts/script_001/voices/s001_l001.mp3";
+        duplicate.actors.push_back({character_id, "smile"});
 
         REQUIRE(script_assets(script, user_store) == assets);
     }
@@ -243,41 +231,9 @@ TEST_CASE("load_scripts parses defensively", "[script]") {
     const temp_dir temp;
     const std::string &user_dir = temp.path();
 
-    const std::string script_dir =
-        mano::engine::platform::file::join(user_dir, "scripts/s_1");
-
-    mano::engine::platform::file::make_dir(script_dir);
-
-    write_file(mano::engine::platform::file::join(script_dir, "script.json"),
-               R"({
-                    "id": "s_1",
-                    "name": "intro",
-                    "map_id": "m_1",
-                    "scenes": [
-                        {
-                            "name": "hall",
-                            "map_scene": -4,
-                            "music_id": "legacy_scene_bgm",
-                            "lines": [
-                                {
-                                    "text": "hi",
-                                    "music_id": "bgm",
-                                    "voice": "v.mp3",
-                                    "voice_ready": true,
-                                    "actors": [
-                                        {"character_id": "c_1", "expression": "smile", "position": 2},
-                                        {"character_id": "c_1", "expression": "smile"},
-                                        {"character_id": "c_2", "expression": "smile", "position": 9},
-                                        {"character_id": "c_3", "expression": "smile"},
-                                        {"character_id": "c_4", "expression": "smile"}
-                                    ]
-                                },
-                                "bad line"
-                            ]
-                        },
-                        "bad scene"
-                    ]
-                })");
+    write_file(
+        file::join(user_dir, "scripts/s_1/script.json"),
+        R"({"id":"s_1","name":"intro","map_id":"m_1","scenes":[{"name":"hall","map_scene":-4,"music_id":"legacy_scene_bgm","lines":[{"text":"hi","music_id":"bgm","voice":"v.mp3","voice_ready":true,"actors":[{"character_id":"c_1","expression":"smile","position":2},{"character_id":"c_1","expression":"smile"},{"character_id":"c_2","expression":"smile","position":9},{"character_id":"c_3","expression":"smile"},{"character_id":"c_4","expression":"smile"}]},"bad line"]},"bad scene"]})");
 
     {
         store user_store(user_dir);
@@ -287,11 +243,9 @@ TEST_CASE("load_scripts parses defensively", "[script]") {
         REQUIRE(script.id == "intro");
         REQUIRE(script.name == "intro");
 
-        REQUIRE(mano::engine::platform::file::exists(
-            user_store.path("scripts/intro/script.json")));
+        REQUIRE(file::exists(user_store.path("scripts/intro/script.json")));
 
-        REQUIRE_FALSE(mano::engine::platform::file::exists(
-            user_store.path("scripts/s_1")));
+        REQUIRE_FALSE(file::exists(user_store.path("scripts/s_1")));
 
         REQUIRE(script.map_id == "m_1");
         REQUIRE(script.scenes.size() == 1);
@@ -319,14 +273,13 @@ TEST_CASE("script creation stays on disk only after save", "[script]") {
         REQUIRE(created.id == "Story");
         REQUIRE(created.name == "Story");
 
-        REQUIRE_FALSE(mano::engine::platform::file::exists(
-            user_store.script_dir(created) + "/script.json"));
+        REQUIRE_FALSE(
+            file::exists(user_store.script_dir(created) + "/script.json"));
 
         created.scene_add("hall", 0);
         user_store.script_save(created);
 
-        REQUIRE(mano::engine::platform::file::exists(
-            user_store.script_dir(created) + "/script.json"));
+        REQUIRE(file::exists(user_store.script_dir(created) + "/script.json"));
     }
 
     {
@@ -373,30 +326,9 @@ TEST_CASE("script lines without a valid tone load the default tone",
     const temp_dir temp;
     const std::string &user_dir = temp.path();
 
-    const std::string script_dir =
-        mano::engine::platform::file::join(user_dir, "scripts/s_1");
-
-    mano::engine::platform::file::make_dir(script_dir);
-
-    write_file(mano::engine::platform::file::join(script_dir, "script.json"),
-               R"({
-                    "id": "s_1",
-                    "name": "tones",
-                    "scenes": [
-                        {
-                            "name": "hall",
-                            "map_scene": 0,
-                            "lines": [
-                                {"text": "missing"},
-                                {"text": "too high", "tone": 99},
-                                {"text": "removed tone", "tone": 7},
-                                {"text": "negative", "tone": -1},
-                                {"text": "not an integer", "tone": "loud"},
-                                {"text": "valid", "tone": 6}
-                            ]
-                        }
-                    ]
-                })");
+    write_file(
+        file::join(user_dir, "scripts/s_1/script.json"),
+        R"({"id":"s_1","name":"tones","scenes":[{"name":"hall","map_scene":0,"lines":[{"text":"missing"},{"text":"too high","tone":99},{"text":"removed tone","tone":7},{"text":"negative","tone":-1},{"text":"not an integer","tone":"loud"},{"text":"valid","tone":6}]}]})");
 
     {
         store user_store(user_dir);

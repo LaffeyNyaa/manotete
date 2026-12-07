@@ -1,9 +1,6 @@
 #include <cstddef>
-#include <cstdint>
-#include <filesystem>
 #include <string>
-#include <string_view>
-#include <system_error>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,11 +20,14 @@ namespace i18n_keys = mano::engine::i18n::key;
 namespace file = mano::engine::platform::file;
 
 using mano::game::data::character;
+using mano::game::data::character_rename;
 using mano::game::data::export_character;
 using mano::game::data::export_map;
 using mano::game::data::import_character;
 using mano::game::data::import_map;
 using mano::game::data::map;
+using mano::game::data::map_rename;
+using mano::game::data::package_result;
 using mano::game::data::store;
 using mano::tests::localized;
 using mano::tests::message_named;
@@ -35,28 +35,11 @@ using mano::tests::temp_dir;
 using mano::tests::write_file;
 
 std::size_t entry_count(const std::string &directory) {
-    std::error_code error;
-    std::size_t count = 0;
-
-    for (const std::filesystem::directory_entry &item :
-         std::filesystem::directory_iterator(file::native_path(directory),
-                                             error)) {
-        static_cast<void>(item);
-        ++count;
-    }
-
-    REQUIRE_FALSE(error);
-    return count;
+    return file::entries(directory).size();
 }
 
 bool staging_leftover(const std::string &directory) {
-    std::error_code error;
-
-    for (const std::filesystem::directory_entry &item :
-         std::filesystem::directory_iterator(file::native_path(directory),
-                                             error)) {
-        const std::string name = item.path().filename().string();
-
+    for (const std::string &name : file::entries(directory)) {
         if (name.rfind(".manoimport_", 0) == 0 ||
             name.rfind(".manobackup_", 0) == 0 ||
             name.rfind(".manomove_", 0) == 0) {
@@ -64,66 +47,75 @@ bool staging_leftover(const std::string &directory) {
         }
     }
 
-    REQUIRE_FALSE(error);
     return false;
+}
+
+void expect_import_failure(store &target, bool character_kind,
+                           const std::string &path, const std::string &error) {
+    std::string imported_id;
+
+    const package_result result =
+        character_kind ? import_character(target, path, false, imported_id)
+                       : import_map(target, path, false, imported_id);
+
+    REQUIRE_FALSE(result.ok);
+    REQUIRE(result.error == error);
+    REQUIRE(imported_id.empty());
 }
 
 } // namespace
 
-TEST_CASE("default character names stay unique", "[data][names]") {
+TEST_CASE("default entity names stay unique", "[data][names]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-    const std::string base = localized(i18n_keys::characterNew);
 
-    {
-        store data(user_dir);
+    SECTION("characters") {
+        const std::string base = localized(i18n_keys::characterNew);
 
-        REQUIRE(data.character_create().name == base);
-        REQUIRE(data.character_create().name == base + " 2");
-        REQUIRE(data.character_create().name == base + " 3");
+        {
+            store data(user_dir);
+            REQUIRE(data.character_create().name == base);
+            REQUIRE(data.character_create().name == base + " 2");
+            REQUIRE(data.character_create().name == base + " 3");
+            REQUIRE(data.characters().size() == 3);
+            REQUIRE(data.characters()[0].id == base);
+            REQUIRE(data.characters()[2].id == base + " 3");
 
-        REQUIRE(data.characters().size() == 3);
-        REQUIRE(data.characters()[0].id == base);
-        REQUIRE(data.characters()[2].id == base + " 3");
+            REQUIRE(file::exists(data.path("characters/" + base) +
+                                 "/character.json"));
 
-        REQUIRE(
-            file::exists(data.path("characters/" + base) + "/character.json"));
+            REQUIRE(file::exists(data.path("characters/" + base + " 3") +
+                                 "/character.json"));
+        }
 
-        REQUIRE(file::exists(data.path("characters/" + base + " 3") +
-                             "/character.json"));
+        {
+            store reopened(user_dir);
+            REQUIRE(reopened.characters().size() == 3);
+            REQUIRE(reopened.characters()[0].name == base);
+            REQUIRE(reopened.characters()[1].name == base + " 2");
+            REQUIRE(reopened.characters()[2].id == base + " 3");
+            REQUIRE(reopened.characters()[2].name == base + " 3");
+        }
     }
 
-    {
-        store reopened(user_dir);
-        REQUIRE(reopened.characters().size() == 3);
-        REQUIRE(reopened.characters()[0].name == base);
-        REQUIRE(reopened.characters()[1].name == base + " 2");
-        REQUIRE(reopened.characters()[2].id == base + " 3");
-        REQUIRE(reopened.characters()[2].name == base + " 3");
-    }
-}
+    SECTION("maps") {
+        const std::string base = localized(i18n_keys::mapNew);
 
-TEST_CASE("default map names stay unique", "[data][names]") {
-    const temp_dir user_temp;
-    const std::string &user_dir = user_temp.path();
-    const std::string base = localized(i18n_keys::mapNew);
+        {
+            store data(user_dir);
+            REQUIRE(data.map_create().name == base);
+            REQUIRE(data.map_create().name == base + " 2");
+            REQUIRE(data.map_create().name == base + " 3");
+            REQUIRE(data.maps().size() == 3);
+            REQUIRE(data.maps()[2].id == base + " 3");
+        }
 
-    {
-        store data(user_dir);
-
-        REQUIRE(data.map_create().name == base);
-        REQUIRE(data.map_create().name == base + " 2");
-        REQUIRE(data.map_create().name == base + " 3");
-
-        REQUIRE(data.maps().size() == 3);
-        REQUIRE(data.maps()[2].id == base + " 3");
-    }
-
-    {
-        store reopened(user_dir);
-        REQUIRE(reopened.maps().size() == 3);
-        REQUIRE(reopened.maps()[1].name == base + " 2");
-        REQUIRE(reopened.maps()[1].id == base + " 2");
+        {
+            store reopened(user_dir);
+            REQUIRE(reopened.maps().size() == 3);
+            REQUIRE(reopened.maps()[1].name == base + " 2");
+            REQUIRE(reopened.maps()[1].id == base + " 2");
+        }
     }
 }
 
@@ -132,22 +124,17 @@ TEST_CASE("renaming frees the old default name and moves the folder",
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
     const std::string base = localized(i18n_keys::characterNew);
-
     store data(user_dir);
     data.character_create();
     data.character_create();
     data.character_create();
-
-    REQUIRE(mano::game::data::character_rename(data, 1, "Hina").empty());
+    REQUIRE(character_rename(data, 1, "Hina").empty());
     REQUIRE(data.characters()[1].id == "Hina");
     REQUIRE(data.characters()[1].name == "Hina");
-
     REQUIRE(file::exists(data.path("characters/Hina") + "/character.json"));
     REQUIRE_FALSE(file::exists(data.path("characters/" + base + " 2")));
-
     REQUIRE(data.character_create().name == base + " 2");
     REQUIRE(data.character_create().name == base + " 4");
-
     REQUIRE(data.characters().size() == 5);
 
     for (const character &item : data.characters()) {
@@ -160,72 +147,49 @@ TEST_CASE("renaming a character rewrites its preset voice paths",
           "[data][names]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-
     store data(user_dir);
     character &actor = data.character_create();
-    REQUIRE(mano::game::data::character_rename(data, 0, "Yuki").empty());
-
+    REQUIRE(character_rename(data, 0, "Yuki").empty());
     mano::game::data::preset *greeting = actor.preset_add();
     REQUIRE(greeting != nullptr);
     greeting->name = "hello";
     greeting->text = "Hi.";
     greeting->voice = "characters/Yuki/presets/hello.mp3";
-
     REQUIRE(data.character_save(actor));
-
     write_file(data.path("characters/Yuki/presets/hello.mp3"), "preset voice");
-
-    REQUIRE(mano::game::data::character_rename(data, 0, "Hina").empty());
+    REQUIRE(character_rename(data, 0, "Hina").empty());
 
     REQUIRE(data.characters()[0].presets[0].voice ==
             "characters/Hina/presets/hello.mp3");
 
     REQUIRE(file::exists(data.path("characters/Hina/presets/hello.mp3")));
-
     REQUIRE_FALSE(file::exists(data.path("characters/Yuki/presets/hello.mp3")));
 }
 
 TEST_CASE("rename validates its name and rejects duplicates", "[data][names]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-
     store data(user_dir);
     data.character_create();
     data.character_create();
     data.map_create();
     data.map_create();
-
-    REQUIRE(mano::game::data::character_rename(data, 9, "y") ==
-            i18n_keys::errRenameFailed);
-
-    REQUIRE(mano::game::data::character_rename(data, 0, "   ") ==
-            i18n_keys::errNameEmpty);
-
-    REQUIRE(mano::game::data::character_rename(data, 0, "a/b") ==
-            i18n_keys::errNameInvalid);
-
-    REQUIRE(mano::game::data::character_rename(data, 0, "CON") ==
-            i18n_keys::errNameInvalid);
-
-    REQUIRE(mano::game::data::character_rename(data, 0, " Yuki ").empty());
+    REQUIRE(character_rename(data, 9, "y") == i18n_keys::errRenameFailed);
+    REQUIRE(character_rename(data, 0, "   ") == i18n_keys::errNameEmpty);
+    REQUIRE(character_rename(data, 0, "a/b") == i18n_keys::errNameInvalid);
+    REQUIRE(character_rename(data, 0, "CON") == i18n_keys::errNameInvalid);
+    REQUIRE(character_rename(data, 0, " Yuki ").empty());
     REQUIRE(data.characters()[0].id == "Yuki");
     REQUIRE(data.characters()[0].name == "Yuki");
+    REQUIRE(character_rename(data, 0, "Yuki").empty());
 
-    REQUIRE(mano::game::data::character_rename(data, 0, "Yuki").empty());
-    REQUIRE(data.characters()[0].name == "Yuki");
-
-    REQUIRE(mano::game::data::character_rename(data, 1, " yuki ") ==
+    REQUIRE(character_rename(data, 1, " yuki ") ==
             i18n_keys::errNameDuplicateCharacter);
 
-    REQUIRE(mano::game::data::map_rename(data, 0, "Sala").empty());
+    REQUIRE(map_rename(data, 0, "Sala").empty());
     REQUIRE(data.maps()[0].id == "Sala");
-
-    REQUIRE(mano::game::data::map_rename(data, 1, "SALA") ==
-            i18n_keys::errNameDuplicateMap);
-
-    REQUIRE(mano::game::data::map_rename(data, 1, ".") ==
-            i18n_keys::errNameInvalid);
-
+    REQUIRE(map_rename(data, 1, "SALA") == i18n_keys::errNameDuplicateMap);
+    REQUIRE(map_rename(data, 1, ".") == i18n_keys::errNameInvalid);
     REQUIRE(file::exists(data.path("characters/Yuki") + "/character.json"));
     REQUIRE(file::exists(data.path("maps/Sala") + "/map.json"));
 }
@@ -233,7 +197,6 @@ TEST_CASE("rename validates its name and rejects duplicates", "[data][names]") {
 TEST_CASE("names compare trimmed and case folded", "[data][names]") {
     using mano::game::data::name_folded;
     using mano::game::data::name_trim;
-
     REQUIRE(name_trim("  Yuki\t") == "Yuki");
     REQUIRE(name_trim("\r\nYuki ") == "Yuki");
     REQUIRE(name_trim("Yu ki") == "Yu ki");
@@ -248,27 +211,17 @@ TEST_CASE("names usable as folders are limited", "[data][names]") {
     using mano::game::data::name_capacity;
     using mano::game::data::name_usable;
 
-    REQUIRE(name_usable("Yuki"));
-    REQUIRE(name_usable("中文 地图"));
-    REQUIRE(name_usable("a.b"));
+    for (const char *name : {"Yuki", "中文 地图", "a.b"}) {
+        REQUIRE(name_usable(name));
+    }
 
-    REQUIRE_FALSE(name_usable(""));
-    REQUIRE_FALSE(name_usable("."));
-    REQUIRE_FALSE(name_usable(".."));
-    REQUIRE_FALSE(name_usable("a/b"));
-    REQUIRE_FALSE(name_usable("a\\b"));
-    REQUIRE_FALSE(name_usable("a:b"));
-    REQUIRE_FALSE(name_usable("a*b"));
-    REQUIRE_FALSE(name_usable("a?b"));
-    REQUIRE_FALSE(name_usable("a\"b"));
-    REQUIRE_FALSE(name_usable("a<b"));
-    REQUIRE_FALSE(name_usable("a>b"));
-    REQUIRE_FALSE(name_usable("a|b"));
-    REQUIRE_FALSE(name_usable("a\tb"));
-    REQUIRE_FALSE(name_usable("tail."));
-    REQUIRE_FALSE(name_usable("tail "));
-    REQUIRE_FALSE(name_usable("CON"));
-    REQUIRE_FALSE(name_usable("con.txt"));
+    for (const char *name :
+
+         {"", ".", "..", "a/b", "a\\b", "a:b", "a*b", "a?b", "a\"b", "a<b",
+          "a>b", "a|b", "a\tb", "tail.", "tail ", "CON", "con.txt"}) {
+        REQUIRE_FALSE(name_usable(name));
+    }
+
     REQUIRE_FALSE(name_usable(std::string(name_capacity, 'a')));
 }
 
@@ -276,18 +229,16 @@ TEST_CASE("name repairs always produce usable folder names", "[data][names]") {
     using mano::game::data::name_repair;
     using mano::game::data::name_usable;
 
-    REQUIRE(name_repair("  Yuki  ", "fallback") == "Yuki");
-    REQUIRE(name_repair("a/b\\c", "fallback") == "a_b_c");
-    REQUIRE(name_repair("tail. . .", "fallback") == "tail");
-    REQUIRE(name_repair("", "fallback") == "fallback");
-    REQUIRE(name_repair("...", "fallback") == "fallback");
-
-    /** The repair keeps the console device base intact before the extension,
-        because Windows reserves it whatever follows the first dot. */
-    REQUIRE(name_repair("CON", "fallback") == "CON_");
-
-    REQUIRE(name_repair("con.txt", "fallback") == "con_.txt");
-    REQUIRE(name_repair("Lpt9.abc", "fallback") == "Lpt9_.abc");
+    for (const auto &[input, expected] : {std::pair{"  Yuki  ", "Yuki"},
+                                          {"a/b\\c", "a_b_c"},
+                                          {"tail. . .", "tail"},
+                                          {"", "fallback"},
+                                          {"...", "fallback"},
+                                          {"CON", "CON_"},
+                                          {"con.txt", "con_.txt"},
+                                          {"Lpt9.abc", "Lpt9_.abc"}}) {
+        REQUIRE(name_repair(input, "fallback") == expected);
+    }
 
     REQUIRE(name_usable(name_repair("con.txt", "fallback")));
     REQUIRE(name_usable(name_repair("NUL", "fallback")));
@@ -296,49 +247,46 @@ TEST_CASE("name repairs always produce usable folder names", "[data][names]") {
 TEST_CASE("name lookups ignore the entity itself", "[data][names]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-
     store data(user_dir);
-
     data.character_create();
-    REQUIRE(mano::game::data::character_rename(data, 0, "Yuki").empty());
+    REQUIRE(character_rename(data, 0, "Yuki").empty());
     const std::string actor_id = data.characters()[0].id;
     REQUIRE(actor_id == "Yuki");
-
     data.map_create();
-    REQUIRE(mano::game::data::map_rename(data, 0, "Sala").empty());
+    REQUIRE(map_rename(data, 0, "Sala").empty());
     const std::string level_id = data.maps()[0].id;
     REQUIRE(level_id == "Sala");
+    for (const char *name : {"Yuki", " yuki ", "\tYUKI\n"}) {
+        REQUIRE(data.character_name_taken(name));
+    }
 
-    REQUIRE(data.character_name_taken("Yuki"));
-    REQUIRE(data.character_name_taken(" yuki "));
-    REQUIRE(data.character_name_taken("\tYUKI\n"));
-    REQUIRE_FALSE(data.character_name_taken("Yui"));
-    REQUIRE_FALSE(data.character_name_taken(""));
-    REQUIRE_FALSE(data.character_name_taken("   "));
+    for (const char *name : {"Yui", "", "   "}) {
+        REQUIRE_FALSE(data.character_name_taken(name));
+    }
 
     REQUIRE_FALSE(data.character_name_taken("yuki", actor_id));
     REQUIRE_FALSE(data.character_name_taken(" YUKI ", actor_id));
     REQUIRE(data.character_name_taken("yuki", "someone else"));
 
-    REQUIRE(data.map_name_taken("SALA"));
-    REQUIRE(data.map_name_taken(" sala "));
-    REQUIRE_FALSE(data.map_name_taken("Hall"));
-    REQUIRE_FALSE(data.map_name_taken(""));
+    for (const char *name : {"SALA", " sala "}) {
+        REQUIRE(data.map_name_taken(name));
+    }
+
+    for (const char *name : {"Hall", ""}) {
+        REQUIRE_FALSE(data.map_name_taken(name));
+    }
 
     REQUIRE_FALSE(data.map_name_taken("sala", level_id));
     REQUIRE(data.map_name_taken("Sala", "somewhere else"));
-
     REQUIRE_FALSE(data.character_name_taken("Sala"));
     REQUIRE_FALSE(data.map_name_taken("Yuki"));
 }
 
-TEST_CASE("importing a package whose name folds onto another is rejected",
-          "[data][names][package]") {
+TEST_CASE("package imports resolve display names", "[data][names][package]") {
     const temp_dir source_temp;
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-
     const std::string doubled_character = source_dir + "/doubled.manocharacter";
     const std::string folded_character = source_dir + "/folded.manocharacter";
     const std::string empty_character = source_dir + "/empty.manocharacter";
@@ -348,117 +296,67 @@ TEST_CASE("importing a package whose name folds onto another is rejected",
 
     const std::string doubled_map = source_dir + "/doubled.manomap";
     const std::string folded_map = source_dir + "/folded.manomap";
+    const std::string self_path = source_dir + "/self.manocharacter";
 
     {
         store source(source_dir);
-
         character &actor = source.character_create();
-        REQUIRE(mano::game::data::character_rename(source, 0, "Alice").empty());
-        REQUIRE(export_character(source, actor, doubled_character).ok);
+        REQUIRE(character_rename(source, 0, "Alice").empty());
 
-        actor.name = "alice";
-        REQUIRE(export_character(source, actor, folded_character).ok);
-
-        actor.name = "   ";
-        REQUIRE(export_character(source, actor, empty_character).ok);
-
-        actor.name = "CON";
-        REQUIRE(export_character(source, actor, reserved_character).ok);
+        for (const auto &[name, path] : {std::pair{"Alice", doubled_character},
+                                         {"alice", folded_character},
+                                         {"   ", empty_character},
+                                         {"CON", reserved_character}}) {
+            actor.name = name;
+            REQUIRE(export_character(source, actor, path).ok);
+        }
 
         map &level = source.map_create();
-        REQUIRE(mano::game::data::map_rename(source, 0, "Sala").empty());
+        REQUIRE(map_rename(source, 0, "Sala").empty());
         REQUIRE(export_map(source, level, doubled_map).ok);
-
         level.name = "sala";
         REQUIRE(export_map(source, level, folded_map).ok);
+
+        actor.name = "Alice";
+        actor.expression_add("smile", "characters/Alice/smile.webp");
+        source.character_save(actor);
+        write_file(source.path("characters/Alice/smile.webp"), "sprite");
+        REQUIRE(export_character(source, actor, self_path).ok);
     }
 
     store target(target_dir);
-
     target.character_create();
-    REQUIRE(mano::game::data::character_rename(target, 0, "Alice").empty());
-
+    REQUIRE(character_rename(target, 0, "Alice").empty());
     target.map_create();
-    REQUIRE(mano::game::data::map_rename(target, 0, "Sala").empty());
-
+    REQUIRE(map_rename(target, 0, "Sala").empty());
     const std::size_t entries_before = entry_count(target_dir);
-    std::string imported_id;
 
-    const auto doubled =
-        import_character(target, doubled_character, false, imported_id);
+    expect_import_failure(target, true, doubled_character,
+                          localized(i18n_keys::packageErrorConflict));
 
-    REQUIRE_FALSE(doubled.ok);
-    REQUIRE(doubled.error == localized(i18n_keys::packageErrorConflict));
-    REQUIRE(imported_id.empty());
+    expect_import_failure(
+        target, true, folded_character,
+        message_named(i18n_keys::errNameDuplicateCharacter, "alice"));
 
-    const auto folded =
-        import_character(target, folded_character, false, imported_id);
+    expect_import_failure(target, true, empty_character,
+                          localized(i18n_keys::packageErrorFormat));
 
-    REQUIRE_FALSE(folded.ok);
+    expect_import_failure(target, true, reserved_character,
+                          message_named(i18n_keys::packageErrorName, "CON"));
 
-    REQUIRE(folded.error ==
-            message_named(i18n_keys::errNameDuplicateCharacter, "alice"));
+    expect_import_failure(target, false, doubled_map,
+                          localized(i18n_keys::packageErrorConflict));
 
-    const auto empty =
-        import_character(target, empty_character, false, imported_id);
-
-    REQUIRE_FALSE(empty.ok);
-    REQUIRE(empty.error == localized(i18n_keys::packageErrorFormat));
-
-    const auto reserved =
-        import_character(target, reserved_character, false, imported_id);
-
-    REQUIRE_FALSE(reserved.ok);
-
-    REQUIRE(reserved.error ==
-            message_named(i18n_keys::packageErrorName, "CON"));
-
-    const auto map_doubled =
-        import_map(target, doubled_map, false, imported_id);
-
-    REQUIRE_FALSE(map_doubled.ok);
-    REQUIRE(map_doubled.error == localized(i18n_keys::packageErrorConflict));
-
-    const auto map_folded = import_map(target, folded_map, false, imported_id);
-
-    REQUIRE_FALSE(map_folded.ok);
-
-    REQUIRE(map_folded.error ==
-            message_named(i18n_keys::errNameDuplicateMap, "sala"));
+    expect_import_failure(
+        target, false, folded_map,
+        message_named(i18n_keys::errNameDuplicateMap, "sala"));
 
     REQUIRE(target.characters().size() == 1);
     REQUIRE(target.maps().size() == 1);
     REQUIRE(entry_count(target_dir) == entries_before);
     REQUIRE_FALSE(staging_leftover(target_dir));
-}
 
-TEST_CASE("importing the same name updates instead of clashing",
-          "[data][names][package]") {
-    const temp_dir source_temp;
-    const std::string &source_dir = source_temp.path();
-    const temp_dir target_temp;
-    const std::string &target_dir = target_temp.path();
-
-    const std::string self_path = source_dir + "/self.manocharacter";
-
-    {
-        store source(source_dir);
-
-        character &actor = source.character_create();
-        REQUIRE(mano::game::data::character_rename(source, 0, "Alice").empty());
-        actor.expression_add("smile", "characters/Alice/smile.webp");
-        source.character_save(actor);
-        write_file(source.path("characters/Alice/smile.webp"), "sprite");
-
-        REQUIRE(export_character(source, actor, self_path).ok);
-    }
-
-    store target(target_dir);
-
-    target.character_create();
-    REQUIRE(mano::game::data::character_rename(target, 0, "Alice").empty());
     const std::string actor_id = target.characters()[0].id;
-
     std::string imported_id;
 
     const auto conflict =
@@ -473,13 +371,10 @@ TEST_CASE("importing the same name updates instead of clashing",
 
     REQUIRE(replaced.ok);
     REQUIRE(imported_id == actor_id);
-
     const std::size_t index = target.character_reload(actor_id);
-
     REQUIRE(index != SIZE_MAX);
     REQUIRE(target.characters()[index].name == "Alice");
     REQUIRE(target.characters()[index].id == "Alice");
     REQUIRE(target.characters()[index].expressions.size() == 1);
-
     REQUIRE(file::exists(target.path("characters/Alice/smile.webp")));
 }

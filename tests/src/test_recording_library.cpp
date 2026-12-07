@@ -4,8 +4,10 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -29,12 +31,10 @@ namespace recording = mano::game::recording;
 namespace keys = mano::engine::i18n::key;
 namespace file = mano::engine::platform::file;
 namespace fs = std::filesystem;
-
 using recording::event;
 using recording::event_kind;
 using recording::manifest;
 using recording::recording_info;
-
 constexpr auto wait_timeout = std::chrono::seconds(30);
 
 struct temp_root {
@@ -44,7 +44,6 @@ struct temp_root {
     temp_root() {
         base = mano::tests::make_temp_dir();
         root = recording::recordings_root(base);
-
         std::error_code error;
         fs::create_directories(file::native_path(root), error);
         REQUIRE_FALSE(error);
@@ -83,7 +82,6 @@ bool directory_exists(const std::string &path) {
 std::size_t count_subdirectories(const std::string &root) {
     std::size_t count = 0;
     std::error_code error;
-
     fs::directory_iterator iterator(file::native_path(root), error);
     const fs::directory_iterator finish;
 
@@ -100,36 +98,32 @@ std::size_t count_subdirectories(const std::string &root) {
     return count;
 }
 
-void append_journal_event(const std::string &directory, std::uint64_t time_ms) {
-    event chat;
-    chat.time_ms = time_ms;
-    chat.kind = event_kind::Chat;
-    chat.chat.speaker = 2;
-    chat.chat.scene = 0;
-    chat.chat.text = "later";
+event make_chat(std::uint64_t time_ms, std::uint32_t speaker,
+                std::int32_t scene, std::string text) {
+    event value;
+    value.time_ms = time_ms;
+    value.kind = event_kind::Chat;
+    value.chat.speaker = speaker;
+    value.chat.scene = scene;
+    value.chat.text = std::move(text);
+    return value;
+}
 
+void append_journal_event(const std::string &directory, std::uint64_t time_ms) {
     std::vector<std::string> lines;
-    lines.push_back(recording::encode_event(chat));
+    lines.push_back(recording::encode_event(make_chat(time_ms, 2, 0, "later")));
 
     REQUIRE(recording::append_events(
         file::join(directory, recording::events_name), lines));
 }
 
 void write_journal(const std::string &directory, std::uint64_t last_ms) {
-    event chat;
-    chat.time_ms = 0;
-    chat.kind = event_kind::Chat;
-    chat.chat.speaker = 1;
-    chat.chat.scene = 0;
-    chat.chat.text = "hello";
-
     std::vector<std::string> lines;
-    lines.push_back(recording::encode_event(chat));
+    lines.push_back(recording::encode_event(make_chat(0, 1, 0, "hello")));
 
     if (last_ms > 0) {
-        chat.time_ms = last_ms;
-        chat.chat.text = "goodbye";
-        lines.push_back(recording::encode_event(chat));
+        lines.push_back(
+            recording::encode_event(make_chat(last_ms, 1, 0, "goodbye")));
     }
 
     REQUIRE(recording::append_events(
@@ -157,7 +151,6 @@ std::string make_recording(const std::string &root,
             seed.start_ms + static_cast<std::int64_t>(seed.duration_ms);
 
         meta.duration_ms = seed.duration_ms;
-
         std::string error;
         REQUIRE(recording::write_manifest(directory, meta, error));
     }
@@ -171,6 +164,11 @@ std::string make_recording(const std::string &root,
 
     REQUIRE(file::make_dir(file::join(directory, recording::assets_name)));
     return directory;
+}
+
+std::string make_recording(const std::string &root, const std::string &name,
+                           std::int64_t start_ms, std::uint64_t duration_ms) {
+    return make_recording(root, seed_of(name, start_ms, duration_ms));
 }
 
 bool add_large_asset(const std::string &directory, std::uint64_t bytes) {
@@ -244,29 +242,36 @@ std::size_t index_of(const std::vector<recording_info> &entries,
     return entries.size();
 }
 
+bool has_entry(const recording::library &library, const std::string &name) {
+    const std::vector<recording_info> &entries = library.entries();
+    return index_of(entries, name) < entries.size();
+}
+
+const recording_info &entry_named(const recording::library &library,
+                                  const std::string &name) {
+    const std::vector<recording_info> &entries = library.entries();
+    const std::size_t index = index_of(entries, name);
+    REQUIRE(index < entries.size());
+    return entries[index];
+}
+
 } // namespace
 
 TEST_CASE("recording library lists playable recordings", "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);
-
-    make_recording(env.root, seed_of("newer", 2000, 500));
-
-    make_recording(env.root, seed_of("older", 1000, 300));
-
+    make_recording(env.root, "newer", 2000, 500);
+    make_recording(env.root, "older", 1000, 300);
     const std::string stray = file::join(env.root, "stray");
     REQUIRE(file::make_dir(stray));
     REQUIRE(file::write_text(file::join(stray, "note.txt"), "not a recording"));
-
     recording::library library(env.root, pool);
-
     library.refresh();
     REQUIRE(library.busy());
     REQUIRE(library.scanning());
     wait_idle(library);
     REQUIRE_FALSE(library.busy());
     REQUIRE_FALSE(library.scanning());
-
     REQUIRE(library.entries().size() == 2);
     REQUIRE(library.entries()[0].name == "newer");
     REQUIRE(library.entries()[1].name == "older");
@@ -278,7 +283,6 @@ TEST_CASE("recording library lists playable recordings", "[recording]") {
 
     REQUIRE(library.consume_changed());
     REQUIRE_FALSE(library.consume_changed());
-
     rescan(library);
     REQUIRE_FALSE(library.consume_changed());
 }
@@ -289,19 +293,17 @@ TEST_CASE("recording library recovers interrupted recordings on scan",
     mano::engine::core::task_pool pool(1);
 
     const std::string finished =
-        make_recording(env.root, seed_of("finished", 1000, 100));
+        make_recording(env.root, "finished", 1000, 100);
 
     recording_seed interrupted_seed = seed_of("interrupted", 5000, 0);
     interrupted_seed.finalize = false;
     const std::string interrupted = make_recording(env.root, interrupted_seed);
     append_journal_event(interrupted, 4000);
-
     recording_seed missing_seed = seed_of("missing-manifest", 0, 0);
     missing_seed.write_manifest = false;
     missing_seed.finalize = false;
     const std::string missing = make_recording(env.root, missing_seed);
     append_journal_event(missing, 3000);
-
     recording_seed damaged_seed = seed_of("damaged-manifest", 0, 0);
     damaged_seed.write_manifest = false;
     damaged_seed.finalize = false;
@@ -313,21 +315,12 @@ TEST_CASE("recording library recovers interrupted recordings on scan",
 
     recording::library library(env.root, pool);
     rescan(library);
-
     REQUIRE(library.entries().size() == 4);
     REQUIRE(library.consume_changed());
-
-    const std::size_t finished_index = index_of(library.entries(), "finished");
-    REQUIRE(finished_index < library.entries().size());
-    REQUIRE_FALSE(library.entries()[finished_index].meta.recovered);
-
-    const std::size_t interrupted_index =
-        index_of(library.entries(), "interrupted");
-
-    REQUIRE(interrupted_index < library.entries().size());
+    REQUIRE_FALSE(entry_named(library, "finished").meta.recovered);
 
     const recording_info &interrupted_entry =
-        library.entries()[interrupted_index];
+        entry_named(library, "interrupted");
 
     REQUIRE(interrupted_entry.playable);
     REQUIRE(interrupted_entry.meta.recovered);
@@ -335,12 +328,9 @@ TEST_CASE("recording library recovers interrupted recordings on scan",
     REQUIRE(interrupted_entry.meta.end_ms == 9000);
     REQUIRE(file::exists(file::join(interrupted, recording::done_name)));
 
-    const std::size_t missing_index =
-        index_of(library.entries(), "missing-manifest");
+    const recording_info &missing_entry =
+        entry_named(library, "missing-manifest");
 
-    REQUIRE(missing_index < library.entries().size());
-
-    const recording_info &missing_entry = library.entries()[missing_index];
     REQUIRE(missing_entry.playable);
     REQUIRE(missing_entry.meta.recovered);
     REQUIRE(missing_entry.meta.start_ms == 0);
@@ -350,18 +340,14 @@ TEST_CASE("recording library recovers interrupted recordings on scan",
     REQUIRE(missing_entry.meta.map_name.empty());
     REQUIRE(file::exists(file::join(missing, recording::done_name)));
 
-    const std::size_t damaged_index =
-        index_of(library.entries(), "damaged-manifest");
+    const recording_info &damaged_entry =
+        entry_named(library, "damaged-manifest");
 
-    REQUIRE(damaged_index < library.entries().size());
-
-    const recording_info &damaged_entry = library.entries()[damaged_index];
     REQUIRE(damaged_entry.playable);
     REQUIRE(damaged_entry.meta.recovered);
     REQUIRE(damaged_entry.meta.duration_ms == 2500);
     REQUIRE(damaged_entry.meta.start_ms == 0);
     REQUIRE(file::exists(file::join(damaged, recording::done_name)));
-
     manifest repaired;
     std::string error;
     REQUIRE(recording::read_manifest(damaged, repaired, error));
@@ -374,30 +360,23 @@ TEST_CASE("recording library marks incompatible manifests unplayable",
           "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);
-
     recording_seed future_seed = seed_of("future", 2000, 500);
     future_seed.format = recording::format_version + 1;
     const std::string future = make_recording(env.root, future_seed);
-    make_recording(env.root, seed_of("current", 1000, 500));
-
+    make_recording(env.root, "current", 1000, 500);
     recording::library library(env.root, pool);
     rescan(library);
-
     REQUIRE(library.entries().size() == 2);
+    const recording_info &future_entry = entry_named(library, "future");
+    REQUIRE_FALSE(future_entry.playable);
 
-    const std::size_t future_index = index_of(library.entries(), "future");
-    REQUIRE(future_index < library.entries().size());
-    REQUIRE_FALSE(library.entries()[future_index].playable);
-
-    REQUIRE(library.entries()[future_index].error ==
+    REQUIRE(future_entry.error ==
             std::string(mano::engine::i18n::tr(keys::recordingErrorVersion)));
 
     REQUIRE(directory_exists(future));
-
-    const std::size_t current_index = index_of(library.entries(), "current");
-    REQUIRE(current_index < library.entries().size());
-    REQUIRE(library.entries()[current_index].playable);
-    REQUIRE(library.entries()[current_index].error.empty());
+    const recording_info &current_entry = entry_named(library, "current");
+    REQUIRE(current_entry.playable);
+    REQUIRE(current_entry.error.empty());
 }
 
 TEST_CASE("a finished recording with a corrupt journal stays listed",
@@ -406,14 +385,9 @@ TEST_CASE("a finished recording with a corrupt journal stays listed",
     mano::engine::core::task_pool pool(1);
 
     const std::string directory =
-        make_recording(env.root, seed_of("corrupt-journal", 2000, 500));
+        make_recording(env.root, "corrupt-journal", 2000, 500);
 
-    event chat;
-    chat.time_ms = 100;
-    chat.kind = event_kind::Chat;
-    chat.chat.speaker = 1;
-    chat.chat.scene = 0;
-    chat.chat.text = "hello";
+    const event chat = make_chat(100, 1, 0, "hello");
 
     const std::string journal =
         std::string("not json\n") + recording::encode_event(chat);
@@ -427,14 +401,10 @@ TEST_CASE("a finished recording with a corrupt journal stays listed",
     REQUIRE_FALSE(recording::read_events(
         file::join(directory, recording::events_name), events, journal_error));
 
-    // Listing trusts the manifest alone: a corrupt journal is reported only
-    // when the recording is actually opened.
     recording::library library(env.root, pool);
     rescan(library);
-
     REQUIRE(library.entries().size() == 1);
     REQUIRE(library.consume_changed());
-
     const recording_info &entry = library.entries().front();
     REQUIRE(entry.playable);
     REQUIRE(entry.error.empty());
@@ -442,23 +412,17 @@ TEST_CASE("a finished recording with a corrupt journal stays listed",
 
 TEST_CASE("prune keeps recordings within the count limit", "[recording]") {
     temp_root env;
-
     std::vector<std::string> directories;
 
     for (std::size_t index = 0; index < recording::max_recordings + 2;
          ++index) {
-        const std::string name = "rec" + std::to_string(index);
-
         directories.push_back(make_recording(
-            env.root,
-            seed_of(name, static_cast<std::int64_t>(1000 + index * 1000),
-                    100)));
+            env.root, "rec" + std::to_string(index),
+            static_cast<std::int64_t>(1000 + index * 1000), 100));
     }
 
     const std::string &keep = directories.front();
-
     recording::prune_recordings(env.root, keep);
-
     REQUIRE(directory_exists(keep));
     REQUIRE(directory_exists(directories.back()));
     REQUIRE_FALSE(directory_exists(directories[1]));
@@ -469,15 +433,9 @@ TEST_CASE("prune keeps recordings within the count limit", "[recording]") {
 TEST_CASE("prune trims to the byte limit and keeps the newest recording",
           "[recording]") {
     temp_root env;
-
-    const std::string keep =
-        make_recording(env.root, seed_of("keep", 1000, 100));
-
-    const std::string middle =
-        make_recording(env.root, seed_of("middle", 2000, 100));
-
-    const std::string newest =
-        make_recording(env.root, seed_of("newest", 3000, 100));
+    const std::string keep = make_recording(env.root, "keep", 1000, 100);
+    const std::string middle = make_recording(env.root, "middle", 2000, 100);
+    const std::string newest = make_recording(env.root, "newest", 3000, 100);
 
     if (!has_capacity(env.root, recording::max_total_bytes +
                                     256ULL * 1024ULL * 1024ULL)) {
@@ -485,16 +443,12 @@ TEST_CASE("prune trims to the byte limit and keeps the newest recording",
     }
 
     REQUIRE(add_large_asset(keep, recording::max_total_bytes + 1));
-
     recording::prune_recordings(env.root, keep);
-
     REQUIRE(directory_exists(keep));
     REQUIRE_FALSE(directory_exists(middle));
     REQUIRE(directory_exists(newest));
     REQUIRE(count_subdirectories(env.root) == 2);
-
     recording::prune_recordings(env.root, "");
-
     REQUIRE_FALSE(directory_exists(keep));
     REQUIRE(directory_exists(newest));
     REQUIRE(count_subdirectories(env.root) == 1);
@@ -506,30 +460,24 @@ TEST_CASE("prune_short removes only completed recordings under three minutes",
     mano::engine::core::task_pool pool(1);
 
     const std::string short_one =
-        make_recording(env.root, seed_of("short", 1000, 179999));
+        make_recording(env.root, "short", 1000, 179999);
 
-    const std::string exact =
-        make_recording(env.root, seed_of("exact", 2000, 180000));
-
-    const std::string long_one =
-        make_recording(env.root, seed_of("long", 3000, 180001));
+    const std::string exact = make_recording(env.root, "exact", 2000, 180000);
+    const std::string long_one = make_recording(env.root, "long", 3000, 180001);
 
     const std::string protected_short =
-        make_recording(env.root, seed_of("protected", 4000, 1000));
+        make_recording(env.root, "protected", 4000, 1000);
 
     recording_seed unfinished_seed = seed_of("unfinished", 5000, 1000);
     unfinished_seed.finalize = false;
     const std::string unfinished = make_recording(env.root, unfinished_seed);
-
     recording_seed no_manifest_seed = seed_of("no-manifest", 6000, 1000);
     no_manifest_seed.write_manifest = false;
     const std::string no_manifest = make_recording(env.root, no_manifest_seed);
-
     recording::library library(env.root, pool);
     library.prune_short({protected_short});
     REQUIRE(library.busy());
     wait_idle(library);
-
     REQUIRE_FALSE(library.busy());
     REQUIRE_FALSE(directory_exists(short_one));
     REQUIRE(directory_exists(exact));
@@ -537,14 +485,10 @@ TEST_CASE("prune_short removes only completed recordings under three minutes",
     REQUIRE(directory_exists(protected_short));
     REQUIRE(directory_exists(unfinished));
     REQUIRE(directory_exists(no_manifest));
-
-    REQUIRE(index_of(library.entries(), "short") == library.entries().size());
-    REQUIRE(index_of(library.entries(), "exact") < library.entries().size());
-    REQUIRE(index_of(library.entries(), "long") < library.entries().size());
-
-    REQUIRE(index_of(library.entries(), "protected") <
-            library.entries().size());
-
+    REQUIRE_FALSE(has_entry(library, "short"));
+    REQUIRE(has_entry(library, "exact"));
+    REQUIRE(has_entry(library, "long"));
+    REQUIRE(has_entry(library, "protected"));
     REQUIRE_FALSE(library.take_result().ready);
     REQUIRE(library.consume_changed());
 }
@@ -553,92 +497,64 @@ TEST_CASE("a queued refresh lists the library after an earlier sweep",
           "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);
-
-    const std::string short_one =
-        make_recording(env.root, seed_of("short", 1000, 1000));
-
-    const std::string long_one =
-        make_recording(env.root, seed_of("long", 2000, 180000));
-
+    const std::string short_one = make_recording(env.root, "short", 1000, 1000);
+    const std::string long_one = make_recording(env.root, "long", 2000, 180000);
     recording::library library(env.root, pool);
     library.prune_short({});
     library.refresh();
     wait_idle(library);
-
     REQUIRE_FALSE(directory_exists(short_one));
     REQUIRE(directory_exists(long_one));
-    REQUIRE(index_of(library.entries(), "short") == library.entries().size());
-    REQUIRE(index_of(library.entries(), "long") < library.entries().size());
+    REQUIRE_FALSE(has_entry(library, "short"));
+    REQUIRE(has_entry(library, "long"));
 }
 
 TEST_CASE("recording library validates and applies renames", "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);
-
-    const std::string alpha =
-        make_recording(env.root, seed_of("alpha", 1000, 100));
-
-    make_recording(env.root, seed_of("beta", 2000, 100));
-
+    const std::string alpha = make_recording(env.root, "alpha", 1000, 100);
+    make_recording(env.root, "beta", 2000, 100);
     recording::library library(env.root, pool);
     rescan(library);
     REQUIRE(library.entries().size() == 2);
     REQUIRE(library.consume_changed());
-
     const std::size_t alpha_index = index_of(library.entries(), "alpha");
     REQUIRE(alpha_index < library.entries().size());
 
-    library.rename(alpha_index, "   ");
-    auto result = finish(library);
-    REQUIRE(result.ready);
-    REQUIRE_FALSE(result.ok);
+    const std::vector<std::pair<std::string, std::string_view>> invalid_renames{
+        {"   ", keys::errNameEmpty},
+        {"nested/name", keys::packageErrorFormat},
+        {"..", keys::packageErrorFormat},
+        {"BETA", keys::packageErrorConflict}};
 
-    REQUIRE(result.message ==
-            std::string(mano::engine::i18n::tr(keys::errNameEmpty)));
+    for (const auto &[new_name, message_key] : invalid_renames) {
+        library.rename(alpha_index, new_name);
+        const auto result = finish(library);
+        REQUIRE(result.ready);
+        REQUIRE_FALSE(result.ok);
 
-    library.rename(alpha_index, "nested/name");
-    result = finish(library);
-    REQUIRE_FALSE(result.ok);
-
-    REQUIRE(result.message ==
-            std::string(mano::engine::i18n::tr(keys::packageErrorFormat)));
-
-    library.rename(alpha_index, "..");
-    result = finish(library);
-    REQUIRE_FALSE(result.ok);
-
-    REQUIRE(result.message ==
-            std::string(mano::engine::i18n::tr(keys::packageErrorFormat)));
-
-    library.rename(alpha_index, "BETA");
-    result = finish(library);
-    REQUIRE_FALSE(result.ok);
-
-    REQUIRE(result.message ==
-            std::string(mano::engine::i18n::tr(keys::packageErrorConflict)));
+        REQUIRE(result.message ==
+                std::string(mano::engine::i18n::tr(message_key)));
+    }
 
     REQUIRE(directory_exists(alpha));
-
     library.rename(alpha_index, "  gamma  ");
     REQUIRE(library.busy());
-    result = finish(library);
+    auto result = finish(library);
     REQUIRE(result.ready);
     REQUIRE(result.ok);
     REQUIRE(result.message.empty());
-    REQUIRE(library.busy() == false);
+    REQUIRE_FALSE(library.busy());
     REQUIRE(library.consume_changed());
     REQUIRE_FALSE(directory_exists(alpha));
-
     const std::string gamma = file::join(env.root, "gamma");
     REQUIRE(directory_exists(gamma));
-    REQUIRE(index_of(library.entries(), "gamma") < library.entries().size());
-    REQUIRE(index_of(library.entries(), "alpha") == library.entries().size());
-
+    REQUIRE(has_entry(library, "gamma"));
+    REQUIRE_FALSE(has_entry(library, "alpha"));
     manifest meta;
     std::string error;
     REQUIRE(recording::read_manifest(gamma, meta, error));
     REQUIRE(meta.name == "gamma");
-
     library.rename(999, "delta");
     result = finish(library);
     REQUIRE_FALSE(result.ok);
@@ -650,21 +566,14 @@ TEST_CASE("recording library validates and applies renames", "[recording]") {
 TEST_CASE("recording library deletes a recording directory", "[recording]") {
     temp_root env;
     mano::engine::core::task_pool pool(1);
-
-    const std::string alpha =
-        make_recording(env.root, seed_of("alpha", 1000, 100));
-
-    const std::string beta =
-        make_recording(env.root, seed_of("beta", 2000, 100));
-
+    const std::string alpha = make_recording(env.root, "alpha", 1000, 100);
+    const std::string beta = make_recording(env.root, "beta", 2000, 100);
     recording::library library(env.root, pool);
     rescan(library);
     REQUIRE(library.entries().size() == 2);
     REQUIRE(library.consume_changed());
-
     const std::size_t beta_index = index_of(library.entries(), "beta");
     REQUIRE(beta_index < library.entries().size());
-
     library.remove(beta_index);
     REQUIRE(library.busy());
     auto result = finish(library);
@@ -675,7 +584,6 @@ TEST_CASE("recording library deletes a recording directory", "[recording]") {
     REQUIRE_FALSE(directory_exists(beta));
     REQUIRE(library.entries().size() == 1);
     REQUIRE(library.entries()[0].name == "alpha");
-
     library.remove(5);
     result = finish(library);
     REQUIRE_FALSE(result.ok);
@@ -700,12 +608,11 @@ TEST_CASE("recording packages export and import round trip", "[recording]") {
         mano::engine::core::task_pool pool(1);
 
         const std::string session =
-            make_recording(source.root, seed_of("session", 4000, 2500));
+            make_recording(source.root, "session", 4000, 2500);
 
         recording::library library(source.root, pool);
         rescan(library);
         REQUIRE(library.entries().size() == 1);
-
         library.export_package(0, package_path);
         REQUIRE(library.busy());
         const recording::library_result result = finish(library);
@@ -719,21 +626,16 @@ TEST_CASE("recording packages export and import round trip", "[recording]") {
     {
         temp_root target;
         mano::engine::core::task_pool pool(1);
-
         recording::library library(target.root, pool);
         rescan(library);
         REQUIRE(library.entries().empty());
-
         std::vector<std::string> old_directories;
 
         for (std::size_t index = 0; index < recording::max_recordings;
              ++index) {
-            const std::string name = "old" + std::to_string(index);
-
             old_directories.push_back(make_recording(
-                target.root,
-                seed_of(name, static_cast<std::int64_t>(1000 + index * 1000),
-                        100)));
+                target.root, "old" + std::to_string(index),
+                static_cast<std::int64_t>(1000 + index * 1000), 100));
         }
 
         library.import_package(package_path);
@@ -744,17 +646,10 @@ TEST_CASE("recording packages export and import round trip", "[recording]") {
         REQUIRE(result.message.empty());
         REQUIRE(library.entries().size() == recording::max_recordings);
         REQUIRE_FALSE(directory_exists(old_directories.front()));
-
-        const std::size_t imported_index =
-            index_of(library.entries(), "session");
-
-        REQUIRE(imported_index < library.entries().size());
-
-        const recording_info &imported = library.entries()[imported_index];
+        const recording_info &imported = entry_named(library, "session");
         REQUIRE(imported.playable);
         REQUIRE(imported.meta.start_ms == 4000);
         REQUIRE(imported.meta.duration_ms == 2500);
-
         library.import_package(file::join(source.base, "missing.manorecord"));
         result = finish(library);
         REQUIRE_FALSE(result.ok);

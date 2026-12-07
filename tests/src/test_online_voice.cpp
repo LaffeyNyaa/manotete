@@ -17,8 +17,6 @@ using mano::engine::online::dashscope_provider_id;
 using mano::engine::online::resolve_api_key;
 using mano::game::assets::encode_wav_pcm16;
 
-/** resolve_api_key reads the C runtime environment, so the test controls the
-    same environment the production code sees. */
 #if defined(_WIN32)
 void set_env_value(const char *name, const char *value) {
     _putenv((std::string(name) + '=' + value).c_str());
@@ -38,29 +36,27 @@ void unset_env_value(const char *name) { unsetenv(name); }
 std::uint16_t read_u16(const std::string &bytes, std::size_t offset) {
     return static_cast<std::uint16_t>(
         static_cast<std::uint8_t>(bytes[offset]) |
-        static_cast<std::uint16_t>(static_cast<std::uint8_t>(bytes[offset + 1])
-                                   << 8));
+        (static_cast<std::uint16_t>(
+             static_cast<std::uint8_t>(bytes[offset + 1]))
+         << 8));
 }
 
 std::uint32_t read_u32(const std::string &bytes, std::size_t offset) {
-    return static_cast<std::uint32_t>(
-               static_cast<std::uint8_t>(bytes[offset])) |
-           (static_cast<std::uint32_t>(
-                static_cast<std::uint8_t>(bytes[offset + 1]))
-            << 8) |
-           (static_cast<std::uint32_t>(
-                static_cast<std::uint8_t>(bytes[offset + 2]))
-            << 16) |
-           (static_cast<std::uint32_t>(
-                static_cast<std::uint8_t>(bytes[offset + 3]))
-            << 24);
+    std::uint32_t value = 0;
+
+    for (std::size_t index = 0; index < 4; ++index) {
+        value |= static_cast<std::uint32_t>(
+                     static_cast<std::uint8_t>(bytes[offset + index]))
+                 << (8 * index);
+    }
+
+    return value;
 }
 
 } // namespace
 
 TEST_CASE("the wav encoder writes a mono 16-bit pcm header", "[online_voice]") {
     const float samples[] = {0.0f, 0.5f, -0.5f};
-
     const std::string bytes = encode_wav_pcm16(samples, 3, 16000, 1000);
 
     REQUIRE(bytes.size() == 44 + 3 * 2);
@@ -88,7 +84,6 @@ TEST_CASE("the wav encoder writes a mono 16-bit pcm header", "[online_voice]") {
     REQUIRE(read_u32(empty, 40) == 0);
 
     const float clipped[] = {1.5f, -2.0f};
-
     const std::string clamped = encode_wav_pcm16(clipped, 2, 24000, 1000);
 
     REQUIRE(clamped.size() == 44 + 2 * 2);
@@ -117,8 +112,6 @@ TEST_CASE("resolve_api_key falls back to the provider environment variable",
 
     set_env_value(name, "env-key");
 
-    // The stored key wins over the environment variable, whatever the
-    // provider is.
     REQUIRE(resolve_api_key({}, "field-key") == "field-key");
 
     REQUIRE(resolve_api_key(std::string(dashscope_provider_id), "field-key") ==
@@ -126,16 +119,11 @@ TEST_CASE("resolve_api_key falls back to the provider environment variable",
 
     REQUIRE(resolve_api_key("other-provider", "field-key") == "field-key");
 
-    // An empty stored key falls back to the environment variable. An empty
-    // provider counts as the only supported vendor, so the variable still
-    // applies; an unknown provider has no variable to consult.
     REQUIRE(resolve_api_key({}, {}) == "env-key");
     REQUIRE(resolve_api_key(std::string(dashscope_provider_id), {}) ==
             "env-key");
     REQUIRE(resolve_api_key("other-provider", {}) == "");
 
-    // With neither the stored key nor the environment variable the key is
-    // incomplete.
     unset_env_value(name);
     REQUIRE(resolve_api_key({}, {}) == "");
 
@@ -166,9 +154,6 @@ TEST_CASE("every offered online speech model accepts a tone prompt",
         REQUIRE_FALSE(tts_supports_tone(true, {}, model));
     }
 
-    /** The local model has no instruction channel, and a stale or unknown
-        model must hide the control instead of receiving a prompt the service
-        might reject. */
     REQUIRE_FALSE(tts_supports_tone(true, {}, "qwen3-tts-0.6B-Base"));
 
     REQUIRE_FALSE(tts_supports_tone(true, "other-provider", "s3-pro"));
@@ -184,6 +169,7 @@ TEST_CASE(
     const char *previous = std::getenv(name);
     const bool had_previous = previous != nullptr;
     const std::string saved = had_previous ? previous : "";
+
     set_env_value(name, "fish-env-key");
     const std::string fallback = resolve_api_key("fish-audio", "");
 

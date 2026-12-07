@@ -15,7 +15,6 @@ namespace {
 using mano::engine::media::reverb_send;
 using mano::engine::media::voice_reverb;
 using mano::engine::media::wall_filter;
-
 constexpr std::size_t reverb_rate = 48000;
 constexpr std::size_t indoor_echo_delay = 3360U;
 
@@ -42,7 +41,6 @@ double window_energy(const std::vector<float> &wet, std::size_t begin,
 
     for (std::size_t index = begin; index < end; ++index) {
         const double sample = static_cast<double>(wet[index]);
-
         energy += sample * sample;
     }
 
@@ -79,9 +77,7 @@ TEST_CASE("dry sends pass through bit-exactly and leave no wet tail",
     }
 
     REQUIRE(filter.state == 0.0f);
-
     const std::vector<float> wet = render(reverb, reverb_rate / 10);
-
     REQUIRE(window_energy(wet, 0, wet.size()) == 0.0);
 }
 
@@ -91,7 +87,6 @@ TEST_CASE("wet gain scales only the echo and preserves the dry sample",
     voice_reverb quiet_reverb;
     wall_filter full_filter;
     wall_filter quiet_filter;
-
     REQUIRE(full_reverb.send(0.75f, reverb_send::Indoor, full_filter) == 0.75f);
 
     REQUIRE(quiet_reverb.send(0.75f, reverb_send::Indoor, quiet_filter,
@@ -113,7 +108,6 @@ TEST_CASE("wet gain scales only the echo and preserves the dry sample",
             0.75f);
 
     const std::vector<float> muted_wet = render(muted_reverb, reverb_rate / 2);
-
     REQUIRE(window_energy(muted_wet, 0, muted_wet.size()) == 0.0);
 }
 
@@ -121,25 +115,19 @@ TEST_CASE("a wall impulse is muffled and rings a long tail", "[voice_reverb]") {
     voice_reverb dry_reverb;
     wall_filter dry_filter;
     const float unmuffled = dry_reverb.send(1.0f, reverb_send::Dry, dry_filter);
-
     voice_reverb reverb;
     wall_filter filter;
     const float direct = reverb.send(1.0f, reverb_send::Wall, filter);
-
     REQUIRE(std::fabs(direct) < std::fabs(unmuffled));
     REQUIRE(std::fabs(direct) > 0.0f);
-
     float left = 0.0f;
     float right = 0.0f;
     reverb.frame(left, right);
     REQUIRE(left == right);
     REQUIRE(left == 0.0f);
-
     const std::vector<float> wet = render(reverb, reverb_rate);
-
     REQUIRE(all_finite(wet));
     REQUIRE(first_nonzero(wet) > 0);
-
     const double early = window_energy(wet, 0, reverb_rate / 4);
 
     const double late =
@@ -159,9 +147,7 @@ TEST_CASE("an indoor echo is delayed clearly after the dry voice",
         wall_reverb.send(1.0f, reverb_send::Wall, wall_state);
 
     REQUIRE(std::fabs(wall_direct) < 1.0f);
-
     const std::vector<float> wall_wet = render(wall_reverb, reverb_rate);
-
     voice_reverb indoor_reverb;
     wall_filter indoor_state;
 
@@ -169,12 +155,9 @@ TEST_CASE("an indoor echo is delayed clearly after the dry voice",
             1.0f);
 
     REQUIRE(indoor_state.state == 0.0f);
-
     const std::vector<float> indoor_wet = render(indoor_reverb, reverb_rate);
-
     REQUIRE(all_finite(wall_wet));
     REQUIRE(all_finite(indoor_wet));
-
     REQUIRE(first_nonzero(wall_wet) < indoor_echo_delay);
     REQUIRE(window_energy(indoor_wet, 0, indoor_echo_delay) == 0.0);
     REQUIRE(first_nonzero(indoor_wet) == indoor_echo_delay);
@@ -213,7 +196,6 @@ TEST_CASE("a wall voice from an echoing room keeps the muffle and its echo",
 
     const std::vector<float> wall_wet = render(wall_reverb, reverb_rate);
     const std::vector<float> both_wet = render(both_reverb, reverb_rate);
-
     REQUIRE(all_finite(both_wet));
 
     REQUIRE(window_energy(both_wet, 0, indoor_echo_delay) ==
@@ -229,18 +211,12 @@ TEST_CASE("reset clears every reverb tail", "[voice_reverb]") {
     voice_reverb reverb;
     wall_filter wall_state;
     wall_filter indoor_state;
-
     reverb.send(1.0f, reverb_send::Wall, wall_state);
     reverb.send(1.0f, reverb_send::Indoor, indoor_state);
-
     const std::vector<float> before = render(reverb, reverb_rate / 4);
-
     REQUIRE(window_energy(before, 0, before.size()) > 0.0);
-
     reverb.reset();
-
     const std::vector<float> after = render(reverb, reverb_rate);
-
     REQUIRE(window_energy(after, 0, after.size()) == 0.0);
 }
 
@@ -249,20 +225,16 @@ TEST_CASE("a loud broadband input stays finite and bounded", "[voice_reverb]") {
     wall_filter wall_state;
     wall_filter indoor_state;
     wall_filter dry_state;
-
     std::uint32_t noise = 0x12345678U;
     double peak = 0.0;
     bool finite = true;
 
     for (std::size_t frame = 0; frame < reverb_rate; ++frame) {
         noise = noise * 1664525U + 1013904223U;
-
         const float sample = static_cast<float>(noise >> 8) / 8388607.5f - 1.0f;
-
         reverb.send(sample, reverb_send::Wall, wall_state);
         reverb.send(sample, reverb_send::Indoor, indoor_state);
         reverb.send(sample, reverb_send::Dry, dry_state);
-
         float left = 0.0f;
         float right = 0.0f;
         reverb.frame(left, right);
@@ -276,11 +248,8 @@ TEST_CASE("a loud broadband input stays finite and bounded", "[voice_reverb]") {
 
     REQUIRE(finite);
     REQUIRE(peak < 4.0);
-
     const std::vector<float> tail = render(reverb, reverb_rate / 2);
-
     REQUIRE(all_finite(tail));
-
     const double early_tail = window_energy(tail, 0, reverb_rate / 10);
 
     const double late_tail =

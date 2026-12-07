@@ -17,10 +17,8 @@ using mano::game::editor::preset_index_by_name;
 
 character with_presets() {
     character entry;
-
     entry.presets.push_back({"Intro", "Hello", ""});
     entry.presets.push_back({"Reply", "Sure", ""});
-
     return entry;
 }
 
@@ -29,7 +27,6 @@ character with_presets() {
 TEST_CASE("a scene number must be one whole finite value", "[editor][input]") {
     const std::optional<float> plain = parse_finite_float("1.5");
     const std::optional<float> trimmed = parse_finite_float(" -2e2 ");
-
     REQUIRE(plain.has_value());
     REQUIRE(plain.value() == Catch::Approx(1.5f));
     REQUIRE(trimmed.has_value());
@@ -56,7 +53,6 @@ TEST_CASE("a theme color channel stays a byte value", "[editor][input]") {
 TEST_CASE("a running preset voice import follows the preset name",
           "[editor][preset]") {
     const character entry = with_presets();
-
     REQUIRE(preset_index_by_name(entry, "Intro") == 0);
     REQUIRE(preset_index_by_name(entry, "Reply") == 1);
     REQUIRE(preset_index_by_name(entry, "Renamed") == SIZE_MAX);

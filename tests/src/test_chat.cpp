@@ -113,17 +113,13 @@ void check_full_result(const chat_accumulator &accumulator) {
     REQUIRE(result.reasoning == "Thinking...");
     REQUIRE(result.content == "Hello world");
     REQUIRE(result.finish_reason == "tool_calls");
-
     REQUIRE(result.tool_calls.size() == 2);
-
     REQUIRE(result.tool_calls[0].id == "call_dice");
     REQUIRE(result.tool_calls[0].name == "roll_dice");
     REQUIRE(result.tool_calls[0].arguments == "{\"sides\":12}");
-
     REQUIRE(result.tool_calls[1].id == "call_weather");
     REQUIRE(result.tool_calls[1].name == "get_weather");
     REQUIRE(result.tool_calls[1].arguments == "{\"city\":\"Paris\"}");
-
     REQUIRE(result.usage.prompt_tokens == 120);
     REQUIRE(result.usage.completion_tokens == 45);
     REQUIRE(result.usage.total_tokens == 165);
@@ -146,28 +142,19 @@ TEST_CASE("chat_accumulator merges one streamed completion", "[chat]") {
         REQUIRE(accumulator.result().content == "Hello world");
     }
 
-    SECTION("byte-by-byte split") {
-        chat_accumulator accumulator;
-        const std::string frames = completed_stream();
+    SECTION("split at arbitrary chunk sizes") {
+        for (const std::size_t step : {1, 5}) {
+            chat_accumulator accumulator;
+            const std::string frames = completed_stream();
 
-        for (const char byte : frames) {
-            accumulator.feed(std::string_view(&byte, 1));
+            for (std::size_t offset = 0; offset < frames.size();
+                 offset += step) {
+                accumulator.feed(std::string_view(frames).substr(offset, step));
+            }
+
+            check_full_result(accumulator);
+            REQUIRE(accumulator.done());
         }
-
-        check_full_result(accumulator);
-        REQUIRE(accumulator.done());
-    }
-
-    SECTION("small chunk split") {
-        chat_accumulator accumulator;
-        const std::string frames = completed_stream();
-
-        for (std::size_t offset = 0; offset < frames.size(); offset += 5) {
-            accumulator.feed(std::string_view(frames).substr(offset, 5));
-        }
-
-        check_full_result(accumulator);
-        REQUIRE(accumulator.done());
     }
 
     SECTION("done turns true only at the terminator") {
@@ -321,11 +308,9 @@ TEST_CASE("chat_request_body builds the OpenAI-compatible wire shape",
             chat_request_body(options, {user, assistant, tool}, {}));
 
         REQUIRE(body["messages"].size() == 3);
-
         REQUIRE(body["messages"][0]["role"] == "user");
         REQUIRE(body["messages"][0]["content"] == "Roll please");
         REQUIRE_FALSE(body["messages"][0].contains("tool_calls"));
-
         REQUIRE(body["messages"][1]["role"] == "assistant");
         REQUIRE(body["messages"][1]["content"] == "");
 
@@ -337,7 +322,6 @@ TEST_CASE("chat_request_body builds the OpenAI-compatible wire shape",
         REQUIRE(assistant_call["type"] == "function");
         REQUIRE(assistant_call["function"]["name"] == "roll_dice");
         REQUIRE(assistant_call["function"]["arguments"] == "{\"sides\":12}");
-
         REQUIRE(body["messages"][2]["role"] == "tool");
         REQUIRE(body["messages"][2]["tool_call_id"] == "call_1");
         REQUIRE(body["messages"][2]["content"] == "12");

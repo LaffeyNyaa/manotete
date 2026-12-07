@@ -1,3 +1,5 @@
+#include <string>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "mano/game/net/moderation.h"
@@ -10,29 +12,23 @@ using mano::game::net::review_chat;
 } // namespace
 
 TEST_CASE("moderation allows ordinary chat", "[moderation]") {
-    REQUIRE_FALSE(review_chat("").blocked);
-    REQUIRE_FALSE(review_chat("今天天气不错，我们一起出去玩吧。").blocked);
-    REQUIRE_FALSE(review_chat("Hello there, nice to meet you.").blocked);
-    REQUIRE_FALSE(review_chat("版本号 1.2.3，日期 2026-11-08").blocked);
+    for (const std::string text :
 
-    REQUIRE_FALSE(
-        review_chat("I live in Scunthorpe and read classic novels.").blocked);
-
-    REQUIRE_FALSE(review_chat("The file is example.txt").blocked);
+         {"", "今天天气不错，我们一起出去玩吧。",
+          "Hello there, nice to meet you.", "版本号 1.2.3，日期 2026-11-08",
+          "I live in Scunthorpe and read classic novels.",
+          "The file is example.txt"}) {
+        REQUIRE_FALSE(review_chat(text).blocked);
+    }
 }
 
 TEST_CASE("moderation blocks direct and obfuscated words", "[moderation]") {
-    REQUIRE(review_chat("傻逼").blocked);
-    REQUIRE(review_chat("傻 逼").blocked);
-    REQUIRE(review_chat("傻-逼").blocked);
-    REQUIRE(review_chat("傻\u200B逼").blocked);
-    REQUIRE(review_chat("傻傻傻逼").blocked);
-    REQUIRE(review_chat("ＳＨＩＴ").blocked);
-    REQUIRE(review_chat("sh1t").blocked);
-    REQUIRE(review_chat("f u c k").blocked);
-    REQUIRE(review_chat("F*U*C*K").blocked);
-    REQUIRE(review_chat("操你媽").blocked);
-    REQUIRE(review_chat("強姦").blocked);
+    for (const std::string text :
+
+         {"傻逼", "傻 逼", "傻-逼", "傻\u200B逼", "傻傻傻逼", "ＳＨＩＴ",
+          "sh1t", "f u c k", "F*U*C*K", "操你媽", "強姦"}) {
+        REQUIRE(review_chat(text).blocked);
+    }
 
     const auto word = review_chat("fuck");
     REQUIRE(word.blocked);
@@ -45,16 +41,18 @@ TEST_CASE("moderation blocks links, contact details and advertising",
     REQUIRE(url.blocked);
     REQUIRE(url.category == moderation_category::Link);
 
-    REQUIRE(review_chat("www.example.cn").blocked);
-    REQUIRE(review_chat("write to abc@example.com").blocked);
-    REQUIRE(review_chat("call 13800138000").blocked);
-    REQUIRE(review_chat("call 138-0013-8000").blocked);
-    REQUIRE(review_chat("t.me/somechannel").blocked);
+    for (const std::string text :
+
+         {"www.example.cn", "write to abc@example.com", "call 13800138000",
+          "call 138-0013-8000", "t.me/somechannel"}) {
+        REQUIRE(review_chat(text).blocked);
+    }
 
     const auto ad = review_chat("加微信 abc123");
     REQUIRE(ad.blocked);
     REQUIRE(ad.category == moderation_category::Advertisement);
 
-    REQUIRE(review_chat("扫码领取福利").blocked);
-    REQUIRE(review_chat("onlyfans").blocked);
+    for (const std::string text : {"扫码领取福利", "onlyfans"}) {
+        REQUIRE(review_chat(text).blocked);
+    }
 }
