@@ -61,6 +61,17 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
     neither the standing group nor any voice. */
 void handle_broadcast(room &target, std::string_view text);
 
+/** Starts or ends a script playback: while it runs every control hides and the
+    staged line replaces the players on the stage. Ending it leaves the dialog
+    and history untouched. */
+void apply_script_state(room &target, bool active, std::string_view name,
+                        std::uint32_t total_lines);
+
+/** Stages one line of the running script: its cast and background replace the
+    players on the stage, and its text enters the dialog and the history the way
+    an utterance does, without touching the standing group. */
+void apply_script_line(room &target, const script_line &line);
+
 /** Appends the lines a unique role kept for its new player. */
 void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count);

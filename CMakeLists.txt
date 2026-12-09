@@ -349,6 +349,8 @@ set(MANO_GAME_SOURCES
     game/src/net/server_play.cpp
     game/src/net/server_resources.cpp
     game/src/net/server_roles.cpp
+    game/src/net/server_script.cpp
+    game/src/net/server_script_play.cpp
     game/src/net/server_uploads.cpp
     game/src/net/server_voice.cpp
     game/src/net/session.cpp
@@ -362,6 +364,7 @@ set(MANO_GAME_SOURCES
     game/src/net/session_net.cpp
     game/src/net/session_progress.cpp
     game/src/net/session_room.cpp
+    game/src/net/session_script.cpp
     game/src/net/session_voice.cpp
     game/src/net/voice_prep.cpp
     game/src/play/music.cpp
@@ -438,6 +441,7 @@ set(MANO_GAME_SOURCES
     game/src/ui/play_notices.cpp
     game/src/ui/play_options.cpp
     game/src/ui/play_panels.cpp
+    game/src/ui/play_script_panel.cpp
     game/src/ui/play_bots.cpp
     game/src/ui/play_bots_chat.cpp
     game/src/ui/play_server_panels.cpp

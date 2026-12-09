@@ -22,6 +22,7 @@
 #include "mano/game/net/server.h"
 #include "mano/game/net/session.h"
 #include "mano/game/net/session_messages_internal.h"
+#include "mano/game/play/presentation.h"
 #include "mano/game/recording/recorder.h"
 
 namespace mano::game::net {
@@ -33,8 +34,7 @@ namespace {
     path for one sample would clone that sample twice. */
 void resolve_catalog_entry(session &session_data,
                            const message_catalog_entry &entry) {
-    if (entry.kind >
-        static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice)) {
+    if (entry.kind > static_cast<std::uint8_t>(resource_kind::ScriptVoice)) {
         engine::core::log_warning(engine::i18n::key::logCatalogKind,
                                   static_cast<unsigned long long>(entry.kind));
 
@@ -124,6 +124,60 @@ int chunk_target(const session &session_data,
     }
 
     return missing;
+}
+
+/** Resolves one script asset the room catalogued; empty when it did not arrive
+    yet, in which case the line simply draws without it. */
+std::string script_asset_path(const session &session_data,
+                              std::string_view rel) {
+    if (rel.empty()) {
+        return {};
+    }
+
+    if (const resource_entry *entry = session_data.resources->find_rel(0, rel);
+        entry != nullptr && entry->available) {
+        return entry->path;
+    }
+
+    return {};
+}
+
+/** Turns one broadcast script line into the staged line the play screen draws,
+    resolving every relative file against the room catalog. */
+play::script_line staged_script_line(const session &session_data,
+                                     const message_script_line &message) {
+    play::script_line line;
+
+    line.background = script_asset_path(
+        session_data, wire_text(message.background, rel_capacity));
+
+    line.name = std::string(wire_text(message.name, name_capacity));
+    line.color = {message.color[0], message.color[1], message.color[2]};
+    line.text = std::string(wire_text(message.text, chat_capacity));
+    line.line = message.line;
+    line.total_lines = message.total_lines;
+    line.utterance = message.utterance;
+    line.voiced = message.voiced != 0;
+    line.preset_voiced = message.preset_voiced != 0;
+
+    const std::uint32_t actors = std::min<std::uint32_t>(
+        message.actor_count, static_cast<std::uint32_t>(max_script_actors));
+
+    for (std::uint32_t index = 0; index < actors; ++index) {
+        const message_script_actor &source = message.actors[index];
+
+        play::script_actor actor;
+
+        actor.sprite = script_asset_path(
+            session_data, wire_text(source.sprite, rel_capacity));
+
+        actor.position = source.position;
+        actor.humanoid = source.humanoid != 0;
+
+        line.actors.push_back(std::move(actor));
+    }
+
+    return line;
 }
 
 void apply_roles(session &session_data, const message_roles &payload) {
@@ -495,6 +549,31 @@ void handle_room_message(session &session_data, std::uint32_t type,
 
     case static_cast<std::uint32_t>(msg::Ping): {
         client_send(session_data, msg::Pong, data, sizeof(message_ping));
+        break;
+    }
+
+    case static_cast<std::uint32_t>(msg::ScriptState): {
+        const message_script_state &status =
+            *static_cast<const message_script_state *>(data);
+
+        if (status.active == 0) {
+            play::apply_script_state(session_data, false, std::string_view{},
+                                     0);
+        } else {
+            play::apply_script_state(session_data, true,
+                                     wire_text(status.name, name_capacity),
+                                     status.total_lines);
+        }
+
+        break;
+    }
+
+    case static_cast<std::uint32_t>(msg::ScriptLine): {
+        play::apply_script_line(
+            session_data,
+            staged_script_line(
+                session_data, *static_cast<const message_script_line *>(data)));
+
         break;
     }
 

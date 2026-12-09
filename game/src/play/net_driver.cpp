@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/game/net/protocol.h"
 #include "mano/game/net/roles.h"
@@ -111,5 +112,43 @@ void net_driver::stop_history_voice() { impl_->session->stop_history_voice(); }
 bool net_driver::history_voice_playing() const {
     return impl_->session->history_voice_playing();
 }
+
+bool net_driver::script_available() const {
+    return impl_->session->script_available();
+}
+
+std::vector<std::string> net_driver::script_library() const {
+    return impl_->session->script_library();
+}
+
+std::vector<script_entry> net_driver::script_added() const {
+    return impl_->session->script_added();
+}
+
+std::vector<std::string> net_driver::script_teleport_scenes() const {
+    return impl_->session->script_teleport_scenes();
+}
+
+bool net_driver::script_playing() const {
+    return impl_->session->script_playing();
+}
+
+std::string net_driver::script_playing_name() const {
+    return impl_->session->script_playing_name();
+}
+
+void net_driver::submit_script_add(std::string_view name) {
+    impl_->session->submit_script_add(name);
+}
+
+void net_driver::submit_script_remove(std::string_view name) {
+    impl_->session->submit_script_remove(name);
+}
+
+void net_driver::submit_script_play(std::string_view name, int teleport_scene) {
+    impl_->session->submit_script_play(name, teleport_scene);
+}
+
+void net_driver::submit_script_stop() { impl_->session->submit_script_stop(); }
 
 } // namespace mano::game::play

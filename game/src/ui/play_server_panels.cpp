@@ -246,7 +246,7 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
 
     if (state.admin_login.current > 0.0f || state.kick.current > 0.0f ||
         state.broadcast.current > 0.0f || state.bots.current > 0.0f ||
-        state.bots_add.current > 0.0f) {
+        state.bots_add.current > 0.0f || state.script.current > 0.0f) {
         modal_guard.emplace(frame);
     }
 
@@ -295,6 +295,28 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
 
     float status_y = broadcast_box.bottom() + admin_status_gap;
 
+    float next_y = broadcast_box.bottom() + admin_button_gap;
+
+    /** Only the host's own machine reads the script library, so the play-script
+        entry joins the admin column only there. */
+    if (driver != nullptr && driver->script_available()) {
+        button_style script_style = style;
+        script_style.disabled = !room.admin_logged;
+
+        const rect script_box{body.x, next_y, body.w, admin_button_height};
+
+        if (engine::ui::button(
+                frame, widget_key("play-admin-script"), script_box,
+                engine::i18n::tr(engine::i18n::key::playScriptTitle),
+                script_style) &&
+            room.admin_logged) {
+            state.script_open = true;
+        }
+
+        status_y = script_box.bottom() + admin_status_gap;
+        next_y = script_box.bottom() + admin_button_gap;
+    }
+
     /** The room offers computer players only when it was created with them
         allowed, so the button joins the admin entries only then; like the kick
         entry it answers once an admin is logged in. */
@@ -302,8 +324,7 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         button_style bots_style = style;
         bots_style.disabled = !room.admin_logged;
 
-        const rect bots_box{body.x, broadcast_box.bottom() + admin_button_gap,
-                            body.w, admin_button_height};
+        const rect bots_box{body.x, next_y, body.w, admin_button_height};
 
         if (engine::ui::button(frame, widget_key("play-admin-bots"), bots_box,
                                engine::i18n::tr(engine::i18n::key::botsTitle),

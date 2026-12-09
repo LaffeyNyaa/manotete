@@ -609,6 +609,59 @@ void handle_broadcast(room &target, std::string_view text) {
     bump_history_revision(target);
 }
 
+void apply_script_state(room &target, bool active, std::string_view name,
+                        std::uint32_t total_lines) {
+    target.script.active = active;
+    target.script.name = std::string(name);
+    target.script.total_lines = total_lines;
+
+    if (!active) {
+        target.script.line = script_line{};
+    }
+}
+
+void apply_script_line(room &target, const script_line &line) {
+    target.script.line = line;
+    target.script.total_lines = line.total_lines;
+    ++target.script.line_generation;
+
+    /** A script line carries its own speaker identity, so it shows in the
+        dialog of every scene without an audibility check and never becomes a
+        standing group: the cast the room draws is the script's own. */
+    target.dialog_speaker_name = line.name;
+
+    target.dialog_color = line.color;
+    target.dialog_text = line.text;
+    ++target.dialog_generation;
+    target.dialog_active = true;
+    target.dialog_voice = line.utterance != 0;
+    target.dialog_bot = false;
+    target.dialog_preset_voiced = line.preset_voiced;
+
+    if (target.history.size() >= history_limit) {
+        target.history.erase(target.history.begin());
+    }
+
+    history_line entry;
+
+    entry.id = target.history_next_id++;
+    entry.name = line.name;
+    entry.color = line.color;
+    entry.text = line.text;
+    entry.voiced = line.voiced;
+
+    entry.preset_voiced = line.preset_voiced;
+
+    if (line.utterance != 0) {
+        entry.utterances.push_back(line.utterance);
+        entry.utterance_texts.push_back(line.text);
+    }
+
+    target.history.push_back(std::move(entry));
+
+    bump_history_revision(target);
+}
+
 void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count) {
     bool changed = false;

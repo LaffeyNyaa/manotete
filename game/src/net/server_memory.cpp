@@ -166,12 +166,14 @@ void server_state::log_memory() {
         }
     }
 
-    engine::core::log_info(engine::i18n::key::logServerMemory,
-                           megabytes_of(*resident),
-                           megabytes_of(peak.value_or(*resident)),
-                           static_cast<unsigned long long>(peers.size()),
-                           static_cast<unsigned long long>(resources.size()),
-                           megabytes_of(upload_bytes), megabytes_of(outbound));
+    engine::core::log_info(
+        engine::i18n::key::logServerMemory, megabytes_of(*resident),
+        megabytes_of(peak.value_or(*resident)),
+        static_cast<unsigned long long>(peers.size()),
+        static_cast<unsigned long long>(resources.size()),
+        megabytes_of(upload_bytes), megabytes_of(outbound),
+        static_cast<unsigned long long>(scripts.size()),
+        static_cast<unsigned long long>(script_playback.lines.size()));
 }
 
 } // namespace mano::game::net

@@ -11,7 +11,9 @@
 
 #include <SDL3/SDL.h>
 
+#include "mano/engine/core/log.h"
 #include "mano/engine/core/task.h"
+#include "mano/engine/i18n/locale.h"
 #include "mano/engine/media/audio.h"
 #include "mano/game/data/model.h"
 #include "mano/game/net/server.h"
@@ -427,6 +429,16 @@ bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
                 wait on it must not hang forever. */
             if (now - stream->started_ticks < server_voice_start_timeout_ms) {
                 return false;
+            }
+
+            /** A script line whose recorded voice never started silently
+                stretches the playback by the whole wait, so the room log says
+                why the story slowed down. */
+            if (utterance >= script_utterance_base) {
+                engine::core::log_warning(
+                    engine::i18n::key::logScriptVoiceStalled,
+                    static_cast<unsigned long long>(now -
+                                                    stream->started_ticks));
             }
 
             stream->finished_ticks = now;

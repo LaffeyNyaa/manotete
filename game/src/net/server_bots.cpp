@@ -250,10 +250,18 @@ void bot_update(server_state &state) {
         }
     }
 
+    /** A playback silences the bots: a deferred move or a scheduled answer must
+        not fire over the script, so only the brain update runs, which drops a
+        finished call instead of publishing it. */
+    const bool script_running = state.script_playback.active;
+
     for (server_bot &bot : state.bots) {
         if (bot.status == bot_status::Joined ||
             bot.status == bot_status::Thinking) {
-            bot_speech_update(state, bot);
+            if (!script_running) {
+                bot_speech_update(state, bot);
+            }
+
             bot_brain_update(state, bot);
         }
     }

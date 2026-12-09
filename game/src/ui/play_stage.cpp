@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -30,6 +31,10 @@ using play::stage_motion::scene_fade_seconds;
 using play::stage_motion::sprite_minimum_opacity;
 
 constexpr color sprite_tint{255, 255, 255, 255};
+
+/** An actor below this opacity has not appeared yet, so it snaps to its place
+    instead of sliding from wherever the previous line left it. */
+constexpr float script_actor_snap_opacity = 0.05f;
 
 /** Resolves the image into `image`, asking the GPU for its size only when the
     texture changed; reports whether the image can be drawn. */
@@ -183,6 +188,187 @@ void capture_stage(play_state &state, const play::room &room, int scene,
     snapshot.sprites.resize(used);
 }
 
+/** Keeps the cast of the running script from line to line: an actor the next
+    line still stages keeps its image, position and opacity, so only an image
+    that really changed cross-fades instead of the whole cast fading in again
+    under the black fill. */
+void stage_script_actors(core::state &game, play_state &state,
+                         const play::script_line &line) {
+    const std::size_t members =
+        std::min<std::size_t>(line.actors.size(), state.script_actors.size());
+
+    for (std::size_t slot = 0; slot < state.script_actors.size(); ++slot) {
+        play_script_actor &actor = state.script_actors[slot];
+
+        if (slot >= members || line.actors[slot].sprite.empty()) {
+            actor.target_alpha = 0.0f;
+            continue;
+        }
+
+        const play::script_actor &staged = line.actors[slot];
+
+        if (actor.sprite != staged.sprite) {
+            if (!actor.sprite.empty() && actor.image.texture != texture_none) {
+                actor.previous = actor.image;
+                actor.previous_humanoid = actor.humanoid;
+                actor.previous_valid = true;
+                actor.expression_fade = 0.0f;
+            }
+
+            actor.sprite = staged.sprite;
+        }
+
+        actor.humanoid = staged.humanoid;
+        actor.target_alpha = 1.0f;
+
+        /** The script stores each actor's side, so the playback stands it where
+            the editor previewed it instead of following the card order. */
+        actor.target_x = play::standing_x(
+            members, play::script_actor_slot(
+                         members, static_cast<int>(staged.position)));
+
+        /** An actor that was still invisible snaps to its place, so a newcomer
+            fades in where the line stages it instead of sliding there. */
+        if (actor.alpha <= script_actor_snap_opacity) {
+            actor.x = actor.target_x;
+            actor.x_velocity = 0.0f;
+        }
+
+        resolve_stage_image(game, actor.sprite, actor.image);
+    }
+}
+
+/** Advances the fades and the slide of the cast with the constants the editor
+    preview uses, and empties an actor that has fully left so the next line
+    stages it from the start. */
+void advance_script_actors(play_state &state, float dt) {
+    for (play_script_actor &actor : state.script_actors) {
+        if (actor.sprite.empty() && actor.alpha <= 0.0f &&
+            !actor.previous_valid) {
+            continue;
+        }
+
+        const float fade_step = dt * play::stage_motion::sprite_fade_rate;
+
+        if (actor.alpha < actor.target_alpha) {
+            actor.alpha = std::min(actor.target_alpha, actor.alpha + fade_step);
+        } else {
+            actor.alpha = std::max(actor.target_alpha, actor.alpha - fade_step);
+        }
+
+        constexpr float omega = play::stage_motion::sprite_slide_omega;
+
+        const float offset = actor.x - actor.target_x;
+        const float decay = std::exp(-omega * dt);
+        const float impulse = (actor.x_velocity + omega * offset) * dt;
+
+        actor.x = actor.target_x + (offset + impulse) * decay;
+        actor.x_velocity = (actor.x_velocity - omega * impulse) * decay;
+
+        if (std::fabs(actor.x - actor.target_x) < 0.0005f &&
+            std::fabs(actor.x_velocity) < 0.005f) {
+            actor.x = actor.target_x;
+            actor.x_velocity = 0.0f;
+        }
+
+        if (actor.previous_valid) {
+            actor.expression_fade +=
+                dt * play::stage_motion::sprite_expression_fade_rate;
+
+            if (actor.expression_fade >= 1.0f) {
+                actor.expression_fade = 1.0f;
+                actor.previous_valid = false;
+                actor.previous = {};
+            }
+        }
+
+        if (actor.target_alpha <= 0.0f &&
+            actor.alpha <= sprite_minimum_opacity) {
+            actor = {};
+        }
+    }
+}
+
+/** Draws the cast with the cross-fade and the slide it carries from the line
+    before, the previous image first so a changed expression dissolves. */
+void draw_script_actors(frame_state &frame, play_state &state) {
+    for (const play_script_actor &actor : state.script_actors) {
+        const bool current_ready = actor.image.texture != texture_none &&
+                                   actor.image.width > 0.0f &&
+                                   actor.image.height > 0.0f;
+
+        const bool has_previous =
+            actor.previous_valid && actor.expression_fade < 1.0f;
+
+        const float current_opacity =
+            (has_previous ? actor.alpha * actor.expression_fade : actor.alpha);
+
+        const bool show_current =
+            current_ready && current_opacity > sprite_minimum_opacity;
+
+        if (has_previous) {
+            const bool previous_ready =
+                actor.previous.texture != texture_none &&
+                actor.previous.width > 0.0f && actor.previous.height > 0.0f;
+
+            const float previous_opacity =
+                actor.alpha *
+                (show_current ? 1.0f - actor.expression_fade : 1.0f);
+
+            if (previous_ready && previous_opacity > sprite_minimum_opacity) {
+                draw_sprite(frame, actor.previous, actor.x, previous_opacity,
+                            actor.previous_humanoid);
+            }
+        }
+
+        if (show_current) {
+            draw_sprite(frame, actor.image, actor.x, current_opacity,
+                        actor.humanoid);
+        }
+    }
+}
+
+/** Draws the stage a playing script asks for: its own background and up to
+    three staged actors, replacing the room's players for the whole playback so
+    every machine shows the same picture. The background stays opaque, because
+    a line that faded it in would flash the fill behind it on every line. */
+void draw_script_stage(core::state &game, frame_state &frame, play_state &state,
+                       const play::room &room) {
+    frame.draw->fill(frame.viewport, play_stage_fill);
+
+    const play::script_stage &script = room.script;
+
+    if (state.script_background_src != script.line.background) {
+        state.script_background_src = script.line.background;
+        state.script_background = {};
+    }
+
+    stage_image &background = state.script_background;
+
+    if (resolve_stage_image(game, state.script_background_src, background)) {
+        image_style style;
+        style.cover = true;
+
+        frame.draw->image(background.texture, frame.viewport, style,
+                          background.width / background.height);
+    }
+
+    stage_script_actors(game, state, script.line);
+    advance_script_actors(state, frame.dt);
+    draw_script_actors(frame, state);
+}
+
+/** Drops the cast the playback left standing, so the next one starts from a
+    blank stage instead of the one the previous script ended on. */
+void retire_script_stage(play_state &state) {
+    state.script_background = {};
+    state.script_background_src.clear();
+
+    for (play_script_actor &actor : state.script_actors) {
+        actor = {};
+    }
+}
+
 void draw_snapshot(core::state &game, frame_state &frame,
                    const play_stage_snapshot &snapshot, float opacity) {
     frame.draw->fill(frame.viewport, play_stage_fill);
@@ -217,6 +403,23 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
 
     const play::room &room = *core::active_play_room(game);
     const int scene = play::current_scene(room);
+
+    /** A playback owns the stage: the room's players are hidden and a scene
+        switch the script makes is part of the script, not a walk to fade. */
+    if (room.script.active) {
+        state.stage_scene = scene;
+        state.transition = {};
+        state.script_stage_live = true;
+
+        draw_script_stage(game, frame, state, room);
+
+        return;
+    }
+
+    if (state.script_stage_live) {
+        retire_script_stage(state);
+        state.script_stage_live = false;
+    }
 
     if (state.stage_scene < 0) {
         state.stage_scene = scene;

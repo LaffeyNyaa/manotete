@@ -20,7 +20,7 @@ struct play_layer_rule {
     play_layer_kind kind;
 };
 
-inline constexpr std::array<play_layer_rule, 15> play_layer_rules{{
+inline constexpr std::array<play_layer_rule, 18> play_layer_rules{{
     {&ui::play_state::history_open, &ui::play_state::history,
      play_layer_kind::Panel},
 
@@ -46,6 +46,15 @@ inline constexpr std::array<play_layer_rule, 15> play_layer_rules{{
 
     {&ui::play_state::broadcast_modal_open, &ui::play_state::broadcast,
      play_layer_kind::Modal},
+
+    {&ui::play_state::script_open, &ui::play_state::script,
+     play_layer_kind::Panel},
+
+    {&ui::play_state::script_add_open, &ui::play_state::script_add,
+     play_layer_kind::Panel},
+
+    {&ui::play_state::script_delete_open, &ui::play_state::script_delete,
+     play_layer_kind::Panel},
 
     {&ui::play_state::move_menu_open, &ui::play_state::menus,
      play_layer_kind::Menu},

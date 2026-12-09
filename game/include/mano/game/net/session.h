@@ -221,6 +221,17 @@ struct session : public play::room, public play::driver {
     void stop_history_voice() override;
     bool history_voice_playing() const override;
 
+    bool script_available() const override;
+    std::vector<std::string> script_library() const override;
+    std::vector<play::script_entry> script_added() const override;
+    std::vector<std::string> script_teleport_scenes() const override;
+    bool script_playing() const override;
+    std::string script_playing_name() const override;
+    void submit_script_add(std::string_view name) override;
+    void submit_script_remove(std::string_view name) override;
+    void submit_script_play(std::string_view name, int teleport_scene) override;
+    void submit_script_stop() override;
+
     /** The error that closed the session, already localized. */
     const char *error_text() const;
 

@@ -483,6 +483,21 @@ void bot_hear_broadcast(server_state &state, const std::string &text) {
     }
 }
 
+void bot_hear_script_line(server_state &state, std::string_view name,
+                          std::string_view text) {
+    if (text.empty()) {
+        return;
+    }
+
+    for (server_bot &bot : state.bots) {
+        if (!bot_in_room(bot.status)) {
+            continue;
+        }
+
+        bot_push_entry(state, bot, bot_entry_kind::Heard, name, text);
+    }
+}
+
 void bot_observe_move(server_state &state, std::uint32_t mover_id,
                       const std::string &mover_name, std::int32_t from_scene,
                       std::int32_t to_scene) {

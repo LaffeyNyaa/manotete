@@ -235,7 +235,12 @@ void controller::update(int width, int height, int pixel_width,
             }
 
             if (game.audio != nullptr && game.music != nullptr) {
-                const int scene_index = self != nullptr ? self->info.scene : -1;
+                /** A script playback drives the music itself, so the scene's
+                   own track must not replace the one the script asked for. */
+                const int scene_index =
+                    self != nullptr && !game.session->script.active
+                        ? self->info.scene
+                        : -1;
 
                 game.music->update(game.session->map, scene_index, *game.audio,
                                    game.session->global_music_index, false);

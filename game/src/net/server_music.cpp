@@ -262,6 +262,33 @@ void stop_room_music(server_state &state) {
     discard_probe(state);
 }
 
+void resume_room_music(server_state &state, std::uint32_t index) {
+    if (state.owner == nullptr) {
+        return;
+    }
+
+    session &session_data = *state.owner;
+
+    const std::vector<std::size_t> playlist =
+        play::global_playlist(session_data.map);
+
+    state.music_length_ms = 0;
+    state.music_started_ticks = 0;
+    state.music_clock_running = false;
+
+    discard_probe(state);
+
+    if (index >= playlist.size() ||
+        !track_available(session_data.map, playlist[index])) {
+        state.music_index = no_music_index;
+        return;
+    }
+
+    state.music_index = index;
+    broadcast_global_music(session_data, index);
+    request_probe(state, playlist[index]);
+}
+
 void broadcast_global_music(session &session_data, std::uint32_t index) {
     apply_global_music(session_data, index);
 

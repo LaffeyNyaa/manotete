@@ -10,6 +10,7 @@ namespace {
 using Catch::Approx;
 
 using mano::engine::ui::rect;
+using mano::game::play::script_actor_slot;
 using mano::game::play::standing_x;
 using mano::game::play::stage_motion::sprite_non_humanoid_height;
 using mano::game::play::stage_motion::sprite_non_humanoid_width;
@@ -28,6 +29,26 @@ TEST_CASE("standing positions follow the group size", "[play]") {
     REQUIRE(standing_x(3, 0) == Approx(0.15f));
     REQUIRE(standing_x(3, 1) == Approx(0.5f));
     REQUIRE(standing_x(3, 2) == Approx(0.85f));
+}
+
+TEST_CASE("a script actor stands on the side its position names", "[play]") {
+    REQUIRE(script_actor_slot(3, 0) == 1);
+    REQUIRE(script_actor_slot(3, 1) == 0);
+    REQUIRE(script_actor_slot(3, 2) == 2);
+
+    /** A pair has no center slot, so a stored center reads as its left side. */
+    REQUIRE(script_actor_slot(2, 0) == 0);
+
+    REQUIRE(script_actor_slot(2, 1) == 0);
+    REQUIRE(script_actor_slot(2, 2) == 1);
+
+    /** A stored position outside the trio clamps instead of reading past it. */
+    REQUIRE(script_actor_slot(3, -4) == 1);
+
+    REQUIRE(script_actor_slot(3, 9) == 2);
+
+    REQUIRE(script_actor_slot(1, 2) == 1);
+    REQUIRE(script_actor_slot(0, 0) == 0);
 }
 
 TEST_CASE("a humanoid sprite keeps the authored full height",

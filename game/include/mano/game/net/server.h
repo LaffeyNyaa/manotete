@@ -14,6 +14,7 @@
 #include "mano/game/data/model.h"
 #include "mano/game/net/boot_digests.h"
 #include "mano/game/net/protocol.h"
+#include "mano/game/net/script_host.h"
 #include "mano/game/net/server_bots.h"
 #include "mano/game/net/session.h"
 
@@ -546,6 +547,27 @@ struct server_state {
     /** The next id a preset utterance takes; preset voices own the top half of
         the utterance range so the synthesizer never reuses one. */
     std::uint32_t next_preset_utterance = preset_utterance_base;
+
+    /** The scripts this room holds and the one playback it can run; only the
+        host reaches them, because it reads each document from its own script
+        library when a script plays. */
+    std::vector<server_script> scripts;
+
+    struct server_script_playback script_playback;
+
+    /** The next id a script voice takes; scripts own their own range so a voice
+        never mixes with a preset or a synthesized utterance. */
+    std::uint32_t next_script_utterance = script_utterance_base;
+
+    /** Counts the script adds the room has seen, so a publish batch can tell
+        whether its entry is still the one it was hashed for. */
+    std::uint32_t script_generation = 0;
+
+    /** Script assets hashing on a worker; the main thread registers them in
+        batch order, which keeps a script's catalog entries ordered. */
+    std::mutex script_publish_mutex;
+
+    std::deque<script_publish_batch> script_publish_done;
 };
 
 std::unique_ptr<server_state> create(session &session,
@@ -581,6 +603,10 @@ void advance_room_music(server_state &state);
 
 /** Drops the global music clock when the room stops playing. */
 void stop_room_music(server_state &state);
+
+/** Puts the global playlist back on one track without moving past it, so the
+    room's own music returns after a playback interrupted it. */
+void resume_room_music(server_state &state, std::uint32_t index);
 
 /** Reports one utterance's stage to the peers in the speaker's scene. */
 void broadcast_voice_status(server_state &state, std::uint32_t speaker,

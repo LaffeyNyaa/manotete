@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -10,6 +12,7 @@
 #include "mano/engine/ui/types.h"
 #include "mano/game/data/tone.h"
 #include "mano/game/net/protocol.h"
+#include "mano/game/play/driver.h"
 #include "mano/game/ui/dialogue.h"
 #include "mano/game/ui/fade.h"
 
@@ -21,6 +24,25 @@ struct stage_image {
     engine::gpu::texture_id texture = engine::gpu::texture_none;
     float width = 0.0f;
     float height = 0.0f;
+};
+
+/** The staged actors of a running script, kept between frames and between
+    lines: an actor the next line still stages keeps its image, position and
+    opacity, so moving on to the next dialogue holds the stage still, and only
+    an image that really changed cross-fades. */
+struct play_script_actor {
+    std::string sprite;
+    stage_image image;
+    stage_image previous;
+    float expression_fade = 1.0f;
+    float x = 0.5f;
+    float target_x = 0.5f;
+    float x_velocity = 0.0f;
+    float alpha = 0.0f;
+    float target_alpha = 0.0f;
+    bool previous_valid = false;
+    bool humanoid = true;
+    bool previous_humanoid = true;
 };
 
 /** One standing sprite frozen for the scene transition, with the position,
@@ -192,6 +214,11 @@ struct play_state {
     bool bots_open = false;
     bool bots_add_open = false;
     bool broadcast_modal_open = false;
+    bool script_open = false;
+    bool script_add_open = false;
+    bool script_delete_open = false;
+    bool script_dropdown_open = false;
+    bool script_teleport_dropdown_open = false;
     bool move_menu_open = false;
     bool stand_menu_open = false;
     bool expression_menu_open = false;
@@ -220,6 +247,63 @@ struct play_state {
     play_stage_snapshot stage_snapshot;
     play_scene_transition transition;
 
+    /** The play-script window: the script row selected on the left, the library
+        script chosen in the add dialog, and the scene everybody moves to once
+        the playback ends, -1 for none. */
+    std::string script_selected;
+
+    std::string script_add_choice;
+
+    int script_teleport = -1;
+
+    /** What the play-script window last read from its driver: the entry list,
+        the playing script's name and the details counts line keep their last
+        value and are read again only on a change or on the refresh interval,
+        so a window that stays open through a whole playback does not rebuild
+        them every frame. */
+    std::vector<play::script_entry> script_entries;
+
+    std::string script_playing_name;
+
+    std::string script_counts;
+
+    std::uint32_t script_counts_scenes = 0;
+    std::uint32_t script_counts_lines = 0;
+
+    /** Seconds left until the cached reads are taken again; a submitted action
+        sets it to zero so the next frame reflects the room at once. */
+    float script_refresh_delay = 0.0f;
+
+    /** Whether the cached entry list has been read at least once, so a window
+        just opened does not draw empty for a frame. */
+    bool script_entries_valid = false;
+
+    /** The dropdown lists of the play-script window: they are shared with the
+        open option panel, which is painted after this frame's draw, so the
+        labels outlive the pass that queued it without being copied into it. */
+    std::shared_ptr<const std::vector<std::string>> script_library_options;
+
+    std::shared_ptr<const std::vector<std::string>> script_teleport_options;
+
+    /** Whether the teleport list was built for this opening of the window; the
+        room map cannot change while the room exists. */
+    bool script_teleport_built = false;
+
+    /** The script's own stage image and cast. The background never fades, so a
+        line change cannot show the fill behind it, and the cast is carried
+        between frames so only an actor that really changed moves or fades. */
+    stage_image script_background;
+
+    std::string script_background_src;
+
+    std::array<play_script_actor, net::max_script_actors> script_actors{};
+
+    /** Whether the playback's stage is still on screen and has to be dropped
+        before the room's own stage takes the frame again. */
+    bool script_stage_live = false;
+
+    bool script_was_active = false;
+
     /** The character card images of the character panel, by player id. */
     std::unordered_map<std::uint32_t, stage_image> portraits;
 
@@ -232,6 +316,9 @@ struct play_state {
     fade bots{0.0f, 0.0f, 8.0f};
     fade bots_add{0.0f, 0.0f, 8.0f};
     fade broadcast{0.0f, 0.0f, 8.0f};
+    fade script{0.0f, 0.0f, 8.0f};
+    fade script_add{0.0f, 0.0f, 8.0f};
+    fade script_delete{0.0f, 0.0f, 8.0f};
     fade menus{0.0f, 0.0f, menu_fade_speed};
 
     /** The option menu kept on screen while its fade runs out, so closing a

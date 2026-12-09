@@ -84,4 +84,11 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot);
     complete on time; a move the caller still wants must be re-asked for. */
 void bot_reset_voice_wait(server_bot &bot);
 
+/** Drops the oldest unfolded context entries until the tail one call would
+    bundle fits its own ceiling. A script playback pushes a line per beat and
+    makes no call, so the fold that normally trims the context never runs
+    meanwhile, and a long story would otherwise grow the host's copy without
+    bound and hand the next call one enormous bundle. */
+void bot_cap_unfolded(server_bot &bot);
+
 } // namespace mano::game::net

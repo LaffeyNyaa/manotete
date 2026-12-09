@@ -1,10 +1,12 @@
 #include "mano/game/recording/playback_output.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 #include "mano/engine/media/audio.h"
+#include "mano/game/net/script_host.h"
 #include "mano/game/play/room.h"
 #include "mano/game/recording/event.h"
 #include "mano/game/recording/replay_state.h"
@@ -40,14 +42,23 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
         chunk = &trimmed;
     }
 
+    /** A script voice belongs to no player position, so the live room plays it
+        where the listener stands; the replay mirrors that from the recorded
+        player's own scene instead of the scene the host spoke in. */
+    std::int32_t scene = voice.scene;
+
+    if (voice.utterance >= net::script_utterance_base) {
+        scene = std::max<std::int32_t>(room.current_scene(), 0);
+    }
+
     const float *origin = nullptr;
     const std::array<float, 3> silence{};
     bool indoor_echo = false;
 
-    if (voice.scene >= 0 &&
-        static_cast<std::size_t>(voice.scene) < room.map.scenes.size()) {
+    if (scene >= 0 &&
+        static_cast<std::size_t>(scene) < room.map.scenes.size()) {
         const play::scene &source_scene =
-            room.map.scenes[static_cast<std::size_t>(voice.scene)];
+            room.map.scenes[static_cast<std::size_t>(scene)];
 
         origin = source_scene.position.data();
         indoor_echo = source_scene.indoor_echo;
@@ -56,7 +67,7 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
     }
 
     audio->append_voice(voice.speaker, voice.utterance, *chunk, origin, true,
-                        voice.scene, indoor_echo, owner);
+                        scene, indoor_echo, owner);
 }
 
 bool append_history_voice(engine::media::audio *audio,

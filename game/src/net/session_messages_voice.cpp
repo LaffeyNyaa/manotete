@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -5,6 +6,7 @@
 
 #include "mano/engine/media/audio.h"
 #include "mano/game/net/protocol.h"
+#include "mano/game/net/script_host.h"
 #include "mano/game/net/session.h"
 #include "mano/game/net/session_messages_internal.h"
 #include "mano/game/play/presentation.h"
@@ -90,18 +92,32 @@ void handle_chat_message(session &session_data, std::uint32_t type,
                            static_cast<int>(message->sample_rate),
                            clip.samples.data(), clip.samples.size(), last);
 
-        if (frame_count > 0 &&
+        /** A script's voice belongs to no player position: every listener hears
+            it where it stands, although the host synthesizes it in its own
+            scene. */
+        const bool script_voice = message->utterance >= script_utterance_base;
+
+        if (!script_voice && frame_count > 0 &&
             session_data.player_by_id(message->speaker) == nullptr) {
             return;
         }
 
+        std::int32_t scene = message->scene;
+
+        if (script_voice) {
+            scene = std::max<std::int32_t>(session_data.current_scene(), 0);
+        }
+
+        if (static_cast<std::size_t>(scene) >= session_data.map.scenes.size()) {
+            return;
+        }
+
         const session_scene &source =
-            session_data.map.scenes[static_cast<std::size_t>(message->scene)];
+            session_data.map.scenes[static_cast<std::size_t>(scene)];
 
         session_data.game->audio->append_voice(
             message->speaker, message->utterance, clip, source.position.data(),
-            last, message->scene, source.indoor_echo,
-            session_data.game->session.get());
+            last, scene, source.indoor_echo, session_data.game->session.get());
 
         break;
     }

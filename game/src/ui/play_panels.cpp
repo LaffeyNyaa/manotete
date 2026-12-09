@@ -674,12 +674,27 @@ void draw_play_panels(core::state &game, frame_state &frame,
         state.kick_modal_open = false;
         state.broadcast_modal_open = false;
         state.broadcast_text.clear();
+
+        /** A playback keeps the play-script window open without the admin panel
+            behind it, so its Stop control stays reachable. */
+        if (!room.script.active) {
+            state.script_open = false;
+            state.script_add_open = false;
+            state.script_delete_open = false;
+            state.script_dropdown_open = false;
+            state.script_teleport_dropdown_open = false;
+        }
     }
 
     if (!room.admin_logged) {
         state.kick_modal_open = false;
         state.broadcast_modal_open = false;
         state.broadcast_text.clear();
+        state.script_open = false;
+        state.script_add_open = false;
+        state.script_delete_open = false;
+        state.script_dropdown_open = false;
+        state.script_teleport_dropdown_open = false;
     }
 
     const bool login_open = state.admin_modal_open && state.admin_open;
@@ -694,6 +709,13 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
     const bool bots_add_open = state.bots_add_open && state.admin_open;
 
+    const bool script_open = state.script_open && room.admin_logged &&
+                             (state.admin_open || room.script.active);
+
+    const bool script_add_open = state.script_add_open && script_open;
+
+    const bool script_delete_open = state.script_delete_open && script_open;
+
     const bool login_was_open = state.login_was_open;
 
     state.history.target = state.history_open ? 1.0f : 0.0f;
@@ -705,6 +727,9 @@ void draw_play_panels(core::state &game, frame_state &frame,
     state.broadcast.target = broadcast_open ? 1.0f : 0.0f;
     state.bots.target = bots_open ? 1.0f : 0.0f;
     state.bots_add.target = bots_add_open ? 1.0f : 0.0f;
+    state.script.target = script_open ? 1.0f : 0.0f;
+    state.script_add.target = script_add_open ? 1.0f : 0.0f;
+    state.script_delete.target = script_delete_open ? 1.0f : 0.0f;
 
     advance_fade(frame, state.history);
     advance_fade(frame, state.characters);
@@ -715,6 +740,9 @@ void draw_play_panels(core::state &game, frame_state &frame,
     advance_fade(frame, state.broadcast);
     advance_fade(frame, state.bots);
     advance_fade(frame, state.bots_add);
+    advance_fade(frame, state.script);
+    advance_fade(frame, state.script_add);
+    advance_fade(frame, state.script_delete);
 
     if (state.history.current > 0.0f) {
         draw_panel(game, frame, state, state.history.current,
@@ -740,7 +768,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
         std::optional<input_block> modal_guard;
 
         if (login_open || kick_open || broadcast_open || bots_open ||
-            bots_add_open) {
+            bots_add_open || state.script.current > 0.0f) {
             modal_guard.emplace(frame);
         }
 
@@ -784,6 +812,24 @@ void draw_play_panels(core::state &game, frame_state &frame,
     if (state.bots_add.current > 0.0f) {
         frame.popups.push_back([&game, &frame, &state, bots_add_open] {
             draw_bots_add_window(game, frame, state, bots_add_open);
+        });
+    }
+
+    if (state.script.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, script_open] {
+            draw_play_script_window(game, frame, state, script_open);
+        });
+    }
+
+    if (state.script_add.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, script_add_open] {
+            draw_script_add_modal(game, frame, state, script_add_open);
+        });
+    }
+
+    if (state.script_delete.current > 0.0f) {
+        frame.popups.push_back([&game, &frame, &state, script_delete_open] {
+            draw_script_delete_modal(game, frame, state, script_delete_open);
         });
     }
 

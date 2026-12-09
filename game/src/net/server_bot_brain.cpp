@@ -605,6 +605,36 @@ void bot_log_call_failure(const server_bot &bot, const std::string &error) {
 
 } // namespace
 
+void bot_cap_unfolded(server_bot &bot) {
+    std::size_t unfolded = bot.context.size();
+
+    while (unfolded > 0 &&
+           bot.context[unfolded - 1].ordinal > bot.folded_ordinal) {
+        --unfolded;
+    }
+
+    std::size_t bytes = 0;
+
+    for (std::size_t index = unfolded; index < bot.context.size(); ++index) {
+        bytes += bot_entry_bytes(bot.context[index]);
+    }
+
+    std::size_t drop = unfolded;
+
+    while (bytes > bot_unfolded_bytes && drop < bot.context.size()) {
+        bytes -= bot_entry_bytes(bot.context[drop]);
+        ++drop;
+    }
+
+    if (drop == unfolded) {
+        return;
+    }
+
+    bot.context.erase(bot.context.begin() +
+                          static_cast<std::ptrdiff_t>(unfolded),
+                      bot.context.begin() + static_cast<std::ptrdiff_t>(drop));
+}
+
 void bot_brain_prepare(server_bot &bot) {
     if (bot.chat == nullptr) {
         bot.chat = std::make_shared<engine::online::chat_client>();
@@ -635,6 +665,23 @@ void bot_brain_prepare(server_bot &bot) {
 
 void bot_brain_update(server_state &state, server_bot &bot) {
     const std::uint64_t now = SDL_GetTicks();
+
+    /** A playback hides the room's own dialogue, so a bot neither starts a call
+        nor speaks: a call already running still finishes, and its result is
+        dropped instead of published, because it answered a world the script
+        has replaced. The lines the playback appends stay in its context. */
+    if (state.script_playback.active) {
+        if (bot.pending != nullptr && bot.pending->done.load()) {
+            bot_release_call_result(*bot.pending);
+            bot.pending.reset();
+            bot.call_running = false;
+            bot_reset_voice_wait(bot);
+            bot.status = bot_status::Joined;
+            bot_announce(state, bot);
+        }
+
+        return;
+    }
 
     if (bot.pending != nullptr && bot.pending->done.load()) {
         const std::shared_ptr<bot_call_result> finished = bot.pending;
@@ -677,6 +724,14 @@ void bot_brain_update(server_state &state, server_bot &bot) {
         state.bot_tasks != nullptr && now >= bot.next_call_ticks &&
         bot.voice_wait_count == 0) {
         bot_start_call(state, bot, false, now);
+    }
+}
+
+void bot_resume_script(server_state &state) {
+    const std::uint64_t now = SDL_GetTicks();
+
+    for (server_bot &bot : state.bots) {
+        bot.next_call_ticks = now + bot_call_interval_ms;
     }
 }
 

@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/game/data/tone.h"
 
@@ -33,6 +35,25 @@ struct history_voice_playback {
         room's spatial voices or with a replay timeline's own voices. */
     struct token {
     } owner;
+};
+
+/** One script the play-script window lists: a host-library script the admin may
+    add, or one the room already holds together with how far its assets reached
+    every player. */
+struct script_entry {
+    std::string name;
+    std::uint32_t scenes = 0;
+    std::uint32_t lines = 0;
+
+    /** Whether the room holds this script; only an added one can play. */
+    bool added = false;
+
+    /** Whether every asset the script references is catalogued and available.
+     */
+    bool published = false;
+
+    /** Whether every player in the room already downloaded all of it. */
+    bool synced = false;
 };
 
 /** The actions the play screen asks from whatever currently drives it: a live
@@ -107,6 +128,46 @@ class driver {
 
     /** True while a history utterance sounds or waits for its clip. */
     virtual bool history_voice_playing() const = 0;
+
+    /** Whether this driver owns the room's script playback controls; only the
+        host does, because scripts are read from its own libraries. A replay or
+        a client that joined a room reports false. */
+    virtual bool script_available() const { return false; }
+
+    /** Every script of the host library, so the window can offer them. */
+    virtual std::vector<std::string> script_library() const { return {}; }
+
+    /** The scripts the room holds, with what their sync reached so far. */
+    virtual std::vector<script_entry> script_added() const { return {}; }
+
+    /** The room map's scene names, which the teleport dropdown offers. */
+    virtual std::vector<std::string> script_teleport_scenes() const {
+        return {};
+    }
+
+    /** Whether a script plays right now, so the window offers Stop instead. */
+    virtual bool script_playing() const { return false; }
+
+    /** The script playing now, empty while none: the window marks its row and
+        keeps Play for the other scripts ambiguous without it. */
+    virtual std::string script_playing_name() const { return {}; }
+
+    /** Adds one host-library script to the room and syncs its assets. */
+    virtual void submit_script_add(std::string_view name) { (void)name; }
+
+    /** Removes one added script and the assets only it referenced. */
+    virtual void submit_script_remove(std::string_view name) { (void)name; }
+
+    /** Plays one added script to every player; `teleport_scene` is a room map
+        scene everybody moves to when the script ends, or -1 for none. */
+    virtual void submit_script_play(std::string_view name, int teleport_scene) {
+        (void)name;
+        (void)teleport_scene;
+    }
+
+    /** Ends a running playback early, leaving everybody where the script left
+        them. */
+    virtual void submit_script_stop() {}
 };
 
 } // namespace mano::game::play

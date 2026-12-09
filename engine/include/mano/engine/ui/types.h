@@ -191,4 +191,9 @@ widget_id widget_key(std::string_view name);
 /** Builds a stable widget name from a prefix and an index. */
 widget_id widget_key(std::string_view name, std::size_t index);
 
+/** Builds a stable widget name from a prefix and a text suffix, such as a row's
+    script name, so the widget state follows the entry instead of its position
+    in the list. */
+widget_id widget_key(std::string_view name, std::string_view suffix);
+
 } // namespace mano::engine::ui

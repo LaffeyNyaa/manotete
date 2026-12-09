@@ -1,0 +1,353 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <exception>
+#include <format>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "mano/engine/core/log.h"
+#include "mano/engine/core/sha256.h"
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/platform/file.h"
+#include "mano/game/core/state.h"
+#include "mano/game/data/model.h"
+#include "mano/game/data/script.h"
+#include "mano/game/net/library_character.h"
+#include "mano/game/net/local_offer.h"
+#include "mano/game/net/resource_store.h"
+#include "mano/game/net/server.h"
+#include "mano/game/net/server_internal.h"
+
+namespace mano::game::net {
+namespace {
+
+/** The script with one display name in the host's library, or nullptr. */
+const data::script_document *library_script(const server_state &state,
+                                            std::string_view name) {
+    if (state.owner == nullptr || state.owner->game == nullptr ||
+        state.owner->game->data == nullptr) {
+        return nullptr;
+    }
+
+    for (const data::script_document &script :
+         state.owner->game->data->scripts()) {
+        if (script.name == name) {
+            return &script;
+        }
+    }
+
+    return nullptr;
+}
+
+/** The map one script binds its scenes to, or nullptr when the library lost
+    it. A script without a map still plays as text on a black stage. */
+const data::map *library_map(const server_state &state,
+                             std::string_view map_id) {
+    if (map_id.empty()) {
+        return nullptr;
+    }
+
+    for (const data::map &map_data : state.owner->game->data->maps()) {
+        if (map_data.id == map_id) {
+            return &map_data;
+        }
+    }
+
+    return nullptr;
+}
+
+/** Appends one file the room must publish for a script, skipping a rel two
+    lines share so a sprite transfers once. */
+void append_file(std::vector<script_publish_file> &files,
+                 std::unordered_set<std::string> &seen, resource_kind kind,
+                 const std::string &rel) {
+    if (rel.empty() || !seen.insert(rel).second) {
+        return;
+    }
+
+    script_publish_file file;
+    file.kind = kind;
+    file.rel = rel;
+    files.push_back(std::move(file));
+}
+
+/** Every file a script needs on the clients: the document itself, the images
+    of its bound map's scenes, the music tracks its lines name, the sprites of
+    the actors it stands and the recorded voices it carries. Character JSON and
+    its voice sample stay behind, because the host resolves the name, the color
+    and the synthesis voice of every line itself. */
+std::vector<script_publish_file>
+script_files(const server_state &state, const data::script_document &script) {
+    const data::store &store = *state.owner->game->data;
+    std::vector<script_publish_file> files;
+    std::unordered_set<std::string> seen;
+
+    append_file(files, seen, resource_kind::ScriptJson,
+                std::format("scripts/{}/script.json", script.id));
+
+    const data::map *bound_map = library_map(state, script.map_id);
+
+    if (bound_map != nullptr) {
+        for (const data::scene &scene_data : bound_map->scenes) {
+            append_file(files, seen, resource_kind::MapScene, scene_data.image);
+        }
+
+        for (const data::music_track &music : bound_map->musics) {
+            append_file(files, seen, resource_kind::MapMusic, music.rel);
+        }
+    }
+
+    for (const data::script_scene_entry &entry : script.scenes) {
+        for (const data::script_line &line : entry.lines) {
+            if (line.voice_ready) {
+                append_file(files, seen, resource_kind::ScriptVoice,
+                            line.voice);
+            }
+
+            for (const data::script_actor &actor : line.actors) {
+                const data::character *owner =
+                    library_character(*state.owner->game, actor.character_id);
+
+                if (owner == nullptr) {
+                    continue;
+                }
+
+                for (const data::expression &expression_data :
+                     owner->expressions) {
+                    if (expression_data.name == actor.expression ||
+                        expression_data.sprite == actor.expression) {
+                        append_file(files, seen, resource_kind::CharacterSprite,
+                                    expression_data.sprite);
+
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    for (script_publish_file &file : files) {
+        file.path = store.path(file.rel);
+    }
+
+    return files;
+}
+
+/** The held script with one display name, or nullptr. */
+server_script *held_script(server_state &state, std::string_view name) {
+    for (server_script &script : state.scripts) {
+        if (script.name == name) {
+            return &script;
+        }
+    }
+
+    return nullptr;
+}
+
+} // namespace
+
+namespace server_detail {
+
+bool script_add(server_state &state, std::string_view name) {
+    if (name.empty() || held_script(state, name) != nullptr) {
+        return false;
+    }
+
+    const data::script_document *script = library_script(state, name);
+
+    if (script == nullptr) {
+        return false;
+    }
+
+    server_script entry;
+    entry.name = script->name;
+    entry.scenes = static_cast<std::uint32_t>(script->scenes.size());
+
+    for (const data::script_scene_entry &scene_entry : script->scenes) {
+        entry.lines += static_cast<std::uint32_t>(scene_entry.lines.size());
+    }
+
+    if (entry.lines == 0) {
+        return false;
+    }
+
+    std::vector<script_publish_file> files = script_files(state, *script);
+
+    if (files.empty()) {
+        return false;
+    }
+
+    entry.pending = static_cast<std::uint32_t>(files.size());
+    entry.generation = ++state.script_generation;
+
+    const std::string script_name = script->name;
+    const std::uint32_t generation = entry.generation;
+
+    state.scripts.push_back(std::move(entry));
+
+    server_state *room = &state;
+
+    if (state.owner->hashes == nullptr ||
+        !state.owner->hashes->submit([room, script_name, generation,
+                                      files =
+                                          std::move(files)]() mutable -> void {
+            script_publish_batch batch;
+            batch.name = script_name;
+            batch.generation = generation;
+            batch.files = std::move(files);
+
+            bool root_ok = true;
+
+            for (script_publish_file &file : batch.files) {
+                if (!root_ok) {
+                    break;
+                }
+
+                try {
+                    const std::optional<std::size_t> size =
+                        engine::platform::file::size(file.path);
+
+                    if (size && *size != 0 &&
+                        static_cast<std::uint64_t>(*size) <= max_offer_bytes) {
+                        const engine::core::sha256_digest digest =
+                            engine::core::sha256_file(file.path);
+
+                        std::copy(digest.begin(), digest.end(),
+                                  file.digest.begin());
+
+                        file.size = static_cast<std::uint32_t>(*size);
+                        file.ok = true;
+                    }
+                } catch (const std::exception &) {
+                    file.ok = false;
+                }
+
+                if (file.kind == resource_kind::ScriptJson && !file.ok) {
+                    root_ok = false;
+                }
+            }
+
+            const std::lock_guard<std::mutex> lock(room->script_publish_mutex);
+
+            room->script_publish_done.push_back(std::move(batch));
+        })) {
+        state.scripts.pop_back();
+        return false;
+    }
+
+    return true;
+}
+
+void script_remove(server_state &state, std::string_view name) {
+    server_script *script = held_script(state, name);
+
+    if (script == nullptr) {
+        return;
+    }
+
+    if (state.script_playback.active && state.script_playback.name == name) {
+        script_stop(state, false);
+    }
+
+    /** The catalog keeps the entries of a removed script: a peer that already
+        downloaded them may still hold a transfer, and the best a removal can
+        promise is that the room no longer plays it. */
+    std::erase_if(state.scripts, [name](const server_script &held) {
+        return held.name == name;
+    });
+}
+
+void collect_script_publishes(server_state &state) {
+    std::deque<script_publish_batch> done;
+
+    {
+        const std::lock_guard<std::mutex> lock(state.script_publish_mutex);
+        done.swap(state.script_publish_done);
+    }
+
+    for (script_publish_batch &batch : done) {
+        server_script *script = held_script(state, batch.name);
+
+        /** A batch whose entry is gone, or whose entry a later add replaced,
+            belongs to a script the room no longer holds and registers
+            nowhere. */
+        if (script == nullptr || script->generation != batch.generation) {
+            continue;
+        }
+
+        bool published = true;
+
+        try {
+            for (const script_publish_file &file : batch.files) {
+                const bool registered =
+                    file.ok && register_local_offer(
+                                   *state.owner, state, file.kind, file.rel,
+                                   file.path, file.size, file.digest, true);
+
+                if (!registered) {
+                    published = false;
+                    break;
+                }
+            }
+        } catch (...) {
+            /** The registering pass runs on the main thread, so a throw here
+                would either leave the script unpublishable or escape into the
+                frame loop; the room drops it like any other failed file. */
+            published = false;
+        }
+
+        if (!published) {
+            engine::core::log_warning(engine::i18n::key::logScriptSyncFailed,
+                                      batch.name.c_str());
+
+            std::erase_if(state.scripts, [&batch](const server_script &held) {
+                return held.name == batch.name;
+            });
+
+            continue;
+        }
+
+        script->pending = 0;
+        script->published = true;
+    }
+}
+
+bool scripts_ready(const server_state &state) {
+    if (state.scripts.empty()) {
+        return false;
+    }
+
+    for (const server_script &script : state.scripts) {
+        if (!script.published || script.pending != 0) {
+            return false;
+        }
+    }
+
+    if (state.owner != nullptr && state.owner->resources != nullptr &&
+        state.owner->resources->missing_count() != 0) {
+        return false;
+    }
+
+    for (const server_peer &peer : state.peers) {
+        if (!peer.joined) {
+            continue;
+        }
+
+        if (peer.missing != 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+} // namespace server_detail
+} // namespace mano::game::net

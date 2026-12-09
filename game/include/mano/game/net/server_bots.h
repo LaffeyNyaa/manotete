@@ -38,6 +38,11 @@ struct bot_context_entry {
     plus its speaker and text bytes. */
 inline constexpr std::size_t bot_context_bytes = 512 * 1024;
 
+/** The ceiling one unfolded tail may reach. The fold budget above sizes the
+    host's copy, while a tail no call has folded yet becomes one promptable user
+    message, so it keeps a smaller bound of its own. */
+inline constexpr std::size_t bot_unfolded_bytes = bot_context_bytes / 4;
+
 /** How many utterances one bot can owe silence to at once: preset voices
     stream beside the synthesized queue, so more than one can play together. */
 inline constexpr std::size_t bot_voice_wait_limit = 4;
@@ -245,6 +250,16 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
     it stands, and the answering bot's call is scheduled only after the
     cooldown the broadcast opened. */
 void bot_hear_broadcast(server_state &state, const std::string &text);
+
+/** Keeps one script line in every standing bot's context as a heard line,
+    because a playback hides the room's own dialogue but the story is still what
+    happens; the bots stay silent while it runs. */
+void bot_hear_script_line(server_state &state, std::string_view name,
+                          std::string_view text);
+
+/** Lets every bot's heartbeat continue after a playback, so the room does not
+    get a burst of calls the moment the script ends. */
+void bot_resume_script(server_state &state);
 
 /** Keeps one room event the bot did not hear but would see: a player or bot
     moving between scenes, entering the room or leaving it. Bots standing in

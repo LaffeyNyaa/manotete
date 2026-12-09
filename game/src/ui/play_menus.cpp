@@ -338,6 +338,18 @@ void draw_play_menus(core::state &game, frame_state &frame, play_state &state) {
         return;
     }
 
+    /** A playback takes every control away from the players: the menus, the
+        chat row and the status line wait for the script to end. The dialog box
+        draws the observer way and so takes no pointer input by itself, yet it
+        must keep its scroll, so a long line stays readable past the fixed
+        height. */
+    if (core::active_play_room(game)->script.active) {
+        play::close_menus(state);
+        draw_play_dialog(game, frame, state);
+
+        return;
+    }
+
     {
         std::optional<input_block> guard;
 

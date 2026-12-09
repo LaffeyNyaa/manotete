@@ -244,6 +244,10 @@ void try_accept(server_state &state) {
         peer.info.stand = 0;
         accepted = true;
 
+        /** A player entering the middle of a playback joins it at once, so its
+            screen starts with the script instead of the room. */
+        server_detail::script_send_state(state, peer.id);
+
         /** An observer never speaks and never stands in a scene, so the bots
             cannot perceive it and its entry is not announced to them. */
         if (!peer.observer) {

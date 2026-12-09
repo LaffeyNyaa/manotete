@@ -87,6 +87,10 @@ void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
     entry.ordinal = ordinal;
     bot.context.push_back(std::move(entry));
 
+    /** A script playback feeds a line per beat and calls nothing, so nothing
+        folds meanwhile and the tail needs its own ceiling. */
+    bot_cap_unfolded(bot);
+
     message_bot_entry message{};
     message.player_id = bot.player_id;
     message.ordinal = ordinal;

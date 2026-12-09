@@ -27,6 +27,13 @@ const std::string &expression_path(const player &target,
     inner sides and a trio spreads wider. */
 float standing_x(std::size_t members, std::size_t slot);
 
+/** The standing slot a script actor's stored position takes among `members`
+    actors: the script stores a center as `0`, a left as `1` and a right as `2`,
+    while a pair has no center slot, so a stored center reads as its left side.
+    The editor preview and the playback both stand actors through this mapping,
+    so a script plays with the picture it was written with. */
+std::size_t script_actor_slot(std::size_t members, int position);
+
 /** Number of UTF-8 codepoints in a null-terminated string. */
 std::size_t utf8_count(const char *text);
 

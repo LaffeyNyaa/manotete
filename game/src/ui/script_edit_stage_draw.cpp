@@ -62,18 +62,6 @@ struct stage_target {
     bool resolved = false;
 };
 
-/** A two-actor line has no center slot, so a stored center reads as its left
-    side. */
-std::size_t direction_slot(std::size_t members, int position) {
-    position = std::clamp(position, 0, 2);
-
-    if (members >= 3) {
-        return position == 1 ? 0 : (position == 2 ? 2 : 1);
-    }
-
-    return position == 2 ? 1 : 0;
-}
-
 /** An actor with no character, or one whose character has no expressions,
     contributes no target, so its sprite fades out. */
 std::vector<stage_target> collect_stage_targets(core::state &game,
@@ -110,8 +98,8 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         target.slot = index;
         target.humanoid = character->humanoid;
 
-        target.center =
-            play::standing_x(members, direction_slot(members, actor.position));
+        target.center = play::standing_x(
+            members, play::script_actor_slot(members, actor.position));
 
         const texture_id texture = resolve(game, expression->sprite);
 

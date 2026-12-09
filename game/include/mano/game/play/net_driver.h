@@ -3,7 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "mano/game/data/tone.h"
 #include "mano/game/play/driver.h"
@@ -54,6 +56,17 @@ class net_driver : public driver {
     void play_history_voice(std::uint32_t utterance) override;
     void stop_history_voice() override;
     bool history_voice_playing() const override;
+
+    bool script_available() const override;
+    std::vector<std::string> script_library() const override;
+    std::vector<script_entry> script_added() const override;
+    std::vector<std::string> script_teleport_scenes() const override;
+    bool script_playing() const override;
+    std::string script_playing_name() const override;
+    void submit_script_add(std::string_view name) override;
+    void submit_script_remove(std::string_view name) override;
+    void submit_script_play(std::string_view name, int teleport_scene) override;
+    void submit_script_stop() override;
 
   private:
     struct impl;

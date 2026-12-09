@@ -211,7 +211,9 @@ void update(server_state &state) {
         }
     }
 
-    if (state.room_open) {
+    /** A running playback owns the room's music, so the playlist neither
+        advances nor starts a track under it. */
+    if (state.room_open && !state.script_playback.active) {
         advance_room_music(state);
     }
 
@@ -238,6 +240,9 @@ void update(server_state &state) {
     state.service_uploads();
     state.collect_reads();
     state.update_downloads();
+
+    server_detail::collect_script_publishes(state);
+    server_detail::update_script_playback(state);
 
     /** A finished brain call's pool node is freed here; the result itself was
         already published, and a room queues one call after another. */
@@ -322,6 +327,11 @@ void close_room(server_state &state, std::string_view reason_key) {
     for (server_bot &bot : state.bots) {
         bot_brain_detach(bot);
     }
+
+    /** A running playback must not outlive its room; stopping it here needs no
+        ScriptState broadcast, because the RoomClosed below sends everybody
+        home, and no music resume, because the room ends either way. */
+    state.script_playback = {};
 
     /** The key travels rather than the host's text, so every client shows the
         reason in its own language. */

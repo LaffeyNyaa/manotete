@@ -205,36 +205,6 @@ void advance_entry_ages(play_state &state, float dt) {
     }
 }
 
-/** Draws one selectable row with its face interpolating on hover and press,
-    the way every list row in the game does, and reports the click. */
-bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
-                   bool enabled, bool selected, float opacity) {
-    engine::ui::widget_state &widget = frame.state(id);
-
-    const bool pressed = engine::ui::pressable(frame, id, box, widget, enabled);
-
-    engine::ui::color face =
-        selected ? theme::control_hover
-                 : engine::ui::mix(theme::control, theme::control_hover,
-                                   widget.hover);
-
-    face = engine::ui::mix(face, theme::control_press, widget.press);
-
-    const corners radius{theme::control_radius};
-
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(
-        box,
-        (selected ? theme::accent
-                  : engine::ui::mix(theme::border, theme::border_hover,
-                                    widget.hover))
-            .scaled_alpha(opacity),
-        radius, theme::stroke);
-
-    return pressed;
-}
-
 void draw_bots_list(frame_state &frame, play_state &state,
                     net::session &session_data, const rect &list_box,
                     bool ready, float opacity) {

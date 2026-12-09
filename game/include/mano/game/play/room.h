@@ -154,6 +154,42 @@ struct voice_status {
     net::voice_status_phase phase = net::voice_status_phase::Clear;
 };
 
+/** One character the running script stands on stage. The sprite is already a
+    path this machine holds, resolved by the host, so the play screen draws it
+    with the same image loader as a player's sprite. */
+struct script_actor {
+    std::string sprite;
+    std::uint32_t position = 1;
+    bool humanoid = true;
+};
+
+/** The staged line of a running script: the play screen shows its background
+    and cast instead of the players, and writes the text into the dialog. */
+struct script_line {
+    std::string background;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    std::string text;
+    std::uint32_t line = 0;
+    std::uint32_t total_lines = 0;
+    std::uint32_t utterance = 0;
+    bool voiced = false;
+    bool preset_voiced = false;
+    std::vector<script_actor> actors;
+};
+
+/** The script playback the room runs, if any. While `active`, the play screen
+    hides every control and draws the staged line instead of the players. */
+struct script_stage {
+    bool active = false;
+    std::string name;
+    std::uint32_t total_lines = 0;
+    struct script_line line;
+
+    /** Bumped when a new line arrives so the dialog restarts its reveal. */
+    std::uint64_t line_generation = 0;
+};
+
 /** Whether `member` counts as a member of the room, which decides every player
     list and the room's people count: a peer becomes one by entering character
     selection, while the presence a room-owned unplayed role keeps in the map
@@ -229,6 +265,7 @@ struct room {
 
     struct voice_status voice_status;
     struct shown shown;
+    struct script_stage script;
     std::array<std::uint64_t, net::max_scenes> cooldown_until{};
     std::string moderation_notice;
     std::uint64_t moderation_notice_ticks = 0;

@@ -199,11 +199,19 @@ The room's context is also the admin window's conversation, and it must not
 grow forever now that the provider transcript already holds every folded line.
 After each fold the brain drops the oldest entries it has already folded until
 the retained copy fits 512 KiB, counting each entry object plus its speaker and
-text bytes. Entries not folded yet are never dropped — they are the next fold's
-input, so an unfolded bundle that alone exceeds the cap still survives whole
-and folds on the next call — and the cap therefore never changes what the model
-reads. The provider transcript keeps the whole folded conversation until a
-compression replaces it.
+text bytes. Entries not folded yet are never dropped by that trim — they are the
+next fold's input, so an unfolded bundle that alone exceeds the cap still
+survives whole and folds on the next call — and the cap therefore never changes
+what the model reads. The provider transcript keeps the whole folded conversation
+until a compression replaces it.
+
+A script playback is the one stretch that pushes entries without ever folding:
+it feeds a heard line per beat and calls nothing until it ends. The unfolded tail
+therefore keeps a ceiling of its own, a quarter of the retention cap, and the
+oldest of its entries drop first. A room that plays a story longer than that sees
+its computer players prompted from the story's tail rather than its whole length,
+and the next call's bundle stays a promptable size instead of one enormous
+message.
 
 The admin window reads that same retained copy: a page that starts below the
 oldest retained ordinal comes back empty after trimming, while a fresh window
@@ -267,6 +275,13 @@ utterance, and the ordinary heartbeat brings the bot back for another try.
   broadcast opens that cooldown in every scene, so a reply scheduled inside
   the window would be refused by it and rolled back from the bot's context. A
   bot whose call is already running keeps the entry but skips the scheduling.
+- A script playback silences the bots without blinding them: every line the
+  script broadcasts enters each bot's context as a heard dialogue line in
+  order, but no call starts and no speech is published while the playback runs.
+  A call already running still finishes; its result is discarded instead of
+  published, because it answered a room the script has replaced. A deferred
+  move or scheduled answer waits, and the ordinary heartbeat resumes after the
+  playback ends. See [PLAY_SCRIPT.md](PLAY_SCRIPT.md).
 - A reply attempted while the scene is still cooling down is dropped, reported
   to nobody, and rolled back from the bot's context; the tool calls of that
   same round still apply.

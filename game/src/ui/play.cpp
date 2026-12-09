@@ -65,6 +65,51 @@ bool handle_escape(core::state &game) {
 
     play_state &state = *game.play_view;
 
+    play::room *escape_room = core::active_play_room(game);
+
+    /** A playback owns the host's room until it ends: Escape must not hide the
+        window that carries its Stop control, but it still folds an expanded
+        option panel first, the way it does everywhere else. */
+    if (state.script_open && escape_room != nullptr &&
+        escape_room->script.active) {
+        if (state.script_teleport_dropdown_open) {
+            state.script_teleport_dropdown_open = false;
+        }
+
+        return true;
+    }
+
+    /** An expanded option panel is the topmost layer of its dialog, so Escape
+        folds it instead of closing the dialog behind it. */
+    if (state.script_add_open && state.script_dropdown_open) {
+        state.script_dropdown_open = false;
+        return true;
+    }
+
+    if (state.script_open && state.script_teleport_dropdown_open) {
+        state.script_teleport_dropdown_open = false;
+        return true;
+    }
+
+    if (state.script_add_open) {
+        state.script_add_open = false;
+        state.script_add_choice.clear();
+        state.script_dropdown_open = false;
+        state.script_library_options.reset();
+        return true;
+    }
+
+    if (state.script_delete_open) {
+        state.script_delete_open = false;
+        return true;
+    }
+
+    if (state.script_open) {
+        state.script_open = false;
+        state.script_teleport_dropdown_open = false;
+        return true;
+    }
+
     if (state.bots_add_open) {
         state.bots_add_open = false;
         return true;
@@ -245,6 +290,26 @@ void draw_play(core::state &game) {
 
     play_state &state = *game.play_view;
 
+    /** A playback strips every layer and any half-typed line from the room's
+        players, because the script owns the room until it ends. */
+    const bool script_active = core::active_play_room(game)->script.active;
+
+    if (script_active && !state.script_was_active) {
+        play::close_layers(game);
+        state.chat.clear();
+        clear_text_focus(frame);
+
+        /** The host keeps its play-script window over the cinematic, so it can
+            stop the playback early; every other panel and menu stays gone. */
+        play::driver *host = core::active_play_driver(game);
+
+        if (host != nullptr && host->script_available()) {
+            state.script_open = true;
+        }
+    }
+
+    state.script_was_active = script_active;
+
     const auto confirmation_visible = [&game] {
         return game.return_menu_confirm_open ||
                game.return_menu_confirm_alpha > 0.0f;
@@ -321,8 +386,9 @@ void draw_play(core::state &game) {
 
     play::driver *driver = core::active_play_driver(game);
 
-    if (!confirmation_visible() && !blocked && !play_chat_blocked(state) &&
-        driver != nullptr && driver->can_speak() && enter_pressed(frame)) {
+    if (!confirmation_visible() && !blocked && !script_active &&
+        !play_chat_blocked(state) && driver != nullptr && driver->can_speak() &&
+        enter_pressed(frame)) {
         send_play_chat(game, state);
     }
 

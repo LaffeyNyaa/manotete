@@ -204,7 +204,11 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.opacity = 1.0f;
 
     const rect content = dialogue_panel(frame, box, style);
-    const bool observer = driver == nullptr || driver->observer_mode();
+
+    /** A playback hides every control a player could reach, so the dialog box
+        drops its input row exactly as it does for an observer. */
+    const bool observer =
+        room.script.active || driver == nullptr || driver->observer_mode();
 
     const bool tone_control = tone_available(game, room);
     const bool preset_control = preset_available(game, room);

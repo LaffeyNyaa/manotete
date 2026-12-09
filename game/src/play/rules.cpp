@@ -1,5 +1,6 @@
 #include "mano/game/play/rules.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 
@@ -53,6 +54,16 @@ float standing_x(std::size_t members, std::size_t slot) {
     }
 
     return slot == 0 ? 0.15f : (slot == 1 ? 0.5f : 0.85f);
+}
+
+std::size_t script_actor_slot(std::size_t members, int position) {
+    position = std::clamp(position, 0, 2);
+
+    if (members >= 3) {
+        return position == 1 ? 0 : (position == 2 ? 2 : 1);
+    }
+
+    return position == 2 ? 1 : 0;
 }
 
 std::size_t utf8_count(const char *text) {

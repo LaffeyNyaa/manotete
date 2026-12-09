@@ -60,6 +60,40 @@ inline void draw_pane_face(frame_state &frame, const rect &pane,
                        radius, engine::ui::theme::stroke);
 }
 
+/** Draws one selectable list row with its face interpolating on hover and
+    press, the way every list row in the game does, and reports the click. */
+inline bool draw_row_face(frame_state &frame, const widget_id &id,
+                          const rect &box, bool enabled, bool selected,
+                          float opacity) {
+    engine::ui::widget_state &widget = frame.state(id);
+
+    const bool pressed = engine::ui::pressable(frame, id, box, widget, enabled);
+
+    engine::ui::color face =
+        selected
+            ? engine::ui::theme::control_hover
+            : engine::ui::mix(engine::ui::theme::control,
+                              engine::ui::theme::control_hover, widget.hover);
+
+    face =
+        engine::ui::mix(face, engine::ui::theme::control_press, widget.press);
+
+    const engine::ui::corners radius{engine::ui::theme::control_radius};
+
+    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
+
+    frame.draw->stroke(
+        box,
+        (selected
+             ? engine::ui::theme::accent
+             : engine::ui::mix(engine::ui::theme::border,
+                               engine::ui::theme::border_hover, widget.hover))
+            .scaled_alpha(opacity),
+        radius, engine::ui::theme::stroke);
+
+    return pressed;
+}
+
 /** Asks for the newest history page: every real ordinal lies below it. */
 inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFu;
 
@@ -226,6 +260,21 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
     the room runs with, or the characters of this machine's library. */
 void draw_bots_add_window(core::state &game, frame_state &frame,
                           play_state &state, bool open);
+
+/** Draws the host admin's play-script window while it fades: the room's added
+    scripts on the left and the selected one's details and Play control on the
+    right. */
+void draw_play_script_window(core::state &game, frame_state &frame,
+                             play_state &state, bool open);
+
+/** Draws the add script dialog while it fades; it picks one script of the host
+    library and adds it to the room. */
+void draw_script_add_modal(core::state &game, frame_state &frame,
+                           play_state &state, bool open);
+
+/** Draws the delete script dialog while it fades. */
+void draw_script_delete_modal(core::state &game, frame_state &frame,
+                              play_state &state, bool open);
 
 /** Draws the conversation pane of the computer players window: the bot's
     replies as left bubbles, the messages it heard as right ones and the tool

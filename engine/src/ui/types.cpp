@@ -51,4 +51,8 @@ widget_id widget_key(std::string_view name, std::size_t index) {
     return core::fnv1a(name, seed);
 }
 
+widget_id widget_key(std::string_view name, std::string_view suffix) {
+    return core::fnv1a(name, core::fnv1a(suffix));
+}
+
 } // namespace mano::engine::ui

@@ -27,27 +27,62 @@ TEST_CASE("protocol constants keep their wire values", "[protocol]") {
         reason_capacity,  max_scenes};
 
     const std::array<unsigned, 16> expected{
-        16u, 32, 32, 32, 32, 65, 16384, 4, 64, 32, 64, 512, 512, 64, 128, 128};
+        17u, 32, 32, 32, 32, 65, 16384, 4, 64, 32, 64, 512, 512, 64, 128, 128};
 
     REQUIRE(actual == expected);
 }
 
 TEST_CASE("message types keep their wire identifiers", "[protocol]") {
-    const std::array<msg, 40> types{
-        msg::Hello,         msg::Welcome,       msg::Reject,
-        msg::RoomState,     msg::CatalogEntry,  msg::CatalogEnd,
-        msg::CatalogRemove, msg::UploadOffer,   msg::UploadEnd,
-        msg::UploadRequest, msg::UploadDone,    msg::ResourceNeed,
-        msg::ResourcePart,  msg::ResourceReady, msg::CatalogState,
-        msg::Enter,         msg::Ready,         msg::EnterAccepted,
-        msg::Chat,          msg::Voice,         msg::Cooldown,
-        msg::Move,          msg::Teleport,      msg::Stand,
-        msg::Expression,    msg::AdminLogin,    msg::AdminResult,
-        msg::Kick,          msg::Kicked,        msg::Ping,
-        msg::Pong,          msg::Roles,         msg::RoleDenied,
-        msg::RoleHistory,   msg::VoiceStatus,   msg::ChatRejected,
-        msg::WaitStatus,    msg::GlobalMusic,   msg::Join,
-        msg::RoomClosed};
+    const std::array<msg, 50> types{msg::Hello,
+                                    msg::Welcome,
+                                    msg::Reject,
+                                    msg::RoomState,
+                                    msg::CatalogEntry,
+                                    msg::CatalogEnd,
+                                    msg::CatalogRemove,
+                                    msg::UploadOffer,
+                                    msg::UploadEnd,
+                                    msg::UploadRequest,
+                                    msg::UploadDone,
+                                    msg::ResourceNeed,
+                                    msg::ResourcePart,
+                                    msg::ResourceReady,
+                                    msg::CatalogState,
+                                    msg::Enter,
+                                    msg::Ready,
+                                    msg::EnterAccepted,
+                                    msg::Chat,
+                                    msg::Voice,
+                                    msg::Cooldown,
+                                    msg::Move,
+                                    msg::Teleport,
+                                    msg::Stand,
+                                    msg::Expression,
+                                    msg::AdminLogin,
+                                    msg::AdminResult,
+                                    msg::Kick,
+                                    msg::Kicked,
+                                    msg::Ping,
+                                    msg::Pong,
+                                    msg::Roles,
+                                    msg::RoleDenied,
+                                    msg::RoleHistory,
+                                    msg::VoiceStatus,
+                                    msg::ChatRejected,
+                                    msg::WaitStatus,
+                                    msg::GlobalMusic,
+                                    msg::Join,
+                                    msg::RoomClosed,
+                                    msg::BotAdd,
+                                    msg::BotListRequest,
+                                    msg::BotHistoryRequest,
+                                    msg::BotList,
+                                    msg::BotState,
+                                    msg::BotEntry,
+                                    msg::BotResult,
+                                    msg::Broadcast,
+                                    msg::ScriptState,
+                                    msg::ScriptLine};
 
     for (std::size_t index = 0; index < types.size(); ++index) {
         REQUIRE(types[index] == static_cast<msg>(index + 1));
@@ -77,11 +112,12 @@ TEST_CASE("wire enumerations keep their identifiers", "[protocol]") {
     }
 
     SECTION("resource kinds") {
-        const std::array<resource_kind, 8> kinds{
+        const std::array<resource_kind, 10> kinds{
             resource_kind::CharacterJson,  resource_kind::CharacterSprite,
             resource_kind::CharacterVoice, resource_kind::MapJson,
             resource_kind::MapThumbnail,   resource_kind::MapScene,
-            resource_kind::MapMusic,       resource_kind::CharacterPresetVoice};
+            resource_kind::MapMusic,       resource_kind::CharacterPresetVoice,
+            resource_kind::ScriptJson,     resource_kind::ScriptVoice};
 
         for (std::size_t index = 0; index < kinds.size(); ++index) {
             REQUIRE(kinds[index] == static_cast<resource_kind>(index));
@@ -90,7 +126,7 @@ TEST_CASE("wire enumerations keep their identifiers", "[protocol]") {
 }
 
 TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
-    const std::array<std::size_t, 40> sizes{
+    const std::array<std::size_t, 45> sizes{
         sizeof(message_player),         sizeof(message_hello),
         sizeof(message_claim),          sizeof(message_welcome),
         sizeof(message_reject),         sizeof(message_room_closed),
@@ -110,12 +146,16 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
         sizeof(message_kick),           sizeof(message_kicked),
         sizeof(message_ping),           sizeof(message_role_entry),
         sizeof(message_roles),          sizeof(message_role_denied),
-        sizeof(message_history_line),   sizeof(message_history)};
+        sizeof(message_history_line),   sizeof(message_history),
+        sizeof(message_broadcast),      sizeof(message_bot_result),
+        sizeof(message_script_actor),   sizeof(message_script_state),
+        sizeof(message_script_line)};
 
-    const std::array<std::size_t, 40> expected{
-        224, 104, 132, 240, 128, 128, 7380, 8,   556,  4,  4,   556, 4, 32,
-        4,   32,  48,  32,  4,   8,   16,   524, 24,   16, 8,   8,   4, 4,
-        4,   4,   64,  4,   4,   4,   4,    167, 5352, 64, 584, 8};
+    const std::array<std::size_t, 45> expected{
+        224,  104, 132, 240, 128, 128, 7380, 8,  556, 4,   4,  556,
+        4,    32,  4,   32,  48,  32,  4,    8,  16,  524, 24, 16,
+        8,    8,   4,   4,   4,   4,   64,   4,  4,   4,   4,  167,
+        5352, 64,  584, 8,   512, 4,   520,  72, 2680};
 
     REQUIRE(sizes == expected);
 
@@ -263,6 +303,12 @@ TEST_CASE("every message reports its minimum size", "[protocol]") {
 
     REQUIRE(message_min_size(msg::ResourceReady) ==
             sizeof(message_resource_ready));
+
+    REQUIRE(message_min_size(msg::Broadcast) == sizeof(message_broadcast));
+
+    REQUIRE(message_min_size(msg::ScriptState) == sizeof(message_script_state));
+
+    REQUIRE(message_min_size(msg::ScriptLine) == sizeof(message_script_line));
 
     REQUIRE(message_min_size(msg::Join) == 0);
 }

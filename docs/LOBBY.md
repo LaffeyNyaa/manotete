@@ -48,5 +48,6 @@
 ## Losing the room
 
 - Once the room is gone, every player who had entered it — on character selection, loading or playing — drops out at once and returns to the main menu, and the reason is shown there in a dialog that fades in and out: the host closed the room, the server was shut down, or an admin kicked that player.
+- While a script playback runs, that script's music takes the same global index: the server publishes the script's track index for each line and resumes the room playlist when the playback ends, so clients still follow only published indices and keep their own progress. See [PLAY_SCRIPT.md](PLAY_SCRIPT.md).
 - Nothing of the room survives the disconnect: its player list, resources and music are unloaded, and the main menu returns to its own recording backdrop.
 - Opening the New Game or Join Game screens without a running session leaves the menu backdrop untouched — it is neither stopped nor stripped of its loaded textures — so returning to the menu never shows a half-reloaded background. A session that was connected or previewing but never entered the game releases only its own voices and its room thumbnail, whether it ends by the player leaving the join screen or character selection, or by the room closing there, so the backdrop keeps its audio and textures.
