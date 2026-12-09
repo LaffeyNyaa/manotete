@@ -13,13 +13,22 @@
 
 ## Joining a room
 
-- Confirming an address on the join screen connects this machine to a room and shows its preview: the room's thumbnail, room name, map name and people/capacity, with `Enter` and `Cancel`. The client is connected but not a member: nothing in the room counts it yet, and it has no role.
+- Joining a saved server on the join screen connects this machine to a room and shows its preview: the room's thumbnail, room name, map name and people/capacity, with `Enter` and `Cancel`. The client is connected but not a member: nothing in the room counts it yet, and it has no role.
 - The preview's count is how many people are already in the room, so it never includes the viewer; a room only waiting for its host reads `1/13`. Room-owned presences of unplayed unique roles are not people and stay out of every count.
 - `Enter` opens the character-selection screen, and that screen is what joins the room: the player is a member from the moment it opens, appears in the player list and the count, and occupies one slot, even though a character has not been chosen yet.
 - Capacity is enforced at every point a player becomes a member, and at the connection handshake itself: `Hello` refuses a room that is already full, and a client that connected while a slot was free is still refused at `Join` or at `Enter` when a computer player took the last slot in between. A member-stage refusal is the same `The room is full` reason and returns the player to the main menu so another room can be tried, while a `Hello` refusal shows on the join screen like any other connection failure. Computer players hold slots in the very same count.
 - `Cancel` on the preview leaves without joining.
 - The client's Hello carries both the protocol version and the full game version (`MANO_PROJECT_VERSION`). The room checks the protocol version first, then compares the game version strictly; either mismatch rejects the join with `Protocol version mismatch` or `Game version mismatch`, shown on the join screen. Both must match to enter.
 - A player who cannot connect, or whose room is still closed because the host has not entered it, sees the reason on the join screen instead of an empty preview.
+
+### Server list
+
+- The join screen keeps in this machine's `settings.json`, under `lobby_servers`, the servers the player saved: at most 64, empty on a fresh install, and each storing the canonical `host:port` address plus the room name that server last reported. The same list is offered on every launch.
+- The list learns each server's state with a lightweight query instead of connecting to it: the client sends `Query`, the room answers `QueryReply` with its room name, capacity, present player count, protocol version and game version, and drops that probe connection. A probe never joins the room, never counts as a player and takes no slot, and its single round trip measures the latency shown for the row.
+- A room answers the query even while it is still closed and being prepared, so a saved room lists before its host has entered it; a room too old to answer the query reads as unreachable. A reply whose protocol version or full game version differs marks the row incompatible, and that row cannot be joined.
+- Rows order by latency ascending while a server is online; incompatible rows come next and unreachable or pending rows last, each group keeping the order the servers were added. A row's name is the room name last reported for it; an unreachable row keeps the last name it reported, and a server whose name was never learned shows its address. A pending or unreachable row shows `--` for its player count and latency, and an incompatible row shows `--` for its player count.
+- `Add` validates a typed `host[:port]` address, defaulting the port to `13131`, then appends the server, saves the list at once, selects the new row and probes it immediately. `Delete` asks for confirmation, then removes the row and saves the list. `Refresh` re-probes every saved server, and the screen also refreshes once when it opens and again when it returns from the preview or failure view; nothing refreshes on a timer.
+- The preview's `Cancel` and the failure view's `Back` return to the server list instead of the main menu, releasing the session and refreshing the list; the page header's back button still returns to the main menu. The list, its dialogs and every status change fade rather than pop. See [SCREENS.md](SCREENS.md).
 
 ## Who is in the room
 

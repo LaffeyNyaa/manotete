@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,17 @@ struct lobby_role {
     std::string character_id;
     bool unique = false;
 };
+
+/** One saved join target: its canonical `host:port` address and the room name
+    it last reported. */
+struct lobby_server {
+    std::string address;
+    std::string name;
+};
+
+/** The saved-server list never holds more than this many entries, so a
+    hand-edited settings file cannot grow the join list without limit. */
+inline constexpr std::size_t lobby_server_limit = 64;
 
 /** Persisted game options. */
 struct settings {
@@ -28,6 +40,10 @@ struct settings {
     std::string lobby_character_id;
     bool lobby_host_roles = false;
     std::vector<lobby_role> lobby_roles;
+
+    /** The servers the join screen lists, in the order they were added. */
+    std::vector<lobby_server> lobby_servers;
+
     bool online_tts = false;
     bool online_mt = false;
     std::string online_tts_provider;

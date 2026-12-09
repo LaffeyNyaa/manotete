@@ -2,6 +2,7 @@
 
 #include "mano/game/assets/cache.h"
 #include "mano/game/editor/editor.h"
+#include "mano/game/net/server_browser.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/music.h"
 #include "mano/game/play/net_driver.h"

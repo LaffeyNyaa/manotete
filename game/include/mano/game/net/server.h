@@ -59,6 +59,11 @@ inline constexpr std::size_t server_reads_per_peer_limit = 2;
 inline constexpr std::uint64_t server_ping_interval_ms = 5000;
 inline constexpr std::uint64_t server_kick_delay_ms = 200;
 
+/** How long a probe peer is kept after its query is answered: the reply drains
+    on its own way and the peer is gone before it could ever look like a client
+    that merely stopped talking. */
+inline constexpr std::uint32_t server_query_drop_delay_ms = 1000;
+
 /** How long a peer may leave a ping unanswered before the room drops it: a
     zombie connection otherwise keeps its slot and its transfers forever. */
 inline constexpr std::uint64_t server_ping_timeout_ms = 15000;

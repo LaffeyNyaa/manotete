@@ -1,0 +1,190 @@
+#include "mano/game/ui/lobby_dialogs.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "mano/engine/i18n/locale.h"
+#include "mano/engine/ui/frame.h"
+#include "mano/engine/ui/theme.h"
+#include "mano/engine/ui/types.h"
+#include "mano/engine/ui/widgets.h"
+#include "mano/game/core/state.h"
+#include "mano/game/net/server_browser.h"
+#include "mano/game/ui/cards.h"
+#include "mano/game/ui/form.h"
+#include "mano/game/ui/input_block.h"
+#include "mano/game/ui/screen.h"
+#include "mano/game/ui/state.h"
+
+namespace mano::game::ui {
+
+namespace {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::widget_id;
+namespace theme = engine::ui::theme;
+
+constexpr float dialog_width = 460.0f;
+constexpr float field_gap = 10.0f;
+constexpr float error_height = 22.0f;
+constexpr float footer_gap = 16.0f;
+
+float address_dialog_height() {
+    return dialog_content_top + row_gap + engine::ui::row_height + field_gap +
+           error_height + footer_gap + theme::modal_footer_height +
+           dialog_padding + theme::stroke;
+}
+
+void draw_add_error(frame_state &frame, const join_state &view, const rect &box,
+                    float opacity) {
+    const bool error = !view.add_error.empty();
+
+    const std::string_view text =
+        error ? std::string_view(view.add_error)
+              : engine::i18n::tr(engine::i18n::key::serverAddressHint);
+
+    label(frame, box, text, theme::small_size,
+          (error ? theme::error : theme::secondary).scaled_alpha(opacity));
+}
+
+void submit_address(core::state &game, join_state &view) {
+    switch (net::add_saved_server(game, view.add_address)) {
+    case net::server_edit::Ok:
+        view.add_modal.target = 0.0f;
+
+        if (!game.settings.lobby_servers.empty()) {
+            view.selected = game.settings.lobby_servers.size() - 1;
+        }
+
+        net::refresh_saved_servers(game);
+        break;
+
+    case net::server_edit::Invalid:
+        view.add_error =
+            engine::i18n::tr(engine::i18n::key::serverAddressInvalid);
+
+        break;
+
+    case net::server_edit::Duplicate:
+        view.add_error = engine::i18n::tr(engine::i18n::key::serverDuplicate);
+        break;
+
+    case net::server_edit::Full:
+        view.add_error =
+            engine::i18n::tr(engine::i18n::key::serverLimitReached);
+
+        break;
+    }
+}
+
+} // namespace
+
+void draw_server_add_dialog(core::state &game, frame_state &frame,
+                            float opacity, bool interactive) {
+    join_state &view = *game.join_view;
+
+    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const bool ready = interactive && alpha >= 1.0f;
+
+    const float height = address_dialog_height();
+
+    const rect box{(frame.dp_width - dialog_width) * 0.5f,
+                   (frame.dp_height - height) * 0.5f, dialog_width, height};
+
+    engine::ui::modal_backdrop(frame, alpha);
+
+    std::optional<input_block> guard;
+
+    if (!ready) {
+        guard.emplace(frame);
+    }
+
+    const rect content = dialog_panel(
+        frame, box, engine::i18n::tr(engine::i18n::key::serverAddTitle), alpha);
+
+    const row_boxes row = split_row(content, content.y + row_gap);
+
+    field_label(frame, row.label,
+                engine::i18n::tr(engine::i18n::key::labelAddress), alpha);
+
+    const widget_id address_id = widget_key("server-add-address");
+
+    if (view.add_focus && ready) {
+        frame.focus_id = address_id;
+        view.add_focus = false;
+    }
+
+    const engine::ui::text_input_result typed = engine::ui::text_input(
+        frame, address_id, row.control, view.add_address, 63, false, alpha);
+
+    if (typed.changed) {
+        view.add_error.clear();
+    }
+
+    draw_add_error(
+        frame, view,
+        {content.x, row.control.bottom() + field_gap, content.w, error_height},
+
+        alpha);
+
+    const rect footer{content.x, content.bottom() - theme::modal_footer_height,
+                      content.w, theme::modal_footer_height};
+
+    dialog_action action = dialog_footer(
+        frame, footer, engine::i18n::tr(engine::i18n::key::commonAdd),
+        engine::i18n::tr(engine::i18n::key::commonCancel), true, true, alpha,
+        widget_key("server-add-confirm"), widget_key("server-add-cancel"));
+
+    if (!ready) {
+        return;
+    }
+
+    if (typed.submitted) {
+        action = dialog_action::Confirm;
+    }
+
+    if (consume_escape(frame)) {
+        action = dialog_action::Cancel;
+    }
+
+    if (action == dialog_action::Cancel) {
+        view.add_modal.target = 0.0f;
+    } else if (action == dialog_action::Confirm) {
+        submit_address(game, view);
+    }
+}
+
+void draw_server_delete_dialog(core::state &game, frame_state &frame,
+                               float opacity, bool interactive) {
+    join_state &view = *game.join_view;
+
+    const card_dialog_action action =
+        draw_delete_modal(frame, opacity, interactive, view.delete_text);
+
+    if (action == card_dialog_action::None) {
+        return;
+    }
+
+    view.delete_modal.target = 0.0f;
+
+    if (action != card_dialog_action::Confirm) {
+        return;
+    }
+
+    net::remove_saved_server(game, view.delete_index);
+
+    const std::size_t count = game.settings.lobby_servers.size();
+
+    if (count == 0) {
+        view.selected = 0;
+    } else if (view.selected >= count) {
+        view.selected = count - 1;
+    }
+}
+
+} // namespace mano::game::ui

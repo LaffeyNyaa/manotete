@@ -36,6 +36,7 @@ TEST_CASE("settings defaults", "[settings]") {
     REQUIRE_FALSE(defaults.nickname.empty());
     REQUIRE(defaults.lobby_capacity == 13);
     REQUIRE(defaults.lobby_port == 13131);
+    REQUIRE(defaults.lobby_servers.empty());
     REQUIRE_FALSE(defaults.voice_synthesis);
     REQUIRE_FALSE(defaults.voice_translation);
     REQUIRE_FALSE(defaults.online_tts);
@@ -100,6 +101,10 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
     saved.bots_provider = "tokenhub-cn-guangzhou";
     saved.bots_model = "hy4";
     saved.bots_key = "sk-bots";
+
+    saved.lobby_servers = {{"127.0.0.1:13131", "Room"},
+                           {"example.com:13131", ""}};
+
     REQUIRE(save(saved, path));
 
     settings loaded;
@@ -130,6 +135,11 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
     REQUIRE(loaded.bots_provider == "tokenhub-cn-guangzhou");
     REQUIRE(loaded.bots_model == "hy4");
     REQUIRE(loaded.bots_key == "sk-bots");
+    REQUIRE(loaded.lobby_servers.size() == 2);
+    REQUIRE(loaded.lobby_servers[0].address == "127.0.0.1:13131");
+    REQUIRE(loaded.lobby_servers[0].name == "Room");
+    REQUIRE(loaded.lobby_servers[1].address == "example.com:13131");
+    REQUIRE(loaded.lobby_servers[1].name.empty());
 }
 
 TEST_CASE("settings load keeps unlisted fields", "[settings]") {
@@ -291,6 +301,97 @@ TEST_CASE("settings load bots fields", "[settings]") {
         REQUIRE(load(reloaded, path));
         REQUIRE(reloaded.bots_model == "hy4-flash");
     }
+}
+
+TEST_CASE("settings save lobby servers in insertion order", "[settings]") {
+    const mano::tests::temp_dir temp;
+    const std::string path = settings_path(temp);
+
+    settings saved;
+
+    saved.lobby_servers = {
+        {"b.example:2", "Second"}, {"a.example:1", ""}, {"", "NoAddress"}};
+
+    REQUIRE(save(saved, path));
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+    REQUIRE(loaded.lobby_servers.size() == 2);
+    REQUIRE(loaded.lobby_servers[0].address == "b.example:2");
+    REQUIRE(loaded.lobby_servers[0].name == "Second");
+    REQUIRE(loaded.lobby_servers[1].address == "a.example:1");
+    REQUIRE(loaded.lobby_servers[1].name.empty());
+}
+
+TEST_CASE("settings load malformed lobby servers", "[settings]") {
+    const mano::tests::temp_dir temp;
+    const std::string path = settings_path(temp);
+
+    write_file(path, "{\"lobby_port\": 4321,"
+                     " \"lobby_servers\": ["
+                     "  {\"name\": \"NoAddr\"},"
+                     "  {\"address\": 5},"
+                     "  {\"address\": \"ok:1\", \"name\": 7},"
+                     "  \"not an object\","
+                     "  {\"address\": \"\", \"name\": \"Empty\"},"
+                     "  {\"address\": \"ok:2\"}]}");
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+    REQUIRE(loaded.lobby_port == 4321);
+    REQUIRE(loaded.lobby_servers.size() == 2);
+    REQUIRE(loaded.lobby_servers[0].address == "ok:1");
+    REQUIRE(loaded.lobby_servers[0].name.empty());
+    REQUIRE(loaded.lobby_servers[1].address == "ok:2");
+    REQUIRE(loaded.lobby_servers[1].name.empty());
+
+    SECTION("a non-array value leaves the list empty") {
+        write_file(path, "{\"lobby_servers\": 5, \"lobby_port\": 4321}");
+
+        settings reloaded;
+        reloaded.lobby_servers = {{"keep:1", "Keep"}};
+        REQUIRE(load(reloaded, path));
+        REQUIRE(reloaded.lobby_port == 4321);
+        REQUIRE(reloaded.lobby_servers.empty());
+    }
+
+    SECTION("a missing key keeps the stored list") {
+        write_file(path, "{}");
+
+        settings reloaded;
+        reloaded.lobby_servers = {{"keep:1", "Keep"}};
+        REQUIRE(load(reloaded, path));
+        REQUIRE(reloaded.lobby_servers.size() == 1);
+        REQUIRE(reloaded.lobby_servers[0].address == "keep:1");
+        REQUIRE(reloaded.lobby_servers[0].name == "Keep");
+    }
+}
+
+TEST_CASE("settings load caps the lobby server list", "[settings]") {
+    const mano::tests::temp_dir temp;
+    const std::string path = settings_path(temp);
+
+    std::string payload = "{\"lobby_servers\":[";
+
+    for (std::size_t index = 0;
+         index < mano::engine::core::lobby_server_limit + 3; ++index) {
+        if (index > 0) {
+            payload += ",";
+        }
+
+        payload += "{\"address\":\"host" + std::to_string(index) + ":1\"}";
+    }
+
+    payload += "]}";
+    write_file(path, payload);
+
+    settings loaded;
+    REQUIRE(load(loaded, path));
+
+    REQUIRE(loaded.lobby_servers.size() ==
+            mano::engine::core::lobby_server_limit);
+
+    REQUIRE(loaded.lobby_servers.back().address == "host63:1");
 }
 
 TEST_CASE("settings load rejects malformed json and missing files",

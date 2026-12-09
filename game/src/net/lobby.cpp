@@ -15,13 +15,13 @@
 #include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
 #include "mano/game/net/server.h"
+#include "mano/game/net/server_address.h"
+#include "mano/game/net/server_browser.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/rules.h"
 
 namespace mano::game::net {
 namespace {
-
-constexpr std::uint32_t default_join_port = 13131u;
 
 void show_message(core::lobby_state &lobby, std::string_view key) {
     editor::set_message(lobby.message.data(), engine::i18n::tr(key).data());
@@ -31,59 +31,6 @@ void prepare_characters(core::state &game) {
     if (game.lobby.character_index >= game.data->characters().size()) {
         game.lobby.character_index = 0;
     }
-}
-
-bool parse_port(std::string_view text, std::uint32_t *out) {
-    if (text.empty() || text.size() > 5) {
-        return false;
-    }
-
-    std::uint32_t value = 0;
-
-    for (const char ch : text) {
-        if (ch < '0' || ch > '9') {
-            return false;
-        }
-
-        value = value * 10u + static_cast<std::uint32_t>(ch - '0');
-    }
-
-    if (value < 1 || value > 65535) {
-        return false;
-    }
-
-    *out = value;
-    return true;
-}
-
-bool parse_address(std::string_view text, std::string *host,
-                   std::uint16_t *port) {
-    if (text.empty() || host == nullptr || port == nullptr) {
-        return false;
-    }
-
-    std::string_view address = text;
-    std::string_view port_text;
-    const std::size_t colon = text.find_last_of(':');
-
-    if (colon != std::string_view::npos) {
-        address = text.substr(0, colon);
-        port_text = text.substr(colon + 1);
-    }
-
-    std::uint32_t parsed_port = default_join_port;
-
-    if (!port_text.empty() && !parse_port(port_text, &parsed_port)) {
-        return false;
-    }
-
-    if (address.empty() || address.size() >= name_capacity) {
-        return false;
-    }
-
-    host->assign(address);
-    *port = static_cast<std::uint16_t>(parsed_port);
-    return true;
 }
 
 } // namespace
@@ -266,21 +213,23 @@ bool start_host(core::state &game) {
 bool start_join(core::state &game) {
     core::lobby_state &lobby = game.lobby;
 
-    std::string host;
+    char host[server_address_capacity] = {};
     std::uint16_t port = 0;
 
     const std::string_view address =
         wire_text(lobby.join_address.data(), lobby.join_address.size());
 
-    if (!parse_address(address, &host, &port)) {
+    if (!parse_server_address(address, host, sizeof(host), port)) {
         show_message(lobby, engine::i18n::key::netConnectServerFailed);
         return false;
     }
 
     session_config config;
     config.host = false;
-    config.join_host = std::move(host);
+    config.join_host = host;
     config.join_port = port;
+
+    stop_server_browser(game);
 
     try {
         game.session = std::make_unique<session>(game, config);
@@ -313,12 +262,15 @@ void lobby_enter_new(core::state &game) {
 
 void lobby_enter_join(core::state &game) {
     leave_session_if_any(game);
+    stop_server_browser(game);
     game.lobby.message[0] = '\0';
     prepare_characters(game);
     core::set_screen(game, core::screen::JoinGame);
 }
 
 void lobby_leave(core::state &game) {
+    stop_server_browser(game);
+
     if (game.session != nullptr && game.session->host &&
         game.session->server_state != nullptr) {
         close_room(*game.session->server_state,

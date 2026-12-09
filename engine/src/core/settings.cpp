@@ -249,6 +249,45 @@ bool load(settings &target, const std::string &path) {
         }
     }
 
+    if (const auto it = root.find("lobby_servers"); it != root.end()) {
+        target.lobby_servers.clear();
+
+        if (it->is_array()) {
+            for (const json &item : *it) {
+                if (target.lobby_servers.size() >= lobby_server_limit) {
+                    break;
+                }
+
+                if (!item.is_object()) {
+                    continue;
+                }
+
+                const auto address = item.find("address");
+
+                if (address == item.end() || !address->is_string()) {
+                    continue;
+                }
+
+                const std::string value = address->get<std::string>();
+
+                if (value.empty()) {
+                    continue;
+                }
+
+                lobby_server entry;
+                entry.address = value;
+
+                const auto name = item.find("name");
+
+                if (name != item.end() && name->is_string()) {
+                    entry.name = name->get<std::string>();
+                }
+
+                target.lobby_servers.push_back(std::move(entry));
+            }
+        }
+    }
+
     fill_online_defaults(target);
 
     return true;
@@ -294,6 +333,22 @@ bool save(const settings &source, const std::string &path) {
         }
 
         root["lobby_roles"] = roles;
+
+        json servers = json::array();
+
+        for (const lobby_server &entry : source.lobby_servers) {
+            if (entry.address.empty()) {
+                continue;
+            }
+
+            json item;
+            item["address"] = entry.address;
+            item["name"] = entry.name;
+            servers.push_back(item);
+        }
+
+        root["lobby_servers"] = servers;
+
         platform::file::write_atomic_text(path, root.dump(4));
         return true;
     } catch (const nlohmann::json::exception &) {

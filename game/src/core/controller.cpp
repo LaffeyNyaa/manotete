@@ -19,6 +19,7 @@
 #include "mano/game/core/screen_flow.h"
 #include "mano/game/core/state.h"
 #include "mano/game/editor/editor.h"
+#include "mano/game/net/server_browser.h"
 #include "mano/game/net/session.h"
 #include "mano/game/play/music.h"
 #include "mano/game/recording/library.h"
@@ -274,6 +275,8 @@ void controller::update(int width, int height, int pixel_width,
             ui::show_error(game, title, message);
         }
     }
+
+    net::poll_server_browser(game);
 
     const std::uint64_t frame_ns = SDL_GetTicksNS();
 

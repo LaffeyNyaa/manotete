@@ -101,8 +101,34 @@ struct join_state {
         no longer matches the session's. */
     struct fade fade{0.0f, 0.0f, 5.0f};
 
-    /** Set so the address field takes focus only after the window settled. */
-    bool focus_pending = true;
+    /** The saved server the list has selected, by settings index. */
+    std::size_t selected = 0;
+
+    /** The saved servers were probed since the list was shown, so reopening the
+        screen starts a fresh round instead of showing stale results. */
+    bool refreshed = false;
+
+    /** The preview cancel or failure back button starts leaving; the session is
+        released and the list fades back once the view reaches zero. */
+    bool leave_pending = false;
+
+    /** Seconds left in the double-click window of a server row, and the row it
+        belongs to. */
+    float click_timer = 0.0f;
+
+    std::size_t click_index = static_cast<std::size_t>(-1);
+
+    /** The add-server dialog: address field, validation line and focus flag. */
+    struct fade add_modal{0.0f, 0.0f, 8.0f};
+    std::string add_address;
+    std::string add_error;
+    bool add_focus = false;
+
+    /** The delete confirmation dialog; its text is latched when opened so it
+        keeps the same row through the fade out. */
+    struct fade delete_modal{0.0f, 0.0f, 8.0f};
+    std::size_t delete_index = 0;
+    std::string delete_text;
 };
 
 struct new_game_state {

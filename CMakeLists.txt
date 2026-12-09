@@ -335,8 +335,10 @@ set(MANO_GAME_SOURCES
     game/src/net/resource_store.cpp
     game/src/net/server.cpp
     game/src/net/server_accept.cpp
+    game/src/net/server_address.cpp
     game/src/net/server_admin.cpp
     game/src/net/server_bots.cpp
+    game/src/net/server_browser.cpp
     game/src/net/server_bots_status.cpp
     game/src/net/server_bots_sync.cpp
     game/src/net/server_bots_speech.cpp
@@ -408,6 +410,8 @@ set(MANO_GAME_SOURCES
     game/src/ui/export_result.cpp
     game/src/ui/input_block.cpp
     game/src/ui/lobby.cpp
+    game/src/ui/lobby_dialogs.cpp
+    game/src/ui/lobby_list.cpp
     game/src/ui/lobby_loading.cpp
     game/src/ui/map_edit.cpp
     game/src/ui/map_edit_canvas.cpp

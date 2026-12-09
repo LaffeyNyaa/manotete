@@ -21,6 +21,39 @@ struct legacy_hello_version {
 
 static_assert(sizeof(legacy_hello_version) == 4);
 
+/** Answers a join screen's probe and schedules the peer's removal. A probe
+    never enters the room, so it holds no slot: the reply is the only thing the
+    peer is here for, and the room keeps the connection just long enough for
+    that reply to drain. */
+void handle_query(server_state &state, server_peer &peer,
+                  const message_query &query) {
+    if (peer.hello || peer.disconnect_at != 0) {
+        return;
+    }
+
+    message_query_reply reply{};
+    reply.token = query.token;
+    reply.protocol = protocol_version;
+    reply.players = member_count(state);
+
+    wire_copy(reply.game_version, sizeof(reply.game_version),
+              MANO_PROJECT_VERSION);
+
+    if (state.owner != nullptr) {
+        const int capacity = state.owner->capacity;
+
+        reply.capacity =
+            capacity > 0 ? static_cast<std::uint32_t>(capacity) : 0;
+
+        wire_copy(reply.room_name, sizeof(reply.room_name),
+                  state.owner->room_name);
+    }
+
+    state.send(peer.id, msg::QueryReply, &reply, sizeof(reply));
+
+    peer.disconnect_at = SDL_GetTicks() + server_query_drop_delay_ms;
+}
+
 } // namespace
 
 namespace server_detail {
@@ -73,6 +106,10 @@ void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
     case msg::Hello:
         server_detail::handle_hello(state, *peer,
                                     *static_cast<const message_hello *>(data));
+
+        break;
+    case msg::Query:
+        handle_query(state, *peer, *static_cast<const message_query *>(data));
 
         break;
     case msg::UploadOffer:

@@ -36,6 +36,7 @@ struct import_job;
 } // namespace mano::game::editor
 
 namespace mano::game::net {
+class server_browser;
 struct session;
 } // namespace mano::game::net
 
@@ -373,6 +374,10 @@ struct state {
     script_editor_state script_editor;
     lobby_state lobby;
     std::unique_ptr<mano::game::net::session> session;
+
+    /** Probes the saved servers for the join screen; idle outside that screen.
+     */
+    std::unique_ptr<mano::game::net::server_browser> server_browser;
 
     /** The live session wrapped as the play driver, so no screen builds a
         network message; rebuilt whenever the room is replaced. */

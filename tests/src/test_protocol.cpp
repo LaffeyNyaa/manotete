@@ -33,7 +33,7 @@ TEST_CASE("protocol constants keep their wire values", "[protocol]") {
 }
 
 TEST_CASE("message types keep their wire identifiers", "[protocol]") {
-    const std::array<msg, 50> types{msg::Hello,
+    const std::array<msg, 52> types{msg::Hello,
                                     msg::Welcome,
                                     msg::Reject,
                                     msg::RoomState,
@@ -82,7 +82,9 @@ TEST_CASE("message types keep their wire identifiers", "[protocol]") {
                                     msg::BotResult,
                                     msg::Broadcast,
                                     msg::ScriptState,
-                                    msg::ScriptLine};
+                                    msg::ScriptLine,
+                                    msg::Query,
+                                    msg::QueryReply};
 
     for (std::size_t index = 0; index < types.size(); ++index) {
         REQUIRE(types[index] == static_cast<msg>(index + 1));
@@ -126,7 +128,7 @@ TEST_CASE("wire enumerations keep their identifiers", "[protocol]") {
 }
 
 TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
-    const std::array<std::size_t, 45> sizes{
+    const std::array<std::size_t, 47> sizes{
         sizeof(message_player),         sizeof(message_hello),
         sizeof(message_claim),          sizeof(message_welcome),
         sizeof(message_reject),         sizeof(message_room_closed),
@@ -149,13 +151,14 @@ TEST_CASE("wire structs keep a stable byte layout", "[protocol]") {
         sizeof(message_history_line),   sizeof(message_history),
         sizeof(message_broadcast),      sizeof(message_bot_result),
         sizeof(message_script_actor),   sizeof(message_script_state),
-        sizeof(message_script_line)};
+        sizeof(message_script_line),    sizeof(message_query),
+        sizeof(message_query_reply)};
 
-    const std::array<std::size_t, 45> expected{
-        224,  104, 132, 240, 128, 128, 7380, 8,  556, 4,   4,  556,
-        4,    32,  4,   32,  48,  32,  4,    8,  16,  524, 24, 16,
-        8,    8,   4,   4,   4,   4,   64,   4,  4,   4,   4,  167,
-        5352, 64,  584, 8,   512, 4,   520,  72, 2680};
+    const std::array<std::size_t, 47> expected{
+        224,  104, 132, 240, 128, 128, 7380, 8,  556,  4,   4,  556,
+        4,    32,  4,   32,  48,  32,  4,    8,  16,   524, 24, 16,
+        8,    8,   4,   4,   4,   4,   64,   4,  4,    4,   4,  167,
+        5352, 64,  584, 8,   512, 4,   520,  72, 2680, 8,   112};
 
     REQUIRE(sizes == expected);
 
@@ -309,6 +312,10 @@ TEST_CASE("every message reports its minimum size", "[protocol]") {
     REQUIRE(message_min_size(msg::ScriptState) == sizeof(message_script_state));
 
     REQUIRE(message_min_size(msg::ScriptLine) == sizeof(message_script_line));
+
+    REQUIRE(message_min_size(msg::Query) == sizeof(message_query));
+
+    REQUIRE(message_min_size(msg::QueryReply) == sizeof(message_query_reply));
 
     REQUIRE(message_min_size(msg::Join) == 0);
 }

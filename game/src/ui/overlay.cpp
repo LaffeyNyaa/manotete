@@ -327,6 +327,22 @@ void clear_departed_screen_dialogs(core::state &game) {
     if (game.scene_view != nullptr) {
         reset_dialog(game.scene_view->adjacent_modal);
     }
+
+    if (game.join_view != nullptr) {
+        join_state &view = *game.join_view;
+
+        reset_dialog(view.add_modal);
+        reset_dialog(view.delete_modal);
+
+        view.add_error.clear();
+        view.add_address.clear();
+        view.add_focus = false;
+        view.delete_text.clear();
+        view.refreshed = false;
+        view.leave_pending = false;
+        view.click_timer = 0.0f;
+        view.click_index = static_cast<std::size_t>(-1);
+    }
 }
 
 } // namespace mano::game::ui

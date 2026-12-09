@@ -94,6 +94,8 @@ enum class msg {
     Broadcast,
     ScriptState,
     ScriptLine,
+    Query = 51,
+    QueryReply = 52,
 };
 
 enum class resource_kind {
@@ -630,6 +632,29 @@ struct message_ping {
 
 static_assert(sizeof(message_ping) == 4);
 
+/** A join screen's lightweight probe of whether a room is up; it never makes
+    the sender a member and the room answers without a handshake. */
+struct message_query {
+    std::uint32_t token = 0;
+    std::uint32_t padding = 0;
+};
+
+static_assert(sizeof(message_query) == 8);
+
+/** The answer to a query, carrying only what the join list draws; the token is
+    echoed so a probe can drop a reply that answers an older request. */
+struct message_query_reply {
+    std::uint32_t token = 0;
+    std::uint16_t protocol = 0;
+    std::uint16_t padding = 0;
+    std::uint32_t capacity = 0;
+    std::uint32_t players = 0;
+    char room_name[name_capacity] = {};
+    char game_version[game_version_capacity] = {};
+};
+
+static_assert(sizeof(message_query_reply) == 112);
+
 /** One playable role of the room. `preview` is the hash of the character's
     first sprite, so a card can show it before the character is claimed. */
 struct message_role_entry {
@@ -799,6 +824,10 @@ constexpr std::size_t message_min_size(msg type) {
         return sizeof(message_script_state);
     case msg::ScriptLine:
         return sizeof(message_script_line);
+    case msg::Query:
+        return sizeof(message_query);
+    case msg::QueryReply:
+        return sizeof(message_query_reply);
     default:
         return 0;
     }

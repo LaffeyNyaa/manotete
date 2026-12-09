@@ -1,8 +1,10 @@
 #include "mano/game/net/lobby.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -11,8 +13,12 @@
 #include "mano/engine/ui/widgets.h"
 #include "mano/game/assets/cache.h"
 #include "mano/game/core/state.h"
+#include "mano/game/net/server_browser.h"
 #include "mano/game/net/session.h"
 #include "mano/game/ui/form.h"
+#include "mano/game/ui/input_block.h"
+#include "mano/game/ui/lobby_dialogs.h"
+#include "mano/game/ui/lobby_list.h"
 #include "mano/game/ui/lobby_panel.h"
 #include "mano/game/ui/room_count.h"
 #include "mano/game/ui/screen.h"
@@ -30,7 +36,6 @@ namespace theme = engine::ui::theme;
 
 constexpr float panel_padding = 20.0f;
 constexpr float top_gap = 12.0f;
-constexpr float message_gap = 10.0f;
 constexpr float buttons_gap = 16.0f;
 constexpr float button_gap = 10.0f;
 constexpr float button_height = 40.0f;
@@ -41,10 +46,10 @@ constexpr float thumbnail_gap = 20.0f;
 constexpr float thumbnail_radius = 10.0f;
 constexpr int preview_row_count = 3;
 
-/** The join screen shows one of four panels. */
+/** The join screen shows the server list or a panel over a pending session. */
 enum class join_variant { Form = 0, Connecting, Preview, Failed };
 
-/** Falls a stale join view back to the form. The view outlives the session,
+/** Falls a stale join view back to the list. The view outlives the session,
     because the screen keeps drawing its panel through the fade out and the
     session is released only once the cover reaches the next screen; a preview
     or failed panel left behind would otherwise read a session that is gone. */
@@ -52,7 +57,10 @@ void reset_join_view(join_state &view) {
     view.variant = static_cast<int>(join_variant::Form);
     view.fade.current = 1.0f;
     view.fade.target = 1.0f;
-    view.focus_pending = true;
+    view.leave_pending = false;
+    view.refreshed = false;
+    view.click_timer = 0.0f;
+    view.click_index = static_cast<std::size_t>(-1);
 }
 
 join_variant desired_variant(const core::state &game) {
@@ -75,29 +83,21 @@ join_variant desired_variant(const core::state &game) {
 }
 
 /** The height the content of a join variant needs, panel padding excluded. */
-float variant_height(const core::state &game, join_variant variant) {
-    switch (variant) {
-    case join_variant::Connecting:
+float variant_height(join_variant variant) {
+    if (variant == join_variant::Connecting) {
         return status_padding * 2.0f + line_height;
+    }
 
-    case join_variant::Failed:
+    if (variant == join_variant::Failed) {
         return status_padding * 2.0f + line_height + buttons_gap +
                button_height;
+    }
 
-    case join_variant::Preview:
+    if (variant == join_variant::Preview) {
         return thumbnail_size + buttons_gap + button_height;
-
-    default: {
-        float height =
-            top_gap + engine::ui::row_height + buttons_gap + button_height;
-
-        if (game.lobby.message[0] != '\0') {
-            height += message_gap + line_height;
-        }
-
-        return height;
     }
-    }
+
+    return 0.0f;
 }
 
 struct button_pair {
@@ -112,53 +112,6 @@ button_pair split_buttons(const rect &content, float top) {
             {content.x + width + button_gap, top, width, button_height}};
 }
 
-void draw_form(core::state &game, const rect &content, float opacity) {
-    frame_state &frame = game.ui->frame();
-
-    const row_boxes row = split_row(content, content.y + top_gap);
-
-    field_label(frame, row.label,
-                engine::i18n::tr(engine::i18n::key::labelAddress), opacity);
-
-    const engine::ui::text_input_result typed = text_field(
-        frame, widget_key("join-address"), row.control, game.lobby.join_address,
-        game.lobby.join_address.size() - 1, opacity);
-
-    float bottom = row.control.bottom();
-
-    if (game.lobby.message[0] != '\0') {
-        label(frame, {content.x, bottom + message_gap, content.w, line_height},
-
-              game.lobby.message.data(), theme::body_size,
-              theme::error.scaled_alpha(opacity), text_align::Center);
-
-        bottom += message_gap + line_height;
-    }
-
-    const button_pair buttons = split_buttons(content, bottom + buttons_gap);
-
-    engine::ui::button_style primary;
-    primary.primary = true;
-    primary.alpha = opacity;
-
-    const bool connect = engine::ui::button(
-        frame, widget_key("join-connect"), buttons.first,
-        engine::i18n::tr(engine::i18n::key::commonOk), primary);
-
-    engine::ui::button_style cancel_style;
-    cancel_style.alpha = opacity;
-
-    const bool cancel = engine::ui::button(
-        frame, widget_key("join-cancel"), buttons.second,
-        engine::i18n::tr(engine::i18n::key::commonCancel), cancel_style);
-
-    if (connect || typed.submitted) {
-        net::start_join(game);
-    } else if (cancel) {
-        core::set_screen(game, core::screen::Menu);
-    }
-}
-
 void draw_connecting(frame_state &frame, const rect &content, float opacity) {
     label(frame,
           {content.x, content.y + status_padding, content.w, line_height},
@@ -167,8 +120,9 @@ void draw_connecting(frame_state &frame, const rect &content, float opacity) {
           theme::secondary.scaled_alpha(opacity), text_align::Center);
 }
 
-void draw_failed(core::state &game, const net::session &current,
-                 const rect &content, float opacity) {
+void draw_failed(core::state &game, join_state &view,
+                 const net::session &current, const rect &content,
+                 float opacity) {
     frame_state &frame = game.ui->frame();
 
     const std::string_view text =
@@ -193,7 +147,7 @@ void draw_failed(core::state &game, const net::session &current,
 
                            engine::i18n::tr(engine::i18n::key::commonBack),
                            back_style)) {
-        core::set_screen(game, core::screen::Menu);
+        view.leave_pending = true;
     }
 }
 
@@ -246,8 +200,9 @@ void draw_thumbnail(core::state &game, const net::session &current,
                        theme::stroke);
 }
 
-void draw_preview(core::state &game, const net::session &current,
-                  const rect &content, float opacity) {
+void draw_preview(core::state &game, join_state &view,
+                  const net::session &current, const rect &content,
+                  float opacity) {
     frame_state &frame = game.ui->frame();
 
     const rect thumbnail{content.x, content.y, thumbnail_size, thumbnail_size};
@@ -296,6 +251,7 @@ void draw_preview(core::state &game, const net::session &current,
     if (engine::ui::button(frame, widget_key("join-enter"), buttons.first,
                            engine::i18n::tr(engine::i18n::key::commonEnter),
                            primary)) {
+        net::stop_server_browser(game);
         core::set_screen(game, core::screen::RoleSelect);
     } else {
         engine::ui::button_style cancel_style;
@@ -305,7 +261,7 @@ void draw_preview(core::state &game, const net::session &current,
                 frame, widget_key("join-preview-cancel"), buttons.second,
                 engine::i18n::tr(engine::i18n::key::commonCancel),
                 cancel_style)) {
-            core::set_screen(game, core::screen::Menu);
+            view.leave_pending = true;
         }
     }
 }
@@ -323,25 +279,51 @@ void draw_join(core::state &game) {
 
     join_state &view = *game.join_view;
 
-    if (page_header(frame, engine::i18n::tr(engine::i18n::key::menuJoinGame))) {
+    const bool dialog_open = server_dialogs_open(view);
+
+    if (!dialog_open && !view.leave_pending && escape_pressed(frame)) {
         core::set_screen(game, core::screen::Menu);
     }
 
-    if (escape_pressed(frame)) {
+    const bool saved_interactive = frame.interactive;
+
+    if (dialog_open) {
+        frame.interactive = false;
+    }
+
+    if (page_header(frame, engine::i18n::tr(engine::i18n::key::menuJoinGame),
+                    !view.leave_pending)) {
         core::set_screen(game, core::screen::Menu);
     }
+
+    frame.interactive = saved_interactive;
 
     const int wanted = static_cast<int>(desired_variant(game));
 
     if (game.session == nullptr &&
-        view.variant != static_cast<int>(join_variant::Form)) {
+        view.variant != static_cast<int>(join_variant::Form) &&
+        !view.leave_pending) {
         reset_join_view(view);
     }
 
-    view.fade.target = view.variant == wanted ? 1.0f : 0.0f;
+    if (view.leave_pending) {
+        view.fade.target = 0.0f;
+    } else {
+        view.fade.target = view.variant == wanted ? 1.0f : 0.0f;
+    }
+
     advance_fade(frame, view.fade);
 
-    if (view.variant != wanted && view.fade.current <= 0.0f) {
+    if (view.leave_pending && view.fade.current <= 0.0f) {
+        net::lobby_leave(game);
+        game.lobby.message[0] = '\0';
+        view.leave_pending = false;
+        view.variant = static_cast<int>(join_variant::Form);
+        view.fade.current = 0.0f;
+        view.fade.target = 1.0f;
+        view.refreshed = false;
+    } else if (!view.leave_pending && view.variant != wanted &&
+               view.fade.current <= 0.0f) {
         view.variant = wanted;
         view.fade.current = 0.0f;
         view.fade.target = 1.0f;
@@ -349,51 +331,59 @@ void draw_join(core::state &game) {
 
     const join_variant shown = static_cast<join_variant>(view.variant);
     const float opacity = std::clamp(view.fade.current, 0.0f, 1.0f);
-    const bool ready = view.variant == wanted && view.fade.current >= 1.0f;
 
-    std::optional<input_block> guard;
+    const bool ready = !dialog_open && !view.leave_pending &&
+                       view.variant == wanted && view.fade.current >= 1.0f;
 
-    if (!ready) {
-        guard.emplace(frame);
+    if (shown == join_variant::Form && !view.refreshed) {
+        view.refreshed = true;
+        net::refresh_saved_servers(game);
     }
 
-    if (view.focus_pending && ready && shown == join_variant::Form) {
-        frame.focus_id = widget_key("join-address");
-        view.focus_pending = false;
-    }
+    {
+        std::optional<input_block> guard;
 
-    const rect panel =
-        lobby_panel_box(frame, variant_height(game, shown), panel_padding);
-
-    draw_lobby_panel(frame, panel, opacity);
-
-    const rect content = lobby_panel_content(panel, panel_padding);
-
-    const net::session *current = game.session.get();
-
-    switch (shown) {
-    case join_variant::Connecting:
-        draw_connecting(frame, content, opacity);
-        break;
-
-    case join_variant::Preview:
-        if (current != nullptr) {
-            draw_preview(game, *current, content, opacity);
+        if (!ready) {
+            guard.emplace(frame);
         }
 
-        break;
+        if (shown == join_variant::Form) {
+            draw_server_list(game, opacity, ready);
+        } else {
+            const net::session *current = game.session.get();
 
-    case join_variant::Failed:
-        if (current != nullptr) {
-            draw_failed(game, *current, content, opacity);
+            const rect panel =
+                lobby_panel_box(frame, variant_height(shown), panel_padding);
+
+            draw_lobby_panel(frame, panel, opacity);
+
+            const rect content = lobby_panel_content(panel, panel_padding);
+
+            if (shown == join_variant::Connecting) {
+                draw_connecting(frame, content, opacity);
+            } else if (shown == join_variant::Preview && current != nullptr) {
+                draw_preview(game, view, *current, content, opacity);
+            } else if (shown == join_variant::Failed && current != nullptr) {
+                draw_failed(game, view, *current, content, opacity);
+            }
         }
-
-        break;
-
-    default:
-        draw_form(game, content, opacity);
-        break;
     }
+
+    if (view.add_modal.target > 0.0f || view.add_modal.current > 0.0f) {
+        draw_server_add_dialog(game, frame, view.add_modal.current,
+                               !frame.blocked && view.add_modal.target > 0.0f &&
+                                   view.add_modal.current >= 1.0f);
+    }
+
+    if (view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f) {
+        draw_server_delete_dialog(game, frame, view.delete_modal.current,
+                                  !frame.blocked &&
+                                      view.delete_modal.target > 0.0f &&
+                                      view.delete_modal.current >= 1.0f);
+    }
+
+    advance_fade(frame, view.add_modal);
+    advance_fade(frame, view.delete_modal);
 }
 
 } // namespace mano::game::ui
