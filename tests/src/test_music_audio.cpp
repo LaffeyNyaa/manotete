@@ -29,6 +29,10 @@ using manotete::engine::platform::file::write_text;
 constexpr int ogg_test_rate = 48000;
 constexpr std::size_t ogg_test_frames = 4096;
 
+/** A case writes one standalone file, so a fixed serial keeps its bytes
+    independent of how many files the earlier cases encoded. */
+constexpr unsigned int ogg_test_serial = 3;
+
 std::vector<float> make_mono_sine(double frequency, double amplitude) {
     std::vector<float> samples(ogg_test_frames);
 
@@ -111,7 +115,10 @@ TEST_CASE("ogg encode and decode roundtrips a stereo sine clip",
     const std::vector<float> source = make_stereo_sine();
     const std::string directory = manotete::tests::make_temp_dir();
     const std::string path = join(directory, "roundtrip.ogg");
-    encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate);
+
+    encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate,
+               ogg_test_serial);
+
     const stereo_clip decoded = decode_ogg_stereo(path, 0);
     REQUIRE(decoded.sample_rate == ogg_test_rate);
     REQUIRE(decoded.frame_count() >= ogg_test_frames - 4U);
@@ -134,7 +141,10 @@ TEST_CASE("ogg_loudness_gain matches the full clip gain", "[music_audio]") {
     const std::vector<float> source = make_stereo_sine();
     const std::string directory = manotete::tests::make_temp_dir();
     const std::string path = join(directory, "gain.ogg");
-    encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate);
+
+    encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate,
+               ogg_test_serial);
+
     const stereo_clip decoded = decode_ogg_stereo(path, 0);
 
     const float expected =
@@ -155,7 +165,7 @@ TEST_CASE("mp3 conversion measures loudness from the final ogg",
     REQUIRE(decoded_mp3.frame_count() > 0U);
 
     encode_ogg(ogg_path, decoded_mp3.samples.data(), decoded_mp3.frame_count(),
-               decoded_mp3.sample_rate);
+               decoded_mp3.sample_rate, ogg_test_serial);
 
     const stereo_clip decoded_ogg = decode_ogg_stereo(ogg_path, 0);
 
@@ -200,7 +210,10 @@ TEST_CASE("format decoders reject a file of the other format",
     REQUIRE_THROWS_AS(ogg_loudness_gain(not_ogg), std::runtime_error);
     const std::string ogg = join(directory, "music.ogg");
     const std::vector<float> source = make_stereo_sine();
-    encode_ogg(ogg, source.data(), ogg_test_frames, ogg_test_rate);
+
+    encode_ogg(ogg, source.data(), ogg_test_frames, ogg_test_rate,
+               ogg_test_serial);
+
     REQUIRE_THROWS_AS(decode_mp3_stereo(ogg, 0), std::runtime_error);
     manotete::tests::remove_temp_dir(directory);
 }

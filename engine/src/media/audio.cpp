@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio_codec.h"
@@ -95,6 +96,11 @@ audio::audio() : impl_(std::make_unique<impl>()) {
 audio::~audio() {
     audio_detail::stop_music(impl_->state, 0.0f);
     audio_detail::stop_voices(impl_->state, nullptr);
+
+    // Stopping the music already cancelled those rings, so the decoders leave
+    // within a poll tick; joining them here is what keeps a decoder from
+    // writing a ring after the device, its stream and its lock are gone.
+    impl_->state.music_decoders.join_all();
 
     if (impl_->state.stream != nullptr) {
         SDL_DestroyAudioStream(impl_->state.stream);

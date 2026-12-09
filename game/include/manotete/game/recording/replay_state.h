@@ -67,9 +67,14 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     after it. Utterances the journal already carries are left alone. */
 void pair_legacy_voice_utterances(std::vector<event> &events);
 
-/** The observer room every derivation starts from: map loaded, no player and
-    the spawn scene as the listener scene. */
-play::room base_room(const replay_source &source);
+/** The observer room every derivation starts from: map loaded, no player, the
+    spawn scene as the listener scene, and `history_revision_seed` as the
+    revision its first history mutation takes. A caller that rebuilds a room
+    passes the seed it carried from the room it last showed, so the history
+    panel never sees a cached revision twice; zero means nothing was carried
+    over and the room seeds itself. */
+play::room base_room(const replay_source &source,
+                     std::uint64_t history_revision_seed);
 
 /** Attaches the recorded character data to every player that does not carry it
     yet, which is what makes names, colors and sprites show on a replay. */
@@ -90,9 +95,11 @@ void apply_events_up_to(play::room &target, const replay_source &source,
 /** The room a recording shows at `time_ms` with the given camera scene, music
     index included, so a room derived at the very start already carries what the
     host published. Stale notices are dropped because a jump must not replay
-    them. */
+    them, and `history_revision_seed` starts the derived room's revision count
+    past everything the caller already showed. */
 play::room derive_room(const replay_source &source, int camera_scene,
                        bool voice_synthesis, std::uint64_t time_ms,
+                       std::uint64_t history_revision_seed,
                        replay_cursor &cursor);
 
 /** The last music ordinal recorded at or before `time_ms`, used to seed a

@@ -246,6 +246,12 @@ struct room {
         measuring lines while nothing changed; it is local to this machine. */
     std::uint64_t history_revision = 0;
 
+    /** The revision the next history mutation takes. A caller that rebuilds a
+        room carries this over, so the rebuilt room never repeats a revision the
+        history panel already holds a layout for; a room left at zero seeds
+        itself from the clock. */
+    std::uint64_t next_history_revision = 0;
+
     std::deque<notice> notices;
     std::uint64_t notice_generation = 0;
 

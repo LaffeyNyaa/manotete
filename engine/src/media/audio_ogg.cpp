@@ -288,7 +288,7 @@ double music_length_seconds(const std::string &path) {
 }
 
 void encode_ogg(const std::string &path, const float *samples,
-                std::size_t frame_count, int sample_rate) {
+                std::size_t frame_count, int sample_rate, unsigned int serial) {
     if (samples == nullptr || frame_count == 0 || sample_rate <= 0) {
         throw std::runtime_error("invalid ogg input");
     }
@@ -323,11 +323,9 @@ void encode_ogg(const std::string &path, const float *samples,
 
     const scope_guard clear_block([&block] { vorbis_block_clear(&block); });
 
-    static std::atomic<unsigned int> serial{0};
-
     ogg_stream_state stream;
 
-    if (ogg_stream_init(&stream, static_cast<int>(++serial)) != 0) {
+    if (ogg_stream_init(&stream, static_cast<int>(serial)) != 0) {
         throw std::runtime_error("cannot initialize the ogg stream");
     }
 

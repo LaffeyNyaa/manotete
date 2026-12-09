@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -29,13 +29,15 @@ constexpr std::size_t notice_queue_limit = 64;
     retains; `history_restore_limit` governs the networked restore count. */
 constexpr std::size_t history_limit = 500;
 
-/** A process-wide counter, so a room rebuilt from scratch (a replay seek)
-    never repeats a revision the history panel already cached. */
-std::atomic<std::uint64_t> history_revision_counter{1};
-
+/** A room seeds itself from the clock only when no caller carried a revision
+    over, so two unrelated rooms never hand out the same revision. */
 void bump_history_revision(room &target) {
-    target.history_revision =
-        history_revision_counter.fetch_add(1, std::memory_order_relaxed);
+    if (target.next_history_revision == 0) {
+        target.next_history_revision = static_cast<std::uint64_t>(
+            std::chrono::steady_clock::now().time_since_epoch().count());
+    }
+
+    target.history_revision = target.next_history_revision++;
 }
 
 std::array<std::uint8_t, 3> player_color_of(const player &target) {

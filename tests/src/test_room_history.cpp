@@ -115,7 +115,7 @@ replay_source bot_replay(std::uint32_t utterance, bool preset_voiced = false) {
 }
 
 room replayed(const replay_source &source) {
-    room target = base_room(source);
+    room target = base_room(source, 1);
     replay_cursor cursor;
     apply_events_up_to(target, source, 100, cursor);
     return target;

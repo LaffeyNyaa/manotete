@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_music.h"
 #include "manotete/engine/media/audio_voice.h"
@@ -37,6 +38,10 @@ struct audio_state {
     bool music_stopping = false;
     std::atomic<bool> music_end_flag{false};
     std::atomic<bool> music_fail_flag{false};
+
+    /** The music decode threads; the device teardown joins them before it
+        frees the stream and the lock, so no decoder outlives what it reads. */
+    core::background_task_set music_decoders;
 };
 
 /** SDL device callback; userdata is the owning audio_state. */

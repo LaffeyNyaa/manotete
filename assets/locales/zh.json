@@ -151,6 +151,7 @@
   "errVoiceTooLong": "语音不能超过 60 秒",
   "errVoiceTooShort": "语音不能短于 5 秒",
   "errVoiceUnreadable": "无法读取该音频文件，请使用 WAV、MP3 或 OGG",
+  "exportAudioWorkerFailed": "音频线程发生异常",
   "exportingHint": "请稍候…",
   "exportingTitle": "导出中",
   "expressionEdit": "编辑表情",

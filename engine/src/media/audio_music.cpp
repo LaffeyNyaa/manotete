@@ -4,11 +4,11 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <thread>
 #include <utility>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/audio_state.h"
 
@@ -73,6 +73,21 @@ float next_fade_gain(music_fade &envelope) {
     }
 
     return gain;
+}
+
+/** Starts the decoder for `stream`; when no thread can start, the stream
+    latches the failure and the end, so the mixer reports a decode failure
+    instead of waiting for samples that never arrive. */
+void start_music_decoder(audio_state &state,
+                         const std::shared_ptr<music_ring> &stream,
+                         const std::string &path) {
+    if (state.music_decoders.start(
+            [ring = stream, path] { stream_ogg_music(ring, path); })) {
+        return;
+    }
+
+    stream->failed.store(true, std::memory_order_release);
+    stream->ended.store(true, std::memory_order_release);
 }
 
 /** True when `track_path` is the recording `path` in the requested looping
@@ -318,7 +333,7 @@ void play_music(audio_state &state, const std::string &path, float gain,
 
     stream->loop.store(loop, std::memory_order_release);
 
-    std::thread(stream_ogg_music, stream, path).detach();
+    start_music_decoder(state, stream, path);
 
     music_request request;
     request.stream = stream;
@@ -402,7 +417,7 @@ void set_music_loop(audio_state &state, bool loop) {
 
     stream->loop.store(true, std::memory_order_release);
 
-    std::thread(stream_ogg_music, stream, path).detach();
+    start_music_decoder(state, stream, path);
 
     music_request request;
     request.stream = stream;

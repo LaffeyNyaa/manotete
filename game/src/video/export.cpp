@@ -7,6 +7,7 @@
 #include <string>
 #include <thread>
 
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/video/encoder.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/script_edit_preview.h"
@@ -19,6 +20,12 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
+
+namespace {
+
+namespace key = engine::i18n::key;
+
+} // namespace
 
 struct export_job::impl {
     export_detail::export_job_state state;
@@ -38,11 +45,15 @@ void export_job::impl::start_audio() {
         } catch (const std::exception &) {
             state.audio.ok = false;
             state.audio.cancelled = false;
-            state.audio.error = "audio worker exception";
+
+            state.audio.error =
+                std::string(engine::i18n::tr(key::exportAudioWorkerFailed));
         } catch (...) {
             state.audio.ok = false;
             state.audio.cancelled = false;
-            state.audio.error = "audio worker exception";
+
+            state.audio.error =
+                std::string(engine::i18n::tr(key::exportAudioWorkerFailed));
         }
 
         state.audio_finished.store(true);

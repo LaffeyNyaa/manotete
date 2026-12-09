@@ -25,6 +25,10 @@ namespace manotete::game::video {
 class export_job;
 }
 
+namespace manotete::engine::core {
+class background_task_set;
+}
+
 namespace manotete::game::core {
 struct state;
 }
@@ -514,6 +518,11 @@ struct script_state {
 
     /** Background decoding of the current preview or audition voice. */
     std::shared_ptr<script_edit::preview_voice_job> voice_job;
+
+    /** The threads behind `voice_job`; the editor holds them, so closing it
+        joins a decode that still runs instead of leaving it detached. Created
+        on the first preview and shared by copies of this state. */
+    std::shared_ptr<engine::core::background_task_set> voice_decoders;
 
     /** The script scene the preview voice is treated as spoken in, so its
         reverberation matches the played stage. */

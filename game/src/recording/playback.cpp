@@ -83,7 +83,7 @@ bool format_version_mismatch(const std::string &directory) {
 /** Reads the manifest and every definition, then derives the room at the
     recording start. Runs on a worker thread. */
 void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
-                  std::string directory) {
+                  std::string directory, std::uint64_t history_revision_seed) {
     auto result = std::make_shared<replay_derive_result>();
     result->initial = true;
 
@@ -143,8 +143,8 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
 
                 replay_cursor cursor;
 
-                result->room =
-                    derive_room(*shared, camera, voice_synthesis, 0, cursor);
+                result->room = derive_room(*shared, camera, voice_synthesis, 0,
+                                           history_revision_seed, cursor);
 
                 result->cursor = cursor;
                 result->voices = voices_at(shared->events, 0);
@@ -179,7 +179,8 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
 void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
                     const std::shared_ptr<const replay_source> &source,
                     std::uint64_t serial, int camera_scene,
-                    bool voice_synthesis, std::uint64_t time_ms) {
+                    bool voice_synthesis, std::uint64_t time_ms,
+                    std::uint64_t history_revision_seed) {
     auto result = std::make_shared<replay_derive_result>();
     result->serial = serial;
     result->time_ms = time_ms;
@@ -188,7 +189,7 @@ void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
         replay_cursor cursor;
 
         result->room = derive_room(*source, camera_scene, voice_synthesis,
-                                   time_ms, cursor);
+                                   time_ms, history_revision_seed, cursor);
 
         result->cursor = cursor;
         result->voices = voices_at(source->events, time_ms);
@@ -499,14 +500,16 @@ void playback::impl::pump_derive() {
     const std::uint64_t time_ms = requested_time;
     const int camera = requested_camera;
     const bool voice_synthesis = meta.voice_synthesis;
+    const std::uint64_t revision_seed = room.next_history_revision;
 
     std::shared_ptr<replay_derive_sink> target_sink = sink;
     std::shared_ptr<const replay_source> current = source;
 
-    const bool submitted = workers->submit(
-        [target_sink, current, serial, camera, voice_synthesis, time_ms] {
+    const bool submitted =
+        workers->submit([target_sink, current, serial, camera, voice_synthesis,
+                         time_ms, revision_seed] {
             run_derive_job(target_sink, current, serial, camera,
-                           voice_synthesis, time_ms);
+                           voice_synthesis, time_ms, revision_seed);
         });
 
     if (!submitted) {
@@ -710,9 +713,11 @@ playback::playback(core::state &game, std::string directory)
 
     std::shared_ptr<replay_derive_sink> sink = impl_->sink;
     std::string path = impl_->directory;
+    const std::uint64_t revision_seed = impl_->room.next_history_revision;
 
-    if (!impl_->workers->submit(
-            [sink, path = std::move(path)] { run_load_job(sink, path); })) {
+    if (!impl_->workers->submit([sink, path = std::move(path), revision_seed] {
+            run_load_job(sink, path, revision_seed);
+        })) {
         impl_->state = status::Failed;
 
         impl_->error = std::string(

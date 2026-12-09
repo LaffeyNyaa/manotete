@@ -315,7 +315,7 @@ void import_music(import_job &job) {
 
     try {
         engine::media::encode_ogg(staged, clip.samples.data(),
-                                  clip.frame_count(), clip.sample_rate);
+                                  clip.frame_count(), clip.sample_rate, 1U);
     } catch (const std::exception &) {
         engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;

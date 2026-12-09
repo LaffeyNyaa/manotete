@@ -232,7 +232,8 @@ void pair_legacy_voice_utterances(std::vector<event> &events) {
     }
 }
 
-play::room base_room(const replay_source &source) {
+play::room base_room(const replay_source &source,
+                     std::uint64_t history_revision_seed) {
     play::room target;
     target.map = source.map;
     target.map_id = source.map.id;
@@ -241,6 +242,7 @@ play::room base_room(const replay_source &source) {
     target.observer = true;
     target.self_id = 0;
     target.listener_scene = spawn_listener_scene(source.map);
+    target.next_history_revision = history_revision_seed;
     return target;
 }
 
@@ -336,8 +338,9 @@ void apply_events_up_to(play::room &target, const replay_source &source,
 
 play::room derive_room(const replay_source &source, int camera_scene,
                        bool voice_synthesis, std::uint64_t time_ms,
+                       std::uint64_t history_revision_seed,
                        replay_cursor &cursor) {
-    play::room target = base_room(source);
+    play::room target = base_room(source, history_revision_seed);
     cursor = replay_cursor{};
 
     if (camera_scene >= 0 &&

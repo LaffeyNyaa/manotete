@@ -3,9 +3,9 @@
 #include <atomic>
 #include <exception>
 #include <memory>
-#include <thread>
 #include <utility>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/media/audio.h"
 
 namespace manotete::game::ui {
@@ -23,6 +23,7 @@ struct preview_decode {
 } // namespace
 
 struct voice_preview::impl {
+    engine::core::background_task_set decoders;
     std::shared_ptr<preview_decode> decode;
     engine::media::audio *audio = nullptr;
     std::string source;
@@ -45,7 +46,7 @@ void voice_preview::play(engine::media::audio *audio, std::string source,
 
     auto job = std::make_shared<preview_decode>();
 
-    std::thread([job, path = std::move(path)] {
+    const bool started = impl_->decoders.start([job, path = std::move(path)] {
         try {
             job->clip = engine::media::decode(path);
             job->ok = job->clip.sample_rate > 0 && !job->clip.samples.empty();
@@ -56,7 +57,12 @@ void voice_preview::play(engine::media::audio *audio, std::string source,
         }
 
         job->done.store(true, std::memory_order_release);
-    }).detach();
+    });
+
+    if (!started) {
+        job->ok = false;
+        job->done.store(true, std::memory_order_release);
+    }
 
     impl_->decode = std::move(job);
     impl_->audio = audio;
@@ -64,6 +70,8 @@ void voice_preview::play(engine::media::audio *audio, std::string source,
 }
 
 void voice_preview::update(float delta) {
+    impl_->decoders.reap();
+
     if (impl_->decode != nullptr &&
         impl_->decode->done.load(std::memory_order_acquire)) {
         const std::shared_ptr<preview_decode> job = std::move(impl_->decode);
@@ -107,6 +115,8 @@ void voice_preview::update(float delta) {
 }
 
 void voice_preview::stop() {
+    impl_->decoders.reap();
+
     if (impl_->audio != nullptr && impl_->audible) {
         impl_->audio->stop_voices(impl_.get());
     }

@@ -66,10 +66,14 @@ double music_length_seconds(const std::string &path);
 stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate);
 
 /** Encodes interleaved stereo samples to an OGG file at Vorbis VBR quality 4.
-    `frame_count` counts stereo frames, not floats. Throws std::runtime_error
-    on failure. */
+    `frame_count` counts stereo frames, not floats. `serial` numbers the OGG
+    logical stream: libogg only requires a serial to be unique inside one
+    logical stream, so the caller passes a nonzero value and the engine keeps no
+    process-wide counter, which would make the written bytes depend on how many
+    files the process encoded before; a file that holds one stream passes `1`.
+    Throws std::runtime_error on failure. */
 void encode_ogg(const std::string &path, const float *samples,
-                std::size_t frame_count, int sample_rate);
+                std::size_t frame_count, int sample_rate, unsigned int serial);
 
 /** Reference RMS used for both music and voice loudness normalization. */
 inline constexpr float audio_reference_rms = 0.24f;

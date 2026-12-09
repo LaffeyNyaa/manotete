@@ -177,6 +177,7 @@ find_path(MINIMP3_INCLUDE_DIRS "minimp3/minimp3.h" REQUIRED)
 find_path(MANOTETE_STB_INCLUDE_DIR stb_image.h REQUIRED)
 
 set(MANOTETE_ENGINE_SOURCES
+    engine/src/core/background_task_set.cpp
     engine/src/core/digest_memo.cpp
     engine/src/core/log.cpp
     engine/src/core/settings.cpp

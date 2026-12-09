@@ -4,9 +4,9 @@
 #include <exception>
 #include <memory>
 #include <string>
-#include <thread>
 #include <utility>
 
+#include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
@@ -21,6 +21,18 @@ namespace {
 constexpr std::uint32_t preview_speaker = 0xFFFF0001u;
 
 constexpr char preview_voice_owner = 0;
+
+/** The decoders of `state`, created on first use and destroyed with it, so
+    closing the editor joins whatever still decodes instead of leaving the
+    thread detached. */
+engine::core::background_task_set &voice_decoders(script_state &state) {
+    if (state.voice_decoders == nullptr) {
+        state.voice_decoders =
+            std::make_shared<engine::core::background_task_set>();
+    }
+
+    return *state.voice_decoders;
+}
 
 } // namespace
 
@@ -60,6 +72,8 @@ voice_scene scene_of(core::state &game, std::size_t scene_index) {
 std::uint64_t request_voice_preview(core::state &game, script_state &state,
                                     const std::string &relative,
                                     const voice_scene &scene) {
+    voice_decoders(state).reap();
+
     if (relative.empty() || game.audio == nullptr || game.data == nullptr) {
         return 0;
     }
@@ -67,7 +81,7 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
     auto job = std::make_shared<preview_voice_job>();
     const std::string path = game.data->path(relative);
 
-    std::thread([job, path] {
+    const bool started = voice_decoders(state).start([job, path] {
         try {
             job->clip = engine::media::decode(path);
             job->ok = job->clip.sample_rate > 0 && !job->clip.samples.empty();
@@ -78,7 +92,12 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
         }
 
         job->done.store(true, std::memory_order_release);
-    }).detach();
+    });
+
+    if (!started) {
+        job->ok = false;
+        job->done.store(true, std::memory_order_release);
+    }
 
     game.audio->stop_voices(&preview_voice_owner);
 
@@ -98,6 +117,8 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
 }
 
 void update_voice_preview(core::state &game, script_state &state, float delta) {
+    voice_decoders(state).reap();
+
     if (state.export_mode) {
         if (state.voice_mode != voice_preview_mode::Line ||
             state.voice_finished) {
@@ -166,6 +187,8 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
 }
 
 void stop_voice_preview(core::state &game, script_state &state) {
+    voice_decoders(state).reap();
+
     state.voice_job.reset();
     state.voice_pending = false;
     state.voice_mode = voice_preview_mode::None;

@@ -205,7 +205,7 @@ std::size_t voice_index(const recording::replay_source &source,
 TEST_CASE("replaying a recording builds its observer base room",
           "[recording][replay]") {
     recording_fixture fixture;
-    const play::room base = recording::base_room(fixture.source);
+    const play::room base = recording::base_room(fixture.source, 1);
     REQUIRE(base.observer);
     REQUIRE(base.self_id == 0);
     REQUIRE(base.listener_scene == 0);
@@ -274,7 +274,7 @@ TEST_CASE("a room journal keeps its markers and stays backward compatible",
 TEST_CASE("replay applies journal events up to the playhead time",
           "[recording][replay]") {
     recording_fixture fixture;
-    play::room room = recording::base_room(fixture.source);
+    play::room room = recording::base_room(fixture.source, 1);
     recording::replay_cursor cursor;
     recording::apply_events_up_to(room, fixture.source, 600, cursor);
     REQUIRE(cursor.next_event == 2);
@@ -317,13 +317,13 @@ TEST_CASE("replay music index follows the journal at seek targets",
     REQUIRE(recording::music_index_at(fixture.source, 1750) == 2);
     REQUIRE(recording::music_index_at(fixture.source, 2449) == 2);
     REQUIRE(recording::music_index_at(fixture.source, 2500) == 4);
-    play::room room = recording::base_room(fixture.source);
+    play::room room = recording::base_room(fixture.source, 1);
     recording::replay_cursor cursor;
     recording::apply_events_up_to(room, fixture.source, 1800, cursor);
     REQUIRE(room.global_music_index == 2);
 
-    const play::room sought =
-        recording::derive_room(fixture.source, 1, false, 2500, cursor);
+    const play::room sought = recording::derive_room(
+        fixture.source, 1, false, 2500, room.next_history_revision, cursor);
 
     REQUIRE(sought.global_music_index == 4);
 }
@@ -333,8 +333,12 @@ TEST_CASE("replayed speech follows the audibility of the listener scene",
     recording_fixture fixture;
     recording::replay_cursor cursor;
 
-    const play::room yard =
-        recording::derive_room(fixture.source, 1, false, 600, cursor);
+    /** A caller carries the seed from the room it last showed, exactly as the
+        playback does, so each derivation continues the revision count. */
+    std::uint64_t revision_seed = 1;
+
+    const play::room yard = recording::derive_room(fixture.source, 1, false,
+                                                   600, revision_seed, cursor);
 
     REQUIRE(yard.listener_scene == 1);
     REQUIRE(yard.observer);
@@ -343,22 +347,28 @@ TEST_CASE("replayed speech follows the audibility of the listener scene",
     REQUIRE(yard.dialog_generation == 0);
     REQUIRE(cursor.dialog_time_ms == 0);
 
-    const play::room yard_later =
-        recording::derive_room(fixture.source, 1, false, 1600, cursor);
+    revision_seed = yard.next_history_revision;
+
+    const play::room yard_later = recording::derive_room(
+        fixture.source, 1, false, 1600, revision_seed, cursor);
 
     REQUIRE(yard_later.dialog_text == "moved");
     REQUIRE(yard_later.history.size() == 1);
     REQUIRE(yard_later.history[0].text == "moved");
     REQUIRE_FALSE(yard_later.history[0].distant);
     REQUIRE(cursor.dialog_time_ms == 1500);
+    REQUIRE(yard_later.history_revision != yard.history_revision);
 
-    const play::room hall_later =
-        recording::derive_room(fixture.source, 0, false, 1600, cursor);
+    revision_seed = yard_later.next_history_revision;
+
+    const play::room hall_later = recording::derive_room(
+        fixture.source, 0, false, 1600, revision_seed, cursor);
 
     REQUIRE(hall_later.dialog_text == "hello");
     REQUIRE(hall_later.history.size() == 1);
     REQUIRE(hall_later.history[0].text == "hello");
     REQUIRE(cursor.dialog_time_ms == 500);
+    REQUIRE(hall_later.history_revision > yard_later.history_revision);
 }
 
 TEST_CASE("voice overlap search covers before, inside and after a clip",

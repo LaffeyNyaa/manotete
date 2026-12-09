@@ -151,6 +151,7 @@
   "errVoiceTooLong": "Voice is longer than 60 seconds",
   "errVoiceTooShort": "Voice is shorter than 5 seconds",
   "errVoiceUnreadable": "Cannot read this audio file; use WAV, MP3 or OGG.",
+  "exportAudioWorkerFailed": "The audio worker thread threw an exception",
   "exportingHint": "Please wait…",
   "exportingTitle": "Exporting",
   "expressionEdit": "Edit Expression",
