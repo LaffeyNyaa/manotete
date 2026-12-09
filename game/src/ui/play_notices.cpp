@@ -4,18 +4,18 @@
 #include <string>
 #include <vector>
 
-#include "mano/engine/core/anim.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/core/state.h"
-#include "mano/game/play/room.h"
-#include "mano/game/ui/play_shared.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/core/anim.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -201,4 +201,4 @@ void draw_play_notices(core::state &game, frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

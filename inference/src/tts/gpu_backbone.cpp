@@ -4,11 +4,11 @@
 #include <cstdint>
 #include <cstring>
 
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/weights.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/weights.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
@@ -408,4 +408,4 @@ int gpu_backbone_logits(const backbone &bb, pipeline &tg, const float *h_state,
 
 void gpu_backbone_reset(pipeline &tg) { tg.backbone_n_kv = 0; }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

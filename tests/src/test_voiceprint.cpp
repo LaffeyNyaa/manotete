@@ -5,38 +5,38 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/voiceprint_cache.h"
-#include "mano/game/net/accept_wait.h"
-#include "mano/game/net/voice_prep.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/voiceprint_cache.h"
+#include "manotete/game/net/accept_wait.h"
+#include "manotete/game/net/voice_prep.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::engine::core::sha256;
-using mano::engine::core::sha256_digest;
-using mano::engine::platform::file::exists;
-using mano::engine::platform::file::join;
-using mano::engine::platform::file::read;
-using mano::engine::platform::file::write;
-using mano::game::assets::voiceprint_cache;
-using mano::game::assets::voiceprint_capacity;
-using mano::game::assets::voiceprint_decode;
-using mano::game::assets::voiceprint_encode;
-using mano::game::assets::voiceprint_entry;
-using mano::game::assets::voiceprint_file_name;
-using mano::game::assets::voiceprint_index;
-using mano::game::assets::voiceprint_prune;
-using mano::game::assets::voiceprint_revision;
-using mano::game::net::accept_progress;
-using mano::game::net::accept_wait;
-using mano::game::net::accept_wait_of_voice;
-using mano::game::net::accept_wait_progress_of;
-using mano::game::net::voice_gate_allows;
-using mano::game::net::voice_gate_block;
-using mano::game::net::voice_gate_block_of;
-using mano::game::net::voice_gate_has_sample;
-using mano::game::net::voice_gate_inputs;
+using manotete::engine::core::sha256;
+using manotete::engine::core::sha256_digest;
+using manotete::engine::platform::file::exists;
+using manotete::engine::platform::file::join;
+using manotete::engine::platform::file::read;
+using manotete::engine::platform::file::write;
+using manotete::game::assets::voiceprint_cache;
+using manotete::game::assets::voiceprint_capacity;
+using manotete::game::assets::voiceprint_decode;
+using manotete::game::assets::voiceprint_encode;
+using manotete::game::assets::voiceprint_entry;
+using manotete::game::assets::voiceprint_file_name;
+using manotete::game::assets::voiceprint_index;
+using manotete::game::assets::voiceprint_prune;
+using manotete::game::assets::voiceprint_revision;
+using manotete::game::net::accept_progress;
+using manotete::game::net::accept_wait;
+using manotete::game::net::accept_wait_of_voice;
+using manotete::game::net::accept_wait_progress_of;
+using manotete::game::net::voice_gate_allows;
+using manotete::game::net::voice_gate_block;
+using manotete::game::net::voice_gate_block_of;
+using manotete::game::net::voice_gate_has_sample;
+using manotete::game::net::voice_gate_inputs;
 
 sha256_digest digest_of(const char *text) {
     return sha256(text, std::strlen(text));
@@ -134,7 +134,7 @@ TEST_CASE("voiceprint index keeps the newest entries", "[voiceprint]") {
 }
 
 TEST_CASE("voiceprint cache reads back what it stored", "[voiceprint]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
     const sha256_digest sample = digest_of("the sample");
     const sha256_digest model = digest_of("the model");
     const std::vector<float> embedding = voice_print(64, 1.5f);
@@ -159,11 +159,11 @@ TEST_CASE("voiceprint cache reads back what it stored", "[voiceprint]") {
         REQUIRE_FALSE(reloaded.load(sample, other_model, found));
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("voiceprint cache discards entries it cannot trust", "[voiceprint]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
     const sha256_digest sample = digest_of("sample");
     const sha256_digest model = digest_of("model");
     voiceprint_cache cache(user_dir);
@@ -205,7 +205,7 @@ TEST_CASE("voiceprint cache discards entries it cannot trust", "[voiceprint]") {
 }
 
 TEST_CASE("voiceprint cache stays inside its capacity", "[voiceprint]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
     const sha256_digest model = digest_of("model");
     voiceprint_cache cache(user_dir);
     const std::size_t stored = voiceprint_capacity + 4;
@@ -231,7 +231,7 @@ TEST_CASE("voiceprint cache stays inside its capacity", "[voiceprint]") {
         REQUIRE(cache.load(sample, model, found));
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("the voice gate explains what it waits for", "[voiceprint]") {

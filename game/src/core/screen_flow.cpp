@@ -1,19 +1,19 @@
-#include "mano/game/core/screen_flow.h"
+#include "manotete/game/core/screen_flow.h"
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/anim.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/lobby.h"
-#include "mano/game/play/music.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/ui/recording_manager.h"
-#include "mano/game/ui/screen_assets.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/core/anim.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/lobby.h"
+#include "manotete/game/play/music.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/ui/recording_manager.h"
+#include "manotete/game/ui/screen_assets.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 namespace {
 
@@ -176,4 +176,4 @@ void apply_display_mode(core::state &game, int display_mode) {
     SDL_SetWindowFullscreen(game.app->window(), fullscreen);
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

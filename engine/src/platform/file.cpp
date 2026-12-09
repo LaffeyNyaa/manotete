@@ -1,4 +1,4 @@
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/platform/file.h"
 
 #include <algorithm>
 #include <deque>
@@ -18,11 +18,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file_failure.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file_failure.h"
 
-namespace mano::engine::platform::file {
+namespace manotete::engine::platform::file {
 
 namespace {
 
@@ -647,4 +647,4 @@ std::string join(std::string_view directory, std::string_view name) {
     return result;
 }
 
-} // namespace mano::engine::platform::file
+} // namespace manotete::engine::platform::file

@@ -1,7 +1,7 @@
 find_package(Catch2 CONFIG REQUIRED)
 
 add_executable(
-    mano_tests
+    manotete_tests
     src/test_about_document.cpp
     src/test_base64.cpp
     src/test_bot_brain.cpp
@@ -67,13 +67,17 @@ add_executable(
     ${PROJECT_SOURCE_DIR}/inference/src/tts/audio.cpp)
 
 target_include_directories(
-    mano_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-                       ${PROJECT_SOURCE_DIR}/inference/include)
+    manotete_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+                           ${PROJECT_SOURCE_DIR}/inference/include)
 
-target_link_libraries(mano_tests PRIVATE mano_engine mano_game
-                                         Catch2::Catch2WithMain)
+manotete_silence_crt_deprecation(src/test_online_voice.cpp)
 
-mano_configure_target(mano_tests)
-set_target_properties(mano_tests PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
+target_link_libraries(manotete_tests PRIVATE manotete_engine manotete_game
+                                             Catch2::Catch2WithMain)
 
-add_test(NAME mano_tests COMMAND mano_tests --order decl)
+manotete_configure_target(manotete_tests)
+
+set_target_properties(manotete_tests PROPERTIES INTERPROCEDURAL_OPTIMIZATION
+                                                FALSE)
+
+add_test(NAME manotete_tests COMMAND manotete_tests --order decl)

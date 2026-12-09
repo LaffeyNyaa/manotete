@@ -1,4 +1,4 @@
-#include "mano/engine/ui/text_rasterizer.h"
+#include "manotete/engine/ui/text_rasterizer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,10 +12,10 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
-#include "mano/engine/ui/font_set.h"
-#include "mano/engine/ui/sdf_field.h"
+#include "manotete/engine/ui/font_set.h"
+#include "manotete/engine/ui/sdf_field.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -313,4 +313,4 @@ float text_rasterizer::advance_em(font_face face, std::uint32_t codepoint) {
            static_cast<float>(bake_pixels_per_em);
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

@@ -9,11 +9,11 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/inference/log.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/synthesizer_state.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/synthesizer_state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 synthesis decode_utterance(synthesizer_state &state, runtime &run,
                            const generated_frames &generated) {
@@ -42,7 +42,7 @@ synthesis decode_utterance(synthesizer_state &state, runtime &run,
         throw std::runtime_error("waveform decoding failed");
     }
 
-    log_record(mano_log_level::Info, mano_log_stage::WaveformDecoded,
+    log_record(manotete_log_level::Info, manotete_log_stage::WaveformDecoded,
                static_cast<std::int64_t>(now_ms() - wave_started));
 
     return out;
@@ -55,7 +55,7 @@ bool decode_utterance_stream(
     const std::function<bool()> &cancelled,
     const std::function<void(const float *, std::size_t, std::int32_t)>
         &on_chunk) {
-    const bool keep_waveform = std::getenv("MANO_WAVE_PARITY") != nullptr &&
+    const bool keep_waveform = std::getenv("MANOTETE_WAVE_PARITY") != nullptr &&
                                state.gpu != nullptr &&
                                state.gpu->waveform != nullptr;
 
@@ -123,7 +123,7 @@ bool decode_utterance_stream(
         decode_chunk(pending_count);
     }
 
-    log_record(mano_log_level::Info, mano_log_stage::WaveformDecoded,
+    log_record(manotete_log_level::Info, manotete_log_stage::WaveformDecoded,
                decode_ms);
 
     if (keep_waveform) {
@@ -229,4 +229,4 @@ forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
     return out;
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

@@ -6,23 +6,23 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/data/model.h"
+#include "manotete/game/data/model.h"
 
 namespace {
 
-using mano::game::data::character;
-using mano::game::data::floor_height;
-using mano::game::data::floor_label;
-using mano::game::data::gender_kind;
-using mano::game::data::map;
-using mano::game::data::max_presets;
-using mano::game::data::preset;
-using mano::game::data::scene;
-using mano::game::data::term;
-using mano::game::data::term_capacity;
-using mano::game::data::tts_code;
-using mano::game::data::tts_language;
-using mano::game::data::tts_name;
+using manotete::game::data::character;
+using manotete::game::data::floor_height;
+using manotete::game::data::floor_label;
+using manotete::game::data::gender_kind;
+using manotete::game::data::map;
+using manotete::game::data::max_presets;
+using manotete::game::data::preset;
+using manotete::game::data::scene;
+using manotete::game::data::term;
+using manotete::game::data::term_capacity;
+using manotete::game::data::tts_code;
+using manotete::game::data::tts_language;
+using manotete::game::data::tts_name;
 
 map two_scene_map() {
     map value;

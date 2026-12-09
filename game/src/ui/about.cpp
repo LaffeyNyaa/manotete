@@ -1,4 +1,4 @@
-#include "mano/game/ui/about.h"
+#include "manotete/game/ui/about.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,15 +7,15 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/about/document.h"
-#include "mano/game/about/licenses_embedded.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/about/document.h"
+#include "manotete/game/about/licenses_embedded.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -419,4 +419,4 @@ void draw_about(core::state &game) {
     draw_document_body(frame, document_region, state, alpha);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

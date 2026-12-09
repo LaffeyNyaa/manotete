@@ -1,6 +1,6 @@
 TRIPLET: str = "x64-windows-static-md"
 LINUX_TRIPLET: str = "x64-linux-static"
-ANDROID_TRIPLET: str = "arm64-android-mano"
+ANDROID_TRIPLET: str = "arm64-android"
 ANDROID_PLATFORM: str = "android-28"
 ANDROID_ABI: str = "arm64-v8a"
 PACKAGE_NAME: str = "com.laffeynyaa.manotete"

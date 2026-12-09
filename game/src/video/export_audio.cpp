@@ -8,12 +8,12 @@
 #include <string>
 #include <vector>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/reverb.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/video/timeline.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/reverb.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/video/timeline.h"
 
-namespace mano::game::video {
+namespace manotete::game::video {
 
 namespace {
 
@@ -348,4 +348,4 @@ void render_export_audio(const export_plan &plan, audio_result &result,
     }
 }
 
-} // namespace mano::game::video
+} // namespace manotete::game::video

@@ -1,21 +1,21 @@
 #include <string>
 
-#include "mano/engine/core/settings.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/headless.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/net/session.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/recording/playback.h"
-#include "mano/game/recording/recorder.h"
-#include "mano/game/ui/menu_background.h"
-#include "mano/game/ui/recording_manager.h"
+#include "manotete/engine/core/settings.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/headless.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/recording/playback.h"
+#include "manotete/game/recording/recorder.h"
+#include "manotete/game/ui/menu_background.h"
+#include "manotete/game/ui/recording_manager.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 namespace {
 
 constexpr const char *settings_file_name = "settings.json";
@@ -50,4 +50,4 @@ void load_user_data(state &game) {
     }
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

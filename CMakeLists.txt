@@ -5,114 +5,112 @@ project(
     VERSION 0.2.0
     LANGUAGES C CXX)
 
-add_compile_definitions(MANO_PROJECT_VERSION="${PROJECT_VERSION}")
+add_compile_definitions(MANOTETE_PROJECT_VERSION="${PROJECT_VERSION}")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
-include(cmake/ManoCompiler.cmake)
-include(cmake/ManoDist.cmake)
-include(cmake/ManoShaders.cmake)
+include(cmake/Compiler.cmake)
+include(cmake/Dist.cmake)
+include(cmake/Shaders.cmake)
 
 # Embed the localized text tables under assets/locales/ into a generated header
 # of key constants and one text table per language.
-set(MANO_LOCALES_DIR "${PROJECT_SOURCE_DIR}/assets/locales")
+set(MANOTETE_LOCALES_DIR "${PROJECT_SOURCE_DIR}/assets/locales")
 
-file(GLOB_RECURSE MANO_LOCALES_SOURCES CONFIGURE_DEPENDS
-     "${MANO_LOCALES_DIR}/*.json")
+file(GLOB_RECURSE MANOTETE_LOCALES_SOURCES CONFIGURE_DEPENDS
+     "${MANOTETE_LOCALES_DIR}/*.json")
 
-set(MANO_LOCALES_HEADER "${MANO_ENGINE_GENERATED_DIR}/locales_embedded.h")
+set(MANOTETE_LOCALES_HEADER
+    "${MANOTETE_ENGINE_GENERATED_DIR}/locales_embedded.h")
 
 add_custom_command(
-    OUTPUT "${MANO_LOCALES_HEADER}"
+    OUTPUT "${MANOTETE_LOCALES_HEADER}"
     COMMAND
-        "${CMAKE_COMMAND}" -P
-        "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedLocales.cmake"
-        "${MANO_LOCALES_HEADER}" "mano::engine::i18n" "en"
-        ${MANO_LOCALES_SOURCES}
-    DEPENDS ${MANO_LOCALES_SOURCES}
-            "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedLocales.cmake"
+        "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/EmbedLocales.cmake"
+        "${MANOTETE_LOCALES_HEADER}" "manotete::engine::i18n" "en"
+        ${MANOTETE_LOCALES_SOURCES}
+    DEPENDS ${MANOTETE_LOCALES_SOURCES}
+            "${PROJECT_SOURCE_DIR}/cmake/EmbedLocales.cmake"
     COMMENT "Embedding localized text"
     VERBATIM)
 
-add_custom_target(mano_locales DEPENDS "${MANO_LOCALES_HEADER}")
+add_custom_target(manotete_locales DEPENDS "${MANOTETE_LOCALES_HEADER}")
 
 # Embed the window icon under assets/icons/ into a generated header.
-set(MANO_ICON_SOURCE "${PROJECT_SOURCE_DIR}/assets/icons/window_256.png")
-set(MANO_ICON_HEADER "${MANO_ENGINE_GENERATED_DIR}/icon_embedded.h")
+set(MANOTETE_ICON_SOURCE "${PROJECT_SOURCE_DIR}/assets/icons/window_256.png")
+set(MANOTETE_ICON_HEADER "${MANOTETE_ENGINE_GENERATED_DIR}/icon_embedded.h")
 
 add_custom_command(
-    OUTPUT "${MANO_ICON_HEADER}"
+    OUTPUT "${MANOTETE_ICON_HEADER}"
     COMMAND
-        "${CMAKE_COMMAND}" -P
-        "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
-        "${MANO_ICON_HEADER}" "mano::engine::platform" "_png"
-        "${MANO_ICON_SOURCE}"
-    DEPENDS "${MANO_ICON_SOURCE}"
-            "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
+        "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
+        "${MANOTETE_ICON_HEADER}" "manotete::engine::platform" "_png"
+        "${MANOTETE_ICON_SOURCE}"
+    DEPENDS "${MANOTETE_ICON_SOURCE}"
+            "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
     COMMENT "Embedding window icon"
     VERBATIM)
 
-add_custom_target(mano_icon DEPENDS "${MANO_ICON_HEADER}")
+add_custom_target(manotete_icon DEPENDS "${MANOTETE_ICON_HEADER}")
 
-list(APPEND MANO_ENGINE_GENERATED_HEADERS "${MANO_ICON_HEADER}")
+list(APPEND MANOTETE_ENGINE_GENERATED_HEADERS "${MANOTETE_ICON_HEADER}")
 
 # The About screen is the license notice every distribution relies on, so its
 # texts — the licenses and the source offer — are compiled in instead of being
 # read from a path that differs between desktop and Android.
-set(MANO_LICENSE_HEADER
-    "${CMAKE_BINARY_DIR}/generated/mano/game/about/licenses_embedded.h")
+set(MANOTETE_LICENSE_HEADER
+    "${CMAKE_BINARY_DIR}/generated/manotete/game/about/licenses_embedded.h")
 
-file(GLOB_RECURSE MANO_LICENSE_TEXTS CONFIGURE_DEPENDS
+file(GLOB_RECURSE MANOTETE_LICENSE_TEXTS CONFIGURE_DEPENDS
      "${PROJECT_SOURCE_DIR}/licenses/*.txt")
 
-list(PREPEND MANO_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/LICENSE.txt")
-list(APPEND MANO_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/SOURCE_OFFER.md")
+list(PREPEND MANOTETE_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/LICENSE.txt")
+list(APPEND MANOTETE_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/SOURCE_OFFER.md")
 
 add_custom_command(
-    OUTPUT "${MANO_LICENSE_HEADER}"
+    OUTPUT "${MANOTETE_LICENSE_HEADER}"
     COMMAND
-        "${CMAKE_COMMAND}" -P
-        "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedLicenses.cmake"
-        "${MANO_LICENSE_HEADER}" ${MANO_LICENSE_TEXTS}
-    DEPENDS ${MANO_LICENSE_TEXTS}
-            "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedLicenses.cmake"
+        "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/EmbedLicenses.cmake"
+        "${MANOTETE_LICENSE_HEADER}" ${MANOTETE_LICENSE_TEXTS}
+    DEPENDS ${MANOTETE_LICENSE_TEXTS}
+            "${PROJECT_SOURCE_DIR}/cmake/EmbedLicenses.cmake"
     COMMENT "Embedding About texts"
     VERBATIM)
 
-add_custom_target(mano_licenses DEPENDS "${MANO_LICENSE_HEADER}")
+add_custom_target(manotete_licenses DEPENDS "${MANOTETE_LICENSE_HEADER}")
 
 # Embed the official Octicon used by the menu's repository link.
-set(MANO_GITHUB_ICON_SOURCE "${PROJECT_SOURCE_DIR}/assets/icons/github.webp")
+set(MANOTETE_GITHUB_ICON_SOURCE
+    "${PROJECT_SOURCE_DIR}/assets/icons/github.webp")
 
-set(MANO_GITHUB_ICON_HEADER
-    "${CMAKE_BINARY_DIR}/generated/mano/game/ui/github_icon_embedded.h")
+set(MANOTETE_GITHUB_ICON_HEADER
+    "${CMAKE_BINARY_DIR}/generated/manotete/game/ui/github_icon_embedded.h")
 
 add_custom_command(
-    OUTPUT "${MANO_GITHUB_ICON_HEADER}"
+    OUTPUT "${MANOTETE_GITHUB_ICON_HEADER}"
     COMMAND
-        "${CMAKE_COMMAND}" -P
-        "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
-        "${MANO_GITHUB_ICON_HEADER}" "mano::game::ui" "_webp"
-        "${MANO_GITHUB_ICON_SOURCE}"
-    DEPENDS "${MANO_GITHUB_ICON_SOURCE}"
-            "${PROJECT_SOURCE_DIR}/cmake/ManoEmbedBinary.cmake"
+        "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
+        "${MANOTETE_GITHUB_ICON_HEADER}" "manotete::game::ui" "_webp"
+        "${MANOTETE_GITHUB_ICON_SOURCE}"
+    DEPENDS "${MANOTETE_GITHUB_ICON_SOURCE}"
+            "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
     COMMENT "Embedding repository icon"
     VERBATIM)
 
-add_custom_target(mano_github_icon DEPENDS "${MANO_GITHUB_ICON_HEADER}")
+add_custom_target(manotete_github_icon DEPENDS "${MANOTETE_GITHUB_ICON_HEADER}")
 
-option(MANO_BUILD_INFERENCE "Build the local speech synthesis module" OFF)
+option(MANOTETE_BUILD_INFERENCE "Build the local speech synthesis module" OFF)
 
 if(ANDROID)
-    set(MANO_BUILD_INFERENCE OFF)
+    set(MANOTETE_BUILD_INFERENCE OFF)
 endif()
 
-option(MANO_BUILD_TESTS "Build the Catch2 test suite" ON)
+option(MANOTETE_BUILD_TESTS "Build the Catch2 test suite" ON)
 
 if(ANDROID)
-    set(MANO_BUILD_TESTS OFF)
+    set(MANOTETE_BUILD_TESTS OFF)
 endif()
 
 find_package(SDL3 CONFIG REQUIRED)
@@ -128,57 +126,57 @@ find_package(mp3lame CONFIG REQUIRED)
 # (LNK4098, then a mixed-CRT executable). Point the imported target at the debug
 # archive it does ship.
 if(TARGET mp3lame::mp3lame)
-    get_target_property(MANO_MP3LAME_RELEASE mp3lame::mp3lame
+    get_target_property(MANOTETE_MP3LAME_RELEASE mp3lame::mp3lame
                         IMPORTED_LOCATION_RELEASE)
 
-    if(MANO_MP3LAME_RELEASE)
-        string(REPLACE "/lib/" "/debug/lib/" MANO_MP3LAME_DEBUG
-                       "${MANO_MP3LAME_RELEASE}")
+    if(MANOTETE_MP3LAME_RELEASE)
+        string(REPLACE "/lib/" "/debug/lib/" MANOTETE_MP3LAME_DEBUG
+                       "${MANOTETE_MP3LAME_RELEASE}")
 
-        if(EXISTS "${MANO_MP3LAME_DEBUG}")
+        if(EXISTS "${MANOTETE_MP3LAME_DEBUG}")
             set_target_properties(
                 mp3lame::mp3lame PROPERTIES IMPORTED_LOCATION_DEBUG
-                                            "${MANO_MP3LAME_DEBUG}")
+                                            "${MANOTETE_MP3LAME_DEBUG}")
 
             set_property(
                 TARGET mp3lame::mp3lame
                 APPEND
                 PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
         endif()
-        unset(MANO_MP3LAME_DEBUG)
+        unset(MANOTETE_MP3LAME_DEBUG)
     endif()
-    unset(MANO_MP3LAME_RELEASE)
+    unset(MANOTETE_MP3LAME_RELEASE)
 endif()
 
 if(TARGET mp3lame::mpghip)
-    get_target_property(MANO_MPGHIP_RELEASE mp3lame::mpghip
+    get_target_property(MANOTETE_MPGHIP_RELEASE mp3lame::mpghip
                         IMPORTED_LOCATION_RELEASE)
 
-    if(MANO_MPGHIP_RELEASE)
-        string(REPLACE "/lib/" "/debug/lib/" MANO_MPGHIP_DEBUG
-                       "${MANO_MPGHIP_RELEASE}")
+    if(MANOTETE_MPGHIP_RELEASE)
+        string(REPLACE "/lib/" "/debug/lib/" MANOTETE_MPGHIP_DEBUG
+                       "${MANOTETE_MPGHIP_RELEASE}")
 
-        if(EXISTS "${MANO_MPGHIP_DEBUG}")
+        if(EXISTS "${MANOTETE_MPGHIP_DEBUG}")
             set_target_properties(
                 mp3lame::mpghip PROPERTIES IMPORTED_LOCATION_DEBUG
-                                           "${MANO_MPGHIP_DEBUG}")
+                                           "${MANOTETE_MPGHIP_DEBUG}")
 
             set_property(
                 TARGET mp3lame::mpghip
                 APPEND
                 PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
         endif()
-        unset(MANO_MPGHIP_DEBUG)
+        unset(MANOTETE_MPGHIP_DEBUG)
     endif()
-    unset(MANO_MPGHIP_RELEASE)
+    unset(MANOTETE_MPGHIP_RELEASE)
 endif()
 
 find_package(Vorbis CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
 find_path(MINIMP3_INCLUDE_DIRS "minimp3/minimp3.h" REQUIRED)
-find_path(MANO_STB_INCLUDE_DIR stb_image.h REQUIRED)
+find_path(MANOTETE_STB_INCLUDE_DIR stb_image.h REQUIRED)
 
-set(MANO_ENGINE_SOURCES
+set(MANOTETE_ENGINE_SOURCES
     engine/src/core/digest_memo.cpp
     engine/src/core/log.cpp
     engine/src/core/settings.cpp
@@ -240,38 +238,40 @@ set(MANO_ENGINE_SOURCES
     engine/src/ui/widgets_text.cpp
     engine/src/ui/widgets_text_area.cpp
     engine/src/video/encoder.cpp
-    ${MANO_ENGINE_GENERATED_HEADERS})
+    ${MANOTETE_ENGINE_GENERATED_HEADERS})
 
 if(WIN32)
     list(
         APPEND
-        MANO_ENGINE_SOURCES
+        MANOTETE_ENGINE_SOURCES
         engine/src/gpu/backend_d3d11.cpp
         engine/src/gpu/d3d11_capture.cpp
         engine/src/gpu/d3d11_output.cpp
         engine/src/gpu/d3d11_states.cpp
         engine/src/video/encoder_win.cpp)
 else()
-    list(APPEND MANO_ENGINE_SOURCES engine/src/gpu/gl_api.cpp
+    list(APPEND MANOTETE_ENGINE_SOURCES engine/src/gpu/gl_api.cpp
          engine/src/gpu/backend_gl.cpp)
 
     if(ANDROID)
-        list(APPEND MANO_ENGINE_SOURCES engine/src/video/android_muxer.cpp
+        list(APPEND MANOTETE_ENGINE_SOURCES engine/src/video/android_muxer.cpp
              engine/src/video/encoder_android.cpp)
     endif()
 endif()
 
-add_library(mano_engine STATIC ${MANO_ENGINE_SOURCES})
-add_dependencies(mano_engine mano_engine_shaders mano_locales mano_icon)
+add_library(manotete_engine STATIC ${MANOTETE_ENGINE_SOURCES})
+
+add_dependencies(manotete_engine manotete_engine_shaders manotete_locales
+                 manotete_icon)
 
 target_include_directories(
-    mano_engine
+    manotete_engine
     PUBLIC ${PROJECT_SOURCE_DIR}/engine/include ${CMAKE_BINARY_DIR}/generated
     PRIVATE ${PROJECT_SOURCE_DIR}/inference/include ${MINIMP3_INCLUDE_DIRS}
-            ${MANO_STB_INCLUDE_DIR})
+            ${MANOTETE_STB_INCLUDE_DIR})
 
 target_link_libraries(
-    mano_engine
+    manotete_engine
     PUBLIC SDL3::SDL3 nlohmann_json::nlohmann_json
     PRIVATE freetype
             WebP::webp
@@ -284,19 +284,19 @@ target_link_libraries(
             ${CMAKE_DL_LIBS})
 
 if(WIN32)
-    target_link_libraries(mano_engine PRIVATE ws2_32 d3d11 dxgi mfplat
-                                              mfreadwrite mfuuid)
+    target_link_libraries(manotete_engine PRIVATE ws2_32 d3d11 dxgi mfplat
+                                                  mfreadwrite mfuuid)
 else()
-    target_link_libraries(mano_engine PRIVATE m)
+    target_link_libraries(manotete_engine PRIVATE m)
 
     if(ANDROID)
-        target_link_libraries(mano_engine PRIVATE mediandk)
+        target_link_libraries(manotete_engine PRIVATE mediandk)
     endif()
 endif()
 
-mano_configure_target(mano_engine)
+manotete_configure_target(manotete_engine)
 
-set(MANO_GAME_SOURCES
+set(MANOTETE_GAME_SOURCES
     game/src/about/document.cpp
     game/src/assets/cache.cpp
     game/src/assets/online_voice.cpp
@@ -491,18 +491,19 @@ set(MANO_GAME_SOURCES
     game/src/video/export_timeline.cpp
     game/src/video/export_view_swap.cpp)
 
-add_library(mano_game STATIC ${MANO_GAME_SOURCES})
+add_library(manotete_game STATIC ${MANOTETE_GAME_SOURCES})
 
 target_include_directories(
-    mano_game
+    manotete_game
     PUBLIC ${PROJECT_SOURCE_DIR}/game/include
     PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
-add_dependencies(mano_game mano_locales mano_licenses mano_github_icon)
+add_dependencies(manotete_game manotete_locales manotete_licenses
+                 manotete_github_icon)
 
-target_link_libraries(mano_game PUBLIC mano_engine)
+target_link_libraries(manotete_game PUBLIC manotete_engine)
 
-mano_configure_target(mano_game)
+manotete_configure_target(manotete_game)
 
 if(ANDROID)
     add_library(
@@ -515,20 +516,22 @@ if(ANDROID)
         apps/desktop/src/windowed.cpp
         apps/desktop/src/loading_splash.cpp)
 
-    target_link_libraries(main PRIVATE mano_game)
+    target_link_libraries(main PRIVATE manotete_game)
 
     target_include_directories(
         main PRIVATE ${PROJECT_SOURCE_DIR}/apps/desktop/include)
 
-    mano_configure_target(main)
+    manotete_configure_target(main)
 
     set_target_properties(main PROPERTIES LIBRARY_OUTPUT_DIRECTORY
                                           "${CMAKE_BINARY_DIR}/obj")
 else()
     if(WIN32)
         enable_language(RC)
-        set(MANO_DESKTOP_RESOURCES apps/desktop/manotete.rc)
-        set(MANO_DESKTOP_PLATFORM_SOURCES apps/desktop/src/console_attach.cpp)
+        set(MANOTETE_DESKTOP_RESOURCES apps/desktop/manotete.rc)
+
+        set(MANOTETE_DESKTOP_PLATFORM_SOURCES
+            apps/desktop/src/console_attach.cpp)
     endif()
     add_executable(
         manotete
@@ -538,10 +541,10 @@ else()
         apps/desktop/src/headless.cpp
         apps/desktop/src/windowed.cpp
         apps/desktop/src/loading_splash.cpp
-        ${MANO_DESKTOP_RESOURCES}
-        ${MANO_DESKTOP_PLATFORM_SOURCES})
+        ${MANOTETE_DESKTOP_RESOURCES}
+        ${MANOTETE_DESKTOP_PLATFORM_SOURCES})
 
-    target_link_libraries(manotete PRIVATE mano_game)
+    target_link_libraries(manotete PRIVATE manotete_game)
 
     target_include_directories(
         manotete PRIVATE ${PROJECT_SOURCE_DIR}/apps/desktop/include)
@@ -549,14 +552,14 @@ else()
     if(WIN32)
         set_target_properties(manotete PROPERTIES WIN32_EXECUTABLE TRUE)
     endif()
-    mano_configure_target(manotete)
-    mano_dist_configure_target(manotete)
+    manotete_configure_target(manotete)
+    manotete_dist_configure_target(manotete)
 endif()
 
-if(MANO_BUILD_INFERENCE)
-    include(cmake/ManoInferenceShaders.cmake)
+if(MANOTETE_BUILD_INFERENCE)
+    include(cmake/InferenceShaders.cmake)
 
-    set(MANO_INFERENCE_CORE_SOURCES
+    set(MANOTETE_INFERENCE_CORE_SOURCES
         inference/src/cancel.cpp
         inference/src/gpu/cache.cpp
         inference/src/gpu/device.cpp
@@ -615,65 +618,70 @@ if(MANO_BUILD_INFERENCE)
         inference/src/tts/synthesizer_generate.cpp)
 
     if(WIN32)
-        list(APPEND MANO_INFERENCE_CORE_SOURCES
+        list(APPEND MANOTETE_INFERENCE_CORE_SOURCES
              inference/src/gpu/backend_d3d11.cpp)
     else()
         list(
-            APPEND MANO_INFERENCE_CORE_SOURCES inference/src/gpu/backend_gl.cpp
+            APPEND
+            MANOTETE_INFERENCE_CORE_SOURCES
+            inference/src/gpu/backend_gl.cpp
             inference/src/gpu/backend_gl_buffer.cpp
             inference/src/gpu/backend_gl_kernel.cpp)
     endif()
-    add_library(mano_inference_core STATIC ${MANO_INFERENCE_CORE_SOURCES})
-    add_dependencies(mano_inference_core mano_inference_shaders)
+    add_library(manotete_inference_core STATIC
+                ${MANOTETE_INFERENCE_CORE_SOURCES})
+
+    add_dependencies(manotete_inference_core manotete_inference_shaders)
 
     target_include_directories(
-        mano_inference_core PRIVATE ${PROJECT_SOURCE_DIR}/inference/include
-                                    ${MANO_INFERENCE_GENERATED_DIR})
+        manotete_inference_core PRIVATE ${PROJECT_SOURCE_DIR}/inference/include
+                                        ${MANOTETE_INFERENCE_GENERATED_DIR})
 
     if(WIN32)
-        target_link_libraries(mano_inference_core PRIVATE d3d11 dxgi)
+        target_link_libraries(manotete_inference_core PRIVATE d3d11 dxgi)
     else()
         find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
 
-        target_link_libraries(mano_inference_core PRIVATE OpenGL::OpenGL
-                                                          OpenGL::EGL)
+        target_link_libraries(manotete_inference_core PRIVATE OpenGL::OpenGL
+                                                              OpenGL::EGL)
     endif()
-    set_target_properties(mano_inference_core
+    set_target_properties(manotete_inference_core
                           PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-    mano_configure_target(mano_inference_core)
+    manotete_configure_target(manotete_inference_core)
 
     add_library(
-        mano_inference SHARED
+        manotete_inference SHARED
         inference/src/api.cpp inference/src/api_translation.cpp
-        ${MANO_INFERENCE_GENERATED_HEADERS})
+        ${MANOTETE_INFERENCE_GENERATED_HEADERS})
 
-    add_dependencies(mano_inference mano_inference_shaders)
+    add_dependencies(manotete_inference manotete_inference_shaders)
 
     target_include_directories(
-        mano_inference PRIVATE ${PROJECT_SOURCE_DIR}/inference/include
-                               ${MANO_INFERENCE_GENERATED_DIR})
+        manotete_inference PRIVATE ${PROJECT_SOURCE_DIR}/inference/include
+                                   ${MANOTETE_INFERENCE_GENERATED_DIR})
 
-    target_link_libraries(mano_inference PRIVATE mano_inference_core)
+    target_link_libraries(manotete_inference PRIVATE manotete_inference_core)
 
-    set_target_properties(mano_inference PROPERTIES POSITION_INDEPENDENT_CODE
-                                                    ON)
+    set_target_properties(manotete_inference
+                          PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-    mano_configure_target(mano_inference)
-    mano_dist_configure_target(mano_inference)
+    manotete_configure_target(manotete_inference)
+    manotete_dist_configure_target(manotete_inference)
 
-    add_dependencies(manotete mano_inference)
+    add_dependencies(manotete manotete_inference)
 
     add_custom_command(
         TARGET manotete
         POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${MANO_DIST_DIR}/models"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${PROJECT_SOURCE_DIR}/assets/models" "${MANO_DIST_DIR}/models"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MANOTETE_DIST_DIR}/models"
+        COMMAND
+            ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_SOURCE_DIR}/assets/models" "${MANOTETE_DIST_DIR}/models"
         VERBATIM)
 endif()
 
-if(MANO_BUILD_TESTS)
+if(MANOTETE_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()

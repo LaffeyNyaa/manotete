@@ -1,4 +1,4 @@
-#include "mano/game/recording/playback_history.h"
+#include "manotete/game/recording/playback_history.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -11,15 +11,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/task.h"
-#include "mano/engine/media/audio.h"
-#include "mano/game/play/driver.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/playback_output.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/driver.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/playback_output.h"
+#include "manotete/game/recording/replay_state.h"
 
-namespace mano::game::recording::playback_detail {
+namespace manotete::game::recording::playback_detail {
 
 struct replay_history::impl {
     engine::core::task_pool *workers = nullptr;
@@ -193,4 +193,4 @@ void replay_history::advance(std::uint64_t now) {
     impl_->finish();
 }
 
-} // namespace mano::game::recording::playback_detail
+} // namespace manotete::game::recording::playback_detail

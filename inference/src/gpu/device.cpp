@@ -1,4 +1,4 @@
-#include "mano/inference/gpu/device.h"
+#include "manotete/inference/gpu/device.h"
 
 #include <algorithm>
 #include <array>
@@ -12,12 +12,12 @@
 #include <unordered_map>
 #include <vector>
 
-#include "mano/inference/gpu/backend.h"
-#include "mano/inference/gpu/cache.h"
-#include "mano/inference/gpu/kernel_cache.h"
-#include "mano/inference/gpu/shader.h"
+#include "manotete/inference/gpu/backend.h"
+#include "manotete/inference/gpu/cache.h"
+#include "manotete/inference/gpu/kernel_cache.h"
+#include "manotete/inference/gpu/shader.h"
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 
 static_assert(sizeof(param_block) == 64,
               "params block must match the std140 shader layout");
@@ -468,4 +468,4 @@ bool device::prewarm() {
     return true;
 }
 
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

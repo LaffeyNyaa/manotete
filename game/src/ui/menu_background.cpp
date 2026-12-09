@@ -1,4 +1,4 @@
-#include "mano/game/ui/menu_background.h"
+#include "manotete/game/ui/menu_background.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,20 +9,20 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/play/room.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/play/stage_motion.h"
-#include "mano/game/recording/playback.h"
-#include "mano/game/ui/menu_background_stage.h"
-#include "mano/game/ui/menu_background_subtitle.h"
-#include "mano/game/ui/menu_scene_choice.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
+#include "manotete/game/recording/playback.h"
+#include "manotete/game/ui/menu_background_stage.h"
+#include "manotete/game/ui/menu_background_subtitle.h"
+#include "manotete/game/ui/menu_scene_choice.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -477,4 +477,4 @@ const menu_subtitle &menu_background::subtitle() const {
     return impl_->subtitle;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

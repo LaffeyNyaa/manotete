@@ -1,4 +1,4 @@
-#include "mano/engine/core/settings.h"
+#include "manotete/engine/core/settings.h"
 
 #include <stdexcept>
 #include <string>
@@ -7,13 +7,13 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/core/online_providers.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/online_providers.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
 #include "locales_embedded.h"
 
-namespace mano::engine::core {
+namespace manotete::engine::core {
 
 namespace {
 
@@ -358,4 +358,4 @@ bool save(const settings &source, const std::string &path) {
     }
 }
 
-} // namespace mano::engine::core
+} // namespace manotete::engine::core

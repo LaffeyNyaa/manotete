@@ -4,19 +4,19 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/room.h"
-#include "mano/tests/test_i18n.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/room.h"
+#include "manotete/tests/test_i18n.h"
 
-namespace keys = mano::engine::i18n::key;
-using mano::game::net::wire_copy;
-using mano::game::play::emit_room_notices;
-using mano::game::play::handle_chat;
-using mano::game::play::player;
-using mano::game::play::room;
-using mano::tests::message_named;
+namespace keys = manotete::engine::i18n::key;
+using manotete::game::net::wire_copy;
+using manotete::game::play::emit_room_notices;
+using manotete::game::play::handle_chat;
+using manotete::game::play::player;
+using manotete::game::play::room;
+using manotete::tests::message_named;
 
 namespace {
 
@@ -39,7 +39,7 @@ player make_player(std::uint32_t id, std::string_view nickname,
 }
 
 room notice_board() {
-    mano::engine::i18n::set_language("zh");
+    manotete::engine::i18n::set_language("zh");
 
     room board;
     board.self_id = 1;
@@ -138,9 +138,9 @@ TEST_CASE("characters crossing the local scene are announced in order",
 
     REQUIRE(board.notices.size() == 2);
 
-    REQUIRE(
-        board.notices[0].text ==
-        mano::engine::i18n::format(keys::playNoticeWentTo, "Hiro", "Kitchen"));
+    REQUIRE(board.notices[0].text ==
+            manotete::engine::i18n::format(keys::playNoticeWentTo, "Hiro",
+                                           "Kitchen"));
 
     REQUIRE(board.notices[1].text ==
             message_named(keys::playNoticeArrived, "Kiang"));

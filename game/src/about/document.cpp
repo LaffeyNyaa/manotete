@@ -1,10 +1,10 @@
-#include "mano/game/about/document.h"
+#include "manotete/game/about/document.h"
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 
-namespace mano::game::about {
+namespace manotete::game::about {
 
 namespace {
 
@@ -380,4 +380,4 @@ std::string format_markdown(std::string_view text) {
     return reflowed;
 }
 
-} // namespace mano::game::about
+} // namespace manotete::game::about

@@ -7,40 +7,40 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/rename.h"
-#include "mano/game/data/script.h"
-#include "mano/game/script/package.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_i18n.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/rename.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/script/package.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace i18n_keys = mano::engine::i18n::key;
-namespace file = mano::engine::platform::file;
+namespace i18n_keys = manotete::engine::i18n::key;
+namespace file = manotete::engine::platform::file;
 
 using json = nlohmann::ordered_json;
-using mano::engine::platform::archive::entry;
-using mano::game::data::character;
-using mano::game::data::character_rename;
-using mano::game::data::map;
-using mano::game::data::map_rename;
-using mano::game::data::music_track;
-using mano::game::data::script_document;
-using mano::game::data::script_line;
-using mano::game::data::store;
-using mano::game::data::tts_tone;
-using mano::game::script::export_script;
-using mano::game::script::import_script;
-using mano::tests::localized;
-using mano::tests::message_named;
-using mano::tests::temp_dir;
-using mano::tests::to_bytes;
-using mano::tests::write_file;
+using manotete::engine::platform::archive::entry;
+using manotete::game::data::character;
+using manotete::game::data::character_rename;
+using manotete::game::data::map;
+using manotete::game::data::map_rename;
+using manotete::game::data::music_track;
+using manotete::game::data::script_document;
+using manotete::game::data::script_line;
+using manotete::game::data::store;
+using manotete::game::data::tts_tone;
+using manotete::game::script::export_script;
+using manotete::game::script::import_script;
+using manotete::tests::localized;
+using manotete::tests::message_named;
+using manotete::tests::temp_dir;
+using manotete::tests::to_bytes;
+using manotete::tests::write_file;
 
 void write_package(
     const std::string &path, const json &manifest,
@@ -52,7 +52,7 @@ void write_package(
         entries.push_back({"assets/" + asset.first, to_bytes(asset.second)});
     }
 
-    REQUIRE(mano::engine::platform::archive::write(path, entries));
+    REQUIRE(manotete::engine::platform::archive::write(path, entries));
 }
 
 std::vector<std::string> stored_entries(const store &data) {
@@ -78,7 +78,7 @@ TEST_CASE("script package round trips under the display name", "[script]") {
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/story.manoscript";
+    const std::string package_path = source_dir + "/story.manotetescript";
 
     const std::string voice_rel = "scripts/Story/voices/s001_l001.mp3";
 
@@ -172,7 +172,7 @@ TEST_CASE("script packages with Chinese names round trip", "[script]") {
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/中文剧本.manoscript";
+    const std::string package_path = source_dir + "/中文剧本.manotetescript";
 
     {
         store source(source_dir);
@@ -208,7 +208,7 @@ TEST_CASE("script import rejects duplicate names before writing files",
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/story.manoscript";
+    const std::string package_path = source_dir + "/story.manotetescript";
 
     {
         store source(source_dir);
@@ -243,7 +243,7 @@ TEST_CASE("script import rejects duplicate names before writing files",
 TEST_CASE("script import validates package names", "[script]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-    const std::string package_path = user_dir + "/story.manoscript";
+    const std::string package_path = user_dir + "/story.manotetescript";
 
     auto make_manifest = [](const std::string &name,
                             const std::string &map_name) {
@@ -313,7 +313,7 @@ TEST_CASE("script import validates package names", "[script]") {
 TEST_CASE("legacy script packages import under the display name", "[script]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-    const std::string package_path = user_dir + "/legacy.manoscript";
+    const std::string package_path = user_dir + "/legacy.manotetescript";
 
     json manifest = json::parse(
         R"({"version":1,"script":{"id":"script_001","name":"Old Story","map_id":"map_001","scenes":[{"name":"hall","map_scene":0,"lines":[{"text":"hello","speaker":"","spoken_text":"","voice":"scripts/script_001/voices/s001_l001.mp3","voice_ready":true,"music_id":"theme","actors":[]}]}]},"map":{"id":"map_001","name":"Campus"},"assets":["scripts/script_001/voices/s001_l001.mp3","maps/map_001/hall.webp"]})");

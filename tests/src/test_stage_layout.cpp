@@ -1,22 +1,22 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/play/rules.h"
-#include "mano/game/play/stage_motion.h"
-#include "mano/game/ui/stage_sprite_layout.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/stage_sprite_layout.h"
 
 namespace {
 
 using Catch::Approx;
 
-using mano::engine::ui::rect;
-using mano::game::play::script_actor_slot;
-using mano::game::play::standing_x;
-using mano::game::play::stage_motion::sprite_non_humanoid_height;
-using mano::game::play::stage_motion::sprite_non_humanoid_width;
-using mano::game::play::stage_motion::sprite_scale;
-using mano::game::play::stage_motion::sprite_top_gap;
-using mano::game::ui::stage_sprite_box;
+using manotete::engine::ui::rect;
+using manotete::game::play::script_actor_slot;
+using manotete::game::play::standing_x;
+using manotete::game::play::stage_motion::sprite_non_humanoid_height;
+using manotete::game::play::stage_motion::sprite_non_humanoid_width;
+using manotete::game::play::stage_motion::sprite_scale;
+using manotete::game::play::stage_motion::sprite_top_gap;
+using manotete::game::ui::stage_sprite_box;
 
 } // namespace
 

@@ -1,4 +1,4 @@
-#include "mano/game/assets/online_voice.h"
+#include "manotete/game/assets/online_voice.h"
 
 #include <chrono>
 #include <cstdint>
@@ -10,15 +10,15 @@
 #include <thread>
 #include <vector>
 
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/wav.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/engine/online/tokenhub.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/wav.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/engine/online/tokenhub.h"
 
-namespace mano::game::assets {
+namespace manotete::game::assets {
 
 namespace {
 
@@ -367,4 +367,4 @@ bool synthesize_online(const engine::online::dashscope_client &client,
     return delivered;
 }
 
-} // namespace mano::game::assets
+} // namespace manotete::game::assets

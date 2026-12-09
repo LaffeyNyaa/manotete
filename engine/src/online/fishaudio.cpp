@@ -1,4 +1,4 @@
-#include "mano/engine/online/fishaudio.h"
+#include "manotete/engine/online/fishaudio.h"
 
 #include <algorithm>
 #include <cctype>
@@ -13,9 +13,9 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/online/pcm.h"
+#include "manotete/engine/online/pcm.h"
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 http_request fishaudio_tts_request(const std::string &api_key,
                                    const std::string &model,
@@ -115,4 +115,4 @@ bool fishaudio_client::tts_stream(
     return delivered;
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

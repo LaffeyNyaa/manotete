@@ -6,7 +6,7 @@
  *
  * Dispatch: x = ceil(head_dim / 2 / 64), y = seq, z = n_head,
  * workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = seq, u_dim = head_dim, u_out = n_head
  *     u_scale = theta_scale, host computed pow(freq_base, -2 / head_dim)
  *   binding 1: x f32 buffer [n_head, seq, head_dim] (read and written)
@@ -15,7 +15,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -34,8 +34,8 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
-layout(std430, binding = 2) buffer mano_pos { uint mano_pos_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
+layout(std430, binding = 2) buffer manotete_pos { uint manotete_pos_data[]; };
 
 void main() {
     uint j = gl_GlobalInvocationID.x;
@@ -47,7 +47,7 @@ void main() {
         return;
     }
 
-    float angle = float(mano_pos_data[t]);
+    float angle = float(manotete_pos_data[t]);
 
     for (uint it = 0u; it < j; ++it) {
         angle *= u_scale;
@@ -56,8 +56,8 @@ void main() {
     float c = cos(angle);
     float s = sin(angle);
     uint base = (h * u_rows + t) * u_dim;
-    float x0 = mano_x_data[base + j];
-    float x1 = mano_x_data[base + half_dim + j];
-    mano_x_data[base + j] = x0 * c - x1 * s;
-    mano_x_data[base + half_dim + j] = x0 * s + x1 * c;
+    float x0 = manotete_x_data[base + j];
+    float x1 = manotete_x_data[base + half_dim + j];
+    manotete_x_data[base + j] = x0 * c - x1 * s;
+    manotete_x_data[base + half_dim + j] = x0 * s + x1 * c;
 }

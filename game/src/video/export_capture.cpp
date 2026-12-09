@@ -1,4 +1,4 @@
-#include "mano/game/video/export_capture.h"
+#include "manotete/game/video/export_capture.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -6,17 +6,17 @@
 #include <exception>
 #include <vector>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/ui/context.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_edit_stage.h"
-#include "mano/game/video/export_job_state.h"
-#include "mano/game/video/export_view_swap.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/ui/context.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_edit_stage.h"
+#include "manotete/game/video/export_job_state.h"
+#include "manotete/game/video/export_view_swap.h"
 
-namespace mano::game::video::export_detail {
+namespace manotete::game::video::export_detail {
 
 namespace {
 
@@ -164,4 +164,4 @@ bool render_frame(export_job_state &state, core::state &game) {
     return ok;
 }
 
-} // namespace mano::game::video::export_detail
+} // namespace manotete::game::video::export_detail

@@ -18,7 +18,7 @@
 - `Enter` opens the character-selection screen, and that screen is what joins the room: the player is a member from the moment it opens, appears in the player list and the count, and occupies one slot, even though a character has not been chosen yet.
 - Capacity is enforced at every point a player becomes a member, and at the connection handshake itself: `Hello` refuses a room that is already full, and a client that connected while a slot was free is still refused at `Join` or at `Enter` when a computer player took the last slot in between. A member-stage refusal is the same `The room is full` reason and returns the player to the main menu so another room can be tried, while a `Hello` refusal shows on the join screen like any other connection failure. Computer players hold slots in the very same count.
 - `Cancel` on the preview leaves without joining.
-- The client's Hello carries both the protocol version and the full game version (`MANO_PROJECT_VERSION`). The room checks the protocol version first, then compares the game version strictly; either mismatch rejects the join with `Protocol version mismatch` or `Game version mismatch`, shown on the join screen. Both must match to enter.
+- The client's Hello carries both the protocol version and the full game version (`MANOTETE_PROJECT_VERSION`). The room checks the protocol version first, then compares the game version strictly; either mismatch rejects the join with `Protocol version mismatch` or `Game version mismatch`, shown on the join screen. Both must match to enter.
 - A player who cannot connect, or whose room is still closed because the host has not entered it, sees the reason on the join screen instead of an empty preview.
 
 ### Server list

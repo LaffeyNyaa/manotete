@@ -10,37 +10,37 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/package.h"
-#include "mano/game/recording/paths.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_i18n.h"
-#include "mano/tests/test_recording.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/package.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_recording.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
 namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
-using mano::engine::platform::file::native_path;
-using mano::game::recording::export_archive;
-using mano::game::recording::format_version;
-using mano::game::recording::import_archive;
-using mano::game::recording::read_manifest;
-using mano::game::recording::write_manifest;
-using mano::tests::localized;
-using mano::tests::sample_manifest;
-using mano::tests::temp_dir;
-using mano::tests::to_bytes;
-using mano::tests::write_binary;
-using mano::tests::write_file;
+using manotete::engine::platform::file::native_path;
+using manotete::game::recording::export_archive;
+using manotete::game::recording::format_version;
+using manotete::game::recording::import_archive;
+using manotete::game::recording::read_manifest;
+using manotete::game::recording::write_manifest;
+using manotete::tests::localized;
+using manotete::tests::sample_manifest;
+using manotete::tests::temp_dir;
+using manotete::tests::to_bytes;
+using manotete::tests::write_binary;
+using manotete::tests::write_file;
 
 std::vector<std::uint8_t> read_binary(const std::string &path) {
     try {
-        return mano::engine::platform::file::read(path);
+        return manotete::engine::platform::file::read(path);
     } catch (const std::exception &) {
         return {};
     }
@@ -112,7 +112,7 @@ TEST_CASE("recording packages round trip files and content", "[recording]") {
     const temp_dir workspace_temp;
     const std::string &workspace = workspace_temp.path();
     const std::string directory = workspace + "/recording";
-    const std::string archive = workspace + "/recording.manorecord";
+    const std::string archive = workspace + "/recording.manoteterecord";
     const auto meta = sample_manifest();
     std::string error;
     REQUIRE(write_manifest(directory, meta, error));
@@ -138,8 +138,8 @@ TEST_CASE("recording packages round trip files and content", "[recording]") {
     REQUIRE(expected.size() == 8);
     REQUIRE(export_archive(directory, archive, error));
     REQUIRE(error.empty());
-    REQUIRE(mano::engine::platform::file::exists(archive));
-    REQUIRE(mano::engine::platform::file::size(archive).value_or(0) > 0);
+    REQUIRE(manotete::engine::platform::file::exists(archive));
+    REQUIRE(manotete::engine::platform::file::size(archive).value_or(0) > 0);
     const temp_dir target_temp;
     const std::string &target = target_temp.path();
     std::string imported;
@@ -148,7 +148,7 @@ TEST_CASE("recording packages round trip files and content", "[recording]") {
     REQUIRE(imported == target + "/session");
     REQUIRE(read_tree(imported) == expected);
     REQUIRE(fs::is_directory(native_path(imported + "/assets/empty")));
-    mano::game::recording::manifest loaded;
+    manotete::game::recording::manifest loaded;
     REQUIRE(read_manifest(imported, loaded, error));
     REQUIRE(loaded.name == meta.name);
     REQUIRE(loaded.map_id == meta.map_id);
@@ -169,9 +169,9 @@ TEST_CASE("recording package import keeps a case-insensitive name apart",
     const temp_dir target_temp;
     const std::string &target = target_temp.path();
     write_file(target + "/Foo/keep.txt", "keep");
-    const std::string archive = workspace + "/case.manorecord";
+    const std::string archive = workspace + "/case.manoteterecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         archive, {{"manifest.json", manifest_entry("foo")},
                   {"events.jsonl", to_bytes("{}\n")}}));
 
@@ -193,24 +193,30 @@ TEST_CASE("recording package import rejects duplicate entries", "[recording]") {
     const auto manifest = manifest_entry("duplicate");
     std::string imported;
     std::string error;
-    const std::string repeated = workspace + "/repeated.manorecord";
+    const std::string repeated = workspace + "/repeated.manoteterecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         repeated, {{"manifest.json", manifest}, {"manifest.json", manifest}}));
 
     REQUIRE_FALSE(import_archive(repeated, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
     REQUIRE(imported.empty());
     REQUIRE(directory_entries(target) == 0);
-    const std::string cased = workspace + "/cased.manorecord";
+    const std::string cased = workspace + "/cased.manoteterecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         cased, {{"manifest.json", manifest},
                 {"events.jsonl", to_bytes("{}\n")},
                 {"Events.jsonl", to_bytes("{}\n")}}));
 
     REQUIRE_FALSE(import_archive(cased, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
     REQUIRE(imported.empty());
     REQUIRE(directory_entries(target) == 0);
 }
@@ -223,9 +229,9 @@ TEST_CASE("recording package import failure leaves existing recordings alone",
     const std::string &target = target_temp.path();
     write_file(target + "/existing/keep.txt", "keep");
     const auto existing = read_tree(target + "/existing");
-    const std::string archive = workspace + "/partial.manorecord";
+    const std::string archive = workspace + "/partial.manoteterecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         archive, {{"manifest.json", manifest_entry("session")},
                   {"assets", to_bytes("not a directory")},
                   {"assets/image.webp", to_bytes("image")}}));
@@ -233,29 +239,34 @@ TEST_CASE("recording package import failure leaves existing recordings alone",
     std::string imported;
     std::string error;
     REQUIRE_FALSE(import_archive(archive, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorImport));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorImport));
+
     REQUIRE(imported.empty());
     REQUIRE(directory_entries(target) == 1);
     REQUIRE(read_tree(target + "/existing") == existing);
-    REQUIRE_FALSE(mano::engine::platform::file::exists(target + "/session"));
+
+    REQUIRE_FALSE(
+        manotete::engine::platform::file::exists(target + "/session"));
 }
 
 TEST_CASE("recording package export refuses a missing directory",
           "[recording]") {
     const temp_dir workspace_temp;
     const std::string &workspace = workspace_temp.path();
-    const std::string archive = workspace + "/missing.manorecord";
+    const std::string archive = workspace + "/missing.manoteterecord";
     std::string error;
     REQUIRE_FALSE(export_archive(workspace + "/nowhere", archive, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
+    REQUIRE(error == localized(manotete::engine::i18n::key::packageErrorOpen));
 }
 
 TEST_CASE("recording package import rejects traversal entries", "[recording]") {
     const temp_dir workspace_temp;
     const std::string &workspace = workspace_temp.path();
-    const std::string archive = workspace + "/evil.manorecord";
+    const std::string archive = workspace + "/evil.manoteterecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         archive, {{"manifest.json", manifest_entry("evilrec")},
                   {"../evil.txt", to_bytes("evil")}}));
 
@@ -264,11 +275,18 @@ TEST_CASE("recording package import rejects traversal entries", "[recording]") {
     std::string imported;
     std::string error;
     REQUIRE_FALSE(import_archive(archive, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
     REQUIRE(imported.empty());
     REQUIRE(directory_entries(target) == 0);
-    REQUIRE_FALSE(mano::engine::platform::file::exists(target + "/evilrec"));
-    REQUIRE_FALSE(mano::engine::platform::file::exists(target + "/evil.txt"));
+
+    REQUIRE_FALSE(
+        manotete::engine::platform::file::exists(target + "/evilrec"));
+
+    REQUIRE_FALSE(
+        manotete::engine::platform::file::exists(target + "/evil.txt"));
 }
 
 TEST_CASE("recording package import validates the manifest", "[recording]") {
@@ -278,35 +296,44 @@ TEST_CASE("recording package import validates the manifest", "[recording]") {
     const std::string &target = target_temp.path();
     std::string imported;
     std::string error;
-    const std::string missing_manifest = workspace + "/missing.manorecord";
+    const std::string missing_manifest = workspace + "/missing.manoteterecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         missing_manifest, {{"events.jsonl", to_bytes("{}\n")}}));
 
     REQUIRE_FALSE(import_archive(missing_manifest, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
-    REQUIRE(directory_entries(target) == 0);
-    const std::string wrong_version = workspace + "/wrong.manorecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(directory_entries(target) == 0);
+    const std::string wrong_version = workspace + "/wrong.manoteterecord";
+
+    REQUIRE(manotete::engine::platform::archive::write(
         wrong_version,
         {{"manifest.json", manifest_entry("wrongrec", format_version + 1)},
          {"events.jsonl", to_bytes("")}}));
 
     REQUIRE_FALSE(import_archive(wrong_version, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
-    REQUIRE(directory_entries(target) == 0);
-    const std::string invalid_name = workspace + "/invalid.manorecord";
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(directory_entries(target) == 0);
+    const std::string invalid_name = workspace + "/invalid.manoteterecord";
+
+    REQUIRE(manotete::engine::platform::archive::write(
         invalid_name, {{"manifest.json", manifest_entry("../outside")}}));
 
     REQUIRE_FALSE(import_archive(invalid_name, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
     REQUIRE(directory_entries(target) == 0);
-    const std::string broken = workspace + "/broken.manorecord";
+    const std::string broken = workspace + "/broken.manoteterecord";
     write_file(broken, "this is not a zip archive");
     REQUIRE_FALSE(import_archive(broken, target, imported, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
+    REQUIRE(error == localized(manotete::engine::i18n::key::packageErrorOpen));
     REQUIRE(imported.empty());
 }

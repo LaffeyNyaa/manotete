@@ -4,35 +4,35 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/package.h"
-#include "mano/game/data/rename.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_i18n.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/package.h"
+#include "manotete/game/data/rename.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace i18n_keys = mano::engine::i18n::key;
-namespace file = mano::engine::platform::file;
+namespace i18n_keys = manotete::engine::i18n::key;
+namespace file = manotete::engine::platform::file;
 
-using mano::game::data::character;
-using mano::game::data::character_rename;
-using mano::game::data::export_character;
-using mano::game::data::export_map;
-using mano::game::data::import_character;
-using mano::game::data::import_map;
-using mano::game::data::map;
-using mano::game::data::map_rename;
-using mano::game::data::package_result;
-using mano::game::data::store;
-using mano::tests::localized;
-using mano::tests::message_named;
-using mano::tests::temp_dir;
-using mano::tests::write_file;
+using manotete::game::data::character;
+using manotete::game::data::character_rename;
+using manotete::game::data::export_character;
+using manotete::game::data::export_map;
+using manotete::game::data::import_character;
+using manotete::game::data::import_map;
+using manotete::game::data::map;
+using manotete::game::data::map_rename;
+using manotete::game::data::package_result;
+using manotete::game::data::store;
+using manotete::tests::localized;
+using manotete::tests::message_named;
+using manotete::tests::temp_dir;
+using manotete::tests::write_file;
 
 std::size_t entry_count(const std::string &directory) {
     return file::entries(directory).size();
@@ -40,9 +40,9 @@ std::size_t entry_count(const std::string &directory) {
 
 bool staging_leftover(const std::string &directory) {
     for (const std::string &name : file::entries(directory)) {
-        if (name.rfind(".manoimport_", 0) == 0 ||
-            name.rfind(".manobackup_", 0) == 0 ||
-            name.rfind(".manomove_", 0) == 0) {
+        if (name.rfind(".manoteteimport_", 0) == 0 ||
+            name.rfind(".manotetebackup_", 0) == 0 ||
+            name.rfind(".manotetemove_", 0) == 0) {
             return true;
         }
     }
@@ -150,7 +150,7 @@ TEST_CASE("renaming a character rewrites its preset voice paths",
     store data(user_dir);
     character &actor = data.character_create();
     REQUIRE(character_rename(data, 0, "Yuki").empty());
-    mano::game::data::preset *greeting = actor.preset_add();
+    manotete::game::data::preset *greeting = actor.preset_add();
     REQUIRE(greeting != nullptr);
     greeting->name = "hello";
     greeting->text = "Hi.";
@@ -195,8 +195,8 @@ TEST_CASE("rename validates its name and rejects duplicates", "[data][names]") {
 }
 
 TEST_CASE("names compare trimmed and case folded", "[data][names]") {
-    using mano::game::data::name_folded;
-    using mano::game::data::name_trim;
+    using manotete::game::data::name_folded;
+    using manotete::game::data::name_trim;
     REQUIRE(name_trim("  Yuki\t") == "Yuki");
     REQUIRE(name_trim("\r\nYuki ") == "Yuki");
     REQUIRE(name_trim("Yu ki") == "Yu ki");
@@ -208,8 +208,8 @@ TEST_CASE("names compare trimmed and case folded", "[data][names]") {
 }
 
 TEST_CASE("names usable as folders are limited", "[data][names]") {
-    using mano::game::data::name_capacity;
-    using mano::game::data::name_usable;
+    using manotete::game::data::name_capacity;
+    using manotete::game::data::name_usable;
 
     for (const char *name : {"Yuki", "中文 地图", "a.b"}) {
         REQUIRE(name_usable(name));
@@ -226,8 +226,8 @@ TEST_CASE("names usable as folders are limited", "[data][names]") {
 }
 
 TEST_CASE("name repairs always produce usable folder names", "[data][names]") {
-    using mano::game::data::name_repair;
-    using mano::game::data::name_usable;
+    using manotete::game::data::name_repair;
+    using manotete::game::data::name_usable;
 
     for (const auto &[input, expected] : {std::pair{"  Yuki  ", "Yuki"},
                                           {"a/b\\c", "a_b_c"},
@@ -287,16 +287,21 @@ TEST_CASE("package imports resolve display names", "[data][names][package]") {
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string doubled_character = source_dir + "/doubled.manocharacter";
-    const std::string folded_character = source_dir + "/folded.manocharacter";
-    const std::string empty_character = source_dir + "/empty.manocharacter";
+
+    const std::string doubled_character =
+        source_dir + "/doubled.manotetecharacter";
+
+    const std::string folded_character =
+        source_dir + "/folded.manotetecharacter";
+
+    const std::string empty_character = source_dir + "/empty.manotetecharacter";
 
     const std::string reserved_character =
-        source_dir + "/reserved.manocharacter";
+        source_dir + "/reserved.manotetecharacter";
 
-    const std::string doubled_map = source_dir + "/doubled.manomap";
-    const std::string folded_map = source_dir + "/folded.manomap";
-    const std::string self_path = source_dir + "/self.manocharacter";
+    const std::string doubled_map = source_dir + "/doubled.manotetemap";
+    const std::string folded_map = source_dir + "/folded.manotetemap";
+    const std::string self_path = source_dir + "/self.manotetecharacter";
 
     {
         store source(source_dir);

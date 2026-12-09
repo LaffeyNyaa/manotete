@@ -1,15 +1,15 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/ui/touch_input.h"
+#include "manotete/engine/ui/touch_input.h"
 
 namespace {
 
-using mano::engine::ui::touch_gesture;
-using mano::engine::ui::touch_detail::begin_frame;
-using mano::engine::ui::touch_detail::down;
-using mano::engine::ui::touch_detail::move;
-using mano::engine::ui::touch_detail::state;
-using mano::engine::ui::touch_detail::up;
+using manotete::engine::ui::touch_gesture;
+using manotete::engine::ui::touch_detail::begin_frame;
+using manotete::engine::ui::touch_detail::down;
+using manotete::engine::ui::touch_detail::move;
+using manotete::engine::ui::touch_detail::state;
+using manotete::engine::ui::touch_detail::up;
 
 using gesture = touch_gesture;
 

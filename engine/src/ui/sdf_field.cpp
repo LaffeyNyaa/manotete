@@ -1,11 +1,11 @@
-#include "mano/engine/ui/sdf_field.h"
+#include "manotete/engine/ui/sdf_field.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <vector>
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -152,4 +152,4 @@ distance_field build_distance_field(const std::uint8_t *coverage, int width,
     return field;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

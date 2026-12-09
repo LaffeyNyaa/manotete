@@ -1,4 +1,4 @@
-#include "mano/game/assets/cache.h"
+#include "manotete/game/assets/cache.h"
 
 #include <deque>
 #include <exception>
@@ -8,12 +8,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/image.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/image.h"
 
-namespace mano::game::assets {
+namespace manotete::game::assets {
 
 namespace {
 
@@ -331,4 +331,4 @@ void cache::clear() {
     impl_->waiting.clear();
 }
 
-} // namespace mano::game::assets
+} // namespace manotete::game::assets

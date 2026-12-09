@@ -5,14 +5,14 @@
 #include <string>
 #include <utility>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/script/package.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/script/package.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 namespace {
 
@@ -201,4 +201,4 @@ void poll_script_package(core::state &game) {
         game, std::string(engine::i18n::tr(engine::i18n::key::scriptExportOk)));
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

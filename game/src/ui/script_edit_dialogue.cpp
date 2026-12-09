@@ -1,16 +1,16 @@
-#include "mano/game/ui/script_edit_dialogue.h"
+#include "manotete/game/ui/script_edit_dialogue.h"
 
 #include <string_view>
 
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/dialogue.h"
-#include "mano/game/ui/script_edit_document.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/dialogue.h"
+#include "manotete/game/ui/script_edit_document.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -76,4 +76,4 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
                   style, engine::ui::widget_key("script-dialogue-scroll"));
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

@@ -1,9 +1,9 @@
 #include <string>
 #include <string_view>
 
-#include "mano/game/core/state.h"
+#include "manotete/game/core/state.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 namespace {
 
@@ -78,4 +78,4 @@ void save_settings(state &game) {
     engine::core::save(game.settings, game.settings_path);
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

@@ -2,9 +2,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "mano/inference/text/tokenizer_state.h"
+#include "manotete/inference/text/tokenizer_state.h"
 
-namespace mano::inference::text {
+namespace manotete::inference::text {
 
 namespace {
 
@@ -377,4 +377,4 @@ std::vector<byte_span> pretokenize(pre mode, const char *text,
     return spans;
 }
 
-} // namespace mano::inference::text
+} // namespace manotete::inference::text

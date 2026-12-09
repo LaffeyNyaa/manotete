@@ -1,8 +1,8 @@
-#include "mano/game/ui/new_game_online.h"
+#include "manotete/game/ui/new_game_online.h"
 
-#include "mano/game/core/state.h"
+#include "manotete/game/core/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 bool sync_voice_options(core::state &game, voice_row_state &rows) {
     bool changed = false;
@@ -78,4 +78,4 @@ void close_online_voices(new_game_state &state) {
     online_api_dialog::cancel(state.online);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

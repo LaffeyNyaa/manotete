@@ -6,17 +6,17 @@
 #include <string_view>
 #include <utility>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/menu_background.h"
-#include "mano/game/ui/menu_background_subtitle.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/script_export.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/menu_background.h"
+#include "manotete/game/ui/menu_background_subtitle.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/script_export.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -345,4 +345,4 @@ void clear_departed_screen_dialogs(core::state &game) {
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

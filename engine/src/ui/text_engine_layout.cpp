@@ -8,13 +8,13 @@
 #include <string_view>
 #include <utility>
 
-#include "mano/engine/core/hash.h"
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/ui/text_engine_state.h"
-#include "mano/engine/ui/text_layout.h"
-#include "mano/engine/ui/text_unicode.h"
+#include "manotete/engine/core/hash.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/text_engine_state.h"
+#include "manotete/engine/ui/text_layout.h"
+#include "manotete/engine/ui/text_unicode.h"
 
-namespace mano::engine::ui::text_detail {
+namespace manotete::engine::ui::text_detail {
 
 namespace {
 
@@ -274,4 +274,4 @@ std::size_t text_offset_at(const text_layout &layout, std::string_view text,
     return std::min(utf8_byte_at(text, index), text.size());
 }
 
-} // namespace mano::engine::ui::text_detail
+} // namespace manotete::engine::ui::text_detail

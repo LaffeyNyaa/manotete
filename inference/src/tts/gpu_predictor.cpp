@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "mano/inference/gpu/device.h"
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/weights.h"
+#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/weights.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
@@ -187,4 +187,4 @@ int gpu_predictor_head(const predictor &pred, pipeline &tg, int step_index,
     }
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

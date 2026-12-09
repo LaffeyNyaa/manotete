@@ -4,11 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/i18n/locale.h"
 
 namespace {
 
-namespace i18n = mano::engine::i18n;
+namespace i18n = manotete::engine::i18n;
 
 using i18n::embedded::default_language;
 using i18n::embedded::key_count;

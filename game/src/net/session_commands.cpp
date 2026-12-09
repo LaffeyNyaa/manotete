@@ -6,10 +6,10 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/session.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/session.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Sends one chat message the room will publish; every utterance shares the
@@ -142,4 +142,4 @@ void session::submit_admin_login(std::string_view password) {
 
 void session::submit_kick(std::uint32_t target) { send_kick(target); }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

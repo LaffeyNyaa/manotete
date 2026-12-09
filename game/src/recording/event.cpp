@@ -1,4 +1,4 @@
-#include "mano/game/recording/event.h"
+#include "manotete/game/recording/event.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,9 +10,9 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/game/recording/json_fields.h"
+#include "manotete/game/recording/json_fields.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -380,4 +380,4 @@ bool decode_event(std::string_view line, event &out) {
     }
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

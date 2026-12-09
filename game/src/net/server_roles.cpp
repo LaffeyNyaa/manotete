@@ -7,15 +7,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/library_character.h"
-#include "mano/game/net/server.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/library_character.h"
+#include "manotete/game/net/server.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The wire view of one room role. */
@@ -357,4 +357,4 @@ void roles_fill_room(const server_state &state, message_room_state &room) {
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

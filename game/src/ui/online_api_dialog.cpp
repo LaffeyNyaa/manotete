@@ -1,15 +1,15 @@
-#include "mano/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/online_api_dialog.h"
 
 #include <cstddef>
 #include <iterator>
 #include <memory>
 
-#include "mano/engine/ui/frame.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/online_config_fields.h"
-#include "mano/game/ui/online_dialog_shared.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/online_config_fields.h"
+#include "manotete/game/ui/online_dialog_shared.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -358,4 +358,4 @@ void online_api_dialog::draw(core::state &game, online_api_state &state,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

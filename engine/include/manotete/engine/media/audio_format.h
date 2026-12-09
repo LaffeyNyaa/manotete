@@ -1,0 +1,15 @@
+#pragma once
+
+#include <string>
+
+namespace manotete::engine::media {
+
+/** The container a decoder must use, because Android content URIs usually drop
+    the file extension the old name-based choice relied on. */
+enum class audio_format { Unknown = 0, Wav, Mp3, Ogg };
+
+/** Sniffs the container from the first bytes, so Android content URIs that
+    carry no file extension still decode. */
+audio_format detect_audio_format(const std::string &path);
+
+} // namespace manotete::engine::media

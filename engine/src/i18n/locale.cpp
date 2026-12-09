@@ -1,4 +1,4 @@
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/i18n/locale.h"
 
 #include <algorithm>
 #include <atomic>
@@ -12,11 +12,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/utf8.h"
+#include "manotete/engine/core/utf8.h"
 
 #include "locales_embedded.h"
 
-namespace mano::engine::i18n {
+namespace manotete::engine::i18n {
 
 namespace {
 
@@ -244,4 +244,4 @@ std::vector<std::uint32_t> codepoints_of(std::string_view text) {
     return normalize(std::move(result));
 }
 
-} // namespace mano::engine::i18n
+} // namespace manotete::engine::i18n

@@ -1,4 +1,4 @@
-#include "mano/inference/tts/gpu_code2wav.h"
+#include "manotete/inference/tts/gpu_code2wav.h"
 
 #include <cmath>
 #include <cstddef>
@@ -6,13 +6,13 @@
 #include <memory>
 #include <stdexcept>
 
-#include "mano/inference/log.h"
-#include "mano/inference/tts/code2wav_window.h"
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/weights.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/tts/code2wav_window.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/weights.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 void zero(gpu::device &device, gpu::buffer_id id, const float *zeros,
@@ -143,21 +143,24 @@ bool gpu_code2wav_attach(const decoder &cw, pipeline &tg) {
         } catch (...) {
             tg.waveform.reset();
 
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::Code2WavResetError);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::Code2WavResetError);
 
             return false;
         }
 
         return true;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::Code2WavAttachError);
+        manotete::inference::log_record(
+            manotete_log_level::Warning,
+            manotete_log_stage::Code2WavAttachError);
 
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::Code2WavAttachError);
+        manotete::inference::log_record(
+            manotete_log_level::Warning,
+            manotete_log_stage::Code2WavAttachError);
 
         return false;
     }
@@ -186,4 +189,4 @@ int gpu_code2wav_decode(const decoder &cw, pipeline &tg,
     }
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

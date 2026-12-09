@@ -6,7 +6,7 @@
  * of 256 for the quantized types.
  *
  * Dispatch: x = ceil(hidden / 64), y = rows, z = 1, workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = rows (tokens), u_dim = hidden
  *     u_flags bit 0-1: weight type, 0 F32, 1 F16, 2 Q4_K, 3 Q6_K
  *   binding 1: packed table bytes as u32 words
@@ -16,7 +16,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -35,19 +35,19 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) readonly buffer mano_w { uint mano_w_data[]; };
-layout(std430, binding = 2) buffer mano_tok { uint mano_tok_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+layout(std430, binding = 1) readonly buffer manotete_w { uint manotete_w_data[]; };
+layout(std430, binding = 2) buffer manotete_tok { uint manotete_tok_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
 
-uint mano_wbyte(uint addr) {
-    return (mano_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFu;
+uint manotete_wbyte(uint addr) {
+    return (manotete_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFu;
 }
 
-uint mano_whalf(uint addr) {
-    return (mano_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFFFu;
+uint manotete_whalf(uint addr) {
+    return (manotete_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFFFu;
 }
 
-float mano_half_to_float(uint h) {
+float manotete_half_to_float(uint h) {
     uint sign = (h & 0x8000u) << 16;
     uint expo = (h >> 10) & 0x1Fu;
     uint mant = h & 0x3FFu;
@@ -60,43 +60,43 @@ float mano_half_to_float(uint h) {
     return uintBitsToFloat(sign | ((expo + 112u) << 23) | (mant << 13));
 }
 
-float mano_q4k_elem(uint base, uint e) {
+float manotete_q4k_elem(uint base, uint e) {
     uint sub = e >> 5;
     uint sc;
     uint mn;
 
     if (sub < 4u) {
-        sc = mano_wbyte(base + 4u + sub) & 63u;
-        mn = mano_wbyte(base + 8u + sub) & 63u;
+        sc = manotete_wbyte(base + 4u + sub) & 63u;
+        mn = manotete_wbyte(base + 8u + sub) & 63u;
     } else {
-        uint cur = mano_wbyte(base + 4u + sub);
-        uint prev = mano_wbyte(base + sub);
-        uint hi = mano_wbyte(base + 8u + sub);
+        uint cur = manotete_wbyte(base + 4u + sub);
+        uint prev = manotete_wbyte(base + sub);
+        uint hi = manotete_wbyte(base + 8u + sub);
         sc = (hi & 15u) | ((prev >> 6) << 4);
         mn = (hi >> 4) | ((cur >> 6) << 4);
     }
 
-    float d = mano_half_to_float(mano_whalf(base));
-    float dmin = mano_half_to_float(mano_whalf(base + 2u));
+    float d = manotete_half_to_float(manotete_whalf(base));
+    float dmin = manotete_half_to_float(manotete_whalf(base + 2u));
     uint chunk = e >> 6;
-    uint byte = mano_wbyte(base + 16u + (chunk << 5) + (e & 31u));
+    uint byte = manotete_wbyte(base + 16u + (chunk << 5) + (e & 31u));
     uint nib = (sub & 1u) != 0u ? (byte >> 4) : (byte & 15u);
     return d * float(sc) * float(nib) - dmin * float(mn);
 }
 
-float mano_q6k_elem(uint base, uint e) {
+float manotete_q6k_elem(uint base, uint e) {
     uint n = e >> 7;
     uint l = e & 127u;
     uint part = l >> 5;
     uint m = l & 31u;
-    uint ql = mano_wbyte(base + n * 64u + ((part & 1u) << 5) + m);
+    uint ql = manotete_wbyte(base + n * 64u + ((part & 1u) << 5) + m);
     uint nib = part < 2u ? (ql & 15u) : (ql >> 4);
-    uint qh = mano_wbyte(base + 128u + n * 32u + m);
+    uint qh = manotete_wbyte(base + 128u + n * 32u + m);
     uint bits = (qh >> (part << 1)) & 3u;
-    uint scb = mano_wbyte(base + 192u + n * 8u + (m >> 4) + part * 2u);
+    uint scb = manotete_wbyte(base + 192u + n * 8u + (m >> 4) + part * 2u);
     int sc = int(scb) - int((scb & 0x80u) << 1);
     int q = int(nib | (bits << 4)) - 32;
-    float d = mano_half_to_float(mano_whalf(base + 208u));
+    float d = manotete_half_to_float(manotete_whalf(base + 208u));
     return d * float(sc) * float(q);
 }
 
@@ -108,21 +108,21 @@ void main() {
         return;
     }
 
-    uint token = mano_tok_data[t];
+    uint token = manotete_tok_data[t];
     uint type = u_flags & 3u;
     float v;
 
     if (type == 0u) {
-        v = uintBitsToFloat(mano_w_data[token * u_dim + i]);
+        v = uintBitsToFloat(manotete_w_data[token * u_dim + i]);
     } else if (type == 1u) {
-        v = mano_half_to_float(mano_whalf((token * u_dim + i) * 2u));
+        v = manotete_half_to_float(manotete_whalf((token * u_dim + i) * 2u));
     } else if (type == 2u) {
         uint blk = (token * (u_dim >> 8) + (i >> 8)) * 144u;
-        v = mano_q4k_elem(blk, i & 255u);
+        v = manotete_q4k_elem(blk, i & 255u);
     } else {
         uint blk = (token * (u_dim >> 8) + (i >> 8)) * 210u;
-        v = mano_q6k_elem(blk, i & 255u);
+        v = manotete_q6k_elem(blk, i & 255u);
     }
 
-    mano_out_data[t * u_dim + i] = v;
+    manotete_out_data[t * u_dim + i] = v;
 }

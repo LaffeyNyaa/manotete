@@ -3,14 +3,14 @@
 #include <cstring>
 #include <new>
 
-#include "mano/inference/gpu/backend.h"
+#include "manotete/inference/gpu/backend.h"
 
 #define INITGUID
 #include <d3d11.h>
 #include <dxgi.h>
 #include <windows.h>
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 namespace {
 
 struct d3d11_buffer {
@@ -548,4 +548,4 @@ const backend backend_ops = {
     fingerprint,
     false,
 };
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

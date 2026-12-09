@@ -1,4 +1,4 @@
-#include "mano/game/recording/paths.h"
+#include "manotete/game/recording/paths.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,10 +8,10 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -151,4 +151,4 @@ std::string unique_recording_name(const std::string &root,
     }
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

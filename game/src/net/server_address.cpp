@@ -1,11 +1,11 @@
-#include "mano/game/net/server_address.h"
+#include "manotete/game/net/server_address.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 std::string_view trim_spaces(std::string_view text) {
@@ -128,4 +128,4 @@ std::string canonical_server_address(std::string_view text) {
     return make_server_address(host, port);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

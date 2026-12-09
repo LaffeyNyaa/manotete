@@ -7,14 +7,14 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/package.h"
-#include "mano/game/data/package_shared.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/package.h"
+#include "manotete/game/data/package_shared.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -76,7 +76,7 @@ package_result write_package(const std::string &output_path,
 
     if (engine::platform::file::is_content_uri(output_path)) {
         const std::string temporary =
-            package_detail::temporary_path(".mano_uri_write_");
+            package_detail::temporary_path(".manotete_uri_write_");
 
         const bool written =
             engine::platform::archive::write(temporary, entries) &&
@@ -167,4 +167,4 @@ package_result export_character(const store &data, const character &target,
                          target.name, assets, output_path);
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

@@ -1,14 +1,14 @@
-#include "mano/engine/gpu/shader_cache.h"
+#include "manotete/engine/gpu/shader_cache.h"
 
 #include <cstdlib>
 #include <string>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
 
-namespace mano::engine::gpu {
+namespace manotete::engine::gpu {
 
 std::string shader_cache_directory() {
     const std::string user = platform::pref_directory();
@@ -35,4 +35,4 @@ void clear_shader_cache_directory() {
     core::log_info(i18n::key::logShaderCacheCleared);
 }
 
-} // namespace mano::engine::gpu
+} // namespace manotete::engine::gpu

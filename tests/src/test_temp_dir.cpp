@@ -1,4 +1,4 @@
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/tests/test_temp_dir.h"
 
 #include <filesystem>
 #include <memory>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <system_error>
 
-namespace mano::tests {
+namespace manotete::tests {
 
 namespace {
 
@@ -57,4 +57,4 @@ void remove_temp_dir(const std::string &path) {
     std::filesystem::remove_all(path, error);
 }
 
-} // namespace mano::tests
+} // namespace manotete::tests

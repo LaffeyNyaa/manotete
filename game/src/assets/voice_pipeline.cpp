@@ -1,4 +1,4 @@
-#include "mano/game/assets/voice_pipeline.h"
+#include "manotete/game/assets/voice_pipeline.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,13 +9,13 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_normalize.h"
-#include "mano/game/assets/online_voice.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize.h"
+#include "manotete/game/assets/online_voice.h"
 
-namespace mano::game::assets {
+namespace manotete::game::assets {
 
 namespace {
 
@@ -420,4 +420,4 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
 
 } // namespace voice_detail
 
-} // namespace mano::game::assets
+} // namespace manotete::game::assets

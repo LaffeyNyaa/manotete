@@ -5,7 +5,7 @@
  *
  * Dispatch: x = ceil(n_head * seq * head_dim / 64), y = z = 1,
  * workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = seq, u_dim = head_dim, u_out = n_head
  *   binding 1: src f32 buffer
  *   binding 5: dst f32 buffer
@@ -13,7 +13,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -32,8 +32,8 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_src { float mano_src_data[]; };
-layout(std430, binding = 5) buffer mano_dst { float mano_dst_data[]; };
+layout(std430, binding = 1) buffer manotete_src { float manotete_src_data[]; };
+layout(std430, binding = 5) buffer manotete_dst { float manotete_dst_data[]; };
 
 void main() {
     uint idx = gl_GlobalInvocationID.x;
@@ -47,5 +47,5 @@ void main() {
     uint rem = idx - h * u_rows * u_dim;
     uint t = rem / u_dim;
     uint d = rem - t * u_dim;
-    mano_dst_data[t * (u_out * u_dim) + h * u_dim + d] = mano_src_data[idx];
+    manotete_dst_data[t * (u_out * u_dim) + h * u_dim + d] = manotete_src_data[idx];
 }

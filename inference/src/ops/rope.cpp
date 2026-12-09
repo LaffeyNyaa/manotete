@@ -1,10 +1,10 @@
-#include "mano/inference/ops/rope.h"
+#include "manotete/inference/ops/rope.h"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 
 namespace {
 
@@ -101,4 +101,4 @@ int rope_mrope(float *x, const std::int32_t *pos_t, const std::int32_t *pos_h,
                       arena);
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

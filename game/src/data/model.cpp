@@ -1,4 +1,4 @@
-#include "mano/game/data/model.h"
+#include "manotete/game/data/model.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,11 +9,11 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -379,4 +379,4 @@ bool expression_delete(store &owner, character &target, std::size_t index) {
     return true;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

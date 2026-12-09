@@ -1,4 +1,4 @@
-#include "mano/engine/video/android_muxer.h"
+#include "manotete/engine/video/android_muxer.h"
 
 #include <atomic>
 #include <chrono>
@@ -11,11 +11,11 @@
 #include <media/NdkMediaMuxer.h>
 #include <unistd.h>
 
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/engine/video/pending_samples.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/engine/video/pending_samples.h"
 
-namespace mano::engine::video::video_detail {
+namespace manotete::engine::video::video_detail {
 namespace {
 
 constexpr std::size_t max_pending_bytes = 32u * 1024u * 1024u;
@@ -231,4 +231,4 @@ void android_muxer::abort() {
     }
 }
 
-} // namespace mano::engine::video::video_detail
+} // namespace manotete::engine::video::video_detail

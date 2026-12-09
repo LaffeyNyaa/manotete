@@ -4,22 +4,22 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::engine::platform::file::exists;
-using mano::engine::platform::file::join;
-using mano::engine::platform::file::make_dir;
-using mano::engine::platform::file::native_path;
-using mano::engine::platform::file::remove_tree;
-using mano::engine::platform::file::write_text;
+using manotete::engine::platform::file::exists;
+using manotete::engine::platform::file::join;
+using manotete::engine::platform::file::make_dir;
+using manotete::engine::platform::file::native_path;
+using manotete::engine::platform::file::remove_tree;
+using manotete::engine::platform::file::write_text;
 
 } // namespace
 
 TEST_CASE("file remove tree deletes nested directories", "[file]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string root = join(directory, "tree");
     const std::string deep_file = join(root, "branch/leaf/deep.txt");
 
@@ -33,11 +33,11 @@ TEST_CASE("file remove tree deletes nested directories", "[file]") {
     REQUIRE_FALSE(exists(deep_file));
     REQUIRE_FALSE(exists(root));
 
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("native path resolves Chinese file names", "[file]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string chinese_name = "中文目录";
     const std::string chinese_file = "中文文件.txt";
     const std::string path = join(directory, join(chinese_name, chinese_file));
@@ -54,5 +54,5 @@ TEST_CASE("native path resolves Chinese file names", "[file]") {
     stream >> text;
     REQUIRE(text == "content");
 
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }

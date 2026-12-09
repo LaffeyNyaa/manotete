@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "mano/game/ui/map_links.h"
+#include "manotete/game/ui/map_links.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 namespace {
 
 int rounded(float value) { return static_cast<int>(std::lround(value)); }
@@ -205,4 +205,4 @@ build_segments(const std::vector<link_route> &routes) {
     return merge_runs(grouped);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

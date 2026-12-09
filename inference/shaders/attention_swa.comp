@@ -10,7 +10,7 @@
  * runs.
  *
  * Dispatch: x = n_head, y = ceil(frames / 64), z = 1, workgroup 1x64x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = frames, u_dim = head_dim, u_out = n_head
  *     u_aux0 = total_kv (state + current rows), u_aux1 = prefix,
  *     u_aux2 = warm as int two's complement bits
@@ -24,7 +24,7 @@
 
 layout(local_size_x = 1, local_size_y = 64, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -43,11 +43,11 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_q { float mano_q_data[]; };
-layout(std430, binding = 2) buffer mano_k { float mano_k_data[]; };
-layout(std430, binding = 3) buffer mano_v { float mano_v_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
-layout(std430, binding = 7) buffer mano_scratch { float mano_scratch_data[]; };
+layout(std430, binding = 1) buffer manotete_q { float manotete_q_data[]; };
+layout(std430, binding = 2) buffer manotete_k { float manotete_k_data[]; };
+layout(std430, binding = 3) buffer manotete_v { float manotete_v_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
+layout(std430, binding = 7) buffer manotete_scratch { float manotete_scratch_data[]; };
 
 void main() {
     uint head = gl_GlobalInvocationID.x;
@@ -70,12 +70,12 @@ void main() {
         float score = 0.0;
 
         for (uint d = 0u; d < hd; ++d) {
-            score += mano_q_data[q_base + d] *
-                     mano_k_data[kv_base + uint(j) * hd + d];
+            score += manotete_q_data[q_base + d] *
+                     manotete_k_data[kv_base + uint(j) * hd + d];
         }
 
         score *= u_scale;
-        mano_scratch_data[sc_base + uint(j)] = score;
+        manotete_scratch_data[sc_base + uint(j)] = score;
 
         if (first || score > m) {
             m = score;
@@ -86,8 +86,8 @@ void main() {
     float sum = 0.0;
 
     for (int j = lo; j <= hi; ++j) {
-        float e = exp(mano_scratch_data[sc_base + uint(j)] - m);
-        mano_scratch_data[sc_base + uint(j)] = e;
+        float e = exp(manotete_scratch_data[sc_base + uint(j)] - m);
+        manotete_scratch_data[sc_base + uint(j)] = e;
         sum += e;
     }
 
@@ -97,10 +97,10 @@ void main() {
         float acc = 0.0;
 
         for (int j = lo; j <= hi; ++j) {
-            acc += (mano_scratch_data[sc_base + uint(j)] * inv) *
-                   mano_v_data[kv_base + uint(j) * hd + d];
+            acc += (manotete_scratch_data[sc_base + uint(j)] * inv) *
+                   manotete_v_data[kv_base + uint(j) * hd + d];
         }
 
-        mano_out_data[q_base + d] = acc;
+        manotete_out_data[q_base + d] = acc;
     }
 }

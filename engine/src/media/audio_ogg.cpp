@@ -17,12 +17,12 @@
 #include <vorbis/vorbisenc.h>
 #include <vorbis/vorbisfile.h>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_codec.h"
-#include "mano/engine/media/audio_pcm.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_pcm.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -502,4 +502,4 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
 
 } // namespace audio_detail
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

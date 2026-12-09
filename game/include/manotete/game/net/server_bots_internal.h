@@ -1,0 +1,94 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "manotete/game/net/server.h"
+
+/** Helpers the bot membership and speech sources share. The room keeps one
+    source file per responsibility, so what both halves need stays declared
+    here even though only the server calls them. */
+namespace manotete::game::net {
+
+/** The nickname a bot is listed under, which prefixes the localized bots label
+    so a room list never mixes a computer player up with a person. */
+std::string bot_display_name(const server_bot &bot);
+
+/** Keeps the presence of a role a bot plays where the bot stands, so the
+    presence resumes there when the bot lets go. */
+void bot_mirror_role(server_state &state, const server_bot &bot);
+
+/** The host library's character with the given id, or nullptr. */
+const data::character *library_character_find(const server_state &state,
+                                              const std::string &character_id);
+
+/** Enters a bot once the room holds its whole character; returns false while
+    anything the character references is still missing. */
+bool bot_enter(server_state &state, server_bot &bot);
+
+/** Copies a bot's identity into the wire presence the room lists it under. */
+void bot_refresh_identity(server_bot &bot);
+
+/** Publishes one host-library character under the room's own ownership, for a
+    bot the host added from a library it also serves. The files are read and
+    hashed on a worker, then registered in batch order. */
+void bot_publish_character(server_state &state,
+                           const std::string &character_id);
+
+/** Registers the host-library files a worker hashed for a bot, in the order the
+    batch queued them; the character.json gates the rest. */
+void collect_bot_publishes(server_state &state);
+
+/** Binds a room-provided role to a bot and hands over the role's history. */
+void bot_take_role(server_state &state, server_bot &bot, server_role &role);
+
+/** The unique role a bot is playing, or nullptr when it holds none. */
+server_role *bot_held_role(server_state &state, const server_bot &bot);
+
+/** The wire statistics of one bot, as the admin windows' list shows them. */
+message_bot_state bot_state_of(const server_bot &bot);
+
+/** One presence a bot can tell stands somewhere: where it stands, the name it
+    is prompted under, the gender that name annotates, and whether somebody
+    behind it can perceive what the bot says. A room-owned role nobody holds
+    keeps a visible presence but no listener, so it stands in a scene without
+    perceiving. */
+struct bot_presence {
+    std::int32_t scene = -1;
+    std::string name;
+    data::gender_kind gender = data::gender_kind::Other;
+    bool perceives = false;
+};
+
+/** Every presence a bot can tell is standing: peers that entered the room and
+    stand in a scene, the room's own bots, and the visible placeholders of
+    unclaimed unique roles. An observer only watches and a peer still outside
+    the room holds no scene, so neither is a presence; `exclude_id` leaves the
+    speaking bot itself out, and a role with no name adds nothing. Peer and
+    library-role genders come from `state`, so a null state falls back to
+    `other` for both. */
+std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
+                                        const std::vector<server_bot> &bots,
+                                        const std::vector<server_role> &roles,
+                                        const server_state *state = nullptr,
+                                        std::uint32_t exclude_id = 0);
+
+/** Whether the room will synthesize one of this bot's utterances, by the same
+    rule its chat pipeline applies: synthesis on, a voice worker present and a
+    usable voice source for the bot's character under the room's backend. */
+bool bot_speech_synthesized(const server_state &state, const server_bot &bot);
+
+/** Drops the audio waits and the deferred move one bot holds, because a fresh
+    brain, a finished call or a departure makes waits on old streams unable to
+    complete on time; a move the caller still wants must be re-asked for. */
+void bot_reset_voice_wait(server_bot &bot);
+
+/** Drops the oldest unfolded context entries until the tail one call would
+    bundle fits its own ceiling. A script playback pushes a line per beat and
+    makes no call, so the fold that normally trims the context never runs
+    meanwhile, and a long story would otherwise grow the host's copy without
+    bound and hand the next call one enormous bundle. */
+void bot_cap_unfolded(server_bot &bot);
+
+} // namespace manotete::game::net

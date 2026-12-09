@@ -1,4 +1,4 @@
-#include "mano/game/net/session.h"
+#include "manotete/game/net/session.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -7,16 +7,16 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/data/library_index.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/voice_prep.h"
-#include "mano/game/play/presentation.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/data/library_index.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/voice_prep.h"
+#include "manotete/game/play/presentation.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr std::uint64_t chat_timeout_ms = 3000;
@@ -334,4 +334,4 @@ session::~session() {
     map_clear(map);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

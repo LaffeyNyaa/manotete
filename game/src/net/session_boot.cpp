@@ -9,20 +9,20 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/voice.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/library_character.h"
-#include "mano/game/net/local_offer.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/voice_prep.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/voice.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/library_character.h"
+#include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/voice_prep.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr float boot_progress_bind = 0.02f;
@@ -153,7 +153,7 @@ void start_voice(session &session_data) {
     original instead of a cached copy of it. */
 bool publish_room_file(session &session_data, resource_kind kind,
                        const std::string &rel) {
-    return ::mano::game::net::publish_local_file(
+    return ::manotete::game::net::publish_local_file(
         session_data, *session_data.server_state, kind, rel, true);
 }
 
@@ -488,4 +488,4 @@ std::string_view boot_detail_key(const session &session_data) {
     return engine::i18n::key::netWaitingServer;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

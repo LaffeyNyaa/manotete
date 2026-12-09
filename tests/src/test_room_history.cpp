@@ -7,28 +7,28 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/protocol.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/replay_state.h"
 
 namespace {
 
-using mano::game::net::message_history_line;
-using mano::game::net::message_room_state;
-using mano::game::net::wire_copy;
-using mano::game::play::apply_room_state;
-using mano::game::play::handle_chat;
-using mano::game::play::history_line;
-using mano::game::play::player;
-using mano::game::play::restore_history;
-using mano::game::play::room;
-using mano::game::recording::apply_events_up_to;
-using mano::game::recording::base_room;
-using mano::game::recording::event;
-using mano::game::recording::event_kind;
-using mano::game::recording::replay_cursor;
-using mano::game::recording::replay_source;
+using manotete::game::net::message_history_line;
+using manotete::game::net::message_room_state;
+using manotete::game::net::wire_copy;
+using manotete::game::play::apply_room_state;
+using manotete::game::play::handle_chat;
+using manotete::game::play::history_line;
+using manotete::game::play::player;
+using manotete::game::play::restore_history;
+using manotete::game::play::room;
+using manotete::game::recording::apply_events_up_to;
+using manotete::game::recording::base_room;
+using manotete::game::recording::event;
+using manotete::game::recording::event_kind;
+using manotete::game::recording::replay_cursor;
+using manotete::game::recording::replay_source;
 
 player make_player(std::uint32_t id, std::string_view nickname,
                    std::string_view character_name, std::int32_t scene,

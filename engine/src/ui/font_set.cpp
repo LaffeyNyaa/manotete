@@ -1,4 +1,4 @@
-#include "mano/engine/ui/font_set.h"
+#include "manotete/engine/ui/font_set.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -8,11 +8,11 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/font.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/font.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -92,4 +92,4 @@ font_set load_font_set() {
     return fonts;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

@@ -1,4 +1,4 @@
-#include "mano/engine/ui/font.h"
+#include "manotete/engine/ui/font.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -8,7 +8,7 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -288,4 +288,4 @@ std::string find_fallback_path() {
     return path;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

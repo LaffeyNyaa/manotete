@@ -1,4 +1,4 @@
-#include "mano/inference/ops/tensor.h"
+#include "manotete/inference/ops/tensor.h"
 
 #include <cmath>
 #include <cstddef>
@@ -7,14 +7,14 @@
 #include <memory>
 #include <new>
 
-#include "mano/inference/log.h"
+#include "manotete/inference/log.h"
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 
 namespace {
 
 void report_overflow(std::size_t size, std::size_t used, std::size_t capacity) {
-    log_record(mano_log_level::Error, mano_log_stage::ArenaOverflow,
+    log_record(manotete_log_level::Error, manotete_log_stage::ArenaOverflow,
                static_cast<std::int64_t>(size), static_cast<std::int64_t>(used),
                static_cast<std::int64_t>(capacity));
 }
@@ -246,4 +246,4 @@ void merge_heads(const float *src, int seq, int n_head, int head_dim,
     }
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

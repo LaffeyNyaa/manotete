@@ -5,13 +5,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/tokenhub.h"
-#include "mano/game/ui/online_config_fields.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/tokenhub.h"
+#include "manotete/game/ui/online_config_fields.h"
 
 TEST_CASE("speech and translation model menus list every model and round-trip",
           "[online_models]") {
-    namespace fields = mano::game::ui::online_config_fields;
+    namespace fields = manotete::game::ui::online_config_fields;
 
     struct menu_case {
         fields::stage stage;
@@ -53,7 +53,7 @@ TEST_CASE("speech and translation model menus list every model and round-trip",
 
 TEST_CASE("every chat provider lists its bots models and round-trips",
           "[online_models]") {
-    namespace fields = mano::game::ui::online_config_fields;
+    namespace fields = manotete::game::ui::online_config_fields;
 
     const std::vector<std::pair<std::string, std::vector<std::string>>>
 

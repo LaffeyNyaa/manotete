@@ -1,4 +1,4 @@
-#include "mano/game/net/server_bots.h"
+#include "manotete/game/net/server_bots.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -6,15 +6,15 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/library_character.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_bots_internal.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/library_character.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots_internal.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Tells the admin that the room refused one computer player, so its window
@@ -314,4 +314,4 @@ std::uint32_t member_count(const server_state &state) {
     return member_slots(state.peers, state.bots);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

@@ -1,4 +1,4 @@
-#include "mano/inference/translate/translator.h"
+#include "manotete/inference/translate/translator.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,10 +9,10 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/inference/text/tokenizer.h"
-#include "mano/inference/translate/generation.h"
+#include "manotete/inference/text/tokenizer.h"
+#include "manotete/inference/translate/generation.h"
 
-namespace mano::inference::translate {
+namespace manotete::inference::translate {
 namespace {
 
 constexpr std::string_view term_header =
@@ -261,4 +261,4 @@ std::string generate(translator &model, text::tokenizer &tok,
     return result;
 }
 
-} // namespace mano::inference::translate
+} // namespace manotete::inference::translate

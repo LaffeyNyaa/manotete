@@ -1,4 +1,4 @@
-#include "mano/engine/online/dashscope.h"
+#include "manotete/engine/online/dashscope.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -13,17 +13,17 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/core/term.h"
-#include "mano/engine/online/base64.h"
-#include "mano/engine/online/chat.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/engine/online/http.h"
-#include "mano/engine/online/pcm.h"
-#include "mano/engine/online/request.h"
-#include "mano/engine/online/sse.h"
-#include "mano/engine/online/tokenhub.h"
+#include "manotete/engine/core/term.h"
+#include "manotete/engine/online/base64.h"
+#include "manotete/engine/online/chat.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/engine/online/http.h"
+#include "manotete/engine/online/pcm.h"
+#include "manotete/engine/online/request.h"
+#include "manotete/engine/online/sse.h"
+#include "manotete/engine/online/tokenhub.h"
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 std::string resolve_api_key(const std::string &provider,
                             const std::string &key) {
@@ -550,4 +550,4 @@ void dashscope_client::voice_delete(const std::string &api_key,
     customization_post(impl_->http, api_key, std::move(input));
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

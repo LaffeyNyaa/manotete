@@ -27,12 +27,20 @@ def native_flow(
         "-B",
         build_directory,
         *toolchain.generator,
-        f"-DCMAKE_TOOLCHAIN_FILE={build.environment.vcpkg_toolchain_file()}",
         *triplet,
         f"-DVCPKG_OVERLAY_PORTS={build.environment.overlay_ports_directory(root)}",
-        f"-DMANO_BUILD_INFERENCE={'ON' if inference else 'OFF'}",
-        f"-DMANO_BUILD_TESTS={'ON' if run_tests else 'OFF'}",
+        f"-DMANOTETE_BUILD_INFERENCE={'ON' if inference else 'OFF'}",
+        f"-DMANOTETE_BUILD_TESTS={'ON' if run_tests else 'OFF'}",
     ]
+
+    # A configured build directory already records the vcpkg toolchain file, and
+    # passing it again only makes CMake report the variable as unused.
+    cache_file = root / build_directory / "CMakeCache.txt"
+
+    if not cache_file.exists():
+        configure_cmd.append(
+            f"-DCMAKE_TOOLCHAIN_FILE={build.environment.vcpkg_toolchain_file()}"
+        )
 
     build_cmd = ["cmake", "--build", build_directory, "--parallel"]
 

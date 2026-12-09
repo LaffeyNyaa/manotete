@@ -3,12 +3,12 @@
 #include <stdexcept>
 #include <string>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/log.h"
-#include "mano/inference/tts/model_loading.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/tts/model_loading.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 constexpr std::size_t vocab_cancel_stride = 8192;
@@ -34,7 +34,9 @@ int special_token(const backbone &bb, const char *piece, std::int32_t &out) {
 
 void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
                  speaker_encoder &spk, token_map &tokens, const char *path) {
-    log_record(mano_log_level::Info, mano_log_stage::MmprojParsing, path);
+    log_record(manotete_log_level::Info, manotete_log_stage::MmprojParsing,
+               path);
+
     model::gguf ctx(path);
     check_cancelled();
     pred.n_layer = 5;
@@ -47,7 +49,10 @@ void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
     pred.eps = 1e-6F;
     pred.rope_base = 1000000.0F;
     predictor_load(pred, ctx);
-    log_record(mano_log_level::Info, mano_log_stage::PredictorWeightsLoaded);
+
+    log_record(manotete_log_level::Info,
+               manotete_log_stage::PredictorWeightsLoaded);
+
     weights.transformer_n_layer = 8;
     weights.transformer_n_embd = 512;
     weights.transformer_n_head = 16;
@@ -74,9 +79,15 @@ void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
     weights.dac_kernels[3] = 6;
     weights.dac_in_channels = 1024;
     decoder_load(weights, ctx);
-    log_record(mano_log_level::Info, mano_log_stage::DecoderWeightsLoaded);
+
+    log_record(manotete_log_level::Info,
+               manotete_log_stage::DecoderWeightsLoaded);
+
     speaker_encoder_load(spk, ctx);
-    log_record(mano_log_level::Info, mano_log_stage::EncoderWeightsLoaded);
+
+    log_record(manotete_log_level::Info,
+               manotete_log_stage::EncoderWeightsLoaded);
+
     check_cancelled();
 
     static const char *const pieces[] = {
@@ -120,4 +131,4 @@ void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
     }
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

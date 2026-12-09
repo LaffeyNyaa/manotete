@@ -1,4 +1,4 @@
-#include "mano/engine/online/chat.h"
+#include "manotete/engine/online/chat.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -12,16 +12,16 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/online/chat_accumulator.h"
-#include "mano/engine/online/chat_client.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/http.h"
-#include "mano/engine/online/request.h"
-#include "mano/engine/online/sse.h"
-#include "mano/engine/online/tokenhub.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/online/chat_accumulator.h"
+#include "manotete/engine/online/chat_client.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/http.h"
+#include "manotete/engine/online/request.h"
+#include "manotete/engine/online/sse.h"
+#include "manotete/engine/online/tokenhub.h"
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 namespace {
 
@@ -517,4 +517,4 @@ chat_result chat_client::complete(
     return std::move(stream.result);
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

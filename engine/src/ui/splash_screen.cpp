@@ -1,13 +1,13 @@
-#include "mano/engine/ui/splash_screen.h"
+#include "manotete/engine/ui/splash_screen.h"
 
 #include <algorithm>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/progress_draw.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/progress_draw.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -107,4 +107,4 @@ std::vector<std::uint32_t> splash_codepoints() {
     return splash;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

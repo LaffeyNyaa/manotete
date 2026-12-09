@@ -1,11 +1,11 @@
-#include "mano/engine/ui/text_atlas.h"
+#include "manotete/engine/ui/text_atlas.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
 #include <vector>
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -164,4 +164,4 @@ void text_atlas::reset() {
     }
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

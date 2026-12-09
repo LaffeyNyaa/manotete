@@ -5,15 +5,15 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/data/model.h"
-#include "mano/game/editor/editor.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/editor/editor.h"
 
 namespace {
 
-using mano::game::data::character;
-using mano::game::editor::parse_channel_value;
-using mano::game::editor::parse_finite_float;
-using mano::game::editor::preset_index_by_name;
+using manotete::game::data::character;
+using manotete::game::editor::parse_channel_value;
+using manotete::game::editor::parse_finite_float;
+using manotete::game::editor::preset_index_by_name;
 
 character with_presets() {
     character entry;

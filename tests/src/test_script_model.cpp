@@ -3,30 +3,30 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/data/storage.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/data/storage.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace file = mano::engine::platform::file;
+namespace file = manotete::engine::platform::file;
 
-using mano::game::data::character;
-using mano::game::data::map;
-using mano::game::data::music_track;
-using mano::game::data::name_trim;
-using mano::game::data::script_assets;
-using mano::game::data::script_document;
-using mano::game::data::script_line;
-using mano::game::data::script_name_available;
-using mano::game::data::script_voice_name;
-using mano::game::data::store;
-using mano::game::data::tts_tone;
-using mano::tests::temp_dir;
-using mano::tests::write_file;
+using manotete::game::data::character;
+using manotete::game::data::map;
+using manotete::game::data::music_track;
+using manotete::game::data::name_trim;
+using manotete::game::data::script_assets;
+using manotete::game::data::script_document;
+using manotete::game::data::script_line;
+using manotete::game::data::script_name_available;
+using manotete::game::data::script_voice_name;
+using manotete::game::data::store;
+using manotete::game::data::tts_tone;
+using manotete::tests::temp_dir;
+using manotete::tests::write_file;
 
 std::vector<std::string> scene_names(const script_document &script) {
     std::vector<std::string> names;

@@ -1,4 +1,4 @@
-#include "mano/inference/ops/attention.h"
+#include "manotete/inference/ops/attention.h"
 
 #include <cmath>
 #include <cstddef>
@@ -7,9 +7,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "mano/inference/ops/quant.h"
+#include "manotete/inference/ops/quant.h"
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 
 namespace {
 
@@ -353,4 +353,4 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
     return 0;
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

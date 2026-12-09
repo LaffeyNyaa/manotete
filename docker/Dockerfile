@@ -103,7 +103,7 @@ FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     XDG_DATA_HOME=/data \
-    HOME=/home/mano
+    HOME=/home/manotete
 
 LABEL org.opencontainers.image.title="manotete" \
       org.opencontainers.image.description="Headless Manotete room server" \
@@ -124,8 +124,8 @@ RUN sources=/etc/apt/sources.list.d/ubuntu.sources; \
         fi; \
     done \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /home/mano /data \
-    && chown 1000:1000 /home/mano /data
+    && mkdir -p /home/manotete /data \
+    && chown 1000:1000 /home/manotete /data
 
 COPY --from=builder /opt/dist /opt/manotete
 
@@ -135,6 +135,6 @@ RUN chmod 0755 /usr/local/bin/manotete-entrypoint
 
 USER 1000:1000
 
-WORKDIR /home/mano
+WORKDIR /home/manotete
 
 ENTRYPOINT ["/usr/local/bin/manotete-entrypoint"]

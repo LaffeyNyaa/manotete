@@ -9,22 +9,22 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/data/model.h"
-#include "mano/game/ui/map_links.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/ui/map_links.h"
 
 namespace {
 
-using mano::game::data::floor_height;
-using mano::game::data::map;
-using mano::game::ui::build_segments;
-using mano::game::ui::link_anchor;
-using mano::game::ui::link_card;
-using mano::game::ui::link_request;
-using mano::game::ui::link_requests;
-using mano::game::ui::link_route;
-using mano::game::ui::link_segment;
-using mano::game::ui::route_link;
-using mano::game::ui::route_links;
+using manotete::game::data::floor_height;
+using manotete::game::data::map;
+using manotete::game::ui::build_segments;
+using manotete::game::ui::link_anchor;
+using manotete::game::ui::link_card;
+using manotete::game::ui::link_request;
+using manotete::game::ui::link_requests;
+using manotete::game::ui::link_route;
+using manotete::game::ui::link_segment;
+using manotete::game::ui::route_link;
+using manotete::game::ui::route_links;
 
 bool overlaps(const link_segment &a, const link_segment &b) {
     return a.left < b.left + b.width && b.left < a.left + a.width &&

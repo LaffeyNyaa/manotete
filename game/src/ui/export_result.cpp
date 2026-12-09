@@ -1,16 +1,16 @@
-#include "mano/game/ui/export_result.h"
+#include "manotete/game/ui/export_result.h"
 
 #include <string>
 #include <string_view>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/state.h"
-#include "mano/game/video/export.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/video/export.h"
 
-namespace mano::game::ui::script_export {
+namespace manotete::game::ui::script_export {
 
 namespace {
 
@@ -81,4 +81,4 @@ void report_result(core::state &game) {
                std::string(engine::i18n::tr(reason)));
 }
 
-} // namespace mano::game::ui::script_export
+} // namespace manotete::game::ui::script_export

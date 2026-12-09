@@ -1,14 +1,14 @@
 #include <exception>
 #include <string>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/core/headless.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/package.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/core/headless.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/package.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 bool headless_import(const std::string &package_path) {
     const state_handle game = open_headless_state();
@@ -70,4 +70,4 @@ bool headless_import(const std::string &package_path) {
     }
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

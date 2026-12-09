@@ -1,4 +1,4 @@
-#include "mano/engine/gpu/d3d11_output.h"
+#include "manotete/engine/gpu/d3d11_output.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -18,24 +18,24 @@
 #include <dxgi1_2.h>
 #include <windows.h>
 
-#include "mano/engine/core/hash.h"
-#include "mano/engine/core/log.h"
-#include "mano/engine/gpu/d3d11_capture.h"
-#include "mano/engine/gpu/d3d11_common.h"
-#include "mano/engine/gpu/shader_cache.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/hash.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/d3d11_capture.h"
+#include "manotete/engine/gpu/d3d11_common.h"
+#include "manotete/engine/gpu/shader_cache.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
 #include "shaders_embedded.h"
 
-namespace mano::engine::gpu {
+namespace manotete::engine::gpu {
 
 namespace {
 
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
-constexpr const char *shader_cache_format = "manod3d11";
+constexpr const char *shader_cache_format = "manoteted3d11";
 constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
 constexpr int max_capture_dimension = 8192;
 
@@ -596,4 +596,4 @@ void d3d11_output::release_device() {
     release(impl_->device);
 }
 
-} // namespace mano::engine::gpu
+} // namespace manotete::engine::gpu

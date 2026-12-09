@@ -26,7 +26,7 @@
 
 ## Package format
 
-- Exporting writes one self-contained `.manorecord` archive (a ZIP of the directory contents) so any player can import and play it. The archive is staged in a temporary file beside the output and renamed into place only on success, so a failed export never leaves a partial package the player could pick.
+- Exporting writes one self-contained `.manoteterecord` archive (a ZIP of the directory contents) so any player can import and play it. The archive is staged in a temporary file beside the output and renamed into place only on success, so a failed export never leaves a partial package the player could pick.
 - Importing validates the manifest and format version, then extracts into a unique temporary directory inside `recordings/` and renames it into place only once every entry and the manifest check out, so a failed or interrupted import never leaves a half-written recording and never touches an existing one; the temporary directory is removed on any failure, including a failed rename. A unique name is chosen by comparing names without ASCII case, so a package named `Foo` never collapses onto an existing `foo` on a case-insensitive filesystem, and an archive holding two entries with the same name (also compared without ASCII case) is rejected. Archive entry paths are never trusted: an absolute path or one that escapes the package is refused, and a package larger than 512 MiB is rejected before it is read. Format version 2 adds music events; version 1 packages stay importable and simply have no recorded music changes.
 - Imports and exports use the operating system file pickers; on Android they are the system document picker and its content URIs, which grants access without a storage permission.
 

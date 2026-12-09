@@ -1,16 +1,16 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/script_edit_chrome.h"
-#include "mano/game/ui/script_edit_voice_preview.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                         script_state &state, float alpha,
@@ -80,4 +80,4 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                      muted_style);
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

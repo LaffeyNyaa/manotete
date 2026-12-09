@@ -2,16 +2,16 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "mano/inference/ops/attention.h"
-#include "mano/inference/ops/matmul.h"
-#include "mano/inference/ops/rope.h"
-#include "mano/inference/ops/tensor.h"
-#include "mano/inference/ops/tensor_state.h"
-#include "mano/inference/ops/weights.h"
-#include "mano/inference/translate/gpu_pipeline.h"
-#include "mano/inference/translate/model_state.h"
+#include "manotete/inference/ops/attention.h"
+#include "manotete/inference/ops/matmul.h"
+#include "manotete/inference/ops/rope.h"
+#include "manotete/inference/ops/tensor.h"
+#include "manotete/inference/ops/tensor_state.h"
+#include "manotete/inference/ops/weights.h"
+#include "manotete/inference/translate/gpu_pipeline.h"
+#include "manotete/inference/translate/model_state.h"
 
-namespace mano::inference::translate {
+namespace manotete::inference::translate {
 namespace {
 
 int final_cpu(model_state &state, const float *x, std::size_t rows) {
@@ -275,4 +275,4 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
     return 0;
 }
 
-} // namespace mano::inference::translate
+} // namespace manotete::inference::translate

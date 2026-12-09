@@ -1,8 +1,8 @@
-#include "mano/game/data/entity_paths.h"
+#include "manotete/game/data/entity_paths.h"
 
-#include "mano/game/data/naming.h"
+#include "manotete/game/data/naming.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -110,4 +110,4 @@ bool rewrite_script_references(script_document &target,
     return changed;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

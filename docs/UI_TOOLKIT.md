@@ -1,7 +1,7 @@
 # UI Toolkit
 
 The game renders its interface with the immediate-mode toolkit in
-`engine/include/mano/engine/ui`. Nothing of the interface is loaded from
+`engine/include/manotete/engine/ui`. Nothing of the interface is loaded from
 documents: every frame a screen recomputes its layout in `dp`, draws its
 widgets and handles the input the widgets consume.
 
@@ -13,7 +13,7 @@ widgets and handles the input the widgets consume.
    resolves the `dp` scale, fills the frame state and consumes the input queued
    by `context::handle_event`.
 2. The game draws the current screen with the helpers from
-   `mano/engine/ui/widgets.h`.
+   `manotete/engine/ui/widgets.h`.
 3. `context::end_frame()` runs the popups queued by the screen, hands the frame
    to the platform text input, clears the focus when the click landed elsewhere,
    fills the transition cover and then runs the readouts queued above it.
@@ -255,7 +255,7 @@ and `modal_footer_height` (`40` dp), the fixed height of the Confirm/Cancel row 
 dialog footer reserves before the body gets its space. `engine::ui::row_height`
 (`36` dp) is the standard control row height.
 
-`engine/include/mano/engine/ui/draw_list.h` is the escape hatch for shapes the
+`engine/include/manotete/engine/ui/draw_list.h` is the escape hatch for shapes the
 widgets do not cover: `fill`, `fill_rounded`, `fill_gradient`, `stroke`,
 `image` and a rectangular `push_clip`/`pop_clip`. Rounded
 rectangles carry their box and corner radii in the vertex stream and the shader
@@ -264,11 +264,11 @@ anti-aliased at any scale and cost the same as a plain quad.
 
 ## Game helpers
 
-`game/include/mano/game/ui/screen.h` builds the shared page shell on top of the
+`game/include/manotete/game/ui/screen.h` builds the shared page shell on top of the
 toolkit: the page padding, the back button and title header, label-sized buttons,
 the asset image cache bridge and the char-array text field bridges.
 
-`game/include/mano/game/ui/form.h` holds the form vocabulary: split rows, section
+`game/include/manotete/game/ui/form.h` holds the form vocabulary: split rows, section
 titles, dropdown fields that queue their panel as a popup, dialog panels and
 footers, a scope that blocks input, and an image box that keeps its aspect.
 
@@ -280,7 +280,7 @@ and scrollbar fade as one; a screen never fades the backdrop alone. The dialog
 stays blocked, its own footer and dropdowns included, until the fade in settles,
 and keeps drawing while it fades out.
 
-`game/include/mano/game/ui/cards.h` holds the card grids used by the character,
+`game/include/manotete/game/ui/cards.h` holds the card grids used by the character,
 map and sprite lists: measuring and drawing a wrapped grid, drag reordering, the
 plus card, the delete cross and its confirmation dialogs.
 

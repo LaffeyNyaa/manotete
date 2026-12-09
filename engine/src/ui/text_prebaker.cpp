@@ -1,4 +1,4 @@
-#include "mano/engine/ui/text_prebaker.h"
+#include "manotete/engine/ui/text_prebaker.h"
 
 #include <condition_variable>
 #include <cstddef>
@@ -11,10 +11,10 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/ui/font_set.h"
-#include "mano/engine/ui/glyph_key.h"
+#include "manotete/engine/ui/font_set.h"
+#include "manotete/engine/ui/glyph_key.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -155,4 +155,4 @@ bool text_prebaker::take(baked_glyph &out) {
     return true;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

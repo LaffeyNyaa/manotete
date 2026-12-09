@@ -6,22 +6,22 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/core/hash.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_chrome.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_panels.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_edit_text_area.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/core/hash.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_edit_text_area.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -677,4 +677,4 @@ void draw_left_column(core::state &game, frame_state &frame,
                    view.bottom());
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

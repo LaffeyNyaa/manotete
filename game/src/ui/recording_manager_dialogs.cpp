@@ -5,18 +5,18 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/game/core/recording_flow.h"
-#include "mano/game/core/state.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/recording_manager_shared.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/game/core/recording_flow.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -167,4 +167,4 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

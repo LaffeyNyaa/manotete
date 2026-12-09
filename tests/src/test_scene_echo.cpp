@@ -4,20 +4,20 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/package.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/package.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::game::data::export_map;
-using mano::game::data::import_map;
-using mano::game::data::map;
-using mano::game::data::store;
-using mano::tests::temp_dir;
-using mano::tests::write_file;
+using manotete::game::data::export_map;
+using manotete::game::data::import_map;
+using manotete::game::data::map;
+using manotete::game::data::store;
+using manotete::tests::temp_dir;
+using manotete::tests::write_file;
 
 } // namespace
 
@@ -53,11 +53,11 @@ TEST_CASE("a map json without indoor_echo defaults it to false",
     const std::string &user_dir = temp.path();
 
     const std::string map_dir =
-        mano::engine::platform::file::join(user_dir, "maps/m_1");
+        manotete::engine::platform::file::join(user_dir, "maps/m_1");
 
-    mano::engine::platform::file::make_dir(map_dir);
+    manotete::engine::platform::file::make_dir(map_dir);
 
-    write_file(mano::engine::platform::file::join(map_dir, "map.json"),
+    write_file(manotete::engine::platform::file::join(map_dir, "map.json"),
                R"({
                      "id": "m_1",
                      "name": "旧地图",
@@ -80,7 +80,7 @@ TEST_CASE("a map package carries indoor_echo", "[package][scene_echo]") {
     const temp_dir target_temp;
     const std::string &source_dir = source_temp.path();
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/echo.manomap";
+    const std::string package_path = source_dir + "/echo.manotetemap";
 
     {
         store source(source_dir);

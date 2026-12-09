@@ -5,16 +5,16 @@
 #include <optional>
 #include <string>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/network/host.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/memory.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/network/host.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/memory.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 
 namespace {
 
@@ -176,4 +176,4 @@ void server_state::log_memory() {
         static_cast<unsigned long long>(script_playback.lines.size()));
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

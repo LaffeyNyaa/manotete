@@ -1,11 +1,11 @@
-#include "mano/game/video/export_view_swap.h"
+#include "manotete/game/video/export_view_swap.h"
 
 #include <utility>
 
-#include "mano/game/core/state.h"
-#include "mano/game/ui/state.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::video::export_detail {
+namespace manotete::game::video::export_detail {
 
 struct view_swap::impl {
     core::state &game;
@@ -30,4 +30,4 @@ view_swap::view_swap(core::state &game,
 
 view_swap::~view_swap() = default;
 
-} // namespace mano::game::video::export_detail
+} // namespace manotete::game::video::export_detail

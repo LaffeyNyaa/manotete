@@ -1,4 +1,4 @@
-#include "mano/inference/ops/sampler.h"
+#include "manotete/inference/ops/sampler.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 
 namespace {
 
@@ -363,4 +363,4 @@ void sampler::accept(std::int32_t token) {
     chain.ring_count++;
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

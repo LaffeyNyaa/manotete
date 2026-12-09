@@ -25,7 +25,7 @@ android {
     }
 
     signingConfigs {
-        mano {
+        manotete {
             if (hasKeystore) {
                 storeFile file(keystorePath)
                 storePassword keystorePassword
@@ -39,12 +39,12 @@ android {
         release {
             minifyEnabled false
             if (hasKeystore) {
-                signingConfig signingConfigs.mano
+                signingConfig signingConfigs.manotete
             }
         }
         debug {
             if (hasKeystore) {
-                signingConfig signingConfigs.mano
+                signingConfig signingConfigs.manotete
             }
         }
     }
@@ -57,7 +57,7 @@ android {
 
     sourceSets.main {
         jniLibs.srcDir 'libs'
-        java.srcDir project.findProperty('manoSdlJavaDir')
+        java.srcDir project.findProperty('manoteteSdlJavaDir')
                 ?: '../../../third_party/sdl3/android/java'
     }
 

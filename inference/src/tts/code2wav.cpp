@@ -6,13 +6,13 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "mano/inference/log.h"
-#include "mano/inference/tts/code2wav_net.h"
-#include "mano/inference/tts/code2wav_window.h"
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/tts/code2wav_net.h"
+#include "manotete/inference/tts/code2wav_window.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 namespace {
 
@@ -40,7 +40,7 @@ std::int64_t pack_levels(float peak, float rms) {
 }
 
 /** Logs the code and PCM digests that pin waveform parity; gated by
-    MANO_WAVE_PARITY. */
+    MANOTETE_WAVE_PARITY. */
 void report_wave_digest(const std::int32_t *codes, int frame_count,
                         const float *device_pcm) {
     const std::size_t count = static_cast<std::size_t>(frame_count) *
@@ -66,7 +66,7 @@ void report_wave_digest(const std::int32_t *codes, int frame_count,
 
     const double rms = std::sqrt(energy / static_cast<double>(count));
 
-    log_record(mano_log_level::Info, mano_log_stage::WaveDigest,
+    log_record(manotete_log_level::Info, manotete_log_stage::WaveDigest,
                static_cast<std::int64_t>(digest_hash(codes, code_bytes)),
                static_cast<std::int64_t>(
                    digest_hash(device_pcm, count * sizeof(float))),
@@ -406,7 +406,7 @@ void code2wav_reset(decoder &weights, persistence &state, runtime &execution) {
 
 void code2wav_report_digest(const std::int32_t *codes_group_major,
                             int frame_count, const float *pcm) {
-    if (std::getenv("MANO_WAVE_PARITY") != nullptr) {
+    if (std::getenv("MANOTETE_WAVE_PARITY") != nullptr) {
         report_wave_digest(codes_group_major, frame_count, pcm);
     }
 }
@@ -435,4 +435,4 @@ int code2wav_decode(decoder &weights, persistence &state, runtime &execution,
         });
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

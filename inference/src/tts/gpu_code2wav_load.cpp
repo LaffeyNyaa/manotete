@@ -2,10 +2,10 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include "mano/inference/tts/gpu_code2wav.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/tts/gpu_code2wav.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using ops::packed_weight;
 
@@ -427,4 +427,4 @@ std::size_t code2wav_arena_bytes(const decoder &cw) {
     return peak * sizeof(float);
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

@@ -6,14 +6,14 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/assets/voice.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/voice_prep.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/assets/voice.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/voice_prep.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr std::uint64_t sync_speed_window_ms = 1000;
@@ -349,4 +349,4 @@ void update_speed(session &session_data, std::uint64_t now) {
     session_data.speed_ticks = now;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

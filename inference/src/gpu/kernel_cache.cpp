@@ -1,4 +1,4 @@
-#include "mano/inference/gpu/kernel_cache.h"
+#include "manotete/inference/gpu/kernel_cache.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/inference/gpu/cache.h"
+#include "manotete/inference/gpu/cache.h"
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 
 namespace {
 
@@ -151,4 +151,4 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
 
 bool kernel_cache::pending() const { return !impl_->valid; }
 
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

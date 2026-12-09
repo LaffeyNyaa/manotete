@@ -1,4 +1,4 @@
-#include "mano/game/recording/recorder.h"
+#include "manotete/game/recording/recorder.h"
 
 #include <atomic>
 #include <chrono>
@@ -16,24 +16,24 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/capture_journal.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recorder_assets.h"
-#include "mano/game/recording/recording_text.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/capture_journal.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/journal.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recorder_assets.h"
+#include "manotete/game/recording/recording_text.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -557,4 +557,4 @@ void update_recording(core::state &game) {
     }
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

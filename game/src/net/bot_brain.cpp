@@ -1,4 +1,4 @@
-#include "mano/game/net/bot_brain.h"
+#include "manotete/game/net/bot_brain.h"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 using json = nlohmann::json;
@@ -579,4 +579,4 @@ std::vector<engine::online::chat_message> bot_compression_messages(
     return messages;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

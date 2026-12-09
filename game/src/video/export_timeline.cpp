@@ -4,10 +4,10 @@
 #include <limits>
 #include <vector>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/game/video/timeline.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/game/video/timeline.h"
 
-namespace mano::game::video {
+namespace manotete::game::video {
 
 namespace {
 
@@ -220,4 +220,4 @@ build_export_timeline(const export_plan &plan,
     return timeline;
 }
 
-} // namespace mano::game::video
+} // namespace manotete::game::video

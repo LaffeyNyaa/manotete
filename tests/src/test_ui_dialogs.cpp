@@ -3,25 +3,25 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/core/state.h"
-#include "mano/game/ui/state.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/state.h"
 
 namespace {
 
-using mano::game::core::delete_kind;
-using mano::game::core::package_import_job;
-using mano::game::core::package_modal;
-using mano::game::core::package_stage;
-using mano::game::core::state;
-using mano::game::ui::admit_error;
-using mano::game::ui::card_list_state;
-using mano::game::ui::character_state;
-using mano::game::ui::clear_departed_screen_dialogs;
-using mano::game::ui::dialog_released;
-using mano::game::ui::error_admission;
-using mano::game::ui::error_dialog_idle;
-using mano::game::ui::error_queue_capacity;
-using mano::game::ui::fade;
+using manotete::game::core::delete_kind;
+using manotete::game::core::package_import_job;
+using manotete::game::core::package_modal;
+using manotete::game::core::package_stage;
+using manotete::game::core::state;
+using manotete::game::ui::admit_error;
+using manotete::game::ui::card_list_state;
+using manotete::game::ui::character_state;
+using manotete::game::ui::clear_departed_screen_dialogs;
+using manotete::game::ui::dialog_released;
+using manotete::game::ui::error_admission;
+using manotete::game::ui::error_dialog_idle;
+using manotete::game::ui::error_queue_capacity;
+using manotete::game::ui::fade;
 
 } // namespace
 

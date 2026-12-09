@@ -6,22 +6,22 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/lobby.h"
-#include "mano/game/net/roles.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/room.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/play_shared.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/lobby.h"
+#include "manotete/game/net/roles.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 namespace {
 
 using engine::ui::button_style;
@@ -656,4 +656,4 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

@@ -11,16 +11,16 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
-#include "mano/game/text/language.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
+#include "manotete/game/text/language.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Collects the glossary terms that appear in `text`. */
@@ -458,4 +458,4 @@ void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker) {
 }
 
 } // namespace server_detail
-} // namespace mano::game::net
+} // namespace manotete::game::net

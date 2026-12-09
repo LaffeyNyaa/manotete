@@ -5,11 +5,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/media/audio.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/presentation.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/presentation.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Most utterances retained for history playback; the oldest drop first, and a
@@ -184,4 +184,4 @@ void session::stop_history_voice() {
 
 bool session::history_voice_playing() const { return history_voice.playing; }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

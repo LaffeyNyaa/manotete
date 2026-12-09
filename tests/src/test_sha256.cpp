@@ -10,16 +10,16 @@
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include "mano/engine/core/sha256.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::engine::core::sha256;
-using mano::engine::core::sha256_digest;
-using mano::engine::core::sha256_file;
-using mano::engine::core::sha256_from_hex;
-using mano::engine::core::sha256_hex;
+using manotete::engine::core::sha256;
+using manotete::engine::core::sha256_digest;
+using manotete::engine::core::sha256_file;
+using manotete::engine::core::sha256_from_hex;
+using manotete::engine::core::sha256_hex;
 
 struct hash_vector {
     std::string_view text;
@@ -87,7 +87,7 @@ TEST_CASE("sha256_from_hex decodes and rejects malformed input", "[sha256]") {
 }
 
 TEST_CASE("sha256_file hashes file contents", "[sha256]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = temp.path() + "/sample.bin";
 
     {

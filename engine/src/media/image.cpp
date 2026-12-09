@@ -1,4 +1,4 @@
-#include "mano/engine/media/image.h"
+#include "manotete/engine/media/image.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,11 +14,11 @@
 #include <webp/decode.h>
 #include <webp/encode.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -289,4 +289,4 @@ void image::premultiply_alpha() {
     }
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

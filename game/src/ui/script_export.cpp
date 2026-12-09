@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_export.h"
+#include "manotete/game/ui/script_export.h"
 
 #include <algorithm>
 #include <array>
@@ -12,27 +12,27 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/engine/ui/context.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/export_result.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/state.h"
-#include "mano/game/video/export.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/engine/ui/context.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/export_result.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/video/export.h"
 
-namespace mano::game::ui::script_export {
+namespace manotete::game::ui::script_export {
 
 namespace {
 
@@ -726,4 +726,4 @@ void update(core::state &game) {
     session.progress_title.clear();
 }
 
-} // namespace mano::game::ui::script_export
+} // namespace manotete::game::ui::script_export

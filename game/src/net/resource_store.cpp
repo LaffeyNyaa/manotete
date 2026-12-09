@@ -1,4 +1,4 @@
-#include "mano/game/net/resource_store.h"
+#include "manotete/game/net/resource_store.h"
 
 #include <algorithm>
 #include <exception>
@@ -12,11 +12,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 
 namespace {
 
@@ -622,4 +622,4 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
     return true;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

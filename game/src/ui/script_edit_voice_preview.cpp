@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
 
 #include <atomic>
 #include <exception>
@@ -7,14 +7,14 @@
 #include <thread>
 #include <utility>
 
-#include "mano/engine/media/audio.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -178,4 +178,4 @@ void stop_voice_preview(core::state &game, script_state &state) {
     }
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

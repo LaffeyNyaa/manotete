@@ -7,23 +7,23 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/image.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/net/lobby.h"
-#include "mano/game/ui/github_icon_embedded.h"
-#include "mano/game/ui/recording_manager.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/script_flow.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/image.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/net/lobby.h"
+#include "manotete/game/ui/github_icon_embedded.h"
+#include "manotete/game/ui/recording_manager.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/script_flow.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -202,4 +202,4 @@ void draw_menu(core::state &game) {
     draw_repository_link(game, version, width, style);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

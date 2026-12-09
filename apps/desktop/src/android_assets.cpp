@@ -1,4 +1,4 @@
-#include "mano/apps/android_assets.h"
+#include "manotete/apps/android_assets.h"
 
 #include <cstdint>
 #include <exception>
@@ -7,19 +7,19 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::apps {
+namespace manotete::apps {
 namespace {
 
 bool assets_current(const std::string &base, const char *version) {
     std::string stored;
 
     try {
-        stored = mano::engine::platform::file::read_text(
-            mano::engine::platform::file::join(base, "assets.version"));
+        stored = manotete::engine::platform::file::read_text(
+            manotete::engine::platform::file::join(base, "assets.version"));
     } catch (const std::exception &) {
         return false;
     }
@@ -28,30 +28,31 @@ bool assets_current(const std::string &base, const char *version) {
 }
 
 void write_asset_marker(const std::string &base, const char *version) {
-    mano::engine::platform::file::write_text(
-        mano::engine::platform::file::join(base, "assets.version"), version);
+    manotete::engine::platform::file::write_text(
+        manotete::engine::platform::file::join(base, "assets.version"),
+        version);
 }
 
 bool extract_asset(const std::string &base, const std::string &name) {
     const std::string source =
-        mano::engine::platform::file::join("assets", name);
+        manotete::engine::platform::file::join("assets", name);
 
-    const std::string target = mano::engine::platform::file::join(
-        mano::engine::platform::file::join(base, "assets"), name);
+    const std::string target = manotete::engine::platform::file::join(
+        manotete::engine::platform::file::join(base, "assets"), name);
 
     const std::size_t slash = target.find_last_of("/\\");
 
     if (slash != std::string::npos &&
-        !mano::engine::platform::file::make_dir(target.substr(0, slash))) {
+        !manotete::engine::platform::file::make_dir(target.substr(0, slash))) {
         return false;
     }
 
     try {
         const std::vector<std::uint8_t> data =
-            mano::engine::platform::file::read(source);
+            manotete::engine::platform::file::read(source);
 
-        return mano::engine::platform::file::write(target, data.data(),
-                                                   data.size());
+        return manotete::engine::platform::file::write(target, data.data(),
+                                                       data.size());
     } catch (const std::exception &) {
         return false;
     }
@@ -63,8 +64,8 @@ void extract_android_assets(const char *version) {
     const char *raw_base = SDL_GetBasePath();
 
     if (raw_base == nullptr) {
-        mano::engine::core::log_error(
-            mano::engine::i18n::key::logAssetExtractFailed, SDL_GetError());
+        manotete::engine::core::log_error(
+            manotete::engine::i18n::key::logAssetExtractFailed, SDL_GetError());
 
         return;
     }
@@ -78,11 +79,11 @@ void extract_android_assets(const char *version) {
     std::string list;
 
     try {
-        list = mano::engine::platform::file::read_text(
-            mano::engine::platform::file::join("assets", "assets.list"));
+        list = manotete::engine::platform::file::read_text(
+            manotete::engine::platform::file::join("assets", "assets.list"));
     } catch (const std::exception &error) {
-        mano::engine::core::log_error(
-            mano::engine::i18n::key::logUnexpectedError, error.what());
+        manotete::engine::core::log_error(
+            manotete::engine::i18n::key::logUnexpectedError, error.what());
 
         return;
     }
@@ -106,8 +107,9 @@ void extract_android_assets(const char *version) {
         const std::string name = list.substr(cursor, stop - cursor);
 
         if (!name.empty() && !extract_asset(base, name)) {
-            mano::engine::core::log_error(
-                mano::engine::i18n::key::logAssetExtractFailed, name.c_str());
+            manotete::engine::core::log_error(
+                manotete::engine::i18n::key::logAssetExtractFailed,
+                name.c_str());
 
             ok = false;
         }
@@ -120,4 +122,4 @@ void extract_android_assets(const char *version) {
     }
 }
 
-} // namespace mano::apps
+} // namespace manotete::apps

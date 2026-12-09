@@ -4,14 +4,14 @@
 #include <utility>
 #include <vector>
 
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/net/script_host.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/session.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/net/script_host.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/session.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 
 bool session::script_available() const {
     return host && server_state != nullptr;
@@ -25,8 +25,8 @@ std::vector<std::string> session::script_library() const {
         return names;
     }
 
-    for (const data::script_document &script : game->data->scripts()) {
-        names.push_back(script.name);
+    for (const data::script_document &document : game->data->scripts()) {
+        names.push_back(document.name);
     }
 
     return names;
@@ -41,14 +41,14 @@ std::vector<play::script_entry> session::script_added() const {
 
     const bool synced = server_detail::scripts_ready(*server_state);
 
-    for (const server_script &script : server_state->scripts) {
+    for (const server_script &published : server_state->scripts) {
         play::script_entry entry;
 
-        entry.name = script.name;
-        entry.scenes = script.scenes;
-        entry.lines = script.lines;
+        entry.name = published.name;
+        entry.scenes = published.scenes;
+        entry.lines = published.lines;
         entry.added = true;
-        entry.published = script.published && script.pending == 0;
+        entry.published = published.published && published.pending == 0;
         entry.synced = entry.published && synced;
 
         entries.push_back(std::move(entry));
@@ -111,4 +111,4 @@ void session::submit_script_stop() {
     server_detail::script_stop(*server_state, false);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

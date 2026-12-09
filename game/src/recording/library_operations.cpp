@@ -7,16 +7,16 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/recording/library_worker.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/package.h"
-#include "mano/game/recording/recorder.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/library_worker.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/package.h"
+#include "manotete/game/recording/recorder.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -207,4 +207,4 @@ void run_mutation(const std::string &root, mutation_job &job) {
     }
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

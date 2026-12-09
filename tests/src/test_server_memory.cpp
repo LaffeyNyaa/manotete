@@ -5,18 +5,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/server.h"
+#include "manotete/game/net/server.h"
 
 namespace {
 
-using mano::game::net::hash_size;
-using mano::game::net::server_need_grace_ms;
-using mano::game::net::server_sent_transfer;
-using mano::game::net::server_state_change_interval_ms;
-using mano::game::net::server_upload_budget_bytes;
-using mano::game::net::state_change_due;
-using mano::game::net::transfer_recent_match;
-using mano::game::net::upload_budget_fits;
+using manotete::game::net::hash_size;
+using manotete::game::net::server_need_grace_ms;
+using manotete::game::net::server_sent_transfer;
+using manotete::game::net::server_state_change_interval_ms;
+using manotete::game::net::server_upload_budget_bytes;
+using manotete::game::net::state_change_due;
+using manotete::game::net::transfer_recent_match;
+using manotete::game::net::upload_budget_fits;
 
 std::array<std::uint8_t, hash_size> seeded_hash(std::uint8_t seed) {
     std::array<std::uint8_t, hash_size> hash{};

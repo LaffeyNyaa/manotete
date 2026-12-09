@@ -1,16 +1,16 @@
-#include "mano/tests/test_recording.h"
+#include "manotete/tests/test_recording.h"
 
-#include "mano/game/net/protocol.h"
-#include "mano/game/recording/paths.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/recording/paths.h"
 
-namespace mano::tests {
+namespace manotete::tests {
 
-mano::game::recording::manifest sample_manifest() {
-    mano::game::recording::manifest value;
-    value.format_version = mano::game::recording::format_version;
+manotete::game::recording::manifest sample_manifest() {
+    manotete::game::recording::manifest value;
+    value.format_version = manotete::game::recording::format_version;
 
     value.protocol_version =
-        static_cast<int>(mano::game::net::protocol_version);
+        static_cast<int>(manotete::game::net::protocol_version);
 
     value.name = "session";
     value.room_name = "room one";
@@ -25,4 +25,4 @@ mano::game::recording::manifest sample_manifest() {
     return value;
 }
 
-} // namespace mano::tests
+} // namespace manotete::tests

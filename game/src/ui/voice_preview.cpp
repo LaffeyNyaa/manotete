@@ -1,4 +1,4 @@
-#include "mano/game/ui/voice_preview.h"
+#include "manotete/game/ui/voice_preview.h"
 
 #include <atomic>
 #include <exception>
@@ -6,9 +6,9 @@
 #include <thread>
 #include <utility>
 
-#include "mano/engine/media/audio.h"
+#include "manotete/engine/media/audio.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -133,4 +133,4 @@ bool voice_preview::failed() {
     return failure;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

@@ -1,4 +1,4 @@
-﻿#include "mano/game/video/export.h"
+﻿#include "manotete/game/video/export.h"
 
 #include <algorithm>
 #include <atomic>
@@ -7,18 +7,18 @@
 #include <string>
 #include <thread>
 
-#include "mano/engine/video/encoder.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/state.h"
-#include "mano/game/video/export_advance.h"
-#include "mano/game/video/export_job_state.h"
-#include "mano/game/video/export_snapshot.h"
-#include "mano/game/video/export_teardown.h"
-#include "mano/game/video/export_view_swap.h"
-#include "mano/game/video/timeline.h"
+#include "manotete/engine/video/encoder.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/video/export_advance.h"
+#include "manotete/game/video/export_job_state.h"
+#include "manotete/game/video/export_snapshot.h"
+#include "manotete/game/video/export_teardown.h"
+#include "manotete/game/video/export_view_swap.h"
+#include "manotete/game/video/timeline.h"
 
-namespace mano::game::video {
+namespace manotete::game::video {
 
 struct export_job::impl {
     export_detail::export_job_state state;
@@ -164,4 +164,4 @@ const std::string &export_job::error_detail() const {
     return impl_->state.failure_detail;
 }
 
-} // namespace mano::game::video
+} // namespace manotete::game::video

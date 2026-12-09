@@ -1,16 +1,16 @@
-#include "mano/game/net/voice_prep.h"
+#include "manotete/game/net/voice_prep.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
 
-#include "mano/game/assets/voice.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/session.h"
+#include "manotete/game/assets/voice.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/session.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The host's voice worker, or null when voice synthesis is not in use. */
@@ -192,4 +192,4 @@ voice_prep_state voice_prep_progress(const session &session_data) {
     return state;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

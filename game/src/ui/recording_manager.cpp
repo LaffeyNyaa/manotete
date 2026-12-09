@@ -4,18 +4,18 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/recording_manager_shared.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -230,4 +230,4 @@ void draw_recording_manager(core::state &game) {
     advance_fade(frame, state.delete_modal);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

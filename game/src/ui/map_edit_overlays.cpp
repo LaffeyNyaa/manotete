@@ -7,22 +7,22 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/map_edit_actions.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/map_edit_actions.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -351,4 +351,4 @@ void draw_modals(core::state &game, frame_state &frame, map_state &view) {
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

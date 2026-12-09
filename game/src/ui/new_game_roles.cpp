@@ -1,4 +1,4 @@
-#include "mano/game/ui/new_game_roles.h"
+#include "manotete/game/ui/new_game_roles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,18 +8,18 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/new_game_metrics.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/new_game_metrics.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -515,4 +515,4 @@ void confirm_role_modal(core::state &game) {
     core::save_settings(game);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

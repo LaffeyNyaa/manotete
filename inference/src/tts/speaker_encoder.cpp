@@ -4,10 +4,10 @@
 #include <utility>
 #include <vector>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using ops::packed_weight;
 
@@ -625,4 +625,4 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
     return 0;
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

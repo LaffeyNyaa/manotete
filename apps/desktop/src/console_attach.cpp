@@ -1,4 +1,4 @@
-#include "mano/apps/console_attach.h"
+#include "manotete/apps/console_attach.h"
 
 #include <atomic>
 #include <cstdio>
@@ -8,7 +8,7 @@
 #include <io.h>
 #include <windows.h>
 
-namespace mano::apps::console {
+namespace manotete::apps::console {
 namespace {
 
 /* A closing terminal only waits this long for the process to end, so the
@@ -159,4 +159,4 @@ void finish_shutdown() {
     }
 }
 
-} // namespace mano::apps::console
+} // namespace manotete::apps::console

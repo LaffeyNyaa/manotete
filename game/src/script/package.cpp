@@ -1,4 +1,4 @@
-#include "mano/game/script/package.h"
+#include "manotete/game/script/package.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -9,14 +9,14 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/script.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/script.h"
 
-namespace mano::game::script {
+namespace manotete::game::script {
 
 namespace {
 
@@ -565,7 +565,7 @@ package_result stage_script_import(const data::store &data,
 
     const std::string temporary_dir = engine::platform::file::join(
         data.user_dir(),
-        ".manoscript_import_" + engine::platform::file::random_token(16));
+        ".manotetescript_import_" + engine::platform::file::random_token(16));
 
     if (!engine::platform::file::make_dir(temporary_dir)) {
         return fail(engine::i18n::key::scriptErrorLoad);
@@ -678,4 +678,4 @@ package_result import_script(data::store &data, const std::string &package_path,
     return result;
 }
 
-} // namespace mano::game::script
+} // namespace manotete::game::script

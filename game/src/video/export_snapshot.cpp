@@ -1,4 +1,4 @@
-#include "mano/game/video/export_snapshot.h"
+#include "manotete/game/video/export_snapshot.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -7,13 +7,13 @@
 #include <utility>
 #include <vector>
 
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/video/export_teardown.h"
-#include "mano/game/video/timeline.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/video/export_teardown.h"
+#include "manotete/game/video/timeline.h"
 
-namespace mano::game::video::export_detail {
+namespace manotete::game::video::export_detail {
 
 void snapshot_plan(export_job_state &state, core::state &game) {
     const data::script_document *script = ui::script_edit::current_script(game);
@@ -91,4 +91,4 @@ void snapshot_plan(export_job_state &state, core::state &game) {
     }
 }
 
-} // namespace mano::game::video::export_detail
+} // namespace manotete::game::video::export_detail

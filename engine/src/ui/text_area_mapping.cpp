@@ -1,15 +1,15 @@
-#include "mano/engine/ui/text_area_mapping.h"
+#include "manotete/engine/ui/text_area_mapping.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <utility>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/ui/text_layout.h"
-#include "mano/engine/ui/text_unicode.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/text_layout.h"
+#include "manotete/engine/ui/text_unicode.h"
 
-namespace mano::engine::ui::text_detail {
+namespace manotete::engine::ui::text_detail {
 
 using core::utf8_codepoint;
 using core::utf8_decode;
@@ -136,4 +136,4 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
     return {position.row, position.column, x, top};
 }
 
-} // namespace mano::engine::ui::text_detail
+} // namespace manotete::engine::ui::text_detail

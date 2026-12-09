@@ -1,4 +1,4 @@
-#include "mano/game/ui/online_config_fields.h"
+#include "manotete/game/ui/online_config_fields.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -12,18 +12,18 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui::online_config_fields {
+namespace manotete::game::ui::online_config_fields {
 
 namespace {
 
@@ -589,4 +589,4 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
     }
 }
 
-} // namespace mano::game::ui::online_config_fields
+} // namespace manotete::game::ui::online_config_fields

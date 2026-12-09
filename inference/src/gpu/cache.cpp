@@ -1,4 +1,4 @@
-#include "mano/inference/gpu/cache.h"
+#include "manotete/inference/gpu/cache.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -14,9 +14,9 @@
 #include <sys/stat.h>
 #endif
 
-#include "mano/inference/gpu/backend.h"
+#include "manotete/inference/gpu/backend.h"
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 
 std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed) {
     const auto *bytes = static_cast<const unsigned char *>(data);
@@ -249,4 +249,4 @@ bool cache_write(const std::string &path, const void *data, std::size_t size) {
 #endif
 }
 
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

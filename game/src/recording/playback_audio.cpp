@@ -1,4 +1,4 @@
-#include "mano/game/recording/playback_audio.h"
+#include "manotete/game/recording/playback_audio.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -10,15 +10,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/media/audio.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/playback_decode.h"
-#include "mano/game/recording/playback_history.h"
-#include "mano/game/recording/playback_output.h"
-#include "mano/game/recording/playback_timeline.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/playback_decode.h"
+#include "manotete/game/recording/playback_history.h"
+#include "manotete/game/recording/playback_output.h"
+#include "manotete/game/recording/playback_timeline.h"
+#include "manotete/game/recording/replay_state.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 struct playback_audio::impl {
     engine::media::audio *audio = nullptr;
@@ -149,4 +149,4 @@ void playback_audio::pump_history(std::uint64_t now_ms) {
     impl_->history->advance(now_ms);
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

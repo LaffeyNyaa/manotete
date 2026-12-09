@@ -1,4 +1,4 @@
-#include "mano/game/core/file_dialogs.h"
+#include "manotete/game/core/file_dialogs.h"
 
 #include <string>
 #include <string_view>
@@ -6,13 +6,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/recording/library.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/recording/library.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 namespace {
 
@@ -159,4 +159,4 @@ void open_save_dialog(core::state &game, dialog_kind kind,
                            &game.dialog_filter, 1, default_location);
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

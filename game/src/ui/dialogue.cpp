@@ -1,13 +1,13 @@
-#include "mano/game/ui/dialogue.h"
+#include "manotete/game/ui/dialogue.h"
 
 #include <algorithm>
 #include <string_view>
 
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -126,4 +126,4 @@ void dialogue_body(engine::ui::frame_state &frame,
     engine::ui::scroll_area_end(frame, scroll_id, body, text_height, offset);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

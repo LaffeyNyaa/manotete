@@ -7,11 +7,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_normalize.h"
-#include "mano/engine/media/audio_state.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize.h"
+#include "manotete/engine/media/audio_state.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -434,4 +434,4 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
 
 } // namespace audio_detail
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

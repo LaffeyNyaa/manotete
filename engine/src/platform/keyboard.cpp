@@ -1,4 +1,4 @@
-#include "mano/engine/platform/keyboard.h"
+#include "manotete/engine/platform/keyboard.h"
 
 #include <cstdint>
 
@@ -8,7 +8,7 @@
 #include <jni.h>
 #endif
 
-namespace mano::engine::platform {
+namespace manotete::engine::platform {
 
 namespace {
 
@@ -206,4 +206,4 @@ int on_screen_keyboard_height() {
 #endif
 }
 
-} // namespace mano::engine::platform
+} // namespace manotete::engine::platform

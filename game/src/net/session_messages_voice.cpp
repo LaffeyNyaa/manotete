@@ -4,15 +4,15 @@
 #include <exception>
 #include <string>
 
-#include "mano/engine/media/audio.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/script_host.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/session_messages_internal.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/recording/recorder.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/script_host.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/session_messages_internal.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/recording/recorder.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 
 void handle_chat_message(session &session_data, std::uint32_t type,
                          const void *data, std::size_t size) {
@@ -154,4 +154,4 @@ void handle_chat_message(session &session_data, std::uint32_t type,
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

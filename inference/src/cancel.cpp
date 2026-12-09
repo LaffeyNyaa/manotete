@@ -1,6 +1,6 @@
-#include "mano/inference/cancel.h"
+#include "manotete/inference/cancel.h"
 
-namespace mano::inference {
+namespace manotete::inference {
 
 namespace {
 
@@ -39,4 +39,4 @@ void check_cancelled() {
     }
 }
 
-} // namespace mano::inference
+} // namespace manotete::inference

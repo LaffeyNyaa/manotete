@@ -1,17 +1,17 @@
-#include "mano/game/ui/script_assets.h"
+#include "manotete/game/ui/script_assets.h"
 
 #include <algorithm>
 #include <string>
 #include <vector>
 
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/screen_assets.h"
-#include "mano/game/ui/script_edit_document.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/screen_assets.h"
+#include "manotete/game/ui/script_edit_document.h"
 
-namespace mano::game::ui::script_assets {
+namespace manotete::game::ui::script_assets {
 
 namespace {
 
@@ -120,4 +120,4 @@ bool ready(core::state &game, const std::vector<std::string> &paths) {
     return screen_paths_ready(game, paths);
 }
 
-} // namespace mano::game::ui::script_assets
+} // namespace manotete::game::ui::script_assets

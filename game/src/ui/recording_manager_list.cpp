@@ -4,18 +4,18 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/ui/recording_manager_shared.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -165,7 +165,7 @@ void draw_actions(core::state &game, frame_state &frame,
             state.pending_action = recording_manager_state::action::Import;
 
             core::open_dialog(game, core::dialog_kind::RecordingImport,
-                              key::recordingFilter, "manorecord");
+                              key::recordingFilter, "manoteterecord");
 
             break;
         case 3:
@@ -174,7 +174,7 @@ void draw_actions(core::state &game, frame_state &frame,
 
             core::open_save_dialog(
                 game, core::dialog_kind::RecordingExport, key::recordingFilter,
-                "manorecord",
+                "manoteterecord",
 
                 game.recordings->entries()[state.selected].name +
                     recording::package_extension);
@@ -249,4 +249,4 @@ void draw_list_column(core::state &game, frame_state &frame,
     draw_actions(game, frame, state, boxes.left_content, boxes.actions_top);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

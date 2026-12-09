@@ -6,12 +6,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/roles.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/roles.h"
 
 namespace {
 
-using namespace mano::game::net;
+using namespace manotete::game::net;
 
 }
 

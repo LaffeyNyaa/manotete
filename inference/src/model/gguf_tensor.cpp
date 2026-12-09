@@ -6,11 +6,11 @@
 #include <utility>
 #include <vector>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/model/gguf_state.h"
-#include "mano/inference/ops/quant.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/model/gguf_state.h"
+#include "manotete/inference/ops/quant.h"
 
-namespace mano::inference::model {
+namespace manotete::inference::model {
 namespace {
 
 constexpr std::uint64_t max_dims = 4;
@@ -264,4 +264,4 @@ std::optional<ggml_type_info> gguf::tensor_type_info(std::uint32_t type) {
     return ggml_type_info{entry.block_elements, entry.block_bytes};
 }
 
-} // namespace mano::inference::model
+} // namespace manotete::inference::model

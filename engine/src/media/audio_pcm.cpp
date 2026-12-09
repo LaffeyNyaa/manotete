@@ -1,4 +1,4 @@
-#include "mano/engine/media/audio_pcm.h"
+#include "manotete/engine/media/audio_pcm.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,9 +7,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "mano/engine/media/audio.h"
+#include "manotete/engine/media/audio.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace audio_detail {
 
@@ -143,4 +143,4 @@ std::vector<std::int16_t> to_pcm16(const clip &source) {
     return result;
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

@@ -8,21 +8,21 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/hash.h"
-#include "mano/engine/core/log.h"
-#include "mano/engine/gpu/backend.h"
-#include "mano/engine/gpu/gl_api.h"
-#include "mano/engine/gpu/shader_cache.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/hash.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/backend.h"
+#include "manotete/engine/gpu/gl_api.h"
+#include "manotete/engine/gpu/shader_cache.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
 #include "shaders_embedded.h"
 
-namespace mano::engine::gpu {
+namespace manotete::engine::gpu {
 
 namespace {
 
-constexpr const char *shader_cache_format = "manoglsl2";
+constexpr const char *shader_cache_format = "manoteteglsl2";
 
 constexpr int max_capture_dimension = 8192;
 
@@ -739,13 +739,13 @@ class gl_backend final : public backend {
         }
 
         std::uint32_t index =
-            gl_.get_uniform_block_index(program_, "mano_vertex_data");
+            gl_.get_uniform_block_index(program_, "manotete_vertex_data");
 
         if (index != 0xFFFFFFFFu) {
             gl_.uniform_block_binding(program_, index, 0);
         }
 
-        index = gl_.get_uniform_block_index(program_, "mano_fragment_data");
+        index = gl_.get_uniform_block_index(program_, "manotete_fragment_data");
 
         if (index != 0xFFFFFFFFu) {
             gl_.uniform_block_binding(program_, index, 1);
@@ -788,4 +788,4 @@ std::unique_ptr<backend> create_backend() {
     return std::make_unique<gl_backend>();
 }
 
-} // namespace mano::engine::gpu
+} // namespace manotete::engine::gpu

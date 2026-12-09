@@ -1,4 +1,4 @@
-#include "mano/engine/media/wav.h"
+#include "manotete/engine/media/wav.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -6,9 +6,9 @@
 #include <cstring>
 #include <vector>
 
-#include "mano/engine/core/bytes.h"
+#include "manotete/engine/core/bytes.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -58,4 +58,4 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
     return wave;
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

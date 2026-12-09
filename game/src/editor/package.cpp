@@ -1,4 +1,4 @@
-#include "mano/game/data/package.h"
+#include "manotete/game/data/package.h"
 
 #include <cstdint>
 #include <exception>
@@ -7,14 +7,14 @@
 #include <string_view>
 #include <utility>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/error_report.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/error_report.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 namespace {
 
@@ -518,4 +518,4 @@ void export_package(state &game, const std::string &path, dialog_kind kind) {
     do_package_export(game, path, kind);
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

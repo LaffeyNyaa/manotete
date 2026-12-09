@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_list_modals.h"
+#include "manotete/game/ui/script_list_modals.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -7,20 +7,20 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/rename.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/rename.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_list {
+namespace manotete::game::ui::script_list {
 
 namespace {
 
@@ -411,4 +411,4 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
     }
 }
 
-} // namespace mano::game::ui::script_list
+} // namespace manotete::game::ui::script_list

@@ -4,13 +4,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/online/sse.h"
+#include "manotete/engine/online/sse.h"
 
 namespace {
 
-using mano::engine::online::sse_decoder;
-using mano::engine::online::sse_event;
-using mano::engine::online::sse_feed;
+using manotete::engine::online::sse_decoder;
+using manotete::engine::online::sse_event;
+using manotete::engine::online::sse_feed;
 
 std::vector<sse_event> feed(sse_decoder &decoder, std::string_view bytes) {
     std::vector<sse_event> events;

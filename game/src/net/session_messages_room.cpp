@@ -12,20 +12,20 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/library_index.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/session_messages_internal.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/recording/recorder.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/library_index.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/session_messages_internal.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/recording/recorder.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Takes one catalogued resource into the local store. A file this machine
@@ -643,4 +643,4 @@ void handle_room_message(session &session_data, std::uint32_t type,
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

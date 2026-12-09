@@ -6,12 +6,12 @@
 #include <SDL3/SDL.h>
 #include <stb_image_write.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/gpu/backend.h"
-#include "mano/engine/gpu/shader_cache.h"
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/backend.h"
+#include "manotete/engine/gpu/shader_cache.h"
+#include "manotete/engine/i18n/locale.h"
 
-namespace mano::engine::gpu {
+namespace manotete::engine::gpu {
 
 texture_slot *state::find_texture(texture_id id) {
     for (texture_slot &slot : textures) {
@@ -318,4 +318,4 @@ void renderer::shader_cache_progress(std::uint32_t &step,
     step = impl_->frame_state.warmup_step;
 }
 
-} // namespace mano::engine::gpu
+} // namespace manotete::engine::gpu

@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_voice.h"
+#include "manotete/game/ui/script_voice.h"
 
 #include <algorithm>
 #include <atomic>
@@ -15,22 +15,22 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/inference/bridge.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_normalize.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/assets/voice.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/script_voice_eligibility.h"
-#include "mano/game/ui/script_voice_plan.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/inference/bridge.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/assets/voice.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_voice_eligibility.h"
+#include "manotete/game/ui/script_voice_plan.h"
 
-namespace mano::game::ui::script_voice {
+namespace manotete::game::ui::script_voice {
 
 enum class failure { None = 0, Asset, Backend };
 
@@ -819,4 +819,4 @@ void cancel(core::state &game) {
     }
 }
 
-} // namespace mano::game::ui::script_voice
+} // namespace manotete::game::ui::script_voice

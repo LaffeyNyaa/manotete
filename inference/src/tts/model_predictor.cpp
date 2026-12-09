@@ -1,11 +1,11 @@
 #include <cstddef>
 #include <new>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/tts/model_loading.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/tts/model_loading.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 const char *const predictor_parts[] = {
@@ -42,4 +42,4 @@ void predictor_load(predictor &pred, model::gguf &ctx) {
     }
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

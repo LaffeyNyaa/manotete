@@ -8,7 +8,7 @@
  * is safe.
  *
  * Dispatch: x = rows, y = z = 1, workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = rows, u_dim = dim, u_eps = epsilon
  *     u_flags bit 0: weight present, bit 1: bias present
  *   binding 1: x f32 buffer (read and written in place)
@@ -18,7 +18,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -37,11 +37,11 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
-layout(std430, binding = 2) buffer mano_w { float mano_w_data[]; };
-layout(std430, binding = 3) buffer mano_b { float mano_b_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
+layout(std430, binding = 2) buffer manotete_w { float manotete_w_data[]; };
+layout(std430, binding = 3) buffer manotete_b { float manotete_b_data[]; };
 
-shared float mano_red[64];
+shared float manotete_red[64];
 
 void main() {
     uint row = gl_WorkGroupID.x;
@@ -52,52 +52,52 @@ void main() {
     float part = 0.0;
 
     for (uint i = lid; i < u_dim; i += 64u) {
-        part += mano_x_data[base + i];
+        part += manotete_x_data[base + i];
     }
 
-    mano_red[lid] = part;
+    manotete_red[lid] = part;
     barrier();
 
     for (uint step = 32u; step > 0u; step >>= 1u) {
         if (lid < step) {
-            mano_red[lid] += mano_red[lid + step];
+            manotete_red[lid] += manotete_red[lid + step];
         }
 
         barrier();
     }
 
-    float mean = mano_red[0] / float(u_dim);
+    float mean = manotete_red[0] / float(u_dim);
     part = 0.0;
 
     for (uint i = lid; i < u_dim; i += 64u) {
-        float d = mano_x_data[base + i] - mean;
+        float d = manotete_x_data[base + i] - mean;
         part += d * d;
     }
 
-    mano_red[lid] = part;
+    manotete_red[lid] = part;
     barrier();
 
     for (uint step = 32u; step > 0u; step >>= 1u) {
         if (lid < step) {
-            mano_red[lid] += mano_red[lid + step];
+            manotete_red[lid] += manotete_red[lid + step];
         }
 
         barrier();
     }
 
-    float scale = 1.0 / sqrt(mano_red[0] / float(u_dim) + u_eps);
+    float scale = 1.0 / sqrt(manotete_red[0] / float(u_dim) + u_eps);
 
     for (uint i = lid; i < u_dim; i += 64u) {
-        float y = (mano_x_data[base + i] - mean) * scale;
+        float y = (manotete_x_data[base + i] - mean) * scale;
 
         if (has_weight) {
-            y *= mano_w_data[i];
+            y *= manotete_w_data[i];
         }
 
         if (has_bias) {
-            y += mano_b_data[i];
+            y += manotete_b_data[i];
         }
 
-        mano_x_data[base + i] = y;
+        manotete_x_data[base + i] = y;
     }
 }

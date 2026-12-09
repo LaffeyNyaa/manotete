@@ -1,4 +1,4 @@
-#include "mano/engine/core/log.h"
+#include "manotete/engine/core/log.h"
 
 #include <algorithm>
 #include <chrono>
@@ -12,13 +12,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
 
 #include "locales_embedded.h"
 
-namespace mano::engine::core {
+namespace manotete::engine::core {
 
 namespace {
 
@@ -350,4 +350,4 @@ void log_write(log_level level, const char *text) {
 
 void log_close() { state().close(); }
 
-} // namespace mano::engine::core
+} // namespace manotete::engine::core

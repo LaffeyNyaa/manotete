@@ -6,10 +6,10 @@
 #include <string>
 #include <string_view>
 
-#include "mano/inference/model/gguf.h"
-#include "mano/inference/text/vocab_state.h"
+#include "manotete/inference/model/gguf.h"
+#include "manotete/inference/text/vocab_state.h"
 
-namespace mano::inference::text {
+namespace manotete::inference::text {
 namespace {
 
 constexpr const char *kv_tokens = "tokenizer.ggml.tokens";
@@ -220,4 +220,4 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
               });
 }
 
-} // namespace mano::inference::text
+} // namespace manotete::inference::text

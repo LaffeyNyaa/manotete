@@ -1,11 +1,11 @@
-#include "mano/game/ui/panel_block.h"
+#include "manotete/game/ui/panel_block.h"
 
 #include <optional>
 
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/ui/input_block.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/input_block.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 struct panel_block::impl {
     engine::ui::frame_state &frame;
@@ -31,4 +31,4 @@ void panel_block::cover(bool open, const engine::ui::rect &value_box,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

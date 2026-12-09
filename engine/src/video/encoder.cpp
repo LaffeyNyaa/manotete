@@ -1,10 +1,10 @@
-#include "mano/engine/video/encoder.h"
+#include "manotete/engine/video/encoder.h"
 
 #include <memory>
 
-#include "mano/engine/video/encoder_platform.h"
+#include "manotete/engine/video/encoder_platform.h"
 
-namespace mano::engine::video {
+namespace manotete::engine::video {
 
 struct encoder::impl {
     std::unique_ptr<video_detail::platform_encoder> platform;
@@ -109,4 +109,4 @@ bool platform_encoder_available() { return false; }
 
 #endif
 
-} // namespace mano::engine::video
+} // namespace manotete::engine::video

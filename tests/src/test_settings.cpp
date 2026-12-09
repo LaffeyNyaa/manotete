@@ -2,33 +2,33 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/core/settings.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/core/settings.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace online = mano::engine::online;
+namespace online = manotete::engine::online;
 
-using mano::engine::core::load;
-using mano::engine::core::save;
-using mano::engine::core::settings;
-using mano::tests::write_file;
+using manotete::engine::core::load;
+using manotete::engine::core::save;
+using manotete::engine::core::settings;
+using manotete::tests::write_file;
 using online::dashscope_mt_model_id;
 using online::dashscope_provider_id;
 using online::dashscope_tts_alt_model_id;
 using online::dashscope_tts_model_id;
 
-std::string settings_path(const mano::tests::temp_dir &temp) {
+std::string settings_path(const manotete::tests::temp_dir &temp) {
     return temp.path() + "/settings.json";
 }
 
 } // namespace
 
 TEST_CASE("settings defaults", "[settings]") {
-    const settings defaults = mano::engine::core::defaults();
+    const settings defaults = manotete::engine::core::defaults();
     REQUIRE(defaults.display_mode == 1);
     REQUIRE(defaults.music_volume == 0.05f);
     REQUIRE(defaults.voice_volume == 1.0f);
@@ -52,7 +52,7 @@ TEST_CASE("settings defaults", "[settings]") {
 }
 
 TEST_CASE("fish settings keep their provider and default model", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     write_file(path,
@@ -72,7 +72,7 @@ TEST_CASE("fish settings keep their provider and default model", "[settings]") {
 }
 
 TEST_CASE("settings save and load roundtrip", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     settings saved;
@@ -143,7 +143,7 @@ TEST_CASE("settings save and load roundtrip", "[settings]") {
 }
 
 TEST_CASE("settings load keeps unlisted fields", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
     write_file(path, "{\"lobby_port\": 4321}");
 
@@ -160,7 +160,7 @@ TEST_CASE("settings load keeps unlisted fields", "[settings]") {
 }
 
 TEST_CASE("settings load online fields", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     write_file(path, "{\"online_tts\": true,"
@@ -241,7 +241,7 @@ TEST_CASE("settings load online fields", "[settings]") {
 }
 
 TEST_CASE("settings load bots fields", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     write_file(path, "{\"bots\": true,"
@@ -304,7 +304,7 @@ TEST_CASE("settings load bots fields", "[settings]") {
 }
 
 TEST_CASE("settings save lobby servers in insertion order", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     settings saved;
@@ -324,7 +324,7 @@ TEST_CASE("settings save lobby servers in insertion order", "[settings]") {
 }
 
 TEST_CASE("settings load malformed lobby servers", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     write_file(path, "{\"lobby_port\": 4321,"
@@ -368,13 +368,13 @@ TEST_CASE("settings load malformed lobby servers", "[settings]") {
 }
 
 TEST_CASE("settings load caps the lobby server list", "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
 
     std::string payload = "{\"lobby_servers\":[";
 
     for (std::size_t index = 0;
-         index < mano::engine::core::lobby_server_limit + 3; ++index) {
+         index < manotete::engine::core::lobby_server_limit + 3; ++index) {
         if (index > 0) {
             payload += ",";
         }
@@ -389,14 +389,14 @@ TEST_CASE("settings load caps the lobby server list", "[settings]") {
     REQUIRE(load(loaded, path));
 
     REQUIRE(loaded.lobby_servers.size() ==
-            mano::engine::core::lobby_server_limit);
+            manotete::engine::core::lobby_server_limit);
 
     REQUIRE(loaded.lobby_servers.back().address == "host63:1");
 }
 
 TEST_CASE("settings load rejects malformed json and missing files",
           "[settings]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string path = settings_path(temp);
     write_file(path, "not json at all");
 

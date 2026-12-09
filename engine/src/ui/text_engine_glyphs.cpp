@@ -8,11 +8,11 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/ui/glyph_key.h"
-#include "mano/engine/ui/text_engine_state.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/glyph_key.h"
+#include "manotete/engine/ui/text_engine_state.h"
 
-namespace mano::engine::ui::text_detail {
+namespace manotete::engine::ui::text_detail {
 
 namespace {
 
@@ -266,4 +266,4 @@ void rebuild_atlas(text_engine_state &state) {
     queue_prebake(state);
 }
 
-} // namespace mano::engine::ui::text_detail
+} // namespace manotete::engine::ui::text_detail

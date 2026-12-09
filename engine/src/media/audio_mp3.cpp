@@ -9,17 +9,17 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_codec.h"
 
 #define MINIMP3_IMPLEMENTATION
 #include <lame/lame.h>
 #include <minimp3/minimp3.h>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_pcm.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_pcm.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -204,4 +204,4 @@ void encode_mp3(const std::string &path, const float *samples,
     }
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

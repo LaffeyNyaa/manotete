@@ -1,4 +1,4 @@
-#include "mano/engine/core/sha256.h"
+#include "manotete/engine/core/sha256.h"
 
 #include <cstring>
 #include <memory>
@@ -6,7 +6,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace mano::engine::core {
+namespace manotete::engine::core {
 
 namespace {
 
@@ -271,4 +271,4 @@ std::optional<sha256_digest> sha256_from_hex(std::string_view hex) {
     return out;
 }
 
-} // namespace mano::engine::core
+} // namespace manotete::engine::core

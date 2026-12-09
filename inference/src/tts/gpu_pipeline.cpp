@@ -1,4 +1,4 @@
-#include "mano/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
 
 #include <cmath>
 #include <cstddef>
@@ -7,14 +7,14 @@
 #include <stdexcept>
 #include <string>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/gpu/device.h"
-#include "mano/inference/log.h"
-#include "mano/inference/ops/weights.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/weights.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/ops/weights.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/weights.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using model::transformer_block;
 using ops::packed_weight;
@@ -180,9 +180,9 @@ bool push_layer(gpu::device &device, layer &dst, const packed_weight *attn_norm,
             const std::string part_name =
                 std::string(part) + std::to_string(index) + "/" + names[slot];
 
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::GpuReserveFailed,
-                                        part_name);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::GpuReserveFailed, part_name);
 
             return false;
         }
@@ -218,8 +218,8 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
         push_matrix(device, bb.output, n_logits, n_embd, &tg.output_type);
 
     if (tg.output_norm == 0 || tg.output == 0) {
-        mano::inference::log_record(
-            mano_log_level::Warning, mano_log_stage::GpuReserveFailed,
+        manotete::inference::log_record(
+            manotete_log_level::Warning, manotete_log_stage::GpuReserveFailed,
             tg.output_norm == 0 ? "output_norm" : "output");
 
         return false;
@@ -238,7 +238,7 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
             return false;
         }
 
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
     }
 
     const std::uint64_t pred_embd = static_cast<std::uint64_t>(pred.n_embd);
@@ -270,7 +270,7 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
             return false;
         }
 
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
     }
 
     const std::uint64_t head_rows =
@@ -281,9 +281,9 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
                                     &tg.predictor_head_type);
 
     if (tg.predictor_head == 0) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuReserveFailed,
-                                    "predictor head");
+        manotete::inference::log_record(manotete_log_level::Warning,
+                                        manotete_log_stage::GpuReserveFailed,
+                                        "predictor head");
 
         return false;
     }
@@ -291,9 +291,9 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
     tg.predictor_code_norm = push_norm(device, pred.code_norm, pred_embd);
 
     if (tg.predictor_code_norm == 0) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuReserveFailed,
-                                    "predictor code norm");
+        manotete::inference::log_record(manotete_log_level::Warning,
+                                        manotete_log_stage::GpuReserveFailed,
+                                        "predictor code norm");
 
         return false;
     }
@@ -316,12 +316,12 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
     tg.predictor_rope_scale =
         std::pow(pred.rope_base, -2.0f / static_cast<float>(pred.head_dim));
 
-    mano::inference::check_cancelled();
+    manotete::inference::check_cancelled();
 
     if (!gpu_code2wav_attach(cw, tg)) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuReserveFailed,
-                                    "code2wav");
+        manotete::inference::log_record(manotete_log_level::Warning,
+                                        manotete_log_stage::GpuReserveFailed,
+                                        "code2wav");
 
         return false;
     }
@@ -443,15 +443,16 @@ bool attach(pipeline *&gpu, gpu::device &device, const backbone &bb,
         const std::size_t required = required_bytes(bb, pred, cw);
 
         if (required == 0) {
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::GpuNotAttachable);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::GpuNotAttachable);
 
             return false;
         }
 
         if (required > budget_bytes) {
-            mano::inference::log_record(
-                mano_log_level::Warning, mano_log_stage::GpuBudgetShort,
+            manotete::inference::log_record(
+                manotete_log_level::Warning, manotete_log_stage::GpuBudgetShort,
                 static_cast<std::int64_t>(required),
                 static_cast<std::int64_t>(budget_bytes));
 
@@ -462,42 +463,44 @@ bool attach(pipeline *&gpu, gpu::device &device, const backbone &bb,
         residency->device = &device;
         gpu = residency.release();
 
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
 
         if (!reserve(*gpu, bb, pred, cw)) {
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::GpuWeightsUnfit);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::GpuWeightsUnfit);
 
             detach(gpu);
             return false;
         }
 
         if (!device.prewarm()) {
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::GpuPrewarmFailed);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::GpuPrewarmFailed);
 
             detach(gpu);
             return false;
         }
 
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
         return true;
-    } catch (const mano::inference::cancelled_error &) {
+    } catch (const manotete::inference::cancelled_error &) {
         detach(gpu);
         throw;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuAttachError);
+        manotete::inference::log_record(manotete_log_level::Warning,
+                                        manotete_log_stage::GpuAttachError);
 
         detach(gpu);
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::GpuAttachError);
+        manotete::inference::log_record(manotete_log_level::Warning,
+                                        manotete_log_stage::GpuAttachError);
 
         detach(gpu);
         return false;
     }
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

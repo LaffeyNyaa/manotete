@@ -1,4 +1,4 @@
-#include "mano/game/ui/menu_background_subtitle.h"
+#include "manotete/game/ui/menu_background_subtitle.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -6,15 +6,15 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/core/anim.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/context.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/playback.h"
+#include "manotete/engine/core/anim.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/context.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/playback.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -224,4 +224,4 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
     frame.text->draw(*frame.draw, subtitle.line, box, style);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

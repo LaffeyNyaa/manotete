@@ -14,7 +14,7 @@ layout(location = 3) out vec4 v_shape;
 layout(location = 4) out vec4 v_radii;
 layout(location = 5) out float v_stroke;
 
-layout(binding = 0, std140) uniform mano_vertex_data {
+layout(binding = 0, std140) uniform manotete_vertex_data {
     vec2 u_screen_size;
 };
 

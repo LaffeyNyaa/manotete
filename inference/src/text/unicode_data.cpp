@@ -1,6 +1,6 @@
 #include <cstdint>
 
-#include "mano/inference/text/tokenizer_state.h"
+#include "manotete/inference/text/tokenizer_state.h"
 
 namespace {
 
@@ -1265,7 +1265,7 @@ const unicode_pair unicode_lowercase[] = {
 
 } // namespace
 
-namespace mano::inference::text {
+namespace manotete::inference::text {
 
 std::uint16_t unicode_cpt_flags(std::uint32_t cpt) {
     std::uint64_t lo = 0;
@@ -1327,4 +1327,4 @@ std::uint32_t unicode_tolower(std::uint32_t cpt) {
     return cpt;
 }
 
-} // namespace mano::inference::text
+} // namespace manotete::inference::text

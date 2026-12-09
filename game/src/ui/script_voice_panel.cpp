@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_voice_panel.h"
+#include "manotete/game/ui/script_voice_panel.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -7,26 +7,26 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/core/hash.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/data/tone.h"
-#include "mano/game/ui/online_api_dialog.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_chrome.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_panels.h"
-#include "mano/game/ui/script_edit_voice_preview.h"
-#include "mano/game/ui/script_voice.h"
-#include "mano/game/ui/script_voice_eligibility.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/core/hash.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/data/tone.h"
+#include "manotete/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/script_voice_eligibility.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -409,4 +409,4 @@ void draw_right_column(core::state &game, frame_state &frame,
     draw_voice_buttons(game, frame, state, line, content, y, alpha);
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

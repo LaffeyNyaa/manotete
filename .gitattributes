@@ -15,8 +15,8 @@
 *.ttc filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
 *.jar filter=lfs diff=lfs merge=lfs -text
-*.manomap filter=lfs diff=lfs merge=lfs -text
-*.manocharacter filter=lfs diff=lfs merge=lfs -text
+*.manotetemap filter=lfs diff=lfs merge=lfs -text
+*.manotetecharacter filter=lfs diff=lfs merge=lfs -text
 
 # Vendored dependencies keep upstream bytes verbatim: no line-ending rewrite and
 # no LFS filter, so diffing against upstream stays exact.

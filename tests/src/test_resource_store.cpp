@@ -8,27 +8,27 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/library_index.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/library_index.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace file = mano::engine::platform::file;
+namespace file = manotete::engine::platform::file;
 
-using mano::engine::core::sha256;
-using mano::engine::core::sha256_digest;
-using mano::engine::core::task_pool;
-using mano::game::data::library_index;
-using mano::game::net::chunk_size;
-using mano::game::net::hash_size;
-using mano::game::net::resource_store;
-using mano::tests::temp_dir;
-using mano::tests::write_file;
+using manotete::engine::core::sha256;
+using manotete::engine::core::sha256_digest;
+using manotete::engine::core::task_pool;
+using manotete::game::data::library_index;
+using manotete::game::net::chunk_size;
+using manotete::game::net::hash_size;
+using manotete::game::net::resource_store;
+using manotete::tests::temp_dir;
+using manotete::tests::write_file;
 
 void filled_hash(std::uint8_t hash[hash_size], std::uint8_t seed) {
     for (std::size_t index = 0; index < hash_size; ++index) {
@@ -208,7 +208,7 @@ TEST_CASE("an unchanged resource is served from the cache",
 
     REQUIRE_FALSE(second.cache_check_pending(hash, character_rel));
 
-    const mano::game::net::resource_entry *entry =
+    const manotete::game::net::resource_entry *entry =
         second.at(static_cast<std::size_t>(index));
 
     REQUIRE(entry->available);
@@ -248,7 +248,7 @@ TEST_CASE("a changed resource is not trusted from the cache",
 
         settle(store);
 
-        const mano::game::net::resource_entry *entry =
+        const manotete::game::net::resource_entry *entry =
             store.at(static_cast<std::size_t>(index));
 
         REQUIRE_FALSE(entry->available);
@@ -379,7 +379,7 @@ TEST_CASE("identical content under two names shares one cache file",
 
     settle(store);
 
-    const mano::game::net::resource_entry *entry =
+    const manotete::game::net::resource_entry *entry =
         store.at(static_cast<std::size_t>(index));
 
     REQUIRE(entry->available);

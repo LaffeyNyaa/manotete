@@ -7,15 +7,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/game/assets/online_voice.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/game/assets/online_voice.h"
 
 namespace {
 
-using mano::engine::online::dashscope_provider_id;
-using mano::engine::online::resolve_api_key;
-using mano::game::assets::encode_wav_pcm16;
+using manotete::engine::online::dashscope_provider_id;
+using manotete::engine::online::resolve_api_key;
+using manotete::game::assets::encode_wav_pcm16;
 
 #if defined(_WIN32)
 void set_env_value(const char *name, const char *value) {
@@ -134,22 +134,22 @@ TEST_CASE("resolve_api_key falls back to the provider environment variable",
 
 TEST_CASE("every offered online speech model accepts a tone prompt",
           "[online_voice]") {
-    using mano::game::assets::tts_supports_tone;
+    using manotete::game::assets::tts_supports_tone;
 
     REQUIRE_FALSE(tts_supports_tone(false, {}, {}));
 
     for (const std::string_view model :
-         mano::engine::online::dashscope_tts_model_ids) {
+         manotete::engine::online::dashscope_tts_model_ids) {
         REQUIRE(tts_supports_tone(true, {}, model));
 
         REQUIRE(tts_supports_tone(
-            true, mano::engine::online::dashscope_provider_id, model));
+            true, manotete::engine::online::dashscope_provider_id, model));
     }
 
     for (const std::string_view model :
-         mano::engine::online::fishaudio_tts_model_ids) {
+         manotete::engine::online::fishaudio_tts_model_ids) {
         REQUIRE(tts_supports_tone(
-            true, mano::engine::online::fishaudio_provider_id, model));
+            true, manotete::engine::online::fishaudio_provider_id, model));
 
         REQUIRE_FALSE(tts_supports_tone(true, {}, model));
     }
@@ -158,8 +158,9 @@ TEST_CASE("every offered online speech model accepts a tone prompt",
 
     REQUIRE_FALSE(tts_supports_tone(true, "other-provider", "s3-pro"));
 
-    REQUIRE_FALSE(tts_supports_tone(
-        true, mano::engine::online::dashscope_provider_id, "unknown-model"));
+    REQUIRE_FALSE(
+        tts_supports_tone(true, manotete::engine::online::dashscope_provider_id,
+                          "unknown-model"));
 }
 
 TEST_CASE(

@@ -4,12 +4,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/tts/state.h"
 
 namespace {
 
-using mano::inference::tts::audio_free;
-using mano::inference::tts::audio_load;
+using manotete::inference::tts::audio_free;
+using manotete::inference::tts::audio_load;
 
 void append_u16(std::vector<unsigned char> &bytes, std::uint16_t value) {
     bytes.push_back(static_cast<unsigned char>(value & 0xFF));

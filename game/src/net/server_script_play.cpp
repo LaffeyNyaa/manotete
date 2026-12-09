@@ -8,15 +8,15 @@
 #include <unordered_map>
 #include <vector>
 
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
-#include "mano/game/play/music.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
+#include "manotete/game/play/music.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The silence a line keeps after its voice drained, so two lines never run
@@ -555,4 +555,4 @@ void script_send_state(server_state &state, std::uint32_t peer) {
 }
 
 } // namespace server_detail
-} // namespace mano::game::net
+} // namespace manotete::game::net

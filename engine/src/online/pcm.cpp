@@ -1,4 +1,4 @@
-#include "mano/engine/online/pcm.h"
+#include "manotete/engine/online/pcm.h"
 
 #include <bit>
 #include <cstddef>
@@ -6,9 +6,9 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/core/bytes.h"
+#include "manotete/engine/core/bytes.h"
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
                                      std::string_view bytes) {
@@ -40,4 +40,4 @@ std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
     return samples;
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

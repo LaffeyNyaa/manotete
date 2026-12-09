@@ -1,4 +1,4 @@
-#include "mano/inference/model/gguf_reader.h"
+#include "manotete/inference/model/gguf_reader.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace mano::inference::model {
+namespace manotete::inference::model {
 namespace {
 
 constexpr std::uint64_t max_string_length = 1024ULL * 1024ULL * 1024ULL;
@@ -78,4 +78,4 @@ std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment) {
     return (value + alignment - 1) & ~(alignment - 1);
 }
 
-} // namespace mano::inference::model
+} // namespace manotete::inference::model

@@ -1,4 +1,4 @@
-#include "mano/game/editor/editor.h"
+#include "manotete/game/editor/editor.h"
 
 #include <cerrno>
 #include <cmath>
@@ -12,11 +12,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/cache.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/cache.h"
 
-namespace mano::game::editor {
+namespace manotete::game::editor {
 
 data::character *current_character(core::state &game) {
     const std::size_t index = game.character_editor.character_index;
@@ -302,4 +302,4 @@ void forget_texture(core::state &game, const std::string &relative) {
     game.assets->drop(absolute);
 }
 
-} // namespace mano::game::editor
+} // namespace manotete::game::editor

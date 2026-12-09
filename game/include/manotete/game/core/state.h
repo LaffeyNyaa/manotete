@@ -1,0 +1,575 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "manotete/engine/core/settings.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/platform/app.h"
+#include "manotete/engine/ui/context.h"
+#include "manotete/game/core/controller.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/ui/about.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
+
+namespace manotete::game::assets {
+class cache;
+} // namespace manotete::game::assets
+
+namespace manotete::game::editor {
+struct import_job;
+} // namespace manotete::game::editor
+
+namespace manotete::game::net {
+class server_browser;
+struct session;
+} // namespace manotete::game::net
+
+namespace manotete::game::play {
+class driver;
+class music_director;
+class net_driver;
+struct room;
+} // namespace manotete::game::play
+
+namespace manotete::game::recording {
+class library;
+class playback;
+class recorder;
+} // namespace manotete::game::recording
+
+namespace manotete::game::ui {
+class menu_background;
+class voice_preview;
+struct recording_manager_state;
+
+namespace script_voice {
+struct job_manager;
+} // namespace script_voice
+} // namespace manotete::game::ui
+
+namespace manotete::game::core {
+
+inline constexpr std::size_t message_capacity = 160;
+
+/** The screen the game is showing. */
+enum class screen {
+    Menu = 0,
+    Settings,
+    About,
+    CharacterList,
+    CharacterEdit,
+    MapList,
+    MapEdit,
+    SceneEdit,
+    ScriptList,
+    ScriptEdit,
+    NewGame,
+    JoinGame,
+    RoleSelect,
+    Loading,
+    PlayState,
+    RecordingManager,
+    Replay,
+};
+
+/** What kind of asset a picked file is imported as. */
+enum class dialog_kind {
+    None = 0,
+    CharacterSprite,
+    CharacterVoice,
+    CharacterPresetVoice,
+    MapThumbnail,
+    SceneImage,
+    MapMusic,
+    ScriptImport,
+    ScriptExport,
+    MapImport,
+    MapExport,
+    CharacterImport,
+    CharacterExport,
+    ScriptVoice,
+    VideoExport,
+    RecordingImport,
+    RecordingExport,
+};
+
+/** What kind of card a pending deletion targets. */
+enum class delete_kind { None = 0, Character, Map, Expression, Scene };
+
+/** Which package dialog currently blocks the screen. */
+enum class package_modal { None = 0, Message, Import, Overwrite };
+
+/** How far a package import has progressed. */
+enum class package_stage { Probe = 0, Decision, Import, Done };
+
+/** One map or character package import carried out off the main thread. */
+struct package_import_job {
+    package_stage stage = package_stage::Probe;
+    dialog_kind kind = dialog_kind::None;
+    std::string path;
+    std::string id;
+    std::string name;
+    bool probe_is_map = true;
+    bool probe_ok = false;
+    std::string probe_error;
+    bool overwrite_approved = false;
+    bool import_ok = false;
+    std::string import_error;
+    std::string imported_id;
+    std::atomic<bool> finished = false;
+};
+
+/** One map or character package export carried out off the main thread. */
+struct package_export_job {
+    dialog_kind kind = dialog_kind::None;
+    std::string path;
+    bool ok = false;
+    std::string error;
+    std::atomic<bool> finished = false;
+};
+
+/** One script package import or export carried out off the main thread.
+    The import writes files only; the changed screen adds the returned document
+    to the store, because a worker must never touch the store's script list the
+    main thread reads while drawing. */
+struct script_package_job {
+    bool importing = true;
+    bool ok = false;
+    std::string error;
+    std::string imported_id;
+    data::script_document document;
+    std::atomic<bool> finished = false;
+};
+
+/** The character being edited and the state of its modals. */
+struct character_editor_state {
+    std::size_t character_index = 0;
+    bool expression_modal_open = false;
+    bool expression_is_new = false;
+    std::size_t expression_index = 0;
+    std::array<char, data::name_capacity> expression_name{};
+    std::array<char, data::path_capacity> expression_sprite{};
+    bool terms_modal_open = false;
+    std::vector<data::term> terms_snapshot;
+    std::array<char, message_capacity> message{};
+
+    /** The preset modal edits the character's presets in place, so the list it
+        opened with is kept for a cancel rollback. */
+    bool presets_modal_open = false;
+
+    std::vector<data::preset> presets_snapshot;
+
+    /** The preset voices written while the modal was open, deleted again on
+        cancel and when a confirm leaves them unreferenced. */
+    std::vector<std::string> presets_created_voices;
+
+    /** The name of the preset the running voice import belongs to, so deleting
+        or reordering presets cannot bind the voice to another one. */
+    std::string preset_voice_target;
+
+    std::array<char, message_capacity> presets_message{};
+};
+
+/** The map being edited, its canvas view and the input state. */
+struct map_editor_state {
+    std::size_t map_index = 0;
+    float floor_y = 0.0f;
+    bool has_floor = false;
+    float zoom = 1.0f;
+    float zoom_shown = 1.0f;
+    float zoom_anchor_x = 0.0f;
+    float zoom_anchor_y = 0.0f;
+    float pan_x = 40.0f;
+    float pan_y = 40.0f;
+    bool panning = false;
+    float drag_mouse_x = 0.0f;
+    float drag_mouse_y = 0.0f;
+    bool context_menu_open = false;
+    float context_menu_x = 0.0f;
+    float context_menu_y = 0.0f;
+    float context_world_x = 0.0f;
+    float context_world_z = 0.0f;
+
+    /** Scene the context menu opened on; -1 when it opened on empty canvas. */
+    int context_scene_index = -1;
+
+    bool music_modal_open = false;
+
+    /** Track currently previewed from the music modal; SIZE_MAX when idle. */
+    std::size_t music_preview_index = SIZE_MAX;
+
+    std::size_t scene_index = 0;
+    bool adjacent_add_open = false;
+    std::size_t adjacent_add_index = 0;
+
+    /** The last storey browsed in each map, kept for this run only. */
+    std::unordered_map<std::string, float> floor_memory;
+
+    std::array<char, message_capacity> message{};
+};
+
+/** The script selected in the list and the message shown in the editor. */
+struct script_editor_state {
+    std::size_t script_index = 0;
+    std::array<char, message_capacity> message{};
+};
+
+/** Index of the storey the map editor opens on: `remembered` when the map still
+    has that storey, otherwise the first one; -1 when the map has no storey. */
+inline int remembered_floor_index(const std::vector<float> &floors,
+                                  std::optional<float> remembered) {
+    if (floors.empty()) {
+        return -1;
+    }
+
+    if (remembered.has_value()) {
+        const int level = static_cast<int>(
+            std::lround(remembered.value() / data::floor_height));
+
+        for (std::size_t index = 0; index < floors.size(); ++index) {
+            const int stored = static_cast<int>(
+                std::lround(floors[index] / data::floor_height));
+
+            if (stored == level) {
+                return static_cast<int>(index);
+            }
+        }
+    }
+
+    return 0;
+}
+
+/** One character the host makes playable in its own room. */
+struct host_role {
+    std::string character_id;
+    bool unique = false;
+};
+
+/** The lobby form and the message shown beside it. */
+struct lobby_state {
+    std::array<char, net::name_capacity> room_name{};
+    int capacity = 0;
+    std::array<char, net::password_capacity> admin_password{};
+    int port = 0;
+    std::size_t map_index = 0;
+    bool map_selected = false;
+    std::size_t character_index = 0;
+    std::array<char, net::name_capacity> join_address{};
+    std::array<char, message_capacity> message{};
+
+    /** The room supplies its own role list instead of each player's. */
+    bool host_roles = false;
+
+    /** The room hosts computer players driven by the configured online chat
+        model; the setting travels with the room configuration. */
+    bool bots = false;
+
+    bool role_list_open = false;
+
+    std::vector<host_role> prepared_roles;
+
+    /** The role list as it was when the modal opened, for a rollback. */
+    std::vector<host_role> prepared_snapshot;
+};
+
+/** Everything one running game instance owns. */
+struct state {
+    /** Out of line, so a translation unit that owns a `state` needs no header
+        of the pimpl types its unique pointers hold. */
+    state();
+
+    ~state();
+
+    engine::platform::app *app = nullptr;
+    engine::gpu::renderer *gpu = nullptr;
+    engine::ui::context *ui = nullptr;
+    std::unique_ptr<ui::settings_state> settings_view;
+    std::unique_ptr<ui::join_state> join_view;
+    std::unique_ptr<ui::new_game_state> new_view;
+    std::unique_ptr<ui::role_select_state> role_view;
+    std::unique_ptr<ui::card_list_state> editor_view;
+    std::unique_ptr<ui::character_state> character_view;
+    std::unique_ptr<ui::map_state> map_view;
+    std::unique_ptr<ui::scene_state> scene_view;
+    std::unique_ptr<ui::script_state> script_view;
+    std::unique_ptr<ui::play_state> play_view;
+    std::unique_ptr<ui::overlay_state> overlays;
+
+    /** The About page keeps its view state by value, so entering it needs no
+        per-screen allocation. */
+    ui::about_state about;
+
+    engine::gpu::texture_id github_icon = engine::gpu::texture_none;
+
+    /** The room the play screen draws and the actions it sends, pointing at
+        the live session or the recording playback; refreshed every frame. */
+    play::room *active_room = nullptr;
+
+    play::driver *active_driver = nullptr;
+
+    /** The one music owner of this game instance; every screen that starts or
+        stops audio goes through it so an owner change never cuts a track. */
+    std::unique_ptr<play::music_director> music;
+
+    /** The replay timeline readout the play screen draws, refreshed from the
+        playback engine every frame. */
+    bool play_loading = false;
+
+    bool play_failed = false;
+    bool play_paused = false;
+    bool play_seeking = false;
+    double play_position = 0.0;
+    double play_duration = 0.0;
+    bool return_menu_confirm_open = false;
+    float return_menu_confirm_alpha = 0.0f;
+    bool language_changed = false;
+    std::unique_ptr<manotete::game::assets::cache> assets;
+    engine::media::audio *audio = nullptr;
+    std::unique_ptr<manotete::game::data::store> data;
+    engine::core::settings settings;
+    std::array<char, net::name_capacity> nickname_buffer{};
+    std::string settings_path;
+    bool inference_available = false;
+    bool translation_available = false;
+    std::string version;
+
+    screen current_screen = screen::Menu;
+    screen pending_screen = screen::Menu;
+    float transition_alpha = 0.0f;
+    bool transition_pending = false;
+
+    /** Cache keys the transition keeps black for until they are in VRAM, so a
+        screen never fades in over images that are still decoding. */
+    std::vector<std::string> transition_assets;
+
+    /** Set when the transition has just revealed the recording manager: that
+        screen also stays black while the library finishes the deletions it
+        queued earlier, so a recording about to be pruned never shows up. */
+    bool transition_library_hold = false;
+
+    /** Set when a teardown must release the whole texture cache, and cleared
+        by the controller once the screen is fully covered: dropping textures
+        while the outgoing screen still draws them paints the fallback colour
+        over the frame, which reads as a white flash instead of a fade. */
+    bool assets_release_pending = false;
+
+    character_editor_state character_editor;
+    map_editor_state map_editor;
+    script_editor_state script_editor;
+    lobby_state lobby;
+    std::unique_ptr<manotete::game::net::session> session;
+
+    /** Probes the saved servers for the join screen; idle outside that screen.
+     */
+    std::unique_ptr<manotete::game::net::server_browser> server_browser;
+
+    /** The live session wrapped as the play driver, so no screen builds a
+        network message; rebuilt whenever the room is replaced. */
+    std::unique_ptr<play::net_driver> session_driver;
+
+    bool fullscreen = false;
+
+    bool delete_confirm_open = false;
+    delete_kind delete_type = delete_kind::None;
+    std::size_t delete_index = 0;
+
+    float fps = 0.0f;
+    std::uint64_t fps_window_start_ns = 0;
+    std::uint64_t last_frame_ns = 0;
+    std::uint32_t fps_frame_count = 0;
+
+    SDL_Mutex *dialog_mutex = nullptr;
+    std::string dialog_path;
+    dialog_kind dialog_type = dialog_kind::None;
+    std::string dialog_filter_name;
+    std::string dialog_filter_pattern;
+    SDL_DialogFileFilter dialog_filter{};
+
+    std::unique_ptr<engine::core::task_pool> tasks;
+    std::unique_ptr<engine::core::task_pool> online_tasks;
+    std::unique_ptr<manotete::game::editor::import_job> import_job;
+
+    /** The script editor's background voice work and the inference session it
+        reuses, owned here so leaving the editor releases the bridge instead of
+        keeping it for the life of the process. */
+    std::shared_ptr<ui::script_voice::job_manager> script_voice_jobs;
+
+    /** The preset modal's dry voice preview, owned here so closing the modal
+        and destroying the state stop it through the same owner. */
+    std::unique_ptr<ui::voice_preview> preset_voice_preview;
+
+    /** The shared error dialog; file and export failures both show through it
+        so the player never gets several overlapping popups. */
+    bool error_open = false;
+
+    float import_phase = 0.0f;
+
+    std::unique_ptr<package_import_job> package_job;
+    bool package_busy = false;
+    std::unique_ptr<package_export_job> package_export;
+    bool package_export_busy = false;
+    std::unique_ptr<script_package_job> script_package;
+    package_modal package_modal_active = package_modal::None;
+    std::string package_message;
+    std::string package_overwrite_text;
+    std::size_t package_revision = 0;
+
+    /** The recording chosen for an export, captured when its save dialog
+        opens, because the dialog result arrives later. */
+    std::size_t recording_export_index = 0;
+
+    /** Recording, playback and menu background state. These are declared after
+        the worker pools they use, so their destructors still see a live pool.
+     */
+    std::unique_ptr<ui::menu_background> menu_background;
+
+    std::unique_ptr<ui::menu_background> menu_background_next;
+    std::string menu_background_directory;
+
+    /** Directories still to be played, drawn at random without repeats; the
+        bag is refilled once it runs out so a short library never replays the
+        same recording twice in a row. */
+    std::vector<std::string> menu_background_queue;
+
+    std::vector<std::string> menu_background_failed;
+
+    std::unique_ptr<ui::recording_manager_state> recording_view;
+    std::unique_ptr<recording::library> recordings;
+    std::unique_ptr<recording::recorder> recorder;
+    std::unique_ptr<recording::playback> playback;
+
+    bool menu_background_started = false;
+
+    /** Set when the menu was entered while the session recording was still
+        finalizing: the short-recording sweep and the rescan wait for it, so a
+        recording that is about to be deleted is never listed or played. */
+    bool menu_cleanup_pending = false;
+
+    /** The controller applies this cover to every screen, so a menu-only
+        loading state must not darken a normal screen. */
+    float menu_cover = 0.0f;
+};
+
+void set_screen(state &game, screen target);
+void save_settings(state &game);
+
+/** Redirects the saved lobby character and prepared roles to a character whose
+    folder id changed; true when anything referenced the old id. */
+bool remap_lobby_character(state &game, std::string_view old_id,
+                           std::string_view new_id);
+
+void apply_title(state &game);
+void apply_display_mode(state &game, int display_mode);
+std::string absolute_path(state &game, const std::string &relative);
+
+void open_dialog(state &game, dialog_kind kind, std::string_view filter_key,
+                 const char *pattern);
+
+void open_save_dialog(state &game, dialog_kind kind,
+                      std::string_view filter_key, const char *pattern,
+                      const std::string &suggested_name = {});
+
+/** Builds a safe package file name from an entity name and id. */
+std::string package_export_filename(const std::string &name,
+                                    const std::string &id,
+                                    const char *extension);
+
+/** Closes the active package dialog and cancels a pending import when needed.
+ */
+void close_package_modal(state &game);
+
+/** Approves an overwrite and submits the pending package import. */
+void confirm_package_overwrite(state &game);
+
+/** Starts a map or character package import from a chosen path. */
+void start_package_import(state &game, const std::string &path,
+                          dialog_kind kind);
+
+/** Collects a finished package probe or import on the main thread. */
+void poll_package_import(state &game);
+
+/** Collects a finished package export on the main thread. */
+void poll_package_export(state &game);
+
+/** Writes a map or character package to the chosen path. */
+void export_package(state &game, const std::string &path, dialog_kind kind);
+
+/** Starts a script package import or export on the worker pool, so a big
+    package never freezes the frame it was picked from. */
+void import_script_package(state &game, const std::string &path);
+
+void export_script_package(state &game, const std::string &path);
+
+/** Collects a finished script package job and shows its result. */
+void poll_script_package(state &game);
+
+/** The room the play screen draws: the live session or the recording
+    playback, whichever is running. */
+play::room *active_play_room(state &game);
+
+/** The actions the play screen sends to the live session or the recording
+    playback. */
+play::driver *active_play_driver(state &game);
+
+/** True on the play screen and on the replay screen. */
+bool play_screen_active(const state &game);
+
+/** Starts playing one recording on the replay screen. */
+void start_recording_playback(state &game, const std::string &directory);
+
+/** Jumps the replay timeline; the playback prepares the new state on a worker
+    and pauses while the user drags. */
+void request_replay_seek(state &game, double seconds);
+
+/** Pauses or resumes the recording playback. */
+void request_replay_pause_toggle(state &game);
+
+/** Leaves the replay screen, releasing its playback and room resources. */
+void stop_recording_playback(state &game);
+
+/** Starts the random recording that fills the main menu background, if any
+    recording is playable, and queues the short-recording cleanup. While the
+    session recording is still finalizing, the cleanup and the listing both wait
+    for it and the menu stays covered until they settle. Runs its listing and
+    loading on worker threads; returning from a normal screen keeps the
+    recording already playing. */
+void refresh_menu_background(state &game);
+
+/** Advances the menu backdrop on every screen: audio, playback and scene
+    switches keep running until a play screen stops it. The black cover is
+    driven only while the menu is visible. */
+void update_menu_background(state &game);
+
+/** Releases the menu backdrop and its audio when loading or a playable room
+    takes over. */
+void stop_menu_background(state &game);
+
+/** Draws the main menu background behind the menu controls. */
+void draw_menu_background(state &game);
+
+/** Starts recording the session the game plays, once it entered the room. */
+void begin_session_recording(state &game);
+
+/** Explicitly saves the current recording when the game is left. */
+void end_session_recording(state &game);
+
+/** Advances recording, playback and menu background work. */
+void update_recording_flow(state &game);
+
+} // namespace manotete::game::core

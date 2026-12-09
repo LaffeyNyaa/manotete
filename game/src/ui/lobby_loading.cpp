@@ -1,16 +1,16 @@
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/ui/lobby_panel.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/ui/lobby_panel.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -160,4 +160,4 @@ void draw_loading(core::state &game) {
     draw_progress(frame, *current);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

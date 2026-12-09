@@ -1,4 +1,4 @@
-#include "mano/game/recording/replay_state.h"
+#include "manotete/game/recording/replay_state.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -7,16 +7,16 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/journal.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -427,4 +427,4 @@ engine::media::clip trim_voice(const engine::media::clip &clip,
     return result;
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

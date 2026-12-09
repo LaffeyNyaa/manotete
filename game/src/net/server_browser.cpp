@@ -1,4 +1,4 @@
-#include "mano/game/net/server_browser.h"
+#include "manotete/game/net/server_browser.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -15,12 +15,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/network/host.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/server_address.h"
+#include "manotete/engine/network/host.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/server_address.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr std::uint64_t probe_connect_timeout_ms = 4000;
@@ -227,7 +227,7 @@ void server_browser::impl::on_reply(probe_record &record,
     }
 
     if (wire_text(reply.game_version, game_version_capacity) !=
-        MANO_PROJECT_VERSION) {
+        MANOTETE_PROJECT_VERSION) {
         record.status.reach = server_reach::Incompatible;
         record.status.protocol_mismatch = false;
         record.status.latency_ms = 0;
@@ -556,4 +556,4 @@ bool remove_saved_server(core::state &game, std::size_t index) {
     return true;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

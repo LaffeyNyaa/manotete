@@ -1,14 +1,14 @@
-#include "mano/engine/ui/widgets.h"
+#include "manotete/engine/ui/widgets.h"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string_view>
 
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/widget_common.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/widget_common.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 using namespace widget_detail;
 
@@ -355,4 +355,4 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
     return activated;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

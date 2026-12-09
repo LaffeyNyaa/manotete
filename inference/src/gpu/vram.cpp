@@ -1,4 +1,4 @@
-#include "mano/inference/gpu/vram.h"
+#include "manotete/inference/gpu/vram.h"
 
 #include <cstddef>
 
@@ -7,7 +7,7 @@
 #include <windows.h>
 #endif
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 namespace {
 
 #if defined(_WIN32)
@@ -129,4 +129,4 @@ std::size_t vram_usable(const vram &usage) {
     return usage.free_bytes - reserve_bytes;
 }
 
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

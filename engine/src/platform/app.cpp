@@ -1,4 +1,4 @@
-#include "mano/engine/platform/app.h"
+#include "manotete/engine/platform/app.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -14,13 +14,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/image.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/image.h"
 
 #include "icon_embedded.h"
 
-namespace mano::engine::platform {
+namespace manotete::engine::platform {
 
 struct app::impl {
     SDL_Window *window = nullptr;
@@ -275,4 +275,4 @@ void app::stop() { impl_->running = false; }
 
 SDL_Window *app::window() const { return impl_->window; }
 
-} // namespace mano::engine::platform
+} // namespace manotete::engine::platform

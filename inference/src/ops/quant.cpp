@@ -1,13 +1,13 @@
-#include "mano/inference/ops/quant.h"
+#include "manotete/inference/ops/quant.h"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
-#include "mano/inference/ops/tensor_state.h"
+#include "manotete/inference/ops/tensor_state.h"
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 
 namespace {
 
@@ -231,4 +231,4 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
     return 0;
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

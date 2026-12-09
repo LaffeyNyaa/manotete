@@ -4,31 +4,31 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/storage.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_i18n.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/storage.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace file = mano::engine::platform::file;
-namespace i18n_keys = mano::engine::i18n::key;
+namespace file = manotete::engine::platform::file;
+namespace i18n_keys = manotete::engine::i18n::key;
 
-using mano::game::data::character;
-using mano::game::data::expression_delete;
-using mano::game::data::gender_kind;
-using mano::game::data::map;
-using mano::game::data::max_presets;
-using mano::game::data::preset;
-using mano::game::data::scene;
-using mano::game::data::store;
-using mano::game::data::term;
-using mano::game::data::tts_language;
-using mano::tests::localized;
-using mano::tests::write_file;
+using manotete::game::data::character;
+using manotete::game::data::expression_delete;
+using manotete::game::data::gender_kind;
+using manotete::game::data::map;
+using manotete::game::data::max_presets;
+using manotete::game::data::preset;
+using manotete::game::data::scene;
+using manotete::game::data::store;
+using manotete::game::data::term;
+using manotete::game::data::tts_language;
+using manotete::tests::localized;
+using manotete::tests::write_file;
 
 const std::string persona_text =
     "你是雪乃，\n性格冷淡，说话简短。\nAlways stay in character.";
@@ -40,7 +40,7 @@ const std::string greeting_text = "你好，今天天气不错。";
 } // namespace
 
 TEST_CASE("store creates and deletes characters", "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
     store user_store(user_dir);
     REQUIRE(user_store.characters().empty());
@@ -61,7 +61,7 @@ TEST_CASE("store creates and deletes characters", "[data_io]") {
 }
 
 TEST_CASE("character roundtrips through the user directory", "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
 
     {
@@ -130,7 +130,7 @@ TEST_CASE("character roundtrips through the user directory", "[data_io]") {
 }
 
 TEST_CASE("load_characters parses stored json", "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
     const std::string character_dir = file::join(user_dir, "characters/c_1");
     file::make_dir(character_dir);
@@ -172,7 +172,7 @@ TEST_CASE("load_characters parses stored json", "[data_io]") {
 }
 
 TEST_CASE("loaders ignore empty folders and cap presets", "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
 
     SECTION("directories without their json are skipped") {
@@ -210,7 +210,7 @@ TEST_CASE("loaders ignore empty folders and cap presets", "[data_io]") {
 }
 
 TEST_CASE("load_maps parses stored json", "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
     const std::string map_dir = file::join(user_dir, "maps/m_1");
     file::make_dir(map_dir);
@@ -275,7 +275,7 @@ TEST_CASE("load_maps parses stored json", "[data_io]") {
 }
 
 TEST_CASE("map background persists through a save and reload", "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
 
     const std::string written =
@@ -303,7 +303,7 @@ TEST_CASE("map background persists through a save and reload", "[data_io]") {
 
 TEST_CASE("expression_delete drops the sprite file once unreferenced",
           "[data_io]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &user_dir = temp.path();
     store user_store(user_dir);
     character &created = user_store.character_create();

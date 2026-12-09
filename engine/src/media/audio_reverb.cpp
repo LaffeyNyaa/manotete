@@ -4,9 +4,9 @@
 #include <memory>
 #include <vector>
 
-#include "mano/engine/media/reverb.h"
+#include "manotete/engine/media/reverb.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -265,4 +265,4 @@ void voice_reverb::frame(float &left, float &right) {
     right += wet;
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

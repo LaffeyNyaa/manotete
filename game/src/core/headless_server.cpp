@@ -9,19 +9,19 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/settings.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/game/assets/voice.h"
-#include "mano/game/core/headless.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/session.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/settings.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/game/assets/voice.h"
+#include "manotete/game/core/headless.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/session.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 namespace {
 
 /** The map the room opens, matched by its display name the way the map card
@@ -295,4 +295,4 @@ bool headless_server::tick() {
 
 bool headless_server::failed() const { return impl_->failed; }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

@@ -6,22 +6,22 @@
 #include <unordered_map>
 #include <vector>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screen_assets.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screen_assets.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -362,7 +362,7 @@ void draw_character_list(core::state &game) {
                .plus_label = engine::i18n::key::characterNew,
                .import_kind = core::dialog_kind::CharacterImport,
                .import_filter = engine::i18n::key::packageFilterCharacter,
-               .import_extension = "manocharacter",
+               .import_extension = "manotetecharacter",
                .import_id = widget_key("char-import"),
                .card_family = "char-card",
                .scroll_id = widget_key("char-list-scroll"),
@@ -382,7 +382,7 @@ void draw_map_list(core::state &game) {
                          .plus_label = engine::i18n::key::mapNew,
                          .import_kind = core::dialog_kind::MapImport,
                          .import_filter = engine::i18n::key::packageFilterMap,
-                         .import_extension = "manomap",
+                         .import_extension = "manotetemap",
                          .import_id = widget_key("map-import"),
                          .card_family = "map-card",
                          .scroll_id = widget_key("map-list-scroll"),
@@ -394,4 +394,4 @@ void draw_map_list(core::state &game) {
                          .open_edit = enter_map_edit});
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

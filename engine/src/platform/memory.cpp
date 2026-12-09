@@ -1,4 +1,4 @@
-#include "mano/engine/platform/memory.h"
+#include "manotete/engine/platform/memory.h"
 
 #include <charconv>
 #include <cstddef>
@@ -7,7 +7,7 @@
 #include <string>
 #include <system_error>
 
-namespace mano::engine::platform {
+namespace manotete::engine::platform {
 
 namespace {
 
@@ -74,4 +74,4 @@ std::optional<std::size_t> peak_resident_bytes() {
 #endif
 }
 
-} // namespace mano::engine::platform
+} // namespace manotete::engine::platform

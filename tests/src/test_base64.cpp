@@ -3,12 +3,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/online/base64.h"
+#include "manotete/engine/online/base64.h"
 
 namespace {
 
-using mano::engine::online::base64_decode;
-using mano::engine::online::base64_encode;
+using manotete::engine::online::base64_decode;
+using manotete::engine::online::base64_encode;
 
 struct base64_vector {
     std::string_view plain;

@@ -4,27 +4,27 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/rename.h"
-#include "mano/game/data/script.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/rename.h"
+#include "manotete/game/data/script.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace file = mano::engine::platform::file;
+namespace file = manotete::engine::platform::file;
 
-using mano::game::data::character;
-using mano::game::data::character_rename;
-using mano::game::data::map;
-using mano::game::data::map_rename;
-using mano::game::data::script_document;
-using mano::game::data::script_line;
-using mano::game::data::script_rename;
-using mano::game::data::startup_renames;
-using mano::game::data::store;
-using mano::tests::write_file;
+using manotete::game::data::character;
+using manotete::game::data::character_rename;
+using manotete::game::data::map;
+using manotete::game::data::map_rename;
+using manotete::game::data::script_document;
+using manotete::game::data::script_line;
+using manotete::game::data::script_rename;
+using manotete::game::data::startup_renames;
+using manotete::game::data::store;
+using manotete::tests::write_file;
 
 using rename_pair = std::pair<std::string, std::string>;
 
@@ -32,7 +32,7 @@ using rename_pair = std::pair<std::string, std::string>;
 
 TEST_CASE("startup migration renames legacy folders to display names",
           "[data][migration]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
 
     write_file(
         file::join(user_dir, "characters/c_1/character.json"),
@@ -93,12 +93,12 @@ TEST_CASE("startup migration renames legacy folders to display names",
                 "scripts/序章/voices/s001_l001.mp3");
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("startup migration appends a suffix to folded duplicates",
           "[data][migration]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
 
     write_file(file::join(user_dir, "characters/x1/character.json"),
                R"({"id": "x1", "name": "Alice"})");
@@ -127,12 +127,12 @@ TEST_CASE("startup migration appends a suffix to folded duplicates",
         REQUIRE(reopened.characters()[1].name == "alice 2");
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("startup migration swaps folders through staged moves",
           "[data][migration]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
 
     write_file(file::join(user_dir, "characters/a/character.json"),
                R"({"id": "a", "name": "B"})");
@@ -167,12 +167,12 @@ TEST_CASE("startup migration swaps folders through staged moves",
         REQUIRE(has_a);
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("startup migration repairs names unusable as folders",
           "[data][migration]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
 
     write_file(file::join(user_dir, "characters/old/character.json"),
                R"({"id": "old", "name": "a:b."})");
@@ -186,11 +186,11 @@ TEST_CASE("startup migration repairs names unusable as folders",
         REQUIRE_FALSE(file::exists(data.path("characters/old")));
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }
 
 TEST_CASE("renaming cascades through scripts", "[data][migration][rename]") {
-    const std::string user_dir = mano::tests::make_temp_dir();
+    const std::string user_dir = manotete::tests::make_temp_dir();
 
     {
         store data(user_dir);
@@ -243,5 +243,5 @@ TEST_CASE("renaming cascades through scripts", "[data][migration][rename]") {
         REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.mp3");
     }
 
-    mano::tests::remove_temp_dir(user_dir);
+    manotete::tests::remove_temp_dir(user_dir);
 }

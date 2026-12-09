@@ -8,15 +8,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/session_messages_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/session_messages_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Turns a guest away while the host has not reached its role cards, so nobody
@@ -184,7 +184,7 @@ void handle_net_event(session &session_data, bool from_server,
                   session_data.game->settings.nickname);
 
         wire_copy(hello.game_version, sizeof(hello.game_version),
-                  MANO_PROJECT_VERSION);
+                  MANOTETE_PROJECT_VERSION);
 
         client_send(session_data, msg::Hello, &hello, sizeof(hello));
         break;
@@ -206,4 +206,4 @@ void handle_net_event(session &session_data, bool from_server,
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

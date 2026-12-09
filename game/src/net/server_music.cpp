@@ -9,15 +9,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/net/server.h"
-#include "mano/game/play/music.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/play/music.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr std::size_t no_index = SIZE_MAX;
@@ -303,4 +303,4 @@ void broadcast_global_music(session &session_data, std::uint32_t index) {
                                          sizeof(message), false);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

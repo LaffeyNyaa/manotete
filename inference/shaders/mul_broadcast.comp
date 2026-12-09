@@ -4,7 +4,7 @@
  * w[w_off + c]. Convnext gamma, layer scale and SE gate.
  *
  * Dispatch: x = ceil(rows * dim / 64), y = z = 1, workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = rows, u_dim = dim
  *     u_aux0 = x offset, u_aux1 = weight offset, u_aux2 = out offset
  *   binding 1: x f32 buffer
@@ -14,7 +14,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -33,9 +33,9 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
-layout(std430, binding = 2) buffer mano_w { float mano_w_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
+layout(std430, binding = 2) buffer manotete_w { float manotete_w_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
 
 void main() {
     uint idx = gl_GlobalInvocationID.x;
@@ -45,5 +45,5 @@ void main() {
     }
 
     uint c = idx % u_dim;
-    mano_out_data[u_aux2 + idx] = mano_x_data[u_aux0 + idx] * mano_w_data[u_aux1 + c];
+    manotete_out_data[u_aux2 + idx] = manotete_x_data[u_aux0 + idx] * manotete_w_data[u_aux1 + c];
 }

@@ -8,18 +8,18 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_format.h"
-#include "mano/engine/media/audio_normalize.h"
-#include "mano/engine/media/image.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/data/script.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/error_report.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_format.h"
+#include "manotete/engine/media/audio_normalize.h"
+#include "manotete/engine/media/image.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/error_report.h"
 
-namespace mano::game::editor {
+namespace manotete::game::editor {
 
 namespace {
 
@@ -763,4 +763,4 @@ void poll_import(core::state &game) {
     apply_import(game, *job);
 }
 
-} // namespace mano::game::editor
+} // namespace manotete::game::editor

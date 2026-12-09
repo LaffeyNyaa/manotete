@@ -1,4 +1,4 @@
-#include "mano/game/recording/package.h"
+#include "manotete/game/recording/package.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -15,13 +15,13 @@
 #include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recording_io.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recording_io.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 using recorder_detail::fail;
 
@@ -375,7 +375,7 @@ bool export_archive(const std::string &directory, const std::string &output,
     }
 
     if (engine::platform::file::is_content_uri(output)) {
-        temp_file temporary(temporary_path(".mano_uri_export_"));
+        temp_file temporary(temporary_path(".manotete_uri_export_"));
 
         if (!write_archive(temporary.path(), directory)) {
             return fail(error, engine::i18n::key::packageErrorSave);
@@ -425,7 +425,7 @@ bool import_archive(const std::string &source, const std::string &root,
     std::string local = source;
 
     if (engine::platform::file::is_content_uri(source)) {
-        temporary.set(temporary_path(".mano_uri_import_"));
+        temporary.set(temporary_path(".manotete_uri_import_"));
 
         if (!engine::platform::file::copy_stream(source, temporary.path())) {
             return fail(error, engine::i18n::key::packageErrorOpen);
@@ -519,4 +519,4 @@ bool import_archive(const std::string &source, const std::string &root,
     return true;
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

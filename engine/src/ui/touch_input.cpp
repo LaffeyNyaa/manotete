@@ -1,9 +1,9 @@
-#include "mano/engine/ui/touch_input.h"
+#include "manotete/engine/ui/touch_input.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace mano::engine::ui::touch_detail {
+namespace manotete::engine::ui::touch_detail {
 
 namespace {
 
@@ -168,4 +168,4 @@ void cancel(state &value) {
     value.released = true;
 }
 
-} // namespace mano::engine::ui::touch_detail
+} // namespace manotete::engine::ui::touch_detail

@@ -1,4 +1,4 @@
-#include "mano/inference/tts/synthesizer.h"
+#include "manotete/inference/tts/synthesizer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,15 +9,15 @@
 #include <string>
 #include <vector>
 
-#include "mano/inference/log.h"
-#include "mano/inference/ops/tensor.h"
-#include "mano/inference/ops/weights.h"
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/synthesizer_state.h"
-#include "mano/inference/tts/weights.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/ops/tensor.h"
+#include "manotete/inference/ops/weights.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/synthesizer_state.h"
+#include "manotete/inference/tts/weights.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using ops::packed_weight;
 
@@ -314,4 +314,4 @@ bool synthesizer::gpu_attach(gpu::device &device, std::size_t budget_bytes) {
 
 void synthesizer::gpu_detach() { detach(impl_->gpu); }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

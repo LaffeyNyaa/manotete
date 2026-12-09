@@ -3,13 +3,13 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/roles.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/roles.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Records that a peer entered the room, so every later snapshot lists it and
@@ -93,7 +93,7 @@ void handle_hello(server_state &state, server_peer &peer,
         return;
     }
 
-    if (!game_version_matches(hello, MANO_PROJECT_VERSION)) {
+    if (!game_version_matches(hello, MANOTETE_PROJECT_VERSION)) {
         reject_peer(state, peer, engine::i18n::key::netGameVersionMismatch);
         return;
     }
@@ -234,4 +234,4 @@ void handle_enter(server_state &state, server_peer &peer,
 
 } // namespace server_detail
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

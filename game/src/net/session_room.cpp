@@ -6,15 +6,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/recording/recorder.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/recording/recorder.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** A served room copies the whole catalog into its own resource store, and that
@@ -160,4 +160,4 @@ void refresh_role_previews(session &session_data) {
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

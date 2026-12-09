@@ -1,8 +1,8 @@
-#include "mano/engine/ui/scale_policy.h"
+#include "manotete/engine/ui/scale_policy.h"
 
 #include <algorithm>
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 float target_ui_scale(int pixel_width, int pixel_height) {
     if (pixel_width <= 0 || pixel_height <= 0) {
@@ -16,4 +16,4 @@ float target_ui_scale(int pixel_width, int pixel_height) {
     return std::clamp(scale, ui_scale_min, ui_scale_max);
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

@@ -1,4 +1,4 @@
-#include "mano/game/ui/lobby_list.h"
+#include "manotete/game/ui/lobby_list.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -6,20 +6,20 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/lobby.h"
-#include "mano/game/net/server_browser.h"
-#include "mano/game/ui/room_count.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/lobby.h"
+#include "manotete/game/net/server_browser.h"
+#include "manotete/game/ui/room_count.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -407,4 +407,4 @@ bool server_dialogs_open(const join_state &view) {
            view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

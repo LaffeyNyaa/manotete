@@ -1,4 +1,4 @@
-#include "mano/game/data/library_index.h"
+#include "manotete/game/data/library_index.h"
 
 #include <algorithm>
 #include <atomic>
@@ -11,11 +11,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/digest_memo.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/digest_memo.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 namespace {
 
 std::string memo_directory(const std::string &user_dir) {
@@ -212,4 +212,4 @@ library_index::find(const engine::core::sha256_digest &digest) const {
     return found != impl_->by_digest.end() ? found->second : std::string{};
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

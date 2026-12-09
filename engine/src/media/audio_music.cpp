@@ -9,10 +9,10 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/media/audio_codec.h"
-#include "mano/engine/media/audio_state.h"
+#include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_state.h"
 
-namespace mano::engine::media::audio_detail {
+namespace manotete::engine::media::audio_detail {
 
 namespace {
 
@@ -453,4 +453,4 @@ bool take_music_failed(audio_state &state) {
     return state.music_fail_flag.exchange(false, std::memory_order_acq_rel);
 }
 
-} // namespace mano::engine::media::audio_detail
+} // namespace manotete::engine::media::audio_detail

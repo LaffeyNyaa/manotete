@@ -4,11 +4,11 @@
 #include <stdexcept>
 #include <vector>
 
-#include "mano/inference/tts/gpu_code2wav.h"
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/tts/gpu_code2wav.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
@@ -635,4 +635,4 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
                            0);
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

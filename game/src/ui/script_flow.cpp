@@ -1,16 +1,16 @@
-#include "mano/game/ui/script_flow.h"
+#include "manotete/game/ui/script_flow.h"
 
 #include <memory>
 
-#include "mano/game/core/state.h"
-#include "mano/game/ui/script_assets.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_modal.h"
-#include "mano/game/ui/script_voice.h"
-#include "mano/game/ui/state.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/script_assets.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_modal.h"
+#include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_flow {
+namespace manotete::game::ui::script_flow {
 
 void enter_list(core::state &game) {
     if (game.script_view == nullptr) {
@@ -79,4 +79,4 @@ bool escape(core::state &game) {
     return false;
 }
 
-} // namespace mano::game::ui::script_flow
+} // namespace manotete::game::ui::script_flow

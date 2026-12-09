@@ -1,4 +1,4 @@
-#include "mano/inference/model/gguf.h"
+#include "manotete/inference/model/gguf.h"
 
 #include <cstddef>
 #include <cstring>
@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/inference/model/gguf_state.h"
+#include "manotete/inference/model/gguf_state.h"
 
-namespace mano::inference::model {
+namespace manotete::inference::model {
 
 struct gguf::impl {
     gguf_state state;
@@ -160,4 +160,4 @@ std::vector<float> gguf::read_tensor_float(const gguf_tensor &tensor) const {
     return gguf_read_tensor_float(impl_->state, tensor);
 }
 
-} // namespace mano::inference::model
+} // namespace manotete::inference::model

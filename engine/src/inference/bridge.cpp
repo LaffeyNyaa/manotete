@@ -1,4 +1,4 @@
-#include "mano/engine/inference/bridge.h"
+#include "manotete/engine/inference/bridge.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -16,25 +16,25 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/digest_memo.h"
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/inference/log_forward.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/wav.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/inference/api.h"
+#include "manotete/engine/core/digest_memo.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/inference/log_forward.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/wav.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/inference/api.h"
 
-namespace mano::engine::inference {
+namespace manotete::engine::inference {
 
 namespace {
 
 #if defined(_WIN32)
-constexpr const char *inference_module = "mano_inference.dll";
+constexpr const char *inference_module = "manotete_inference.dll";
 #else
-constexpr const char *inference_module = "libmano_inference.so";
+constexpr const char *inference_module = "libmanotete_inference.so";
 #endif
 
 constexpr const char *inference_backbone =
@@ -66,37 +66,37 @@ void copy_term_text(char (&destination)[256], const std::string &text) {
     destination[length] = '\0';
 }
 
-using create_fn = mano_inference *(*)(const char *backbone_path,
-                                      const char *mmproj_path,
-                                      std::int32_t gpu_layers,
-                                      bool (*cancelled)(void *), void *);
+using create_fn = manotete_inference *(*)(const char *backbone_path,
+                                          const char *mmproj_path,
+                                          std::int32_t gpu_layers,
+                                          bool (*cancelled)(void *), void *);
 
-using create_translation_fn = mano_inference *(*)(const char *model_path,
-                                                  std::int32_t gpu_layers,
-                                                  bool (*cancelled)(void *),
-                                                  void *);
+using create_translation_fn = manotete_inference *(*)(const char *model_path,
+                                                      std::int32_t gpu_layers,
+                                                      bool (*cancelled)(void *),
+                                                      void *);
 
-using destroy_fn = void (*)(mano_inference *handle);
+using destroy_fn = void (*)(manotete_inference *handle);
 
 using synthesize_stream_fn =
-    bool (*)(mano_inference *handle, const char *text, const char *language,
+    bool (*)(manotete_inference *handle, const char *text, const char *language,
              const void *speaker_data, std::size_t speaker_size,
              bool (*cancelled)(void *), void *cancelled_userdata,
-             mano_audio_chunk_callback on_chunk, void *chunk_userdata);
+             manotete_audio_chunk_callback on_chunk, void *chunk_userdata);
 
-using prepare_speaker_fn = bool (*)(mano_inference *handle,
+using prepare_speaker_fn = bool (*)(manotete_inference *handle,
                                     const void *speaker_data,
                                     std::size_t speaker_size,
                                     bool (*cancelled)(void *), void *);
 
-using extract_speaker_fn = bool (*)(mano_inference *handle,
+using extract_speaker_fn = bool (*)(manotete_inference *handle,
                                     const void *speaker_data,
                                     std::size_t speaker_size,
                                     bool (*cancelled)(void *), void *,
                                     float **out_embedding,
                                     std::size_t *out_float_count);
 
-using inject_speaker_fn = bool (*)(mano_inference *handle,
+using inject_speaker_fn = bool (*)(manotete_inference *handle,
                                    const float *embedding,
                                    std::size_t float_count,
                                    const void *speaker_data,
@@ -104,22 +104,22 @@ using inject_speaker_fn = bool (*)(mano_inference *handle,
 
 using free_fn = void (*)(void *memory);
 
-using load_translation_fn = bool (*)(mano_inference *handle,
+using load_translation_fn = bool (*)(manotete_inference *handle,
                                      const char *model_path,
                                      std::int32_t gpu_layers,
                                      bool (*cancelled)(void *), void *);
 
-using unload_translation_fn = void (*)(mano_inference *handle);
+using unload_translation_fn = void (*)(manotete_inference *handle);
 
-using translate_fn = bool (*)(mano_inference *handle, const char *text,
+using translate_fn = bool (*)(manotete_inference *handle, const char *text,
                               const char *target_language,
                               const term_blob *terms, std::size_t term_count,
                               bool (*cancelled)(void *),
                               void *cancelled_userdata, char **out_text);
 
-using set_log_fn = void (*)(mano_log_callback callback, void *userdata);
+using set_log_fn = void (*)(manotete_log_callback callback, void *userdata);
 
-void log_trampoline(void *, mano_log_level level, mano_log_stage stage,
+void log_trampoline(void *, manotete_log_level level, manotete_log_stage stage,
                     std::int64_t first, std::int64_t second, std::int64_t third,
                     const char *text) {
     forward_log(level, stage, first, second, third, text);
@@ -207,7 +207,7 @@ struct bridge::impl {
     unload_translation_fn unload_translation = nullptr;
     translate_fn translate = nullptr;
     set_log_fn set_log = nullptr;
-    mano_inference *handle = nullptr;
+    manotete_inference *handle = nullptr;
     bool translation_loaded = false;
     std::mutex cache_lock;
     std::deque<speaker_entry> speaker_cache;
@@ -337,25 +337,25 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
     state->open_module();
 
     state->create_translation = load_function<create_translation_fn>(
-        state->module, "mano_inference_create_translation");
+        state->module, "manotete_inference_create_translation");
 
     state->destroy =
-        load_function<destroy_fn>(state->module, "mano_inference_destroy");
+        load_function<destroy_fn>(state->module, "manotete_inference_destroy");
 
     state->free_memory =
-        load_function<free_fn>(state->module, "mano_inference_free");
+        load_function<free_fn>(state->module, "manotete_inference_free");
 
     state->load_translation = load_function<load_translation_fn>(
-        state->module, "mano_inference_load_translation");
+        state->module, "manotete_inference_load_translation");
 
     state->unload_translation = load_function<unload_translation_fn>(
-        state->module, "mano_inference_unload_translation");
+        state->module, "manotete_inference_unload_translation");
 
-    state->translate =
-        load_function<translate_fn>(state->module, "mano_inference_translate");
+    state->translate = load_function<translate_fn>(
+        state->module, "manotete_inference_translate");
 
     state->set_log =
-        load_function<set_log_fn>(state->module, "mano_inference_set_log");
+        load_function<set_log_fn>(state->module, "manotete_inference_set_log");
 
     if (state->create_translation == nullptr || state->destroy == nullptr ||
         state->free_memory == nullptr || state->unload_translation == nullptr ||
@@ -397,36 +397,38 @@ bridge::bridge() : impl_(std::make_unique<impl>()) {
     api.open_digests();
     api.open_module();
 
-    api.create = load_function<create_fn>(api.module, "mano_inference_create");
+    api.create =
+        load_function<create_fn>(api.module, "manotete_inference_create");
 
     api.destroy =
-        load_function<destroy_fn>(api.module, "mano_inference_destroy");
+        load_function<destroy_fn>(api.module, "manotete_inference_destroy");
 
     api.synthesize_stream = load_function<synthesize_stream_fn>(
-        api.module, "mano_inference_synthesize_stream");
+        api.module, "manotete_inference_synthesize_stream");
 
-    api.free_memory = load_function<free_fn>(api.module, "mano_inference_free");
+    api.free_memory =
+        load_function<free_fn>(api.module, "manotete_inference_free");
 
     api.prepare_speaker = load_function<prepare_speaker_fn>(
-        api.module, "mano_inference_prepare_speaker");
+        api.module, "manotete_inference_prepare_speaker");
 
     api.extract_speaker = load_function<extract_speaker_fn>(
-        api.module, "mano_inference_extract_speaker");
+        api.module, "manotete_inference_extract_speaker");
 
     api.inject_speaker = load_function<inject_speaker_fn>(
-        api.module, "mano_inference_inject_speaker");
+        api.module, "manotete_inference_inject_speaker");
 
     api.load_translation = load_function<load_translation_fn>(
-        api.module, "mano_inference_load_translation");
+        api.module, "manotete_inference_load_translation");
 
     api.unload_translation = load_function<unload_translation_fn>(
-        api.module, "mano_inference_unload_translation");
+        api.module, "manotete_inference_unload_translation");
 
     api.translate =
-        load_function<translate_fn>(api.module, "mano_inference_translate");
+        load_function<translate_fn>(api.module, "manotete_inference_translate");
 
     api.set_log =
-        load_function<set_log_fn>(api.module, "mano_inference_set_log");
+        load_function<set_log_fn>(api.module, "manotete_inference_set_log");
 
     if (api.create == nullptr || api.destroy == nullptr ||
         api.synthesize_stream == nullptr || api.free_memory == nullptr ||
@@ -653,4 +655,4 @@ bool bridge::translate(const std::string &text,
     return true;
 }
 
-} // namespace mano::engine::inference
+} // namespace manotete::engine::inference

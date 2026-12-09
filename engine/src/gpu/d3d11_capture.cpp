@@ -1,4 +1,4 @@
-#include "mano/engine/gpu/d3d11_capture.h"
+#include "manotete/engine/gpu/d3d11_capture.h"
 
 #include <cstddef>
 #include <cstring>
@@ -7,11 +7,11 @@
 #define WIN32_LEAN_AND_MEAN
 #include <d3d11.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/gpu/d3d11_common.h"
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/d3d11_common.h"
+#include "manotete/engine/i18n/locale.h"
 
-namespace mano::engine::gpu::d3d11_detail {
+namespace manotete::engine::gpu::d3d11_detail {
 
 namespace {
 
@@ -201,4 +201,4 @@ bool capture_surface_read(ID3D11DeviceContext *context,
     return true;
 }
 
-} // namespace mano::engine::gpu::d3d11_detail
+} // namespace manotete::engine::gpu::d3d11_detail

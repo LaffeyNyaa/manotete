@@ -53,7 +53,7 @@ def write_gradle_properties(apk: pathlib.Path, root: pathlib.Path) -> None:
         "android.useAndroidX=true",
         "android.nonTransitiveRClass=true",
         "android.suppressUnsupportedCompileSdk=36",
-        f"manoSdlJavaDir={(root / 'third_party' / 'sdl3' / 'android' / 'java').as_posix()}",
+        f"manoteteSdlJavaDir={(root / 'third_party' / 'sdl3' / 'android' / 'java').as_posix()}",
     ]
 
     (apk / "gradle.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")

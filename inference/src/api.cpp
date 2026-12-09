@@ -1,4 +1,4 @@
-#include "mano/inference/api.h"
+#include "manotete/inference/api.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,17 +9,17 @@
 #include <optional>
 #include <vector>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/gpu/vram.h"
-#include "mano/inference/log.h"
-#include "mano/inference/session.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/synthesizer.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/gpu/vram.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/session.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/synthesizer.h"
 
 namespace {
 
-using mano::inference::speaker_embedding;
-using mano::inference::speaker_inject;
+using manotete::inference::speaker_embedding;
+using manotete::inference::speaker_inject;
 
 constexpr std::int32_t warmup_frames = 2;
 constexpr std::uint32_t seed = 42;
@@ -67,7 +67,7 @@ std::int32_t frame_budget(const char *text) {
 }
 
 struct chunk_sink {
-    mano_audio_chunk_callback callback;
+    manotete_audio_chunk_callback callback;
     void *userdata;
     std::size_t frames;
 };
@@ -83,10 +83,11 @@ void chunk_forward(void *userdata, const float *samples,
     sink->frames += frame_count;
 }
 
-void warmup(mano_inference &inference, bool (*cancelled)(void *userdata),
+void warmup(manotete_inference &inference, bool (*cancelled)(void *userdata),
             void *cancelled_userdata) {
     try {
-        const std::vector<float> speaker(mano::inference::tts::spk_dim, 0.0F);
+        const std::vector<float> speaker(manotete::inference::tts::spk_dim,
+                                         0.0F);
 
         inference.tts->synthesize("a", "english", speaker, seed,
                                   static_cast<std::uint32_t>(warmup_frames),
@@ -95,56 +96,61 @@ void warmup(mano_inference &inference, bool (*cancelled)(void *userdata),
                                              cancelled(cancelled_userdata);
                                   });
 
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::WarmedUp);
-    } catch (const mano::inference::cancelled_error &) {
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::WarmedUp);
+    } catch (const manotete::inference::cancelled_error &) {
         throw;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Warning,
-                                    mano_log_stage::WarmupFailed);
+        manotete::inference::log_record(manotete_log_level::Warning,
+                                        manotete_log_stage::WarmupFailed);
     }
 }
 
 } // namespace
 
-void mano_inference_set_log(mano_log_callback callback, void *userdata) {
-    mano::inference::set_log_callback(callback, userdata);
+void manotete_inference_set_log(manotete_log_callback callback,
+                                void *userdata) {
+    manotete::inference::set_log_callback(callback, userdata);
 }
 
-mano_inference *mano_inference_create(const char *backbone_path,
-                                      const char *mmproj_path,
-                                      std::int32_t gpu_layers,
-                                      bool (*cancelled)(void *userdata),
-                                      void *cancelled_userdata) {
-    const mano::inference::cancel_scope scope(cancelled, cancelled_userdata);
+manotete_inference *manotete_inference_create(const char *backbone_path,
+                                              const char *mmproj_path,
+                                              std::int32_t gpu_layers,
+                                              bool (*cancelled)(void *userdata),
+                                              void *cancelled_userdata) {
+    const manotete::inference::cancel_scope scope(cancelled,
+                                                  cancelled_userdata);
 
     try {
         if (backbone_path == nullptr || mmproj_path == nullptr) {
-            mano::inference::log_record(mano_log_level::Error,
-                                        mano_log_stage::ModelPathMissing);
+            manotete::inference::log_record(
+                manotete_log_level::Error,
+                manotete_log_stage::ModelPathMissing);
 
             return nullptr;
         }
 
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::BackboneLoading,
-                                    backbone_path);
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::BackboneLoading,
+                                        backbone_path);
 
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::MmprojLoading, mmproj_path);
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::MmprojLoading,
+                                        mmproj_path);
 
-        auto inference = std::make_unique<mano_inference>();
+        auto inference = std::make_unique<manotete_inference>();
 
-        inference->tts = std::make_unique<mano::inference::tts::synthesizer>(
-            backbone_path, mmproj_path);
+        inference->tts =
+            std::make_unique<manotete::inference::tts::synthesizer>(
+                backbone_path, mmproj_path);
 
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
 
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::WeightsLoaded);
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::WeightsLoaded);
 
         const std::size_t budget =
-            mano::inference::prepare_device(*inference, gpu_layers);
+            manotete::inference::prepare_device(*inference, gpu_layers);
 
         if (gpu_layers != 0) {
             const bool attached =
@@ -154,62 +160,64 @@ mano_inference *mano_inference_create(const char *backbone_path,
             if (attached) {
                 const std::size_t used = inference->gpu->allocated_bytes();
 
-                mano::inference::log_record(
-                    mano_log_level::Info, mano_log_stage::GpuAttached,
+                manotete::inference::log_record(
+                    manotete_log_level::Info, manotete_log_stage::GpuAttached,
                     static_cast<std::int64_t>(budget > used ? budget - used
                                                             : 0));
             } else if (inference->gpu != nullptr) {
-                mano::inference::log_record(mano_log_level::Warning,
-                                            mano_log_stage::GpuAttachFailed);
+                manotete::inference::log_record(
+                    manotete_log_level::Warning,
+                    manotete_log_stage::GpuAttachFailed);
             }
         }
 
         inference->vram_budget = budget;
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
 
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::WarmingUp);
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::WarmingUp);
 
         warmup(*inference, cancelled, cancelled_userdata);
-        mano::inference::check_cancelled();
+        manotete::inference::check_cancelled();
 
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::SpeechModelReady);
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::SpeechModelReady);
 
         return inference.release();
-    } catch (const mano::inference::cancelled_error &) {
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::ModelLoadingCancelled);
+    } catch (const manotete::inference::cancelled_error &) {
+        manotete::inference::log_record(
+            manotete_log_level::Info,
+            manotete_log_stage::ModelLoadingCancelled);
 
         return nullptr;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::ModelLoadingFailed);
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::ModelLoadingFailed);
 
         return nullptr;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::ModelLoadingFailed);
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::ModelLoadingFailed);
 
         return nullptr;
     }
 }
 
-void mano_inference_destroy(mano_inference *inference) {
+void manotete_inference_destroy(manotete_inference *inference) {
     try {
         delete inference;
     } catch (...) {
     }
 }
 
-bool mano_inference_synthesize(mano_inference *inference, const char *text,
-                               const char *language, const void *speaker_data,
-                               std::size_t speaker_size,
-                               bool (*cancelled)(void *userdata),
-                               void *cancelled_userdata, float **out_samples,
-                               std::size_t *out_frame_count,
-                               std::int32_t *out_sample_rate) {
-    const mano::inference::cancel_scope scope(cancelled, cancelled_userdata);
+bool manotete_inference_synthesize(
+    manotete_inference *inference, const char *text, const char *language,
+    const void *speaker_data, std::size_t speaker_size,
+    bool (*cancelled)(void *userdata), void *cancelled_userdata,
+    float **out_samples, std::size_t *out_frame_count,
+    std::int32_t *out_sample_rate) {
+    const manotete::inference::cancel_scope scope(cancelled,
+                                                  cancelled_userdata);
 
     try {
         if (inference == nullptr || inference->tts == nullptr ||
@@ -223,7 +231,7 @@ bool mano_inference_synthesize(mano_inference *inference, const char *text,
         *out_frame_count = 0;
         *out_sample_rate = 0;
 
-        if (mano::inference::device_lost(*inference)) {
+        if (manotete::inference::device_lost(*inference)) {
             return false;
         }
 
@@ -237,7 +245,7 @@ bool mano_inference_synthesize(mano_inference *inference, const char *text,
 
         const std::int32_t budget = frame_budget(text);
 
-        const mano::inference::tts::synthesis result =
+        const manotete::inference::tts::synthesis result =
             inference->tts->synthesize(text, language, *speaker, seed,
                                        static_cast<std::uint32_t>(budget),
                                        [cancelled, cancelled_userdata] {
@@ -246,10 +254,10 @@ bool mano_inference_synthesize(mano_inference *inference, const char *text,
                                        });
 
         if (!result.completed || result.samples.empty()) {
-            mano::inference::log_record(
-                mano_log_level::Warning,
-                result.completed ? mano_log_stage::SynthesisNoSamples
-                                 : mano_log_stage::SynthesisBudgetReached);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                result.completed ? manotete_log_stage::SynthesisNoSamples
+                                 : manotete_log_stage::SynthesisBudgetReached);
 
             return false;
         }
@@ -268,30 +276,31 @@ bool mano_inference_synthesize(mano_inference *inference, const char *text,
         *out_frame_count = result.samples.size();
         *out_sample_rate = inference->tts->sample_rate();
         return true;
-    } catch (const mano::inference::cancelled_error &) {
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::SynthesisCancelled);
+    } catch (const manotete::inference::cancelled_error &) {
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::SynthesisCancelled);
 
         return false;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SynthesisFailed);
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::SynthesisFailed);
 
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SynthesisFailed);
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::SynthesisFailed);
 
         return false;
     }
 }
 
-bool mano_inference_synthesize_stream(
-    mano_inference *inference, const char *text, const char *language,
+bool manotete_inference_synthesize_stream(
+    manotete_inference *inference, const char *text, const char *language,
     const void *speaker_data, std::size_t speaker_size,
     bool (*cancelled)(void *userdata), void *cancelled_userdata,
-    mano_audio_chunk_callback on_chunk, void *chunk_userdata) {
-    const mano::inference::cancel_scope scope(cancelled, cancelled_userdata);
+    manotete_audio_chunk_callback on_chunk, void *chunk_userdata) {
+    const manotete::inference::cancel_scope scope(cancelled,
+                                                  cancelled_userdata);
 
     try {
         if (inference == nullptr || inference->tts == nullptr ||
@@ -300,7 +309,7 @@ bool mano_inference_synthesize_stream(
             return false;
         }
 
-        if (mano::inference::device_lost(*inference)) {
+        if (manotete::inference::device_lost(*inference)) {
             return false;
         }
 
@@ -328,44 +337,47 @@ bool mano_inference_synthesize_stream(
             });
 
         if (!completed) {
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::SynthesisBudgetReached);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::SynthesisBudgetReached);
 
             return false;
         }
 
         if (sink.frames == 0) {
-            mano::inference::log_record(mano_log_level::Warning,
-                                        mano_log_stage::SynthesisNoSamples);
+            manotete::inference::log_record(
+                manotete_log_level::Warning,
+                manotete_log_stage::SynthesisNoSamples);
 
             return false;
         }
 
         return true;
-    } catch (const mano::inference::cancelled_error &) {
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::SynthesisCancelled);
+    } catch (const manotete::inference::cancelled_error &) {
+        manotete::inference::log_record(manotete_log_level::Info,
+                                        manotete_log_stage::SynthesisCancelled);
 
         return false;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SynthesisFailed);
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::SynthesisFailed);
 
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SynthesisFailed);
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::SynthesisFailed);
 
         return false;
     }
 }
 
-bool mano_inference_prepare_speaker(mano_inference *inference,
-                                    const void *speaker_data,
-                                    std::size_t speaker_size,
-                                    bool (*cancelled)(void *userdata),
-                                    void *cancelled_userdata) {
-    const mano::inference::cancel_scope scope(cancelled, cancelled_userdata);
+bool manotete_inference_prepare_speaker(manotete_inference *inference,
+                                        const void *speaker_data,
+                                        std::size_t speaker_size,
+                                        bool (*cancelled)(void *userdata),
+                                        void *cancelled_userdata) {
+    const manotete::inference::cancel_scope scope(cancelled,
+                                                  cancelled_userdata);
 
     try {
         if (inference == nullptr || inference->tts == nullptr ||
@@ -373,39 +385,43 @@ bool mano_inference_prepare_speaker(mano_inference *inference,
             return false;
         }
 
-        if (mano::inference::device_lost(*inference)) {
+        if (manotete::inference::device_lost(*inference)) {
             return false;
         }
 
         return speaker_embedding(*inference, speaker_data, speaker_size,
                                  cancelled, cancelled_userdata)
             .has_value();
-    } catch (const mano::inference::cancelled_error &) {
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::SpeakerPrepareCancelled);
+    } catch (const manotete::inference::cancelled_error &) {
+        manotete::inference::log_record(
+            manotete_log_level::Info,
+            manotete_log_stage::SpeakerPrepareCancelled);
 
         return false;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerPrepareFailed);
+        manotete::inference::log_record(
+            manotete_log_level::Error,
+            manotete_log_stage::SpeakerPrepareFailed);
 
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerPrepareFailed);
+        manotete::inference::log_record(
+            manotete_log_level::Error,
+            manotete_log_stage::SpeakerPrepareFailed);
 
         return false;
     }
 }
 
-bool mano_inference_extract_speaker(mano_inference *inference,
-                                    const void *speaker_data,
-                                    std::size_t speaker_size,
-                                    bool (*cancelled)(void *userdata),
-                                    void *cancelled_userdata,
-                                    float **out_embedding,
-                                    std::size_t *out_float_count) {
-    const mano::inference::cancel_scope scope(cancelled, cancelled_userdata);
+bool manotete_inference_extract_speaker(manotete_inference *inference,
+                                        const void *speaker_data,
+                                        std::size_t speaker_size,
+                                        bool (*cancelled)(void *userdata),
+                                        void *cancelled_userdata,
+                                        float **out_embedding,
+                                        std::size_t *out_float_count) {
+    const manotete::inference::cancel_scope scope(cancelled,
+                                                  cancelled_userdata);
 
     try {
         if (inference == nullptr || inference->tts == nullptr ||
@@ -417,7 +433,7 @@ bool mano_inference_extract_speaker(mano_inference *inference,
         *out_embedding = nullptr;
         *out_float_count = 0;
 
-        if (mano::inference::device_lost(*inference)) {
+        if (manotete::inference::device_lost(*inference)) {
             return false;
         }
 
@@ -441,39 +457,42 @@ bool mano_inference_extract_speaker(mano_inference *inference,
         *out_embedding = block;
         *out_float_count = speaker->size();
         return true;
-    } catch (const mano::inference::cancelled_error &) {
-        mano::inference::log_record(mano_log_level::Info,
-                                    mano_log_stage::SpeakerExtractCancelled);
+    } catch (const manotete::inference::cancelled_error &) {
+        manotete::inference::log_record(
+            manotete_log_level::Info,
+            manotete_log_stage::SpeakerExtractCancelled);
 
         return false;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerExtractFailed);
+        manotete::inference::log_record(
+            manotete_log_level::Error,
+            manotete_log_stage::SpeakerExtractFailed);
 
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerExtractFailed);
+        manotete::inference::log_record(
+            manotete_log_level::Error,
+            manotete_log_stage::SpeakerExtractFailed);
 
         return false;
     }
 }
 
-bool mano_inference_inject_speaker(mano_inference *inference,
-                                   const float *embedding,
-                                   std::size_t float_count,
-                                   const void *speaker_data,
-                                   std::size_t speaker_size) {
+bool manotete_inference_inject_speaker(manotete_inference *inference,
+                                       const float *embedding,
+                                       std::size_t float_count,
+                                       const void *speaker_data,
+                                       std::size_t speaker_size) {
     try {
         if (inference == nullptr || inference->tts == nullptr ||
             embedding == nullptr || speaker_data == nullptr ||
             speaker_size == 0 ||
             float_count !=
-                static_cast<std::size_t>(mano::inference::tts::spk_dim)) {
+                static_cast<std::size_t>(manotete::inference::tts::spk_dim)) {
             return false;
         }
 
-        if (mano::inference::device_lost(*inference)) {
+        if (manotete::inference::device_lost(*inference)) {
             return false;
         }
 
@@ -482,22 +501,23 @@ bool mano_inference_inject_speaker(mano_inference *inference,
 
         return true;
     } catch (const std::exception &) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerInjectFailed);
+        manotete::inference::log_record(
+            manotete_log_level::Error, manotete_log_stage::SpeakerInjectFailed);
 
         return false;
     } catch (...) {
-        mano::inference::log_record(mano_log_level::Error,
-                                    mano_log_stage::SpeakerInjectFailed);
+        manotete::inference::log_record(
+            manotete_log_level::Error, manotete_log_stage::SpeakerInjectFailed);
 
         return false;
     }
 }
 
-bool mano_inference_query_vram(std::size_t *out_free, std::size_t *out_total) {
+bool manotete_inference_query_vram(std::size_t *out_free,
+                                   std::size_t *out_total) {
     try {
-        const std::optional<mano::inference::gpu::vram> probed =
-            mano::inference::gpu::probe_vram();
+        const std::optional<manotete::inference::gpu::vram> probed =
+            manotete::inference::gpu::probe_vram();
 
         if (!probed) {
             return false;
@@ -517,4 +537,4 @@ bool mano_inference_query_vram(std::size_t *out_free, std::size_t *out_total) {
     }
 }
 
-void mano_inference_free(void *memory) { std::free(memory); }
+void manotete_inference_free(void *memory) { std::free(memory); }

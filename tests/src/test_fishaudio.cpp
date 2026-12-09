@@ -10,15 +10,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/engine/online/pcm.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/ui/online_config_fields.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/engine/online/pcm.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/ui/online_config_fields.h"
 
 TEST_CASE("Fish sends the model as a header and the voice as a reference",
           "[fishaudio]") {
-    namespace online = mano::engine::online;
+    namespace online = manotete::engine::online;
     const std::string voice = "external-fish-voice-id";
 
     for (const std::string_view model : online::fishaudio_tts_model_ids) {
@@ -52,7 +52,7 @@ TEST_CASE("Fish sends the model as a header and the voice as a reference",
 
 TEST_CASE("Fish error and non-PCM responses never become audio",
           "[fishaudio]") {
-    using mano::engine::online::fishaudio_audio_response;
+    using manotete::engine::online::fishaudio_audio_response;
     REQUIRE(fishaudio_audio_response({200, "audio/pcm"}));
     REQUIRE(fishaudio_audio_response({200, "application/octet-stream"}));
     REQUIRE(fishaudio_audio_response({200, "Audio/PCM; charset=binary"}));
@@ -69,8 +69,8 @@ TEST_CASE("Fish error and non-PCM responses never become audio",
 
 TEST_CASE("PCM preserves every signed sample at every byte split",
           "[fishaudio]") {
-    using mano::engine::online::pcm16_feed;
-    using mano::engine::online::pcm16_state;
+    using manotete::engine::online::pcm16_feed;
+    using manotete::engine::online::pcm16_state;
     const std::string bytes("\x00\x00\xff\x7f\x00\x80\xff\xff\x34\x12", 10);
     const std::vector<std::int16_t> expected{0, 32767, -32768, -1, 4660};
 
@@ -102,7 +102,7 @@ TEST_CASE("PCM preserves every signed sample at every byte split",
 
 TEST_CASE("only Fish online synthesis can use a reference without a sample",
           "[fishaudio]") {
-    using mano::game::assets::voice_source_available;
+    using manotete::game::assets::voice_source_available;
     REQUIRE(voice_source_available(true, "fish-audio", "", "voice-id"));
     REQUIRE_FALSE(voice_source_available(false, "fish-audio", "", "voice-id"));
 
@@ -123,8 +123,8 @@ TEST_CASE("only Fish online synthesis can use a reference without a sample",
 
 TEST_CASE("Fish references bypass enrollment and never read the sample",
           "[fishaudio]") {
-    namespace assets = mano::game::assets;
-    const mano::engine::online::dashscope_client client;
+    namespace assets = manotete::game::assets;
+    const manotete::engine::online::dashscope_client client;
     assets::voice_online_config config;
     config.tts_provider = "fish-audio";
     std::map<std::string, std::string> voices;
@@ -159,7 +159,7 @@ TEST_CASE("Fish references bypass enrollment and never read the sample",
 
 TEST_CASE("speech model menus follow the provider and preserve old defaults",
           "[fishaudio]") {
-    namespace fields = mano::game::ui::online_config_fields;
+    namespace fields = manotete::game::ui::online_config_fields;
 
     const int fish =
         fields::provider_index_of(fields::stage::Tts, "fish-audio");
@@ -171,7 +171,7 @@ TEST_CASE("speech model menus follow the provider and preserve old defaults",
             "cosyvoice-v3.5-plus");
 
     REQUIRE(fields::tts_model_ids(fish).size() ==
-            mano::engine::online::fishaudio_tts_model_ids.size());
+            manotete::engine::online::fishaudio_tts_model_ids.size());
 
     for (const std::string &model : fields::tts_model_ids(fish)) {
         const int index =
@@ -186,8 +186,8 @@ TEST_CASE("speech model menus follow the provider and preserve old defaults",
 
 TEST_CASE("Fish without a voice ID never enrolls or reuses a sample clone",
           "[fishaudio]") {
-    namespace assets = mano::game::assets;
-    const mano::engine::online::dashscope_client client;
+    namespace assets = manotete::game::assets;
+    const manotete::engine::online::dashscope_client client;
     assets::voice_online_config config;
     config.tts_provider = "fish-audio";
     std::map<std::string, std::string> voices{{"previous-clone", "cached-id"}};
@@ -201,8 +201,9 @@ TEST_CASE("Fish without a voice ID never enrolls or reuses a sample clone",
 
                 .empty());
 
-        REQUIRE(error == mano::engine::i18n::tr(
-                             mano::engine::i18n::key::fishAudioVoiceMissing));
+        REQUIRE(error ==
+                manotete::engine::i18n::tr(
+                    manotete::engine::i18n::key::fishAudioVoiceMissing));
 
         REQUIRE(voices == before);
     }
@@ -213,6 +214,6 @@ TEST_CASE("Fish without a voice ID never enrolls or reuses a sample clone",
 
             .empty());
 
-    REQUIRE(error == mano::engine::i18n::tr(
-                         mano::engine::i18n::key::fishAudioVoiceMissing));
+    REQUIRE(error == manotete::engine::i18n::tr(
+                         manotete::engine::i18n::key::fishAudioVoiceMissing));
 }

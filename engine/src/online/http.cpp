@@ -1,4 +1,4 @@
-#include "mano/engine/online/http.h"
+#include "manotete/engine/online/http.h"
 
 #include <cstddef>
 #include <functional>
@@ -11,7 +11,7 @@
 
 #include <curl/curl.h>
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 namespace {
 
@@ -209,4 +209,4 @@ http_result http_client::send(
     return result;
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

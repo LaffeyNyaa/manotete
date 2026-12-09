@@ -3,10 +3,10 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 
 void server_state::service_uploads() {
     const std::uint64_t now = SDL_GetTicks();
@@ -243,4 +243,4 @@ void server_state::handle_upload_done(server_peer &peer) {
     try_accept(*this);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

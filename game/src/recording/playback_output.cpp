@@ -1,17 +1,17 @@
-#include "mano/game/recording/playback_output.h"
+#include "manotete/game/recording/playback_output.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-#include "mano/engine/media/audio.h"
-#include "mano/game/net/script_host.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/net/script_host.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/replay_state.h"
 
-namespace mano::game::recording::playback_detail {
+namespace manotete::game::recording::playback_detail {
 
 namespace {
 
@@ -87,4 +87,4 @@ void stop_owner_voices(engine::media::audio *audio, const void *owner) {
     }
 }
 
-} // namespace mano::game::recording::playback_detail
+} // namespace manotete::game::recording::playback_detail

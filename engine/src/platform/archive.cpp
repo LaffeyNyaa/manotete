@@ -1,13 +1,13 @@
-#include "mano/engine/platform/archive.h"
+#include "manotete/engine/platform/archive.h"
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/platform/archive_format.h"
+#include "manotete/engine/platform/archive_format.h"
 
-namespace mano::engine::platform::archive {
+namespace manotete::engine::platform::archive {
 
 bool read(const std::string &path, std::vector<entry> &entries) {
     return detail::read_zip(path, entries);
@@ -47,4 +47,4 @@ bool safe_relative(const std::string &value) {
     return true;
 }
 
-} // namespace mano::engine::platform::archive
+} // namespace manotete::engine::platform::archive

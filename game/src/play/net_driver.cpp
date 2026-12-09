@@ -1,4 +1,4 @@
-#include "mano/game/play/net_driver.h"
+#include "manotete/game/play/net_driver.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -6,11 +6,11 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/roles.h"
-#include "mano/game/net/session.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/roles.h"
+#include "manotete/game/net/session.h"
 
-namespace mano::game::play {
+namespace manotete::game::play {
 
 struct net_driver::impl {
     net::session *session = nullptr;
@@ -151,4 +151,4 @@ void net_driver::submit_script_play(std::string_view name, int teleport_scene) {
 
 void net_driver::submit_script_stop() { impl_->session->submit_script_stop(); }
 
-} // namespace mano::game::play
+} // namespace manotete::game::play

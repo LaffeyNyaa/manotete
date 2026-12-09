@@ -12,13 +12,13 @@
 #include <media/NdkMediaFormat.h>
 #include <sys/types.h>
 
-#include "mano/engine/video/android_muxer.h"
-#include "mano/engine/video/codec_input_layout.h"
-#include "mano/engine/video/encoder_platform.h"
-#include "mano/engine/video/video_bitrate.h"
-#include "mano/engine/video/yuv420.h"
+#include "manotete/engine/video/android_muxer.h"
+#include "manotete/engine/video/codec_input_layout.h"
+#include "manotete/engine/video/encoder_platform.h"
+#include "manotete/engine/video/video_bitrate.h"
+#include "manotete/engine/video/yuv420.h"
 
-namespace mano::engine::video::video_detail {
+namespace manotete::engine::video::video_detail {
 
 namespace {
 
@@ -641,4 +641,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder() {
 
 bool platform_encoder_available() { return true; }
 
-} // namespace mano::engine::video::video_detail
+} // namespace manotete::engine::video::video_detail

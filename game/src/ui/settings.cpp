@@ -6,13 +6,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -381,4 +381,4 @@ void draw_settings(core::state &game) {
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

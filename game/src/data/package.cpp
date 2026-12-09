@@ -1,4 +1,4 @@
-#include "mano/game/data/package.h"
+#include "manotete/game/data/package.h"
 
 #include <algorithm>
 #include <exception>
@@ -9,14 +9,14 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/package_shared.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/package_shared.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -72,7 +72,7 @@ std::string load_package(const std::string &package_path,
     std::string temporary;
 
     if (engine::platform::file::is_content_uri(package_path)) {
-        temporary = temporary_path(".mano_uri_read_");
+        temporary = temporary_path(".manotete_uri_read_");
 
         if (!engine::platform::file::copy_stream(package_path, temporary)) {
             engine::platform::file::remove(temporary);
@@ -196,4 +196,4 @@ package_probe_result probe_package(const std::string &package_path) {
     return result;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

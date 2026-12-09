@@ -3,12 +3,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/session.h"
-#include "mano/game/play/music.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/music.h"
 
 namespace {
 
-using namespace mano::game;
+using namespace manotete::game;
 
 } // namespace
 

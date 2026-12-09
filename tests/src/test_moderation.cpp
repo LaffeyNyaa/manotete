@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/moderation.h"
+#include "manotete/game/net/moderation.h"
 
 namespace {
 
-using mano::game::net::moderation_category;
-using mano::game::net::review_chat;
+using manotete::game::net::moderation_category;
+using manotete::game::net::review_chat;
 
 } // namespace
 

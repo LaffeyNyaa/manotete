@@ -1,11 +1,11 @@
-#include "mano/game/ui/script_edit_text_area.h"
+#include "manotete/game/ui/script_edit_text_area.h"
 
 #include <cstddef>
 
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -20,4 +20,4 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
         .changed;
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

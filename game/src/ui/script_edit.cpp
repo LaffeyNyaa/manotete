@@ -1,18 +1,18 @@
-#include "mano/engine/ui/theme.h"
-#include "mano/game/ui/online_api_dialog.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_panels.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_edit_stage.h"
-#include "mano/game/ui/script_export.h"
-#include "mano/game/ui/script_flow.h"
-#include "mano/game/ui/script_modal.h"
-#include "mano/game/ui/script_voice.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_edit_stage.h"
+#include "manotete/game/ui/script_export.h"
+#include "manotete/game/ui/script_flow.h"
+#include "manotete/game/ui/script_modal.h"
+#include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -125,4 +125,4 @@ void draw_script_edit(core::state &game) {
     draw_script_preview_black(game);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

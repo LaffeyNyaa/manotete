@@ -6,10 +6,10 @@
 #include <string>
 #include <vector>
 
-#include "mano/inference/tts/gpu_pipeline.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using model::transformer_block;
 using ops::packed_weight;
@@ -471,4 +471,4 @@ int backbone_prompt_logits(backbone &bb, runtime &execution,
     return backbone_logits(bb, execution, h_state.data(), logits);
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

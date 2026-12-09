@@ -12,20 +12,20 @@
  * output channels: the 32 lanes of a wavefront walk the first half of the
  * frames and the second half arrives at the same lane through a constant
  * shared offset, while the 8 wavefronts walk the channel pairs. For each pass
- * over mano_ic input channels the workgroup stages the input rows its frames
+ * over manotete_ic input channels the workgroup stages the input rows its frames
  * read and the weight rows its channels read into shared memory, both with
  * coalesced wavefronts. One shared weight row and one shared input row then
  * feed four products instead of one, and the shared memory pipe, which this
  * kernel runs out of first, moves four times the arithmetic per access.
  *
  * Shapes the staging cannot cover (depthwise taps, strided kernels, channel
- * counts that are not a multiple of the tile, windows wider than mano_row_max)
+ * counts that are not a multiple of the tile, windows wider than manotete_row_max)
  * fall back to reading straight from global memory. Both routes keep the same
  * i outer, k inner order, so results are identical either way.
  *
  * Dispatch: x = ceil(t_out / 64), y = ceil(out_channels / 16), z = 1,
  * workgroup 32x8x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = t_out, u_dim = in_channels, u_out = out_channels
  *     u_aux0 = kernel, u_aux1 = stride, u_aux2 = dilation, u_aux3 = padding
  *     u_aux4 = t_in, u_aux5 = groups
@@ -39,18 +39,18 @@
 
 layout(local_size_x = 32, local_size_y = 8, local_size_z = 1) in;
 
-const uint mano_frame_tile = 64u;
-const uint mano_out_tile = 16u;
-const uint mano_half_tile = 8u;
-const uint mano_threads = 256u;
-const uint mano_ic = 16u;
-const uint mano_istride = 17u;
-const uint mano_row_max = 120u;
-const uint mano_kmax = 8u;
-const uint mano_wstride = 128u;
-const uint mano_frame_span = 32u * mano_istride;
+const uint manotete_frame_tile = 64u;
+const uint manotete_out_tile = 16u;
+const uint manotete_half_tile = 8u;
+const uint manotete_threads = 256u;
+const uint manotete_ic = 16u;
+const uint manotete_istride = 17u;
+const uint manotete_row_max = 120u;
+const uint manotete_kmax = 8u;
+const uint manotete_wstride = 128u;
+const uint manotete_frame_span = 32u * manotete_istride;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -69,23 +69,23 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
-layout(std430, binding = 2) readonly buffer mano_w { uint mano_w_data[]; };
-layout(std430, binding = 3) buffer mano_b { float mano_b_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
+layout(std430, binding = 2) readonly buffer manotete_w { uint manotete_w_data[]; };
+layout(std430, binding = 3) buffer manotete_b { float manotete_b_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
 
-shared float mano_xt[mano_row_max * mano_istride];
-shared float mano_wt[mano_out_tile * mano_wstride];
+shared float manotete_xt[manotete_row_max * manotete_istride];
+shared float manotete_wt[manotete_out_tile * manotete_wstride];
 
-uint mano_wbyte(uint addr) {
-    return (mano_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFu;
+uint manotete_wbyte(uint addr) {
+    return (manotete_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFu;
 }
 
-uint mano_whalf(uint addr) {
-    return (mano_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFFFu;
+uint manotete_whalf(uint addr) {
+    return (manotete_w_data[addr >> 2] >> ((addr & 3u) << 3)) & 0xFFFFu;
 }
 
-float mano_half_to_float(uint h) {
+float manotete_half_to_float(uint h) {
     uint sign = (h & 0x8000u) << 16;
     uint expo = (h >> 10) & 0x1Fu;
     uint mant = h & 0x3FFu;
@@ -98,67 +98,67 @@ float mano_half_to_float(uint h) {
     return uintBitsToFloat(sign | ((expo + 112u) << 23) | (mant << 13));
 }
 
-float mano_q4k_elem(uint base, uint e) {
+float manotete_q4k_elem(uint base, uint e) {
     uint sub = e >> 5;
     uint sc;
     uint mn;
 
     if (sub < 4u) {
-        sc = mano_wbyte(base + 4u + sub) & 63u;
-        mn = mano_wbyte(base + 8u + sub) & 63u;
+        sc = manotete_wbyte(base + 4u + sub) & 63u;
+        mn = manotete_wbyte(base + 8u + sub) & 63u;
     } else {
-        uint cur = mano_wbyte(base + 4u + sub);
-        uint prev = mano_wbyte(base + sub);
-        uint hi = mano_wbyte(base + 8u + sub);
+        uint cur = manotete_wbyte(base + 4u + sub);
+        uint prev = manotete_wbyte(base + sub);
+        uint hi = manotete_wbyte(base + 8u + sub);
         sc = (hi & 15u) | ((prev >> 6) << 4);
         mn = (hi >> 4) | ((cur >> 6) << 4);
     }
 
-    float d = mano_half_to_float(mano_whalf(base));
-    float dmin = mano_half_to_float(mano_whalf(base + 2u));
+    float d = manotete_half_to_float(manotete_whalf(base));
+    float dmin = manotete_half_to_float(manotete_whalf(base + 2u));
     uint chunk = e >> 6;
-    uint byte = mano_wbyte(base + 16u + (chunk << 5) + (e & 31u));
+    uint byte = manotete_wbyte(base + 16u + (chunk << 5) + (e & 31u));
     uint nib = (sub & 1u) != 0u ? (byte >> 4) : (byte & 15u);
     return d * float(sc) * float(nib) - dmin * float(mn);
 }
 
-float mano_q6k_elem(uint base, uint e) {
+float manotete_q6k_elem(uint base, uint e) {
     uint n = e >> 7;
     uint l = e & 127u;
     uint part = l >> 5;
     uint m = l & 31u;
-    uint ql = mano_wbyte(base + n * 64u + ((part & 1u) << 5) + m);
+    uint ql = manotete_wbyte(base + n * 64u + ((part & 1u) << 5) + m);
     uint nib = part < 2u ? (ql & 15u) : (ql >> 4);
-    uint qh = mano_wbyte(base + 128u + n * 32u + m);
+    uint qh = manotete_wbyte(base + 128u + n * 32u + m);
     uint bits = (qh >> (part << 1)) & 3u;
-    uint scb = mano_wbyte(base + 192u + n * 8u + (m >> 4) + part * 2u);
+    uint scb = manotete_wbyte(base + 192u + n * 8u + (m >> 4) + part * 2u);
     int sc = int(scb) - int((scb & 0x80u) << 1);
     int q = int(nib | (bits << 4)) - 32;
-    float d = mano_half_to_float(mano_whalf(base + 208u));
+    float d = manotete_half_to_float(manotete_whalf(base + 208u));
     return d * float(sc) * float(q);
 }
 
-float mano_weight(uint type, uint row, uint row_elems, uint e) {
+float manotete_weight(uint type, uint row, uint row_elems, uint e) {
     if (type == 0u) {
-        return uintBitsToFloat(mano_w_data[row * row_elems + e]);
+        return uintBitsToFloat(manotete_w_data[row * row_elems + e]);
     }
 
     if (type == 1u) {
-        return mano_half_to_float(mano_whalf((row * row_elems + e) * 2u));
+        return manotete_half_to_float(manotete_whalf((row * row_elems + e) * 2u));
     }
 
     uint nb = row_elems >> 8;
     uint blk = (row * nb + (e >> 8)) * (type == 2u ? 144u : 210u);
-    return type == 2u ? mano_q4k_elem(blk, e & 255u) : mano_q6k_elem(blk, e & 255u);
+    return type == 2u ? manotete_q4k_elem(blk, e & 255u) : manotete_q6k_elem(blk, e & 255u);
 }
 
 /** Accumulates one tap of one input channel into the four tile corners. */
-void mano_tap(uint xp, uint wp, inout float a00, inout float a01,
+void manotete_tap(uint xp, uint wp, inout float a00, inout float a01,
             inout float a10, inout float a11) {
-    float xv = mano_xt[xp];
-    float yv = mano_xt[xp + mano_frame_span];
-    float w0 = mano_wt[wp];
-    float w1 = mano_wt[wp + mano_wstride];
+    float xv = manotete_xt[xp];
+    float yv = manotete_xt[xp + manotete_frame_span];
+    float w0 = manotete_wt[wp];
+    float w1 = manotete_wt[wp + manotete_wstride];
 
     a00 += w0 * xv;
     a01 += w1 * xv;
@@ -167,7 +167,7 @@ void mano_tap(uint xp, uint wp, inout float a00, inout float a01,
 }
 
 /** Seven tap kernel with every tap offset folded into a literal. */
-void mano_taps7(uint xb, uint wb, uint step, inout float a00, inout float a01,
+void manotete_taps7(uint xb, uint wb, uint step, inout float a00, inout float a01,
               inout float a10, inout float a11) {
     uint p0 = xb;
     uint p1 = xb + step;
@@ -177,14 +177,14 @@ void mano_taps7(uint xb, uint wb, uint step, inout float a00, inout float a01,
     uint p5 = p4 + step;
     uint p6 = p5 + step;
 
-    for (uint ci = 0u; ci < mano_ic; ++ci) {
-        mano_tap(p0, wb, a00, a01, a10, a11);
-        mano_tap(p1, wb + 1u, a00, a01, a10, a11);
-        mano_tap(p2, wb + 2u, a00, a01, a10, a11);
-        mano_tap(p3, wb + 3u, a00, a01, a10, a11);
-        mano_tap(p4, wb + 4u, a00, a01, a10, a11);
-        mano_tap(p5, wb + 5u, a00, a01, a10, a11);
-        mano_tap(p6, wb + 6u, a00, a01, a10, a11);
+    for (uint ci = 0u; ci < manotete_ic; ++ci) {
+        manotete_tap(p0, wb, a00, a01, a10, a11);
+        manotete_tap(p1, wb + 1u, a00, a01, a10, a11);
+        manotete_tap(p2, wb + 2u, a00, a01, a10, a11);
+        manotete_tap(p3, wb + 3u, a00, a01, a10, a11);
+        manotete_tap(p4, wb + 4u, a00, a01, a10, a11);
+        manotete_tap(p5, wb + 5u, a00, a01, a10, a11);
+        manotete_tap(p6, wb + 6u, a00, a01, a10, a11);
 
         p0 += 1u;
         p1 += 1u;
@@ -198,14 +198,14 @@ void mano_taps7(uint xb, uint wb, uint step, inout float a00, inout float a01,
 }
 
 /** Any other tap count: tap offsets stay live because none of them is known. */
-void mano_taps(uint xb, uint wb, uint step, uint kernel, inout float a00,
+void manotete_taps(uint xb, uint wb, uint step, uint kernel, inout float a00,
              inout float a01, inout float a10, inout float a11) {
-    for (uint ci = 0u; ci < mano_ic; ++ci) {
+    for (uint ci = 0u; ci < manotete_ic; ++ci) {
         uint xp = xb;
         uint wp = wb;
 
         for (uint k = 0u; k < kernel; ++k) {
-            mano_tap(xp, wp, a00, a01, a10, a11);
+            manotete_tap(xp, wp, a00, a01, a10, a11);
 
             xp += step;
             wp += 1u;
@@ -216,7 +216,7 @@ void mano_taps(uint xb, uint wb, uint step, uint kernel, inout float a00,
     }
 }
 
-float mano_direct(uint t, uint o, uint kernel, uint stride, uint dilation,
+float manotete_direct(uint t, uint o, uint kernel, uint stride, uint dilation,
                 uint padding, uint in_g, uint out_g, uint row_elems,
                 uint type) {
     uint col = (o / out_g) * in_g;
@@ -225,11 +225,11 @@ float mano_direct(uint t, uint o, uint kernel, uint stride, uint dilation,
 
     for (uint i = 0u; i < in_g; ++i) {
         for (uint k = 0u; k < kernel; ++k) {
-            float w = mano_weight(type, o, row_elems, i * kernel + k);
+            float w = manotete_weight(type, o, row_elems, i * kernel + k);
             int idx = start + int(k * dilation);
 
             if (idx >= 0 && uint(idx) < u_aux4) {
-                acc += w * mano_x_data[uint(idx) * u_dim + col + i];
+                acc += w * manotete_x_data[uint(idx) * u_dim + col + i];
             }
         }
     }
@@ -248,8 +248,8 @@ void main() {
     uint row_elems = in_g * kernel;
     uint type = u_flags & 3u;
 
-    uint base = gl_WorkGroupID.x * mano_frame_tile;
-    uint col = gl_WorkGroupID.y * mano_out_tile;
+    uint base = gl_WorkGroupID.x * manotete_frame_tile;
+    uint col = gl_WorkGroupID.y * manotete_out_tile;
     uint n = gl_LocalInvocationID.x;
     uint ol = gl_LocalInvocationID.y;
 
@@ -258,11 +258,11 @@ void main() {
     uint c0 = col + 2u * ol;
     uint c1 = c0 + 1u;
 
-    uint rows = mano_frame_tile + padding + (kernel - 1u) * dilation;
+    uint rows = manotete_frame_tile + padding + (kernel - 1u) * dilation;
 
-    bool staged = stride == 1u && (in_g & (mano_ic - 1u)) == 0u &&
-                  kernel <= mano_kmax && rows <= mano_row_max &&
-                  (groups == 1u || (out_g & (mano_out_tile - 1u)) == 0u);
+    bool staged = stride == 1u && (in_g & (manotete_ic - 1u)) == 0u &&
+                  kernel <= manotete_kmax && rows <= manotete_row_max &&
+                  (groups == 1u || (out_g & (manotete_out_tile - 1u)) == 0u);
 
     float a00 = 0.0;
     float a01 = 0.0;
@@ -273,46 +273,46 @@ void main() {
         uint tid = gl_LocalInvocationIndex;
         uint xcol = (min(col, u_out - 1u) / out_g) * in_g;
         int first = int(base) - int(padding);
-        uint step = dilation * mano_istride;
-        uint xb = (padding + n) * mano_istride;
-        uint wb = (2u * ol) * mano_wstride;
+        uint step = dilation * manotete_istride;
+        uint xb = (padding + n) * manotete_istride;
+        uint wb = (2u * ol) * manotete_wstride;
         bool live = c0 < u_out;
 
-        for (uint i0 = 0u; i0 < in_g; i0 += mano_ic) {
-            for (uint e = tid; e < rows * mano_ic; e += mano_threads) {
+        for (uint i0 = 0u; i0 < in_g; i0 += manotete_ic) {
+            for (uint e = tid; e < rows * manotete_ic; e += manotete_threads) {
                 uint r = e >> 4u;
                 uint ci = e & 15u;
                 int idx = first + int(r);
                 float v = 0.0;
 
                 if (idx >= 0 && uint(idx) < u_aux4) {
-                    v = mano_x_data[uint(idx) * u_dim + xcol + i0 + ci];
+                    v = manotete_x_data[uint(idx) * u_dim + xcol + i0 + ci];
                 }
 
-                mano_xt[r * mano_istride + ci] = v;
+                manotete_xt[r * manotete_istride + ci] = v;
             }
 
             uint oc = tid >> 5u;
             uint q0 = min(col + oc, u_out - 1u);
-            uint q1 = min(col + mano_half_tile + oc, u_out - 1u);
+            uint q1 = min(col + manotete_half_tile + oc, u_out - 1u);
             uint elem = i0 * kernel;
 
-            for (uint e = tid & 31u; e < mano_ic * kernel; e += 32u) {
+            for (uint e = tid & 31u; e < manotete_ic * kernel; e += 32u) {
                 uint g = elem + e;
 
-                mano_wt[oc * mano_wstride + e] = mano_weight(type, q0, row_elems, g);
+                manotete_wt[oc * manotete_wstride + e] = manotete_weight(type, q0, row_elems, g);
 
-                mano_wt[(mano_half_tile + oc) * mano_wstride + e] =
-                    mano_weight(type, q1, row_elems, g);
+                manotete_wt[(manotete_half_tile + oc) * manotete_wstride + e] =
+                    manotete_weight(type, q1, row_elems, g);
             }
 
             barrier();
 
             if (live) {
                 if (kernel == 7u) {
-                    mano_taps7(xb, wb, step, a00, a01, a10, a11);
+                    manotete_taps7(xb, wb, step, a00, a01, a10, a11);
                 } else {
-                    mano_taps(xb, wb, step, kernel, a00, a01, a10, a11);
+                    manotete_taps(xb, wb, step, kernel, a00, a01, a10, a11);
                 }
             }
 
@@ -322,36 +322,36 @@ void main() {
         uint q0 = min(c0, u_out - 1u);
         uint q1 = min(c1, u_out - 1u);
 
-        a00 = mano_direct(f0, q0, kernel, stride, dilation, padding, in_g, out_g,
+        a00 = manotete_direct(f0, q0, kernel, stride, dilation, padding, in_g, out_g,
                         row_elems, type);
 
-        a01 = mano_direct(f0, q1, kernel, stride, dilation, padding, in_g, out_g,
+        a01 = manotete_direct(f0, q1, kernel, stride, dilation, padding, in_g, out_g,
                         row_elems, type);
 
-        a10 = mano_direct(f1, q0, kernel, stride, dilation, padding, in_g, out_g,
+        a10 = manotete_direct(f1, q0, kernel, stride, dilation, padding, in_g, out_g,
                         row_elems, type);
 
-        a11 = mano_direct(f1, q1, kernel, stride, dilation, padding, in_g, out_g,
+        a11 = manotete_direct(f1, q1, kernel, stride, dilation, padding, in_g, out_g,
                         row_elems, type);
     }
 
     bool biased = (u_flags & 4u) != 0u;
-    float b0 = biased ? mano_b_data[min(c0, u_out - 1u)] : 0.0;
-    float b1 = biased ? mano_b_data[min(c1, u_out - 1u)] : 0.0;
+    float b0 = biased ? manotete_b_data[min(c0, u_out - 1u)] : 0.0;
+    float b1 = biased ? manotete_b_data[min(c1, u_out - 1u)] : 0.0;
 
     if (f0 < u_rows && c0 < u_out) {
-        mano_out_data[f0 * u_out + c0] = a00 + b0;
+        manotete_out_data[f0 * u_out + c0] = a00 + b0;
     }
 
     if (f0 < u_rows && c1 < u_out) {
-        mano_out_data[f0 * u_out + c1] = a01 + b1;
+        manotete_out_data[f0 * u_out + c1] = a01 + b1;
     }
 
     if (f1 < u_rows && c0 < u_out) {
-        mano_out_data[f1 * u_out + c0] = a10 + b0;
+        manotete_out_data[f1 * u_out + c0] = a10 + b0;
     }
 
     if (f1 < u_rows && c1 < u_out) {
-        mano_out_data[f1 * u_out + c1] = a11 + b1;
+        manotete_out_data[f1 * u_out + c1] = a11 + b1;
     }
 }

@@ -169,7 +169,7 @@ IncludeCategories:
     Priority:        2
     SortPriority:    2
     CaseSensitive:   false
-  - Regex:           '^"mano/'
+  - Regex:           '^"manotete/'
     Priority:        3
     SortPriority:    3
     CaseSensitive:   false

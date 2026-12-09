@@ -1,12 +1,12 @@
-#include "mano/inference/ops/conv1d.h"
+#include "manotete/inference/ops/conv1d.h"
 
 #include <cstddef>
 #include <cstdint>
 
-#include "mano/inference/ops/quant.h"
-#include "mano/inference/ops/tensor_state.h"
+#include "manotete/inference/ops/quant.h"
+#include "manotete/inference/ops/tensor_state.h"
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 
 namespace {
 
@@ -146,4 +146,4 @@ int conv1d(const float *x, const void *weights, const float *bias,
     return 0;
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

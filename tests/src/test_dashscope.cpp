@@ -6,14 +6,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/http.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/http.h"
 
 namespace {
 
-using mano::engine::online::dashscope_tts_language_hints;
-using mano::engine::online::dashscope_tts_request;
-using mano::engine::online::http_request;
+using manotete::engine::online::dashscope_tts_language_hints;
+using manotete::engine::online::dashscope_tts_request;
+using manotete::engine::online::http_request;
 
 bool has_header(const http_request &request, std::string_view name,
                 std::string_view value) {

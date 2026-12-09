@@ -1,10 +1,10 @@
 #include <cstdint>
 #include <string>
 
-#include "mano/inference/text/tokenizer_state.h"
-#include "mano/inference/text/vocab_state.h"
+#include "manotete/inference/text/tokenizer_state.h"
+#include "manotete/inference/text/vocab_state.h"
 
-namespace mano::inference::text {
+namespace manotete::inference::text {
 
 void vocab_append_piece(const vocab_state &state, std::uint32_t id,
                         bool special, std::string &out) {
@@ -93,4 +93,4 @@ void vocab_append_piece(const vocab_state &state, std::uint32_t id,
     }
 }
 
-} // namespace mano::inference::text
+} // namespace manotete::inference::text

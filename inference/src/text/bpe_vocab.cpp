@@ -1,4 +1,4 @@
-#include "mano/inference/text/bpe_vocab.h"
+#include "manotete/inference/text/bpe_vocab.h"
 
 #include <cstdint>
 #include <memory>
@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "mano/inference/text/vocab_state.h"
+#include "manotete/inference/text/vocab_state.h"
 
-namespace mano::inference::text {
+namespace manotete::inference::text {
 
 struct bpe_vocab::impl {
     vocab_state state;
@@ -71,4 +71,4 @@ void bpe_vocab::append_piece(std::uint32_t id, bool special,
     vocab_append_piece(impl_->state, id, special, out);
 }
 
-} // namespace mano::inference::text
+} // namespace manotete::inference::text

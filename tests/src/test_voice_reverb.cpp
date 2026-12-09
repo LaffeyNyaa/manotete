@@ -8,13 +8,13 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/media/reverb.h"
+#include "manotete/engine/media/reverb.h"
 
 namespace {
 
-using mano::engine::media::reverb_send;
-using mano::engine::media::voice_reverb;
-using mano::engine::media::wall_filter;
+using manotete::engine::media::reverb_send;
+using manotete::engine::media::voice_reverb;
+using manotete::engine::media::wall_filter;
 constexpr std::size_t reverb_rate = 48000;
 constexpr std::size_t indoor_echo_delay = 3360U;
 

@@ -1,4 +1,4 @@
-#include "mano/game/core/controller.h"
+#include "manotete/game/core/controller.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -9,29 +9,29 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/settings.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/inference/bridge.h"
-#include "mano/engine/platform/paths.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/file_dialogs.h"
-#include "mano/game/core/screen_flow.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/net/server_browser.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/music.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recorder.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/recording_manager.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/script_export.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/core/settings.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/inference/bridge.h"
+#include "manotete/engine/platform/paths.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/file_dialogs.h"
+#include "manotete/game/core/screen_flow.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/net/server_browser.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/music.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recorder.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/recording_manager.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/script_export.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 struct controller::impl : state {};
 
@@ -49,7 +49,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     game.music = std::make_unique<play::music_director>();
 
     game.version =
-        !source.version.empty() ? source.version : MANO_PROJECT_VERSION;
+        !source.version.empty() ? source.version : MANOTETE_PROJECT_VERSION;
 
     game.current_screen = screen::Menu;
     game.pending_screen = screen::Menu;
@@ -393,4 +393,4 @@ void controller::draw(const engine::platform::frame &frame) {
     }
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

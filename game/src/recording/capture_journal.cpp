@@ -1,4 +1,4 @@
-#include "mano/game/recording/capture_journal.h"
+#include "manotete/game/recording/capture_journal.h"
 
 #include <atomic>
 #include <chrono>
@@ -16,18 +16,18 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recording_io.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/journal.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recording_io.h"
 
-namespace mano::game::recording::recorder_detail {
+namespace manotete::game::recording::recorder_detail {
 
 namespace {
 
@@ -545,4 +545,4 @@ bool capture_journal::wait_finished(std::chrono::milliseconds timeout) const {
     return impl_->wait_finished(timeout);
 }
 
-} // namespace mano::game::recording::recorder_detail
+} // namespace manotete::game::recording::recorder_detail

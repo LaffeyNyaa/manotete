@@ -3,16 +3,16 @@
 #include <optional>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/online_config_fields.h"
-#include "mano/game/ui/online_dialog_shared.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/online_config_fields.h"
+#include "manotete/game/ui/online_dialog_shared.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -180,4 +180,4 @@ void draw_voices_window(frame_state &frame, core::state &game,
     });
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

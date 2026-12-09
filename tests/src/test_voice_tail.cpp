@@ -5,14 +5,14 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/assets/voice_tail.h"
+#include "manotete/game/assets/voice_tail.h"
 
 namespace {
 
-using mano::game::assets::voice_chunk;
-using mano::game::assets::voice_tail;
-using mano::game::assets::voice_tail_process;
-using mano::game::assets::voice_tail_rms_of;
+using manotete::game::assets::voice_chunk;
+using manotete::game::assets::voice_tail;
+using manotete::game::assets::voice_tail_process;
+using manotete::game::assets::voice_tail_rms_of;
 
 voice_chunk make_chunk(std::uint32_t utterance, bool last,
                        std::vector<std::int16_t> samples) {

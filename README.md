@@ -2,7 +2,7 @@
 
 English | [中文](README_ZH.md)
 
-Manotete (`mano`) is a multiplayer online visual novel game written in C++20. Everything is authored inside the game: players create characters with voice samples, draw maps and scenes, write the dialogues in a script editor, and then gather in a networked room where speech is heard in 3D and every session is recorded for replay.
+Manotete is a multiplayer online visual novel game written in C++20. Everything is authored inside the game: players create characters with voice samples, draw maps and scenes, write the dialogues in a script editor, and then gather in a networked room where speech is heard in 3D and every session is recorded for replay.
 
 ## Features
 

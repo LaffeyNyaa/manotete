@@ -1,4 +1,4 @@
-#include "mano/game/recording/playback.h"
+#include "manotete/game/recording/playback.h"
 
 #include <algorithm>
 #include <array>
@@ -18,24 +18,24 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/play/music.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/playback_audio.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/play/music.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/playback_audio.h"
+#include "manotete/game/recording/replay_state.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -541,13 +541,13 @@ void playback::impl::reconcile_music(std::uint32_t index) {
     }
 
     const bool active = game->audio->music_active();
-    const bool ended = music_playing_last && !active;
+    const bool music_ended = music_playing_last && !active;
 
     music_playing_last = active;
 
     if (!music_sync_deferred && music_sync_valid &&
         index == synced_music_index && camera_scene == synced_music_scene &&
-        !ended) {
+        !music_ended) {
         return;
     }
 
@@ -827,4 +827,4 @@ bool playback::history_voice_playing() const {
     return impl_->voices->history_playing();
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

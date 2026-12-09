@@ -7,7 +7,7 @@
  * fixed sequential order, so results are deterministic across runs.
  *
  * Dispatch: x = ceil(rows / 64), y = z = 1, workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = rows, u_dim = count
  *     u_aux0 = element offset of row 0, u_aux1 = stride between rows
  *   binding 1: x f32 buffer (read and written in place)
@@ -15,7 +15,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -34,7 +34,7 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
 
 void main() {
     uint row = gl_GlobalInvocationID.x;
@@ -44,23 +44,23 @@ void main() {
     }
 
     uint base = u_aux0 + row * u_aux1;
-    float m = mano_x_data[base];
+    float m = manotete_x_data[base];
 
     for (uint i = 1u; i < u_dim; ++i) {
-        m = max(m, mano_x_data[base + i]);
+        m = max(m, manotete_x_data[base + i]);
     }
 
     float sum = 0.0;
 
     for (uint i = 0u; i < u_dim; ++i) {
-        float e = exp(mano_x_data[base + i] - m);
-        mano_x_data[base + i] = e;
+        float e = exp(manotete_x_data[base + i] - m);
+        manotete_x_data[base + i] = e;
         sum += e;
     }
 
     float inv = 1.0 / sum;
 
     for (uint i = 0u; i < u_dim; ++i) {
-        mano_x_data[base + i] *= inv;
+        manotete_x_data[base + i] *= inv;
     }
 }

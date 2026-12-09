@@ -6,18 +6,18 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_state.h"
-#include "mano/engine/media/audio_voice.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_state.h"
+#include "manotete/engine/media/audio_voice.h"
 
 namespace {
 
-using mano::engine::media::clip;
-using mano::engine::media::compute_voice_gains;
-using mano::engine::media::voice_floor_blocked;
-using mano::engine::media::voice_gains;
-using mano::engine::media::audio_detail::append_voice;
-using mano::engine::media::audio_detail::audio_state;
+using manotete::engine::media::clip;
+using manotete::engine::media::compute_voice_gains;
+using manotete::engine::media::voice_floor_blocked;
+using manotete::engine::media::voice_gains;
+using manotete::engine::media::audio_detail::append_voice;
+using manotete::engine::media::audio_detail::audio_state;
 using position = std::array<float, 3>;
 
 position make_position(float x, float y, float z) { return {x, y, z}; }

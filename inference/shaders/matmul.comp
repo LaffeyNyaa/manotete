@@ -35,7 +35,7 @@
  * Dispatch: y = ceil(rows / u_aux3), z = 1, workgroup 32x8x1. Lane x splits the
  * reduction, lane y picks one of the 8 output channels of the workgroup.
  *   x = ceil(out_dim / (8 * u_aux2)) in Q4_K and ceil(out_dim / 8) otherwise.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = rows (seq), u_dim = in_dim, u_out = out_dim
  *     u_aux0 = weight offset of row 0, in u32 words for F32 and in elements
  *              for F16
@@ -50,7 +50,7 @@
 
 layout(local_size_x = 32, local_size_y = 8, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -69,36 +69,36 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
-layout(std430, binding = 2) readonly buffer mano_w { uint mano_w_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
+layout(std430, binding = 2) readonly buffer manotete_w { uint manotete_w_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
 
-const uint mano_lanes = 32u;
-const uint mano_out_tile = 8u;
-const uint mano_q4k_rows = 4u;
-const uint mano_seq_tile = 4u;
-const uint mano_block_words = 54u;
-const uint mano_row_stride = mano_out_tile * mano_lanes;
-const uint mano_seq_stride = mano_q4k_rows * mano_row_stride;
+const uint manotete_lanes = 32u;
+const uint manotete_out_tile = 8u;
+const uint manotete_q4k_rows = 4u;
+const uint manotete_seq_tile = 4u;
+const uint manotete_block_words = 54u;
+const uint manotete_row_stride = manotete_out_tile * manotete_lanes;
+const uint manotete_seq_stride = manotete_q4k_rows * manotete_row_stride;
 
-shared float mano_red[mano_seq_tile * mano_seq_stride];
-shared uint mano_blk[mano_out_tile * mano_block_words];
+shared float manotete_red[manotete_seq_tile * manotete_seq_stride];
+shared uint manotete_blk[manotete_out_tile * manotete_block_words];
 
-uint mano_sbyte(uint tile, uint rem, uint addr) {
+uint manotete_sbyte(uint tile, uint rem, uint addr) {
     uint pos = rem + addr;
 
-    return (mano_blk[tile * mano_block_words + (pos >> 2)] >> ((pos & 3u) << 3)) &
+    return (manotete_blk[tile * manotete_block_words + (pos >> 2)] >> ((pos & 3u) << 3)) &
            0xFFu;
 }
 
-uint mano_shalf(uint tile, uint rem, uint addr) {
+uint manotete_shalf(uint tile, uint rem, uint addr) {
     uint pos = rem + addr;
 
-    return (mano_blk[tile * mano_block_words + (pos >> 2)] >> ((pos & 3u) << 3)) &
+    return (manotete_blk[tile * manotete_block_words + (pos >> 2)] >> ((pos & 3u) << 3)) &
            0xFFFFu;
 }
 
-float mano_half_to_float(uint h) {
+float manotete_half_to_float(uint h) {
     uint sign = (h & 0x8000u) << 16;
     uint expo = (h >> 10) & 0x1Fu;
     uint mant = h & 0x3FFu;
@@ -111,15 +111,15 @@ float mano_half_to_float(uint h) {
     return uintBitsToFloat(sign | ((expo + 112u) << 23) | (mant << 13));
 }
 
-float mano_small_to_float(uint v) {
+float manotete_small_to_float(uint v) {
     return uintBitsToFloat(v | 0x4B000000u) - 8388608.0;
 }
 
-vec4 mano_q4k_scales(uint w, uint pair) {
-    vec2 head = unpackHalf2x16(mano_w_data[w]);
-    uint scb = mano_w_data[w + 1u];
-    uint mnb = mano_w_data[w + 2u];
-    uint hib = mano_w_data[w + 3u];
+vec4 manotete_q4k_scales(uint w, uint pair) {
+    vec2 head = unpackHalf2x16(manotete_w_data[w]);
+    uint scb = manotete_w_data[w + 1u];
+    uint mnb = manotete_w_data[w + 2u];
+    uint hib = manotete_w_data[w + 3u];
     uint sh = pair * 16u;
     uint bh = (pair - min(pair, 2u)) * 16u;
     uint sc0 = (scb >> sh) & 63u;
@@ -134,39 +134,39 @@ vec4 mano_q4k_scales(uint w, uint pair) {
         mn1 = ((hib >> (bh + 12u)) & 15u) | ((mnb >> (bh + 10u)) & 48u);
     }
 
-    return vec4(head.x * mano_small_to_float(sc0),
-                head.x * mano_small_to_float(sc1),
-                head.y * mano_small_to_float(mn0),
-                head.y * mano_small_to_float(mn1));
+    return vec4(head.x * manotete_small_to_float(sc0),
+                head.x * manotete_small_to_float(sc1),
+                head.y * manotete_small_to_float(mn0),
+                head.y * manotete_small_to_float(mn1));
 }
 
-float mano_q4k_dot(vec4 lo, vec4 hi, uint qs, vec4 sm) {
+float manotete_q4k_dot(vec4 lo, vec4 hi, uint qs, vec4 sm) {
     float t = 0.0;
 
-    t += lo.x * (sm.x * mano_small_to_float(qs & 15u) - sm.z);
-    t += hi.x * (sm.y * mano_small_to_float((qs >> 4u) & 15u) - sm.w);
-    t += lo.y * (sm.x * mano_small_to_float((qs >> 8u) & 15u) - sm.z);
-    t += hi.y * (sm.y * mano_small_to_float((qs >> 12u) & 15u) - sm.w);
-    t += lo.z * (sm.x * mano_small_to_float((qs >> 16u) & 15u) - sm.z);
-    t += hi.z * (sm.y * mano_small_to_float((qs >> 20u) & 15u) - sm.w);
-    t += lo.w * (sm.x * mano_small_to_float((qs >> 24u) & 15u) - sm.z);
-    t += hi.w * (sm.y * mano_small_to_float(qs >> 28u) - sm.w);
+    t += lo.x * (sm.x * manotete_small_to_float(qs & 15u) - sm.z);
+    t += hi.x * (sm.y * manotete_small_to_float((qs >> 4u) & 15u) - sm.w);
+    t += lo.y * (sm.x * manotete_small_to_float((qs >> 8u) & 15u) - sm.z);
+    t += hi.y * (sm.y * manotete_small_to_float((qs >> 12u) & 15u) - sm.w);
+    t += lo.z * (sm.x * manotete_small_to_float((qs >> 16u) & 15u) - sm.z);
+    t += hi.z * (sm.y * manotete_small_to_float((qs >> 20u) & 15u) - sm.w);
+    t += lo.w * (sm.x * manotete_small_to_float((qs >> 24u) & 15u) - sm.z);
+    t += hi.w * (sm.y * manotete_small_to_float(qs >> 28u) - sm.w);
 
     return t;
 }
 
-vec4 mano_x4(uint base) {
-    return vec4(mano_x_data[base], mano_x_data[base + 1u], mano_x_data[base + 2u],
-                mano_x_data[base + 3u]);
+vec4 manotete_x4(uint base) {
+    return vec4(manotete_x_data[base], manotete_x_data[base + 1u], manotete_x_data[base + 2u],
+                manotete_x_data[base + 3u]);
 }
 
-vec4 mano_q4k_quad(vec4 lo, vec4 hi, uint w0, uint w1, uint w2, uint w3,
+vec4 manotete_q4k_quad(vec4 lo, vec4 hi, uint w0, uint w1, uint w2, uint w3,
                  vec4 sm0, vec4 sm1, vec4 sm2, vec4 sm3) {
-    return vec4(mano_q4k_dot(lo, hi, w0, sm0), mano_q4k_dot(lo, hi, w1, sm1),
-                mano_q4k_dot(lo, hi, w2, sm2), mano_q4k_dot(lo, hi, w3, sm3));
+    return vec4(manotete_q4k_dot(lo, hi, w0, sm0), manotete_q4k_dot(lo, hi, w1, sm1),
+                manotete_q4k_dot(lo, hi, w2, sm2), manotete_q4k_dot(lo, hi, w3, sm3));
 }
 
-float mano_q6k_value(uint ql, uint qh, uint raw, uint nib_shift, uint bit_shift,
+float manotete_q6k_value(uint ql, uint qh, uint raw, uint nib_shift, uint bit_shift,
                    float d) {
     uint nib = (ql >> nib_shift) & 15u;
     uint bits = (qh >> bit_shift) & 3u;
@@ -176,33 +176,33 @@ float mano_q6k_value(uint ql, uint qh, uint raw, uint nib_shift, uint bit_shift,
     return d * float(scale) * float(q);
 }
 
-float mano_q6k_term(uint ql, uint qh, uint raw, uint nib_shift, uint bit_shift,
+float manotete_q6k_term(uint ql, uint qh, uint raw, uint nib_shift, uint bit_shift,
                   float d, float xv) {
-    return xv * mano_q6k_value(ql, qh, raw, nib_shift, bit_shift, d);
+    return xv * manotete_q6k_value(ql, qh, raw, nib_shift, bit_shift, d);
 }
 
-vec4 mano_q6k_quad(uint tile, uint rem, uint qhalf, uint lane, float d) {
-    uint ql0 = mano_sbyte(tile, rem, qhalf * 64u + lane);
-    uint ql1 = mano_sbyte(tile, rem, qhalf * 64u + 32u + lane);
-    uint qh = mano_sbyte(tile, rem, 128u + qhalf * 32u + lane);
+vec4 manotete_q6k_quad(uint tile, uint rem, uint qhalf, uint lane, float d) {
+    uint ql0 = manotete_sbyte(tile, rem, qhalf * 64u + lane);
+    uint ql1 = manotete_sbyte(tile, rem, qhalf * 64u + 32u + lane);
+    uint qh = manotete_sbyte(tile, rem, 128u + qhalf * 32u + lane);
     uint sc = 192u + qhalf * 8u + (lane >> 4);
-    uint r0 = mano_sbyte(tile, rem, sc);
-    uint r1 = mano_sbyte(tile, rem, sc + 2u);
-    uint r2 = mano_sbyte(tile, rem, sc + 4u);
-    uint r3 = mano_sbyte(tile, rem, sc + 6u);
+    uint r0 = manotete_sbyte(tile, rem, sc);
+    uint r1 = manotete_sbyte(tile, rem, sc + 2u);
+    uint r2 = manotete_sbyte(tile, rem, sc + 4u);
+    uint r3 = manotete_sbyte(tile, rem, sc + 6u);
 
-    return vec4(mano_q6k_value(ql0, qh, r0, 0u, 0u, d),
-                mano_q6k_value(ql1, qh, r1, 0u, 2u, d),
-                mano_q6k_value(ql0, qh, r2, 4u, 4u, d),
-                mano_q6k_value(ql1, qh, r3, 4u, 6u, d));
+    return vec4(manotete_q6k_value(ql0, qh, r0, 0u, 0u, d),
+                manotete_q6k_value(ql1, qh, r1, 0u, 2u, d),
+                manotete_q6k_value(ql0, qh, r2, 4u, 4u, d),
+                manotete_q6k_value(ql1, qh, r3, 4u, 6u, d));
 }
 
 void main() {
     uint lane = gl_LocalInvocationID.x;
     uint tile = gl_LocalInvocationID.y;
-    uint row = gl_WorkGroupID.x * mano_out_tile + tile;
+    uint row = gl_WorkGroupID.x * manotete_out_tile + tile;
     uint s = gl_WorkGroupID.y;
-    uint slot = tile * mano_lanes + lane;
+    uint slot = tile * manotete_lanes + lane;
     uint type = u_flags & 3u;
     uint xrow = s * u_dim;
     bool live = row < u_out && s < u_rows;
@@ -212,21 +212,21 @@ void main() {
     if (type == 0u) {
         uint base = u_aux0 + o * u_dim;
 
-        for (uint i = lane; i < u_dim; i += mano_lanes) {
-            acc += mano_x_data[xrow + i] * uintBitsToFloat(mano_w_data[base + i]);
+        for (uint i = lane; i < u_dim; i += manotete_lanes) {
+            acc += manotete_x_data[xrow + i] * uintBitsToFloat(manotete_w_data[base + i]);
         }
     } else if (type == 1u) {
         uint word_base = ((u_aux0 + o * u_dim) * 2u) >> 2u;
         uint pairs = (u_dim + 1u) >> 1u;
 
-        for (uint j = lane; j < pairs; j += mano_lanes) {
-            uint word = mano_w_data[word_base + j];
+        for (uint j = lane; j < pairs; j += manotete_lanes) {
+            uint word = manotete_w_data[word_base + j];
 
-            acc += mano_x_data[xrow + j * 2u] * mano_half_to_float(word & 0xFFFFu);
+            acc += manotete_x_data[xrow + j * 2u] * manotete_half_to_float(word & 0xFFFFu);
 
             if (j * 2u + 1u < u_dim) {
-                acc += mano_x_data[xrow + j * 2u + 1u] *
-                       mano_half_to_float(word >> 16u);
+                acc += manotete_x_data[xrow + j * 2u + 1u] *
+                       manotete_half_to_float(word >> 16u);
             }
         }
     } else if (type == 2u) {
@@ -234,9 +234,9 @@ void main() {
         uint pair = lane >> 3;
         uint lane_w = lane + 4u;
 
-        if (u_aux2 == mano_q4k_rows && u_aux3 == mano_seq_tile) {
-            uint row0 = (gl_WorkGroupID.x * mano_out_tile + tile) * mano_q4k_rows;
-            uint s0 = gl_WorkGroupID.y * mano_seq_tile;
+        if (u_aux2 == manotete_q4k_rows && u_aux3 == manotete_seq_tile) {
+            uint row0 = (gl_WorkGroupID.x * manotete_out_tile + tile) * manotete_q4k_rows;
+            uint s0 = gl_WorkGroupID.y * manotete_seq_tile;
             uint xb = pair * 64u + ((lane & 7u) << 2);
             uint x0 = min(s0, u_rows - 1u) * u_dim + xb;
             uint x1 = min(s0 + 1u, u_rows - 1u) * u_dim + xb;
@@ -252,25 +252,25 @@ void main() {
             vec4 acc3 = vec4(0.0);
 
             for (uint b = 0u; b < nb; ++b) {
-                uint w0 = mano_w_data[q0 + lane_w];
-                uint w1 = mano_w_data[q1 + lane_w];
-                uint w2 = mano_w_data[q2 + lane_w];
-                uint w3 = mano_w_data[q3 + lane_w];
-                vec4 sm0 = mano_q4k_scales(q0, pair);
-                vec4 sm1 = mano_q4k_scales(q1, pair);
-                vec4 sm2 = mano_q4k_scales(q2, pair);
-                vec4 sm3 = mano_q4k_scales(q3, pair);
+                uint w0 = manotete_w_data[q0 + lane_w];
+                uint w1 = manotete_w_data[q1 + lane_w];
+                uint w2 = manotete_w_data[q2 + lane_w];
+                uint w3 = manotete_w_data[q3 + lane_w];
+                vec4 sm0 = manotete_q4k_scales(q0, pair);
+                vec4 sm1 = manotete_q4k_scales(q1, pair);
+                vec4 sm2 = manotete_q4k_scales(q2, pair);
+                vec4 sm3 = manotete_q4k_scales(q3, pair);
 
-                acc0 += mano_q4k_quad(mano_x4(x0), mano_x4(x0 + 32u), w0, w1, w2, w3,
+                acc0 += manotete_q4k_quad(manotete_x4(x0), manotete_x4(x0 + 32u), w0, w1, w2, w3,
                                     sm0, sm1, sm2, sm3);
 
-                acc1 += mano_q4k_quad(mano_x4(x1), mano_x4(x1 + 32u), w0, w1, w2, w3,
+                acc1 += manotete_q4k_quad(manotete_x4(x1), manotete_x4(x1 + 32u), w0, w1, w2, w3,
                                     sm0, sm1, sm2, sm3);
 
-                acc2 += mano_q4k_quad(mano_x4(x2), mano_x4(x2 + 32u), w0, w1, w2, w3,
+                acc2 += manotete_q4k_quad(manotete_x4(x2), manotete_x4(x2 + 32u), w0, w1, w2, w3,
                                     sm0, sm1, sm2, sm3);
 
-                acc3 += mano_q4k_quad(mano_x4(x3), mano_x4(x3 + 32u), w0, w1, w2, w3,
+                acc3 += manotete_q4k_quad(manotete_x4(x3), manotete_x4(x3 + 32u), w0, w1, w2, w3,
                                     sm0, sm1, sm2, sm3);
 
                 x0 += 256u;
@@ -283,30 +283,30 @@ void main() {
                 q3 += 36u;
             }
 
-            mano_red[slot] = acc0.x;
-            mano_red[mano_row_stride + slot] = acc0.y;
-            mano_red[2u * mano_row_stride + slot] = acc0.z;
-            mano_red[3u * mano_row_stride + slot] = acc0.w;
-            mano_red[mano_seq_stride + slot] = acc1.x;
-            mano_red[mano_seq_stride + mano_row_stride + slot] = acc1.y;
-            mano_red[mano_seq_stride + 2u * mano_row_stride + slot] = acc1.z;
-            mano_red[mano_seq_stride + 3u * mano_row_stride + slot] = acc1.w;
-            mano_red[2u * mano_seq_stride + slot] = acc2.x;
-            mano_red[2u * mano_seq_stride + mano_row_stride + slot] = acc2.y;
-            mano_red[2u * mano_seq_stride + 2u * mano_row_stride + slot] = acc2.z;
-            mano_red[2u * mano_seq_stride + 3u * mano_row_stride + slot] = acc2.w;
-            mano_red[3u * mano_seq_stride + slot] = acc3.x;
-            mano_red[3u * mano_seq_stride + mano_row_stride + slot] = acc3.y;
-            mano_red[3u * mano_seq_stride + 2u * mano_row_stride + slot] = acc3.z;
-            mano_red[3u * mano_seq_stride + 3u * mano_row_stride + slot] = acc3.w;
+            manotete_red[slot] = acc0.x;
+            manotete_red[manotete_row_stride + slot] = acc0.y;
+            manotete_red[2u * manotete_row_stride + slot] = acc0.z;
+            manotete_red[3u * manotete_row_stride + slot] = acc0.w;
+            manotete_red[manotete_seq_stride + slot] = acc1.x;
+            manotete_red[manotete_seq_stride + manotete_row_stride + slot] = acc1.y;
+            manotete_red[manotete_seq_stride + 2u * manotete_row_stride + slot] = acc1.z;
+            manotete_red[manotete_seq_stride + 3u * manotete_row_stride + slot] = acc1.w;
+            manotete_red[2u * manotete_seq_stride + slot] = acc2.x;
+            manotete_red[2u * manotete_seq_stride + manotete_row_stride + slot] = acc2.y;
+            manotete_red[2u * manotete_seq_stride + 2u * manotete_row_stride + slot] = acc2.z;
+            manotete_red[2u * manotete_seq_stride + 3u * manotete_row_stride + slot] = acc2.w;
+            manotete_red[3u * manotete_seq_stride + slot] = acc3.x;
+            manotete_red[3u * manotete_seq_stride + manotete_row_stride + slot] = acc3.y;
+            manotete_red[3u * manotete_seq_stride + 2u * manotete_row_stride + slot] = acc3.z;
+            manotete_red[3u * manotete_seq_stride + 3u * manotete_row_stride + slot] = acc3.w;
             barrier();
 
-            for (uint dist = mano_lanes / 2u; dist > 0u; dist >>= 1u) {
+            for (uint dist = manotete_lanes / 2u; dist > 0u; dist >>= 1u) {
                 if (lane < dist) {
-                    for (uint i = 0u; i < mano_seq_tile * mano_q4k_rows; ++i) {
-                        uint at = i * mano_row_stride + slot;
+                    for (uint i = 0u; i < manotete_seq_tile * manotete_q4k_rows; ++i) {
+                        uint at = i * manotete_row_stride + slot;
 
-                        mano_red[at] += mano_red[at + dist];
+                        manotete_red[at] += manotete_red[at + dist];
                     }
                 }
 
@@ -314,31 +314,31 @@ void main() {
             }
 
             if (lane == 0u) {
-                for (uint k = 0u; k < mano_seq_tile; ++k) {
+                for (uint k = 0u; k < manotete_seq_tile; ++k) {
                     if (s0 + k >= u_rows) {
                         continue;
                     }
 
                     uint so = (s0 + k) * u_out;
-                    uint at = k * mano_seq_stride + slot;
+                    uint at = k * manotete_seq_stride + slot;
 
                     if (row0 < u_out) {
-                        mano_out_data[so + row0] = mano_red[at];
+                        manotete_out_data[so + row0] = manotete_red[at];
                     }
 
                     if (row0 + 1u < u_out) {
-                        mano_out_data[so + row0 + 1u] =
-                            mano_red[at + mano_row_stride];
+                        manotete_out_data[so + row0 + 1u] =
+                            manotete_red[at + manotete_row_stride];
                     }
 
                     if (row0 + 2u < u_out) {
-                        mano_out_data[so + row0 + 2u] =
-                            mano_red[at + 2u * mano_row_stride];
+                        manotete_out_data[so + row0 + 2u] =
+                            manotete_red[at + 2u * manotete_row_stride];
                     }
 
                     if (row0 + 3u < u_out) {
-                        mano_out_data[so + row0 + 3u] =
-                            mano_red[at + 3u * mano_row_stride];
+                        manotete_out_data[so + row0 + 3u] =
+                            manotete_red[at + 3u * manotete_row_stride];
                     }
                 }
             }
@@ -346,8 +346,8 @@ void main() {
             return;
         }
 
-        if (u_aux2 == mano_q4k_rows) {
-            uint row0 = (gl_WorkGroupID.x * mano_out_tile + tile) * mano_q4k_rows;
+        if (u_aux2 == manotete_q4k_rows) {
+            uint row0 = (gl_WorkGroupID.x * manotete_out_tile + tile) * manotete_q4k_rows;
             uint xs = xrow + pair * 64u + ((lane & 7u) << 2);
             uint q0 = (u_aux1 + min(row0, u_out - 1u) * nb * 144u) >> 2;
             uint q1 = (u_aux1 + min(row0 + 1u, u_out - 1u) * nb * 144u) >> 2;
@@ -359,23 +359,23 @@ void main() {
             float acc3 = 0.0;
 
             for (uint b = 0u; b < nb; ++b) {
-                vec4 lo = vec4(mano_x_data[xs], mano_x_data[xs + 1u],
-                               mano_x_data[xs + 2u], mano_x_data[xs + 3u]);
+                vec4 lo = vec4(manotete_x_data[xs], manotete_x_data[xs + 1u],
+                               manotete_x_data[xs + 2u], manotete_x_data[xs + 3u]);
 
-                vec4 hi = vec4(mano_x_data[xs + 32u], mano_x_data[xs + 33u],
-                               mano_x_data[xs + 34u], mano_x_data[xs + 35u]);
+                vec4 hi = vec4(manotete_x_data[xs + 32u], manotete_x_data[xs + 33u],
+                               manotete_x_data[xs + 34u], manotete_x_data[xs + 35u]);
 
-                acc0 += mano_q4k_dot(lo, hi, mano_w_data[q0 + lane_w],
-                                   mano_q4k_scales(q0, pair));
+                acc0 += manotete_q4k_dot(lo, hi, manotete_w_data[q0 + lane_w],
+                                   manotete_q4k_scales(q0, pair));
 
-                acc1 += mano_q4k_dot(lo, hi, mano_w_data[q1 + lane_w],
-                                   mano_q4k_scales(q1, pair));
+                acc1 += manotete_q4k_dot(lo, hi, manotete_w_data[q1 + lane_w],
+                                   manotete_q4k_scales(q1, pair));
 
-                acc2 += mano_q4k_dot(lo, hi, mano_w_data[q2 + lane_w],
-                                   mano_q4k_scales(q2, pair));
+                acc2 += manotete_q4k_dot(lo, hi, manotete_w_data[q2 + lane_w],
+                                   manotete_q4k_scales(q2, pair));
 
-                acc3 += mano_q4k_dot(lo, hi, mano_w_data[q3 + lane_w],
-                                   mano_q4k_scales(q3, pair));
+                acc3 += manotete_q4k_dot(lo, hi, manotete_w_data[q3 + lane_w],
+                                   manotete_q4k_scales(q3, pair));
 
                 xs += 256u;
                 q0 += 36u;
@@ -384,24 +384,24 @@ void main() {
                 q3 += 36u;
             }
 
-            mano_red[slot] = acc0;
-            mano_red[mano_row_stride + slot] = acc1;
-            mano_red[2u * mano_row_stride + slot] = acc2;
-            mano_red[3u * mano_row_stride + slot] = acc3;
+            manotete_red[slot] = acc0;
+            manotete_red[manotete_row_stride + slot] = acc1;
+            manotete_red[2u * manotete_row_stride + slot] = acc2;
+            manotete_red[3u * manotete_row_stride + slot] = acc3;
             barrier();
 
-            for (uint dist = mano_lanes / 2u; dist > 0u; dist >>= 1u) {
+            for (uint dist = manotete_lanes / 2u; dist > 0u; dist >>= 1u) {
                 if (lane < dist) {
-                    mano_red[slot] += mano_red[slot + dist];
+                    manotete_red[slot] += manotete_red[slot + dist];
 
-                    mano_red[mano_row_stride + slot] +=
-                        mano_red[mano_row_stride + slot + dist];
+                    manotete_red[manotete_row_stride + slot] +=
+                        manotete_red[manotete_row_stride + slot + dist];
 
-                    mano_red[2u * mano_row_stride + slot] +=
-                        mano_red[2u * mano_row_stride + slot + dist];
+                    manotete_red[2u * manotete_row_stride + slot] +=
+                        manotete_red[2u * manotete_row_stride + slot + dist];
 
-                    mano_red[3u * mano_row_stride + slot] +=
-                        mano_red[3u * mano_row_stride + slot + dist];
+                    manotete_red[3u * manotete_row_stride + slot] +=
+                        manotete_red[3u * manotete_row_stride + slot + dist];
                 }
 
                 barrier();
@@ -411,22 +411,22 @@ void main() {
                 uint so = s * u_out;
 
                 if (row0 < u_out) {
-                    mano_out_data[so + row0] = mano_red[slot];
+                    manotete_out_data[so + row0] = manotete_red[slot];
                 }
 
                 if (row0 + 1u < u_out) {
-                    mano_out_data[so + row0 + 1u] =
-                        mano_red[mano_row_stride + slot];
+                    manotete_out_data[so + row0 + 1u] =
+                        manotete_red[manotete_row_stride + slot];
                 }
 
                 if (row0 + 2u < u_out) {
-                    mano_out_data[so + row0 + 2u] =
-                        mano_red[2u * mano_row_stride + slot];
+                    manotete_out_data[so + row0 + 2u] =
+                        manotete_red[2u * manotete_row_stride + slot];
                 }
 
                 if (row0 + 3u < u_out) {
-                    mano_out_data[so + row0 + 3u] =
-                        mano_red[3u * mano_row_stride + slot];
+                    manotete_out_data[so + row0 + 3u] =
+                        manotete_red[3u * manotete_row_stride + slot];
                 }
             }
 
@@ -437,14 +437,14 @@ void main() {
         uint q = (u_aux1 + o * nb * 144u) >> 2;
 
         for (uint b = 0u; b < nb; ++b) {
-            vec4 lo = vec4(mano_x_data[xs], mano_x_data[xs + 1u],
-                           mano_x_data[xs + 2u], mano_x_data[xs + 3u]);
+            vec4 lo = vec4(manotete_x_data[xs], manotete_x_data[xs + 1u],
+                           manotete_x_data[xs + 2u], manotete_x_data[xs + 3u]);
 
-            vec4 hi = vec4(mano_x_data[xs + 32u], mano_x_data[xs + 33u],
-                           mano_x_data[xs + 34u], mano_x_data[xs + 35u]);
+            vec4 hi = vec4(manotete_x_data[xs + 32u], manotete_x_data[xs + 33u],
+                           manotete_x_data[xs + 34u], manotete_x_data[xs + 35u]);
 
-            acc += mano_q4k_dot(lo, hi, mano_w_data[q + lane_w],
-                              mano_q4k_scales(q, pair));
+            acc += manotete_q4k_dot(lo, hi, manotete_w_data[q + lane_w],
+                              manotete_q4k_scales(q, pair));
 
             xs += 256u;
             q += 36u;
@@ -452,9 +452,9 @@ void main() {
     } else if (type == 3u) {
         uint nb = u_dim >> 8;
 
-        if (u_aux3 == mano_seq_tile) {
-            uint s0 = gl_WorkGroupID.y * mano_seq_tile;
-            uint row6 = gl_WorkGroupID.x * mano_out_tile + tile;
+        if (u_aux3 == manotete_seq_tile) {
+            uint s0 = gl_WorkGroupID.y * manotete_seq_tile;
+            uint row6 = gl_WorkGroupID.x * manotete_out_tile + tile;
             uint row_base = u_aux1 + min(row6, u_out - 1u) * nb * 210u;
             uint xr0 = min(s0, u_rows - 1u) * u_dim;
             uint xr1 = min(s0 + 1u, u_rows - 1u) * u_dim;
@@ -470,49 +470,49 @@ void main() {
                 uint rem = blk & 3u;
                 uint base = blk >> 2;
 
-                for (uint w = lane; w < mano_block_words; w += mano_lanes) {
-                    mano_blk[tile * mano_block_words + w] = mano_w_data[base + w];
+                for (uint w = lane; w < manotete_block_words; w += manotete_lanes) {
+                    manotete_blk[tile * manotete_block_words + w] = manotete_w_data[base + w];
                 }
 
                 barrier();
 
-                float d = mano_half_to_float(mano_shalf(tile, rem, 208u));
+                float d = manotete_half_to_float(manotete_shalf(tile, rem, 208u));
 
                 for (uint qhalf = 0u; qhalf < 2u; ++qhalf) {
-                    vec4 v = mano_q6k_quad(tile, rem, qhalf, lane, d);
+                    vec4 v = manotete_q6k_quad(tile, rem, qhalf, lane, d);
                     uint e = b * 256u + qhalf * 128u + lane;
 
-                    acc0 += mano_x_data[xr0 + e] * v.x;
-                    acc0 += mano_x_data[xr0 + e + 32u] * v.y;
-                    acc0 += mano_x_data[xr0 + e + 64u] * v.z;
-                    acc0 += mano_x_data[xr0 + e + 96u] * v.w;
-                    acc1 += mano_x_data[xr1 + e] * v.x;
-                    acc1 += mano_x_data[xr1 + e + 32u] * v.y;
-                    acc1 += mano_x_data[xr1 + e + 64u] * v.z;
-                    acc1 += mano_x_data[xr1 + e + 96u] * v.w;
-                    acc2 += mano_x_data[xr2 + e] * v.x;
-                    acc2 += mano_x_data[xr2 + e + 32u] * v.y;
-                    acc2 += mano_x_data[xr2 + e + 64u] * v.z;
-                    acc2 += mano_x_data[xr2 + e + 96u] * v.w;
-                    acc3 += mano_x_data[xr3 + e] * v.x;
-                    acc3 += mano_x_data[xr3 + e + 32u] * v.y;
-                    acc3 += mano_x_data[xr3 + e + 64u] * v.z;
-                    acc3 += mano_x_data[xr3 + e + 96u] * v.w;
+                    acc0 += manotete_x_data[xr0 + e] * v.x;
+                    acc0 += manotete_x_data[xr0 + e + 32u] * v.y;
+                    acc0 += manotete_x_data[xr0 + e + 64u] * v.z;
+                    acc0 += manotete_x_data[xr0 + e + 96u] * v.w;
+                    acc1 += manotete_x_data[xr1 + e] * v.x;
+                    acc1 += manotete_x_data[xr1 + e + 32u] * v.y;
+                    acc1 += manotete_x_data[xr1 + e + 64u] * v.z;
+                    acc1 += manotete_x_data[xr1 + e + 96u] * v.w;
+                    acc2 += manotete_x_data[xr2 + e] * v.x;
+                    acc2 += manotete_x_data[xr2 + e + 32u] * v.y;
+                    acc2 += manotete_x_data[xr2 + e + 64u] * v.z;
+                    acc2 += manotete_x_data[xr2 + e + 96u] * v.w;
+                    acc3 += manotete_x_data[xr3 + e] * v.x;
+                    acc3 += manotete_x_data[xr3 + e + 32u] * v.y;
+                    acc3 += manotete_x_data[xr3 + e + 64u] * v.z;
+                    acc3 += manotete_x_data[xr3 + e + 96u] * v.w;
                 }
             }
 
-            mano_red[slot] = acc0;
-            mano_red[mano_row_stride + slot] = acc1;
-            mano_red[2u * mano_row_stride + slot] = acc2;
-            mano_red[3u * mano_row_stride + slot] = acc3;
+            manotete_red[slot] = acc0;
+            manotete_red[manotete_row_stride + slot] = acc1;
+            manotete_red[2u * manotete_row_stride + slot] = acc2;
+            manotete_red[3u * manotete_row_stride + slot] = acc3;
             barrier();
 
-            for (uint dist = mano_lanes / 2u; dist > 0u; dist >>= 1u) {
+            for (uint dist = manotete_lanes / 2u; dist > 0u; dist >>= 1u) {
                 if (lane < dist) {
-                    for (uint i = 0u; i < mano_seq_tile; ++i) {
-                        uint at = i * mano_row_stride + slot;
+                    for (uint i = 0u; i < manotete_seq_tile; ++i) {
+                        uint at = i * manotete_row_stride + slot;
 
-                        mano_red[at] += mano_red[at + dist];
+                        manotete_red[at] += manotete_red[at + dist];
                     }
                 }
 
@@ -520,10 +520,10 @@ void main() {
             }
 
             if (lane == 0u && row6 < u_out) {
-                for (uint k = 0u; k < mano_seq_tile; ++k) {
+                for (uint k = 0u; k < manotete_seq_tile; ++k) {
                     if (s0 + k < u_rows) {
-                        mano_out_data[(s0 + k) * u_out + row6] =
-                            mano_red[k * mano_row_stride + slot];
+                        manotete_out_data[(s0 + k) * u_out + row6] =
+                            manotete_red[k * manotete_row_stride + slot];
                     }
                 }
             }
@@ -538,51 +538,51 @@ void main() {
             uint rem = blk & 3u;
             uint base = blk >> 2;
 
-            for (uint w = lane; w < mano_block_words; w += mano_lanes) {
-                mano_blk[tile * mano_block_words + w] = mano_w_data[base + w];
+            for (uint w = lane; w < manotete_block_words; w += manotete_lanes) {
+                manotete_blk[tile * manotete_block_words + w] = manotete_w_data[base + w];
             }
 
             barrier();
 
-            float d = mano_half_to_float(mano_shalf(tile, rem, 208u));
+            float d = manotete_half_to_float(manotete_shalf(tile, rem, 208u));
 
             for (uint qhalf = 0u; qhalf < 2u; ++qhalf) {
-                uint ql0 = mano_sbyte(tile, rem, qhalf * 64u + lane);
-                uint ql1 = mano_sbyte(tile, rem, qhalf * 64u + 32u + lane);
-                uint qh = mano_sbyte(tile, rem, 128u + qhalf * 32u + lane);
+                uint ql0 = manotete_sbyte(tile, rem, qhalf * 64u + lane);
+                uint ql1 = manotete_sbyte(tile, rem, qhalf * 64u + 32u + lane);
+                uint qh = manotete_sbyte(tile, rem, 128u + qhalf * 32u + lane);
                 uint sc = 192u + qhalf * 8u + (lane >> 4);
-                uint r0 = mano_sbyte(tile, rem, sc);
-                uint r1 = mano_sbyte(tile, rem, sc + 2u);
-                uint r2 = mano_sbyte(tile, rem, sc + 4u);
-                uint r3 = mano_sbyte(tile, rem, sc + 6u);
+                uint r0 = manotete_sbyte(tile, rem, sc);
+                uint r1 = manotete_sbyte(tile, rem, sc + 2u);
+                uint r2 = manotete_sbyte(tile, rem, sc + 4u);
+                uint r3 = manotete_sbyte(tile, rem, sc + 6u);
                 uint e = b * 256u + qhalf * 128u + lane;
 
-                acc += mano_q6k_term(ql0, qh, r0, 0u, 0u, d, mano_x_data[xrow + e]);
+                acc += manotete_q6k_term(ql0, qh, r0, 0u, 0u, d, manotete_x_data[xrow + e]);
 
-                acc += mano_q6k_term(ql1, qh, r1, 0u, 2u, d,
-                                   mano_x_data[xrow + e + 32u]);
+                acc += manotete_q6k_term(ql1, qh, r1, 0u, 2u, d,
+                                   manotete_x_data[xrow + e + 32u]);
 
-                acc += mano_q6k_term(ql0, qh, r2, 4u, 4u, d,
-                                   mano_x_data[xrow + e + 64u]);
+                acc += manotete_q6k_term(ql0, qh, r2, 4u, 4u, d,
+                                   manotete_x_data[xrow + e + 64u]);
 
-                acc += mano_q6k_term(ql1, qh, r3, 4u, 6u, d,
-                                   mano_x_data[xrow + e + 96u]);
+                acc += manotete_q6k_term(ql1, qh, r3, 4u, 6u, d,
+                                   manotete_x_data[xrow + e + 96u]);
             }
         }
     }
 
-    mano_red[slot] = acc;
+    manotete_red[slot] = acc;
     barrier();
 
-    for (uint step = mano_lanes / 2u; step > 0u; step >>= 1u) {
+    for (uint step = manotete_lanes / 2u; step > 0u; step >>= 1u) {
         if (lane < step) {
-            mano_red[slot] += mano_red[slot + step];
+            manotete_red[slot] += manotete_red[slot + step];
         }
 
         barrier();
     }
 
     if (lane == 0u && live) {
-        mano_out_data[s * u_out + o] = mano_red[slot];
+        manotete_out_data[s * u_out + o] = manotete_red[slot];
     }
 }

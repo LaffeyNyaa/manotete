@@ -1,4 +1,4 @@
-#include "mano/game/assets/voice.h"
+#include "manotete/game/assets/voice.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,16 +10,16 @@
 #include <thread>
 #include <utility>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/inference/bridge.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/assets/voice_pipeline.h"
-#include "mano/game/assets/voiceprint_cache.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/inference/bridge.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/assets/voice_pipeline.h"
+#include "manotete/game/assets/voiceprint_cache.h"
 
-namespace mano::game::assets {
+namespace manotete::game::assets {
 
 namespace {
 
@@ -471,4 +471,4 @@ bool voice::poll_status(voice_status_event &out) {
     return true;
 }
 
-} // namespace mano::game::assets
+} // namespace manotete::game::assets

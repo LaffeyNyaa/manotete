@@ -1,4 +1,4 @@
-#include "mano/game/play/room.h"
+#include "manotete/game/play/room.h"
 
 #include <algorithm>
 #include <array>
@@ -12,13 +12,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/play/stage_motion.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
 
-namespace mano::game::play {
+namespace manotete::game::play {
 
 namespace {
 
@@ -795,4 +795,4 @@ void update_animations(room &target, float delta) {
     }
 }
 
-} // namespace mano::game::play
+} // namespace manotete::game::play

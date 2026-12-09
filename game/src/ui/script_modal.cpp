@@ -1,18 +1,18 @@
-#include "mano/game/ui/script_modal.h"
+#include "manotete/game/ui/script_modal.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 bool close_script_dialogs(script_state &state) {
     if (state.message_modal.target > 0.0f) {
@@ -140,4 +140,4 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

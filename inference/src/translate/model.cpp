@@ -8,12 +8,12 @@
 #include <string>
 #include <string_view>
 
-#include "mano/inference/ops/sampler.h"
-#include "mano/inference/translate/generation.h"
-#include "mano/inference/translate/model_state.h"
-#include "mano/inference/translate/translator.h"
+#include "manotete/inference/ops/sampler.h"
+#include "manotete/inference/translate/generation.h"
+#include "manotete/inference/translate/model_state.h"
+#include "manotete/inference/translate/translator.h"
 
-namespace mano::inference::translate {
+namespace manotete::inference::translate {
 namespace {
 
 constexpr float repeat_penalty = 1.05F;
@@ -165,4 +165,4 @@ ops::sampler_params model_default_params(const model_state &state) {
     return params;
 }
 
-} // namespace mano::inference::translate
+} // namespace manotete::inference::translate

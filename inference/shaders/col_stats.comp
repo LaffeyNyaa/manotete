@@ -8,7 +8,7 @@
  * std = sqrt(var + eps) to out_std_off + c.
  *
  * Dispatch: x = ceil(channels / 64), y = z = 1, workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = channels, u_dim = frames, u_eps = epsilon (1e-12)
  *     u_flags bit 0: weights present
  *     u_aux1 = out mean offset, u_aux2 = out std offset
@@ -19,7 +19,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -38,9 +38,9 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
-layout(std430, binding = 2) buffer mano_ws { float mano_ws_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
+layout(std430, binding = 2) buffer manotete_ws { float manotete_ws_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
 
 void main() {
     uint c = gl_GlobalInvocationID.x;
@@ -53,19 +53,19 @@ void main() {
     float sum = 0.0;
 
     for (uint t = 0u; t < u_dim; ++t) {
-        float v = mano_x_data[t * u_rows + c];
-        sum += weighted ? mano_ws_data[t * u_rows + c] * v : v;
+        float v = manotete_x_data[t * u_rows + c];
+        sum += weighted ? manotete_ws_data[t * u_rows + c] * v : v;
     }
 
     float mean = weighted ? sum : sum / float(u_dim);
     float var = 0.0;
 
     for (uint t = 0u; t < u_dim; ++t) {
-        float v = mano_x_data[t * u_rows + c] - mean;
-        float w = weighted ? mano_ws_data[t * u_rows + c] : 1.0;
+        float v = manotete_x_data[t * u_rows + c] - mean;
+        float w = weighted ? manotete_ws_data[t * u_rows + c] : 1.0;
         var += w * v * v;
     }
 
-    mano_out_data[u_aux1 + c] = mean;
-    mano_out_data[u_aux2 + c] = sqrt(var + u_eps);
+    manotete_out_data[u_aux1 + c] = mean;
+    manotete_out_data[u_aux2 + c] = sqrt(var + u_eps);
 }

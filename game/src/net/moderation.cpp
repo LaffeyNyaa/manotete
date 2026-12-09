@@ -1,13 +1,13 @@
-#include "mano/game/net/moderation.h"
+#include "manotete/game/net/moderation.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 
-#include "mano/engine/core/utf8.h"
+#include "manotete/engine/core/utf8.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr std::string_view prohibited_words[] = {
@@ -461,4 +461,4 @@ moderation_result review_chat(std::string_view text) {
     return result;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

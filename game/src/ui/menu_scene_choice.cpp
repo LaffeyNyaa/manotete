@@ -1,11 +1,11 @@
-#include "mano/game/ui/menu_scene_choice.h"
+#include "manotete/game/ui/menu_scene_choice.h"
 
 #include <cstddef>
 #include <random>
 
-#include "mano/game/play/room.h"
+#include "manotete/game/play/room.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -72,4 +72,4 @@ int choose_scene(const play::room &state, int current, int speaking,
     return random_scene(state, current, false, random);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

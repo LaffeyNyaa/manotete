@@ -1,4 +1,4 @@
-#include "mano/game/ui/error_report.h"
+#include "manotete/game/ui/error_report.h"
 
 #include <cstddef>
 #include <memory>
@@ -9,12 +9,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -80,4 +80,4 @@ void pump_file_failures(core::state &game) {
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

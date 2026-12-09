@@ -7,21 +7,21 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_normalize.h"
-#include "mano/game/ui/script_voice_rules.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize.h"
+#include "manotete/game/ui/script_voice_rules.h"
 
 namespace {
 
-using mano::engine::media::clip;
-using mano::engine::media::normalize_voice_clip;
-using mano::engine::media::pcm16_rms;
-using mano::engine::media::to_pcm16;
-using mano::engine::media::voice_clip_knee;
-using mano::engine::media::voice_gate_rms;
-using mano::engine::media::voice_min_gain;
-using mano::engine::media::voice_target_rms;
-using mano::game::ui::script_voice::line_generatable;
+using manotete::engine::media::clip;
+using manotete::engine::media::normalize_voice_clip;
+using manotete::engine::media::pcm16_rms;
+using manotete::engine::media::to_pcm16;
+using manotete::engine::media::voice_clip_knee;
+using manotete::engine::media::voice_gate_rms;
+using manotete::engine::media::voice_min_gain;
+using manotete::engine::media::voice_target_rms;
+using manotete::game::ui::script_voice::line_generatable;
 
 constexpr std::string_view sample_text = "Hello";
 

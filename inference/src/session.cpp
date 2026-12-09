@@ -1,4 +1,4 @@
-#include "mano/inference/session.h"
+#include "manotete/inference/session.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,11 +11,11 @@
 #include <utility>
 #include <vector>
 
-#include "mano/inference/gpu/device.h"
-#include "mano/inference/gpu/vram.h"
-#include "mano/inference/log.h"
+#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/gpu/vram.h"
+#include "manotete/inference/log.h"
 
-namespace mano::inference {
+namespace manotete::inference {
 
 namespace {
 
@@ -38,9 +38,9 @@ std::uint64_t speaker_hash(const void *data, std::size_t size) {
     return hash;
 }
 
-const mano_inference_speaker *speaker_find(const mano_inference &inference,
-                                           std::uint64_t hash) {
-    for (const mano_inference_speaker &speaker : inference.speakers) {
+const manotete_inference_speaker *
+speaker_find(const manotete_inference &inference, std::uint64_t hash) {
+    for (const manotete_inference_speaker &speaker : inference.speakers) {
         if (speaker.hash == hash && !speaker.embedding.empty()) {
             return &speaker;
         }
@@ -49,12 +49,12 @@ const mano_inference_speaker *speaker_find(const mano_inference &inference,
     return nullptr;
 }
 
-mano_inference_speaker *speaker_reserve(mano_inference &inference) {
-    mano_inference_speaker &speaker =
+manotete_inference_speaker *speaker_reserve(manotete_inference &inference) {
+    manotete_inference_speaker &speaker =
         inference.speakers[inference.speaker_cursor];
 
-    inference.speaker_cursor =
-        (inference.speaker_cursor + 1) % mano::inference::speaker_cache_size;
+    inference.speaker_cursor = (inference.speaker_cursor + 1) %
+                               manotete::inference::speaker_cache_size;
 
     speaker.embedding.clear();
     speaker.hash = 0;
@@ -63,7 +63,7 @@ mano_inference_speaker *speaker_reserve(mano_inference &inference) {
 
 } // namespace
 
-bool device_lost(mano_inference &inference) {
+bool device_lost(manotete_inference &inference) {
     if (!inference.gpu || !inference.gpu->lost()) {
         return false;
     }
@@ -71,21 +71,22 @@ bool device_lost(mano_inference &inference) {
     if (!inference.gpu_lost_reported) {
         inference.gpu_lost_reported = true;
 
-        log_record(mano_log_level::Error, mano_log_stage::DeviceLost);
+        log_record(manotete_log_level::Error, manotete_log_stage::DeviceLost);
     }
 
     return true;
 }
 
-std::size_t prepare_device(mano_inference &inference, std::int32_t gpu_layers) {
+std::size_t prepare_device(manotete_inference &inference,
+                           std::int32_t gpu_layers) {
     const std::optional<gpu::vram> probed = gpu::probe_vram();
 
     if (gpu_layers != 0) {
         try {
             inference.gpu = std::make_unique<gpu::device>();
         } catch (const std::exception &) {
-            log_record(mano_log_level::Warning,
-                       mano_log_stage::GpuDeviceCreateFailed);
+            log_record(manotete_log_level::Warning,
+                       manotete_log_stage::GpuDeviceCreateFailed);
         }
     }
 
@@ -97,14 +98,14 @@ std::size_t prepare_device(mano_inference &inference, std::int32_t gpu_layers) {
         budget = total > gpu::reserve_bytes ? total - gpu::reserve_bytes : 0;
     }
 
-    log_record(mano_log_level::Info, mano_log_stage::VramBudget,
+    log_record(manotete_log_level::Info, manotete_log_stage::VramBudget,
                static_cast<std::int64_t>(budget));
 
     return budget;
 }
 
 std::optional<std::vector<float>>
-speaker_embedding(mano_inference &inference, const void *speaker_data,
+speaker_embedding(manotete_inference &inference, const void *speaker_data,
                   std::size_t speaker_size, bool (*cancelled)(void *userdata),
                   void *cancelled_userdata) {
     const std::uint64_t hash = speaker_hash(speaker_data, speaker_size);
@@ -112,7 +113,7 @@ speaker_embedding(mano_inference &inference, const void *speaker_data,
     {
         const std::lock_guard lock(inference.speaker_mutex);
 
-        if (const mano_inference_speaker *cached =
+        if (const manotete_inference_speaker *cached =
                 speaker_find(inference, hash)) {
             return cached->embedding;
         }
@@ -127,30 +128,30 @@ speaker_embedding(mano_inference &inference, const void *speaker_data,
     std::vector<float> embedding = inference.tts->encode_speaker(
         std::span(static_cast<const std::byte *>(speaker_data), speaker_size));
 
-    log_elapsed(mano_log_level::Info, mano_log_stage::SpeakerEmbeddingElapsed,
-                encode_started);
+    log_elapsed(manotete_log_level::Info,
+                manotete_log_stage::SpeakerEmbeddingElapsed, encode_started);
 
     if (cancelled != nullptr && cancelled(cancelled_userdata)) {
         return std::nullopt;
     }
 
     const std::lock_guard lock(inference.speaker_mutex);
-    mano_inference_speaker *entry = speaker_reserve(inference);
+    manotete_inference_speaker *entry = speaker_reserve(inference);
     entry->embedding = std::move(embedding);
     entry->hash = hash;
     return entry->embedding;
 }
 
-void speaker_inject(mano_inference &inference, const float *embedding,
+void speaker_inject(manotete_inference &inference, const float *embedding,
                     std::size_t float_count, const void *speaker_data,
                     std::size_t speaker_size) {
     const std::lock_guard lock(inference.speaker_mutex);
-    mano_inference_speaker *entry = speaker_reserve(inference);
+    manotete_inference_speaker *entry = speaker_reserve(inference);
     entry->embedding.assign(embedding, embedding + float_count);
     entry->hash = speaker_hash(speaker_data, speaker_size);
 }
 
-std::uint32_t translation_plan(const mano_inference &inference,
+std::uint32_t translation_plan(const manotete_inference &inference,
                                const translate::translator &model) {
     const std::size_t fixed = model.gpu_fixed_bytes();
 
@@ -170,4 +171,4 @@ std::uint32_t translation_plan(const mano_inference &inference,
         model.gpu_plan_layers(available - reserve, nullptr));
 }
 
-} // namespace mano::inference
+} // namespace manotete::inference

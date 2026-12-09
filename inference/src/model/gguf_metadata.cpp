@@ -6,9 +6,9 @@
 #include <string_view>
 #include <utility>
 
-#include "mano/inference/model/gguf_state.h"
+#include "manotete/inference/model/gguf_state.h"
 
-namespace mano::inference::model {
+namespace manotete::inference::model {
 namespace {
 
 constexpr std::uint64_t max_array_elements = 1024ULL * 1024ULL * 1024ULL;
@@ -132,4 +132,4 @@ void gguf_kv_read(gguf_state &state, reader &rd, std::uint64_t count) {
     }
 }
 
-} // namespace mano::inference::model
+} // namespace manotete::inference::model

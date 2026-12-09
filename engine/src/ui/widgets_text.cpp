@@ -6,12 +6,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/widget_common.h"
-#include "mano/engine/ui/widgets.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/widget_common.h"
+#include "manotete/engine/ui/widgets.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 using namespace widget_detail;
 
@@ -397,4 +397,4 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
     return result;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

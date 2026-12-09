@@ -1,16 +1,16 @@
-#include "mano/game/play/rules.h"
+#include "manotete/game/play/rules.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/game/core/state.h"
-#include "mano/game/play/driver.h"
-#include "mano/game/play/layers.h"
-#include "mano/game/play/room.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/play/driver.h"
+#include "manotete/game/play/layers.h"
+#include "manotete/game/play/room.h"
 
-namespace mano::game::play {
+namespace manotete::game::play {
 
 std::int32_t current_scene(const room &target) {
     return target.current_scene();
@@ -119,4 +119,4 @@ void reset(core::state &game) {
     game.play_view.reset();
 }
 
-} // namespace mano::game::play
+} // namespace manotete::game::play

@@ -2,13 +2,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/play/room.h"
+#include "manotete/game/play/room.h"
 
 namespace {
 
-using mano::game::play::listed;
-using mano::game::play::player;
-using mano::game::play::room;
+using manotete::game::play::listed;
+using manotete::game::play::player;
+using manotete::game::play::room;
 
 player make_player(std::uint32_t id, std::uint8_t virtual_role, bool in_game,
                    bool joined) {

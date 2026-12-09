@@ -9,35 +9,35 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/online/chat.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/bot_brain.h"
+#include "manotete/engine/online/chat.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/bot_brain.h"
 
 namespace {
 
-using mano::engine::online::chat_message;
-using mano::engine::online::chat_tool;
-using mano::engine::online::chat_tool_call;
-using mano::engine::online::chat_usage;
-using mano::game::data::gender_kind;
-using mano::game::data::map;
-using mano::game::data::tts_tone;
-using mano::game::net::bot_action;
-using mano::game::net::bot_apply_tool_calls;
-using mano::game::net::bot_compression_messages;
-using mano::game::net::bot_context_needs_compression;
-using mano::game::net::bot_gender_word;
-using mano::game::net::bot_heard_text;
-using mano::game::net::bot_path_to_scene;
-using mano::game::net::bot_present_label;
-using mano::game::net::bot_situational_prompt;
-using mano::game::net::bot_system_prompt;
-using mano::game::net::bot_thinking_budget;
-using mano::game::net::bot_tone_from_token;
-using mano::game::net::bot_tool_argument;
-using mano::game::net::bot_tool_result_kind;
-using mano::game::net::bot_tools;
-using mano::game::net::bot_transcript_text;
+using manotete::engine::online::chat_message;
+using manotete::engine::online::chat_tool;
+using manotete::engine::online::chat_tool_call;
+using manotete::engine::online::chat_usage;
+using manotete::game::data::gender_kind;
+using manotete::game::data::map;
+using manotete::game::data::tts_tone;
+using manotete::game::net::bot_action;
+using manotete::game::net::bot_apply_tool_calls;
+using manotete::game::net::bot_compression_messages;
+using manotete::game::net::bot_context_needs_compression;
+using manotete::game::net::bot_gender_word;
+using manotete::game::net::bot_heard_text;
+using manotete::game::net::bot_path_to_scene;
+using manotete::game::net::bot_present_label;
+using manotete::game::net::bot_situational_prompt;
+using manotete::game::net::bot_system_prompt;
+using manotete::game::net::bot_thinking_budget;
+using manotete::game::net::bot_tone_from_token;
+using manotete::game::net::bot_tool_argument;
+using manotete::game::net::bot_tool_result_kind;
+using manotete::game::net::bot_tools;
+using manotete::game::net::bot_transcript_text;
 
 chat_tool_call tool_call(std::string name, std::string arguments) {
     chat_tool_call result;

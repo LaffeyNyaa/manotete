@@ -7,7 +7,7 @@
 #include <mutex>
 #include <string>
 
-#include "mano/engine/video/encoder_platform.h"
+#include "manotete/engine/video/encoder_platform.h"
 
 #define NOMINMAX
 #include <mfapi.h>
@@ -15,10 +15,10 @@
 #include <mfreadwrite.h>
 #include <windows.h>
 
-#include "mano/engine/platform/file.h"
-#include "mano/engine/video/video_bitrate.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/engine/video/video_bitrate.h"
 
-namespace mano::engine::video::video_detail {
+namespace manotete::engine::video::video_detail {
 
 namespace {
 
@@ -508,4 +508,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder() {
 
 bool platform_encoder_available() { return true; }
 
-} // namespace mano::engine::video::video_detail
+} // namespace manotete::engine::video::video_detail

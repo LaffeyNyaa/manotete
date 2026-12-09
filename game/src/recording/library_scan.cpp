@@ -9,18 +9,18 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/library_worker.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recorder.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/journal.h"
+#include "manotete/game/recording/library_worker.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recorder.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -337,4 +337,4 @@ void recover_recordings(const std::string &root) {
     }
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

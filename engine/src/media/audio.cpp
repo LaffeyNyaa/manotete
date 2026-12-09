@@ -1,4 +1,4 @@
-#include "mano/engine/media/audio.h"
+#include "manotete/engine/media/audio.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -7,12 +7,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio_codec.h"
-#include "mano/engine/media/audio_state.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_state.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 namespace {
 
 constexpr int fallback_mix_frames = 4096;
@@ -161,4 +161,4 @@ bool audio::music_failed() {
     return audio_detail::take_music_failed(impl_->state);
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

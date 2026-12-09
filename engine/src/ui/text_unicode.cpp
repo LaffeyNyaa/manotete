@@ -1,6 +1,6 @@
-#include "mano/engine/ui/text_unicode.h"
+#include "manotete/engine/ui/text_unicode.h"
 
-namespace mano::engine::ui::text_detail {
+namespace manotete::engine::ui::text_detail {
 
 bool is_wide(std::uint32_t codepoint) {
     return (codepoint >= 0x1100u && codepoint <= 0x115Fu) ||
@@ -13,4 +13,4 @@ bool is_wide(std::uint32_t codepoint) {
            (codepoint >= 0x20000u && codepoint <= 0x3FFFDu);
 }
 
-} // namespace mano::engine::ui::text_detail
+} // namespace manotete::engine::ui::text_detail

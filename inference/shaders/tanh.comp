@@ -3,14 +3,14 @@
  * Tanh activation, applied in place over a contiguous range.
  *
  * Dispatch: x = ceil(count / 64), y = z = 1, workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = count, u_aux0 = offset
  *   binding 1: x f32 buffer (read and written in place)
  */
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -29,7 +29,7 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_x { float mano_x_data[]; };
+layout(std430, binding = 1) buffer manotete_x { float manotete_x_data[]; };
 
 void main() {
     uint idx = gl_GlobalInvocationID.x;
@@ -39,5 +39,5 @@ void main() {
     }
 
     uint at = u_aux0 + idx;
-    mano_x_data[at] = tanh(mano_x_data[at]);
+    manotete_x_data[at] = tanh(manotete_x_data[at]);
 }

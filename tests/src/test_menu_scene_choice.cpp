@@ -4,14 +4,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/play/room.h"
-#include "mano/game/ui/menu_scene_choice.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/ui/menu_scene_choice.h"
 
 namespace {
 
-using mano::game::play::player;
-using mano::game::play::room;
-using mano::game::ui::choose_scene;
+using manotete::game::play::player;
+using manotete::game::play::room;
+using manotete::game::ui::choose_scene;
 
 room make_room(int scenes) {
     room state;

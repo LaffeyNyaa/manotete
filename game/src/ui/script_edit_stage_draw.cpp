@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_edit_stage_draw.h"
+#include "manotete/game/ui/script_edit_stage_draw.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,19 +6,19 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/play/stage_motion.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/stage_sprite_layout.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/stage_sprite_layout.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -386,4 +386,4 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

@@ -1,15 +1,15 @@
-#include "mano/game/ui/screen.h"
+#include "manotete/game/ui/screen.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -261,4 +261,4 @@ void advance_fade(frame_state &frame, fade &value) {
     value.advance(frame.dt);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

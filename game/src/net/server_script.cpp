@@ -13,20 +13,20 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/net/library_character.h"
-#include "mano/game/net/local_offer.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/net/library_character.h"
+#include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The script with one display name in the host's library, or nullptr. */
@@ -350,4 +350,4 @@ bool scripts_ready(const server_state &state) {
 }
 
 } // namespace server_detail
-} // namespace mano::game::net
+} // namespace manotete::game::net

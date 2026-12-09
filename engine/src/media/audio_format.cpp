@@ -1,4 +1,4 @@
-#include "mano/engine/media/audio_format.h"
+#include "manotete/engine/media/audio_format.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -7,9 +7,9 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -76,4 +76,4 @@ audio_format detect_audio_format(const std::string &path) {
     return extension_format(path);
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

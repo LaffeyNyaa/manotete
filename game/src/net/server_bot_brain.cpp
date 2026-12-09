@@ -9,16 +9,16 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_bots.h"
-#include "mano/game/net/server_bots_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_bots_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The base heartbeat between two model calls of one bot; a heard utterance
@@ -742,4 +742,4 @@ void bot_brain_detach(server_bot &bot) {
     bot.call_running = false;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

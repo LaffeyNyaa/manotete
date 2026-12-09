@@ -1,0 +1,29 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace manotete::engine::online {
+
+/** One complete server-sent event. */
+struct sse_event {
+    std::string event;
+    std::string data;
+};
+
+/** Incremental state that turns streamed bytes into complete events. */
+struct sse_decoder {
+    std::string line;
+    std::string event;
+    std::string data;
+    bool has_event = false;
+    bool has_data = false;
+    bool after_carriage_return = false;
+};
+
+/** Feeds raw bytes into the decoder and appends every completed event. */
+void sse_feed(sse_decoder &decoder, std::string_view bytes,
+              std::vector<sse_event> &out_events);
+
+} // namespace manotete::engine::online

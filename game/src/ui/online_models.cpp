@@ -5,9 +5,9 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/game/ui/online_config_fields.h"
+#include "manotete/game/ui/online_config_fields.h"
 
-namespace mano::game::ui::online_config_fields {
+namespace manotete::game::ui::online_config_fields {
 
 std::vector<std::string> tts_model_ids(int provider_index) {
     std::vector<std::string> models;
@@ -164,4 +164,4 @@ std::string model_id_at(stage which, int provider_index, int model_index) {
     return models[static_cast<std::size_t>(index)];
 }
 
-} // namespace mano::game::ui::online_config_fields
+} // namespace manotete::game::ui::online_config_fields

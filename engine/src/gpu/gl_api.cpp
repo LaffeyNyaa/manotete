@@ -1,13 +1,13 @@
-#include "mano/engine/gpu/gl_api.h"
+#include "manotete/engine/gpu/gl_api.h"
 
 #include <cstring>
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
 
-namespace mano::engine::gpu::gl {
+namespace manotete::engine::gpu::gl {
 
 namespace {
 
@@ -171,4 +171,4 @@ std::uint32_t program_create(const functions &api, const char *vertex_source,
     return program;
 }
 
-} // namespace mano::engine::gpu::gl
+} // namespace manotete::engine::gpu::gl

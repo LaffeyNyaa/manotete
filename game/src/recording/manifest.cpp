@@ -1,4 +1,4 @@
-#include "mano/game/recording/manifest.h"
+#include "manotete/game/recording/manifest.h"
 
 #include <cstdint>
 #include <exception>
@@ -10,12 +10,12 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/recording/json_fields.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recording_io.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/json_fields.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recording_io.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -163,4 +163,4 @@ bool write_manifest(const std::string &directory, const manifest &value,
     return true;
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

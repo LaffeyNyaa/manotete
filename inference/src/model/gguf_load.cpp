@@ -4,10 +4,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "mano/inference/log.h"
-#include "mano/inference/model/gguf_state.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/model/gguf_state.h"
 
-namespace mano::inference::model {
+namespace manotete::inference::model {
 namespace {
 
 constexpr const char *alignment_key = "general.alignment";
@@ -85,11 +85,11 @@ gguf_state gguf_open(const std::string &path) {
     }
 
     gguf_tensors_read(ctx, rd, tensor_count);
-    log_record(mano_log_level::Info, mano_log_stage::GgufParsed, path);
+    log_record(manotete_log_level::Info, manotete_log_stage::GgufParsed, path);
 
     const std::uint64_t directory_end = ctx.file_size - rd.remaining;
     ctx.data_offset = gguf_pad_u64(directory_end, ctx.alignment);
     return ctx;
 }
 
-} // namespace mano::inference::model
+} // namespace manotete::inference::model

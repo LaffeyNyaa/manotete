@@ -1,8 +1,8 @@
-#include "mano/game/ui/input_block.h"
+#include "manotete/game/ui/input_block.h"
 
-#include "mano/engine/ui/frame.h"
+#include "manotete/engine/ui/frame.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 struct input_block::impl {
     engine::ui::frame_state &frame;
@@ -21,4 +21,4 @@ input_block::input_block(engine::ui::frame_state &frame)
 
 input_block::~input_block() = default;
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

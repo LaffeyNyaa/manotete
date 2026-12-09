@@ -7,19 +7,19 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/online/chat.h"
-#include "mano/engine/online/chat_accumulator.h"
-#include "mano/engine/online/chat_client.h"
+#include "manotete/engine/online/chat.h"
+#include "manotete/engine/online/chat_accumulator.h"
+#include "manotete/engine/online/chat_client.h"
 
 namespace {
 
-using mano::engine::online::chat_accumulator;
-using mano::engine::online::chat_client;
-using mano::engine::online::chat_message;
-using mano::engine::online::chat_options;
-using mano::engine::online::chat_result;
-using mano::engine::online::chat_tool;
-using mano::engine::online::chat_tool_call;
+using manotete::engine::online::chat_accumulator;
+using manotete::engine::online::chat_client;
+using manotete::engine::online::chat_message;
+using manotete::engine::online::chat_options;
+using manotete::engine::online::chat_result;
+using manotete::engine::online::chat_tool;
+using manotete::engine::online::chat_tool_call;
 
 constexpr std::string_view frame_reasoning_start =
     "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Thin\"}}]}\n\n";

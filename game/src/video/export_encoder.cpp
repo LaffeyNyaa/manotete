@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/video/export_encoder_worker.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/video/export_encoder_worker.h"
 
-namespace mano::game::video {
+namespace manotete::game::video {
 
 namespace {
 
@@ -314,4 +314,4 @@ engine::video::encoder_error encoder_worker::error() const {
 
 std::size_t encoder_worker::encoded() const { return impl_->encoded.load(); }
 
-} // namespace mano::game::video
+} // namespace manotete::game::video

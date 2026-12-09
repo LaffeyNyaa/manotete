@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_chrome.h"
 
 #include <algorithm>
 #include <functional>
@@ -6,11 +6,11 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/ui/form.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/form.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -211,4 +211,4 @@ float chrome_section_title(frame_state &frame, const rect &box,
     return box.h;
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

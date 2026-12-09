@@ -1,4 +1,4 @@
-#include "mano/game/recording/recorder_assets.h"
+#include "manotete/game/recording/recorder_assets.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -13,19 +13,19 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/paths.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/paths.h"
 
-namespace mano::game::recording::recorder_detail {
+namespace manotete::game::recording::recorder_detail {
 
 namespace {
 
@@ -351,4 +351,4 @@ void copy_asset(const std::string &recording_directory,
     }
 }
 
-} // namespace mano::game::recording::recorder_detail
+} // namespace manotete::game::recording::recorder_detail

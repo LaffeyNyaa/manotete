@@ -1,15 +1,15 @@
-#include "mano/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_edit_panels.h"
 
 #include <array>
 #include <string>
 
-#include "mano/game/core/state.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_voice_panel.h"
-#include "mano/game/ui/state.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_voice_panel.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -174,4 +174,4 @@ void draw_script_edit_panels(core::state &game) {
     }
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

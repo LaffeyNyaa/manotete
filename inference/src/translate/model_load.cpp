@@ -8,11 +8,11 @@
 #include <string>
 #include <string_view>
 
-#include "mano/inference/model/gguf.h"
-#include "mano/inference/model/weights.h"
-#include "mano/inference/translate/model_state.h"
+#include "manotete/inference/model/gguf.h"
+#include "manotete/inference/model/weights.h"
+#include "manotete/inference/translate/model_state.h"
 
-namespace mano::inference::translate {
+namespace manotete::inference::translate {
 namespace {
 
 struct weight_entry {
@@ -233,4 +233,4 @@ void model_load(model_state &state, const std::string &path) {
     }
 }
 
-} // namespace mano::inference::translate
+} // namespace manotete::inference::translate

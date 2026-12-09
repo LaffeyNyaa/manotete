@@ -6,14 +6,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/ui/text_layout.h"
+#include "manotete/engine/ui/text_layout.h"
 
 namespace {
 
-using mano::engine::ui::text_detail::text_layout;
-using mano::engine::ui::text_detail::text_offset_at;
-using mano::engine::ui::text_detail::text_row_at;
-using mano::engine::ui::text_detail::text_row_position;
+using manotete::engine::ui::text_detail::text_layout;
+using manotete::engine::ui::text_detail::text_offset_at;
+using manotete::engine::ui::text_detail::text_row_at;
+using manotete::engine::ui::text_detail::text_row_position;
 
 text_layout make_layout(std::vector<std::string> lines,
                         std::vector<std::size_t> line_starts) {

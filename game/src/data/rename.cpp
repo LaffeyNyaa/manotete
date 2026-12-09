@@ -1,16 +1,16 @@
-#include "mano/game/data/rename.h"
+#include "manotete/game/data/rename.h"
 
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/data/entity_paths.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/script.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/data/entity_paths.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/script.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -237,4 +237,4 @@ std::string_view script_rename(store &data, std::size_t index,
     return key::errRenameFailed;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

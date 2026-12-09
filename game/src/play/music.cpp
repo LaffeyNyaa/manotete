@@ -1,4 +1,4 @@
-#include "mano/game/play/music.h"
+#include "manotete/game/play/music.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "mano/engine/media/audio.h"
-#include "mano/game/play/room.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/room.h"
 
-namespace mano::game::play {
+namespace manotete::game::play {
 namespace {
 
 constexpr std::size_t no_index = SIZE_MAX;
@@ -324,4 +324,4 @@ std::size_t track_for_scene(const play::map &map, int scene) {
     return no_index;
 }
 
-} // namespace mano::game::play
+} // namespace manotete::game::play

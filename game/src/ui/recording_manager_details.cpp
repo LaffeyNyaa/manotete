@@ -6,20 +6,20 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/recording_manager_shared.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -180,4 +180,4 @@ void draw_details_column(core::state &game, frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

@@ -8,13 +8,13 @@
 #include <string>
 #include <string_view>
 
-#include "mano/inference/log.h"
-#include "mano/inference/ops/tensor.h"
-#include "mano/inference/ops/weights.h"
-#include "mano/inference/tts/state.h"
-#include "mano/inference/tts/synthesizer_state.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/ops/tensor.h"
+#include "manotete/inference/ops/weights.h"
+#include "manotete/inference/tts/state.h"
+#include "manotete/inference/tts/synthesizer_state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 std::uint32_t next_random(std::uint32_t &state) {
@@ -277,8 +277,8 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
             }
         }
 
-        log_record(mano_log_level::Info, mano_log_stage::Generated, frame_count,
-                   frame_limit,
+        log_record(manotete_log_level::Info, manotete_log_stage::Generated,
+                   frame_count, frame_limit,
                    static_cast<std::int64_t>(now_ms() - generate_started));
 
         if (frame_count == 0) {
@@ -295,4 +295,4 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
     return generated_frames{codes, frame_count, completed};
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

@@ -1,15 +1,15 @@
-#include "mano/game/data/migration.h"
+#include "manotete/game/data/migration.h"
 
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/entity_paths.h"
-#include "mano/game/data/naming.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/entity_paths.h"
+#include "manotete/game/data/naming.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -331,4 +331,4 @@ startup_renames migrate_store(store &data) {
     return renames;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

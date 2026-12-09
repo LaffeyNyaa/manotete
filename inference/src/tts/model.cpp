@@ -6,12 +6,12 @@
 #include <optional>
 #include <stdexcept>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/log.h"
-#include "mano/inference/tts/model_loading.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/tts/model_loading.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using model::transformer_block;
 using ops::packed_weight;
@@ -85,7 +85,9 @@ void block_load(model::gguf &ctx, const char *const *parts,
 }
 
 void backbone_load(backbone &bb, sampling_config &sampling, const char *path) {
-    log_record(mano_log_level::Info, mano_log_stage::BackboneParsing, path);
+    log_record(manotete_log_level::Info, manotete_log_stage::BackboneParsing,
+               path);
+
     bb.gguf = new model::gguf(path);
     model::gguf &ctx = *bb.gguf;
     check_cancelled();
@@ -158,8 +160,8 @@ void backbone_load(backbone &bb, sampling_config &sampling, const char *path) {
 
     load_backbone_weights(bb, ctx);
 
-    log_record(mano_log_level::Info, mano_log_stage::BackboneLayersLoaded,
-               bb.n_layer);
+    log_record(manotete_log_level::Info,
+               manotete_log_stage::BackboneLayersLoaded, bb.n_layer);
 
     delete bb.gguf;
     bb.gguf = nullptr;
@@ -208,4 +210,4 @@ void backbone_destroy(backbone &bb) {
     bb.gguf = nullptr;
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

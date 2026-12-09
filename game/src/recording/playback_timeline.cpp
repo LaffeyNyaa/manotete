@@ -1,4 +1,4 @@
-#include "mano/game/recording/playback_timeline.h"
+#include "manotete/game/recording/playback_timeline.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,16 +9,16 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/task.h"
-#include "mano/engine/media/audio.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/playback_output.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/playback_output.h"
+#include "manotete/game/recording/replay_state.h"
 
-namespace mano::game::recording::playback_detail {
+namespace manotete::game::recording::playback_detail {
 
 namespace {
 
@@ -389,4 +389,4 @@ bool replay_timeline::active(std::uint64_t time_ms) const {
     return false;
 }
 
-} // namespace mano::game::recording::playback_detail
+} // namespace manotete::game::recording::playback_detail

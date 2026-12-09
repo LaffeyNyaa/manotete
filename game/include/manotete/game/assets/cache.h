@@ -1,0 +1,52 @@
+#pragma once
+
+#include <memory>
+#include <string>
+
+#include "manotete/engine/gpu/renderer.h"
+
+namespace manotete::game::assets {
+
+/** Decodes image files on worker threads and caches the uploaded textures. */
+class cache {
+  public:
+    explicit cache(engine::gpu::renderer &gpu);
+    ~cache();
+    cache(const cache &) = delete;
+    cache &operator=(const cache &) = delete;
+
+    /** Unknown paths decode on a worker thread and upload on the main thread,
+        so this returns no texture until that finishes. */
+    engine::gpu::texture_id texture(const std::string &path);
+
+    /** Starts loading a path without waiting for the texture. */
+    void prefetch(const std::string &path);
+
+    /** Uploads finished decodes within a per-frame budget. Call once per frame.
+     */
+    void pump();
+
+    /** Textures that are still being decoded or uploaded. */
+    std::uint32_t pending() const;
+
+    bool loaded(const std::string &path) const;
+
+    /** True once the asset is uploaded or has permanently failed; false while
+        it is queued, decoding or waiting for a retry. */
+    bool settled(const std::string &path) const;
+
+    /** Marks the asset at a path for reloading; the texture in view stays until
+        the new one is ready. */
+    void invalidate(const std::string &path);
+
+    /** Frees the texture of the asset at a path and forgets about it. */
+    void drop(const std::string &path);
+
+    void clear();
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace manotete::game::assets

@@ -5,13 +5,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/core/log.h"
+#include "manotete/engine/core/log.h"
 
 namespace {
 
-using mano::engine::core::log_format_lines;
-using mano::engine::core::log_level;
-using mano::engine::core::log_level_name;
+using manotete::engine::core::log_format_lines;
+using manotete::engine::core::log_level;
+using manotete::engine::core::log_level_name;
 
 constexpr std::size_t head_length = 26;
 

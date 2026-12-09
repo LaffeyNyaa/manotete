@@ -1,14 +1,14 @@
-#include "mano/inference/ops/matmul.h"
+#include "manotete/inference/ops/matmul.h"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
-#include "mano/inference/ops/quant.h"
-#include "mano/inference/ops/tensor_state.h"
+#include "manotete/inference/ops/quant.h"
+#include "manotete/inference/ops/tensor_state.h"
 
-namespace mano::inference::ops {
+namespace manotete::inference::ops {
 namespace {
 
 constexpr int matmul_block_floats = 16384;
@@ -457,4 +457,4 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
     return 0;
 }
 
-} // namespace mano::inference::ops
+} // namespace manotete::inference::ops

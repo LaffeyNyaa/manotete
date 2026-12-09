@@ -5,23 +5,23 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_chrome.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_panels.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_export.h"
-#include "mano/game/ui/script_flow.h"
-#include "mano/game/ui/state.h"
-#include "mano/game/video/export.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_export.h"
+#include "manotete/game/ui/script_flow.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/video/export.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -345,4 +345,4 @@ void draw_bars(core::state &game, frame_state &frame, script_state &state,
     draw_bar_row(game, frame, state, alpha, bar.y + 56.0f, false);
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

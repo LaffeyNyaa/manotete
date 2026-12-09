@@ -4,14 +4,14 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/accept_wait.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
-#include "mano/game/net/voice_prep.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/accept_wait.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
+#include "manotete/game/net/voice_prep.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The reason one peer's own loading progress holds it back. */
@@ -268,4 +268,4 @@ void try_accept(server_state &state) {
     broadcast_room(state);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

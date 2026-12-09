@@ -7,12 +7,12 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_bots.h"
-#include "mano/game/net/server_bots_internal.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_bots_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Wire-clipped copy of one conversation line, so a long utterance cannot
@@ -148,4 +148,4 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

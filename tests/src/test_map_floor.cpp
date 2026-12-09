@@ -4,14 +4,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
 
 namespace {
 
-using mano::game::core::remembered_floor_index;
-using mano::game::data::floor_height;
-using mano::game::data::map;
+using manotete::game::core::remembered_floor_index;
+using manotete::game::data::floor_height;
+using manotete::game::data::map;
 
 std::vector<float> three_floors() {
     return {-floor_height, 0.0f, floor_height};

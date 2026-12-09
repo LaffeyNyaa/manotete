@@ -1,11 +1,11 @@
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/cards.h"
-#include "mano/game/ui/character_edit_form.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/character_edit_form.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 void update_dialogs(core::state &game, frame_state &frame,
                     character_state &view) {
@@ -45,4 +45,4 @@ void update_dialogs(core::state &game, frame_state &frame,
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

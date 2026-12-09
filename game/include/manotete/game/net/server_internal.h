@@ -1,0 +1,192 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "manotete/game/data/tone.h"
+#include "manotete/game/net/server.h"
+
+/** Message handlers and helpers shared by the server's translation units. The
+    room keeps one source file per message group, so the group entry points stay
+    declared here even though only the server calls them. */
+namespace manotete::game::net::server_detail {
+
+/** Which stage of the shared utterance pipeline stopped an utterance; only
+    `Published` reached the room. */
+enum class chat_pipeline { Published = 0, Cooldown, Blocked };
+
+/** The utterance pipeline every speaker shares: scene cooldown, moderation,
+    broadcast, role memory and synthesis. A peer the moderation or the scene
+    cooldown rejects gets its own wire message here; the caller only repeats the
+    outcome to whoever else must know. `character` carries the speaker's voice
+    data when the room's runtime copy is not the source, which is how a bot
+    speaks before its player object holds a loaded character. `tone` is the
+    delivery the speaker asked for and reaches the model only when it accepts
+    one. `preset` is the character preset the speaker chose, with its one-added
+    wire ordinal in `preset_field`, so a preset with a recorded voice streams
+    that file instead of synthesis. `published_utterance` receives the
+    utterance id the pipeline published, so a caller that must wait for the
+    audio can track the real stream; it stays zero when nothing was published.
+ */
+chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
+                           const message_player &info, std::int32_t scene,
+                           std::string_view text, data::tts_tone tone,
+                           const session_character *character,
+                           const play::preset *preset = nullptr,
+                           std::uint8_t preset_field = 0,
+                           std::uint32_t *published_utterance = nullptr);
+
+/** Starts tracking the broadcast voice an accepted utterance will publish; a
+    new utterance of the same speaker replaces its predecessor, because the
+    room stops the old audio the way the dialog stops the last line. */
+void voice_stream_publish(server_state &state, std::uint32_t utterance,
+                          std::uint32_t speaker, std::int32_t scene,
+                          std::uint64_t now);
+
+/** Records one broadcast voice chunk of an utterance, moving its projected
+    playback end forward; both synthesized speech and preset PCM reach this,
+    so a waiting bot never depends on the client's mix. A stream first seen
+    here starts at `now`, so a chunk that arrives without a publish still
+    resolves. */
+void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
+                             std::uint32_t speaker, std::int32_t scene,
+                             std::uint32_t sample_rate,
+                             std::uint32_t frame_count, bool last,
+                             std::uint64_t now);
+
+/** Reports whether one stream's audio really drained and, if so, the first
+    tick a bot may speak after it: the projected playback end plus the tail
+    margin. A stream whose closing chunk never arrives counts as drained once
+    it stays silent past its projected end, and a stream that never produced a
+    chunk resolves after a start timeout, so a wait never hangs on a lost
+    stream. */
+bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
+                              std::uint64_t now, std::uint64_t &finished_at);
+
+/** Drops one speaker's pending stream records, because a departure or a
+    replacement stream means a wait on them can never complete on time. */
+void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker);
+
+/** Adds one computer player for an admin window; a non-admin's request is
+    ignored, and the outcome travels in a bot result message. */
+void handle_bot_add(server_state &state, server_peer &peer,
+                    const message_claim &claim);
+
+/** Sends the whole bot list to one admin window. */
+void handle_bot_list(server_state &state, server_peer &peer);
+
+/** Sends one bot's conversation history to one admin window. */
+void handle_bot_history(server_state &state, server_peer &peer,
+                        const message_bot_request &request);
+
+void handle_hello(server_state &state, server_peer &peer,
+                  const message_hello &hello);
+
+void handle_join(server_state &state, server_peer &peer);
+
+void handle_enter(server_state &state, server_peer &peer,
+                  const message_claim &claim);
+
+void handle_offer(server_state &state, server_peer &peer,
+                  const message_upload_offer &offer);
+
+void handle_chat(server_state &state, server_peer &peer,
+                 const message_chat &chat);
+
+void handle_move(server_state &state, server_peer &peer,
+                 const message_move &move);
+
+void handle_teleport(server_state &state, server_peer &peer,
+                     const message_teleport &teleport);
+
+void handle_stand(server_state &state, server_peer &peer,
+                  const message_stand &stand);
+
+void handle_expression(server_state &state, server_peer &peer,
+                       const message_expression &expression);
+
+void handle_admin_login(server_state &state, server_peer &peer,
+                        const message_admin_login &login);
+
+void handle_kick(server_state &state, server_peer &peer,
+                 const message_kick &kick);
+
+/** Publishes a logged-in admin's map-wide broadcast to every scene. */
+void handle_broadcast(server_state &state, server_peer &peer,
+                      const message_broadcast &broadcast);
+
+void handle_pong(server_state &state, server_peer &peer,
+                 const message_ping &pong);
+
+/** Refuses a peer and drops it once the reason has had time to arrive. */
+void reject_peer(server_state &state, server_peer &peer,
+                 std::string_view reason);
+
+/** Queues an accepted utterance for translation and synthesis; returns the
+    utterance the queue assigned, or zero when nothing was queued. */
+std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
+                         std::int32_t scene, const std::string &text,
+                         const session_character &character_data,
+                         data::tts_tone tone);
+
+/** Decodes a preset voice file on a worker; the main thread then streams its
+    PCM chunks in real time. The Chat broadcast already went out, so a file that
+    cannot be decoded simply produces no audio. */
+void start_preset_voice(server_state &state, std::uint32_t speaker,
+                        std::int32_t scene, std::uint32_t utterance,
+                        const std::string &path);
+
+/** Stops whatever preset voice one speaker still decodes or streams, because a
+    new utterance replaces it the way the dialog replaces the last line. */
+void cancel_preset_voice(server_state &state, std::uint32_t speaker);
+
+/** Collects finished preset decodes and streams every preset voice at the pace
+    of its own sample rate, dropping a stream whose speaker left the room. */
+void update_preset_voices(server_state &state);
+
+/** Broadcasts one mono 16-bit PCM chunk on the room's ordinary voice path, so a
+    preset voice reaches clients exactly like synthesized speech. */
+void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
+                         std::int32_t scene, std::uint32_t sample_rate,
+                         const std::int16_t *samples, std::uint32_t frame_count,
+                         std::uint32_t utterance, bool last);
+
+/** The name a presence is listed under: the character it plays, or its own
+    nickname before it picked one. */
+std::string presence_name(const message_player &info);
+
+/** The wire flag of a stage the room serves online. */
+std::uint8_t online_flag(bool enabled, bool online);
+
+} // namespace manotete::game::net::server_detail
+
+namespace manotete::game::net {
+
+/** What one peer's attempt to become a room member ended as; a full room
+    refuses a newcomer, while a peer that is already a member is not refused
+    when a computer player took the last slot in the meantime. */
+enum class join_admission { Joined = 0, AlreadyMember, Full };
+
+/** Whether the room may take one more member. Every path into the room,
+    including a computer player's, consults this one rule. */
+inline join_admission admit_member(bool already_joined, std::uint32_t members,
+                                   std::uint32_t capacity) {
+    if (already_joined) {
+        return join_admission::AlreadyMember;
+    }
+
+    return members < capacity ? join_admission::Joined : join_admission::Full;
+}
+
+/** Everyone the room counts against its capacity: peers that entered plus the
+    computer players, which hold a slot each like a peer does. */
+std::uint32_t member_count(const server_state &state);
+
+/** The same count over one room snapshot, so membership rules stay testable
+    without a running server. */
+std::uint32_t member_slots(const std::vector<server_peer> &peers,
+                           const std::vector<server_bot> &bots);
+
+} // namespace manotete::game::net

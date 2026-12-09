@@ -4,22 +4,22 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/script.h"
-#include "mano/game/script/package.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/script_flow.h"
-#include "mano/game/ui/script_list_modals.h"
-#include "mano/game/ui/script_modal.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/script/package.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/script_flow.h"
+#include "manotete/game/ui/script_list_modals.h"
+#include "manotete/game/ui/script_modal.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -179,7 +179,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
         case 4:
             core::open_dialog(game, core::dialog_kind::ScriptImport,
                               engine::i18n::key::scriptPackageFilter,
-                              "manoscript");
+                              "manotetescript");
 
             break;
 
@@ -196,7 +196,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
 
             core::open_save_dialog(game, core::dialog_kind::ScriptExport,
                                    engine::i18n::key::scriptPackageFilter,
-                                   "manoscript", suggested);
+                                   "manotetescript", suggested);
 
             break;
         }
@@ -322,4 +322,4 @@ void draw_script_list(core::state &game) {
     advance_fade(frame, state.rename_modal);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

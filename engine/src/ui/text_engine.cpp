@@ -1,4 +1,4 @@
-#include "mano/engine/ui/text_engine.h"
+#include "manotete/engine/ui/text_engine.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,11 +8,11 @@
 #include <string>
 #include <string_view>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/ui/text_engine_state.h"
-#include "mano/engine/ui/text_layout.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/text_engine_state.h"
+#include "manotete/engine/ui/text_layout.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -365,4 +365,4 @@ void text_engine::begin_frame() {
     drain_glyphs(state, text_detail::glyph_pack_budget_microseconds);
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

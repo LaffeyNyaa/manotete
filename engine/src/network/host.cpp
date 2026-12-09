@@ -1,4 +1,4 @@
-#include "mano/engine/network/host.h"
+#include "manotete/engine/network/host.h"
 
 #include <cstring>
 #include <stdexcept>
@@ -6,7 +6,7 @@
 
 #include <enet/enet.h>
 
-namespace mano::engine::network {
+namespace manotete::engine::network {
 
 namespace {
 
@@ -455,4 +455,4 @@ bool host::peer_is_local(std::uint32_t peer) const {
            host_text.rfind("::ffff:127.", 0) == 0;
 }
 
-} // namespace mano::engine::network
+} // namespace manotete::engine::network

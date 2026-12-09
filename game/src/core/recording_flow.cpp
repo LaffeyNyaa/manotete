@@ -1,4 +1,4 @@
-#include "mano/game/core/recording_flow.h"
+#include "manotete/game/core/recording_flow.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,25 +10,25 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/anim.h"
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/driver.h"
-#include "mano/game/play/net_driver.h"
-#include "mano/game/play/room.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/playback.h"
-#include "mano/game/recording/recorder.h"
-#include "mano/game/ui/error_report.h"
-#include "mano/game/ui/menu_background.h"
-#include "mano/game/ui/screens.h"
+#include "manotete/engine/core/anim.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/driver.h"
+#include "manotete/game/play/net_driver.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/playback.h"
+#include "manotete/game/recording/recorder.h"
+#include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/menu_background.h"
+#include "manotete/game/ui/screens.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 namespace {
 
@@ -487,4 +487,4 @@ void update_recording_flow(state &game) {
     update_menu_background(game);
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

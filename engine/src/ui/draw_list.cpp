@@ -1,11 +1,11 @@
-#include "mano/engine/ui/draw_list.h"
+#include "manotete/engine/ui/draw_list.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -504,4 +504,4 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
     }
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

@@ -1,4 +1,4 @@
-#include "mano/game/ui/cards.h"
+#include "manotete/game/ui/cards.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,17 +10,17 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/draw_list.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/ui/drag_list.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/draw_list.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/drag_list.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -692,4 +692,4 @@ std::string delete_confirm_text(core::state &game) {
     return buffer;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

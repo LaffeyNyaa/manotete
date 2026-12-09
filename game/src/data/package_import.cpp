@@ -8,15 +8,15 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/naming.h"
-#include "mano/game/data/package.h"
-#include "mano/game/data/package_shared.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/package.h"
+#include "manotete/game/data/package_shared.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -301,11 +301,11 @@ package_result import_entity(const store &data, const std::string &package_path,
 
     const std::string token = engine::platform::file::random_token(16);
 
-    const std::string temporary_root =
-        engine::platform::file::join(data.user_dir(), ".manoimport_" + token);
+    const std::string temporary_root = engine::platform::file::join(
+        data.user_dir(), ".manoteteimport_" + token);
 
-    const std::string backup_dir =
-        engine::platform::file::join(data.user_dir(), ".manobackup_" + token);
+    const std::string backup_dir = engine::platform::file::join(
+        data.user_dir(), ".manotetebackup_" + token);
 
     const std::string destination_root = std::string(category) + "/" + info.id;
 
@@ -388,4 +388,4 @@ package_result import_character(const store &data,
                          "character.json");
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

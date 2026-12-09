@@ -1,20 +1,20 @@
-#include "mano/game/core/state.h"
+#include "manotete/game/core/state.h"
 
-#include "mano/game/assets/cache.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/net/server_browser.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/music.h"
-#include "mano/game/play/net_driver.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/recording/playback.h"
-#include "mano/game/recording/recorder.h"
-#include "mano/game/ui/menu_background.h"
-#include "mano/game/ui/recording_manager.h"
-#include "mano/game/ui/script_voice.h"
-#include "mano/game/ui/voice_preview.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/net/server_browser.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/music.h"
+#include "manotete/game/play/net_driver.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/recording/playback.h"
+#include "manotete/game/recording/recorder.h"
+#include "manotete/game/ui/menu_background.h"
+#include "manotete/game/ui/recording_manager.h"
+#include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/voice_preview.h"
 
-namespace mano::game::core {
+namespace manotete::game::core {
 
 state::state() : preset_voice_preview(std::make_unique<ui::voice_preview>()) {}
 
@@ -63,4 +63,4 @@ std::string absolute_path(state &game, const std::string &relative) {
     return game.data->path(relative);
 }
 
-} // namespace mano::game::core
+} // namespace manotete::game::core

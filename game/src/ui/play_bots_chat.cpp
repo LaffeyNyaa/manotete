@@ -5,17 +5,17 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widget_common.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/net/session.h"
-#include "mano/game/ui/play_shared.h"
-#include "mano/game/ui/screen.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/screen.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 namespace {
 
 using engine::ui::button_style;
@@ -458,4 +458,4 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
     frame.draw->pop_clip();
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

@@ -1,4 +1,4 @@
-#include "mano/game/recording/definition.h"
+#include "manotete/game/recording/definition.h"
 
 #include <array>
 #include <cstddef>
@@ -12,12 +12,12 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/platform/file.h"
-#include "mano/game/recording/json_fields.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recording_io.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/json_fields.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recording_io.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 using recorder_detail::append_line;
 using recorder_detail::fail;
@@ -429,4 +429,4 @@ bool read_character_definitions(const std::string &directory,
     return true;
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

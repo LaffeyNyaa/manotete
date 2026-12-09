@@ -1,4 +1,4 @@
-#include "mano/engine/core/digest_memo.h"
+#include "manotete/engine/core/digest_memo.h"
 
 #include <bit>
 #include <cstddef>
@@ -12,13 +12,13 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/bytes.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/bytes.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::core {
+namespace manotete::engine::core {
 namespace {
 
-constexpr const char memo_magic[] = "MANODMEM";
+constexpr const char memo_magic[] = "MANOTETEDMEM";
 constexpr std::uint32_t memo_revision = 1;
 constexpr const char memo_extension[] = ".bin";
 
@@ -168,4 +168,4 @@ sha256_digest digest_memo::digest(const std::string &path) {
     return result;
 }
 
-} // namespace mano::engine::core
+} // namespace manotete::engine::core

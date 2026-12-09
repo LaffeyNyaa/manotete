@@ -1,11 +1,11 @@
 #include <cmath>
 #include <cstdint>
 
-#include "mano/inference/gpu/device.h"
-#include "mano/inference/ops/matmul.h"
-#include "mano/inference/tts/gpu_pipeline.h"
+#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/ops/matmul.h"
+#include "manotete/inference/tts/gpu_pipeline.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 namespace {
 
@@ -242,4 +242,4 @@ bool swiglu(pipeline &tg, gpu::buffer_id gate, gpu::buffer_id up,
     }
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

@@ -1,0 +1,64 @@
+#pragma once
+
+#include <memory>
+#include <string>
+
+namespace manotete::engine::ui {
+struct frame_state;
+}
+
+namespace manotete::game::core {
+struct state;
+}
+
+namespace manotete::game::ui {
+
+struct menu_subtitle;
+
+/** Plays one recording as the main menu backdrop: the scene, its standing
+    sprites and a fading subtitle for the audible utterance. The recording's
+    timeline advances in real time while the watched scene wanders on its own,
+    preferring a scene somebody talks in, then one where people are or next to
+    people, and only then an empty one. A switch of the watched scene never
+    interrupts the subtitle, whose line fades on its own schedule. */
+class menu_background {
+  public:
+    /** Starts loading `directory` on a worker thread. */
+    menu_background(core::state &game, std::string directory);
+
+    ~menu_background();
+
+    menu_background(const menu_background &) = delete;
+    menu_background &operator=(const menu_background &) = delete;
+
+    /** Advances the recording, the camera changes and the subtitle. */
+    void update();
+
+    /** Draws the stage behind the menu controls. */
+    void draw(engine::ui::frame_state &frame);
+
+    /** True once the recording and its first random position are ready. */
+    bool ready() const;
+
+    /** True once the recording cannot serve as a backdrop: it failed to open
+        or holds less than the start margin the backdrop seeks past. */
+    bool failed() const;
+
+    /** True once the recording played to its end. */
+    bool ended() const;
+
+    /** The loaded recording, so the rotation can tell which directory is
+        playing and drop it from the bag even while its successor is still
+        loading. */
+    const std::string &directory() const;
+
+    /** The line the watched recording is saying, so the overlay can draw the
+        subtitle on the readout layer above every screen. */
+    const menu_subtitle &subtitle() const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
+
+} // namespace manotete::game::ui

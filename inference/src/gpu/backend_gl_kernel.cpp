@@ -2,9 +2,9 @@
 #include <cstdint>
 #include <new>
 
-#include "mano/inference/gpu/backend_gl_state.h"
+#include "manotete/inference/gpu/backend_gl_state.h"
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 namespace {
 
 GLuint program_name(void *kernel) {
@@ -188,4 +188,4 @@ bool gl_dispatch(backend_state *state, void *kernel, std::uint32_t gx,
     return gl_get_error() == gl_no_error;
 }
 
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

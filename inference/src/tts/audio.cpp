@@ -4,9 +4,9 @@
 #include <cstring>
 #include <vector>
 
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 namespace {
 
 constexpr double sinc_roll_off = 0.97;
@@ -196,4 +196,4 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
 
 void audio_free(float *samples) { delete[] samples; }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

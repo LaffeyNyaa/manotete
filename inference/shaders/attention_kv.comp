@@ -8,18 +8,18 @@
  *   plain (bit 0 = 0): f32 scores scaled after the dot product, stable softmax
  *     with a scratch pass, matching the CPU attention_kv semantics.
  *   fa (bit 0 = 1): faithful reproduction of the CPU flash attention variant,
- *     blockwise with mano_lanes key blocks, fp16 round trips on q * scale, k
+ *     blockwise with manotete_lanes key blocks, fp16 round trips on q * scale, k
  *     rows, v rows and p values, the 3.0 * 0.6931 row max offset and the online
  *     rescaling, matching attention_kv_fa semantics.
  * Every value keeps the reference accumulation order: a score sums head dims
  * ascending, softmax sums and output rows sum key indices ascending, and the
- * flash path still rescales in blocks of mano_lanes keys. Results are therefore
+ * flash path still rescales in blocks of manotete_lanes keys. Results are therefore
  * bit identical to the serial layout and deterministic across runs.
  *
  * Dispatch: x = n_q_head, y = seq, z = 1, workgroup 64x1x1.
- * head_dim must not exceed mano_dim_max. Lanes exchange values only through
+ * head_dim must not exceed manotete_dim_max. Lanes exchange values only through
  * shared memory, so workgroup barriers are enough to order them.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = seq (query rows), u_dim = head_dim, u_out = n_q_head
  *     u_aux0 = n_kv (current cache row count), u_aux1 = max_seq,
  *     u_aux2 = n_kv_head
@@ -34,7 +34,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -53,21 +53,21 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_q { float mano_q_data[]; };
-layout(std430, binding = 2) buffer mano_k { float mano_k_data[]; };
-layout(std430, binding = 3) buffer mano_v { float mano_v_data[]; };
-layout(std430, binding = 5) buffer mano_out { float mano_out_data[]; };
-layout(std430, binding = 7) buffer mano_scratch { float mano_scratch_data[]; };
+layout(std430, binding = 1) buffer manotete_q { float manotete_q_data[]; };
+layout(std430, binding = 2) buffer manotete_k { float manotete_k_data[]; };
+layout(std430, binding = 3) buffer manotete_v { float manotete_v_data[]; };
+layout(std430, binding = 5) buffer manotete_out { float manotete_out_data[]; };
+layout(std430, binding = 7) buffer manotete_scratch { float manotete_scratch_data[]; };
 
-const uint mano_lanes = 64u;
-const uint mano_dim_max = 256u;
+const uint manotete_lanes = 64u;
+const uint manotete_dim_max = 256u;
 
-shared float mano_scores[mano_lanes];
-shared float mano_row[mano_dim_max];
-shared float mano_acc[mano_dim_max];
-shared float mano_bcast[1];
+shared float manotete_scores[manotete_lanes];
+shared float manotete_row[manotete_dim_max];
+shared float manotete_acc[manotete_dim_max];
+shared float manotete_bcast[1];
 
-uint mano_float_to_half(float value) {
+uint manotete_float_to_half(float value) {
     float scale_to_inf = uintBitsToFloat(0x77800000u);
     float scale_to_zero = uintBitsToFloat(0x08800000u);
     float base = (abs(value) * scale_to_inf) * scale_to_zero;
@@ -88,8 +88,8 @@ uint mano_float_to_half(float value) {
     return (sign >> 16) | ((shl1_w > 0xFF000000u) ? 0x7E00u : nonsign);
 }
 
-float mano_fa_f16(float value) {
-    uint h = mano_float_to_half(value);
+float manotete_fa_f16(float value) {
+    uint h = manotete_float_to_half(value);
     uint sign = (h & 0x8000u) << 16;
     uint expo = (h >> 10) & 0x1Fu;
     uint mant = h & 0x3FFu;
@@ -122,34 +122,34 @@ void main() {
     if ((u_flags & 1u) == 0u) {
         uint sc_base = (h * u_rows + t) * u_aux1;
 
-        for (uint d = lane; d < hd; d += mano_lanes) {
-            mano_row[d] = mano_q_data[q_base + d];
+        for (uint d = lane; d < hd; d += manotete_lanes) {
+            manotete_row[d] = manotete_q_data[q_base + d];
         }
 
         barrier();
 
         float m = 0.0;
 
-        for (uint base = 0u; base < kv_len; base += mano_lanes) {
-            uint count = min(mano_lanes, kv_len - base);
+        for (uint base = 0u; base < kv_len; base += manotete_lanes) {
+            uint count = min(manotete_lanes, kv_len - base);
 
             if (lane < count) {
                 uint p = base + lane;
                 float a = 0.0;
 
                 for (uint d = 0u; d < hd; ++d) {
-                    a += mano_row[d] * mano_k_data[kv_off + p * hd + d];
+                    a += manotete_row[d] * manotete_k_data[kv_off + p * hd + d];
                 }
 
                 float score = a * u_scale;
-                mano_scores[lane] = score;
-                mano_scratch_data[sc_base + p] = score;
+                manotete_scores[lane] = score;
+                manotete_scratch_data[sc_base + p] = score;
             }
 
             barrier();
 
             for (uint c = 0u; c < count; ++c) {
-                float score = mano_scores[c];
+                float score = manotete_scores[c];
 
                 if (base + c == 0u || score > m) {
                     m = score;
@@ -161,20 +161,20 @@ void main() {
 
         float sum = 0.0;
 
-        for (uint base = 0u; base < kv_len; base += mano_lanes) {
-            uint count = min(mano_lanes, kv_len - base);
+        for (uint base = 0u; base < kv_len; base += manotete_lanes) {
+            uint count = min(manotete_lanes, kv_len - base);
 
             if (lane < count) {
                 uint p = base + lane;
-                float e = exp(mano_scratch_data[sc_base + p] - m);
-                mano_scratch_data[sc_base + p] = e;
-                mano_scores[lane] = e;
+                float e = exp(manotete_scratch_data[sc_base + p] - m);
+                manotete_scratch_data[sc_base + p] = e;
+                manotete_scores[lane] = e;
             }
 
             barrier();
 
             for (uint c = 0u; c < count; ++c) {
-                sum += mano_scores[c];
+                sum += manotete_scores[c];
             }
 
             barrier();
@@ -182,38 +182,38 @@ void main() {
 
         float inv = 1.0 / sum;
 
-        for (uint d = lane; d < hd; d += mano_lanes) {
-            mano_acc[d] = 0.0;
+        for (uint d = lane; d < hd; d += manotete_lanes) {
+            manotete_acc[d] = 0.0;
         }
 
-        for (uint base = 0u; base < kv_len; base += mano_lanes) {
-            uint count = min(mano_lanes, kv_len - base);
+        for (uint base = 0u; base < kv_len; base += manotete_lanes) {
+            uint count = min(manotete_lanes, kv_len - base);
 
             if (lane < count) {
                 uint p = base + lane;
-                mano_scores[lane] = mano_scratch_data[sc_base + p] * inv;
+                manotete_scores[lane] = manotete_scratch_data[sc_base + p] * inv;
             }
 
             barrier();
 
             for (uint c = 0u; c < count; ++c) {
-                float w = mano_scores[c];
+                float w = manotete_scores[c];
 
-                for (uint d = lane; d < hd; d += mano_lanes) {
-                    mano_acc[d] += w * mano_v_data[kv_off + (base + c) * hd + d];
+                for (uint d = lane; d < hd; d += manotete_lanes) {
+                    manotete_acc[d] += w * manotete_v_data[kv_off + (base + c) * hd + d];
                 }
             }
 
             barrier();
         }
 
-        for (uint d = lane; d < hd; d += mano_lanes) {
-            mano_out_data[q_base + d] = mano_acc[d];
+        for (uint d = lane; d < hd; d += manotete_lanes) {
+            manotete_out_data[q_base + d] = manotete_acc[d];
         }
     } else {
-        for (uint d = lane; d < hd; d += mano_lanes) {
-            mano_row[d] = mano_fa_f16(mano_q_data[q_base + d] * u_scale);
-            mano_acc[d] = 0.0;
+        for (uint d = lane; d < hd; d += manotete_lanes) {
+            manotete_row[d] = manotete_fa_f16(manotete_q_data[q_base + d] * u_scale);
+            manotete_acc[d] = 0.0;
         }
 
         float m = -1.70141184e38;
@@ -221,18 +221,18 @@ void main() {
 
         barrier();
 
-        for (uint base = 0u; base < kv_len; base += mano_lanes) {
-            uint count = min(mano_lanes, kv_len - base);
+        for (uint base = 0u; base < kv_len; base += manotete_lanes) {
+            uint count = min(manotete_lanes, kv_len - base);
 
             if (lane < count) {
                 uint p = base + lane;
                 float a = 0.0;
 
                 for (uint d = 0u; d < hd; ++d) {
-                    a += mano_row[d] * mano_fa_f16(mano_k_data[kv_off + p * hd + d]);
+                    a += manotete_row[d] * manotete_fa_f16(manotete_k_data[kv_off + p * hd + d]);
                 }
 
-                mano_scores[lane] = a;
+                manotete_scores[lane] = a;
             }
 
             barrier();
@@ -241,8 +241,8 @@ void main() {
                 float rowmax = -1.70141184e38;
 
                 for (uint c = 0u; c < count; ++c) {
-                    if (mano_scores[c] > rowmax) {
-                        rowmax = mano_scores[c];
+                    if (manotete_scores[c] > rowmax) {
+                        rowmax = manotete_scores[c];
                     }
                 }
 
@@ -251,21 +251,21 @@ void main() {
                 m = rowmax > mold ? rowmax : mold;
                 float em = exp(mold - m);
                 l *= em;
-                mano_bcast[0] = em;
+                manotete_bcast[0] = em;
             }
 
             barrier();
 
-            float em = mano_bcast[0];
+            float em = manotete_bcast[0];
 
-            for (uint d = lane; d < hd; d += mano_lanes) {
-                mano_acc[d] *= em;
+            for (uint d = lane; d < hd; d += manotete_lanes) {
+                manotete_acc[d] *= em;
             }
 
             if (lane == 0u) {
                 for (uint c = 0u; c < count; ++c) {
-                    float e = mano_fa_f16(exp(mano_scores[c] - m));
-                    mano_scores[c] = e;
+                    float e = manotete_fa_f16(exp(manotete_scores[c] - m));
+                    manotete_scores[c] = e;
                     l += e;
                 }
             }
@@ -273,11 +273,11 @@ void main() {
             barrier();
 
             for (uint c = 0u; c < count; ++c) {
-                float w = mano_scores[c];
+                float w = manotete_scores[c];
 
-                for (uint d = lane; d < hd; d += mano_lanes) {
-                    mano_acc[d] +=
-                        w * mano_fa_f16(mano_v_data[kv_off + (base + c) * hd + d]);
+                for (uint d = lane; d < hd; d += manotete_lanes) {
+                    manotete_acc[d] +=
+                        w * manotete_fa_f16(manotete_v_data[kv_off + (base + c) * hd + d]);
                 }
             }
 
@@ -285,15 +285,15 @@ void main() {
         }
 
         if (lane == 0u) {
-            mano_bcast[0] = l == 0.0 ? 0.0 : 1.0 / l;
+            manotete_bcast[0] = l == 0.0 ? 0.0 : 1.0 / l;
         }
 
         barrier();
 
-        float lrcp = mano_bcast[0];
+        float lrcp = manotete_bcast[0];
 
-        for (uint d = lane; d < hd; d += mano_lanes) {
-            mano_out_data[q_base + d] = mano_acc[d] * lrcp;
+        for (uint d = lane; d < hd; d += manotete_lanes) {
+            manotete_out_data[q_base + d] = manotete_acc[d] * lrcp;
         }
     }
 }

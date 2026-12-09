@@ -7,23 +7,23 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/play/room.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/library_worker.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recorder.h"
-#include "mano/game/recording/replay_state.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/library_worker.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recorder.h"
+#include "manotete/game/recording/replay_state.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using namespace mano;
-using namespace mano::game;
+using namespace manotete;
+using namespace manotete::game;
 constexpr std::uint32_t hero_id = 7;
 
 net::message_player hero_player(int scene) {
@@ -169,7 +169,7 @@ void write_recording(const std::string &directory) {
 }
 
 struct recording_fixture {
-    std::string directory = mano::tests::make_temp_dir();
+    std::string directory = manotete::tests::make_temp_dir();
     recording::replay_source source;
     std::string error;
 
@@ -183,7 +183,7 @@ struct recording_fixture {
         REQUIRE(loaded);
     }
 
-    ~recording_fixture() { mano::tests::remove_temp_dir(directory); }
+    ~recording_fixture() { manotete::tests::remove_temp_dir(directory); }
 };
 
 std::size_t voice_index(const recording::replay_source &source,
@@ -453,7 +453,7 @@ TEST_CASE("a legacy journal pairs a chat line with its following voice",
 
 TEST_CASE("recovering a legacy recording keeps its voice pairing",
           "[recording][replay]") {
-    const std::string root = mano::tests::make_temp_dir();
+    const std::string root = manotete::tests::make_temp_dir();
 
     const std::string directory =
         engine::platform::file::join(root, "legacy-session");
@@ -497,5 +497,5 @@ TEST_CASE("recovering a legacy recording keeps its voice pairing",
     }
 
     REQUIRE(utterances == std::vector<std::uint32_t>{1, 2});
-    mano::tests::remove_temp_dir(root);
+    manotete::tests::remove_temp_dir(root);
 }

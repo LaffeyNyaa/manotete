@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "mano/game/ui/map_links.h"
+#include "manotete/game/ui/map_links.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 namespace {
 
 constexpr float link_gap = 14.0f;
@@ -622,4 +622,4 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
     return routes;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

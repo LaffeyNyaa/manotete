@@ -6,17 +6,17 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/data/library_index.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/session_messages_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/data/library_index.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/session_messages_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 constexpr std::size_t sync_chunks_per_frame = 24;
@@ -687,4 +687,4 @@ void report_catalog_state(session &session_data) {
     session_data.last_reported_missing = missing;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

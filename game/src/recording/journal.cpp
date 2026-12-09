@@ -1,13 +1,13 @@
-#include "mano/game/recording/journal.h"
+#include "manotete/game/recording/journal.h"
 
 #include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "mano/game/recording/recording_io.h"
+#include "manotete/game/recording/recording_io.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 using recorder_detail::append_lines;
 using recorder_detail::fail;
@@ -55,4 +55,4 @@ bool read_events(const std::string &path, std::vector<event> &out,
     return true;
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

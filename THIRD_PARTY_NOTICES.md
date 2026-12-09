@@ -528,7 +528,7 @@ note that no license text is bundled for it, rather than with a license identifi
   The `BSD-3-Clause` part of the port metadata covers the Kitware `cmake-license` document the port
   also publishes in its `copyright` file, for the CMake modules Catch2 vendors for its own build;
   no such code is compiled into the test binaries, and neither is distributed with the game.
-- Used for: unit tests of pure logic in `tests/`, built only when `MANO_BUILD_TESTS` is on; the
+- Used for: unit tests of pure logic in `tests/`, built only when `MANOTETE_BUILD_TESTS` is on; the
   test binaries and Catch2 are not distributed with the game.
 
 ---

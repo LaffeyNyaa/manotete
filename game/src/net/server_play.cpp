@@ -5,15 +5,15 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/moderation.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/moderation.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 std::string_view moderation_category_name(moderation_category category) {
@@ -382,4 +382,4 @@ void handle_pong(server_state &state, server_peer &peer,
 }
 
 } // namespace server_detail
-} // namespace mano::game::net
+} // namespace manotete::game::net

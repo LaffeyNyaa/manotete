@@ -14,63 +14,63 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/recording/capture_journal.h"
-#include "mano/game/recording/definition.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/paths.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_i18n.h"
-#include "mano/tests/test_recording.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/recording/capture_journal.h"
+#include "manotete/game/recording/definition.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/journal.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_recording.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
 namespace fs = std::filesystem;
-namespace file = mano::engine::platform::file;
+namespace file = manotete::engine::platform::file;
 using json = nlohmann::ordered_json;
-using mano::game::net::id_capacity;
-using mano::game::net::max_players;
-using mano::game::net::name_capacity;
-using mano::game::net::protocol_version;
-using mano::game::net::wire_copy;
-using mano::game::net::wire_text;
-using mano::game::play::expression;
-using mano::game::recording::append_character_definition;
-using mano::game::recording::append_events;
-using mano::game::recording::character_definition;
-using mano::game::recording::chat_event;
-using mano::game::recording::decode_event;
-using mano::game::recording::encode_event;
-using mano::game::recording::event;
-using mano::game::recording::event_kind;
-using mano::game::recording::format_version;
-using mano::game::recording::manifest;
-using mano::game::recording::map_definition;
-using mano::game::recording::music_definition;
-using mano::game::recording::read_character_definitions;
-using mano::game::recording::read_events;
-using mano::game::recording::read_manifest;
-using mano::game::recording::read_map_definition;
-using mano::game::recording::recording_name;
-using mano::game::recording::recordings_root;
-using mano::game::recording::scene_definition;
-using mano::game::recording::unique_recording_name;
-using mano::game::recording::voice_event;
-using mano::game::recording::voice_status_event;
-using mano::game::recording::write_manifest;
-using mano::game::recording::write_map_definition;
-using mano::game::recording::recorder_detail::capture_journal;
-using mano::game::recording::recorder_detail::journal_setup;
-using mano::tests::ensure_parent;
-using mano::tests::localized;
-using mano::tests::sample_manifest;
-using mano::tests::temp_dir;
-using mano::tests::write_file;
+using manotete::game::net::id_capacity;
+using manotete::game::net::max_players;
+using manotete::game::net::name_capacity;
+using manotete::game::net::protocol_version;
+using manotete::game::net::wire_copy;
+using manotete::game::net::wire_text;
+using manotete::game::play::expression;
+using manotete::game::recording::append_character_definition;
+using manotete::game::recording::append_events;
+using manotete::game::recording::character_definition;
+using manotete::game::recording::chat_event;
+using manotete::game::recording::decode_event;
+using manotete::game::recording::encode_event;
+using manotete::game::recording::event;
+using manotete::game::recording::event_kind;
+using manotete::game::recording::format_version;
+using manotete::game::recording::manifest;
+using manotete::game::recording::map_definition;
+using manotete::game::recording::music_definition;
+using manotete::game::recording::read_character_definitions;
+using manotete::game::recording::read_events;
+using manotete::game::recording::read_manifest;
+using manotete::game::recording::read_map_definition;
+using manotete::game::recording::recording_name;
+using manotete::game::recording::recordings_root;
+using manotete::game::recording::scene_definition;
+using manotete::game::recording::unique_recording_name;
+using manotete::game::recording::voice_event;
+using manotete::game::recording::voice_status_event;
+using manotete::game::recording::write_manifest;
+using manotete::game::recording::write_map_definition;
+using manotete::game::recording::recorder_detail::capture_journal;
+using manotete::game::recording::recorder_detail::journal_setup;
+using manotete::tests::ensure_parent;
+using manotete::tests::localized;
+using manotete::tests::sample_manifest;
+using manotete::tests::temp_dir;
+using manotete::tests::write_file;
 
 void append_text(const std::string &path, std::string_view text) {
     ensure_parent(path);
@@ -102,7 +102,7 @@ event sample_room_event() {
     state.voice_translation = 1;
     state.voice_online = 1;
     state.mt_online = 0;
-    mano::game::net::message_player &alice = state.players[0];
+    manotete::game::net::message_player &alice = state.players[0];
     alice.id = 1;
     alice.resource_owner = 2;
     alice.stand = 3;
@@ -120,7 +120,7 @@ event sample_room_event() {
     alice.color[2] = 30;
     alice.virtual_role = 1;
     alice.observer = 0;
-    mano::game::net::message_player &bob = state.players[1];
+    manotete::game::net::message_player &bob = state.players[1];
     bob.id = 5;
     bob.scene = 2;
     bob.observer = 1;
@@ -220,16 +220,21 @@ TEST_CASE("recording manifests round trip and reject another version",
     wrong_version.format_version = format_version + 1;
     REQUIRE(write_manifest(directory, wrong_version, error));
     REQUIRE_FALSE(read_manifest(directory, loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
     const temp_dir missing_temp;
     const std::string &missing = missing_temp.path();
     REQUIRE_FALSE(read_manifest(missing, loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
+    REQUIRE(error == localized(manotete::engine::i18n::key::packageErrorOpen));
 
     write_file(missing + "/manifest.json", "{ this is not json");
 
     REQUIRE_FALSE(read_manifest(missing, loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
 }
 
 TEST_CASE("recording map definitions round trip", "[recording]") {
@@ -292,12 +297,14 @@ TEST_CASE("recording map definitions round trip", "[recording]") {
     const temp_dir missing_temp;
     const std::string &missing = missing_temp.path();
     REQUIRE_FALSE(read_map_definition(missing, loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
+    REQUIRE(error == localized(manotete::engine::i18n::key::packageErrorOpen));
 
     write_file(missing + "/map.json", "{ broken");
 
     REQUIRE_FALSE(read_map_definition(missing, loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
 }
 
 TEST_CASE("recording character definitions append and read back",
@@ -486,9 +493,12 @@ TEST_CASE("recording journals append and read events", "[recording]") {
 
     loaded.clear();
     REQUIRE_FALSE(read_events(broken, loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorFormat));
+
+    REQUIRE(error ==
+            localized(manotete::engine::i18n::key::packageErrorFormat));
+
     REQUIRE_FALSE(read_events(root + "/missing.jsonl", loaded, error));
-    REQUIRE(error == localized(mano::engine::i18n::key::packageErrorOpen));
+    REQUIRE(error == localized(manotete::engine::i18n::key::packageErrorOpen));
 }
 
 TEST_CASE("recording events round trip every kind", "[recording]") {

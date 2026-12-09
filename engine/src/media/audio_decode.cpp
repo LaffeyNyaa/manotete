@@ -7,13 +7,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/media/audio_codec.h"
-#include "mano/engine/media/audio_format.h"
-#include "mano/engine/media/audio_pcm.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_format.h"
+#include "manotete/engine/media/audio_pcm.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::media {
+namespace manotete::engine::media {
 
 namespace {
 
@@ -175,4 +175,4 @@ clip decode(const std::string &path, int sample_rate) {
     return result;
 }
 
-} // namespace mano::engine::media
+} // namespace manotete::engine::media

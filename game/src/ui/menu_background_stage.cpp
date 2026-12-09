@@ -1,20 +1,20 @@
-#include "mano/game/ui/menu_background_stage.h"
+#include "manotete/game/ui/menu_background_stage.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <utility>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/play/stage_motion.h"
-#include "mano/game/ui/play_shared.h"
-#include "mano/game/ui/stage_sprite_layout.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/stage_sprite_layout.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -172,4 +172,4 @@ void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {
         color{0, 0, 0, static_cast<std::uint8_t>(clamped * 255.0f)});
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

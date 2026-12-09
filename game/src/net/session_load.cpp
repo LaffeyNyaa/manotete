@@ -7,15 +7,15 @@
 #include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/net/character_json.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/session.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/net/character_json.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/session.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 using json = nlohmann::ordered_json;
@@ -638,4 +638,4 @@ void run_load_task(session &session_data) {
     ++session_data.load_task;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

@@ -1,4 +1,4 @@
-#include "mano/game/assets/voiceprint_cache.h"
+#include "manotete/game/assets/voiceprint_cache.h"
 
 #include <algorithm>
 #include <cstring>
@@ -7,17 +7,17 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/bytes.h"
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/bytes.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::game::assets {
+namespace manotete::game::assets {
 namespace {
 
 constexpr const char *voiceprint_subdirectory = "voiceprints";
 constexpr const char voiceprint_extension[] = ".bin";
-constexpr const char voiceprint_magic[] = "MANOVPRN";
+constexpr const char voiceprint_magic[] = "MANOTETEVPRN";
 
 constexpr std::size_t magic_size = sizeof(voiceprint_magic) - 1;
 constexpr std::size_t revision_size = sizeof(std::uint32_t);
@@ -282,4 +282,4 @@ const std::string &voiceprint_cache::directory() const {
     return impl_->directory;
 }
 
-} // namespace mano::game::assets
+} // namespace manotete::game::assets

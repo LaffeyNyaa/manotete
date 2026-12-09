@@ -5,11 +5,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/server_address.h"
+#include "manotete/game/net/server_address.h"
 
 namespace {
 
-using namespace mano::game::net;
+using namespace manotete::game::net;
 
 struct parsed_address {
     std::string host;

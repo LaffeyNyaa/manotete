@@ -1,4 +1,4 @@
-#include "mano/engine/gpu/d3d11_states.h"
+#include "manotete/engine/gpu/d3d11_states.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -13,13 +13,13 @@
 #include <d3d11.h>
 #include <windows.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/gpu/d3d11_common.h"
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/d3d11_common.h"
+#include "manotete/engine/i18n/locale.h"
 
 #include "shaders_embedded.h"
 
-namespace mano::engine::gpu {
+namespace manotete::engine::gpu {
 
 namespace {
 
@@ -579,4 +579,4 @@ void d3d11_states::shutdown() {
     impl_->text_mode = false;
 }
 
-} // namespace mano::engine::gpu
+} // namespace manotete::engine::gpu

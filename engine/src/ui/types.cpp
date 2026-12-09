@@ -1,11 +1,11 @@
-#include "mano/engine/ui/types.h"
+#include "manotete/engine/ui/types.h"
 
 #include <array>
 #include <cstdio>
 
-#include "mano/engine/core/hash.h"
+#include "manotete/engine/core/hash.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -55,4 +55,4 @@ widget_id widget_key(std::string_view name, std::string_view suffix) {
     return core::fnv1a(name, core::fnv1a(suffix));
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

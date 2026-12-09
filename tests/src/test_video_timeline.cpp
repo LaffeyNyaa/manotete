@@ -9,17 +9,17 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/video/timeline.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/game/video/timeline.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::game::video::audio_result;
-using mano::game::video::build_export_timeline;
-using mano::game::video::export_line;
-using mano::game::video::export_plan;
-using mano::game::video::export_timeline;
-using mano::game::video::render_export_audio;
+using manotete::game::video::audio_result;
+using manotete::game::video::build_export_timeline;
+using manotete::game::video::export_line;
+using manotete::game::video::export_plan;
+using manotete::game::video::export_timeline;
+using manotete::game::video::render_export_audio;
 
 export_line make_line(std::string text, int script_scene = 0) {
     export_line line;
@@ -145,7 +145,7 @@ TEST_CASE("build_export_timeline paces exported lines", "[video_timeline]") {
 
 TEST_CASE("render_export_audio writes one PCM frame per video frame",
           "[video_timeline][audio]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     export_plan plan = make_plan(30, {make_line("")});
     plan.pcm_path = directory + "/soundtrack.pcm";
     audio_result result;
@@ -163,12 +163,12 @@ TEST_CASE("render_export_audio writes one PCM frame per video frame",
 
     REQUIRE_FALSE(error);
     REQUIRE(bytes == 150U * 1600U * 2U * sizeof(std::int16_t));
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("render_export_audio stops before writing when cancelled",
           "[video_timeline][audio]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     export_plan plan;
     plan.frame_rate = 30;
     plan.pcm_path = directory + "/cancelled.pcm";
@@ -179,7 +179,7 @@ TEST_CASE("render_export_audio stops before writing when cancelled",
     REQUIRE_FALSE(result.ok);
     REQUIRE(result.cancelled);
     REQUIRE_FALSE(std::filesystem::exists(plan.pcm_path));
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("render_export_audio rejects frame rates that do not divide audio",

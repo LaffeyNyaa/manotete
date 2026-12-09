@@ -4,14 +4,14 @@
 #include <string>
 #include <vector>
 
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/library_character.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/net/session.h"
-#include "mano/game/net/session_messages_internal.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/library_character.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/net/session_messages_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** Conversation lines the session keeps for the admin windows; once the list
@@ -213,4 +213,4 @@ void handle_bot_result(session &session_data,
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

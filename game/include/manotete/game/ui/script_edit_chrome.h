@@ -1,0 +1,49 @@
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/types.h"
+
+namespace manotete::game::ui::script_edit {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::text_style;
+using engine::ui::widget_id;
+using engine::ui::widget_key;
+
+bool chrome_button(frame_state &frame, widget_id id, const rect &box,
+                   std::string_view label, float alpha, bool primary = false,
+                   bool danger = false, bool enabled = true, int size = 18);
+
+/** Draws one themed dropdown that fades with the chrome; the picked index is
+    applied by `on_pick` while the queued option panel draws. `panel_area`
+    receives the animated panel box so the caller can keep controls behind it
+    from reacting. */
+void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
+                     const std::vector<std::string> &options, int selected,
+                     bool &open, float alpha, std::function<void(int)> on_pick,
+                     bool enabled = true, bool centered = true,
+                     float pad_left = 10.0f, float pad_right = 26.0f,
+                     float arrow_right = 8.0f, rect *panel_area = nullptr);
+
+/** The same dropdown from labels the caller keeps across frames, so a panel
+    that stays open does not copy its whole option list every frame. */
+void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
+                     std::shared_ptr<const std::vector<std::string>> options,
+                     int selected, bool &open, float alpha,
+                     std::function<void(int)> on_pick, bool enabled = true,
+                     bool centered = true, float pad_left = 10.0f,
+                     float pad_right = 26.0f, float arrow_right = 8.0f,
+                     rect *panel_area = nullptr);
+
+float chrome_section_title(frame_state &frame, const rect &box,
+                           std::string_view title, float alpha);
+
+} // namespace manotete::game::ui::script_edit

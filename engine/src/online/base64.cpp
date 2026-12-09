@@ -1,10 +1,10 @@
-#include "mano/engine/online/base64.h"
+#include "manotete/engine/online/base64.h"
 
 #include <cstdint>
 #include <string>
 #include <string_view>
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 namespace {
 
@@ -121,4 +121,4 @@ bool base64_decode(std::string_view text, std::string &out_bytes) {
     return true;
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

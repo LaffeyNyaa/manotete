@@ -7,20 +7,20 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/ui/state.h"
 
 namespace {
 
-using mano::engine::ui::caret_opacity;
-using mano::engine::ui::caret_restart;
-using mano::engine::ui::frame_state;
-using mano::engine::ui::text_charset;
-using mano::engine::ui::text_insert;
-using mano::engine::ui::widget_state;
-using mano::game::play::close_layers;
-using mano::game::ui::play_state;
+using manotete::engine::ui::caret_opacity;
+using manotete::engine::ui::caret_restart;
+using manotete::engine::ui::frame_state;
+using manotete::engine::ui::text_charset;
+using manotete::engine::ui::text_insert;
+using manotete::engine::ui::widget_state;
+using manotete::game::play::close_layers;
+using manotete::game::ui::play_state;
 
 } // namespace
 

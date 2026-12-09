@@ -1,4 +1,4 @@
-#include "mano/game/net/server.h"
+#include "manotete/game/net/server.h"
 
 #include <cstdint>
 #include <cstring>
@@ -7,19 +7,19 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/network/host.h"
-#include "mano/engine/online/fishaudio.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/assets/voice.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/resource_store.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/network/host.h"
+#include "manotete/engine/online/fishaudio.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/assets/voice.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 void broadcast_voice(server_state &state, std::vector<std::uint8_t> &buffer,
@@ -110,7 +110,7 @@ void broadcast_voice_status(server_state &state, std::uint32_t speaker,
     state.broadcast(msg::VoiceStatus, &message, sizeof(message), true);
 }
 
-server_state::server_state(mano::game::net::session &session_in,
+server_state::server_state(manotete::game::net::session &session_in,
                            const boot_digests &digests)
     : owner(&session_in) {
     const data::map *map_data = server_map(*this);
@@ -522,4 +522,4 @@ void remove_peer(server_state &state, std::size_t index) {
     try_accept(state);
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

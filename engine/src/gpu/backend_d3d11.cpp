@@ -5,11 +5,11 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/gpu/backend.h"
-#include "mano/engine/gpu/d3d11_output.h"
-#include "mano/engine/gpu/d3d11_states.h"
+#include "manotete/engine/gpu/backend.h"
+#include "manotete/engine/gpu/d3d11_output.h"
+#include "manotete/engine/gpu/d3d11_states.h"
 
-namespace mano::engine::gpu {
+namespace manotete::engine::gpu {
 
 /** The Direct3D11 backend: the device and framebuffers, and the render state
     that draws the UI onto them. */
@@ -188,4 +188,4 @@ std::unique_ptr<backend> create_backend() {
     return std::make_unique<d3d11_backend>();
 }
 
-} // namespace mano::engine::gpu
+} // namespace manotete::engine::gpu

@@ -1,4 +1,4 @@
-#include "mano/engine/online/tokenhub.h"
+#include "manotete/engine/online/tokenhub.h"
 
 #include <cstddef>
 #include <memory>
@@ -8,11 +8,11 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/core/term.h"
-#include "mano/engine/online/http.h"
-#include "mano/engine/online/request.h"
+#include "manotete/engine/core/term.h"
+#include "manotete/engine/online/http.h"
+#include "manotete/engine/online/request.h"
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 namespace {
 
@@ -168,4 +168,4 @@ bool tokenhub_client::translate(const std::string &api_key,
     }
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

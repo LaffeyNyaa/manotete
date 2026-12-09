@@ -5,12 +5,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** An older hello ends after the protocol number, so a short packet is read
@@ -37,7 +37,7 @@ void handle_query(server_state &state, server_peer &peer,
     reply.players = member_count(state);
 
     wire_copy(reply.game_version, sizeof(reply.game_version),
-              MANO_PROJECT_VERSION);
+              MANOTETE_PROJECT_VERSION);
 
     if (state.owner != nullptr) {
         const int capacity = state.owner->capacity;
@@ -216,4 +216,4 @@ void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
     }
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

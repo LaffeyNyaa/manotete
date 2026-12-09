@@ -4,14 +4,14 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/anim.h"
-#include "mano/engine/ui/progress_draw.h"
-#include "mano/engine/ui/scroll_metrics.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/widget_common.h"
-#include "mano/engine/ui/widgets.h"
+#include "manotete/engine/core/anim.h"
+#include "manotete/engine/ui/progress_draw.h"
+#include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/widget_common.h"
+#include "manotete/engine/ui/widgets.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 using namespace widget_detail;
 
@@ -590,4 +590,4 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                              corners{scrollbar_bar * 0.5f});
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

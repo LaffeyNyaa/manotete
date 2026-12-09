@@ -1,4 +1,4 @@
-#include "mano/game/ui/script_edit_stage.h"
+#include "manotete/game/ui/script_edit_stage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,22 +6,22 @@
 #include <cstdint>
 #include <string>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/play/stage_motion.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/script_edit_dialogue.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_edit_stage_draw.h"
-#include "mano/game/ui/script_edit_voice_preview.h"
-#include "mano/game/ui/state.h"
-#include "mano/game/video/timeline.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_dialogue.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_edit_stage_draw.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/video/timeline.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -378,4 +378,4 @@ void draw_script_edit_stage(core::state &game) {
     }
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

@@ -1,14 +1,14 @@
-#include "mano/engine/core/task.h"
+#include "manotete/engine/core/task.h"
 
 #include <stdexcept>
 #include <string_view>
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
 
-namespace mano::engine::core {
+namespace manotete::engine::core {
 
 namespace {
 
@@ -147,7 +147,7 @@ task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
 
     for (int index = 0; index < worker_count; ++index) {
         SDL_Thread *thread =
-            SDL_CreateThread(impl::worker, "mano_task", impl_.get());
+            SDL_CreateThread(impl::worker, "manotete_task", impl_.get());
 
         if (thread == nullptr) {
             break;
@@ -248,4 +248,4 @@ std::size_t task_pool::pending() const {
     return pending;
 }
 
-} // namespace mano::engine::core
+} // namespace manotete::engine::core

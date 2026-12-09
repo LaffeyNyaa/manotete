@@ -1,20 +1,20 @@
-#include "mano/game/ui/screen_assets.h"
+#include "manotete/game/ui/screen_assets.h"
 
 #include <string>
 #include <vector>
 
-#include "mano/game/assets/cache.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/net/lobby.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/ui/new_game_online.h"
-#include "mano/game/ui/online_api_dialog.h"
-#include "mano/game/ui/script_assets.h"
-#include "mano/game/ui/script_edit_voice_preview.h"
-#include "mano/game/ui/script_voice.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/net/lobby.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/ui/new_game_online.h"
+#include "manotete/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/script_assets.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/script_voice.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -240,4 +240,4 @@ void release_screen_assets(core::state &game, core::screen from) {
     reset_screen_view(game, from);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

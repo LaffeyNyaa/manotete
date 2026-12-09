@@ -1,11 +1,11 @@
-#include "mano/engine/online/sse.h"
+#include "manotete/engine/online/sse.h"
 
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-namespace mano::engine::online {
+namespace manotete::engine::online {
 
 namespace {
 
@@ -81,4 +81,4 @@ void sse_feed(sse_decoder &decoder, std::string_view bytes,
     }
 }
 
-} // namespace mano::engine::online
+} // namespace manotete::engine::online

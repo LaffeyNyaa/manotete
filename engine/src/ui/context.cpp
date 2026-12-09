@@ -1,4 +1,4 @@
-#include "mano/engine/ui/context.h"
+#include "manotete/engine/ui/context.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,14 +9,14 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/keyboard.h"
-#include "mano/engine/ui/scale_policy.h"
-#include "mano/engine/ui/splash_screen.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/touch_input.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/keyboard.h"
+#include "manotete/engine/ui/scale_policy.h"
+#include "manotete/engine/ui/splash_screen.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/touch_input.h"
 
-namespace mano::engine::ui {
+namespace manotete::engine::ui {
 
 namespace {
 
@@ -583,4 +583,4 @@ void context::finish_splash() {
     impl_->cover = 1.0f;
 }
 
-} // namespace mano::engine::ui
+} // namespace manotete::engine::ui

@@ -7,13 +7,13 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/migration.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/storage.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/migration.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/storage.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -497,4 +497,4 @@ std::string store::script_dir(const script_document &script_data) const {
     return path("scripts/" + script_data.id);
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

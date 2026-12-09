@@ -1,13 +1,13 @@
-#include "mano/inference/tts/code2wav_net.h"
+#include "manotete/inference/tts/code2wav_net.h"
 
 #include <array>
 #include <cmath>
 #include <cstring>
 
-#include "mano/inference/ops/tensor_state.h"
-#include "mano/inference/tts/state.h"
+#include "manotete/inference/ops/tensor_state.h"
+#include "manotete/inference/tts/state.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using ops::packed_weight;
 
@@ -544,4 +544,4 @@ int transformer_layer_forward(decoder &weights, persistence &state,
     return 0;
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

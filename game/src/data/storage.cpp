@@ -1,4 +1,4 @@
-#include "mano/game/data/storage.h"
+#include "manotete/game/data/storage.h"
 
 #include <algorithm>
 #include <exception>
@@ -9,12 +9,12 @@
 
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/entity_paths.h"
-#include "mano/game/data/storage_json.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/entity_paths.h"
+#include "manotete/game/data/storage_json.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace storage_detail {
 
@@ -524,4 +524,4 @@ std::size_t store::map_reload(const std::string &id) {
     return items.size() - 1;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

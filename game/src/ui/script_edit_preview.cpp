@@ -1,19 +1,19 @@
-#include "mano/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_edit_preview.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
-#include "mano/engine/ui/frame.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/core/state.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/script_assets.h"
-#include "mano/game/ui/script_edit_document.h"
-#include "mano/game/ui/script_edit_voice_preview.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_assets.h"
+#include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -301,4 +301,4 @@ void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
     state.stage_fade.background = background;
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

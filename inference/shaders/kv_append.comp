@@ -6,7 +6,7 @@
  *
  * Dispatch: x = ceil(head_dim / 64), y = seq, z = n_kv_head,
  * workgroup 64x1x1.
- *   binding 0: mano_inference_params
+ *   binding 0: manotete_inference_params
  *     u_rows = seq, u_dim = head_dim, u_out = n_kv_head
  *     u_aux0 = n_kv (current cache row count), u_aux1 = max_seq
  *   binding 1: k source f32 buffer [n_kv_head, seq, head_dim]
@@ -17,7 +17,7 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std140, binding = 0) uniform mano_inference_params {
+layout(std140, binding = 0) uniform manotete_inference_params {
     uint u_rows;
     uint u_dim;
     uint u_out;
@@ -36,10 +36,10 @@ layout(std140, binding = 0) uniform mano_inference_params {
     float u_f1;
 };
 
-layout(std430, binding = 1) buffer mano_k_src { float mano_k_src_data[]; };
-layout(std430, binding = 2) buffer mano_v_src { float mano_v_src_data[]; };
-layout(std430, binding = 5) buffer mano_k_cache { float mano_k_cache_data[]; };
-layout(std430, binding = 6) buffer mano_v_cache { float mano_v_cache_data[]; };
+layout(std430, binding = 1) buffer manotete_k_src { float manotete_k_src_data[]; };
+layout(std430, binding = 2) buffer manotete_v_src { float manotete_v_src_data[]; };
+layout(std430, binding = 5) buffer manotete_k_cache { float manotete_k_cache_data[]; };
+layout(std430, binding = 6) buffer manotete_v_cache { float manotete_v_cache_data[]; };
 
 void main() {
     uint d = gl_GlobalInvocationID.x;
@@ -52,6 +52,6 @@ void main() {
 
     uint src = (h * u_rows + t) * u_dim + d;
     uint dst = (h * u_aux1 + u_aux0 + t) * u_dim + d;
-    mano_k_cache_data[dst] = mano_k_src_data[src];
-    mano_v_cache_data[dst] = mano_v_src_data[src];
+    manotete_k_cache_data[dst] = manotete_k_src_data[src];
+    manotete_v_cache_data[dst] = manotete_v_src_data[src];
 }

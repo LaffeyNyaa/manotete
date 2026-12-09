@@ -6,43 +6,43 @@
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/package.h"
-#include "mano/game/data/rename.h"
-#include "mano/tests/test_files.h"
-#include "mano/tests/test_i18n.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/package.h"
+#include "manotete/game/data/rename.h"
+#include "manotete/tests/test_files.h"
+#include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace file = mano::engine::platform::file;
-namespace i18n_keys = mano::engine::i18n::key;
+namespace file = manotete::engine::platform::file;
+namespace i18n_keys = manotete::engine::i18n::key;
 
 using json = nlohmann::ordered_json;
-using mano::game::data::character;
-using mano::game::data::character_rename;
-using mano::game::data::export_character;
-using mano::game::data::export_map;
-using mano::game::data::import_character;
-using mano::game::data::import_map;
-using mano::game::data::map;
-using mano::game::data::map_rename;
-using mano::game::data::music_track;
-using mano::game::data::package_kind;
-using mano::game::data::probe_package;
-using mano::game::data::store;
-using mano::tests::localized;
-using mano::tests::temp_dir;
-using mano::tests::to_bytes;
-using mano::tests::write_file;
+using manotete::game::data::character;
+using manotete::game::data::character_rename;
+using manotete::game::data::export_character;
+using manotete::game::data::export_map;
+using manotete::game::data::import_character;
+using manotete::game::data::import_map;
+using manotete::game::data::map;
+using manotete::game::data::map_rename;
+using manotete::game::data::music_track;
+using manotete::game::data::package_kind;
+using manotete::game::data::probe_package;
+using manotete::game::data::store;
+using manotete::tests::localized;
+using manotete::tests::temp_dir;
+using manotete::tests::to_bytes;
+using manotete::tests::write_file;
 
 std::string make_map_package(const std::string &directory,
                              const std::string &name,
                              const std::string &thumbnail) {
-    const std::string path = directory + "/level.manomap";
+    const std::string path = directory + "/level.manotetemap";
     store source(directory);
     map &level = source.map_create();
     REQUIRE(map_rename(source, 0, name).empty());
@@ -60,7 +60,7 @@ TEST_CASE("map packages round trip and reload", "[package]") {
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/level.manomap";
+    const std::string package_path = source_dir + "/level.manotetemap";
 
     {
         store source(source_dir);
@@ -145,7 +145,7 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
     const temp_dir export_temp;
     const std::string &export_dir = export_temp.path();
     const std::string chinese_dir = export_dir + "/中文地图";
-    const std::string package_path = chinese_dir + "/地图包.manomap";
+    const std::string package_path = chinese_dir + "/地图包.manotetemap";
 
     {
         store source(source_dir);
@@ -171,12 +171,12 @@ TEST_CASE("map packages with Chinese names round trip", "[package]") {
         std::size_t count = 0;
 
         for (const auto &item : std::filesystem::directory_iterator(
-                 mano::engine::platform::file::native_path(chinese_dir))) {
+                 manotete::engine::platform::file::native_path(chinese_dir))) {
             ++count;
 
-            REQUIRE(
-                item.path().filename() ==
-                mano::engine::platform::file::native_path("地图包.manomap"));
+            REQUIRE(item.path().filename() ==
+                    manotete::engine::platform::file::native_path(
+                        "地图包.manotetemap"));
         }
 
         REQUIRE(count == 1);
@@ -208,7 +208,7 @@ TEST_CASE("character packages round trip and reload", "[package]") {
     const std::string &source_dir = source_temp.path();
     const temp_dir target_temp;
     const std::string &target_dir = target_temp.path();
-    const std::string package_path = source_dir + "/actor.manocharacter";
+    const std::string package_path = source_dir + "/actor.manotetecharacter";
 
     {
         store source(source_dir);
@@ -219,12 +219,12 @@ TEST_CASE("character packages round trip and reload", "[package]") {
         actor.persona = "爱丽丝的设定：\n第一行。\nSecond line.";
         actor.expression_add("smile", "characters/Alice/smile.webp");
 
-        mano::game::data::preset *greeting = actor.preset_add();
+        manotete::game::data::preset *greeting = actor.preset_add();
         REQUIRE(greeting != nullptr);
         greeting->name = "hello";
         greeting->text = "Hi there.";
         greeting->voice = "characters/Alice/presets/hello.mp3";
-        mano::game::data::preset *farewell = actor.preset_add();
+        manotete::game::data::preset *farewell = actor.preset_add();
         REQUIRE(farewell != nullptr);
         farewell->name = "bye";
         farewell->text = "See you.";
@@ -295,7 +295,7 @@ TEST_CASE("character packages round trip and reload", "[package]") {
 TEST_CASE("legacy packages import under the display name", "[package]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-    const std::string package_path = user_dir + "/legacy.manocharacter";
+    const std::string package_path = user_dir + "/legacy.manotetecharacter";
 
     json manifest =
         json::parse(R"({"version":1,"kind":"character","id":"char_001",
@@ -309,7 +309,7 @@ TEST_CASE("legacy packages import under the display name", "[package]") {
     const std::string text = manifest.dump(4);
     const std::string body = document.dump(4);
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         package_path,
 
         {{"manifest.json", to_bytes(text)},
@@ -431,8 +431,8 @@ TEST_CASE("overwrite cleans orphan files in the entity directory",
 TEST_CASE("package kind must match the import target", "[package]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-    const std::string map_package = user_dir + "/level.manomap";
-    const std::string character_package = user_dir + "/actor.manocharacter";
+    const std::string map_package = user_dir + "/level.manotetemap";
+    const std::string character_package = user_dir + "/actor.manotetecharacter";
 
     {
         store source(user_dir);
@@ -473,14 +473,14 @@ TEST_CASE("package kind must match the import target", "[package]") {
 TEST_CASE("package import rejects traversal asset paths", "[package]") {
     const temp_dir user_temp;
     const std::string &user_dir = user_temp.path();
-    const std::string package_path = user_dir + "/evil.manomap";
+    const std::string package_path = user_dir + "/evil.manotetemap";
 
     json manifest = json::parse(
         R"({"version":1,"kind":"map","id":"map_001","name":"Evil","assets":["maps/map_001/../evil.txt"]})");
 
     const std::string text = manifest.dump(4);
 
-    REQUIRE(mano::engine::platform::archive::write(
+    REQUIRE(manotete::engine::platform::archive::write(
         package_path, {{"manifest.json", to_bytes(text)},
                        {"assets/maps/map_001/../evil.txt", to_bytes("evil")}}));
 
@@ -509,7 +509,7 @@ TEST_CASE("export creates nested directories and replaces existing packages",
     const std::string &user_dir = user_temp.path();
 
     const std::string nested = user_dir + "/fresh/nested/deep";
-    const std::string package_path = nested + "/level.manomap";
+    const std::string package_path = nested + "/level.manotetemap";
 
     {
         store source(user_dir);
@@ -547,6 +547,6 @@ TEST_CASE("export creates nested directories and replaces existing packages",
     }
 
     for (const auto &item : std::filesystem::directory_iterator(nested)) {
-        REQUIRE(item.path().filename().string() == "level.manomap");
+        REQUIRE(item.path().filename().string() == "level.manotetemap");
     }
 }

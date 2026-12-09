@@ -12,24 +12,24 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/net/protocol.h"
-#include "mano/game/recording/event.h"
-#include "mano/game/recording/journal.h"
-#include "mano/game/recording/library.h"
-#include "mano/game/recording/manifest.h"
-#include "mano/game/recording/package.h"
-#include "mano/game/recording/paths.h"
-#include "mano/game/recording/recorder.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/recording/event.h"
+#include "manotete/game/recording/journal.h"
+#include "manotete/game/recording/library.h"
+#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/package.h"
+#include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/recorder.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-namespace recording = mano::game::recording;
-namespace keys = mano::engine::i18n::key;
-namespace file = mano::engine::platform::file;
+namespace recording = manotete::game::recording;
+namespace keys = manotete::engine::i18n::key;
+namespace file = manotete::engine::platform::file;
 namespace fs = std::filesystem;
 using recording::event;
 using recording::event_kind;
@@ -42,14 +42,14 @@ struct temp_root {
     std::string root;
 
     temp_root() {
-        base = mano::tests::make_temp_dir();
+        base = manotete::tests::make_temp_dir();
         root = recording::recordings_root(base);
         std::error_code error;
         fs::create_directories(file::native_path(root), error);
         REQUIRE_FALSE(error);
     }
 
-    ~temp_root() { mano::tests::remove_temp_dir(base); }
+    ~temp_root() { manotete::tests::remove_temp_dir(base); }
 
     temp_root(const temp_root &) = delete;
     temp_root &operator=(const temp_root &) = delete;
@@ -140,7 +140,7 @@ std::string make_recording(const std::string &root,
         meta.format_version = seed.format;
 
         meta.protocol_version =
-            static_cast<int>(mano::game::net::protocol_version);
+            static_cast<int>(manotete::game::net::protocol_version);
 
         meta.name = seed.name;
         meta.room_name = "Test Room";
@@ -259,7 +259,7 @@ const recording_info &entry_named(const recording::library &library,
 
 TEST_CASE("recording library lists playable recordings", "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
     make_recording(env.root, "newer", 2000, 500);
     make_recording(env.root, "older", 1000, 300);
     const std::string stray = file::join(env.root, "stray");
@@ -290,7 +290,7 @@ TEST_CASE("recording library lists playable recordings", "[recording]") {
 TEST_CASE("recording library recovers interrupted recordings on scan",
           "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
 
     const std::string finished =
         make_recording(env.root, "finished", 1000, 100);
@@ -359,7 +359,7 @@ TEST_CASE("recording library recovers interrupted recordings on scan",
 TEST_CASE("recording library marks incompatible manifests unplayable",
           "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
     recording_seed future_seed = seed_of("future", 2000, 500);
     future_seed.format = recording::format_version + 1;
     const std::string future = make_recording(env.root, future_seed);
@@ -370,8 +370,8 @@ TEST_CASE("recording library marks incompatible manifests unplayable",
     const recording_info &future_entry = entry_named(library, "future");
     REQUIRE_FALSE(future_entry.playable);
 
-    REQUIRE(future_entry.error ==
-            std::string(mano::engine::i18n::tr(keys::recordingErrorVersion)));
+    REQUIRE(future_entry.error == std::string(manotete::engine::i18n::tr(
+                                      keys::recordingErrorVersion)));
 
     REQUIRE(directory_exists(future));
     const recording_info &current_entry = entry_named(library, "current");
@@ -382,7 +382,7 @@ TEST_CASE("recording library marks incompatible manifests unplayable",
 TEST_CASE("a finished recording with a corrupt journal stays listed",
           "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
 
     const std::string directory =
         make_recording(env.root, "corrupt-journal", 2000, 500);
@@ -457,7 +457,7 @@ TEST_CASE("prune trims to the byte limit and keeps the newest recording",
 TEST_CASE("prune_short removes only completed recordings under three minutes",
           "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
 
     const std::string short_one =
         make_recording(env.root, "short", 1000, 179999);
@@ -496,7 +496,7 @@ TEST_CASE("prune_short removes only completed recordings under three minutes",
 TEST_CASE("a queued refresh lists the library after an earlier sweep",
           "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
     const std::string short_one = make_recording(env.root, "short", 1000, 1000);
     const std::string long_one = make_recording(env.root, "long", 2000, 180000);
     recording::library library(env.root, pool);
@@ -511,7 +511,7 @@ TEST_CASE("a queued refresh lists the library after an earlier sweep",
 
 TEST_CASE("recording library validates and applies renames", "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
     const std::string alpha = make_recording(env.root, "alpha", 1000, 100);
     make_recording(env.root, "beta", 2000, 100);
     recording::library library(env.root, pool);
@@ -534,7 +534,7 @@ TEST_CASE("recording library validates and applies renames", "[recording]") {
         REQUIRE_FALSE(result.ok);
 
         REQUIRE(result.message ==
-                std::string(mano::engine::i18n::tr(message_key)));
+                std::string(manotete::engine::i18n::tr(message_key)));
     }
 
     REQUIRE(directory_exists(alpha));
@@ -560,12 +560,12 @@ TEST_CASE("recording library validates and applies renames", "[recording]") {
     REQUIRE_FALSE(result.ok);
 
     REQUIRE(result.message ==
-            std::string(mano::engine::i18n::tr(keys::recordingErrorOpen)));
+            std::string(manotete::engine::i18n::tr(keys::recordingErrorOpen)));
 }
 
 TEST_CASE("recording library deletes a recording directory", "[recording]") {
     temp_root env;
-    mano::engine::core::task_pool pool(1);
+    manotete::engine::core::task_pool pool(1);
     const std::string alpha = make_recording(env.root, "alpha", 1000, 100);
     const std::string beta = make_recording(env.root, "beta", 2000, 100);
     recording::library library(env.root, pool);
@@ -589,7 +589,7 @@ TEST_CASE("recording library deletes a recording directory", "[recording]") {
     REQUIRE_FALSE(result.ok);
 
     REQUIRE(result.message ==
-            std::string(mano::engine::i18n::tr(keys::recordingErrorOpen)));
+            std::string(manotete::engine::i18n::tr(keys::recordingErrorOpen)));
 
     library.remove(0);
     result = finish(library);
@@ -602,10 +602,10 @@ TEST_CASE("recording packages export and import round trip", "[recording]") {
     temp_root source;
 
     const std::string package_path =
-        file::join(source.base, "session.manorecord");
+        file::join(source.base, "session.manoteterecord");
 
     {
-        mano::engine::core::task_pool pool(1);
+        manotete::engine::core::task_pool pool(1);
 
         const std::string session =
             make_recording(source.root, "session", 4000, 2500);
@@ -625,7 +625,7 @@ TEST_CASE("recording packages export and import round trip", "[recording]") {
 
     {
         temp_root target;
-        mano::engine::core::task_pool pool(1);
+        manotete::engine::core::task_pool pool(1);
         recording::library library(target.root, pool);
         rescan(library);
         REQUIRE(library.entries().empty());
@@ -650,18 +650,21 @@ TEST_CASE("recording packages export and import round trip", "[recording]") {
         REQUIRE(imported.playable);
         REQUIRE(imported.meta.start_ms == 4000);
         REQUIRE(imported.meta.duration_ms == 2500);
-        library.import_package(file::join(source.base, "missing.manorecord"));
+
+        library.import_package(
+            file::join(source.base, "missing.manoteterecord"));
+
         result = finish(library);
         REQUIRE_FALSE(result.ok);
         REQUIRE_FALSE(result.message.empty());
 
-        library.export_package(999,
-                               file::join(target.base, "invalid.manorecord"));
+        library.export_package(
+            999, file::join(target.base, "invalid.manoteterecord"));
 
         result = finish(library);
         REQUIRE_FALSE(result.ok);
 
-        REQUIRE(result.message ==
-                std::string(mano::engine::i18n::tr(keys::recordingErrorOpen)));
+        REQUIRE(result.message == std::string(manotete::engine::i18n::tr(
+                                      keys::recordingErrorOpen)));
     }
 }

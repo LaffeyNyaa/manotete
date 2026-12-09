@@ -3,12 +3,12 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace server_detail {
 
 void handle_admin_login(server_state &state, server_peer &peer,
@@ -56,4 +56,4 @@ void handle_kick(server_state &state, server_peer &peer,
 }
 
 } // namespace server_detail
-} // namespace mano::game::net
+} // namespace manotete::game::net

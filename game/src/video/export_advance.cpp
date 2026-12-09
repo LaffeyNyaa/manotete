@@ -1,4 +1,4 @@
-#include "mano/game/video/export_advance.h"
+#include "manotete/game/video/export_advance.h"
 
 #include <algorithm>
 #include <chrono>
@@ -7,18 +7,18 @@
 #include <memory>
 #include <utility>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/game/core/state.h"
-#include "mano/game/ui/script_assets.h"
-#include "mano/game/ui/state.h"
-#include "mano/game/video/export.h"
-#include "mano/game/video/export_capture.h"
-#include "mano/game/video/export_encoder_worker.h"
-#include "mano/game/video/export_job_state.h"
-#include "mano/game/video/export_teardown.h"
-#include "mano/game/video/timeline.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/ui/script_assets.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_capture.h"
+#include "manotete/game/video/export_encoder_worker.h"
+#include "manotete/game/video/export_job_state.h"
+#include "manotete/game/video/export_teardown.h"
+#include "manotete/game/video/timeline.h"
 
-namespace mano::game::video::export_detail {
+namespace manotete::game::video::export_detail {
 
 namespace {
 
@@ -225,4 +225,4 @@ export_phase advance(export_job_state &state, core::state &game) {
     }
 }
 
-} // namespace mano::game::video::export_detail
+} // namespace manotete::game::video::export_detail

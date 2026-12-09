@@ -1,4 +1,4 @@
-#include "mano/game/recording/playback_decode.h"
+#include "manotete/game/recording/playback_decode.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,13 +9,13 @@
 #include <string>
 #include <utility>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/media/audio.h"
-#include "mano/game/recording/replay_state.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/game/recording/replay_state.h"
 
-namespace mano::game::recording::playback_detail {
+namespace manotete::game::recording::playback_detail {
 
 namespace {
 
@@ -162,4 +162,4 @@ void append_decode_results(
     }
 }
 
-} // namespace mano::game::recording::playback_detail
+} // namespace manotete::game::recording::playback_detail

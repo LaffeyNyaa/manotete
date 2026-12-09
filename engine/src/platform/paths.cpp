@@ -1,14 +1,14 @@
-#include "mano/engine/platform/paths.h"
+#include "manotete/engine/platform/paths.h"
 
 #include <stdexcept>
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::platform {
+namespace manotete::engine::platform {
 
 namespace {
 
@@ -97,4 +97,4 @@ std::string paths::user_join(std::string_view path) const {
     return file::join(impl_->user, path);
 }
 
-} // namespace mano::engine::platform
+} // namespace manotete::engine::platform

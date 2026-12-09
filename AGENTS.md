@@ -1,6 +1,6 @@
 # Project
 
-`Manotete`, abbreviated `mano` — a multiplayer online visual novel game written in C++.
+`Manotete` — a multiplayer online visual novel game written in C++.
 
 - Before changing any game feature, logic or UI, consult the relevant document under `docs/`: it describes how that part works and must be kept in sync with the code.
 - `README.md` and `README_ZH.md` are the English and Chinese README, cross-linked at the top; update both together.
@@ -19,13 +19,13 @@
 - snake_case for classes, structs, enum classes, functions and variables.
 - snake_case also for variables qualified with const and constexpr.
 - PascalCase for enumerators.
-- Namespace form `<project abbreviation>::<module>::<submodule if any>`, e.g. `mano::engine`.
+- Namespace form `<project>::<module>::<submodule if any>`, e.g. `manotete::engine`.
 - Include headers in this order, with a blank line between each group: the current source file's own header, standard library headers, third-party headers, other modules' headers in this project, other headers in this module.
 - Use only `#pragma once` for header guards.
 - `.h` for headers, `.cpp` for sources.
 - Headers go in `include`, sources in `src`.
 - Wrap third-party headers in angle brackets.
-- Always include project headers as `#include "<project abbreviation>/<module>/<submodule if any>/<header>.h"`.
+- Always include project headers as `#include "<project>/<module>/<submodule if any>/<header>.h"`.
 - Stateful types are classes; PODs are structs.
 - At most one class per header; multiple PODs are allowed.
 - Class headers expose no private details. Use single-TU Pimpl uniformly: the `impl` struct is defined in exactly one source file, and no `::impl` type appears in the header.
@@ -54,11 +54,11 @@
 
 - `scripts` holds the build and format scripts plus any other tooling; `cmake` holds build helper modules. Each script is a thin entry point (`scripts/build.py`, `scripts/format.py`) whose implementation lives in the matching `scripts/build/` and `scripts/format/` packages, with shared helpers in `scripts/common`; keep the entry commands unchanged.
 - Build with the single script `python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference] [--no-tests]`; all environment variables are expected to be configured already, and the scripts never set a proxy: vcpkg and curl read `HTTP_PROXY`/`HTTPS_PROXY`, while Gradle reads `~/.gradle/gradle.properties`. ctest runs automatically afterwards unless `--no-tests` is passed.
-- CMake must support GCC, Clang and MSVC with LTO and all recommended warnings, covering all project code with no blanket suppression. It lists every source file explicitly: register new files in the matching `MANO_*_SOURCES`, and platform-specific files only in that platform's branch.
-- Tests use Catch2 v3 in `tests/src` and cover only pure logic of the three modules (no GPU, window or network I/O). The whole suite runs as one process, so no case may rely on process-fresh global state. `MANO_BUILD_TESTS` defaults on and is off for Android. Shared test helpers: headers in `tests/include`, implementations in `tests/src`.
-- Dependencies link statically on Windows through `x64-windows-static-md` and on Linux through the project triplet `x64-linux-static` in `cmake/triplets`, and `mano_inference.dll` is the only runtime library shipped with the game. Enable only the features each dependency needs and disable everything else: SDL3 builds through the overlay port `cmake/overlay-ports/sdl3` with rendering, gamepads, haptics, HIDAPI, sensors, power, camera and DirectX disabled, while OpenGL support must stay.
-- Everything needed to run goes to `dist` inside the build directory (e.g. `build/clang-debug/dist`): executable, and, when inference is enabled, `mano_inference.dll` and `models`. Run the program straight from `dist`. The default native build excludes inference: no dll and no models. `python scripts/build.py --inference` builds the dll and downloads missing models from HuggingFace into the gitignored `assets/models`, then syncs them into `dist/models` after the build.
-- The version number is written once, in the CMake `project` declaration, and injected at build time as `MANO_PROJECT_VERSION`; the UI display, the asset-extraction check and the online handshake's full-string comparison read it. Android's `versionName` is maintained by Gradle itself.
+- CMake must support GCC, Clang and MSVC with LTO and all recommended warnings, covering all project code with no blanket suppression. It lists every source file explicitly: register new files in the matching `MANOTETE_*_SOURCES`, and platform-specific files only in that platform's branch.
+- Tests use Catch2 v3 in `tests/src` and cover only pure logic of the three modules (no GPU, window or network I/O). The whole suite runs as one process, so no case may rely on process-fresh global state. `MANOTETE_BUILD_TESTS` defaults on and is off for Android. Shared test helpers: headers in `tests/include`, implementations in `tests/src`.
+- Dependencies link statically on Windows through `x64-windows-static-md` and on Linux through the project triplet `x64-linux-static` in `cmake/triplets`, and `manotete_inference.dll` is the only runtime library shipped with the game. Enable only the features each dependency needs and disable everything else: SDL3 builds through the overlay port `cmake/overlay-ports/sdl3` with rendering, gamepads, haptics, HIDAPI, sensors, power, camera and DirectX disabled, while OpenGL support must stay.
+- Everything needed to run goes to `dist` inside the build directory (e.g. `build/clang-debug/dist`): executable, and, when inference is enabled, `manotete_inference.dll` and `models`. Run the program straight from `dist`. The default native build excludes inference: no dll and no models. `python scripts/build.py --inference` builds the dll and downloads missing models from HuggingFace into the gitignored `assets/models`, then syncs them into `dist/models` after the build.
+- The version number is written once, in the CMake `project` declaration, and injected at build time as `MANOTETE_PROJECT_VERSION`; the UI display, the asset-extraction check and the online handshake's full-string comparison read it. Android's `versionName` is maintained by Gradle itself.
 - Third-party license texts live in `licenses/<component>.txt`, one complete upstream file per component as the resolved version publishes it, never shared, trimmed or re-wrapped (a component whose upstream license really is several files joins them in upstream order, byte for byte); per-component copyright statements, versions and source URLs go in `THIRD_PARTY_NOTICES.md`, brief acknowledgements in `CREDITS.md`, and the AGPL/LGPL written offer in `SOURCE_OFFER.md`, which the About screen shows as its own `Source Offer` row. No package ships separate license files: every binary compiles the texts into its About screen, and each release publishes the complete source of the same tag. Update all four together when adding or removing dependencies, swapping models, or changing `third_party`.
 - Format with the single script `python scripts/format.py`, no arguments: clang-format for C/C++, cmake-format for CMake, black for Python, `npx --yes prettier` for JSON/Markdown/YAML. Shaders (`.vert`, `.frag`, `.comp`) get no external formatter. The last step guarantees every text file ends with one newline, and a missing `npx`, clang-format, cmake-format or black is a hard error.
 - Every statement-bearing format runs the same multiline-statement rule: one blank line above and below a wrapped statement or a control block such as `if`/`foreach`. A bare `{` scope block with no keyword counts as a multiline statement too. No blank line when it sits at the start or end of the enclosing level, and extra blank lines at the start or end of a control block are removed. Definition bodies (function, class, namespace, `function`/`macro`, `def`/`class`) keep their leading and trailing blank lines. Blank lines only land between statements, never inside the continuation of one statement. Pure data containers (JSON, Markdown, YAML) do not get the rule. Shaders follow the C/C++ rule.
@@ -77,7 +77,7 @@
 
 - `.github/workflows/release.yml` runs only on a `v<version>` tag that equals the CMake project version: it builds Windows (Clang), Linux and the signed Android APK without inference or models, publishes the GitHub Release, and pushes the headless server image `ghcr.io/laffeynyaa/manotete` for `linux/amd64`. The secret setup and the container usage live in `docs/RELEASE.md`. No package carries license files: the About screen shows every text and the release's source archives carry the corresponding source.
 - The Android job signs with the keystore from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets; alias `manotete`, key password equal to the store password.
-- `docker/` holds the self-building server image; `docker-compose.yml`, `.env.example` and the runtime `data`, `maps` and `characters` folders sit at the repository root: the entrypoint rewrites `settings.json` from the environment, imports map and character packages from `/maps` and `/characters`, replacing an imported copy only when the package contents changed, and then serves `--map`. It also exposes the computer-player provider, model and key (`MANO_BOTS*`) and warns when an enabled stage or the bots have no key, or when bots are on without an admin password.
+- `docker/` holds the self-building server image; `docker-compose.yml`, `.env.example` and the runtime `data`, `maps` and `characters` folders sit at the repository root: the entrypoint rewrites `settings.json` from the environment, imports map and character packages from `/maps` and `/characters`, replacing an imported copy only when the package contents changed, and then serves `--map`. It also exposes the computer-player provider, model and key (`MANOTETE_BOTS*`) and warns when an enabled stage or the bots have no key, or when bots are on without an admin password.
 
 # Rendering
 
@@ -144,7 +144,7 @@
 
 # Local inference
 
-- At runtime always resolve the library and models relative to the executable's directory, never the working directory; the only public surface is the C ABI in `inference/include/mano/inference/api.h`.
+- At runtime always resolve the library and models relative to the executable's directory, never the working directory; the only public surface is the C ABI in `inference/include/manotete/inference/api.h`.
 - Reads and multiplies of the mmproj RVQ tensors must follow the actual type in the GGUF metadata, never a hardcoded Q4_K based on file name or historical layout.
 - Keep model files' upstream names; no semantic renaming.
 - Declare the device before the models and release it last; one session shares one GPU device, and unloading a model reclaims only its own buffers.
@@ -157,8 +157,8 @@
 ## Waveform baselines
 
 - No micro-benchmark shaders or profiling probes; judge performance only by the real `generated` and `waveform decoded` timings in the log.
-- Launch with `MANO_WAVE_PARITY=1` and speak with a character that has a voice sample to get the `wave digest` regression reference.
-- All non-warm-up baseline entries are void and must be re-recorded with `MANO_WAVE_PARITY=1` before trusting new comparisons.
+- Launch with `MANOTETE_WAVE_PARITY=1` and speak with a character that has a voice sample to get the `wave digest` regression reference.
+- All non-warm-up baseline entries are void and must be re-recorded with `MANOTETE_WAVE_PARITY=1` before trusting new comparisons.
 - Do not compare against digests from before the rope position fix or before mmproj moved to F16 RVQ tensors.
 - Do not iterate on rows=1 GEMV directions again (vectorized loads, ILP unrolling, k-split, intra-workgroup splitting, merging two GEMVs into one dispatch).
 - After prefill, `bb.pos` must advance to the prompt row count.

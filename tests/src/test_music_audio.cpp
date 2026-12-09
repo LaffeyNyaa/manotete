@@ -9,23 +9,23 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/media/audio.h"
-#include "mano/engine/platform/file.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/media/audio.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::engine::media::audio_reference_rms;
-using mano::engine::media::decode_mp3_stereo;
-using mano::engine::media::decode_ogg_stereo;
-using mano::engine::media::encode_mp3;
-using mano::engine::media::encode_ogg;
-using mano::engine::media::loudness_gain;
-using mano::engine::media::music_playback_gain;
-using mano::engine::media::ogg_loudness_gain;
-using mano::engine::media::stereo_clip;
-using mano::engine::platform::file::join;
-using mano::engine::platform::file::write_text;
+using manotete::engine::media::audio_reference_rms;
+using manotete::engine::media::decode_mp3_stereo;
+using manotete::engine::media::decode_ogg_stereo;
+using manotete::engine::media::encode_mp3;
+using manotete::engine::media::encode_ogg;
+using manotete::engine::media::loudness_gain;
+using manotete::engine::media::music_playback_gain;
+using manotete::engine::media::ogg_loudness_gain;
+using manotete::engine::media::stereo_clip;
+using manotete::engine::platform::file::join;
+using manotete::engine::platform::file::write_text;
 constexpr int ogg_test_rate = 48000;
 constexpr std::size_t ogg_test_frames = 4096;
 
@@ -109,7 +109,7 @@ TEST_CASE("music_playback_gain clamps volume to its usable range",
 TEST_CASE("ogg encode and decode roundtrips a stereo sine clip",
           "[music_audio]") {
     const std::vector<float> source = make_stereo_sine();
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string path = join(directory, "roundtrip.ogg");
     encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate);
     const stereo_clip decoded = decode_ogg_stereo(path, 0);
@@ -127,12 +127,12 @@ TEST_CASE("ogg encode and decode roundtrips a stereo sine clip",
     }
 
     REQUIRE(difference / static_cast<double>(count) > 0.01);
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("ogg_loudness_gain matches the full clip gain", "[music_audio]") {
     const std::vector<float> source = make_stereo_sine();
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string path = join(directory, "gain.ogg");
     encode_ogg(path, source.data(), ogg_test_frames, ogg_test_rate);
     const stereo_clip decoded = decode_ogg_stereo(path, 0);
@@ -141,13 +141,13 @@ TEST_CASE("ogg_loudness_gain matches the full clip gain", "[music_audio]") {
         loudness_gain(decoded.samples.data(), decoded.samples.size());
 
     REQUIRE(ogg_loudness_gain(path) == Catch::Approx(expected).margin(1e-5f));
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("mp3 conversion measures loudness from the final ogg",
           "[music_audio]") {
     const std::vector<float> source = make_mono_sine(330.0, 0.4);
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string mp3_path = join(directory, "source.mp3");
     const std::string ogg_path = join(directory, "converted.ogg");
     encode_mp3(mp3_path, source.data(), source.size(), ogg_test_rate);
@@ -165,12 +165,12 @@ TEST_CASE("mp3 conversion measures loudness from the final ogg",
     REQUIRE(ogg_loudness_gain(ogg_path) ==
             Catch::Approx(expected).margin(1e-5f));
 
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("mp3 encode and decode keeps the source loudness", "[music_audio]") {
     const std::vector<float> source = make_mono_sine(440.0, 0.5);
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string path = join(directory, "roundtrip.mp3");
     encode_mp3(path, source.data(), source.size(), ogg_test_rate);
     const stereo_clip decoded = decode_mp3_stereo(path, 0);
@@ -188,12 +188,12 @@ TEST_CASE("mp3 encode and decode keeps the source loudness", "[music_audio]") {
 
     REQUIRE(rms > 0.2);
     REQUIRE(rms < 0.6);
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }
 
 TEST_CASE("format decoders reject a file of the other format",
           "[music_audio]") {
-    const std::string directory = mano::tests::make_temp_dir();
+    const std::string directory = manotete::tests::make_temp_dir();
     const std::string not_ogg = join(directory, "not_ogg.ogg");
     REQUIRE(write_text(not_ogg, "not an ogg stream"));
     REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
@@ -202,5 +202,5 @@ TEST_CASE("format decoders reject a file of the other format",
     const std::vector<float> source = make_stereo_sine();
     encode_ogg(ogg, source.data(), ogg_test_frames, ogg_test_rate);
     REQUIRE_THROWS_AS(decode_mp3_stereo(ogg, 0), std::runtime_error);
-    mano::tests::remove_temp_dir(directory);
+    manotete::tests::remove_temp_dir(directory);
 }

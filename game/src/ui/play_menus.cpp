@@ -6,22 +6,22 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/text_engine.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/core/state.h"
-#include "mano/game/play/driver.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/ui/dialogue.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/play_shared.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/play/driver.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/ui/dialogue.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -368,4 +368,4 @@ void draw_play_menus(core::state &game, frame_state &frame, play_state &state) {
     draw_play_options(game, frame, state);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

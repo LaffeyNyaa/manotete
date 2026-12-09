@@ -6,26 +6,26 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/engine/core/digest_memo.h"
-#include "mano/engine/platform/file.h"
-#include "mano/tests/test_temp_dir.h"
+#include "manotete/engine/core/digest_memo.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/tests/test_temp_dir.h"
 
 namespace {
 
-using mano::engine::core::digest_memo;
-using mano::engine::core::digest_memo_decode;
-using mano::engine::core::digest_memo_encode;
-using mano::engine::core::digest_memo_entry;
-using mano::engine::core::digest_memo_file_name;
-using mano::engine::core::sha256;
-using mano::engine::core::sha256_digest;
-using mano::engine::core::sha256_hex;
-using mano::engine::platform::file::exists;
-using mano::engine::platform::file::join;
-using mano::engine::platform::file::modified;
-using mano::engine::platform::file::read;
-using mano::engine::platform::file::size;
-using mano::engine::platform::file::write;
+using manotete::engine::core::digest_memo;
+using manotete::engine::core::digest_memo_decode;
+using manotete::engine::core::digest_memo_encode;
+using manotete::engine::core::digest_memo_entry;
+using manotete::engine::core::digest_memo_file_name;
+using manotete::engine::core::sha256;
+using manotete::engine::core::sha256_digest;
+using manotete::engine::core::sha256_hex;
+using manotete::engine::platform::file::exists;
+using manotete::engine::platform::file::join;
+using manotete::engine::platform::file::modified;
+using manotete::engine::platform::file::read;
+using manotete::engine::platform::file::size;
+using manotete::engine::platform::file::write;
 
 sha256_digest digest_of(const char *text) {
     return sha256(text, std::strlen(text));
@@ -83,7 +83,7 @@ TEST_CASE("digest decoding rejects data it did not write", "[digest_memo]") {
 
 TEST_CASE("digest memo trusts its file only while the model is untouched",
           "[digest_memo]") {
-    const mano::tests::temp_dir temp;
+    const manotete::tests::temp_dir temp;
     const std::string &root = temp.path();
     const std::string directory = join(root, "digests");
     const std::string model = make_model(root, "model.gguf", "first content");

@@ -1,11 +1,11 @@
-#include "mano/game/ui/map_links.h"
+#include "manotete/game/ui/map_links.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <vector>
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 namespace {
 
 bool same_floor(float a, float b) {
@@ -56,4 +56,4 @@ std::vector<link_request> link_requests(const data::map &map_data,
     return requests;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

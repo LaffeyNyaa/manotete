@@ -1,12 +1,12 @@
-#include "mano/apps/command_line.h"
+#include "manotete/apps/command_line.h"
 
 #include <optional>
 #include <string_view>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
 
-namespace mano::apps {
+namespace manotete::apps {
 namespace {
 
 /** Reports the missing value here so the caller can refuse the whole launch. */
@@ -20,27 +20,27 @@ std::optional<std::string_view> option_value(int argc, char *argv[],
         }
     }
 
-    mano::engine::core::log_error(mano::engine::i18n::key::cliMissingValue,
-                                  argv[index]);
+    manotete::engine::core::log_error(
+        manotete::engine::i18n::key::cliMissingValue, argv[index]);
 
     return std::nullopt;
 }
 
 /** A mistyped run also names the arguments that would have worked. */
 void report_unknown(const char *argument) {
-    mano::engine::core::log_error(mano::engine::i18n::key::cliUnknownArgument,
-                                  argument);
+    manotete::engine::core::log_error(
+        manotete::engine::i18n::key::cliUnknownArgument, argument);
 
-    mano::engine::core::log_error(
-        mano::engine::i18n::key::cliSupportedArguments);
+    manotete::engine::core::log_error(
+        manotete::engine::i18n::key::cliSupportedArguments);
 }
 
 /** One launch never mixes the two headless runs. */
 bool choose_mode(command_line &parsed, launch_mode mode, const char *option,
                  std::string_view value) {
     if (parsed.mode != launch_mode::Windowed) {
-        mano::engine::core::log_error(
-            mano::engine::i18n::key::cliConflictArgument, option);
+        manotete::engine::core::log_error(
+            manotete::engine::i18n::key::cliConflictArgument, option);
 
         return false;
     }
@@ -95,4 +95,4 @@ std::optional<command_line> parse_command_line(int argc, char *argv[]) {
     return parsed;
 }
 
-} // namespace mano::apps
+} // namespace manotete::apps

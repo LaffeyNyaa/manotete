@@ -3,15 +3,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/data/model.h"
-#include "mano/game/ui/scene_adjacency.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/ui/scene_adjacency.h"
 
 namespace {
 
-using mano::game::data::map;
-using mano::game::ui::scene_candidate_indices;
-using mano::game::ui::scene_candidate_signature;
-using mano::game::ui::scene_has_candidates;
+using manotete::game::data::map;
+using manotete::game::ui::scene_candidate_indices;
+using manotete::game::ui::scene_candidate_signature;
+using manotete::game::ui::scene_has_candidates;
 
 map three_scenes() {
     map result;

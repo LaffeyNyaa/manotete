@@ -1,14 +1,14 @@
-#include "mano/apps/loading_splash.h"
+#include "manotete/apps/loading_splash.h"
 
 #include <cstdint>
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/platform/app.h"
-#include "mano/engine/ui/context.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/platform/app.h"
+#include "manotete/engine/ui/context.h"
 
-namespace mano::apps {
+namespace manotete::apps {
 namespace {
 
 /* One frame may spend only this long packing baked glyphs so the progress bar
@@ -19,7 +19,7 @@ constexpr std::uint64_t font_bake_budget_microseconds = 1500;
    slice of the one axis both stages share and the bar never restarts. */
 constexpr float shader_progress_share = 0.15f;
 
-float loading_progress(mano::engine::gpu::renderer &gpu, bool shader_phase,
+float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
                        float font_fraction) {
     if (!shader_phase) {
         return font_fraction;
@@ -44,9 +44,9 @@ float loading_progress(mano::engine::gpu::renderer &gpu, bool shader_phase,
 
 } // namespace
 
-bool run_loading_splash(mano::engine::platform::app &app,
-                        mano::engine::gpu::renderer &gpu,
-                        mano::engine::ui::context &ui) {
+bool run_loading_splash(manotete::engine::platform::app &app,
+                        manotete::engine::gpu::renderer &gpu,
+                        manotete::engine::ui::context &ui) {
     SDL_Window *window = app.window();
     const bool shader_phase = gpu.shader_cache_pending();
     bool showing = true;
@@ -82,8 +82,8 @@ bool run_loading_splash(mano::engine::platform::app &app,
         const bool shaders_pending = gpu.shader_cache_pending();
 
         const auto phase = shaders_pending
-                               ? mano::engine::ui::splash_phase::Shaders
-                               : mano::engine::ui::splash_phase::Fonts;
+                               ? manotete::engine::ui::splash_phase::Shaders
+                               : manotete::engine::ui::splash_phase::Fonts;
 
         const float progress =
             loading_progress(gpu, shader_phase, ui.font_prebake_progress());
@@ -102,4 +102,4 @@ bool run_loading_splash(mano::engine::platform::app &app,
     return true;
 }
 
-} // namespace mano::apps
+} // namespace manotete::apps

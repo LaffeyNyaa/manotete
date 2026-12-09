@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/about/document.h"
+#include "manotete/game/about/document.h"
 
 namespace {
 
-using mano::game::about::format_license;
-using mano::game::about::format_markdown;
+using manotete::game::about::format_license;
+using manotete::game::about::format_markdown;
 
 } // namespace
 

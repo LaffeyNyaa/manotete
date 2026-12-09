@@ -11,17 +11,17 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/sha256.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/net/character_json.h"
-#include "mano/game/net/local_offer.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_bots.h"
-#include "mano/game/net/server_bots_internal.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/engine/core/sha256.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/character_json.h"
+#include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_bots_internal.h"
+#include "manotete/game/net/server_internal.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 /** The catalog entry of one file a given machine provides, or nullptr. */
@@ -385,4 +385,4 @@ bool bot_enter(server_state &state, server_bot &bot) {
     return true;
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

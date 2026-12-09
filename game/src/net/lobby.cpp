@@ -1,4 +1,4 @@
-#include "mano/game/net/lobby.h"
+#include "manotete/game/net/lobby.h"
 
 #include <cstdint>
 #include <memory>
@@ -8,19 +8,19 @@
 
 #include <SDL3/SDL.h>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/online/dashscope.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/editor/editor.h"
-#include "mano/game/net/server.h"
-#include "mano/game/net/server_address.h"
-#include "mano/game/net/server_browser.h"
-#include "mano/game/net/session.h"
-#include "mano/game/play/rules.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/net/server.h"
+#include "manotete/game/net/server_address.h"
+#include "manotete/game/net/server_browser.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/rules.h"
 
-namespace mano::game::net {
+namespace manotete::game::net {
 namespace {
 
 void show_message(core::lobby_state &lobby, std::string_view key) {
@@ -293,4 +293,4 @@ void lobby_leave(core::state &game) {
     game.play_view.reset();
 }
 
-} // namespace mano::game::net
+} // namespace manotete::game::net

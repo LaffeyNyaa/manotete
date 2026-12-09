@@ -1,4 +1,4 @@
-#include "mano/inference/model/weights.h"
+#include "manotete/inference/model/weights.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,9 +9,9 @@
 #include <string>
 #include <vector>
 
-#include "mano/inference/ops/weights.h"
+#include "manotete/inference/ops/weights.h"
 
-namespace mano::inference::model {
+namespace manotete::inference::model {
 
 void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
@@ -67,4 +67,4 @@ float *float_load(gguf &ctx, const char *name) {
     return out;
 }
 
-} // namespace mano::inference::model
+} // namespace manotete::inference::model

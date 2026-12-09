@@ -1,4 +1,4 @@
-#include "mano/inference/translate/gpu_pipeline.h"
+#include "manotete/inference/translate/gpu_pipeline.h"
 
 #include <cmath>
 #include <cstddef>
@@ -6,11 +6,11 @@
 #include <stdexcept>
 #include <vector>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/ops/matmul.h"
-#include "mano/inference/ops/weights.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/ops/matmul.h"
+#include "manotete/inference/ops/weights.h"
 
-namespace mano::inference::translate {
+namespace manotete::inference::translate {
 
 using model::transformer_block;
 using ops::weight_bytes;
@@ -329,7 +329,7 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
 
         for (std::uint32_t i = 0; i < resident_layers; ++i) {
             upload_block(state, model, i);
-            mano::inference::check_cancelled();
+            manotete::inference::check_cancelled();
         }
 
         if (!device.prewarm()) {
@@ -339,7 +339,7 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
 
         state.layer_count = resident_layers;
         return resident_layers;
-    } catch (const mano::inference::cancelled_error &) {
+    } catch (const manotete::inference::cancelled_error &) {
         gpu_detach(state);
         throw;
     } catch (...) {
@@ -702,4 +702,4 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
     }
 }
 
-} // namespace mano::inference::translate
+} // namespace manotete::inference::translate

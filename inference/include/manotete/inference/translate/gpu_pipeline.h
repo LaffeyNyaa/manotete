@@ -1,0 +1,107 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "manotete/inference/gpu/device.h"
+#include "manotete/inference/model/weights.h"
+#include "manotete/inference/ops/attention.h"
+#include "manotete/inference/ops/weights.h"
+
+namespace manotete::inference::translate {
+
+/** Device buffers of one transformer layer resident on the GPU. */
+struct layer_state {
+    gpu::buffer_id attn_norm = 0;
+    gpu::buffer_id attn_q = 0;
+    gpu::buffer_id attn_k = 0;
+    gpu::buffer_id attn_v = 0;
+    gpu::buffer_id attn_output = 0;
+    gpu::buffer_id attn_q_norm = 0;
+    gpu::buffer_id attn_k_norm = 0;
+    gpu::buffer_id ffn_norm = 0;
+    gpu::buffer_id ffn_gate = 0;
+    gpu::buffer_id ffn_up = 0;
+    gpu::buffer_id ffn_down = 0;
+    gpu::buffer_id cache = 0;
+    gpu::buffer_id v_cache = 0;
+    ops::weight_type attn_q_type = ops::weight_type::F32;
+    ops::weight_type attn_k_type = ops::weight_type::F32;
+    ops::weight_type attn_v_type = ops::weight_type::F32;
+    ops::weight_type attn_output_type = ops::weight_type::F32;
+    ops::weight_type ffn_gate_type = ops::weight_type::F32;
+    ops::weight_type ffn_up_type = ops::weight_type::F32;
+    ops::weight_type ffn_down_type = ops::weight_type::F32;
+};
+
+/** Device residency of the translation model; the borrowed device must
+    outlive it. */
+struct gpu_state {
+    gpu::device *device = nullptr;
+    std::vector<layer_state> layers;
+    std::uint32_t layer_count = 0;
+    gpu::buffer_id token_embd = 0;
+    gpu::buffer_id output = 0;
+    gpu::buffer_id output_norm = 0;
+};
+
+struct model_view {
+    std::uint32_t n_embd;
+    std::uint32_t n_layer;
+    std::uint32_t n_head;
+    std::uint32_t n_kv_head;
+    std::uint32_t head_dim;
+    std::uint32_t n_ff;
+    std::uint32_t context_size;
+    std::uint32_t vocab_size;
+    float rms_eps;
+    float rope_freq_base;
+    ops::packed_weight token_embd;
+    ops::packed_weight output;
+    const float *output_norm;
+    const model::transformer_block *layers;
+    ops::kv_cache *caches;
+    float *logits;
+};
+
+struct pass_state {
+    bool x_on_gpu;
+    std::uint32_t x_current;
+    gpu::buffer_id positions;
+    gpu::buffer_id x[2];
+};
+
+/** Device bytes the weights and caches outside the layers require. */
+std::size_t gpu_fixed_bytes(const model_view &model);
+
+/** Returns how many layers fit budget_bytes and, in out_bytes, their weight
+    bytes. */
+std::size_t gpu_plan_layers(const model_view &model, std::size_t budget_bytes,
+                            std::size_t *out_bytes);
+
+/** Uploads the requested layers and reports how many became resident. */
+std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
+                         const model_view &model,
+                         std::uint32_t requested_layers);
+
+/** Releases every device buffer owned by the model. */
+void gpu_detach(gpu_state &state);
+
+/** Returns 0 to continue on the device, 1 to hand the stage back to the host,
+    or a negative value on failure. */
+int begin(gpu_state &state, const model_view &model, pass_state &pass,
+          std::uint32_t rows, const std::uint32_t *tokens, std::size_t n_past);
+
+int sync_host(gpu_state &state, const model_view &model, pass_state &pass,
+              std::uint32_t rows, float *x);
+
+int layer(gpu_state &state, const model_view &model, pass_state &pass,
+          std::uint32_t layer_index, std::uint32_t rows, float *x);
+
+/** Returns 0 with the logits ready, 1 when the host must run the output layer,
+    or a negative value on failure. */
+int end(gpu_state &state, const model_view &model, pass_state &pass,
+        std::uint32_t rows, float *x);
+
+} // namespace manotete::inference::translate

@@ -1,4 +1,4 @@
-#include "mano/game/net/lobby.h"
+#include "manotete/game/net/lobby.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,23 +8,23 @@
 #include <string_view>
 #include <utility>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/widgets.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/net/server_browser.h"
-#include "mano/game/net/session.h"
-#include "mano/game/ui/form.h"
-#include "mano/game/ui/input_block.h"
-#include "mano/game/ui/lobby_dialogs.h"
-#include "mano/game/ui/lobby_list.h"
-#include "mano/game/ui/lobby_panel.h"
-#include "mano/game/ui/room_count.h"
-#include "mano/game/ui/screen.h"
-#include "mano/game/ui/screens.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/server_browser.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/input_block.h"
+#include "manotete/game/ui/lobby_dialogs.h"
+#include "manotete/game/ui/lobby_list.h"
+#include "manotete/game/ui/lobby_panel.h"
+#include "manotete/game/ui/room_count.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screens.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -386,4 +386,4 @@ void draw_join(core::state &game) {
     advance_fade(frame, view.delete_modal);
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

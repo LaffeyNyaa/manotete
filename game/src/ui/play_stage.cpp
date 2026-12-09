@@ -6,20 +6,20 @@
 #include <string>
 #include <utility>
 
-#include "mano/engine/gpu/renderer.h"
-#include "mano/engine/ui/theme.h"
-#include "mano/engine/ui/types.h"
-#include "mano/game/assets/cache.h"
-#include "mano/game/core/state.h"
-#include "mano/game/play/presentation.h"
-#include "mano/game/play/rules.h"
-#include "mano/game/play/stage_motion.h"
-#include "mano/game/ui/play_shared.h"
-#include "mano/game/ui/screens.h"
-#include "mano/game/ui/stage_sprite_layout.h"
-#include "mano/game/ui/state.h"
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/play/presentation.h"
+#include "manotete/game/play/rules.h"
+#include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/stage_sprite_layout.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 
 namespace {
 
@@ -481,4 +481,4 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
     }
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

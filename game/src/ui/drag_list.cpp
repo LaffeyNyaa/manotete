@@ -1,8 +1,8 @@
-#include "mano/game/ui/drag_list.h"
+#include "manotete/game/ui/drag_list.h"
 
 #include <cmath>
 
-namespace mano::game::ui {
+namespace manotete::game::ui {
 namespace {
 
 constexpr float slot_follow_speed = 18.0f;
@@ -118,4 +118,4 @@ std::size_t drag_list_end(reorder_list_view &view) {
     return pressed;
 }
 
-} // namespace mano::game::ui
+} // namespace manotete::game::ui

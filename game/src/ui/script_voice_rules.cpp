@@ -1,20 +1,20 @@
-#include "mano/game/ui/script_voice_rules.h"
+#include "manotete/game/ui/script_voice_rules.h"
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "mano/engine/inference/bridge.h"
-#include "mano/game/assets/online_voice.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/text/language.h"
-#include "mano/game/ui/script_voice.h"
-#include "mano/game/ui/script_voice_eligibility.h"
-#include "mano/game/ui/script_voice_plan.h"
+#include "manotete/engine/inference/bridge.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/text/language.h"
+#include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/script_voice_eligibility.h"
+#include "manotete/game/ui/script_voice_plan.h"
 
-namespace mano::game::ui::script_voice {
+namespace manotete::game::ui::script_voice {
 
 namespace {
 
@@ -175,4 +175,4 @@ bool any_generatable(const core::state &game) {
     return false;
 }
 
-} // namespace mano::game::ui::script_voice
+} // namespace manotete::game::ui::script_voice

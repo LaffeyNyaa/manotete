@@ -3,14 +3,14 @@
 #include <cstdint>
 #include <string>
 
-#include "mano/game/core/state.h"
-#include "mano/game/data/model.h"
-#include "mano/game/data/script.h"
-#include "mano/game/ui/script_edit_preview.h"
-#include "mano/game/ui/script_edit_voice_preview.h"
-#include "mano/game/ui/state.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/state.h"
 
-namespace mano::game::ui::script_edit {
+namespace manotete::game::ui::script_edit {
 
 namespace {
 
@@ -103,4 +103,4 @@ void start_preview_line(core::state &game, script_state &state,
     }
 }
 
-} // namespace mano::game::ui::script_edit
+} // namespace manotete::game::ui::script_edit

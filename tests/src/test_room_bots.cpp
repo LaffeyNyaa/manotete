@@ -6,31 +6,31 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/data/model.h"
-#include "mano/game/net/server_bots.h"
-#include "mano/game/net/server_bots_internal.h"
-#include "mano/game/net/server_internal.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_bots_internal.h"
+#include "manotete/game/net/server_internal.h"
 
 namespace {
 
-using mano::game::data::gender_kind;
-using mano::game::data::map;
-using mano::game::net::admit_member;
-using mano::game::net::bot_display_name;
-using mano::game::net::bot_in_room;
-using mano::game::net::bot_presence;
-using mano::game::net::bot_presences;
-using mano::game::net::bot_scenes_audible;
-using mano::game::net::bot_status;
-using mano::game::net::bot_utterance_perceived;
-using mano::game::net::join_admission;
-using mano::game::net::member_slots;
-using mano::game::net::name_capacity;
-using mano::game::net::orphaned_bot_ids;
-using mano::game::net::server_bot;
-using mano::game::net::server_peer;
-using mano::game::net::server_role;
-using mano::game::net::wire_copy;
+using manotete::game::data::gender_kind;
+using manotete::game::data::map;
+using manotete::game::net::admit_member;
+using manotete::game::net::bot_display_name;
+using manotete::game::net::bot_in_room;
+using manotete::game::net::bot_presence;
+using manotete::game::net::bot_presences;
+using manotete::game::net::bot_scenes_audible;
+using manotete::game::net::bot_status;
+using manotete::game::net::bot_utterance_perceived;
+using manotete::game::net::join_admission;
+using manotete::game::net::member_slots;
+using manotete::game::net::name_capacity;
+using manotete::game::net::orphaned_bot_ids;
+using manotete::game::net::server_bot;
+using manotete::game::net::server_peer;
+using manotete::game::net::server_role;
+using manotete::game::net::wire_copy;
 
 map four_scenes() {
     map result;

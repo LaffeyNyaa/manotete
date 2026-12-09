@@ -9,13 +9,13 @@
 
 #include <zlib.h>
 
-#include "mano/engine/core/bytes.h"
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/platform/archive.h"
-#include "mano/engine/platform/archive_format.h"
-#include "mano/engine/platform/file.h"
+#include "manotete/engine/core/bytes.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/archive_format.h"
+#include "manotete/engine/platform/file.h"
 
-namespace mano::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive::detail {
 
 namespace {
 
@@ -414,4 +414,4 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
     return true;
 }
 
-} // namespace mano::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive::detail

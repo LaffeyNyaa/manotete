@@ -9,9 +9,9 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 
-#include "mano/inference/gpu/backend_gl_state.h"
+#include "manotete/inference/gpu/backend_gl_state.h"
 
-namespace mano::inference::gpu {
+namespace manotete::inference::gpu {
 namespace {
 
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
@@ -442,4 +442,4 @@ const backend backend_ops = {
     gl_adapter_total_bytes,  gl_fingerprint,     true,
 };
 
-} // namespace mano::inference::gpu
+} // namespace manotete::inference::gpu

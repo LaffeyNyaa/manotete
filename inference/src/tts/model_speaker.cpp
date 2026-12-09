@@ -2,10 +2,10 @@
 #include <cstddef>
 #include <cstdio>
 
-#include "mano/inference/cancel.h"
-#include "mano/inference/tts/model_loading.h"
+#include "manotete/inference/cancel.h"
+#include "manotete/inference/tts/model_loading.h"
 
-namespace mano::inference::tts {
+namespace manotete::inference::tts {
 
 using model::weight_load;
 
@@ -82,4 +82,4 @@ void speaker_encoder_load(speaker_encoder &spk, model::gguf &ctx) {
     weight_load(ctx, "mm.a.fc.bias", spk.fc_b);
 }
 
-} // namespace mano::inference::tts
+} // namespace manotete::inference::tts

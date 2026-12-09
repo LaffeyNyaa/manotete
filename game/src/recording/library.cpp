@@ -9,12 +9,12 @@
 #include <utility>
 #include <vector>
 
-#include "mano/engine/core/log.h"
-#include "mano/engine/core/task.h"
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/recording/library_worker.h"
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/recording/library_worker.h"
 
-namespace mano::game::recording {
+namespace manotete::game::recording {
 
 namespace {
 
@@ -332,4 +332,4 @@ library_result library::take_result() {
     return result;
 }
 
-} // namespace mano::game::recording
+} // namespace manotete::game::recording

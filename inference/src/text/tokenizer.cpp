@@ -1,4 +1,4 @@
-#include "mano/inference/text/tokenizer.h"
+#include "manotete/inference/text/tokenizer.h"
 
 #include <cstdint>
 #include <cstring>
@@ -8,11 +8,11 @@
 #include <string_view>
 #include <vector>
 
-#include "mano/inference/model/gguf.h"
-#include "mano/inference/text/bpe_vocab.h"
-#include "mano/inference/text/tokenizer_state.h"
+#include "manotete/inference/model/gguf.h"
+#include "manotete/inference/text/bpe_vocab.h"
+#include "manotete/inference/text/tokenizer_state.h"
 
-namespace mano::inference::text {
+namespace manotete::inference::text {
 
 namespace {
 
@@ -252,4 +252,4 @@ std::string tokenizer::decode(const std::vector<std::uint32_t> &tokens,
     return out;
 }
 
-} // namespace mano::inference::text
+} // namespace manotete::inference::text

@@ -1,14 +1,14 @@
-#include "mano/game/data/script.h"
+#include "manotete/game/data/script.h"
 
 #include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
 
-#include "mano/engine/i18n/locale.h"
-#include "mano/game/data/model.h"
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/game/data/model.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -195,4 +195,4 @@ std::vector<std::string> script_assets(const script_document &script,
     return assets;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data

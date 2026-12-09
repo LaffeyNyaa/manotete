@@ -4,11 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "mano/game/net/server_browser.h"
+#include "manotete/game/net/server_browser.h"
 
 namespace {
 
-using namespace mano::game::net;
+using namespace manotete::game::net;
 
 server_rank row(std::size_t index, server_reach reach,
                 std::uint32_t latency_ms) {

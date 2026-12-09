@@ -1,13 +1,13 @@
-#include "mano/game/data/naming.h"
+#include "manotete/game/data/naming.h"
 
 #include <cstddef>
 
-#include "mano/engine/core/utf8.h"
-#include "mano/engine/platform/file.h"
-#include "mano/game/data/model.h"
-#include "mano/game/text/utf8.h"
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/text/utf8.h"
 
-namespace mano::game::data {
+namespace manotete::game::data {
 
 namespace {
 
@@ -150,4 +150,4 @@ bool rename_directory(const std::string &from, const std::string &to) {
     return false;
 }
 
-} // namespace mano::game::data
+} // namespace manotete::game::data
