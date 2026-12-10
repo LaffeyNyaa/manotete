@@ -19,7 +19,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Tells the admin that the room refused one computer player, so its window
     shows the localized refusal instead of a silent nothing. */
 void bot_refuse(server_state &state, std::uint32_t admin_peer,
@@ -29,7 +28,6 @@ void bot_refuse(server_state &state, std::uint32_t admin_peer,
     result.reason = static_cast<std::uint8_t>(reason);
     state.send(admin_peer, msg::BotResult, &result, sizeof(result));
 }
-
 } // namespace
 
 std::string bot_display_name(const server_bot &bot) {
@@ -268,7 +266,6 @@ void bot_update(server_state &state) {
 }
 
 namespace server_detail {
-
 void handle_bot_add(server_state &state, server_peer &peer,
                     const message_claim &claim) {
     if (!holds_slot(peer)) {
@@ -294,7 +291,6 @@ void handle_bot_history(server_state &state, server_peer &peer,
 
     bot_send_history(state, peer.id, request);
 }
-
 } // namespace server_detail
 
 std::uint32_t member_slots(const std::vector<server_peer> &peers,
@@ -311,5 +307,4 @@ std::uint32_t member_slots(const std::vector<server_peer> &peers,
 std::uint32_t member_count(const server_state &state) {
     return member_slots(state.peers, state.bots);
 }
-
 } // namespace manotete::game::net

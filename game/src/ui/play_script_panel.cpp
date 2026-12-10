@@ -23,13 +23,11 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** The add and delete dialog sources live in play_script_dialogs.cpp, so the
     readiness check the window and its dialogs share keeps one definition. */
 bool script_ready(const fade &panel, bool open);
 
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -358,7 +356,6 @@ void draw_script_close_button(frame_state &frame, play_state &state,
     state.script_dropdown_open = false;
     state.script_teleport_dropdown_open = false;
 }
-
 } // namespace
 
 /** The status one script row shows: whether every player already holds it. */
@@ -436,5 +433,4 @@ void draw_play_script_window(core::state &game, frame_state &frame,
 
     draw_script_close_button(frame, state, boxes.footer, ready, opacity);
 }
-
 } // namespace manotete::game::ui

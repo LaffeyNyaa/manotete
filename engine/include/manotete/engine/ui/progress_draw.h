@@ -7,7 +7,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui::widget_detail {
-
 /** The look of a progress bar, so the loading splash and the generic widget
     paint the same track, fill and percentage label. */
 struct progress_bar_style {
@@ -37,5 +36,4 @@ struct progress_bar_style {
 /** Paints a track filled to `fraction` with a percentage centred inside it. */
 void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
                        float fraction, const progress_bar_style &style);
-
 } // namespace manotete::engine::ui::widget_detail

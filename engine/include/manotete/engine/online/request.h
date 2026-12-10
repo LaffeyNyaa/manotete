@@ -9,7 +9,6 @@
 #include "manotete/engine/online/http.h"
 
 namespace manotete::engine::online::request_detail {
-
 /** True when `status` falls outside the 2xx range every provider treats as
     success. */
 bool status_failed(long status);
@@ -41,5 +40,4 @@ void log_unexpected(const std::exception &error);
 
 /** Reports an exception of an unknown type the same way. */
 void log_unexpected();
-
 } // namespace manotete::engine::online::request_detail

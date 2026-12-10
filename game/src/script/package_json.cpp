@@ -12,7 +12,6 @@
 
 namespace manotete::game::script {
 namespace {
-
 void read_optional_string(const json &root, const char *key, std::string &out) {
     const auto found = root.find(key);
 
@@ -172,7 +171,6 @@ void read_scenes(const json &scenes, data::script_document &result) {
         }
     }
 }
-
 } // namespace
 
 json script_to_json(const data::script_document &script) {
@@ -300,5 +298,4 @@ bool script_from_json(const json &root, data::script_document &out) {
     out = std::move(result);
     return true;
 }
-
 } // namespace manotete::game::script

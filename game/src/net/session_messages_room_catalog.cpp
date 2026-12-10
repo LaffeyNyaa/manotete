@@ -22,7 +22,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Takes one catalogued resource into the local store. A file this machine
     provides is always read from its own directory, never from a cached copy of
     the same bytes: the voice work counts prepared samples by path, so a second
@@ -278,7 +277,6 @@ constexpr std::array<room_route, 7> catalog_routes = {{
     {msg::ResourcePart,
      room_trampoline<message_resource_part, apply_resource_part>},
 }};
-
 } // namespace
 
 bool handle_catalog_room_message(session &session_data, std::uint32_t type,
@@ -295,5 +293,4 @@ bool handle_catalog_room_message(session &session_data, std::uint32_t type,
 
     return false;
 }
-
 } // namespace manotete::game::net

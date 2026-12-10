@@ -22,9 +22,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -221,7 +219,6 @@ void claim(core::state &game, const net::playable_role &role) {
     play::reset(game);
     core::set_screen(game, core::screen::Loading);
 }
-
 } // namespace
 
 void draw_role_select(core::state &game) {
@@ -368,5 +365,4 @@ void draw_role_select(core::state &game) {
         }
     }
 }
-
 } // namespace manotete::game::ui

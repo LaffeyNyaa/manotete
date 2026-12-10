@@ -12,9 +12,7 @@
 #include "manotete/game/ui/drag_list.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::gpu::texture_id;
 using engine::ui::color;
 using engine::ui::corners;
@@ -453,7 +451,6 @@ void apply_drop_result(reorder_list_view &reorder,
         result.moved_to = to;
     }
 }
-
 } // namespace
 
 bool message_modal_closed(const fade &modal) {
@@ -538,5 +535,4 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
 
     return result;
 }
-
 } // namespace manotete::game::ui

@@ -12,7 +12,6 @@
 #include "manotete/engine/online/http.h"
 
 namespace manotete::engine::online::request_detail {
-
 bool status_failed(long status) { return status < 200 || status >= 300; }
 
 http_request json_request(const std::string &base_url, const std::string &path,
@@ -69,5 +68,4 @@ void log_unexpected(const std::exception &error) {
 void log_unexpected() {
     core::log_warning(i18n::key::logUnexpectedErrorUnknown);
 }
-
 } // namespace manotete::engine::online::request_detail

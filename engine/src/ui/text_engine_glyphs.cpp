@@ -15,16 +15,13 @@
 #include "manotete/engine/ui/text_engine_state.h"
 
 namespace manotete::engine::ui::text_detail {
-
 namespace {
-
 /** Symbols the interface can print besides the localized text itself. */
 constexpr std::string_view interface_symbols =
     "×÷±°·—–…‘’“”«»※←→↑↓▲▼◀▶●○■□★☆✓～";
 
 using core::utf8_codepoint;
 using core::utf8_decode;
-
 } // namespace
 
 text_engine_state make_text_engine_state(gpu::renderer &target) {
@@ -266,5 +263,4 @@ void rebuild_atlas(text_engine_state &state) {
 
     queue_prebake(state);
 }
-
 } // namespace manotete::engine::ui::text_detail

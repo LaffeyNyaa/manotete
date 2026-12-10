@@ -8,9 +8,7 @@
 #include "manotete/game/ui/online_config_fields.h"
 
 namespace manotete::game::ui::online_config_fields {
-
 namespace {
-
 std::vector<std::string> collect_model_ids(const auto &ids) {
     std::vector<std::string> models;
     models.reserve(std::size(ids));
@@ -20,7 +18,6 @@ std::vector<std::string> collect_model_ids(const auto &ids) {
 
     return models;
 }
-
 } // namespace
 
 std::vector<std::string> tts_model_ids(int provider_index) {
@@ -149,5 +146,4 @@ std::string model_id_at(stage which, int provider_index, int model_index) {
 
     return models[static_cast<std::size_t>(index)];
 }
-
 } // namespace manotete::game::ui::online_config_fields

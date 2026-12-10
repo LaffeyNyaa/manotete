@@ -9,7 +9,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::assets {
-
 enum class voice_state { Loading = 0, Ready, Failed };
 
 /** Which model the loader thread is currently bringing up. */
@@ -116,5 +115,4 @@ class voice {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::assets

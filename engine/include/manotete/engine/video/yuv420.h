@@ -4,7 +4,6 @@
 #include <cstdint>
 
 namespace manotete::engine::video::video_detail {
-
 /** Alignment codecs commonly request for raw luma row strides and slice
  * heights. */
 inline constexpr int yuv420_alignment = 32;
@@ -32,5 +31,4 @@ std::size_t yuv420_layout_bytes(int width, int height, int stride,
 void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
                             int width, int height, int stride, int slice_height,
                             bool semi_planar);
-
 } // namespace manotete::engine::video::video_detail

@@ -13,7 +13,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 class text_engine;
 
 struct key_event {
@@ -222,5 +221,4 @@ struct text_input_result {
     bool submitted = false;
     bool focused = false;
 };
-
 } // namespace manotete::engine::ui

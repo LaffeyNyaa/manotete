@@ -7,7 +7,6 @@
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-
 int begin(gpu_state &state, const model_view &model, pass_state &pass,
           std::uint32_t rows, const std::uint32_t *tokens, std::size_t n_past) {
     if (state.device == nullptr || state.token_embd == 0) {
@@ -183,5 +182,4 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
         return error;
     }
 }
-
 } // namespace manotete::inference::translate

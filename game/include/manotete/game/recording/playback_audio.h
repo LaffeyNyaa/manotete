@@ -19,7 +19,6 @@ struct room;
 }
 
 namespace manotete::game::recording {
-
 struct replay_source;
 
 /** The voice track of one replay: it decodes recorded utterances ahead of their
@@ -84,5 +83,4 @@ class playback_audio {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::recording

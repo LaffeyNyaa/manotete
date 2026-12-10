@@ -17,9 +17,7 @@
 #include "manotete/game/data/package_shared.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
@@ -363,7 +361,6 @@ package_result import_entity(const store &data, const std::string &package_path,
     result.ok = true;
     return result;
 }
-
 } // namespace
 
 package_result import_map(const store &data, const std::string &package_path,
@@ -379,5 +376,4 @@ package_result import_character(const store &data,
                          package_kind::Character, "characters",
                          "character.json");
 }
-
 } // namespace manotete::game::data

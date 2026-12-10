@@ -11,7 +11,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace data = manotete::game::data;
 namespace file = manotete::engine::platform::file;
 
@@ -23,7 +22,6 @@ const std::string clamps =
 
 const std::string tones =
     R"({"id":"s_1","name":"tones","scenes":[{"name":"hall","lines":[{"text":"missing"},{"text":"high","tone":99},{"text":"removed","tone":7},{"text":"negative","tone":-1},{"text":"text","tone":"loud"},{"text":"valid","tone":6}]}]})";
-
 } // namespace
 
 TEST_CASE("script documents, assets and tones round trip", "[script]") {

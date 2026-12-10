@@ -13,9 +13,7 @@
 #include "manotete/game/ui/online_dialog_shared.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -31,7 +29,6 @@ namespace theme = engine::ui::theme;
 bool delete_all_enabled(const fields::voices &value) {
     return !fields::busy(value) && !value.ids.empty();
 }
-
 } // namespace
 
 void draw_voices_window(frame_state &frame, core::state &game,
@@ -175,5 +172,4 @@ void draw_voices_window(frame_state &frame, core::state &game,
         }
     });
 }
-
 } // namespace manotete::game::ui

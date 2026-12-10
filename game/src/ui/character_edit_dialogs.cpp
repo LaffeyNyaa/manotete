@@ -6,7 +6,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 void update_dialogs(core::state &game, frame_state &frame,
                     character_state &view) {
     if (view.delete_modal.current > 0.0f) {
@@ -44,5 +43,4 @@ void update_dialogs(core::state &game, frame_state &frame,
         view.package_message_text.clear();
     }
 }
-
 } // namespace manotete::game::ui

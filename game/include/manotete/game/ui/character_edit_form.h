@@ -8,7 +8,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -42,5 +41,4 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 
 void update_dialogs(core::state &game, frame_state &frame,
                     character_state &view);
-
 } // namespace manotete::game::ui

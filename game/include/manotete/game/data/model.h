@@ -13,7 +13,6 @@
 #include "manotete/game/data/tone.h"
 
 namespace manotete::game::data {
-
 class store;
 
 inline constexpr std::size_t name_capacity = 64;
@@ -307,5 +306,4 @@ class store {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::data

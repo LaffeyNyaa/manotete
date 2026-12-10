@@ -16,9 +16,7 @@
 #include "manotete/game/ui/error_report.h"
 
 namespace manotete::game::editor {
-
 namespace {
-
 std::string file_name(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
 
@@ -442,7 +440,6 @@ bool resolve_import_target(core::state &game, import_job &job,
 
     return false;
 }
-
 } // namespace
 
 void start_import(core::state &game, core::dialog_kind kind, const char *path) {
@@ -503,5 +500,4 @@ void poll_import(core::state &game) {
     game.import_job.reset();
     apply_import(game, *job);
 }
-
 } // namespace manotete::game::editor

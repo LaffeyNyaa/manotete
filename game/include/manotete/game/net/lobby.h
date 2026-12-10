@@ -6,7 +6,6 @@
 #include "manotete/game/net/roles.h"
 
 namespace manotete::game::net {
-
 void lobby_enter_new(core::state &game);
 
 void lobby_enter_join(core::state &game);
@@ -32,5 +31,4 @@ bool start_host(core::state &game);
     and loaded textures; the whole texture cache is cleared only once no
     backdrop is running, which is after the game's loading or play screen. */
 void lobby_leave(core::state &game);
-
 } // namespace manotete::game::net

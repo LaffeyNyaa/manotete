@@ -6,9 +6,7 @@
 #include <string_view>
 
 namespace manotete::game::about {
-
 namespace {
-
 /** Printed where the device font has no glyph for a typographic symbol: the
     rasterizer substitutes a question mark, so folding keeps legal prose about
     quotes, dashes and copyright signs readable without touching the files. */
@@ -341,7 +339,6 @@ void append_markdown_folded(std::string &out, std::string_view text) {
 
     flush();
 }
-
 } // namespace
 
 std::string format_license(std::string_view text) {
@@ -376,5 +373,4 @@ std::string format_markdown(std::string_view text) {
 
     return reflowed;
 }
-
 } // namespace manotete::game::about

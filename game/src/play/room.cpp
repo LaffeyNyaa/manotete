@@ -20,9 +20,7 @@
 #include "manotete/game/play/stage_motion.h"
 
 namespace manotete::game::play {
-
 namespace {
-
 bool member_of_shown(const room &target, const player &member) {
     const shown &group = target.shown;
 
@@ -97,7 +95,6 @@ std::vector<player> removed_players(const std::vector<player> &old_players,
 
     return removed;
 }
-
 } // namespace
 
 bool listed(const player &member) {
@@ -433,5 +430,4 @@ void update_animations(room &target, float delta) {
         }
     }
 }
-
 } // namespace manotete::game::play

@@ -32,7 +32,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
-
 struct controller::impl : state {};
 
 controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
@@ -392,5 +391,4 @@ void controller::draw(const engine::platform::frame &frame) {
         game.fps_window_start_ns = now;
     }
 }
-
 } // namespace manotete::game::core

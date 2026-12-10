@@ -17,7 +17,6 @@
 #endif
 
 namespace manotete::inference::model {
-
 /** Bounded view over the open container; every read shrinks `remaining`. */
 struct reader {
     std::FILE *handle = nullptr;
@@ -37,5 +36,4 @@ std::uint64_t gguf_add_u64(std::uint64_t a, std::uint64_t b);
 std::uint64_t gguf_mul_u64(std::uint64_t a, std::uint64_t b);
 
 std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment);
-
 } // namespace manotete::inference::model

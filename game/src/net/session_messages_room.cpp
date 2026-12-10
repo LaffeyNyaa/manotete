@@ -25,7 +25,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Resolves one script asset the room catalogued; empty when it did not arrive
     yet, in which case the line simply draws without it. */
 std::string script_asset_path(const session &session_data,
@@ -378,7 +377,6 @@ room_handler room_handler_for(std::uint32_t type) {
 
     return nullptr;
 }
-
 } // namespace
 
 void handle_room_message(session &session_data, std::uint32_t type,
@@ -395,5 +393,4 @@ void handle_room_message(session &session_data, std::uint32_t type,
 
     handler(session_data, data, size);
 }
-
 } // namespace manotete::game::net

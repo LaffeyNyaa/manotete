@@ -12,7 +12,6 @@
 #include "manotete/inference/ops/weights.h"
 
 namespace manotete::inference::model {
-
 void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
@@ -70,5 +69,4 @@ std::unique_ptr<float[]> float_load(gguf &ctx, const char *name) {
     std::copy(values.begin(), values.end(), out.get());
     return out;
 }
-
 } // namespace manotete::inference::model

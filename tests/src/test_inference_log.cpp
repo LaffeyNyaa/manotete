@@ -7,13 +7,11 @@
 #include "manotete/engine/inference/log_forward.h"
 
 namespace {
-
 using manotete::engine::i18n::key::logInferenceCode2WavResetError;
 using manotete::engine::i18n::key::logInferenceGpuDeviceCreateFailed;
 using manotete::engine::i18n::key::logInferenceTranslationGpuAttachFailed;
 using manotete::engine::i18n::key::logInferenceTranslationRequestInvalid;
 using manotete::engine::inference::log_stage_key;
-
 } // namespace
 
 TEST_CASE("inference log stages resolve to localized text",

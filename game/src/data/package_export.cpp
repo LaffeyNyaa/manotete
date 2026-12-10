@@ -15,9 +15,7 @@
 #include "manotete/game/data/package_shared.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
 
@@ -128,7 +126,6 @@ package_result export_entity(const store &data, const std::string &root,
 
     return write_package(output_path, kind_text, id, name, asset_paths, data);
 }
-
 } // namespace
 
 package_result export_map(const store &data, const map &target,
@@ -166,5 +163,4 @@ package_result export_character(const store &data, const character &target,
     return export_entity(data, root, "character.json", "character", target.id,
                          target.name, assets, output_path);
 }
-
 } // namespace manotete::game::data

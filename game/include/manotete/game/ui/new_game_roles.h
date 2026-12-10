@@ -5,7 +5,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** Drops the prepared host roles whose character has been deleted. */
 void prune_missing_roles(core::state &game);
 
@@ -25,5 +24,4 @@ void draw_role_modal(engine::ui::frame_state &frame, core::state &game,
     fading out. */
 void draw_role_add_modal(engine::ui::frame_state &frame, core::state &game,
                          new_game_state &state);
-
 } // namespace manotete::game::ui

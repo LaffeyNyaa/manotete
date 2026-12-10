@@ -6,7 +6,6 @@
 #include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::engine::ui {
-
 /** One glyph inside the distance-field atlas with its metrics in em. */
 struct text_glyph {
     int page = -1;
@@ -63,5 +62,4 @@ class text_atlas {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::ui

@@ -16,7 +16,6 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 inline constexpr float column_gap = 16.0f;
 inline constexpr float list_share = 0.38f;
 inline constexpr float panel_padding = 16.0f;
@@ -71,5 +70,4 @@ void draw_rename_dialog(core::state &game, engine::ui::frame_state &frame,
 
 void draw_delete_dialog(core::state &game, engine::ui::frame_state &frame,
                         recording_manager_state &state);
-
 } // namespace manotete::game::ui

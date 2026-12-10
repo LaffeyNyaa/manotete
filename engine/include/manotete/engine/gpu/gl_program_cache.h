@@ -7,7 +7,6 @@
 #include "manotete/engine/gpu/gl_api.h"
 
 namespace manotete::engine::gpu {
-
 /** The on-disk cache of the linked UI program: a driver program binary plus the
     identity it was built for, so a relaunch skips shader compilation. The cache
     is keyed on the shader sources and the GL strings, so a driver or shader
@@ -32,5 +31,4 @@ class gl_program_cache final {
 
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::gpu

@@ -13,7 +13,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The reason one peer's own loading progress holds it back. */
 accept_wait progress_reason(const server_peer &peer) {
     return accept_wait_progress_of(
@@ -144,7 +143,6 @@ void log_wait(server_state &state, const accept_view &view, std::uint64_t now) {
         break;
     }
 }
-
 } // namespace
 
 void send_cooldown(server_state &state, std::uint32_t peer_id,
@@ -263,5 +261,4 @@ void try_accept(server_state &state) {
 
     broadcast_room(state);
 }
-
 } // namespace manotete::game::net

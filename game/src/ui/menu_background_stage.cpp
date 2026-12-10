@@ -15,9 +15,7 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::color;
@@ -150,7 +148,6 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
         }
     }
 }
-
 } // namespace
 
 void draw_menu_stage(core::state &game, engine::ui::frame_state &frame,
@@ -171,5 +168,4 @@ void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {
         frame.viewport,
         color{0, 0, 0, static_cast<std::uint8_t>(clamped * 255.0f)});
 }
-
 } // namespace manotete::game::ui

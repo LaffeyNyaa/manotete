@@ -11,9 +11,7 @@
 #include "manotete/game/data/naming.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 bool folded_taken(const std::vector<std::string> &taken,
                   const std::string &folded) {
     return std::ranges::find(taken, folded) != taken.end();
@@ -179,7 +177,6 @@ bool any_dirty(const std::vector<entity> &items,
 
     return false;
 }
-
 } // namespace
 
 startup_renames migrate_store(store &data) {
@@ -325,5 +322,4 @@ startup_renames migrate_store(store &data) {
     renames.characters = character_plan.changed;
     return renames;
 }
-
 } // namespace manotete::game::data

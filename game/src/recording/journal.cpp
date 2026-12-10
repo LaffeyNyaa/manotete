@@ -8,7 +8,6 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
-
 using recorder_detail::append_lines;
 using recorder_detail::fail;
 using recorder_detail::last_content_line;
@@ -54,5 +53,4 @@ bool read_events(const std::string &path, std::vector<event> &out,
     out = std::move(result);
     return true;
 }
-
 } // namespace manotete::game::recording

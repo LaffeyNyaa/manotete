@@ -5,7 +5,6 @@
 #include <string_view>
 
 namespace manotete::game::core {
-
 struct state;
 
 /** A headless run owns its state through a unique pointer; the state's
@@ -55,5 +54,4 @@ class headless_server {
 
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::core

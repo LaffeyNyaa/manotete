@@ -17,13 +17,10 @@
 #include "manotete/engine/ui/sdf_field.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr int bake_pixels_per_em = 48;
 constexpr int spread_texels = 6;
 constexpr std::uint32_t missing_codepoint = 0x003Fu;
-
 } // namespace
 
 struct text_rasterizer::impl {
@@ -313,5 +310,4 @@ float text_rasterizer::advance_em(font_face face, std::uint32_t codepoint) {
     return static_cast<float>(selected->glyph->advance.x) / 64.0f /
            static_cast<float>(bake_pixels_per_em);
 }
-
 } // namespace manotete::engine::ui

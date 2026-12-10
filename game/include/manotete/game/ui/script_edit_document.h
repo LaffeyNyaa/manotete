@@ -7,7 +7,6 @@
 #include "manotete/game/data/script.h"
 
 namespace manotete::game::ui::script_edit {
-
 /** What a scene or line operation button does. */
 enum class edit_op { Add, Insert, Duplicate, Delete, Up, Down };
 
@@ -44,5 +43,4 @@ void run_line_op(core::state &game, edit_op op);
 
 /** Opens the delete confirmation for the selected scene (0) or line (1). */
 void open_script_delete(core::state &game, int target);
-
 } // namespace manotete::game::ui::script_edit

@@ -7,7 +7,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
     return tg.device->arena_alloc(static_cast<std::size_t>(elements) *
                                       sizeof(float),
@@ -83,7 +82,6 @@ bool predictor_block_forward(const predictor &pred, pipeline &tg,
     *current = 1u - *current;
     return true;
 }
-
 } // namespace
 
 int gpu_predictor_row(const predictor &pred, pipeline &tg, const float *x,
@@ -186,5 +184,4 @@ int gpu_predictor_head(const predictor &pred, pipeline &tg, int step_index,
         return -1;
     }
 }
-
 } // namespace manotete::inference::tts

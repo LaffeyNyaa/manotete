@@ -5,7 +5,6 @@
 #include "manotete/game/data/script.h"
 
 namespace manotete::game::script {
-
 inline constexpr const char *script_package_extension = ".manotetescript";
 
 /** Result of a package operation; the error is already localized. */
@@ -29,5 +28,4 @@ package_result stage_script_import(const data::store &data,
 /** Imports a package into the user directory and reports the new script id. */
 package_result import_script(data::store &data, const std::string &package_path,
                              std::string &imported_id);
-
 } // namespace manotete::game::script

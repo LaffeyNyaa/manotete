@@ -25,9 +25,7 @@
 #include "manotete/game/ui/screens.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -265,7 +263,6 @@ void draw_preview(core::state &game, join_state &view,
         }
     }
 }
-
 } // namespace
 
 void draw_join(core::state &game) {
@@ -385,5 +382,4 @@ void draw_join(core::state &game) {
     advance_fade(frame, view.add_modal);
     advance_fade(frame, view.delete_modal);
 }
-
 } // namespace manotete::game::ui

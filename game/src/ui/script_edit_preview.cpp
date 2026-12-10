@@ -15,9 +15,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 /** Seconds each direction of the preview's black mask takes. */
 constexpr float preview_black_fade = 0.5f;
 
@@ -78,7 +76,6 @@ void finish_preview_content(core::state &game, script_state &state) {
         game.audio->stop_music();
     }
 }
-
 } // namespace
 
 bool preview_available(core::state &game, bool scene_only) {
@@ -306,5 +303,4 @@ void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
     state.stage_fade.line = line;
     state.stage_fade.background = background;
 }
-
 } // namespace manotete::game::ui::script_edit

@@ -7,7 +7,6 @@
 #include "manotete/game/recording/event.h"
 
 namespace manotete::game::recording {
-
 /** Appends the given encoded event lines to the journal. Called on a worker
     thread, so a crash loses at most one flush interval. A failed append rolls
     the file back to its previous length so a torn line cannot make every later
@@ -20,5 +19,4 @@ bool append_events(const std::string &path,
     order. */
 bool read_events(const std::string &path, std::vector<event> &out,
                  std::string &error);
-
 } // namespace manotete::game::recording

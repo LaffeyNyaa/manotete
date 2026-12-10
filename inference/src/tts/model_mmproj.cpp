@@ -10,7 +10,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 constexpr std::size_t vocab_cancel_stride = 8192;
 
 int special_token(const backbone &bb, const char *piece, std::int32_t &out) {
@@ -29,7 +28,6 @@ int special_token(const backbone &bb, const char *piece, std::int32_t &out) {
 
     return -1;
 }
-
 } // namespace
 
 void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
@@ -130,5 +128,4 @@ void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
         }
     }
 }
-
 } // namespace manotete::inference::tts

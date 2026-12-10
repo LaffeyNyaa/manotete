@@ -25,9 +25,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -345,7 +343,6 @@ void draw_scene_card(core::state &game, frame_state &frame,
                yaw_step(item.yaw),
                engine::ui::theme::body_text.scaled_alpha(opacity));
 }
-
 } // namespace
 
 void sync_meta(core::state &game, map_state &view,
@@ -499,5 +496,4 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
               text_align::Center);
     }
 }
-
 } // namespace manotete::game::ui

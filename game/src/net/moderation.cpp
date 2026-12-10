@@ -10,7 +10,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr std::string_view prohibited_words[] = {
     "傻逼",    "傻屄",     "煞笔",     "煞筆",     "沙比",         "沙逼",
     "脑残",    "腦殘",     "智障",     "弱智",     "贱人",         "賤人",
@@ -417,7 +416,6 @@ bool looks_like_domain(std::string_view text) {
 
     return false;
 }
-
 } // namespace
 
 moderation_result review_chat(std::string_view text) {
@@ -453,5 +451,4 @@ moderation_result review_chat(std::string_view text) {
 
     return result;
 }
-
 } // namespace manotete::game::net

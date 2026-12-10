@@ -3,7 +3,6 @@
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace {
-
 struct unicode_range {
     std::uint32_t first;
     std::uint16_t flags;
@@ -1262,11 +1261,9 @@ constexpr unicode_pair unicode_lowercase[] = {
     {0x01E91Du, 0x01E93Fu}, {0x01E91Eu, 0x01E940u}, {0x01E91Fu, 0x01E941u},
     {0x01E920u, 0x01E942u}, {0x01E921u, 0x01E943u},
 };
-
 } // namespace
 
 namespace manotete::inference::text {
-
 std::uint16_t unicode_cpt_flags(std::uint32_t cpt) {
     std::uint64_t lo = 0;
     std::uint64_t hi = sizeof(unicode_ranges) / sizeof(unicode_ranges[0]) - 1;
@@ -1326,5 +1323,4 @@ std::uint32_t unicode_tolower(std::uint32_t cpt) {
 
     return cpt;
 }
-
 } // namespace manotete::inference::text

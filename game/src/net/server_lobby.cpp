@@ -11,7 +11,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Records that a peer entered the room, so every later snapshot lists it and
     the capacity counts it. The capacity is checked here rather than at one
     message, so no path can make a peer a member into a room that already
@@ -75,11 +74,9 @@ bool claim_room_role(server_state &state, server_peer &peer,
     roles_hold(state, *role, peer);
     return true;
 }
-
 } // namespace
 
 namespace server_detail {
-
 void handle_hello(server_state &state, server_peer &peer,
                   const message_hello &hello) {
     /** A peer that has already been told to leave cannot claim a place while
@@ -231,7 +228,5 @@ void handle_enter(server_state &state, server_peer &peer,
     roles_broadcast(state);
     try_accept(state);
 }
-
 } // namespace server_detail
-
 } // namespace manotete::game::net

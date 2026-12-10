@@ -11,7 +11,6 @@
 #include "manotete/engine/ui/context.h"
 
 namespace manotete::game::core {
-
 /** The whole game module: menus, editors, lobby, networking and play. */
 class controller {
   public:
@@ -39,5 +38,4 @@ class controller {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::core

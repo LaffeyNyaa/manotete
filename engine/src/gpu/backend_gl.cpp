@@ -22,9 +22,7 @@
 #include "shaders_embedded.h"
 
 namespace manotete::engine::gpu {
-
 namespace {
-
 constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
 
 constexpr vertex warmup_vertices[4] = {
@@ -42,7 +40,6 @@ std::uint32_t internal_format(texture_format format) {
 std::uint32_t pixel_format(texture_format format) {
     return format == texture_format::R8 ? gl::red : gl::rgba;
 }
-
 } // namespace
 
 class gl_backend final : public backend {
@@ -534,5 +531,4 @@ class gl_backend final : public backend {
 std::unique_ptr<backend> create_backend() {
     return std::make_unique<gl_backend>();
 }
-
 } // namespace manotete::engine::gpu

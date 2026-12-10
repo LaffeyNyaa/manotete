@@ -3,7 +3,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui::theme {
-
 const color backdrop = rgb(0x000000);
 
 /** Inset list and edit panels. */
@@ -88,5 +87,4 @@ inline constexpr int small_size = 16;
 inline constexpr int section_size = 22;
 inline constexpr int title_size = 26;
 inline constexpr int card_name_size = 18;
-
 } // namespace manotete::engine::ui::theme

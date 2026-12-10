@@ -8,7 +8,6 @@
 #include <vector>
 
 namespace manotete::engine::online {
-
 /** One blocking HTTPS POST request. */
 struct http_request {
     std::string url;
@@ -59,5 +58,4 @@ class http_client {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::online

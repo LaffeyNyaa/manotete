@@ -6,7 +6,6 @@
 #include "manotete/inference/api.h"
 
 namespace manotete::inference {
-
 using log_callback = manotete_log_callback;
 
 /** Installs the diagnostics sink; a null callback silences all output. Call it
@@ -31,5 +30,4 @@ std::uint64_t now_ms();
 /** Reports a record that carries the milliseconds spent since start_ms. */
 void log_elapsed(manotete_log_level level, manotete_log_stage stage,
                  std::uint64_t start_ms);
-
 } // namespace manotete::inference

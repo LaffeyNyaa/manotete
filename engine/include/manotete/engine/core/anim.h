@@ -1,7 +1,6 @@
 #pragma once
 
 namespace manotete::engine::core {
-
 /** Moves a value toward a target at a constant speed without overshooting. */
 float approach(float current, float target, float delta_time, float speed);
 
@@ -17,5 +16,4 @@ float ease(float current, float target, float delta_time, float rate);
     position and velocity as part of their existing data. */
 float spring_step(float &value, float &velocity, float target, float delta_time,
                   float omega);
-
 } // namespace manotete::engine::core

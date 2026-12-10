@@ -14,7 +14,6 @@
 #include "manotete/engine/online/http.h"
 
 namespace manotete::engine::online {
-
 /** One enrolled voice known to the voice customization service. */
 struct dashscope_voice_entry {
     std::string voice_id;
@@ -129,5 +128,4 @@ class dashscope_client {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::online

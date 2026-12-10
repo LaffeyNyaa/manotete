@@ -9,7 +9,6 @@
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
-
 std::uint32_t matmul_tile_rows(weight_type type, std::uint32_t out_dim) {
     return type == weight_type::Q4K && out_dim >= 1024u ? 32u : 8u;
 }
@@ -39,7 +38,6 @@ std::uint32_t matmul_seq_groups(weight_type type, std::uint32_t out_dim,
 }
 
 namespace {
-
 constexpr int matmul_block_floats = 16384;
 constexpr int matmul_block_max_rows = 64;
 
@@ -292,7 +290,6 @@ int linear_quant(const float *x, const void *weights, weight_type type, int seq,
 
     return 0;
 }
-
 } // namespace
 
 int weight_dequant_rows(const void *weights, weight_type type,
@@ -485,5 +482,4 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
 
     return 0;
 }
-
 } // namespace manotete::inference::ops

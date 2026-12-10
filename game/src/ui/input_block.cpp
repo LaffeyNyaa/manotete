@@ -8,9 +8,7 @@
 #include "manotete/engine/ui/frame.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 /** The largest guard state this file allocates; a request no larger than this
     takes a pool slot, so every slot can host any guard and the pool stays a
     plain array. */
@@ -42,7 +40,6 @@ guard_slot *guard_slot_of(void *pointer) {
 
     return nullptr;
 }
-
 } // namespace
 
 struct input_block::impl {
@@ -89,5 +86,4 @@ input_block::input_block(engine::ui::frame_state &frame)
     : impl_(std::make_unique<impl>(frame)) {}
 
 input_block::~input_block() = default;
-
 } // namespace manotete::game::ui

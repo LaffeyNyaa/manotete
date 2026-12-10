@@ -13,7 +13,6 @@
 #include "manotete/game/net/server_internal.h"
 
 namespace {
-
 using manotete::game::data::gender_kind;
 using manotete::game::data::map;
 using manotete::game::net::admit_member;
@@ -57,7 +56,6 @@ server_bot bot(std::uint32_t id, bot_status status, std::uint32_t provider) {
     result.resource_peer = provider;
     return result;
 }
-
 } // namespace
 
 TEST_CASE("a room admits bots across earshot and never across a floor",

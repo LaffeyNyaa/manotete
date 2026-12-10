@@ -20,9 +20,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -297,7 +295,6 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
         join_selected(game, view);
     }
 }
-
 } // namespace
 
 void draw_server_list(core::state &game, float opacity, bool interactive) {
@@ -406,5 +403,4 @@ bool server_dialogs_open(const join_state &view) {
     return view.add_modal.target > 0.0f || view.add_modal.current > 0.0f ||
            view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f;
 }
-
 } // namespace manotete::game::ui

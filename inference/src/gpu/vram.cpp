@@ -9,7 +9,6 @@
 
 namespace manotete::inference::gpu {
 namespace {
-
 #if defined(_WIN32)
 
 template <typename Interface> const IID &iid_of() {
@@ -68,7 +67,6 @@ bool vram_adapter(IDXGIAdapter1 **out_adapter) {
 }
 
 #endif
-
 } // namespace
 
 #if defined(_WIN32)
@@ -128,5 +126,4 @@ std::size_t vram_usable(const vram &usage) {
 
     return usage.free_bytes - reserve_bytes;
 }
-
 } // namespace manotete::inference::gpu

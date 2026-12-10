@@ -15,7 +15,6 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
-
 struct server_state;
 
 /** Computer players live in the id range between the ids the network hands to
@@ -350,5 +349,4 @@ void bot_brain_update(server_state &state, server_bot &bot);
 
 /** Shuts one bot's brain down before the bot leaves the room. */
 void bot_brain_detach(server_bot &bot);
-
 } // namespace manotete::game::net

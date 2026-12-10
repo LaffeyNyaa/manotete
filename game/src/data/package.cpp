@@ -17,9 +17,7 @@
 #include "manotete/game/data/package_shared.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
@@ -31,11 +29,9 @@ bool valid_id(const std::string &id) {
            id.find('/') == std::string::npos &&
            id.find('\\') == std::string::npos;
 }
-
 } // namespace
 
 namespace package_detail {
-
 package_result fail(std::string_view key) {
     package_result result;
     result.error = std::string(engine::i18n::tr(key));
@@ -173,7 +169,6 @@ std::string load_package(const std::string &package_path,
     info.name = destination;
     return {};
 }
-
 } // namespace package_detail
 
 package_probe_result probe_package(const std::string &package_path) {
@@ -195,5 +190,4 @@ package_probe_result probe_package(const std::string &package_path) {
     result.info = std::move(info);
     return result;
 }
-
 } // namespace manotete::game::data

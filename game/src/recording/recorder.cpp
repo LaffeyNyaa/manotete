@@ -34,9 +34,7 @@
 #include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
@@ -80,7 +78,6 @@ struct voice_job {
     std::uint64_t start_ms = 0;
     std::string file;
 };
-
 } // namespace
 
 struct recorder::impl {
@@ -556,5 +553,4 @@ void update_recording(core::state &game) {
             [root, directory]() { prune_recordings(root, directory); });
     }
 }
-
 } // namespace manotete::game::recording

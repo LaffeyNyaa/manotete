@@ -17,7 +17,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::ui::script_voice {
-
 /** How far one voice job got before it stopped, so the batch can report a
     missing asset separately from a backend failure. */
 enum class failure { None = 0, Asset, Backend };
@@ -96,5 +95,4 @@ std::string_view phase_key(phase value);
 
 /** Runs one synthesis entirely on a worker; never touches shared game data. */
 void run_job(job_manager &state, voice_job &job);
-
 } // namespace manotete::game::ui::script_voice

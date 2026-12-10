@@ -17,9 +17,7 @@
 #include "manotete/game/ui/error_report.h"
 
 namespace manotete::game::core {
-
 namespace {
-
 std::string sanitize_component(const std::string &value) {
     std::string result;
     result.reserve(value.size());
@@ -458,7 +456,6 @@ void do_package_export(core::state &game, const std::string &path,
                                      engine::i18n::key::packageErrorSave)));
     }
 }
-
 } // namespace
 
 void close_package_modal(core::state &game) {
@@ -510,5 +507,4 @@ void poll_package_export(state &game) { do_poll_package_export(game); }
 void export_package(state &game, const std::string &path, dialog_kind kind) {
     do_package_export(game, path, kind);
 }
-
 } // namespace manotete::game::core

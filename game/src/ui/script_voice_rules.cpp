@@ -17,9 +17,7 @@
 #include "manotete/game/ui/script_voice_plan.h"
 
 namespace manotete::game::ui::script_voice {
-
 namespace {
-
 /** Whether `value` is ASCII whitespace; a line made only of it has nothing to
     synthesize. */
 bool blank(char value) {
@@ -43,7 +41,6 @@ std::string speaker_of(const data::script_line &line) {
 
     return line.actors.front().character_id;
 }
-
 } // namespace
 
 std::size_t current_script(const core::state &game) {
@@ -173,5 +170,4 @@ bool any_generatable(const core::state &game) {
                                        });
         });
 }
-
 } // namespace manotete::game::ui::script_voice

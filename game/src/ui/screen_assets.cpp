@@ -15,9 +15,7 @@
 #include "manotete/game/ui/script_voice.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 bool is_absolute_path(const std::string &path) {
     if (path.empty()) {
         return false;
@@ -191,7 +189,6 @@ void reset_screen_view(core::state &game, core::screen from) {
         break;
     }
 }
-
 } // namespace
 
 bool screen_assets_ready(core::state &game, core::screen target) {
@@ -239,5 +236,4 @@ void release_screen_assets(core::state &game, core::screen from) {
 
     reset_screen_view(game, from);
 }
-
 } // namespace manotete::game::ui

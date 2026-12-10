@@ -24,7 +24,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr std::uint64_t probe_connect_timeout_ms = 4000;
 constexpr std::uint64_t probe_reply_timeout_ms = 3000;
 constexpr std::size_t probe_active_limit = 8;
@@ -68,7 +67,6 @@ std::uint32_t next_latency(std::uint64_t now, std::uint64_t sent_ticks) {
     return static_cast<std::uint32_t>(std::min<std::uint64_t>(
         elapsed, std::numeric_limits<std::uint32_t>::max()));
 }
-
 } // namespace
 
 struct server_browser::impl {
@@ -552,5 +550,4 @@ bool remove_saved_server(core::state &game, std::size_t index) {
     core::save_settings(game);
     return true;
 }
-
 } // namespace manotete::game::net

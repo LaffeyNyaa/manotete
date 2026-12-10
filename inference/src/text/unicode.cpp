@@ -3,7 +3,6 @@
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
-
 bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
                            std::uint64_t *offset, std::uint32_t *out) {
     if (*offset >= length) {
@@ -144,5 +143,4 @@ std::uint32_t unicode_byte_to_cpt(std::uint8_t byte) {
 
     return 0x143u;
 }
-
 } // namespace manotete::inference::text

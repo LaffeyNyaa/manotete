@@ -15,9 +15,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 constexpr std::uint32_t preview_speaker = 0xFFFF0001u;
 
 constexpr char preview_voice_owner = 0;
@@ -33,7 +31,6 @@ engine::core::background_task_set &voice_decoders(script_state &state) {
 
     return *state.voice_decoders;
 }
-
 } // namespace
 
 /** One in-flight decode shared with its worker; `done` publishes the result. */
@@ -200,5 +197,4 @@ void stop_voice_preview(core::state &game, script_state &state) {
         game.audio->stop_voices(&preview_voice_owner);
     }
 }
-
 } // namespace manotete::game::ui::script_edit

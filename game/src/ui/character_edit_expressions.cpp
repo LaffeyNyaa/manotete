@@ -27,9 +27,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -105,7 +103,6 @@ void apply_expression_modal(core::state &game) {
     game.data->character_save(*entry);
     close_expression_modal(game);
 }
-
 } // namespace
 
 void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
@@ -318,5 +315,4 @@ void draw_expressions(core::state &game, frame_state &frame,
         }
     }
 }
-
 } // namespace manotete::game::ui

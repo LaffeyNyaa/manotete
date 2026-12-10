@@ -11,9 +11,7 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr float splash_panel_width = 460.0f;
 constexpr float splash_panel_height = 120.0f;
 constexpr float splash_padding = 24.0f;
@@ -23,7 +21,6 @@ constexpr float splash_track_height = 24.0f;
 constexpr float splash_track_radius = 12.0f;
 constexpr float splash_fade_in_speed = 6.0f;
 constexpr float splash_fade_out_speed = 4.0f;
-
 } // namespace
 
 void advance_splash_fade(float &alpha, float delta_time, bool shown) {
@@ -107,5 +104,4 @@ std::vector<std::uint32_t> splash_codepoints() {
 
     return splash;
 }
-
 } // namespace manotete::engine::ui

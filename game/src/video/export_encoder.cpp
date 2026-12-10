@@ -14,12 +14,9 @@
 #include "manotete/game/video/export_encoder_worker.h"
 
 namespace manotete::game::video {
-
 namespace {
-
 constexpr int export_sample_rate = 48000;
 constexpr std::size_t queue_limit = 4;
-
 } // namespace
 
 struct encoder_worker::impl {
@@ -313,5 +310,4 @@ engine::video::encoder_error encoder_worker::error() const {
 }
 
 std::size_t encoder_worker::encoded() const { return impl_->encoded.load(); }
-
 } // namespace manotete::game::video

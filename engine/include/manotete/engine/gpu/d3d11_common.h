@@ -3,7 +3,6 @@
 #include <guiddef.h>
 
 namespace manotete::engine::gpu::d3d11_detail {
-
 /** Releases a COM-style resource and clears the pointer, so a second release
     cannot happen. */
 template <typename T> void release(T *&pointer) {
@@ -27,5 +26,4 @@ template <typename Interface> const IID &iid_of() {
 #pragma clang diagnostic pop
 #endif
 }
-
 } // namespace manotete::engine::gpu::d3d11_detail

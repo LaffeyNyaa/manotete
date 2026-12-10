@@ -6,7 +6,6 @@
 #include <vector>
 
 namespace manotete::game::video {
-
 /** Timing constants shared by the script preview and the exporter, so an
     exported video paces every line exactly like the preview. */
 inline constexpr double export_scene_fade_in_seconds = 0.35;
@@ -107,5 +106,4 @@ struct audio_result {
     observes `cancel`, and fills `result.progress` as it goes. */
 void render_export_audio(const export_plan &plan, audio_result &result,
                          const std::atomic<bool> &cancel);
-
 } // namespace manotete::game::video

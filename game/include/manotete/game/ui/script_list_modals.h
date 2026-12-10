@@ -9,11 +9,9 @@ struct frame_state;
 }
 
 namespace manotete::game::ui {
-
 struct script_state;
 
 namespace script_list {
-
 void request_create(script_state &state);
 
 /** Draws the add dialog; `interactive` stays false until it finished fading
@@ -28,7 +26,5 @@ void request_rename(core::state &game, script_state &state);
 
 void draw_rename(core::state &game, engine::ui::frame_state &frame,
                  script_state &state, float opacity, bool interactive);
-
 } // namespace script_list
-
 } // namespace manotete::game::ui

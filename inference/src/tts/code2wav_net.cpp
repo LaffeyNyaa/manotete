@@ -9,11 +9,9 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 using ops::packed_weight;
 
 namespace {
-
 int linear_t(const float *x, const packed_weight &w, int frames, int in_dim,
              int out_dim, float *out, ops::arena &memory) {
     if (w.type == ops::weight_type::F16) {
@@ -83,7 +81,6 @@ void gelu(float *x, std::size_t count) {
         x[i] = 0.5F * x[i] * (1.0F + std::erf(x[i] * 0.70710678F));
     }
 }
-
 } // namespace
 
 void state_alloc(std::unique_ptr<float[]> &slot, std::size_t count) {
@@ -542,5 +539,4 @@ int transformer_layer_forward(decoder &weights, persistence &state,
     memory.rewind(mark);
     return 0;
 }
-
 } // namespace manotete::inference::tts

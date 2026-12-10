@@ -12,7 +12,6 @@
 #include "manotete/engine/online/http.h"
 
 namespace manotete::engine::online {
-
 using core::fishaudio_provider_id;
 using core::fishaudio_tts_model_id;
 
@@ -50,5 +49,4 @@ class fishaudio_client {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::online

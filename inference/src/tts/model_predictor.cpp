@@ -7,7 +7,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 constexpr const char *predictor_parts[] = {
     "a.gen.code.blk.%d.ln1.weight",      "a.gen.code.blk.%d.attn_q.weight",
     "a.gen.code.blk.%d.attn_k.weight",   "a.gen.code.blk.%d.attn_v.weight",
@@ -15,7 +14,6 @@ constexpr const char *predictor_parts[] = {
     "a.gen.code.blk.%d.ffn_gate.weight", "a.gen.code.blk.%d.ffn_up.weight",
     "a.gen.code.blk.%d.ffn_down.weight",
 };
-
 } // namespace
 
 void predictor_load(predictor &pred, model::gguf &ctx) {
@@ -41,5 +39,4 @@ void predictor_load(predictor &pred, model::gguf &ctx) {
         }
     }
 }
-
 } // namespace manotete::inference::tts

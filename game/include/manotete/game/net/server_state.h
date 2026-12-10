@@ -22,7 +22,6 @@
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::net {
-
 struct server_catalog_entry {
     std::array<std::uint8_t, hash_size> hash{};
     std::uint32_t size = 0;
@@ -472,5 +471,4 @@ struct server_state {
 
     std::deque<script_publish_batch> script_publish_done;
 };
-
 } // namespace manotete::game::net

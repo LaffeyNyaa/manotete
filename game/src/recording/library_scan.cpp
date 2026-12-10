@@ -22,9 +22,7 @@
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 namespace file = engine::platform::file;
 namespace fs = std::filesystem;
 namespace keys = engine::i18n::key;
@@ -164,7 +162,6 @@ short_recordings(const std::string &root,
 
     return victims;
 }
-
 } // namespace
 
 std::vector<recording_info> scan_root(const std::string &root) {
@@ -339,5 +336,4 @@ void recover_recordings(const std::string &root) {
         }
     }
 }
-
 } // namespace manotete::game::recording

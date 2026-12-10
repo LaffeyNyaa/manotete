@@ -27,9 +27,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 
 constexpr float option_height = 48.0f;
@@ -447,12 +445,10 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
     engine::ui::scroll_area_end(frame, scroll_id, container, content_height,
                                 offset, opacity);
 }
-
 } // namespace
 
 void draw_play_options(core::state &game, frame_state &frame,
                        play_state &state) {
     draw_options(game, frame, state);
 }
-
 } // namespace manotete::game::ui

@@ -5,7 +5,6 @@ struct state;
 }
 
 namespace manotete::game::ui::script_export {
-
 /** Opens the export settings dialog with the editor's defaults. */
 void open_settings(core::state &game);
 
@@ -24,5 +23,4 @@ bool settings_open(const core::state &game);
 void update(core::state &game);
 
 void draw_progress(core::state &game);
-
 } // namespace manotete::game::ui::script_export

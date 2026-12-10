@@ -13,9 +13,7 @@
 #include "manotete/game/recording/library.h"
 
 namespace manotete::game::core {
-
 namespace {
-
 void set_dialog_filter(core::state &game, std::string_view filter_key,
                        const char *pattern) {
     game.dialog_filter_name = engine::i18n::tr(filter_key);
@@ -74,7 +72,6 @@ void SDLCALL save_dialog_callback(void *userdata, const char *const *filelist,
                                   int filter) {
     dialog_callback(userdata, filelist, filter);
 }
-
 } // namespace
 
 void process_dialog_result(core::state &game) {
@@ -158,5 +155,4 @@ void open_save_dialog(core::state &game, dialog_kind kind,
     SDL_ShowSaveFileDialog(save_dialog_callback, &game, game.app->window(),
                            &game.dialog_filter, 1, default_location);
 }
-
 } // namespace manotete::game::core

@@ -20,7 +20,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace fs = std::filesystem;
 namespace archive = manotete::engine::platform::archive;
 namespace file = manotete::engine::platform::file;
@@ -59,7 +58,6 @@ std::vector<std::string> tree_of(const std::string &root) {
     std::sort(names.begin(), names.end());
     return names;
 }
-
 } // namespace
 
 TEST_CASE("recording package round trips and rejects damage", "[recording]") {

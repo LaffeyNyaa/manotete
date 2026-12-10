@@ -13,7 +13,6 @@
 #include "manotete/inference/translate/gpu_pipeline.h"
 
 namespace manotete::inference::translate {
-
 inline constexpr std::uint32_t context_tokens = 1024u;
 inline constexpr std::uint32_t batch_tokens = 256u;
 
@@ -58,5 +57,4 @@ ops::sampler_params model_default_params(const model_state &state);
 
 int model_forward(model_state &state, const std::uint32_t *tokens,
                   std::size_t seq);
-
 } // namespace manotete::inference::translate

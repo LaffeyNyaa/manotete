@@ -30,16 +30,13 @@
 #include "shaders_embedded.h"
 
 namespace manotete::engine::gpu {
-
 namespace {
-
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
 constexpr const char *shader_cache_format = "manoteted3d11";
 constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
 constexpr int max_capture_dimension = 8192;
-
 } // namespace
 
 struct d3d11_output::impl {
@@ -596,5 +593,4 @@ void d3d11_output::release_device() {
     release(impl_->context);
     release(impl_->device);
 }
-
 } // namespace manotete::engine::gpu

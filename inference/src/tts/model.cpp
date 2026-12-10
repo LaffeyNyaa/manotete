@@ -13,12 +13,10 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 using model::transformer_block;
 using ops::packed_weight;
 
 namespace {
-
 constexpr int layer_cancel_stride = 2;
 
 void load_i32(model::gguf &ctx, const char *key, int &out, int fallback) {
@@ -64,7 +62,6 @@ void load_backbone_weights(backbone &bb, model::gguf &ctx) {
         }
     }
 }
-
 } // namespace
 
 void block_load(model::gguf &ctx, const char *const *parts,
@@ -207,5 +204,4 @@ void backbone_destroy(backbone &bb) {
     bb.tokenizer.reset();
     bb.gguf.reset();
 }
-
 } // namespace manotete::inference::tts

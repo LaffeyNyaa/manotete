@@ -20,9 +20,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -111,7 +109,6 @@ void draw_details(frame_state &frame, const rect &area,
               theme::secondary.scaled_alpha(alpha));
     }
 }
-
 } // namespace
 
 void draw_details_column(core::state &game, frame_state &frame,
@@ -179,5 +176,4 @@ void draw_details_column(core::state &game, frame_state &frame,
         core::start_recording_playback(game, entries[state.selected].directory);
     }
 }
-
 } // namespace manotete::game::ui

@@ -13,11 +13,9 @@ struct script_line;
 } // namespace manotete::game::data
 
 namespace manotete::game::ui {
-
 struct script_state;
 
 namespace script_edit {
-
 /** Whether a preview would have at least one line to play, so the editor
     disables its buttons instead of a silent no-op. */
 bool preview_available(core::state &game, bool scene_only);
@@ -51,6 +49,5 @@ void start_preview_line(core::state &game, script_state &state,
 /** Cross-fades the stage to the next scene while keeping the old frame. */
 void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
                       const std::string &background);
-
 } // namespace script_edit
 } // namespace manotete::game::ui

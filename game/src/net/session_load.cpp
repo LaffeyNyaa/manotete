@@ -19,7 +19,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 using json = nlohmann::ordered_json;
 
 bool map_load(session &session_data);
@@ -54,7 +53,6 @@ void preload_character(session &session_data, session_player &player) {
         }
     }
 }
-
 } // namespace
 
 owned_resource *owned_add(session &session_data,
@@ -129,7 +127,6 @@ void release_character(session &session_data, session_player &player) {
 void map_clear(session_map &map_data) { map_data = session_map{}; }
 
 namespace {
-
 bool map_load(session &session_data) {
     if (session_data.map_loaded) {
         return true;
@@ -451,7 +448,6 @@ void resolve_character(session &session_data, session_player &player) {
         preload_character(session_data, player);
     }
 }
-
 } // namespace
 
 std::optional<character_json> parse_character_json(std::string_view text) {
@@ -639,5 +635,4 @@ void run_load_task(session &session_data) {
 
     ++session_data.load_task;
 }
-
 } // namespace manotete::game::net

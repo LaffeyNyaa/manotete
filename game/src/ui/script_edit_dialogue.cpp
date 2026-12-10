@@ -12,9 +12,7 @@
 #include "manotete/game/ui/script_edit_document.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 constexpr float dialogue_left = 0.06f;
 constexpr float dialogue_bottom = 0.08f;
 constexpr float dialogue_width = 0.88f;
@@ -29,7 +27,6 @@ engine::ui::color character_tint(const data::character *speaker) {
 
     return {speaker->color[0], speaker->color[1], speaker->color[2], 255};
 }
-
 } // namespace
 
 void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
@@ -76,5 +73,4 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
     dialogue_body(frame, content, content.bottom(), name, line->text, typer,
                   style, engine::ui::widget_key("script-dialogue-scroll"));
 }
-
 } // namespace manotete::game::ui::script_edit

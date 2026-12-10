@@ -5,7 +5,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -14,5 +13,4 @@ using engine::ui::widget_id;
     the text changed. */
 bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
                       script_state &editor, bool enabled, float alpha);
-
 } // namespace manotete::game::ui::script_edit

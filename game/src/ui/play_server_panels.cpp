@@ -24,9 +24,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::corners;
 using engine::ui::text_align;
@@ -227,7 +225,6 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
         y += table_row_height;
     }
 }
-
 } // namespace
 
 void draw_server(core::state &game, frame_state &frame, play_state &state,
@@ -640,5 +637,4 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         state.kick_modal_open = false;
     }
 }
-
 } // namespace manotete::game::ui

@@ -7,7 +7,6 @@
 #include "manotete/inference/gpu/backend_gl_state.h"
 
 namespace manotete::inference::gpu {
-
 bool gl_buffer_create(backend_state *state, buffer *record) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
 
@@ -117,5 +116,4 @@ bool gl_buffer_download(backend_state *state, const buffer *record, void *data,
 
     return unmapped != 0 && gl_get_error() == gl_no_error;
 }
-
 } // namespace manotete::inference::gpu

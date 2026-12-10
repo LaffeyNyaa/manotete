@@ -8,7 +8,6 @@ class audio;
 }
 
 namespace manotete::game::ui {
-
 /** One dry voice preview a screen runs: the clip decodes off the main thread
     and sounds under a dedicated audio owner, so stopping it never cuts a voice
     another owner started. Screens reuse it for their own audition instead of
@@ -48,5 +47,4 @@ class voice_preview {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::ui

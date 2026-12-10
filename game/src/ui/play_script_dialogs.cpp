@@ -23,7 +23,6 @@
 
 namespace manotete::game::ui {
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -84,7 +83,6 @@ int library_choice_index(const play_state &state) {
 
     return static_cast<int>(found - options.begin());
 }
-
 } // namespace
 
 /** Whether the panel is fully open and settled, so its controls may react. */
@@ -272,5 +270,4 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
         state.script_refresh_delay = 0.0f;
     }
 }
-
 } // namespace manotete::game::ui

@@ -6,7 +6,6 @@
 #include "manotete/inference/translate/gpu_pipeline.h"
 
 namespace manotete::inference::translate {
-
 /** The stage results `begin`, `layer` and `end` return: continue on the device,
     hand the stage back to the host, or report a failure. */
 inline constexpr int ok = 0;
@@ -86,5 +85,4 @@ void attention_mix(gpu::device &device, const model_view &model,
     state. */
 void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
                const layer_state &gpu_layer, std::uint32_t rows);
-
 } // namespace manotete::inference::translate

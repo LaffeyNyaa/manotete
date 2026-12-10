@@ -10,7 +10,6 @@
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::engine::core {
-
 /** What one memo file remembers about a model file. */
 struct digest_memo_entry {
     std::uint64_t size = 0;
@@ -46,5 +45,4 @@ class digest_memo {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::core

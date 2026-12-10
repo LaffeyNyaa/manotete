@@ -20,14 +20,12 @@
 #include "manotete/game/ui/voice_preview.h"
 
 namespace manotete::game::ui {
-
 void set_presets_message(core::state &game, std::string_view key) {
     editor::set_message(game.character_editor.presets_message.data(),
                         engine::i18n::tr(key).data());
 }
 
 namespace {
-
 using engine::ui::widget_state;
 
 /** Whether every preset can be committed: at most `max_presets` entries, each
@@ -140,7 +138,6 @@ void open_presets_modal(core::state &game, frame_state &frame) {
     scroll.scroll = 0.0f;
     scroll.scroll_shown = 0.0f;
 }
-
 } // namespace
 
 void draw_presets_field(core::state &game, frame_state &frame,
@@ -230,5 +227,4 @@ void confirm_presets_modal(core::state &game) {
     editor.presets_created_voices.clear();
     editor.presets_modal_open = false;
 }
-
 } // namespace manotete::game::ui

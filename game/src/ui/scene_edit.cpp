@@ -34,9 +34,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -312,7 +310,6 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
     engine::ui::checkbox(frame, widget_key("scene-indoor-echo"), box,
                          item.indoor_echo);
 }
-
 } // namespace
 
 void draw_scene_edit(core::state &game) {
@@ -590,5 +587,4 @@ void draw_scene_edit(core::state &game) {
         draw_adjacent_modal(game, frame, view);
     }
 }
-
 } // namespace manotete::game::ui

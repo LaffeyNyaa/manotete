@@ -4,7 +4,6 @@
 #include "manotete/game/play/stage_motion.h"
 
 namespace manotete::game::ui {
-
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
                                   float center_x, float aspect, bool humanoid) {
     if (aspect <= 0.0f) {
@@ -32,5 +31,4 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
 
     return {viewport.w * center_x - width * 0.5f, top, width, height};
 }
-
 } // namespace manotete::game::ui

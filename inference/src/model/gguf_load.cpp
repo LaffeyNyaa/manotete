@@ -9,7 +9,6 @@
 
 namespace manotete::inference::model {
 namespace {
-
 constexpr const char *alignment_key = "general.alignment";
 constexpr std::uint64_t default_alignment = 32;
 constexpr char magic[4] = {'G', 'G', 'U', 'F'};
@@ -31,7 +30,6 @@ std::uint64_t file_length(std::FILE *handle) {
 
     return static_cast<std::uint64_t>(length);
 }
-
 } // namespace
 
 gguf_state gguf_open(const std::string &path) {
@@ -91,5 +89,4 @@ gguf_state gguf_open(const std::string &path) {
     ctx.data_offset = gguf_pad_u64(directory_end, ctx.alignment);
     return ctx;
 }
-
 } // namespace manotete::inference::model

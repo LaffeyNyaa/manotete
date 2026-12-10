@@ -14,9 +14,7 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
-
 namespace {
-
 constexpr int export_audio_rate = 48000;
 constexpr std::size_t export_block_frames = 4800U;
 constexpr float export_pcm_scale = 32767.0f;
@@ -228,7 +226,6 @@ mix_status mix_soundtrack(const export_plan &plan,
 
     return mix_status::Finished;
 }
-
 } // namespace
 
 void render_export_audio(const export_plan &plan, audio_result &result,
@@ -344,5 +341,4 @@ void render_export_audio(const export_plan &plan, audio_result &result,
         result.error = error.what();
     }
 }
-
 } // namespace manotete::game::video

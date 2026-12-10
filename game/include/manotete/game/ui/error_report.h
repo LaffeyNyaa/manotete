@@ -7,7 +7,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** Shows the shared error dialog. A dialog still on screen keeps the text the
     player has not read yet and the new message is dropped; one that is only
     fading out queues the message, which opens once the panel has fully closed,
@@ -19,5 +18,4 @@ void show_error(core::state &game, std::string title, std::string message);
     visible dialog drops them, one still fading out lets them wait behind it.
     Every failure was already logged where it happened. */
 void pump_file_failures(core::state &game);
-
 } // namespace manotete::game::ui

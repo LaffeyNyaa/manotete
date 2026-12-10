@@ -3,14 +3,12 @@
 #include "manotete/engine/ui/touch_input.h"
 
 namespace {
-
 using manotete::engine::ui::touch_gesture;
 using manotete::engine::ui::touch_detail::begin_frame;
 using manotete::engine::ui::touch_detail::down;
 using manotete::engine::ui::touch_detail::move;
 using manotete::engine::ui::touch_detail::state;
 using manotete::engine::ui::touch_detail::up;
-
 } // namespace
 
 TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {

@@ -8,9 +8,7 @@
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
-
 namespace {
-
 float quant_fp32_from_bits(std::uint32_t bits) {
     float value;
     std::memcpy(&value, &bits, sizeof(value));
@@ -22,7 +20,6 @@ std::uint32_t quant_fp32_to_bits(float value) {
     std::memcpy(&bits, &value, sizeof(bits));
     return bits;
 }
-
 } // namespace
 
 float fp16_to_fp32(std::uint16_t value) {
@@ -230,5 +227,4 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
 
     return 0;
 }
-
 } // namespace manotete::inference::ops

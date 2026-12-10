@@ -15,7 +15,6 @@
 
 namespace manotete::game::assets {
 namespace {
-
 constexpr const char *voiceprint_subdirectory = "voiceprints";
 constexpr char voiceprint_extension[] = ".bin";
 constexpr char voiceprint_magic[] = "MANOTETEVPRN";
@@ -34,7 +33,6 @@ constexpr std::size_t max_embedding_floats = 1u << 16;
 std::size_t voiceprint_size(std::size_t floats) {
     return record_size + floats * float_size;
 }
-
 } // namespace
 
 std::string voiceprint_file_name(const engine::core::sha256_digest &sample) {
@@ -284,5 +282,4 @@ void voiceprint_cache::store(const engine::core::sha256_digest &sample,
 const std::string &voiceprint_cache::directory() const {
     return impl_->directory;
 }
-
 } // namespace manotete::game::assets

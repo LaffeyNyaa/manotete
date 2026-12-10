@@ -11,7 +11,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_flow {
-
 void enter_list(core::state &game) {
     if (game.script_view == nullptr) {
         game.script_view = std::make_unique<script_state>();
@@ -78,5 +77,4 @@ bool escape(core::state &game) {
 
     return false;
 }
-
 } // namespace manotete::game::ui::script_flow

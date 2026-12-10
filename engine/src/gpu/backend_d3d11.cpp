@@ -10,7 +10,6 @@
 #include "manotete/engine/gpu/d3d11_states.h"
 
 namespace manotete::engine::gpu {
-
 /** The Direct3D11 backend: the device and framebuffers, and the render state
     that draws the UI onto them. */
 class d3d11_backend final : public backend {
@@ -187,5 +186,4 @@ class d3d11_backend final : public backend {
 std::unique_ptr<backend> create_backend() {
     return std::make_unique<d3d11_backend>();
 }
-
 } // namespace manotete::engine::gpu

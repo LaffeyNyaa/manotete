@@ -5,9 +5,7 @@
 #include <string_view>
 
 namespace manotete::engine::online {
-
 namespace {
-
 constexpr char alphabet[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -34,7 +32,6 @@ int decode_value(char character) {
 
     return -1;
 }
-
 } // namespace
 
 std::string base64_encode(std::string_view bytes) {
@@ -120,5 +117,4 @@ bool base64_decode(std::string_view text, std::string &out_bytes) {
 
     return true;
 }
-
 } // namespace manotete::engine::online

@@ -5,7 +5,6 @@
 #include "manotete/inference/ops/tensor.h"
 
 namespace manotete::inference::ops {
-
 /**
  * Buffers are laid out as [n_kv_head, max_seq, head_dim] and owned by the
  * cache.
@@ -58,5 +57,4 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
 /** Bidirectional attention without causal mask. */
 int attention_full(const float *q, const float *k, const float *v, int n_head,
                    int seq, int head_dim, float *out, arena &arena);
-
 } // namespace manotete::inference::ops

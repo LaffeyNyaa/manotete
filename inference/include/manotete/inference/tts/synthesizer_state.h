@@ -16,7 +16,6 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 /** State one loaded synthesizer owns. The class pimpl derives from it so the
     generation and decoding passes live in their own translation units while
     the pimpl itself stays defined in a single one. */
@@ -81,5 +80,4 @@ std::vector<float>
 forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
                 std::string_view language, std::span<const float> speaker,
                 const std::int32_t *codes, std::size_t frame_count);
-
 } // namespace manotete::inference::tts

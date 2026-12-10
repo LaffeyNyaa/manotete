@@ -5,7 +5,6 @@
 #include <memory>
 
 namespace manotete::inference::ops {
-
 enum class weight_type : int { F32 = 0, F16, Q4K, Q6K };
 
 /**
@@ -80,5 +79,4 @@ void split_heads(const float *src, int seq, int n_head, int head_dim,
 /** Regroups [n_head, seq, head_dim] into [seq, n_head * head_dim]. */
 void merge_heads(const float *src, int seq, int n_head, int head_dim,
                  float *dst);
-
 } // namespace manotete::inference::ops

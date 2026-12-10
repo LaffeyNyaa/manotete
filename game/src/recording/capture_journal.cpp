@@ -28,9 +28,7 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording::recorder_detail {
-
 namespace {
-
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
@@ -63,7 +61,6 @@ struct worker_result {
     std::uint64_t time_ms = 0;
     voice_event voice;
 };
-
 } // namespace
 
 struct capture_journal::impl {
@@ -544,5 +541,4 @@ bool capture_journal::finished() const { return impl_->finished(); }
 bool capture_journal::wait_finished(std::chrono::milliseconds timeout) const {
     return impl_->wait_finished(timeout);
 }
-
 } // namespace manotete::game::recording::recorder_detail

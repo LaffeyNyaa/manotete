@@ -16,7 +16,6 @@ struct voice_event;
 }
 
 namespace manotete::game::recording::playback_detail {
-
 /** Queues one timeline voice at its recorded position, trimmed to the offset
     the playhead already passed. A null audio device leaves decoding and
     scheduling working without output. */
@@ -32,5 +31,4 @@ bool append_history_voice(engine::media::audio *audio,
 
 /** Stops every voice queued under one owner and leaves the others sounding. */
 void stop_owner_voices(engine::media::audio *audio, const void *owner);
-
 } // namespace manotete::game::recording::playback_detail

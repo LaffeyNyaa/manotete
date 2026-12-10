@@ -10,7 +10,6 @@
 
 namespace manotete::apps {
 namespace {
-
 /* One frame may spend only this long packing baked glyphs so the progress bar
    keeps animating. */
 constexpr std::uint64_t font_bake_budget_microseconds = 1500;
@@ -41,7 +40,6 @@ float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
     return shader_progress_share * shader_fraction +
            (1.0f - shader_progress_share) * font_fraction;
 }
-
 } // namespace
 
 bool run_loading_splash(manotete::engine::platform::app &app,
@@ -101,5 +99,4 @@ bool run_loading_splash(manotete::engine::platform::app &app,
     ui.finish_splash();
     return true;
 }
-
 } // namespace manotete::apps

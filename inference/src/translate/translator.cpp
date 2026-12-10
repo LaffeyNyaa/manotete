@@ -14,7 +14,6 @@
 
 namespace manotete::inference::translate {
 namespace {
-
 constexpr std::string_view term_header =
     "Reference the following translations:\n";
 
@@ -169,7 +168,6 @@ std::string chat_template(std::string_view template_text,
 
     return prompt;
 }
-
 } // namespace
 
 std::string generate(translator &model, text::tokenizer &tok,
@@ -260,5 +258,4 @@ std::string generate(translator &model, text::tokenizer &tok,
 
     return result;
 }
-
 } // namespace manotete::inference::translate

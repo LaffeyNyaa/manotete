@@ -18,9 +18,7 @@
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
@@ -128,7 +126,6 @@ bool import_recording(const std::string &root, mutation_job &job) {
     prune_recordings(root, imported_directory);
     return true;
 }
-
 } // namespace
 
 std::string fallback_message(operation_kind type) {
@@ -204,5 +201,4 @@ void run_mutation(const std::string &root, mutation_job &job) {
         engine::core::log_warning(keys::logRecordingFailed, exception.what());
     }
 }
-
 } // namespace manotete::game::recording

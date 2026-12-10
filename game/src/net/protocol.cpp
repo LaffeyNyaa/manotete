@@ -8,9 +8,7 @@
 #include <string_view>
 
 namespace manotete::game::net {
-
 namespace {
-
 constexpr std::size_t min_size_slots = 53;
 
 /** Payload floor per `msg` value, in enum order. Zero holds no message, and a
@@ -74,7 +72,6 @@ constexpr std::array<std::uint32_t, min_size_slots> message_min_sizes = {
 };
 
 static_assert(message_min_sizes.size() == msg_count);
-
 } // namespace
 
 std::uint32_t chunk_count_of(std::uint64_t total_size) {
@@ -147,5 +144,4 @@ void wire_copy(char *field, std::size_t capacity, std::string_view text) {
 
     field[length] = '\0';
 }
-
 } // namespace manotete::game::net

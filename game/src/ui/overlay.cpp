@@ -17,9 +17,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -196,7 +194,6 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
         game.error_open = false;
     }
 }
-
 } // namespace
 
 bool overlay_blocking(const core::state &game) {
@@ -352,5 +349,4 @@ void clear_departed_screen_dialogs(core::state &game) {
         view.click_index = static_cast<std::size_t>(-1);
     }
 }
-
 } // namespace manotete::game::ui

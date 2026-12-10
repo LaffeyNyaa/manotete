@@ -8,11 +8,9 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 using model::transformer_block;
 
 namespace {
-
 std::uint32_t predictor_next_random(std::uint32_t &state) {
     std::uint32_t x = state;
     x ^= x >> 12;
@@ -297,7 +295,6 @@ int predictor_project_in(predictor &pred, ops::arena &memory, float *x) {
     memory.reset();
     return 0;
 }
-
 } // namespace
 
 void predictor_reset(predictor &pred, runtime &execution) {
@@ -389,5 +386,4 @@ int predictor_step(predictor &pred, runtime &execution, const float *h_state,
     memory.reset();
     return 0;
 }
-
 } // namespace manotete::inference::tts

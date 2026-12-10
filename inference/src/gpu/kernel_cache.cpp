@@ -12,9 +12,7 @@
 #include "manotete/inference/gpu/cache.h"
 
 namespace manotete::inference::gpu {
-
 namespace {
-
 constexpr const char *meta_name = "kernels.meta";
 constexpr std::uint32_t blob_magic = 0x4d414e4fu;
 constexpr std::uint32_t blob_version = 1u;
@@ -25,7 +23,6 @@ struct kernel_blob {
     std::uint32_t format;
     std::uint32_t size;
 };
-
 } // namespace
 
 struct kernel_cache::impl {
@@ -155,5 +152,4 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
 }
 
 bool kernel_cache::pending() const { return !impl_->valid; }
-
 } // namespace manotete::inference::gpu

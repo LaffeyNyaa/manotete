@@ -8,14 +8,12 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 using manotete::engine::platform::file::exists;
 using manotete::engine::platform::file::join;
 using manotete::engine::platform::file::make_dir;
 using manotete::engine::platform::file::native_path;
 using manotete::engine::platform::file::remove_tree;
 using manotete::engine::platform::file::write_text;
-
 } // namespace
 
 TEST_CASE("file trees and native paths", "[file]") {

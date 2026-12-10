@@ -13,9 +13,7 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 namespace {
-
 std::uint64_t digest_hash(const void *data, std::size_t bytes) {
     const unsigned char *bytes_in = static_cast<const unsigned char *>(data);
 
@@ -355,7 +353,6 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
     memory.reset();
     return 0;
 }
-
 } // namespace
 
 void code2wav_reset(decoder &weights, persistence &state, runtime &execution) {
@@ -434,5 +431,4 @@ int code2wav_decode(decoder &weights, persistence &state, runtime &execution,
                          window_pcm);
         });
 }
-
 } // namespace manotete::inference::tts

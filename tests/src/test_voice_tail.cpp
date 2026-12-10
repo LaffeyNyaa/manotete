@@ -8,7 +8,6 @@
 #include "manotete/game/assets/voice_tail.h"
 
 namespace {
-
 using manotete::game::assets::voice_chunk;
 using manotete::game::assets::voice_tail;
 using manotete::game::assets::voice_tail_process;
@@ -38,7 +37,6 @@ std::vector<voice_chunk> step(voice_tail &tail, voice_chunk chunk) {
     voice_tail_process(tail, std::move(chunk), deliver);
     return deliver;
 }
-
 } // namespace
 
 TEST_CASE("voice_tail trims noise tails and keeps speech", "[voice_tail]") {

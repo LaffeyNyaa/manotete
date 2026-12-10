@@ -5,9 +5,7 @@
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
-
 namespace {
-
 struct chunk_list {
     std::vector<std::uint64_t> starts;
     std::vector<std::uint64_t> ends;
@@ -324,7 +322,6 @@ void hy_split_pass(chunk_list &out, const std::uint32_t *cpts,
         }
     }
 }
-
 } // namespace
 
 std::vector<byte_span> pretokenize(pre mode, const char *text,
@@ -376,5 +373,4 @@ std::vector<byte_span> pretokenize(pre mode, const char *text,
 
     return spans;
 }
-
 } // namespace manotete::inference::text

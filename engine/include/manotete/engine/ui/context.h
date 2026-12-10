@@ -14,7 +14,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 /** Which startup stage the one loading screen reports, so its title names the
     work still running while the bar spans both stages. */
 enum class splash_phase { Shaders, Fonts };
@@ -98,5 +97,4 @@ class context {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::ui

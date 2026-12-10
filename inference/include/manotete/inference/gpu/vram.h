@@ -4,7 +4,6 @@
 #include <optional>
 
 namespace manotete::inference::gpu {
-
 struct vram {
     std::size_t free_bytes;
     std::size_t total_bytes;
@@ -19,5 +18,4 @@ std::optional<vram> probe_vram();
 
 /** Usable bytes after the renderer reserve. */
 std::size_t vram_usable(const vram &usage);
-
 } // namespace manotete::inference::gpu

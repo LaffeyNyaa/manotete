@@ -7,7 +7,6 @@
 #include "manotete/game/ui/online_config_fields.h"
 
 namespace manotete::game::ui {
-
 /** The configuration modal of `dialog`; the two stages differ only in which
     draft they edit. */
 online_config_modal &config_modal(online_api_state &state,
@@ -45,5 +44,4 @@ void draw_config_window(engine::ui::frame_state &frame, core::state &game,
 void draw_voices_window(engine::ui::frame_state &frame, core::state &game,
                         online_api_state &state,
                         std::string_view voices_screen);
-
 } // namespace manotete::game::ui

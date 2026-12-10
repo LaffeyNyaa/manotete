@@ -16,13 +16,10 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace manotete::engine::ui::widget_detail {
-
 namespace {
-
 /** How far the pointer must travel from where it went down before a press
     becomes a drag, so a plain click never extends a selection. */
 constexpr float drag_threshold = 2.0f;
-
 } // namespace
 
 color with_state(const color &base, const color &hover, const color &press,
@@ -230,5 +227,4 @@ void draw_caret(frame_state &frame, const rect &caret_box, float blink,
 
     frame.draw->fill(caret_box, theme::body_text.with_alpha(level));
 }
-
 } // namespace manotete::engine::ui::widget_detail

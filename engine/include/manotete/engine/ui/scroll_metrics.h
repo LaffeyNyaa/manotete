@@ -3,7 +3,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui::widget_detail {
-
 inline constexpr float scrollbar_width = 10.0f;
 inline constexpr float scrollbar_bar = 4.0f;
 inline constexpr float scrollbar_minimum = 24.0f;
@@ -32,5 +31,4 @@ float scroll_metrics_drag_target(const scroll_metrics &metrics,
 
 /** The thumb's top edge for a view scrolled to `offset`. */
 float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset);
-
 } // namespace manotete::engine::ui::widget_detail

@@ -8,7 +8,6 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::recording {
-
 /** One scene of a recorded map; every asset path is relative to the
     recording's assets directory. */
 struct scene_definition {
@@ -74,5 +73,4 @@ bool append_character_definition(const std::string &directory,
 bool read_character_definitions(const std::string &directory,
                                 std::vector<character_definition> &out,
                                 std::string &error);
-
 } // namespace manotete::game::recording

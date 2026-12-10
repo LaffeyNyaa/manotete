@@ -3,7 +3,6 @@
 #include <memory>
 
 namespace manotete::engine::media {
-
 /** One-pole low-pass state of a voice heard through a wall. Every utterance
     keeps its own so one voice's filter tail never leaks into another's. */
 struct wall_filter {
@@ -52,5 +51,4 @@ class voice_reverb {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::media

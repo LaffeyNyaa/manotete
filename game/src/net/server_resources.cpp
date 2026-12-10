@@ -16,7 +16,6 @@
 #include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
-
 server_catalog_entry *
 server_state::catalog_add(const message_upload_offer &offer) {
     const std::string_view rel = wire_text(offer.rel, rel_capacity);
@@ -124,7 +123,6 @@ void server_state::send_catalog(std::uint32_t peer_id) {
 }
 
 namespace server_detail {
-
 void handle_offer(server_state &state, server_peer &peer,
                   const message_upload_offer &offer) {
     if (!peer.hello || wire_text(offer.rel, sizeof(offer.rel)).empty()) {
@@ -185,7 +183,6 @@ void handle_offer(server_state &state, server_peer &peer,
     wire_copy(message.rel, sizeof(message.rel), entry->rel);
     state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
 }
-
 } // namespace server_detail
 
 bool register_local_offer(session &session_data, server_state &state,
@@ -258,5 +255,4 @@ bool publish_local_file(session &session_data, server_state &state,
                                 static_cast<std::uint32_t>(*size), digest,
                                 owned);
 }
-
 } // namespace manotete::game::net

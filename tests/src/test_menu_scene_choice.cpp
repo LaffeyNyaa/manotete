@@ -8,7 +8,6 @@
 #include "manotete/game/ui/menu_scene_choice.h"
 
 namespace {
-
 using manotete::game::play::player;
 using manotete::game::play::room;
 using manotete::game::ui::choose_scene;
@@ -27,7 +26,6 @@ void add_player(room &state, std::uint32_t id, int scene) {
     member.info.scene = scene;
     state.players.push_back(member);
 }
-
 } // namespace
 
 TEST_CASE("scene choice keeps the camera on the conversation",

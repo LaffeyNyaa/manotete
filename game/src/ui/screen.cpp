@@ -11,9 +11,7 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 std::size_t buffer_length(const char *data, std::size_t capacity) {
     std::size_t length = 0;
 
@@ -30,7 +28,6 @@ constexpr float title_padding = 10.0f;
 constexpr float title_bar_width = 3.0f;
 constexpr float title_size = 26;
 constexpr float header_action_height = 38.0f;
-
 } // namespace
 
 rect page_area(const frame_state &frame) {
@@ -235,7 +232,6 @@ void store_text(char *data, std::size_t capacity, std::string_view value) {
 }
 
 namespace {
-
 bool key_pressed(const frame_state &frame, SDL_Keycode key) {
     if (frame.blocked) {
         return false;
@@ -249,7 +245,6 @@ bool key_pressed(const frame_state &frame, SDL_Keycode key) {
 
     return false;
 }
-
 } // namespace
 
 bool escape_pressed(const frame_state &frame) {
@@ -278,5 +273,4 @@ void advance_fade(frame_state &frame, fade &value) {
 
     value.advance(frame.dt);
 }
-
 } // namespace manotete::game::ui

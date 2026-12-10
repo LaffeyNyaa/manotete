@@ -4,7 +4,6 @@
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-
 /** The feed-forward half of a layer, whose delta lands on the carried
     state. */
 void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
@@ -58,5 +57,4 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
         pass.x_current = next;
     }
 }
-
 } // namespace manotete::inference::translate

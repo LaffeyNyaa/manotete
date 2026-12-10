@@ -23,9 +23,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -330,7 +328,6 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
 
     frame.text->draw(*frame.draw, time_text, time_box, time_style);
 }
-
 } // namespace
 
 void draw_play_menus(core::state &game, frame_state &frame, play_state &state) {
@@ -367,5 +364,4 @@ void draw_play_menus(core::state &game, frame_state &frame, play_state &state) {
     draw_play_status(game, frame, state);
     draw_play_options(game, frame, state);
 }
-
 } // namespace manotete::game::ui

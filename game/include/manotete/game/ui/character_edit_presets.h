@@ -5,7 +5,6 @@
 #include "manotete/game/ui/character_edit_layout.h"
 
 namespace manotete::game::ui {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -20,5 +19,4 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 /** Restores the preset list from the snapshot taken when the modal opened and
     deletes the voice files imported while it was open. */
 void close_presets_modal(core::state &game);
-
 } // namespace manotete::game::ui

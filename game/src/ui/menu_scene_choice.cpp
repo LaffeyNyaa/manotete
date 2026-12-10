@@ -7,9 +7,7 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 bool scene_has_player(const play::room &state, int scene) {
     return std::ranges::any_of(
         state.players, [scene](const play::player &member) {
@@ -46,7 +44,6 @@ int random_scene(const play::room &state, int exclude, bool require_player,
 
     return chosen;
 }
-
 } // namespace
 
 int choose_scene(const play::room &state, int current, int speaking,
@@ -68,5 +65,4 @@ int choose_scene(const play::room &state, int current, int speaking,
 
     return random_scene(state, current, false, random);
 }
-
 } // namespace manotete::game::ui

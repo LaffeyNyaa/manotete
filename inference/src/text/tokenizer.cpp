@@ -13,16 +13,13 @@
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
-
 namespace {
-
 constexpr const char *kv_model = "tokenizer.ggml.model";
 constexpr const char *kv_pre = "tokenizer.ggml.pre";
 constexpr const char *kv_bos_id = "tokenizer.ggml.bos_token_id";
 constexpr const char *kv_eos_id = "tokenizer.ggml.eos_token_id";
 constexpr const char *kv_add_bos = "tokenizer.ggml.add_bos_token";
 constexpr const char *kv_add_eos = "tokenizer.ggml.add_eos_token";
-
 } // namespace
 
 struct tokenizer::impl {
@@ -45,7 +42,6 @@ struct tokenizer::impl {
 };
 
 namespace {
-
 const char *find_substring(const char *haystack, std::uint64_t haystack_length,
                            const char *needle, std::uint64_t needle_length,
                            std::uint64_t from, std::uint64_t *out_pos) {
@@ -67,7 +63,6 @@ const char *find_substring(const char *haystack, std::uint64_t haystack_length,
 
     return nullptr;
 }
-
 } // namespace
 
 void tokenizer::impl::partition_specials(
@@ -251,5 +246,4 @@ std::string tokenizer::decode(const std::vector<std::uint32_t> &tokens,
 
     return out;
 }
-
 } // namespace manotete::inference::text

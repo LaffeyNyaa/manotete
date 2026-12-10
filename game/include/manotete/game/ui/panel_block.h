@@ -9,7 +9,6 @@ struct rect;
 } // namespace manotete::engine::ui
 
 namespace manotete::game::ui {
-
 /** Keeps the controls a dropdown panel covers from taking its clicks while the
     rest of the screen still reacts, so an outside press can close it. */
 class panel_block {
@@ -28,5 +27,4 @@ class panel_block {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::ui

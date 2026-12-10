@@ -18,7 +18,6 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 using model::float_load;
 using model::weight_destroy;
 using model::weight_load;
@@ -149,5 +148,4 @@ int code2wav_decode(decoder &weights, persistence &state, runtime &execution,
     switch is on. */
 void code2wav_report_digest(const std::int32_t *codes_group_major,
                             int frame_count, const float *pcm);
-
 } // namespace manotete::inference::tts

@@ -25,9 +25,7 @@
 #include "manotete/game/ui/script_voice_plan.h"
 
 namespace manotete::game::ui::script_voice {
-
 namespace {
-
 job_manager *find_jobs(core::state &game) {
     return game.script_voice_jobs.get();
 }
@@ -287,7 +285,6 @@ void collect_finished(core::state &game, job_manager &state,
 
     view.voice_status = std::string(engine::i18n::tr(result_status_key(state)));
 }
-
 } // namespace
 
 void generate(core::state &game, std::size_t scene_index,
@@ -468,5 +465,4 @@ void cancel(core::state &game) {
         view.voice_status.clear();
     }
 }
-
 } // namespace manotete::game::ui::script_voice

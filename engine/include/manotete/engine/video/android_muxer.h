@@ -8,7 +8,6 @@
 #include <media/NdkMediaFormat.h>
 
 namespace manotete::engine::video::video_detail {
-
 /** The MP4 muxer and output file behind the Android encoder. The encoder feeds
     it encoded packets, while it owns the temporary-file dance a content URI
     target needs, so codec handling and file output stay separate. */
@@ -51,5 +50,4 @@ class android_muxer {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::video::video_detail

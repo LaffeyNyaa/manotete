@@ -18,7 +18,6 @@
 #include "manotete/game/assets/cache.h"
 
 namespace manotete::game::editor {
-
 data::character *current_character(core::state &game) {
     const std::size_t index = game.character_editor.character_index;
 
@@ -126,7 +125,6 @@ std::size_t preset_index_by_name(const data::character &character,
 }
 
 namespace {
-
 const char *base_name(const char *path) {
     const char *base = path;
 
@@ -138,7 +136,6 @@ const char *base_name(const char *path) {
 
     return base;
 }
-
 } // namespace
 
 void execute_delete(core::state &game) {
@@ -299,5 +296,4 @@ void forget_texture(core::state &game, const std::string &relative) {
     const std::string absolute = core::absolute_path(game, relative);
     game.assets->drop(absolute);
 }
-
 } // namespace manotete::game::editor

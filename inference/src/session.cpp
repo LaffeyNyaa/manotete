@@ -16,9 +16,7 @@
 #include "manotete/inference/log.h"
 
 namespace manotete::inference {
-
 namespace {
-
 std::uint64_t speaker_hash(const void *data, std::size_t size) {
     const unsigned char *cursor = static_cast<const unsigned char *>(data);
     std::uint64_t hash = 1469598103934665603ULL;
@@ -60,7 +58,6 @@ manotete_inference_speaker *speaker_reserve(manotete_inference &inference) {
     speaker.hash = 0;
     return &speaker;
 }
-
 } // namespace
 
 bool device_lost(manotete_inference &inference) {
@@ -177,5 +174,4 @@ std::uint32_t translation_plan(const manotete_inference &inference,
     return static_cast<std::uint32_t>(
         model.gpu_plan_layers(available - reserve, nullptr));
 }
-
 } // namespace manotete::inference

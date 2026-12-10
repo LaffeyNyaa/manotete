@@ -12,7 +12,6 @@ struct ID3D11DepthStencilView;
 struct ID3D11RenderTargetView;
 
 namespace manotete::engine::gpu {
-
 /** The shaders, fixed-function states and dynamic buffers of the D3D11 backend,
     created on a device owned by the output. */
 class d3d11_states {
@@ -72,5 +71,4 @@ class d3d11_states {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::gpu

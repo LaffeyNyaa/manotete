@@ -5,7 +5,6 @@
 #include <memory>
 
 namespace manotete::inference::ops {
-
 /**
  * Configuration of a sampling chain equivalent to the llama.cpp chain of
  * repetition penalty, top-k, top-p, temperature and dist sampling.
@@ -52,5 +51,4 @@ class sampler {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::ops

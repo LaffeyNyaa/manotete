@@ -22,7 +22,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The heartbeat a round that only steps aside waits for, so it does not
     immediately spend another call; a delivered utterance can still pull it
     earlier through `next_call_ticks`. */
@@ -159,7 +158,6 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
 
     return bot_tools(adjacent_scenes, bot.expressions, tone_available);
 }
-
 } // namespace
 
 /** The base heartbeat between two model calls of one bot; a heard utterance
@@ -242,7 +240,6 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
 }
 
 namespace {
-
 /** The localized display text of one tool call in the admin window; the
     model-facing tool messages keep their English results, so the window's
     language never leaks into the model's transcript. */
@@ -538,7 +535,6 @@ void bot_log_call_failure(const server_bot &bot, const std::string &error) {
                              bot.character_name.c_str(), detail.c_str())
             .c_str());
 }
-
 } // namespace
 
 void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now) {
@@ -596,5 +592,4 @@ void bot_discard_pending_call(server_state &state, server_bot &bot) {
     bot.status = bot_status::Joined;
     bot_announce(state, bot);
 }
-
 } // namespace manotete::game::net

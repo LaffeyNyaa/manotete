@@ -18,9 +18,7 @@
 #include "manotete/game/recording/paths.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 std::string resolve_asset(const std::string &directory,
                           const std::string &rel) {
     return rel.empty() ? std::string{} : asset_path(directory, rel);
@@ -111,7 +109,6 @@ std::string recorded_character_id(const play::player &member) {
     return std::string(
         net::wire_text(member.info.character_id, net::id_capacity));
 }
-
 } // namespace
 
 bool load_replay_source(const std::string &directory, replay_source &out,
@@ -442,5 +439,4 @@ engine::media::clip trim_voice(const engine::media::clip &clip,
 
     return result;
 }
-
 } // namespace manotete::game::recording

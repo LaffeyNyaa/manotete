@@ -10,7 +10,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui::script_edit {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -45,5 +44,4 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
 float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha);
-
 } // namespace manotete::game::ui::script_edit

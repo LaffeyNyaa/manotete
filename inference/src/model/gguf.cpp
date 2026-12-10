@@ -12,13 +12,11 @@
 #include "manotete/inference/model/gguf_state.h"
 
 namespace manotete::inference::model {
-
 struct gguf::impl {
     gguf_state state;
 };
 
 namespace {
-
 template <typename T>
 std::optional<T> read_scalar(const gguf_state &state, std::string_view key,
                              gguf_type type) {
@@ -52,7 +50,6 @@ read_array(const gguf_state &state, std::string_view key, gguf_type elem_type) {
 
     return out;
 }
-
 } // namespace
 
 gguf::gguf(const std::string &path) : impl_(std::make_unique<impl>()) {
@@ -159,5 +156,4 @@ void gguf::read_tensor(const gguf_tensor &tensor, void *buffer) const {
 std::vector<float> gguf::read_tensor_float(const gguf_tensor &tensor) const {
     return gguf_read_tensor_float(impl_->state, tensor);
 }
-
 } // namespace manotete::inference::model

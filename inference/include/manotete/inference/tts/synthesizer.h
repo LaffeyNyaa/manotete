@@ -16,7 +16,6 @@ class device;
 } // namespace manotete::inference
 
 namespace manotete::inference::tts {
-
 /** Sampling parameters read from the backbone metadata. */
 struct sampling_config {
     float temperature;
@@ -98,5 +97,4 @@ class synthesizer {
 
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::tts

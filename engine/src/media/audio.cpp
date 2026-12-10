@@ -15,7 +15,6 @@
 
 namespace manotete::engine::media {
 namespace {
-
 constexpr int fallback_mix_frames = 4096;
 
 /** Reserves the callback's mix buffer once, before the device can call it, so
@@ -44,7 +43,6 @@ void reserve_mix_buffer(audio_detail::audio_state &state) {
         state.mix_buffer.clear();
     }
 }
-
 } // namespace
 
 struct audio::impl {
@@ -166,5 +164,4 @@ bool audio::music_active() const {
 bool audio::music_failed() {
     return audio_detail::take_music_failed(impl_->state);
 }
-
 } // namespace manotete::engine::media

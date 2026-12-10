@@ -24,9 +24,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui::online_config_fields {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -252,7 +250,6 @@ std::string_view key_label_key(stage which) {
 
     return i18n::key::roomOnlineChatKey;
 }
-
 } // namespace
 
 const std::vector<std::string> &providers_of(const labels &options,
@@ -600,5 +597,4 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         remove(game, value, removed);
     }
 }
-
 } // namespace manotete::game::ui::online_config_fields

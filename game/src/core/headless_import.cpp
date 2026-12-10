@@ -9,7 +9,6 @@
 #include "manotete/game/data/package.h"
 
 namespace manotete::game::core {
-
 bool headless_import(const std::string &package_path) {
     const state_handle game = open_headless_state();
 
@@ -69,5 +68,4 @@ bool headless_import(const std::string &package_path) {
         return false;
     }
 }
-
 } // namespace manotete::game::core

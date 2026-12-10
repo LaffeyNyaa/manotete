@@ -9,7 +9,6 @@ struct frame_state;
 }
 
 namespace manotete::game::ui {
-
 struct script_state;
 
 /** Closes the topmost confirmation, if one is open; reports whether it closed
@@ -25,5 +24,4 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
     started on the list lands back on either one. */
 void draw_script_message(core::state &game, engine::ui::frame_state &frame,
                          bool interactive);
-
 } // namespace manotete::game::ui

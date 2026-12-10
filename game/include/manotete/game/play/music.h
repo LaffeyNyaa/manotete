@@ -12,7 +12,6 @@ class audio;
 }
 
 namespace manotete::game::play {
-
 struct map;
 
 /** The authoritative index after one update, and whether it was advanced here
@@ -71,5 +70,4 @@ std::vector<std::size_t> global_playlist(const map &room_map);
 
 /** Resolves the track index for a scene; SIZE_MAX when none is available. */
 std::size_t track_for_scene(const map &room_map, int scene);
-
 } // namespace manotete::game::play

@@ -7,7 +7,6 @@
 #include "manotete/engine/core/online_providers.h"
 
 namespace manotete::engine::online {
-
 using core::deepseek_provider_id;
 
 /** One tool the model may call; `parameters_json` holds the JSON schema
@@ -72,5 +71,4 @@ struct chat_options {
 std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools);
-
 } // namespace manotete::engine::online

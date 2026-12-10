@@ -5,7 +5,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** The enabled and checked states of the speech, translation and computer
     player rows. */
 struct voice_row_state {
@@ -51,5 +50,4 @@ void draw_online_modals(core::state &game, new_game_state &state);
 /** Drops the cloned voice and online API dialogs at once, for leaving the
     screen. */
 void close_online_voices(new_game_state &state);
-
 } // namespace manotete::game::ui

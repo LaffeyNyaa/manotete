@@ -31,7 +31,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** Lives in `play_history_panel.cpp`, which owns the history panel's
     measurement and draw pass. */
 void draw_history(core::state &game, frame_state &frame, play_state &state,
@@ -43,7 +42,6 @@ float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity);
 
 namespace {
-
 using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -286,7 +284,6 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
     engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
                                 opacity);
 }
-
 } // namespace
 
 float draw_empty(frame_state &frame, const rect &body, std::string_view text,
@@ -490,5 +487,4 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
     state.login_was_open = login_open;
 }
-
 } // namespace manotete::game::ui

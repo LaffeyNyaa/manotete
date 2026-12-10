@@ -12,7 +12,6 @@
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::net {
-
 /** Whether reserving one more whole file of `bytes` still fits the room's
     buffer budget; the subtraction keeps a `used` near the type's maximum from
     wrapping the sum into a false positive. */
@@ -151,5 +150,4 @@ void roles_remember(server_state &state, const server_peer &peer,
 
 /** Appends the room-owned presences nobody plays to a room snapshot. */
 void roles_fill_room(const server_state &state, message_room_state &room);
-
 } // namespace manotete::game::net

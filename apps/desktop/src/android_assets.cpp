@@ -13,7 +13,6 @@
 
 namespace manotete::apps {
 namespace {
-
 bool assets_current(const std::string &base, const char *version) {
     std::string stored;
 
@@ -57,7 +56,6 @@ bool extract_asset(const std::string &base, const std::string &name) {
         return false;
     }
 }
-
 } // namespace
 
 void extract_android_assets(const char *version) {
@@ -121,5 +119,4 @@ void extract_android_assets(const char *version) {
         write_asset_marker(base, version);
     }
 }
-
 } // namespace manotete::apps

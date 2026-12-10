@@ -14,7 +14,6 @@ struct state;
 }
 
 namespace manotete::game::recording {
-
 /** Plays one recording into the shared play screen as an observer. Loading,
     seeking and voice decoding all run on background threads; the room shown to
     the interface only swaps when the new state is ready. */
@@ -97,5 +96,4 @@ class playback : public play::driver {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::recording

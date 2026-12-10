@@ -7,7 +7,6 @@
 #include <string_view>
 
 namespace manotete::game::net {
-
 inline constexpr std::uint32_t protocol_version = 17u;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
@@ -160,5 +159,4 @@ std::string_view wire_text(const char *field, std::size_t capacity);
 
 /** Stores `text` in a fixed wire buffer, always leaving a terminating NUL. */
 void wire_copy(char *field, std::size_t capacity, std::string_view text);
-
 } // namespace manotete::game::net

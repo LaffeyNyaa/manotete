@@ -8,15 +8,12 @@
 #include <vector>
 
 namespace manotete::engine::core {
-
 namespace {
-
 /** Publishes that a job returned, so a later reap can join its thread without
     blocking on a job still running. */
 struct worker_mark {
     std::atomic<bool> finished{false};
 };
-
 } // namespace
 
 struct background_task_set::impl {
@@ -136,5 +133,4 @@ std::size_t background_task_set::size() const {
 
     return impl_->entries.size();
 }
-
 } // namespace manotete::engine::core

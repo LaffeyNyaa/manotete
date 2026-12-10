@@ -5,7 +5,6 @@
 #include "manotete/inference/text/vocab_state.h"
 
 namespace manotete::inference::text {
-
 void vocab_append_piece(const vocab_state &state, std::uint32_t id,
                         bool special, std::string &out) {
     if (id >= state.vocab_size) {
@@ -92,5 +91,4 @@ void vocab_append_piece(const vocab_state &state, std::uint32_t id,
         }
     }
 }
-
 } // namespace manotete::inference::text

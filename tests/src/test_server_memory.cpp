@@ -8,7 +8,6 @@
 #include "manotete/game/net/server.h"
 
 namespace {
-
 using manotete::game::net::hash_size;
 using manotete::game::net::server_need_grace_ms;
 using manotete::game::net::server_sent_transfer;
@@ -27,7 +26,6 @@ std::array<std::uint8_t, hash_size> seeded_hash(std::uint8_t seed) {
 
     return hash;
 }
-
 } // namespace
 
 TEST_CASE("the resident server bounds uploads, needs and state changes",

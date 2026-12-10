@@ -26,9 +26,7 @@
 #include "manotete/game/recording/paths.h"
 
 namespace manotete::game::recording::recorder_detail {
-
 namespace {
-
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
@@ -157,7 +155,6 @@ void make_directories(const std::string &directory) {
     std::filesystem::create_directories(
         engine::platform::file::native_path(directory), code);
 }
-
 } // namespace
 
 net::message_room_state initial_room_state(const net::session &session) {
@@ -350,5 +347,4 @@ void copy_asset(const std::string &recording_directory,
         warn_copy_failed(copy.rel);
     }
 }
-
 } // namespace manotete::game::recording::recorder_detail

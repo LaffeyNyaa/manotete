@@ -15,7 +15,6 @@ class task_pool;
 } // namespace manotete::engine::core
 
 namespace manotete::game::net {
-
 struct resource_entry {
     std::array<std::uint8_t, hash_size> hash{};
     std::uint32_t size = 0;
@@ -143,5 +142,4 @@ class resource_store {
 };
 
 bool hash_equals(const std::uint8_t *left, const std::uint8_t *right);
-
 } // namespace manotete::game::net

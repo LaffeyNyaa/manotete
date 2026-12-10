@@ -6,7 +6,6 @@
 #include "manotete/game/net/voice_prep.h"
 
 namespace manotete::game::net {
-
 accept_wait accept_wait_progress_of(const accept_progress &progress) {
     if (!progress.ready) {
         return accept_wait::Ready;
@@ -31,5 +30,4 @@ accept_wait accept_wait_of_voice(voice_gate_block voice) {
         return accept_wait::None;
     }
 }
-
 } // namespace manotete::game::net

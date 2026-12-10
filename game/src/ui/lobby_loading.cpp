@@ -11,9 +11,7 @@
 #include "manotete/game/ui/screens.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -112,7 +110,6 @@ void draw_closed(frame_state &frame, const net::session &current) {
     label(frame, {center.x, top, center.w, line_height}, text, theme::body_size,
           theme::error, text_align::Center);
 }
-
 } // namespace
 
 void draw_loading(core::state &game) {
@@ -159,5 +156,4 @@ void draw_loading(core::state &game) {
 
     draw_progress(frame, *current);
 }
-
 } // namespace manotete::game::ui

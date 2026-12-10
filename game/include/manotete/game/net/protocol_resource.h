@@ -5,7 +5,6 @@
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
-
 /** One resource the room knows. `available` reports whether the room's server
     already holds the bytes, so a client only asks for what can be served and
     never polls a resource that is still being uploaded. */
@@ -99,5 +98,4 @@ struct message_resource_ready {
 };
 
 static_assert(sizeof(message_resource_ready) == 32);
-
 } // namespace manotete::game::net

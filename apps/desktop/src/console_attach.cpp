@@ -10,7 +10,6 @@
 
 namespace manotete::apps::console {
 namespace {
-
 /* A closing terminal only waits this long for the process to end, so the
    shutdown has to fit inside it. */
 constexpr DWORD shutdown_grace_milliseconds = 1500;
@@ -132,7 +131,6 @@ void bind_stream(DWORD index, bool has_console) {
         discard_stream(index, "w");
     }
 }
-
 } // namespace
 
 void attach() {
@@ -158,5 +156,4 @@ void finish_shutdown() {
         SetEvent(shutdown_completed);
     }
 }
-
 } // namespace manotete::apps::console

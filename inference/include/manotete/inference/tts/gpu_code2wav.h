@@ -9,7 +9,6 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 inline constexpr std::uint32_t quant_dim = 256;
 inline constexpr std::uint32_t channels = 1024;
 inline constexpr std::uint32_t entry_channels = 1536;
@@ -115,5 +114,4 @@ void collect(const decoder &cw, gpu::device *device, code2wav_decoder &dev,
 
 /** Peak device arena bytes the waveform decoder needs mid window. */
 std::size_t code2wav_arena_bytes(const decoder &cw);
-
 } // namespace manotete::inference::tts

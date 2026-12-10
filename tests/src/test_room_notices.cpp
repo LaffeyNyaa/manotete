@@ -20,7 +20,6 @@ using manotete::game::play::room;
 using manotete::tests::message_named;
 
 namespace {
-
 player make_player(std::uint32_t id, std::string_view nickname,
                    std::string_view character, std::int32_t scene) {
     player member;
@@ -50,7 +49,6 @@ std::string only_notice(room &board, const std::vector<player> &previous,
 
     return board.notices.front().text;
 }
-
 } // namespace
 
 TEST_CASE("room notices name the right entity and voices follow the floors",

@@ -7,7 +7,6 @@
 #include "manotete/engine/online/sse.h"
 
 namespace {
-
 using manotete::engine::online::sse_decoder;
 using manotete::engine::online::sse_event;
 using manotete::engine::online::sse_feed;
@@ -37,7 +36,6 @@ void check_one(sse_decoder &decoder, std::string_view input,
     REQUIRE(events[0].event == event);
     REQUIRE(events[0].data == data);
 }
-
 } // namespace
 
 TEST_CASE("sse_feed dispatches complete events", "[sse]") {

@@ -14,9 +14,7 @@
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 using json = nlohmann::ordered_json;
 
 script_document reset_script(const std::string &id) {
@@ -200,7 +198,6 @@ bool parse_script(store &data, const std::string &directory,
     data.scripts().push_back(std::move(script_data));
     return true;
 }
-
 } // namespace
 
 void load_scripts(store &data) {
@@ -214,5 +211,4 @@ void load_scripts(store &data) {
                      entry);
     }
 }
-
 } // namespace manotete::game::data

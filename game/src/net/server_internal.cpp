@@ -5,7 +5,6 @@
 #include "manotete/game/net/server.h"
 
 namespace manotete::game::net {
-
 join_admission admit_member(bool already_joined, std::uint32_t members,
                             std::uint32_t capacity) {
     if (already_joined) {
@@ -14,5 +13,4 @@ join_admission admit_member(bool already_joined, std::uint32_t members,
 
     return members < capacity ? join_admission::Joined : join_admission::Full;
 }
-
 } // namespace manotete::game::net

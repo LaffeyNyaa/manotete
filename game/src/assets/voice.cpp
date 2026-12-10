@@ -20,9 +20,7 @@
 #include "manotete/game/assets/voiceprint_cache.h"
 
 namespace manotete::game::assets {
-
 namespace {
-
 bool holds(voice_detail::voice_runtime &runtime, const std::string &path) {
     const std::lock_guard<std::mutex> lock(runtime.mutex);
 
@@ -211,7 +209,6 @@ void run_worker(voice_detail::voice_runtime &runtime) {
         }
     }
 }
-
 } // namespace
 
 struct voice::impl {
@@ -470,5 +467,4 @@ bool voice::poll_status(voice_status_event &out) {
     runtime.statuses.pop_front();
     return true;
 }
-
 } // namespace manotete::game::assets

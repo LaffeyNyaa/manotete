@@ -7,7 +7,6 @@ struct room;
 }
 
 namespace manotete::game::ui {
-
 /** The scene the camera should watch next. While a line is on screen it returns
     that line's scene, which is the watched one and so keeps the camera there,
    so two people talking never send the camera to an empty neighbour and
@@ -16,5 +15,4 @@ namespace manotete::game::ui {
    when the map has nothing better to offer. */
 int choose_scene(const play::room &state, int current, int speaking,
                  std::mt19937 &random);
-
 } // namespace manotete::game::ui

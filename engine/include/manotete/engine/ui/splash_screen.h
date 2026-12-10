@@ -6,7 +6,6 @@
 #include "manotete/engine/ui/context.h"
 
 namespace manotete::engine::ui {
-
 /** Advances the one startup loading screen's fade toward `shown`; fading in is
     quicker than fading out so the panel never lingers opaque. */
 void advance_splash_fade(float &alpha, float delta_time, bool shown);
@@ -20,5 +19,4 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
 /** The code points the loading screen prints, so the atlas bakes them before
     the screen first draws them. */
 std::vector<std::uint32_t> splash_codepoints();
-
 } // namespace manotete::engine::ui

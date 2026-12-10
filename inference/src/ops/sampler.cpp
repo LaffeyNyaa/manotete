@@ -11,9 +11,7 @@
 #include <vector>
 
 namespace manotete::inference::ops {
-
 namespace {
-
 // The ordering and its id tie-break are baked into the wave digest baseline;
 // equal logits must not swap places.
 template <typename candidate>
@@ -30,7 +28,6 @@ bool penalties_disabled(const sampler_params &params) {
            (params.penalty_repeat == 1.0f && params.penalty_freq == 0.0f &&
             params.penalty_present == 0.0f);
 }
-
 } // namespace
 
 struct sampler::impl {
@@ -362,5 +359,4 @@ void sampler::accept(std::int32_t token) {
     chain.counts[token]++;
     chain.ring_count++;
 }
-
 } // namespace manotete::inference::ops

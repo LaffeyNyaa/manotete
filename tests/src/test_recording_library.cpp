@@ -20,7 +20,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace recording = manotete::game::recording;
 namespace file = manotete::engine::platform::file;
 namespace keys = manotete::engine::i18n::key;
@@ -69,7 +68,6 @@ recording::library_result settle(recording::library &library) {
     REQUIRE_FALSE(library.busy());
     return library.take_result();
 }
-
 } // namespace
 
 TEST_CASE("recording library lists, prunes and edits", "[recording]") {

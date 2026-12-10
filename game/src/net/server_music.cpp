@@ -19,7 +19,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr std::size_t no_index = SIZE_MAX;
 
 /** What a probe holds until the worker answers; afterwards the slot holds the
@@ -125,7 +124,6 @@ void request_probe(server_state &state, std::size_t map_index) {
         report_probe_failure(probe.path);
     }
 }
-
 } // namespace
 
 void start_room_music(server_state &state) {
@@ -280,5 +278,4 @@ void broadcast_global_music(session &session_data, std::uint32_t index) {
     session_data.server_state->broadcast(msg::GlobalMusic, &message,
                                          sizeof(message), false);
 }
-
 } // namespace manotete::game::net

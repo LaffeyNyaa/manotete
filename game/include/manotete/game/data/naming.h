@@ -4,7 +4,6 @@
 #include <string_view>
 
 namespace manotete::game::data {
-
 /** Whether `name` can serve unchanged as a folder and file name on every
     supported platform: non-empty, within `name_capacity` UTF-8 bytes, no
     characters or trailing dots a filesystem rejects, and no reserved device
@@ -29,5 +28,4 @@ std::string rewrite_path_prefix(std::string_view value, std::string_view from,
     letter case still works on case-insensitive filesystems; false when either
     step fails, leaving the original folder in place. */
 bool rename_directory(const std::string &from, const std::string &to);
-
 } // namespace manotete::game::data

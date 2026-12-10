@@ -5,7 +5,6 @@
 #include "manotete/game/play/room.h"
 
 namespace {
-
 using manotete::game::play::listed;
 using manotete::game::play::player;
 using manotete::game::play::room;
@@ -19,7 +18,6 @@ player make_player(std::uint32_t id, std::uint8_t virtual_role, bool in_game,
     member.info.joined = joined ? 1 : 0;
     return member;
 }
-
 } // namespace
 
 TEST_CASE("the room counts and lists only the players who entered it",

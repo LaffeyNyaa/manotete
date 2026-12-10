@@ -20,7 +20,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The jitter a speech trigger adds on top of the speaking time, so bots
     hearing one utterance answer at different moments. */
 constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
@@ -137,7 +136,6 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot,
 
     bot.voice_wait_after_ticks = 0;
 }
-
 } // namespace
 
 bool bot_in_room(bot_status status) {
@@ -557,5 +555,4 @@ void bot_observe_leave(server_state &state, const std::string &name,
         }
     }
 }
-
 } // namespace manotete::game::net

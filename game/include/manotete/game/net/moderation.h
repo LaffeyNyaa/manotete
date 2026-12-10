@@ -4,7 +4,6 @@
 #include <string_view>
 
 namespace manotete::game::net {
-
 /** The reason a chat message was rejected by the room's review. */
 enum class moderation_category : std::uint8_t {
     None = 0,
@@ -19,5 +18,4 @@ struct moderation_result {
 };
 
 moderation_result review_chat(std::string_view text);
-
 } // namespace manotete::game::net

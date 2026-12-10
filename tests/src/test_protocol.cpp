@@ -10,9 +10,7 @@
 #include "manotete/game/net/roles.h"
 
 namespace {
-
 using namespace manotete::game::net;
-
 } // namespace
 
 TEST_CASE("the wire format keeps its values, sizes and field lengths",

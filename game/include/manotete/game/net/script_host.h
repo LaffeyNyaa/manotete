@@ -11,7 +11,6 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
-
 struct server_state;
 
 /** The first utterance id a script voice takes; the range stays clear of both
@@ -117,7 +116,6 @@ struct script_publish_batch {
 };
 
 namespace server_detail {
-
 /** Adds one host-library script to the room and publishes every asset it
     references on a worker; false when the library has no such script, the
     script carries no line, or it is already added. */
@@ -153,7 +151,5 @@ void update_script_playback(server_state &state);
 /** Sends one peer the playback state and the current line, so a late joiner
     joins the running script at once. */
 void script_send_state(server_state &state, std::uint32_t peer);
-
 } // namespace server_detail
-
 } // namespace manotete::game::net

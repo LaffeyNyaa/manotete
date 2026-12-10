@@ -6,7 +6,6 @@
 #include <vector>
 
 namespace manotete::tests {
-
 /** Creates every missing parent directory of `path`. */
 void ensure_parent(const std::string &path);
 
@@ -20,5 +19,4 @@ void write_binary(const std::string &path,
 
 /** Copies `text` into the byte vector the archive helpers expect. */
 std::vector<std::uint8_t> to_bytes(std::string_view text);
-
 } // namespace manotete::tests

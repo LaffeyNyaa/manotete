@@ -12,7 +12,6 @@
 #include "manotete/game/ui/script_voice_rules.h"
 
 namespace {
-
 using namespace manotete::engine::media;
 using manotete::game::ui::script_voice::line_generatable;
 
@@ -27,7 +26,6 @@ double float_rms(const std::vector<float> &samples) {
 
     return std::sqrt(sum_squares / static_cast<double>(samples.size()));
 }
-
 } // namespace
 
 TEST_CASE("script voices generate, normalize and quantize", "[script_voice]") {

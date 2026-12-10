@@ -4,7 +4,6 @@
 #include "manotete/game/recording/paths.h"
 
 namespace manotete::tests {
-
 manotete::game::recording::manifest sample_manifest() {
     manotete::game::recording::manifest value;
     value.format_version = manotete::game::recording::format_version;
@@ -24,5 +23,4 @@ manotete::game::recording::manifest sample_manifest() {
     value.recovered = true;
     return value;
 }
-
 } // namespace manotete::tests

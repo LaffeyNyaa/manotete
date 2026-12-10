@@ -23,7 +23,6 @@ class library_index;
 } // namespace manotete::game::data
 
 namespace manotete::game::net {
-
 class resource_store;
 struct server_state;
 
@@ -593,5 +592,4 @@ void run_load_task(session &session);
 void update_progress(session &session);
 
 void update_speed(session &session, std::uint64_t now);
-
 } // namespace manotete::game::net

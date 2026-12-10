@@ -11,7 +11,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui::widget_detail {
-
 void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
                        float fraction, const progress_bar_style &style) {
     const float amount = std::clamp(fraction, 0.0f, 1.0f);
@@ -51,5 +50,4 @@ void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
     label.line_height = box.h - style.label_inset * 2.0f;
     text.draw(draw, caption, box.inset(style.label_inset), label);
 }
-
 } // namespace manotete::engine::ui::widget_detail

@@ -5,7 +5,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::data {
-
 enum class package_kind { Map, Character };
 
 /** Result of a package operation; the error is already localized. */
@@ -57,5 +56,4 @@ package_result import_character(const store &data,
 
 inline constexpr const char *map_package_extension = ".manotetemap";
 inline constexpr const char *character_package_extension = ".manotetecharacter";
-
 } // namespace manotete::game::data

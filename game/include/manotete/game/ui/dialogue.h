@@ -8,7 +8,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui {
-
 /** The typing speed both dialogue views share, in code points per second. */
 inline constexpr float dialogue_typing_speed = 32.0f;
 
@@ -84,5 +83,4 @@ void dialogue_body(engine::ui::frame_state &frame,
                    std::string_view speaker, std::string_view text,
                    const typewriter *typer, const dialogue_style &style,
                    engine::ui::widget_id scroll_id);
-
 } // namespace manotete::game::ui

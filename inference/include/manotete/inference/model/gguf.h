@@ -8,7 +8,6 @@
 #include <vector>
 
 namespace manotete::inference::model {
-
 /** GGUF metadata value types. */
 enum class gguf_type : int {
     Uint8 = 0,
@@ -144,5 +143,4 @@ class gguf {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::model

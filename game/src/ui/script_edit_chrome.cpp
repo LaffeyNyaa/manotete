@@ -11,9 +11,7 @@
 #include "manotete/game/ui/form.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::widget_state;
@@ -31,7 +29,6 @@ void reset_dropdown_scroll(frame_state &frame, widget_id id) {
     state.scroll = 0.0f;
     state.scroll_shown = 0.0f;
 }
-
 } // namespace
 
 bool chrome_button(frame_state &frame, widget_id id, const rect &box,
@@ -49,7 +46,6 @@ bool chrome_button(frame_state &frame, widget_id id, const rect &box,
 }
 
 namespace {
-
 template <typename Animate>
 void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                           std::string_view shown, std::size_t count, bool empty,
@@ -137,7 +133,6 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
         reset_dropdown_scroll(frame, id);
     }
 }
-
 } // namespace
 
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
@@ -210,5 +205,4 @@ float chrome_section_title(frame_state &frame, const rect &box,
 
     return box.h;
 }
-
 } // namespace manotete::game::ui::script_edit

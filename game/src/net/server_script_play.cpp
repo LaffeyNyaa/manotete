@@ -18,7 +18,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The silence a line keeps after its voice drained, so two lines never run
     into each other without a breath between them. */
 constexpr std::uint64_t script_line_gap_ms = 700;
@@ -419,11 +418,9 @@ void finish_script(server_state &state, bool teleport) {
 
     broadcast_room(state);
 }
-
 } // namespace
 
 namespace server_detail {
-
 bool script_play(server_state &state, std::string_view name,
                  std::int32_t teleport_scene) {
     if (state.script_playback.active || name.empty() || !scripts_ready(state) ||
@@ -553,6 +550,5 @@ void update_script_playback(server_state &state) {
 void script_send_state(server_state &state, std::uint32_t peer) {
     send_script_state(state, peer);
 }
-
 } // namespace server_detail
 } // namespace manotete::game::net

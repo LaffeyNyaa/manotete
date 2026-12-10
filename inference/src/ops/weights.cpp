@@ -6,7 +6,6 @@
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
-
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems) {
     switch (type) {
     case weight_type::F32:
@@ -53,5 +52,4 @@ void weight_row(const packed_weight &weight, std::uint64_t row_elems,
 
     weight_dequant_rows(base, weight.type, row_elems, row, 1, dst);
 }
-
 } // namespace manotete::inference::ops

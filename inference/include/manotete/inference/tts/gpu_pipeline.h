@@ -11,7 +11,6 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 /** One backbone or predictor block resident on the device. */
 struct layer {
     gpu::buffer_id attn_norm = 0;
@@ -170,5 +169,4 @@ void gpu_code2wav_reset(const decoder &cw, pipeline &tg);
 int gpu_code2wav_decode(const decoder &cw, pipeline &tg,
                         const std::int32_t *codes_group_major, int frame_count,
                         float *out_pcm);
-
 } // namespace manotete::inference::tts

@@ -10,7 +10,6 @@
 #include "manotete/inference/text/vocab_state.h"
 
 namespace manotete::inference::text {
-
 struct bpe_vocab::impl {
     vocab_state state;
 };
@@ -70,5 +69,4 @@ void bpe_vocab::append_piece(std::uint32_t id, bool special,
                              std::string &out) const {
     vocab_append_piece(impl_->state, id, special, out);
 }
-
 } // namespace manotete::inference::text

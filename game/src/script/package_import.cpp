@@ -21,7 +21,6 @@
 
 namespace manotete::game::script {
 namespace {
-
 using package_payload = std::pair<std::string, std::vector<std::uint8_t>>;
 
 void rollback_writes(std::vector<pending_write> &writes) {
@@ -306,7 +305,6 @@ bool commit_import(const data::store &data, const std::string &temporary_dir,
 
     return true;
 }
-
 } // namespace
 
 package_result stage_script_import(const data::store &data,
@@ -394,5 +392,4 @@ package_result import_script(data::store &data, const std::string &package_path,
 
     return result;
 }
-
 } // namespace manotete::game::script

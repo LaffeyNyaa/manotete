@@ -9,7 +9,6 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::core {
-
 enum class log_level {
     Info = 0,
     Warning,
@@ -60,5 +59,4 @@ template <typename... Args>
 void log_error(std::string_view key, const Args &...args) {
     log_message(log_level::Error, key, args...);
 }
-
 } // namespace manotete::engine::core

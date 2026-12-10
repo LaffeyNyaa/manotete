@@ -10,7 +10,6 @@
 
 namespace manotete::inference::model {
 namespace {
-
 constexpr std::uint64_t max_array_elements = 1024ULL * 1024ULL * 1024ULL;
 constexpr std::uint64_t max_nesting = 32;
 constexpr std::uint64_t min_string_entry_bytes = 8;
@@ -96,7 +95,6 @@ gguf_value value_read(reader &rd, gguf_type type, std::uint32_t depth) {
 
     return value;
 }
-
 } // namespace
 
 const gguf_value *gguf_find_value(const gguf_state &state,
@@ -131,5 +129,4 @@ void gguf_kv_read(gguf_state &state, reader &rd, std::uint64_t count) {
         state.kv_index.emplace(state.kvs.back().key, index);
     }
 }
-
 } // namespace manotete::inference::model

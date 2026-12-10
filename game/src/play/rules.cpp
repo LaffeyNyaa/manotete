@@ -11,7 +11,6 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::play {
-
 std::int32_t current_scene(const room &target) {
     return target.current_scene();
 }
@@ -118,5 +117,4 @@ void reset(core::state &game) {
 
     game.play_view.reset();
 }
-
 } // namespace manotete::game::play

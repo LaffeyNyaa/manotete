@@ -8,9 +8,7 @@
 #include "manotete/game/play/music.h"
 
 namespace {
-
 using namespace manotete::game;
-
 } // namespace
 
 TEST_CASE("music resolves, orders and is owned", "[music]") {

@@ -19,7 +19,6 @@ struct replay_source;
 }
 
 namespace manotete::game::recording::playback_detail {
-
 /** One history utterance of a replay: it decodes the recorded clip on the
     worker pool and sounds it centered and dry, owning a separate engine token
     from the timeline so stopping one never touches the other. */
@@ -62,5 +61,4 @@ class replay_history {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::recording::playback_detail

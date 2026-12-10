@@ -6,12 +6,10 @@
 #include "manotete/inference/tts/model_loading.h"
 
 namespace manotete::inference::tts {
-
 using model::weight_load;
 using ops::packed_weight;
 
 namespace {
-
 void load_convnext(model::gguf &ctx, const char *prefix,
                    conv_next_block &block) {
     static constexpr const char *parts[] = {
@@ -32,7 +30,6 @@ void load_convnext(model::gguf &ctx, const char *prefix,
         weight_load(ctx, name.data(), *weights[p]);
     }
 }
-
 } // namespace
 
 void decoder_load(decoder &weights, model::gguf &ctx) {
@@ -180,5 +177,4 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
 
     weight_load(ctx, "a.gen.wav.dac.post_conv.bias", weights.post_conv_b);
 }
-
 } // namespace manotete::inference::tts

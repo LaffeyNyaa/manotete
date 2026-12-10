@@ -8,11 +8,9 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 using ops::packed_weight;
 
 namespace {
-
 constexpr double m_pi = 3.14159265358979323846;
 constexpr std::size_t conv_chunk_bytes = 4u << 20;
 constexpr int conv_min_frames = 16;
@@ -442,7 +440,6 @@ int se_res2net_block(ops::arena &memory, const float *x, int t_in, int channels,
     ops::add(h2, x, t_in * channels, out);
     return 0;
 }
-
 } // namespace
 
 int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
@@ -624,5 +621,4 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
     memory.reset();
     return 0;
 }
-
 } // namespace manotete::inference::tts

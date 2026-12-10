@@ -3,7 +3,6 @@
 #include <string>
 
 namespace manotete::game::recording {
-
 /** Writes one recording directory into a single self-contained archive. The
     output may be a content URI. */
 bool export_archive(const std::string &directory, const std::string &output,
@@ -13,5 +12,4 @@ bool export_archive(const std::string &directory, const std::string &output,
     The input may be a content URI. */
 bool import_archive(const std::string &source, const std::string &root,
                     std::string &imported_directory, std::string &error);
-
 } // namespace manotete::game::recording

@@ -23,7 +23,6 @@
 
 namespace manotete::game::recording {
 namespace {
-
 void push_result(const std::shared_ptr<replay_derive_sink> &sink,
                  std::shared_ptr<replay_derive_result> result) {
     const std::lock_guard<std::mutex> lock(sink->mutex);
@@ -107,7 +106,6 @@ bool read_source_for_load(const std::string &directory, const manifest &loaded,
 
     return true;
 }
-
 } // namespace
 
 void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
@@ -203,5 +201,4 @@ std::string compose_room_label(const manifest &meta) {
 
     return named.empty() ? meta.name : named;
 }
-
 } // namespace manotete::game::recording

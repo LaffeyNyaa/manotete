@@ -18,9 +18,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::frame_state;
@@ -317,7 +315,6 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
     engine::ui::scroll_area_end(frame, widget_key("about-text"), box, height,
                                 state.text_scroll, alpha);
 }
-
 } // namespace
 
 void draw_about(core::state &game) {
@@ -426,5 +423,4 @@ void draw_about(core::state &game) {
 
     draw_document_body(frame, document_region, state, alpha);
 }
-
 } // namespace manotete::game::ui

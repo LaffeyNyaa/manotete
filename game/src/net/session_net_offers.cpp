@@ -17,7 +17,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr std::size_t sync_chunks_per_frame = 24;
 constexpr std::size_t offer_in_flight = 4;
 constexpr std::size_t offers_per_frame = 8;
@@ -148,7 +147,6 @@ void offer_map(session &session_data) {
 
     session_data.map_offered = true;
 }
-
 } // namespace
 
 void queue_offer(session &session_data, const std::string &rel,
@@ -184,7 +182,6 @@ const char *resource_path(const session &session_data, std::uint32_t owner,
 }
 
 namespace {
-
 /** Pops one finished hashing job; returns false when none is ready. */
 bool pop_done_job(session &session_data, std::shared_ptr<offer_job> *out) {
     std::lock_guard<std::mutex> lock(session_data.offer_mutex);
@@ -222,7 +219,6 @@ void collect_offer(session &session_data, std::shared_ptr<offer_job> job) {
                                   job->rel.c_str());
     }
 }
-
 } // namespace
 
 void pump_offers(session &session_data) {
@@ -343,5 +339,4 @@ void send_upload_chunks(session &session_data) {
         session_data.upload_chunk_count = 0;
     }
 }
-
 } // namespace manotete::game::net

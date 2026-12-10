@@ -12,7 +12,6 @@
 #include "manotete/game/assets/online_voice.h"
 
 namespace {
-
 namespace online = manotete::engine::online;
 
 using manotete::game::assets::encode_wav_pcm16;
@@ -46,7 +45,6 @@ std::uint32_t read_uint(const std::string &bytes, std::size_t offset,
 
     return value;
 }
-
 } // namespace
 
 TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {

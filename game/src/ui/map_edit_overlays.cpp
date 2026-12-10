@@ -24,9 +24,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -53,7 +51,6 @@ const color floor_face = rgb(0x0B0B10);
 const color floor_face_press = rgb(0x0D0D12);
 
 constexpr std::string_view glyph_down = "\xE2\x96\xBC";
-
 } // namespace
 
 void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
@@ -351,5 +348,4 @@ void draw_modals(core::state &game, frame_state &frame, map_state &view) {
         view.package_message_text.clear();
     }
 }
-
 } // namespace manotete::game::ui

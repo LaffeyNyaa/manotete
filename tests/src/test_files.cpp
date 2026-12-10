@@ -7,7 +7,6 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::tests {
-
 void ensure_parent(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
 
@@ -41,5 +40,4 @@ void write_binary(const std::string &path,
 std::vector<std::uint8_t> to_bytes(std::string_view text) {
     return std::vector<std::uint8_t>(text.begin(), text.end());
 }
-
 } // namespace manotete::tests

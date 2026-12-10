@@ -18,7 +18,6 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -68,7 +67,6 @@ engine::ui::text_input_result password_field(frame_state &frame, widget_id id,
 float dropdown_reveal(frame_state &frame, widget_id id, bool open);
 
 namespace dropdown_detail {
-
 /** Shared animation and hit handling of a dropdown's option panel; `queued`
     runs only while the panel is visible, so the caller decides how its labels
     outlive this frame without copying them on every idle frame. */
@@ -118,7 +116,6 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
                  float opacity);
 
 void clamp_selected(dropdown_state &state, std::size_t count);
-
 } // namespace dropdown_detail
 
 /** Queues the option panel of a dropdown from options the caller keeps alive
@@ -172,5 +169,4 @@ bool dialog_confirmed(frame_state &frame, bool confirm_button);
 /** Whether a footer resolved to cancel, counting Escape and Android Back as
     cancel. */
 bool dialog_cancelled(frame_state &frame, bool cancel_button);
-
 } // namespace manotete::game::ui

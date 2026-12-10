@@ -16,12 +16,9 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording::playback_detail {
-
 namespace {
-
 /** Decoded clips kept for re-playback after a seek. */
 constexpr std::size_t voice_cache_limit = 8;
-
 } // namespace
 
 struct voice_clip_cache::impl {
@@ -68,7 +65,6 @@ void voice_clip_cache::insert(const std::string &path,
 }
 
 namespace {
-
 void push_result(const std::shared_ptr<voice_decode_sink> &sink,
                  std::shared_ptr<voice_decode_result> result) {
     const std::lock_guard<std::mutex> lock(sink->mutex);
@@ -122,7 +118,6 @@ void run_voice_job(const std::shared_ptr<voice_decode_sink> &sink,
 
     push_result(sink, std::move(result));
 }
-
 } // namespace
 
 bool submit_voice_decode(engine::core::task_pool &workers,
@@ -161,5 +156,4 @@ void append_decode_results(
         sink->results.push_back(result);
     }
 }
-
 } // namespace manotete::game::recording::playback_detail

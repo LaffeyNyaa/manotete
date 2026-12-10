@@ -16,9 +16,7 @@
 #include "manotete/game/data/storage.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 template <typename entity>
 bool name_taken(const std::vector<entity> &items, std::string_view name,
                 std::string_view except_id) {
@@ -66,7 +64,6 @@ bool write_document(const std::string &path,
 
     return true;
 }
-
 } // namespace
 
 struct store::impl {
@@ -497,5 +494,4 @@ std::string store::map_dir(const map &map_data) const {
 std::string store::script_dir(const script_document &script_data) const {
     return path("scripts/" + script_data.id);
 }
-
 } // namespace manotete::game::data

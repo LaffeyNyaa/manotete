@@ -17,7 +17,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** A served room copies the whole catalog into its own resource store, and that
     copy scans every entry, so it waits for a change or this interval instead of
     running on every frame. */
@@ -59,7 +58,6 @@ int mirrored_index(const session &session_data,
 
     return static_cast<int>(index);
 }
-
 } // namespace
 
 void set_error(session &session_data, std::string_view key) {
@@ -216,5 +214,4 @@ void refresh_role_previews(session &session_data) {
         }
     }
 }
-
 } // namespace manotete::game::net

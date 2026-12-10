@@ -25,9 +25,7 @@
 #include "manotete/engine/online/tokenhub.h"
 
 namespace manotete::engine::online {
-
 namespace {
-
 constexpr const char *dashscope_chat_url =
     "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions";
 
@@ -301,7 +299,6 @@ void chat_stream::sync_tool_calls() {
     std::ranges::transform(tool_slots, std::back_inserter(result.tool_calls),
                            [](const auto &entry) { return entry.second; });
 }
-
 } // namespace
 
 std::string chat_request_body(const chat_options &options,
@@ -518,5 +515,4 @@ chat_result chat_client::complete(
 
     return std::move(stream.result);
 }
-
 } // namespace manotete::engine::online

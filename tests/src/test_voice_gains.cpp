@@ -11,7 +11,6 @@
 #include "manotete/engine/media/audio_voice.h"
 
 namespace {
-
 using manotete::engine::media::clip;
 using manotete::engine::media::compute_voice_gains;
 using manotete::engine::media::voice_floor_blocked;
@@ -21,7 +20,6 @@ using manotete::engine::media::audio_detail::audio_state;
 using position = std::array<float, 3>;
 const float centre = std::sqrt(0.5f);
 position make_position(float x, float y, float z) { return {x, y, z}; }
-
 } // namespace
 
 TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",

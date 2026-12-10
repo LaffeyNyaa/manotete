@@ -7,7 +7,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** Slot index that stands for no slot in a drag list. */
 inline constexpr std::size_t no_slot = static_cast<std::size_t>(-1);
 
@@ -47,5 +46,4 @@ void drag_list_animate(reorder_list_view &view, std::size_t count, float delta,
     moved it, or `no_slot` when the drag reordered something. A touch drag never
     reports the original click. */
 std::size_t drag_list_end(reorder_list_view &view);
-
 } // namespace manotete::game::ui

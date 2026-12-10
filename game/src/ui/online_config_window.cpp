@@ -16,9 +16,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -93,7 +91,6 @@ void open_voices(core::state &game, online_api_state &state,
 
     fields::reload(game, voices_of(state, screen), key);
 }
-
 } // namespace
 
 void draw_config_window(frame_state &frame, core::state &game,
@@ -272,5 +269,4 @@ void draw_config_window(frame_state &frame, core::state &game,
         }
     });
 }
-
 } // namespace manotete::game::ui

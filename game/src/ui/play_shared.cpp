@@ -18,7 +18,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 text_style measure_style(int size) {
     text_style style;
     style.size = size;
@@ -119,5 +118,4 @@ bool play_present_character(const play::room &room,
     return scene >= 0 && player.info.in_game != 0 &&
            !play_observer_role(player) && player.info.scene == scene;
 }
-
 } // namespace manotete::game::ui

@@ -20,14 +20,12 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
-
 using recorder_detail::append_line;
 using recorder_detail::fail;
 using recorder_detail::last_content_line;
 using recorder_detail::read_lines;
 
 namespace {
-
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
@@ -210,7 +208,6 @@ bool character_from_line(std::string_view line, character_definition &out) {
     out = std::move(result);
     return true;
 }
-
 } // namespace
 
 std::string asset_path(const std::string &directory, const std::string &rel) {
@@ -429,5 +426,4 @@ bool read_character_definitions(const std::string &directory,
     out = std::move(result);
     return true;
 }
-
 } // namespace manotete::game::recording

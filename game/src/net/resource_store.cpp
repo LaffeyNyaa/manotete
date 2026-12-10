@@ -19,9 +19,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::game::net {
-
 namespace {
-
 constexpr std::size_t max_extension_length = 16;
 constexpr std::uint32_t max_resource_chunks = 4096u;
 
@@ -110,7 +108,6 @@ struct cache_sink {
     std::mutex mutex;
     std::vector<cache_check> done;
 };
-
 } // namespace
 
 struct resource_store::impl {
@@ -626,5 +623,4 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
 
     return true;
 }
-
 } // namespace manotete::game::net

@@ -6,7 +6,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::ui {
-
 /** A scene card's rectangle and its state in the current view. */
 struct link_card {
     float x = 0.0f;
@@ -60,5 +59,4 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
 
 /** Rasterises routes into non-overlapping, merged two-dp rectangles. */
 std::vector<link_segment> build_segments(const std::vector<link_route> &routes);
-
 } // namespace manotete::game::ui

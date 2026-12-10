@@ -11,7 +11,6 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::play {
-
 /** One expression of a runtime character. */
 struct expression {
     std::string name;
@@ -297,5 +296,4 @@ struct room {
     std::size_t group_size(std::uint32_t key) const;
     std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
 };
-
 } // namespace manotete::game::play

@@ -6,7 +6,6 @@
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::game::net {
-
 struct boot_hash_slot {
     std::string path;
     bool ok = false;
@@ -22,5 +21,4 @@ struct boot_digests {
         return entry != by_path.end() ? &entry->second : nullptr;
     }
 };
-
 } // namespace manotete::game::net

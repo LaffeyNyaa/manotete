@@ -14,7 +14,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** The stage textures the backdrop resolved, so an unchanged image is not
     measured again every frame. Each sprite keeps the incoming and the outgoing
     expression so they can cross-fade. */
@@ -33,5 +32,4 @@ void draw_menu_stage(core::state &game, engine::ui::frame_state &frame,
 /** Covers the stage with a watched-scene switch mask; a non-positive alpha
     draws nothing. */
 void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha);
-
 } // namespace manotete::game::ui

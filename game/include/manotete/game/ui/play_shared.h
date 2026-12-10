@@ -23,7 +23,6 @@ struct bot_info;
 } // namespace manotete::game::net
 
 namespace manotete::game::ui {
-
 using engine::ui::color;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -213,5 +212,4 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
     computer player to select, so the right half never turns a bare hole. */
 void draw_conversation_empty(frame_state &frame, const rect &pane,
                              float opacity);
-
 } // namespace manotete::game::ui

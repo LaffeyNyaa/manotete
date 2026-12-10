@@ -6,7 +6,6 @@
 #include <string>
 
 namespace manotete::engine::video {
-
 /** Whether the platform provides its built-in MP4 encoder; Linux does not
     without an external codec library. */
 bool encoder_available();
@@ -61,5 +60,4 @@ class encoder {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::video

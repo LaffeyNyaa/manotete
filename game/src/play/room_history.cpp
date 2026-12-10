@@ -13,7 +13,6 @@
 
 namespace manotete::game::play {
 namespace {
-
 /** Memory-only cap on the local history panel: it trims only the oldest
     lines and is never synced whole, so it may run wider than what the server
     retains; `history_restore_limit` governs the networked restore count. */
@@ -39,7 +38,6 @@ void push_history_entry(room &target, history_line entry) {
 
     bump_history_revision(target);
 }
-
 } // namespace
 
 std::array<std::uint8_t, 3> player_color_of(const player &target) {
@@ -224,5 +222,4 @@ void restore_history(room &target, const net::message_history_line *lines,
         bump_history_revision(target);
     }
 }
-
 } // namespace manotete::game::play

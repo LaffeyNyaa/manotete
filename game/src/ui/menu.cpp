@@ -24,9 +24,7 @@
 #include "manotete/game/ui/script_flow.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 constexpr float column_width = 220.0f;
 constexpr float column_margin = 20.0f;
 constexpr float button_height = 46.0f;
@@ -169,7 +167,6 @@ void draw_repository_link(core::state &game, std::string_view version,
                                   SDL_GetError());
     }
 }
-
 } // namespace
 
 void draw_menu(core::state &game) {
@@ -201,5 +198,4 @@ void draw_menu(core::state &game) {
 
     draw_repository_link(game, version, width, style);
 }
-
 } // namespace manotete::game::ui

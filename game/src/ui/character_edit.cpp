@@ -24,9 +24,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -119,7 +117,6 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
 
     return metrics;
 }
-
 } // namespace
 
 void draw_character_edit(core::state &game) {
@@ -296,5 +293,4 @@ void draw_character_edit(core::state &game) {
 
     update_dialogs(game, frame, view);
 }
-
 } // namespace manotete::game::ui

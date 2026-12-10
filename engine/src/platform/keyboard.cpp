@@ -9,9 +9,7 @@
 #endif
 
 namespace manotete::engine::platform {
-
 namespace {
-
 #if defined(SDL_PLATFORM_ANDROID)
 
 constexpr std::uint64_t query_interval_ns = 50'000'000;
@@ -211,7 +209,6 @@ keyboard_probe &probe() {
 }
 
 #endif
-
 } // namespace
 
 int on_screen_keyboard_height() {
@@ -221,5 +218,4 @@ int on_screen_keyboard_height() {
     return 0;
 #endif
 }
-
 } // namespace manotete::engine::platform

@@ -9,7 +9,6 @@
 #include "manotete/game/data/tone.h"
 
 namespace manotete::game::data {
-
 class store;
 
 /** Speaking characters one dialogue can hold. */
@@ -87,5 +86,4 @@ bool script_name_available(const store &data, std::string_view name,
 /** Collects every asset path a script refers to, relative to the user dir. */
 std::vector<std::string> script_assets(const script_document &script,
                                        const store &data);
-
 } // namespace manotete::game::data

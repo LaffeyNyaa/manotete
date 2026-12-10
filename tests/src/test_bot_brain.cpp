@@ -10,7 +10,6 @@
 #include "manotete/game/net/bot_brain.h"
 
 namespace {
-
 using manotete::engine::online::chat_message;
 using manotete::engine::online::chat_tool_call;
 using manotete::engine::online::chat_usage;
@@ -43,7 +42,6 @@ bot_action apply(std::string name, std::string arguments, const map &level,
 
         std::move(expressions));
 }
-
 } // namespace
 
 TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {

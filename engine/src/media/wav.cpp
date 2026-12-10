@@ -9,9 +9,7 @@
 #include "manotete/engine/core/bytes.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 constexpr std::size_t wav_header_size = 44;
 constexpr float wav_peak = 32767.0f;
 
@@ -21,7 +19,6 @@ std::uint16_t encode_mono16(float sample) {
 
     return static_cast<std::uint16_t>(pcm);
 }
-
 } // namespace
 
 std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
@@ -57,5 +54,4 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
 
     return wave;
 }
-
 } // namespace manotete::engine::media

@@ -26,7 +26,6 @@
 #include "manotete/engine/online/tokenhub.h"
 
 namespace manotete::engine::online {
-
 std::string resolve_api_key(const std::string &provider,
                             const std::string &key) {
     if (!key.empty()) {
@@ -61,7 +60,6 @@ std::string resolve_api_key(const std::string &provider,
 }
 
 namespace {
-
 constexpr const char *base_url = "https://maas.qianwenaiapi.com";
 constexpr const char *tts_path = "/api/v1/services/audio/tts/SpeechSynthesizer";
 
@@ -208,7 +206,6 @@ nlohmann::json customization_post(const http_client &http,
 
     return parsed;
 }
-
 } // namespace
 
 http_request dashscope_tts_request(const std::string &api_key,
@@ -549,5 +546,4 @@ void dashscope_client::voice_delete(const std::string &api_key,
 
     customization_post(impl_->http, api_key, std::move(input));
 }
-
 } // namespace manotete::engine::online

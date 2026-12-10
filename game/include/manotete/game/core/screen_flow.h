@@ -1,7 +1,6 @@
 #pragma once
 
 namespace manotete::game::core {
-
 struct state;
 
 /** Advances the screen fade and runs the side effects of the screen that the
@@ -15,5 +14,4 @@ void release_pending_assets(state &game);
 /** Stops the track this game started, leaving a preview that took the output
     over alone. */
 void stop_music(state &game);
-
 } // namespace manotete::game::core

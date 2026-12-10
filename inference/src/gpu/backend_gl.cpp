@@ -14,7 +14,6 @@
 
 namespace manotete::inference::gpu {
 namespace {
-
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
 #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
 #endif
@@ -284,7 +283,6 @@ void query_adapter(gpu_gl *gl) {
         gl->adapter_total = static_cast<std::size_t>(kilobytes) * 1024u;
     }
 }
-
 } // namespace
 
 gl_create_shader_t gl_create_shader;
@@ -447,5 +445,4 @@ constexpr backend backend_ops = {
     gl_kernel_binary_import, gl_dispatch,        gl_device_lost,
     gl_adapter_total_bytes,  gl_fingerprint,     true,
 };
-
 } // namespace manotete::inference::gpu

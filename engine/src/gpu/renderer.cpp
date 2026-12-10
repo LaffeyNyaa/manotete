@@ -13,7 +13,6 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::gpu {
-
 texture_slot *state::find_texture(texture_id id) {
     const auto found = std::ranges::find(textures, id, &texture_slot::id);
 
@@ -318,5 +317,4 @@ void renderer::shader_cache_progress(std::uint32_t &step,
     total = impl_->platform_backend->warmup_steps(impl_->frame_state);
     step = impl_->frame_state.warmup_step;
 }
-
 } // namespace manotete::engine::gpu

@@ -16,9 +16,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
@@ -99,7 +97,6 @@ void report_result(core::state &game, recording_manager_state &state) {
 
     state.pending_action = recording_manager_state::action::None;
 }
-
 } // namespace
 
 void enter_recording_manager(core::state &game) {
@@ -229,5 +226,4 @@ void draw_recording_manager(core::state &game) {
     advance_fade(frame, state.rename_modal);
     advance_fade(frame, state.delete_modal);
 }
-
 } // namespace manotete::game::ui

@@ -19,7 +19,6 @@
 #include "manotete/game/ui/online_api_dialog.h"
 
 namespace manotete::game::ui::online_config_fields {
-
 /** Width of the online config panel, shared so both screens' modals present the
     same measure. */
 inline constexpr float panel_width = 760.0f;
@@ -245,5 +244,4 @@ void draw_voice_list(engine::ui::frame_state &frame, core::state &game,
                      voices value, std::string_view scroll_name,
                      std::string_view delete_name, const engine::ui::rect &box,
                      float opacity = 1.0f);
-
 } // namespace manotete::game::ui::online_config_fields

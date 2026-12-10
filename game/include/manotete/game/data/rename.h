@@ -4,7 +4,6 @@
 #include <string_view>
 
 namespace manotete::game::data {
-
 class store;
 
 /** Renames a character so its id, folder and every reference follow the new
@@ -22,5 +21,4 @@ std::string_view map_rename(store &data, std::size_t index,
     name. */
 std::string_view script_rename(store &data, std::size_t index,
                                std::string_view name);
-
 } // namespace manotete::game::data

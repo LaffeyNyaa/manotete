@@ -9,7 +9,6 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 /**
  * Walks group major codes in decoder windows and appends each window's PCM, so
  * the host and device decoders share one window split. `decode_window` fills
@@ -55,5 +54,4 @@ int decode_windows(const std::int32_t *codes_group_major, int frame_count,
 
     return 0;
 }
-
 } // namespace manotete::inference::tts

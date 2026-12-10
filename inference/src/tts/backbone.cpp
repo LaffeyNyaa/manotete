@@ -11,12 +11,10 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 using model::transformer_block;
 using ops::packed_weight;
 
 namespace {
-
 constexpr const char *prompt_prefix = "<|im_start|>assistant\n";
 constexpr const char *prompt_suffix = "<|im_end|>\n<|im_start|>assistant\n";
 
@@ -276,7 +274,6 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
     memory.reset();
     return result;
 }
-
 } // namespace
 
 int backbone_build_prompt(const backbone &bb, const token_map &tokens,
@@ -483,5 +480,4 @@ int backbone_prompt_logits(backbone &bb, runtime &execution,
 
     return backbone_logits(bb, execution, h_state.data(), logits);
 }
-
 } // namespace manotete::inference::tts

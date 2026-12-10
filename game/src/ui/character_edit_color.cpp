@@ -18,9 +18,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -45,7 +43,6 @@ void centered_label(frame_state &frame, float center_x, const rect &row,
     label(frame, {center_x - width * 0.5f, row.y, width, row.h}, text, size,
           tint, text_align::Center);
 }
-
 } // namespace
 
 void draw_color_channels(core::state &game, frame_state &frame,
@@ -121,5 +118,4 @@ void draw_color_channels(core::state &game, frame_state &frame,
         x += channel_label_width + channel_input_width + channel_gap;
     }
 }
-
 } // namespace manotete::game::ui

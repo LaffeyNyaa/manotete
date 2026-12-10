@@ -5,7 +5,6 @@
 #include <memory>
 
 namespace manotete::engine::core {
-
 /** A pool of worker threads for fire-and-forget background jobs. */
 class task_pool {
   public:
@@ -38,5 +37,4 @@ class task_pool {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::core

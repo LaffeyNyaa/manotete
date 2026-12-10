@@ -20,9 +20,7 @@
 #include "shaders_embedded.h"
 
 namespace manotete::engine::gpu {
-
 namespace {
-
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
@@ -55,7 +53,6 @@ const vertex warmup_vertices[4] = {warmup_vertex(0.0f, 0.0f, 0.0f, 0.0f),
                                    warmup_vertex(0.0f, 600.0f, 0.0f, 1.0f)};
 
 constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
-
 } // namespace
 
 struct d3d11_states::impl {
@@ -577,5 +574,4 @@ void d3d11_states::shutdown() {
     impl_->clip_set = false;
     impl_->text_mode = false;
 }
-
 } // namespace manotete::engine::gpu

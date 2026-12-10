@@ -4,7 +4,6 @@
 #include <string>
 
 namespace manotete::tests {
-
 /**
  * Owns a unique directory under the system temporary path and removes it on
  * destruction, so a failing assertion does not leak the tree.
@@ -30,5 +29,4 @@ std::string make_temp_dir();
 
 /** Removes a directory tree, ignoring errors. */
 void remove_temp_dir(const std::string &path);
-
 } // namespace manotete::tests

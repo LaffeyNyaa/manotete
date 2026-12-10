@@ -26,7 +26,6 @@
 
 namespace manotete::game::core {
 namespace {
-
 /** The map the room opens, matched by its display name the way the map card
     shows it, then by id so a copied id also works. Several maps under one name
     resolve to the one whose id was given, or else the first by id, and say so.
@@ -175,7 +174,6 @@ void close_served_room(state &game, std::string_view reason_key) {
 
     net::close_room(*game.session->server_state, reason_key);
 }
-
 } // namespace
 
 struct headless_server::impl {
@@ -298,5 +296,4 @@ bool headless_server::tick() {
 }
 
 bool headless_server::failed() const { return impl_->failed; }
-
 } // namespace manotete::game::core

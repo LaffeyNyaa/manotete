@@ -8,7 +8,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::data {
-
 using id_pair = std::pair<std::string, std::string>;
 
 /** Repoints a character's stored asset paths from its old folder id to its new
@@ -31,5 +30,4 @@ void rewrite_script_voice_paths(script_document &target,
 bool rewrite_script_references(script_document &target,
                                const std::vector<id_pair> &characters,
                                const std::vector<id_pair> &maps);
-
 } // namespace manotete::game::data

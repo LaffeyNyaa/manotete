@@ -8,9 +8,7 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
-
 namespace {
-
 enum class fade_state {
     None,
     In,
@@ -28,7 +26,6 @@ int typing_frames(std::size_t codepoints, int frame_rate) {
                                                static_cast<double>(frame_rate) /
                                                export_typing_speed)));
 }
-
 } // namespace
 
 export_timeline
@@ -219,5 +216,4 @@ build_export_timeline(const export_plan &plan,
     timeline.duration = static_cast<double>(frame) * seconds_per_frame;
     return timeline;
 }
-
 } // namespace manotete::game::video

@@ -8,7 +8,6 @@
     finished one. The lifecycle source owns the schedule, so these two entry
     points stay declared here for it. */
 namespace manotete::game::net {
-
 /** The base heartbeat between two model calls of one bot; a heard utterance
     can pull the next call earlier through `next_call_ticks`. */
 extern const std::uint64_t bot_call_interval_ms;
@@ -29,5 +28,4 @@ void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now);
     answered a world the story has replaced; a call still running keeps its
     slot and is dropped by a later tick. */
 void bot_discard_pending_call(server_state &state, server_bot &bot);
-
 } // namespace manotete::game::net

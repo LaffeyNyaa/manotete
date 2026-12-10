@@ -5,26 +5,19 @@
 #include "manotete/game/ui/map_edit_layout.h"
 
 namespace manotete::engine::ui {
-
 struct frame_state;
-
 } // namespace manotete::engine::ui
 
 namespace manotete::game::core {
-
 struct state;
 struct map_editor_state;
-
 } // namespace manotete::game::core
 
 namespace manotete::game::data {
-
 struct map;
-
 } // namespace manotete::game::data
 
 namespace manotete::game::ui {
-
 struct map_state;
 
 void draw_floor_dropdown(engine::ui::frame_state &frame,
@@ -49,5 +42,4 @@ void draw_map_music_modal(core::state &game, engine::ui::frame_state &frame,
 /** Stops the preview this screen started and hands the audible music back to
     the owner that had it, instead of silencing it. */
 void stop_music_preview(core::state &game);
-
 } // namespace manotete::game::ui

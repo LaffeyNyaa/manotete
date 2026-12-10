@@ -8,9 +8,7 @@
 #include <SDL3/SDL.h>
 
 namespace manotete::engine::core {
-
 namespace {
-
 struct sha256_state {
     std::uint32_t state[8];
     std::uint64_t bit_count;
@@ -178,7 +176,6 @@ int hex_value(char character) {
 
     return -1;
 }
-
 } // namespace
 
 sha256_digest sha256(const void *data, std::size_t size) {
@@ -192,11 +189,9 @@ sha256_digest sha256(const void *data, std::size_t size) {
 }
 
 namespace {
-
 struct io_stream_closer {
     void operator()(SDL_IOStream *stream) const { SDL_CloseIO(stream); }
 };
-
 } // namespace
 
 sha256_digest sha256_file(const std::string &path) {
@@ -269,5 +264,4 @@ std::optional<sha256_digest> sha256_from_hex(std::string_view hex) {
 
     return out;
 }
-
 } // namespace manotete::engine::core

@@ -9,9 +9,7 @@
 #include "manotete/game/text/utf8.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 constexpr std::string_view forbidden = "/\\:*?\"<>|";
 
 std::string_view device_names[] = {
@@ -42,7 +40,6 @@ char repair_char(char value) {
 void truncate_utf8(std::string &value, std::size_t limit) {
     value.resize(text::utf8_prefix_length(value, limit));
 }
-
 } // namespace
 
 bool name_usable(std::string_view name) {
@@ -142,5 +139,4 @@ bool rename_directory(const std::string &from, const std::string &to) {
     engine::platform::file::rename(temporary, from);
     return false;
 }
-
 } // namespace manotete::game::data

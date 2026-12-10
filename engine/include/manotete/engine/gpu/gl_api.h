@@ -4,7 +4,6 @@
 #include <cstdint>
 
 namespace manotete::engine::gpu::gl {
-
 /** Constants and entry points of the OpenGL backend, shared by desktop GL and
     GLES. */
 inline constexpr std::uint32_t false_value = 0u;
@@ -169,5 +168,4 @@ bool load(functions &api);
     on failure. */
 std::uint32_t program_create(const functions &api, const char *vertex_source,
                              const char *fragment_source);
-
 } // namespace manotete::engine::gpu::gl

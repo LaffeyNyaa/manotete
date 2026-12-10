@@ -7,7 +7,6 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::platform::file {
-
 /** The queue of failures waiting for the game's error dialog. It is one
     process-wide object because a write can fail on any thread while the dialog
     drains the queue from the frame loop. */
@@ -41,5 +40,4 @@ class failure_queue {
     queues it for the game's error dialog. */
 void record_failure(file_operation operation, const std::string &path,
                     const std::string &detail);
-
 } // namespace manotete::engine::platform::file

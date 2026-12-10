@@ -20,11 +20,8 @@
 #include "shaders_embedded.h"
 
 namespace manotete::engine::gpu {
-
 namespace {
-
 constexpr const char *shader_cache_format = "manoteteglsl2";
-
 } // namespace
 
 struct gl_program_cache::impl {
@@ -196,5 +193,4 @@ std::uint32_t gl_program_cache::load(gl::functions &api) {
 void gl_program_cache::store(gl::functions &api, std::uint32_t program) {
     impl_->store(api, program);
 }
-
 } // namespace manotete::engine::gpu

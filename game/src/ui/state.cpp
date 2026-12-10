@@ -5,7 +5,6 @@
 #include "manotete/game/ui/fade.h"
 
 namespace manotete::game::ui {
-
 error_admission admit_error(bool visible, bool fading, std::size_t queued) {
     if (visible) {
         return error_admission::Drop;
@@ -41,5 +40,4 @@ void latch_busy_kind(bool busy, bool exporting, bool &latched,
     latched = true;
     latched_exporting = exporting;
 }
-
 } // namespace manotete::game::ui

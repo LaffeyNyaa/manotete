@@ -7,7 +7,6 @@
 #include "manotete/game/assets/voice.h"
 
 namespace manotete::game::assets {
-
 /** Loudness below which a chunk counts as trailing noise, not speech. */
 inline constexpr float voice_tail_gate_rms = 0.04f;
 
@@ -26,5 +25,4 @@ float voice_tail_rms_of(const std::vector<std::int16_t> &samples);
     proves speech continues; delivered chunks go to `deliver` in order. */
 void voice_tail_process(voice_tail &tail, voice_chunk chunk,
                         std::vector<voice_chunk> &deliver);
-
 } // namespace manotete::game::assets

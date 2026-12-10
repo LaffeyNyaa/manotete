@@ -12,7 +12,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace file = manotete::engine::platform::file;
 
 using namespace manotete::game::data;
@@ -20,7 +19,6 @@ using manotete::tests::make_temp_dir;
 using manotete::tests::remove_temp_dir;
 using manotete::tests::write_file;
 using rename_pair = std::pair<std::string, std::string>;
-
 } // namespace
 
 TEST_CASE("startup migration renames legacy folders and cascades renames",

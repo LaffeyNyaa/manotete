@@ -22,9 +22,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::corners;
 using engine::ui::text_align;
 namespace theme = engine::ui::theme;
@@ -210,7 +208,6 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
         }
     }
 }
-
 } // namespace
 
 void draw_script_list(core::state &game) {
@@ -323,5 +320,4 @@ void draw_script_list(core::state &game) {
     advance_fade(frame, state.create_modal);
     advance_fade(frame, state.rename_modal);
 }
-
 } // namespace manotete::game::ui

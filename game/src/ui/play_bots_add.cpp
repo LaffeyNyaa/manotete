@@ -22,7 +22,6 @@
 
 namespace manotete::game::ui {
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::corners;
 using engine::ui::frame_state;
@@ -183,7 +182,6 @@ void draw_add_footer(frame_state &frame, play_state &state, const rect &footer,
         state.bots_add_open = false;
     }
 }
-
 } // namespace
 
 void draw_bots_add_window(core::state &game, frame_state &frame,
@@ -261,5 +259,4 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     draw_add_footer(frame, state, footer, opacity, ready);
 }
-
 } // namespace manotete::game::ui

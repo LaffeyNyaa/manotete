@@ -3,7 +3,6 @@
 #include <media/NdkMediaCodec.h>
 
 namespace manotete::engine::video::video_detail {
-
 /** Luma row stride and slice height the codec expects for its raw video
     input; the frame dimensions stand in when the codec reports no layout. */
 struct codec_input_layout {
@@ -16,5 +15,4 @@ struct codec_input_layout {
     a tightly packed frame into the buffer can shift every row. */
 codec_input_layout query_codec_input_layout(AMediaCodec *codec, int width,
                                             int height);
-
 } // namespace manotete::engine::video::video_detail

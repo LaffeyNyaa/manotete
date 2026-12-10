@@ -11,7 +11,6 @@
 #include "manotete/game/recording/event.h"
 
 namespace manotete::game::recording {
-
 /** Everything one replay derives from: the recorded map, its characters and the
     journal, with every asset path already absolute. It is immutable after
     loading so the playing thread and every worker derivation share it without
@@ -120,5 +119,4 @@ std::uint64_t seek_time_ms(double seconds, std::uint64_t duration_ms);
     utterance starts it at the right sample. */
 engine::media::clip trim_voice(const engine::media::clip &clip,
                                std::uint64_t from_ms);
-
 } // namespace manotete::game::recording

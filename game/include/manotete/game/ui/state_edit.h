@@ -13,7 +13,6 @@
 #include "manotete/game/ui/map_links.h"
 
 namespace manotete::game::ui {
-
 /** How much background text a map holds, sized for a few paragraphs of bot
     context rather than a document; the editor's buffer commits into the map
     at most this much minus one for the terminator. */
@@ -199,5 +198,4 @@ struct scene_state {
 
     std::uint64_t music_labels_key = 0;
 };
-
 } // namespace manotete::game::ui

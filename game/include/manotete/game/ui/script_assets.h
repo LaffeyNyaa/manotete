@@ -9,7 +9,6 @@ struct state;
 }
 
 namespace manotete::game::ui::script_assets {
-
 /** The cache keys of the background and sprites one scene of the open script
     shows, so a screen can load that scene before revealing it. */
 std::vector<std::string> scene_paths(core::state &game, std::size_t scene);
@@ -24,5 +23,4 @@ void prefetch(core::state &game, const std::vector<std::string> &paths);
 /** Requests the paths and reports whether every one is in VRAM or has stopped
     retrying, so a screen can hold black until its images are ready. */
 bool ready(core::state &game, const std::vector<std::string> &paths);
-
 } // namespace manotete::game::ui::script_assets

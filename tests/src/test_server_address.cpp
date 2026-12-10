@@ -8,7 +8,6 @@
 #include "manotete/game/net/server_address.h"
 
 namespace {
-
 using namespace manotete::game::net;
 
 struct parsed_address {
@@ -26,7 +25,6 @@ parsed_address parse(std::string_view text) {
     result.port = port;
     return result;
 }
-
 } // namespace
 
 TEST_CASE("server addresses parse a host with an optional trimmed port",

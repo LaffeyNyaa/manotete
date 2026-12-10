@@ -14,7 +14,6 @@ struct state;
 } // namespace manotete::game::core
 
 namespace manotete::game::net {
-
 /** No more servers than this may be saved; the settings file and the join list
     share the bound so a hand-edited file cannot grow it without limit. */
 inline constexpr std::size_t max_saved_servers =
@@ -104,5 +103,4 @@ std::string server_default_name(const core::state &game, std::size_t index);
 server_edit add_saved_server(core::state &game, std::string_view address);
 
 bool remove_saved_server(core::state &game, std::size_t index);
-
 } // namespace manotete::game::net

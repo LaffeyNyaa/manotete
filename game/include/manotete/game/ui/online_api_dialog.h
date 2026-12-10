@@ -11,7 +11,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** One queued DashScope cloned-voice list or voice delete operation. */
 struct online_voice_job {
     std::string api_key;
@@ -68,7 +67,6 @@ struct online_api_state {
 };
 
 namespace online_api_dialog {
-
 /** Screen tag of the new-game voice operations. */
 inline constexpr std::string_view new_game_voices_screen = "new-game-online";
 
@@ -124,7 +122,5 @@ bool dropdown_open(const online_api_state &state, online_config_dialog dialog);
 
 /** Closes the dropdowns of the configuration modal of `dialog`. */
 void close_dropdowns(online_api_state &state, online_config_dialog dialog);
-
 } // namespace online_api_dialog
-
 } // namespace manotete::game::ui

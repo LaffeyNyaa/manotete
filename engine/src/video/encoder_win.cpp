@@ -19,9 +19,7 @@
 #include "manotete/engine/video/video_bitrate.h"
 
 namespace manotete::engine::video::video_detail {
-
 namespace {
-
 /** Media Foundation sample times are 100 ns ticks. */
 constexpr std::int64_t time_base = 10'000'000;
 
@@ -506,7 +504,6 @@ void windows_encoder::release_output() {
     writer_.reset();
     stream_.reset();
 }
-
 } // namespace
 
 std::unique_ptr<platform_encoder> create_platform_encoder() {
@@ -514,5 +511,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder() {
 }
 
 bool platform_encoder_available() { return true; }
-
 } // namespace manotete::engine::video::video_detail

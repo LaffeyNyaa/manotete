@@ -20,7 +20,6 @@
 
 namespace manotete::game::ui {
 namespace {
-
 using engine::core::spring_step;
 using engine::ui::button_style;
 using engine::ui::corners;
@@ -292,7 +291,6 @@ void draw_conversation_hint(frame_state &frame, const rect &pane,
           theme::small_size, theme::secondary.scaled_alpha(opacity),
           text_align::Center);
 }
-
 } // namespace
 
 void draw_conversation_empty(frame_state &frame, const rect &pane,
@@ -444,5 +442,4 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 
     frame.draw->pop_clip();
 }
-
 } // namespace manotete::game::ui

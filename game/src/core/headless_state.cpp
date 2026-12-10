@@ -18,9 +18,7 @@
 
 namespace manotete::game::core {
 namespace {
-
 constexpr const char *settings_file_name = "settings.json";
-
 } // namespace
 
 state_handle open_headless_state() { return std::make_unique<state>(); }
@@ -46,5 +44,4 @@ void load_user_data(state &game) {
         engine::core::save(game.settings, game.settings_path);
     }
 }
-
 } // namespace manotete::game::core

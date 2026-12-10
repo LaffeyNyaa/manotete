@@ -5,7 +5,6 @@
 #include <vector>
 
 namespace manotete::game::ui {
-
 bool scene_has_candidates(const data::map &map_data, std::size_t scene_index) {
     for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
         if (index != scene_index &&
@@ -51,5 +50,4 @@ std::vector<std::size_t> scene_candidate_indices(const data::map &map_data,
 
     return candidates;
 }
-
 } // namespace manotete::game::ui

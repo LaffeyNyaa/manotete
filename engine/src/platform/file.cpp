@@ -23,9 +23,7 @@
 #include "manotete/engine/platform/file_failure.h"
 
 namespace manotete::engine::platform::file {
-
 namespace {
-
 std::string last_error() {
     const char *text = SDL_GetError();
 
@@ -87,7 +85,6 @@ bool write_bytes(const std::string &path, const void *data, std::size_t size,
 
     return true;
 }
-
 } // namespace
 
 std::filesystem::path native_path(const std::string &utf8) {
@@ -622,5 +619,4 @@ std::string join(std::string_view directory, std::string_view name) {
     result.append(name);
     return result;
 }
-
 } // namespace manotete::engine::platform::file

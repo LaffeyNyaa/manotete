@@ -7,7 +7,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 struct font_set;
 
 /** One glyph rasterized at the bake size: its distance field texels plus its
@@ -63,5 +62,4 @@ class text_rasterizer {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::ui

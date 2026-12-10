@@ -7,7 +7,6 @@
 #include <string>
 
 namespace manotete::engine::network {
-
 /** Kinds of events reported by host::poll. */
 enum class event_kind {
     Connected,
@@ -71,5 +70,4 @@ class host {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::network

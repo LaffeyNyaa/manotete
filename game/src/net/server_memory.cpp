@@ -14,16 +14,13 @@
 #include "manotete/game/net/server.h"
 
 namespace manotete::game::net {
-
 namespace {
-
 /** One megabyte in the units the memory log reports. */
 constexpr std::size_t megabyte = 1024 * 1024;
 
 unsigned long long megabytes_of(std::size_t bytes) {
     return static_cast<unsigned long long>(bytes / megabyte);
 }
-
 } // namespace
 
 bool write_resource(server_state &state, server_resource &resource) {
@@ -156,5 +153,4 @@ void server_state::log_memory() {
         static_cast<unsigned long long>(scripts.size()),
         static_cast<unsigned long long>(script_playback.lines.size()));
 }
-
 } // namespace manotete::game::net

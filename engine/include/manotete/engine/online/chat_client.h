@@ -8,7 +8,6 @@
 #include "manotete/engine/online/chat.h"
 
 namespace manotete::engine::online {
-
 /** Client for the OpenAI-compatible chat-completion providers the computer
     players talk to. */
 class chat_client {
@@ -36,5 +35,4 @@ class chat_client {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::online

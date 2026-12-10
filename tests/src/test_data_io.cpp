@@ -13,7 +13,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace file = manotete::engine::platform::file;
 namespace i18n_keys = manotete::engine::i18n::key;
 
@@ -21,7 +20,6 @@ using namespace manotete::game::data;
 using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
-
 } // namespace
 
 TEST_CASE("data round trips through the user directory", "[data_io]") {

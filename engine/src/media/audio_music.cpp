@@ -13,9 +13,7 @@
 #include "manotete/engine/media/audio_state.h"
 
 namespace manotete::engine::media::audio_detail {
-
 namespace {
-
 /** One resampled stereo frame from the ring. */
 struct stereo_frame {
     float left = 0.0f;
@@ -274,7 +272,6 @@ bool advance_music_transition(audio_state &state) {
 
     return true;
 }
-
 } // namespace
 
 void set_music_volume(audio_state &state, float volume) {
@@ -467,5 +464,4 @@ bool take_music_ended(audio_state &state) {
 bool take_music_failed(audio_state &state) {
     return state.music_fail_flag.exchange(false, std::memory_order_acq_rel);
 }
-
 } // namespace manotete::engine::media::audio_detail

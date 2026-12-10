@@ -9,7 +9,6 @@
 #include "manotete/engine/core/bytes.h"
 
 namespace manotete::engine::online {
-
 std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
                                      std::string_view bytes) {
     std::vector<std::int16_t> samples;
@@ -39,5 +38,4 @@ std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
 
     return samples;
 }
-
 } // namespace manotete::engine::online

@@ -8,7 +8,6 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 rect lobby_center_area(const frame_state &frame) {
     const rect body = page_area(frame);
 
@@ -43,5 +42,4 @@ void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity) {
                        engine::ui::theme::border_strong.scaled_alpha(alpha),
                        radius, engine::ui::theme::stroke);
 }
-
 } // namespace manotete::game::ui

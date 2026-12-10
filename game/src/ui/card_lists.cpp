@@ -24,9 +24,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -363,7 +361,6 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
         view.assets_ready = false;
     }
 }
-
 } // namespace
 
 void draw_character_list(core::state &game) {
@@ -405,5 +402,4 @@ void draw_map_list(core::state &game) {
                          .create = create_map_card,
                          .open_edit = enter_map_edit});
 }
-
 } // namespace manotete::game::ui

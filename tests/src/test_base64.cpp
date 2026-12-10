@@ -8,7 +8,6 @@
 #include "manotete/engine/online/base64.h"
 
 namespace {
-
 using manotete::engine::online::base64_decode;
 using manotete::engine::online::base64_encode;
 
@@ -21,7 +20,6 @@ constexpr std::pair<std::string_view, std::string_view> rfc4648_vectors[] = {
     {"fooba", "Zm9vYmE="},
     {"foobar", "Zm9vYmFy"},
 };
-
 } // namespace
 
 TEST_CASE("base64 round trips and rejects malformed input", "[base64]") {

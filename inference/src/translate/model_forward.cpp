@@ -13,7 +13,6 @@
 
 namespace manotete::inference::translate {
 namespace {
-
 int final_cpu(model_state &state, const float *x, std::size_t rows) {
     float *final_normed = static_cast<float *>(state.arena.alloc(
         static_cast<std::size_t>(state.n_embd) * sizeof(float)));
@@ -33,7 +32,6 @@ int final_cpu(model_state &state, const float *x, std::size_t rows) {
 
     return 0;
 }
-
 } // namespace
 
 int model_forward(model_state &state, const std::uint32_t *tokens,
@@ -274,5 +272,4 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
     state.n_past += seq;
     return 0;
 }
-
 } // namespace manotete::inference::translate

@@ -5,10 +5,8 @@
 #include "manotete/game/net/moderation.h"
 
 namespace {
-
 using manotete::game::net::moderation_category;
 using manotete::game::net::review_chat;
-
 } // namespace
 
 TEST_CASE("moderation separates ordinary chat from blocked content",

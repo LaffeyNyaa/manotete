@@ -5,7 +5,6 @@
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
-
 /** One actor the host staged for the running script line: the sprite file it
     resolved from the host's own libraries, the position (0 center, 1 left, 2
     right) and whether the sprite is a humanoid bust. The client maps `sprite`
@@ -57,5 +56,4 @@ struct message_script_line {
 };
 
 static_assert(sizeof(message_script_line) == 2680);
-
 } // namespace manotete::game::net

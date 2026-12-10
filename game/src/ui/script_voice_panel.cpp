@@ -30,9 +30,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 using engine::ui::corners;
 using engine::ui::row_height;
 
@@ -363,7 +361,6 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
         close_dropdowns(state, &state.tone_open);
     }
 }
-
 } // namespace
 
 void draw_right_column(core::state &game, frame_state &frame,
@@ -416,5 +413,4 @@ void draw_right_column(core::state &game, frame_state &frame,
 
     draw_voice_buttons(game, frame, state, line, content, y, alpha);
 }
-
 } // namespace manotete::game::ui::script_edit

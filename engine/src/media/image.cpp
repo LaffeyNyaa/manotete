@@ -19,9 +19,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 struct sdl_file_free {
     void operator()(void *data) const { SDL_free(data); }
 };
@@ -187,7 +185,6 @@ bool resize(image &target, int width, int height) {
     target.height = height;
     return true;
 }
-
 } // namespace
 
 std::optional<image> image::load(const std::string &path) {
@@ -288,5 +285,4 @@ void image::premultiply_alpha() {
             static_cast<std::uint8_t>((pixels[i + 2] * alpha + 127u) / 255u);
     }
 }
-
 } // namespace manotete::engine::media

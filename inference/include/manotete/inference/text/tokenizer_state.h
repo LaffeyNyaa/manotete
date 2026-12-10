@@ -4,7 +4,6 @@
 #include <vector>
 
 namespace manotete::inference::text {
-
 inline constexpr std::uint32_t unicode_flag_undefined = 0x0001u;
 inline constexpr std::uint32_t unicode_flag_number = 0x0002u;
 inline constexpr std::uint32_t unicode_flag_letter = 0x0004u;
@@ -34,5 +33,4 @@ struct byte_span {
 
 std::vector<byte_span> pretokenize(pre mode, const char *text,
                                    std::uint64_t offset, std::uint64_t length);
-
 } // namespace manotete::inference::text

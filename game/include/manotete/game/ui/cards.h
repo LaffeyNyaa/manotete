@@ -18,7 +18,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -93,5 +92,4 @@ card_dialog_action draw_message_modal(frame_state &frame, float opacity,
 bool message_modal_closed(const fade &modal);
 
 std::string delete_confirm_text(core::state &game);
-
 } // namespace manotete::game::ui

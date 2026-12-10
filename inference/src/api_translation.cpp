@@ -14,7 +14,6 @@
 #include "manotete/inference/translate/translator.h"
 
 namespace {
-
 void report_translation_attach(std::uint32_t resident) {
     if (resident == 0) {
         manotete::inference::log_record(
@@ -28,7 +27,6 @@ void report_translation_attach(std::uint32_t resident) {
                                     manotete_log_stage::TranslationGpuAttached,
                                     static_cast<std::int64_t>(resident));
 }
-
 } // namespace
 
 manotete_inference *manotete_inference_create_translation(

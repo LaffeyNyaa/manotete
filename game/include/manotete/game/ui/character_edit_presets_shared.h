@@ -6,7 +6,6 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::ui {
-
 /** Width a side button adds to its measured text, shared by the editor's preset
     field row and the modal's list buttons so they match. */
 inline constexpr float presets_side_button_extra = 8.0f;
@@ -18,5 +17,4 @@ void set_presets_message(core::state &game, std::string_view key);
 /** Commits the modal's draft list: validates it, drops the voice files nothing
     references any more and saves the character. */
 void confirm_presets_modal(core::state &game);
-
 } // namespace manotete::game::ui

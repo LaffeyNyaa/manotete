@@ -10,9 +10,7 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::gpu::gl_detail {
-
 namespace {
-
 constexpr int max_capture_dimension = 8192;
 
 void log_create_failed(int pixel_width, int pixel_height) {
@@ -92,7 +90,6 @@ void flip_rows(std::uint8_t *data, int height, std::size_t row_bytes) {
         std::swap_ranges(top, top + row_bytes, bottom);
     }
 }
-
 } // namespace
 
 bool capture_surface_begin(gl::functions &api, capture_surface &surface,
@@ -195,5 +192,4 @@ bool capture_surface_read(gl::functions &api, capture_surface &surface,
     height = surface.height;
     return true;
 }
-
 } // namespace manotete::engine::gpu::gl_detail

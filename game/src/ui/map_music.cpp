@@ -27,9 +27,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::frame_state;
@@ -249,7 +247,6 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
         delete_music_track(game, index);
     }
 }
-
 } // namespace
 
 void stop_music_preview(core::state &game) {
@@ -387,5 +384,4 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
         stop_music_preview(game);
     }
 }
-
 } // namespace manotete::game::ui

@@ -15,7 +15,6 @@
 #include "manotete/engine/ui/text_rasterizer.h"
 
 namespace manotete::engine::ui::text_detail {
-
 inline constexpr std::size_t pack_batch_size = 32;
 inline constexpr std::uint64_t glyph_pack_budget_microseconds = 800;
 
@@ -69,5 +68,4 @@ float natural_line_height(const text_engine_state &state, font_face face,
 void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds);
 void queue_prebake(text_engine_state &state);
 void rebuild_atlas(text_engine_state &state);
-
 } // namespace manotete::engine::ui::text_detail

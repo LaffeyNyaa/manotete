@@ -12,7 +12,6 @@
     room keeps one source file per message group, so the group entry points stay
     declared here even though only the server calls them. */
 namespace manotete::game::net::server_detail {
-
 /** Which stage of the shared utterance pipeline stopped an utterance; only
     `Published` reached the room. */
 enum class chat_pipeline { Published = 0, Cooldown, Blocked };
@@ -158,11 +157,9 @@ std::string presence_name(const message_player &info);
 
 /** The wire flag of a stage the room serves online. */
 std::uint8_t online_flag(bool enabled, bool online);
-
 } // namespace manotete::game::net::server_detail
 
 namespace manotete::game::net {
-
 /** What one peer's attempt to become a room member ended as; a full room
     refuses a newcomer, while a peer that is already a member is not refused
     when a computer player took the last slot in the meantime. */
@@ -181,5 +178,4 @@ std::uint32_t member_count(const server_state &state);
     without a running server. */
 std::uint32_t member_slots(const std::vector<server_peer> &peers,
                            const std::vector<server_bot> &bots);
-
 } // namespace manotete::game::net

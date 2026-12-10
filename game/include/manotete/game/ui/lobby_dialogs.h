@@ -7,7 +7,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** Draws the dialog that adds a server address to the saved list; it blocks the
     page while it is open and takes no input until `interactive` and settled. */
 void draw_server_add_dialog(core::state &game, engine::ui::frame_state &frame,
@@ -17,5 +16,4 @@ void draw_server_add_dialog(core::state &game, engine::ui::frame_state &frame,
 void draw_server_delete_dialog(core::state &game,
                                engine::ui::frame_state &frame, float opacity,
                                bool interactive);
-
 } // namespace manotete::game::ui

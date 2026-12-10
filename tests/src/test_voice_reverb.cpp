@@ -10,7 +10,6 @@
 #include "manotete/engine/media/reverb.h"
 
 namespace {
-
 using manotete::engine::media::reverb_send;
 using manotete::engine::media::voice_reverb;
 using manotete::engine::media::wall_filter;
@@ -37,7 +36,6 @@ double energy(const std::vector<float> &wet, std::size_t begin,
 
         [](float sample) { return static_cast<double>(sample) * sample; });
 }
-
 } // namespace
 
 TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {

@@ -15,7 +15,6 @@
 
 namespace manotete::inference::translate {
 namespace {
-
 struct weight_entry {
     const char *format;
     ops::packed_weight *weight;
@@ -36,7 +35,6 @@ std::uint32_t read_u32_or(model::gguf &ctx, const char *key,
     const std::optional<std::uint32_t> value = ctx.get_u32(key);
     return value ? *value : fallback;
 }
-
 } // namespace
 
 void model_release(model_state &state) {
@@ -233,5 +231,4 @@ void model_load(model_state &state, const std::string &path) {
         throw;
     }
 }
-
 } // namespace manotete::inference::translate

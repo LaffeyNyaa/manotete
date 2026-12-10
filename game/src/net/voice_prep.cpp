@@ -12,7 +12,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The host's voice worker, or null when voice synthesis is not in use. */
 assets::voice *worker(session &session_data) {
     if (!session_data.host || !session_data.voice_synthesis ||
@@ -57,7 +56,6 @@ std::string_view sample_path(const session &session_data,
     return resource_path(session_data, player.info.resource_owner,
                          player.character.voice_rel);
 }
-
 } // namespace
 
 voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs) {
@@ -189,5 +187,4 @@ voice_prep_state voice_prep_progress(const session &session_data) {
     state.done = pending < state.total ? state.total - pending : 0;
     return state;
 }
-
 } // namespace manotete::game::net

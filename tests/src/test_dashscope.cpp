@@ -10,7 +10,6 @@
 #include "manotete/engine/online/http.h"
 
 namespace {
-
 using manotete::engine::online::dashscope_tts_language_hints;
 using manotete::engine::online::dashscope_tts_request;
 using manotete::engine::online::http_request;
@@ -34,7 +33,6 @@ nlohmann::json request_input(const std::string &language_hint,
 
     return nlohmann::json::parse(body)["input"];
 }
-
 } // namespace
 
 TEST_CASE("the DashScope speech request keeps the native SSE PCM contract",

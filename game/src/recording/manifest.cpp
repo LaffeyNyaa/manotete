@@ -16,15 +16,12 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 namespace fs = std::filesystem;
 namespace fields = json_fields;
 
 using json = nlohmann::ordered_json;
 using recorder_detail::fail;
-
 } // namespace
 
 bool read_manifest(const std::string &directory, manifest &out,
@@ -162,5 +159,4 @@ bool write_manifest(const std::string &directory, const manifest &value,
 
     return true;
 }
-
 } // namespace manotete::game::recording

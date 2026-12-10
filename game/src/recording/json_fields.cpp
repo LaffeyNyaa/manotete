@@ -7,7 +7,6 @@
 #include <string_view>
 
 namespace manotete::game::recording::json_fields {
-
 int clamped_int(const json &value) {
     if (!value.is_number_integer()) {
         return 0;
@@ -253,5 +252,4 @@ std::string text_or(const json &object, const char *key,
 
     return value->get<std::string>();
 }
-
 } // namespace manotete::game::recording::json_fields

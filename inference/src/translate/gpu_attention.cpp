@@ -5,7 +5,6 @@
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-
 /** The projection half of a layer: normalises the carried state, then
     projects and rotates the query and key the mix stage gathers with. */
 attention_projection attention_project(gpu::device &device,
@@ -179,5 +178,4 @@ void attention_mix(gpu::device &device, const model_view &model,
         pass.x_current = next;
     }
 }
-
 } // namespace manotete::inference::translate

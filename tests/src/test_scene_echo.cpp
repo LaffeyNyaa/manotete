@@ -11,7 +11,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 using manotete::engine::platform::file::join;
 using manotete::engine::platform::file::make_dir;
 using manotete::game::data::export_map;
@@ -20,7 +19,6 @@ using manotete::game::data::map;
 using manotete::game::data::store;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
-
 } // namespace
 
 TEST_CASE("indoor_echo survives storage, defaults and packaging",

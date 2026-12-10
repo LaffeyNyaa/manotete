@@ -18,7 +18,6 @@
 #include "manotete/engine/online/pcm.h"
 
 namespace manotete::engine::online {
-
 http_request fishaudio_tts_request(const std::string &api_key,
                                    const std::string &model,
                                    const std::string &text,
@@ -118,5 +117,4 @@ bool fishaudio_client::tts_stream(
 
     return delivered;
 }
-
 } // namespace manotete::engine::online

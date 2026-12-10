@@ -10,7 +10,6 @@
 #include "manotete/engine/media/reverb.h"
 
 namespace manotete::engine::media::audio_detail {
-
 struct audio_state;
 
 inline constexpr float voice_gain_smoothing = 0.25f;
@@ -78,5 +77,4 @@ void set_voice_volume(audio_state &state, float volume);
     `listener_scene` disables scene-based reverberation. */
 void set_listener(audio_state &state, const float position[3], float yaw,
                   int listener_scene = -1, bool listener_indoor_echo = false);
-
 } // namespace manotete::engine::media::audio_detail

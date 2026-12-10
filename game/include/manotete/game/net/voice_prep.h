@@ -8,7 +8,6 @@ struct player;
 } // namespace manotete::game::play
 
 namespace manotete::game::net {
-
 struct session;
 
 struct voice_prep_state {
@@ -51,5 +50,4 @@ bool voice_prep_gate(session &session_data, const play::player &player,
                      voice_gate_block *block = nullptr);
 
 voice_prep_state voice_prep_progress(const session &session_data);
-
 } // namespace manotete::game::net

@@ -5,7 +5,6 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::ui::script_voice {
-
 /** Generates and stores the voice of one line; runs asynchronously. */
 void generate(core::state &game, std::size_t scene_index,
               std::size_t line_index);
@@ -30,5 +29,4 @@ void update(core::state &game);
 
 /** Cancels pending work, used when leaving the editor. */
 void cancel(core::state &game);
-
 } // namespace manotete::game::ui::script_voice

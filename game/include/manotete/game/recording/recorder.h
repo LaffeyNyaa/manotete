@@ -16,7 +16,6 @@ struct session;
 }
 
 namespace manotete::game::recording {
-
 /** Records one finished game session into a self-contained directory under the
     recordings root. The recorder copies every asset it needs, captures all
     room broadcasts, text and voice, and flushes the journal from a worker
@@ -89,5 +88,4 @@ void prune_recordings(const std::string &root,
 /** Finalizes recordings left behind by a crashed session, before the library
     is first shown. Runs on a worker. */
 void recover_recordings(const std::string &root);
-
 } // namespace manotete::game::recording

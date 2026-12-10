@@ -15,12 +15,10 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 using model::transformer_block;
 using ops::packed_weight;
 
 namespace {
-
 std::size_t pad(std::size_t bytes) {
     return bytes + ((16u - (bytes & 15u)) & 15u);
 }
@@ -329,7 +327,6 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
 
     return true;
 }
-
 } // namespace
 
 std::size_t required_bytes(const backbone &bb, const predictor &pred,
@@ -503,5 +500,4 @@ bool attach(pipeline *&gpu, gpu::device &device, const backbone &bb,
         return false;
     }
 }
-
 } // namespace manotete::inference::tts

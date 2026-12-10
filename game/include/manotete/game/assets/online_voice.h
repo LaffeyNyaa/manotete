@@ -13,7 +13,6 @@
 #include "manotete/game/assets/voice.h"
 
 namespace manotete::game::assets {
-
 /** The bytes of a RIFF/WAVE file holding `samples` as mono 16-bit PCM at
     `sample_rate`, capped at `max_samples` frames. */
 std::string encode_wav_pcm16(const float *samples, std::size_t count,
@@ -76,5 +75,4 @@ bool synthesize_online(const engine::online::dashscope_client &client,
                        const std::function<bool()> &cancelled,
                        const std::function<void(std::vector<std::int16_t>,
                                                 std::uint32_t)> &on_pcm);
-
 } // namespace manotete::game::assets

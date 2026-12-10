@@ -16,9 +16,7 @@
 #include "manotete/game/assets/online_voice.h"
 
 namespace manotete::game::assets {
-
 namespace {
-
 std::vector<std::int16_t> to_pcm16(const float *samples, std::size_t count) {
     std::vector<std::int16_t> pcm(count);
 
@@ -74,7 +72,6 @@ void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
 
     engine::media::apply_loudness_gain(pcm.data(), pcm.size(), normalizer.gain);
 }
-
 } // namespace
 
 float voice_tail_rms_of(const std::vector<std::int16_t> &samples) {
@@ -109,9 +106,7 @@ void voice_tail_process(voice_tail &tail, voice_chunk chunk,
 }
 
 namespace voice_detail {
-
 namespace {
-
 void mark_settled(voice_runtime &runtime, const std::string &path) {
     std::lock_guard<std::mutex> lock(runtime.mutex);
 
@@ -257,7 +252,6 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
 
     return sample_rate;
 }
-
 } // namespace
 
 void record_failure(voice_runtime &runtime, const std::string &path,
@@ -420,7 +414,5 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
 
     push_chunk(runtime, request, sample_rate, {}, true);
 }
-
 } // namespace voice_detail
-
 } // namespace manotete::game::assets

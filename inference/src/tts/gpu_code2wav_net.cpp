@@ -10,7 +10,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
     return tg.device->arena_alloc(static_cast<std::size_t>(elements) *
                                       sizeof(float),
@@ -384,7 +383,6 @@ void transformer_forward(const decoder &cw, pipeline &tg, code2wav_decoder &dev,
 
     *current = 1u - *current;
 }
-
 } // namespace
 
 void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
@@ -634,5 +632,4 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
                                samples_per_frame * sizeof(float),
                            0);
 }
-
 } // namespace manotete::inference::tts

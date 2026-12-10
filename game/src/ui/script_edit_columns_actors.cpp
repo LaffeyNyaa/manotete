@@ -24,7 +24,6 @@
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 
 namespace manotete::game::ui::script_edit {
-
 std::uint64_t
 character_list_key(std::string_view first,
                    const std::vector<data::character> &characters) {
@@ -57,7 +56,6 @@ character_list_options(std::string_view first,
 }
 
 namespace {
-
 using engine::ui::corners;
 using engine::ui::make_text_style;
 using engine::ui::text_style;
@@ -391,7 +389,6 @@ void draw_speaker_cards(core::state &game, frame_state &frame,
         y += actor_card_band_height();
     }
 }
-
 } // namespace
 
 float actor_card_band_height() {
@@ -498,5 +495,4 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
         save_script(game);
     }
 }
-
 } // namespace manotete::game::ui::script_edit

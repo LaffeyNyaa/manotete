@@ -16,9 +16,7 @@
 #include "manotete/engine/ui/text_unicode.h"
 
 namespace manotete::engine::ui::text_detail {
-
 namespace {
-
 using core::utf8_byte_at;
 using core::utf8_codepoint;
 using core::utf8_codepoints_before;
@@ -332,7 +330,6 @@ void build_lines(text_engine_state &state, std::string_view text,
 
     builder_finish(builder);
 }
-
 } // namespace
 
 std::shared_ptr<const text_layout>
@@ -423,5 +420,4 @@ std::size_t text_offset_at(const text_layout &layout, std::string_view text,
 
     return std::min(utf8_byte_at(text, index), text.size());
 }
-
 } // namespace manotete::engine::ui::text_detail

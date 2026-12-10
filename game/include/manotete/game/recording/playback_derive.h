@@ -18,7 +18,6 @@
     derivation of the room at a point in time, and the queue the main thread
     drains every frame while it also reaps the workers. */
 namespace manotete::game::recording {
-
 /** One finished derivation of a room as it looked at a point in time. */
 struct replay_derive_result {
     bool initial = false;
@@ -63,5 +62,4 @@ bool has_music_events(const replay_source &source);
 /** The manifest values shown in the window title bar: room and map when both
     are recorded, otherwise whatever identifies the recording. */
 std::string compose_room_label(const manifest &meta);
-
 } // namespace manotete::game::recording

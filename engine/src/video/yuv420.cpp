@@ -5,7 +5,6 @@
 #include <cstdint>
 
 namespace manotete::engine::video::video_detail {
-
 std::size_t yuv420_frame_bytes(int width, int height) {
     return static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
            3u / 2u;
@@ -121,5 +120,4 @@ void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
         }
     }
 }
-
 } // namespace manotete::engine::video::video_detail

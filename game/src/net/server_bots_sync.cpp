@@ -24,7 +24,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The catalog entry of one file a given machine provides, or nullptr. */
 const server_catalog_entry *catalog_find(const server_state &state,
                                          std::uint32_t owner,
@@ -124,7 +123,6 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
 
     return true;
 }
-
 } // namespace
 
 void bot_refresh_identity(server_bot &bot) {
@@ -394,5 +392,4 @@ bool bot_enter(server_state &state, server_bot &bot) {
 
     return true;
 }
-
 } // namespace manotete::game::net

@@ -6,7 +6,6 @@
 #include "manotete/engine/core/utf8.h"
 
 namespace manotete::game::text {
-
 std::string_view guess_language(std::string_view text) {
     std::size_t offset = 0;
 
@@ -47,5 +46,4 @@ std::string_view guess_language(std::string_view text) {
 
     return "en";
 }
-
 } // namespace manotete::game::text

@@ -9,7 +9,6 @@ class gguf;
 }
 
 namespace manotete::inference::text {
-
 inline constexpr std::uint32_t token_attr_normal = 0x0001u;
 inline constexpr std::uint32_t token_attr_unknown = 0x0002u;
 inline constexpr std::uint32_t token_attr_control = 0x0004u;
@@ -57,5 +56,4 @@ void vocab_encode_word(const vocab_state &state, const char *text,
 
 void vocab_append_piece(const vocab_state &state, std::uint32_t id,
                         bool special, std::string &out);
-
 } // namespace manotete::inference::text

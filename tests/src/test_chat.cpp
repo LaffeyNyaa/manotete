@@ -12,7 +12,6 @@
 #include "manotete/engine/online/chat_client.h"
 
 namespace {
-
 using manotete::engine::online::chat_accumulator;
 using manotete::engine::online::chat_client;
 using manotete::engine::online::chat_message;
@@ -50,7 +49,6 @@ std::string completed_stream() {
                R"("completion_tokens":2,"total_tokens":10}})"),
          std::string("data: [DONE]\n\n")});
 }
-
 } // namespace
 
 TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {

@@ -12,9 +12,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 constexpr std::size_t sniff_bytes = 16;
 
 bool starts_with(const std::vector<std::uint8_t> &bytes, std::size_t offset,
@@ -49,7 +47,6 @@ audio_format extension_format(const std::string &path) {
 
     return audio_format::Unknown;
 }
-
 } // namespace
 
 audio_format detect_audio_format(const std::string &path) {
@@ -77,5 +74,4 @@ audio_format detect_audio_format(const std::string &path) {
 
     return extension_format(path);
 }
-
 } // namespace manotete::engine::media

@@ -13,7 +13,6 @@
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::net {
-
 void handle_chat_message(session &session_data, std::uint32_t type,
                          const void *data, std::size_t size) {
     switch (type) {
@@ -153,5 +152,4 @@ void handle_chat_message(session &session_data, std::uint32_t type,
         break;
     }
 }
-
 } // namespace manotete::game::net

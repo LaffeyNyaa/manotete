@@ -14,9 +14,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 struct io_stream_closer {
     void operator()(SDL_IOStream *stream) const { SDL_CloseIO(stream); }
 };
@@ -123,7 +121,6 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
     *out_rate = spec.freq;
     return samples;
 }
-
 } // namespace
 
 clip decode(const std::string &path) { return decode(path, 0); }
@@ -174,5 +171,4 @@ clip decode(const std::string &path, int sample_rate) {
     result.sample_rate = rate;
     return result;
 }
-
 } // namespace manotete::engine::media

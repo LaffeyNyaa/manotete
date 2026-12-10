@@ -9,7 +9,6 @@
 #include "manotete/engine/video/encoder.h"
 
 namespace manotete::game::video {
-
 /** Destination and the interleaved 48 kHz stereo PCM the mixer produced. */
 struct encode_settings {
     std::string path;
@@ -61,5 +60,4 @@ class encoder_worker {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::video

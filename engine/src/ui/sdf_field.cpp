@@ -6,9 +6,7 @@
 #include <vector>
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr float far_away = 1.0e9f;
 
 struct edit_scratch {
@@ -97,7 +95,6 @@ void transform_plane(std::vector<float> &values, int width, int height) {
                        static_cast<std::size_t>(height), state);
     }
 }
-
 } // namespace
 
 distance_field build_distance_field(const std::uint8_t *coverage, int width,
@@ -151,5 +148,4 @@ distance_field build_distance_field(const std::uint8_t *coverage, int width,
 
     return field;
 }
-
 } // namespace manotete::engine::ui

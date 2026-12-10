@@ -6,7 +6,6 @@
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
-
 /** What one computer player is doing. A bot the room still waits for
     character resources holds `WaitingSync`; `Joined` marks a bot playing in
     the map, and `Thinking` marks an online model call in flight; `Removed`
@@ -98,5 +97,4 @@ struct message_bot_result {
 };
 
 static_assert(sizeof(message_bot_result) == 4);
-
 } // namespace manotete::game::net

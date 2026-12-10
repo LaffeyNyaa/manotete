@@ -7,7 +7,6 @@
 #include "manotete/game/video/export_job_state.h"
 
 namespace manotete::game::video::export_detail {
-
 /** A unique hidden staging path for the interleaved PCM, so two running
     exports never overwrite each other's soundtrack. */
 std::string make_pcm_path();
@@ -34,5 +33,4 @@ bool cancel_job(export_job_state &state, core::state &game);
 /** Destructor teardown; the script state is already going away, so it only
     stops the workers and removes the staging file. */
 void abandon_job(export_job_state &state);
-
 } // namespace manotete::game::video::export_detail

@@ -6,15 +6,12 @@
 #include "manotete/inference/tts/gpu_pipeline.h"
 
 namespace manotete::inference::tts {
-
 namespace {
-
 std::uint32_t copy_groups(std::uint64_t count) {
     return static_cast<std::uint32_t>((count + 63u) / 64u);
 }
 
 gpu::device &device_of(pipeline &tg) { return *tg.device; }
-
 } // namespace
 
 bool copy(pipeline &tg, gpu::buffer_id src, gpu::buffer_id dst,
@@ -241,5 +238,4 @@ bool swiglu(pipeline &tg, gpu::buffer_id gate, gpu::buffer_id up,
         return false;
     }
 }
-
 } // namespace manotete::inference::tts

@@ -8,9 +8,7 @@
 #include <system_error>
 
 namespace manotete::engine::platform {
-
 namespace {
-
 #if defined(__linux__) || defined(__ANDROID__)
 
 /** Reads one `VmRSS`/`VmHWM` field from /proc/self/status, which reports
@@ -55,7 +53,6 @@ std::optional<std::size_t> status_bytes(const char *field) {
 }
 
 #endif
-
 } // namespace
 
 std::optional<std::size_t> resident_bytes() {
@@ -73,5 +70,4 @@ std::optional<std::size_t> peak_resident_bytes() {
     return std::nullopt;
 #endif
 }
-
 } // namespace manotete::engine::platform

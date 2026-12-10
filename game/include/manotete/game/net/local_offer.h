@@ -7,7 +7,6 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::net {
-
 struct server_state;
 struct session;
 
@@ -25,5 +24,4 @@ bool register_local_offer(session &session_data, server_state &state,
                           const std::string &path, std::uint32_t size,
                           const std::array<std::uint8_t, hash_size> &digest,
                           bool owned);
-
 } // namespace manotete::game::net

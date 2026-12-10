@@ -29,7 +29,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The script with one display name in the host's library, or nullptr. */
 const data::script_document *library_script(const server_state &state,
                                             std::string_view name) {
@@ -151,11 +150,9 @@ server_script *held_script(server_state &state, std::string_view name) {
 
     return nullptr;
 }
-
 } // namespace
 
 namespace server_detail {
-
 bool script_add(server_state &state, std::string_view name) {
     if (name.empty() || held_script(state, name) != nullptr) {
         return false;
@@ -346,6 +343,5 @@ bool scripts_ready(const server_state &state) {
         return peer.joined && peer.missing != 0;
     });
 }
-
 } // namespace server_detail
 } // namespace manotete::game::net

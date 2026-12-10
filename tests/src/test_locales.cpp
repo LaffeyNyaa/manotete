@@ -7,7 +7,6 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace {
-
 namespace i18n = manotete::engine::i18n;
 
 using i18n::embedded::default_language;
@@ -15,7 +14,6 @@ using i18n::embedded::key_count;
 using i18n::embedded::keys;
 using i18n::embedded::language_count;
 using i18n::embedded::languages;
-
 } // namespace
 
 TEST_CASE("i18n text tables and language selection", "[i18n]") {

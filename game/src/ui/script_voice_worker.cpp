@@ -19,7 +19,6 @@
 #include "manotete/game/ui/script_voice_job.h"
 
 namespace manotete::game::ui::script_voice {
-
 void set_phase(job_manager &state, phase value) {
     state.phase.store(static_cast<int>(value), std::memory_order_relaxed);
 }
@@ -44,7 +43,6 @@ std::string_view phase_key(phase value) {
 }
 
 namespace {
-
 /** Marks the job with its failure and reports the stage as not done, so a
     caller reads `return fail(job, failure::Backend);` instead of restating the
     two-step convention at every exit. */
@@ -258,7 +256,6 @@ bool synthesize_local(job_manager &state, voice_job &job,
 
     return true;
 }
-
 } // namespace
 
 void run_job(job_manager &state, voice_job &job) {
@@ -315,5 +312,4 @@ void run_job(job_manager &state, voice_job &job) {
         job.error = failure::Backend;
     }
 }
-
 } // namespace manotete::game::ui::script_voice

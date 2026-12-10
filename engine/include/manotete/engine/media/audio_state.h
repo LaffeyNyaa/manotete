@@ -15,7 +15,6 @@
 #include "manotete/engine/media/reverb.h"
 
 namespace manotete::engine::media::audio_detail {
-
 inline constexpr int audio_rate = 48000;
 inline constexpr int audio_channels = 2;
 
@@ -63,5 +62,4 @@ struct state_guard {
 };
 
 state_guard lock_state(audio_state &state);
-
 } // namespace manotete::engine::media::audio_detail

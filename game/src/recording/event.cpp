@@ -13,9 +13,7 @@
 #include "manotete/game/recording/json_fields.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 using json = nlohmann::ordered_json;
 namespace fields = json_fields;
 
@@ -261,7 +259,6 @@ bool voice_status_from_json(const json &root, voice_status_event &out) {
     out = result;
     return true;
 }
-
 } // namespace
 
 std::string encode_event(const event &value) {
@@ -379,5 +376,4 @@ bool decode_event(std::string_view line, event &out) {
         return false;
     }
 }
-
 } // namespace manotete::game::recording

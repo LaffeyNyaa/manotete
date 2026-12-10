@@ -9,7 +9,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 constexpr double sinc_roll_off = 0.97;
 constexpr double sinc_half_width = 24.0;
 constexpr int sinc_phases = 512;
@@ -111,7 +110,6 @@ void resample_signal(const std::int16_t *samples16, int raw_count, int in_rate,
         out[i] = value;
     }
 }
-
 } // namespace
 
 int audio_load(const void *data, std::size_t size, float **out_samples,
@@ -199,5 +197,4 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
 }
 
 void audio_free(float *samples) { delete[] samples; }
-
 } // namespace manotete::inference::tts

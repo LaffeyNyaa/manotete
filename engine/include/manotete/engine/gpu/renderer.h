@@ -9,7 +9,6 @@
 #include <SDL3/SDL.h>
 
 namespace manotete::engine::gpu {
-
 using texture_id = std::uint32_t;
 
 /** Pixel layout of a sampled texture: premultiplied color, or the single
@@ -153,5 +152,4 @@ class renderer {
                         std::uint32_t width, std::uint32_t height,
                         const std::uint8_t *pixels);
 };
-
 } // namespace manotete::engine::gpu

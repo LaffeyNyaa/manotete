@@ -6,7 +6,6 @@
 #include "manotete/engine/media/audio_state.h"
 
 namespace manotete::engine::media::audio_detail {
-
 state_guard::~state_guard() {
     if (lock != nullptr) {
         SDL_UnlockMutex(lock);
@@ -81,5 +80,4 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
         mixed += chunk;
     }
 }
-
 } // namespace manotete::engine::media::audio_detail

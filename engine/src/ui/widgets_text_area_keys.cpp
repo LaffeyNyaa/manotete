@@ -12,11 +12,9 @@
 #include "manotete/engine/ui/widget_common.h"
 
 namespace manotete::engine::ui {
-
 using namespace widget_detail;
 
 namespace {
-
 using core::utf8_next;
 using core::utf8_previous;
 
@@ -254,7 +252,6 @@ void key_redo(text_area_session &session) {
 
     text_area_replay(session, state.redo, state.undo);
 }
-
 } // namespace
 
 void handle_text_area_keys(text_area_session &session) {
@@ -361,5 +358,4 @@ void handle_text_area_keys(text_area_session &session) {
         insert_typed_text(session, incoming);
     }
 }
-
 } // namespace manotete::engine::ui

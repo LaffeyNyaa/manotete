@@ -9,7 +9,6 @@
 /** Message handling shared by the client session's message sources. The payload
     was already checked against the message's minimum size by the dispatcher. */
 namespace manotete::game::net {
-
 struct session;
 
 /** Sends one message to the host on `channel`, so the control traffic and a
@@ -29,5 +28,4 @@ void handle_room_message(session &session_data, std::uint32_t type,
 /** Applies one chat, broadcast, voice or voice-status message. */
 void handle_chat_message(session &session_data, std::uint32_t type,
                          const void *data, std::size_t size);
-
 } // namespace manotete::game::net

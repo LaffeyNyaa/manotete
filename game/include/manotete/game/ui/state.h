@@ -30,7 +30,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** The About page's view state; its fields are defined in `ui/about.h`. */
 struct about_state;
 
@@ -95,7 +94,6 @@ struct overlay_state {
     screen. Running import, export and video jobs, and the shared error dialog,
     belong to the game rather than to a screen, so they survive. */
 void clear_departed_screen_dialogs(core::state &game);
-
 } // namespace manotete::game::ui
 
 #include "manotete/game/ui/about.h"

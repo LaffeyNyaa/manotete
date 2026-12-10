@@ -12,7 +12,6 @@
 
 namespace manotete::game::play {
 namespace {
-
 constexpr std::size_t no_index = SIZE_MAX;
 
 /** The director that started the track audible right now. Two playbacks own the
@@ -33,7 +32,6 @@ const void *&track_owner() {
     static track_ownership instance;
     return instance.owner();
 }
-
 } // namespace
 
 struct music_director::impl {
@@ -331,5 +329,4 @@ std::size_t track_for_scene(const play::map &map, int scene) {
 
     return no_index;
 }
-
 } // namespace manotete::game::play

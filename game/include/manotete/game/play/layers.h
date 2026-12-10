@@ -6,7 +6,6 @@
 #include "manotete/game/ui/play_view.h"
 
 namespace manotete::game::play {
-
 /** What a switchable layer of the play screen is: an option menu, a side
     panel, or a modal that owns its own close path. */
 enum class play_layer_kind { Menu = 0, Panel, Modal };
@@ -35,5 +34,4 @@ bool any_play_layer_open(const ui::play_state &state, play_layer_kind kind);
 
 /** Whether any layer is open or still visible while its fade runs out. */
 bool any_play_layer_visible(const ui::play_state &state);
-
 } // namespace manotete::game::play

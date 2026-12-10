@@ -11,16 +11,13 @@
 #include "manotete/game/video/export_view_swap.h"
 
 namespace manotete::game::video::export_detail {
-
 namespace {
-
 void remove_pcm(export_job_state &state) {
     if (!state.pcm_removed && !state.plan.pcm_path.empty()) {
         engine::platform::file::remove(state.plan.pcm_path);
         state.pcm_removed = true;
     }
 }
-
 } // namespace
 
 std::string make_pcm_path() {
@@ -124,5 +121,4 @@ void abandon_job(export_job_state &state) {
 
     remove_pcm(state);
 }
-
 } // namespace manotete::game::video::export_detail

@@ -5,7 +5,6 @@
 #include <string_view>
 
 namespace manotete::inference::gpu {
-
 /** One embedded compute shader: name is the file stem, data and size its
     platform payload. */
 struct shader {
@@ -21,5 +20,4 @@ const shader *shader_at(std::size_t index);
 
 /** Returns the embedded shader registered under name, or nullptr. */
 const shader *find_shader(std::string_view name);
-
 } // namespace manotete::inference::gpu

@@ -4,10 +4,8 @@
 
 namespace manotete::game::ui {
 namespace {
-
 constexpr float slot_follow_speed = 18.0f;
 constexpr float slot_snap_distance = 0.5f;
-
 } // namespace
 
 void drag_list_begin(reorder_list_view &view, std::size_t index, float x,
@@ -117,5 +115,4 @@ std::size_t drag_list_end(reorder_list_view &view) {
 
     return pressed;
 }
-
 } // namespace manotete::game::ui

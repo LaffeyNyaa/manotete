@@ -1,7 +1,6 @@
 #pragma once
 
 namespace manotete::game::ui {
-
 inline constexpr float body_gap = 12.0f;
 
 inline constexpr float message_gap = 16.0f;
@@ -28,5 +27,4 @@ struct edit_metrics {
     float fish_id_top = 0.0f;
     float content_height = 0.0f;
 };
-
 } // namespace manotete::game::ui

@@ -11,7 +11,6 @@
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::play {
-
 struct net_driver::impl {
     net::session *session = nullptr;
 };
@@ -150,5 +149,4 @@ void net_driver::submit_script_play(std::string_view name, int teleport_scene) {
 }
 
 void net_driver::submit_script_stop() { impl_->session->submit_script_stop(); }
-
 } // namespace manotete::game::play

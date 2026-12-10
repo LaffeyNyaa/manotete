@@ -13,7 +13,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace file = manotete::engine::platform::file;
 namespace i18n_keys = manotete::engine::i18n::key;
 
@@ -42,7 +41,6 @@ std::string export_level(const std::string &directory, const std::string &name,
     REQUIRE(export_map(source, level, package).ok);
     return package;
 }
-
 } // namespace
 
 TEST_CASE("packages round trip, check their kind and refuse a conflict",

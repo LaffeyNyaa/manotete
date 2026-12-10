@@ -22,11 +22,9 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
-
 using recorder_detail::fail;
 
 namespace {
-
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
@@ -360,7 +358,6 @@ extract_status extract_entries(const std::vector<archive_entry> &entries,
 
     return extract_status::Ok;
 }
-
 } // namespace
 
 bool export_archive(const std::string &directory, const std::string &output,
@@ -518,5 +515,4 @@ bool import_archive(const std::string &source, const std::string &root,
     imported_directory = target;
     return true;
 }
-
 } // namespace manotete::game::recording

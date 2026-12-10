@@ -7,7 +7,6 @@
 #include <vector>
 
 namespace manotete::inference::text {
-
 /** GPT-2 byte level BPE tokenizer bound to one GGUF vocabulary. */
 class tokenizer {
   public:
@@ -44,5 +43,4 @@ class tokenizer {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::text

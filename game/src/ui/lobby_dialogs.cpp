@@ -19,9 +19,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -80,7 +78,6 @@ void submit_address(core::state &game, join_state &view) {
         break;
     }
 }
-
 } // namespace
 
 void draw_server_add_dialog(core::state &game, frame_state &frame,
@@ -179,5 +176,4 @@ void draw_server_delete_dialog(core::state &game, frame_state &frame,
         view.selected = count - 1;
     }
 }
-
 } // namespace manotete::game::ui

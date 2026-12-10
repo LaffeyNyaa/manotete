@@ -17,9 +17,7 @@
 #include "manotete/game/video/export_view_swap.h"
 
 namespace manotete::game::video::export_detail {
-
 namespace {
-
 std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
                                     int source_width, int source_height,
                                     int width, int height) {
@@ -103,7 +101,6 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 
     return target;
 }
-
 } // namespace
 
 bool render_frame(export_job_state &state, core::state &game) {
@@ -163,5 +160,4 @@ bool render_frame(export_job_state &state, core::state &game) {
     game.gpu->capture_frame_end();
     return ok;
 }
-
 } // namespace manotete::game::video::export_detail

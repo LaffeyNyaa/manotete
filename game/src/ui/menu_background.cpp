@@ -25,9 +25,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using play::stage_motion::sprite_minimum_opacity;
 
 /** The backdrop never starts inside the last stretch of a recording, or it
@@ -53,7 +51,6 @@ constexpr double camera_voice_pause_seconds = 5.0;
 /** How long a text-only line stays the focus of the camera after it appeared;
     aligned with the subtitle so the text is gone before the scene changes. */
 constexpr double camera_text_pause_ms = 7000.0;
-
 } // namespace
 
 struct menu_background::impl {
@@ -482,5 +479,4 @@ const std::string &menu_background::directory() const {
 const menu_subtitle &menu_background::subtitle() const {
     return impl_->subtitle;
 }
-
 } // namespace manotete::game::ui

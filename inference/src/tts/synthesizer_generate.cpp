@@ -17,7 +17,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 std::uint32_t next_random(std::uint32_t &state) {
     std::uint32_t x = state;
     x ^= x << 13;
@@ -166,7 +165,6 @@ std::int32_t sample_token(host_pool &pool, const backbone &bb,
 
     return result;
 }
-
 } // namespace
 
 generated_frames
@@ -297,5 +295,4 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
     state.arena.reset();
     return generated_frames{codes, frame_count, completed};
 }
-
 } // namespace manotete::inference::tts

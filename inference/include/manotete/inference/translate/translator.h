@@ -20,7 +20,6 @@ class tokenizer;
 } // namespace manotete::inference
 
 namespace manotete::inference::translate {
-
 struct term_view {
     std::string_view source;
     std::string_view target;
@@ -67,5 +66,4 @@ class translator {
 
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::translate

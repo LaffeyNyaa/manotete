@@ -11,7 +11,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 /** One frame's working set of the multi-line editor: the frame, the widget and
     the buffer it edits, plus the flags the split halves hand to each other, so
     no half has to re-derive the geometry or rebuild the style. */
@@ -59,5 +58,4 @@ void text_area_move_to(text_area_session &session, std::size_t offset,
                        bool extend);
 
 void handle_text_area_keys(text_area_session &session);
-
 } // namespace manotete::engine::ui

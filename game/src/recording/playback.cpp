@@ -32,13 +32,10 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 /** Longest frame delta playback accepts; a stall resumes instead of skipping.
  */
 constexpr double max_frame_delta_seconds = 0.25;
-
 } // namespace
 
 struct playback::impl {
@@ -613,5 +610,4 @@ void playback::stop_history_voice() { impl_->voices->stop_history(); }
 bool playback::history_voice_playing() const {
     return impl_->voices->history_playing();
 }
-
 } // namespace manotete::game::recording

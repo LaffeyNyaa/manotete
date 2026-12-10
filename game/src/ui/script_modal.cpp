@@ -13,7 +13,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 bool close_script_dialogs(script_state &state) {
     if (state.message_modal.target > 0.0f) {
         state.message_modal.target = 0.0f;
@@ -139,5 +138,4 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
         state.message_modal.target = 0.0f;
     }
 }
-
 } // namespace manotete::game::ui

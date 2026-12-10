@@ -12,7 +12,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 using manotete::engine::core::sha256;
 using manotete::engine::core::sha256_digest;
 using manotete::engine::platform::file::exists;
@@ -42,7 +41,6 @@ voiceprint_entry make_entry(std::uint32_t revision, const std::string &sample,
                             .model = digest_of(model.c_str()),
                             .embedding = voice_print(count, 0.25f)};
 }
-
 } // namespace
 
 TEST_CASE("a voiceprint survives its file format and the encoder cache",

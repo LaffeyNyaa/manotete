@@ -12,14 +12,11 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 /** Which end of an overlong single line `text_engine::elide` keeps. */
 enum class elide_side { End, Start };
 
 namespace text_detail {
-
 struct text_layout;
-
 } // namespace text_detail
 
 /** Lays out and paints text from the system fonts: it bakes glyphs into a
@@ -110,5 +107,4 @@ class text_engine {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::ui

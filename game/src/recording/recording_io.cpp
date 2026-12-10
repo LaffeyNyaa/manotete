@@ -13,7 +13,6 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::game::recording::recorder_detail {
-
 bool fail(std::string &error, std::string_view key) {
     error = localized(key);
     return false;
@@ -97,5 +96,4 @@ bool append_line(const std::string &path, const std::string &line) {
     lines.push_back(line);
     return append_lines(path, lines);
 }
-
 } // namespace manotete::game::recording::recorder_detail

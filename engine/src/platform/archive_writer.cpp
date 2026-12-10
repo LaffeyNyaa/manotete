@@ -16,9 +16,7 @@
 #include "manotete/engine/platform/file_failure.h"
 
 namespace manotete::engine::platform::archive::detail {
-
 namespace {
-
 constexpr std::uint16_t flag_utf8 = 0x0800;
 constexpr std::uint16_t flag_data_descriptor = 0x0008;
 
@@ -219,7 +217,6 @@ bool write_central_header(zip_writer &writer, const central_record &record) {
     append_u32(header, record.local_offset);
     return write_header(writer, header, record.name);
 }
-
 } // namespace
 
 bool write_zip(const std::string &path, const std::vector<entry> &entries) {
@@ -353,5 +350,4 @@ bool write_zip(const std::string &path, const std::vector<entry> &entries) {
 
     return true;
 }
-
 } // namespace manotete::engine::platform::archive::detail

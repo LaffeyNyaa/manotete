@@ -8,13 +8,10 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 float style_opacity(const dialogue_style &style) {
     return std::clamp(style.opacity, 0.0f, 1.0f);
 }
-
 } // namespace
 
 void typewriter::reset(std::size_t codepoints) {
@@ -133,5 +130,4 @@ void dialogue_body(engine::ui::frame_state &frame,
 
     engine::ui::scroll_area_end(frame, scroll_id, body, text_height, offset);
 }
-
 } // namespace manotete::game::ui

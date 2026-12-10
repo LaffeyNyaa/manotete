@@ -8,7 +8,6 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::net {
-
 /** A character the local player may claim after connecting. `preview` is an
     absolute path so the interface can load it directly; `has_local` says
     whether this machine owns the character files and can provide them. */
@@ -30,5 +29,4 @@ message_claim claim_of(const playable_role &role);
 
 /** True when a claim carries no character to bind. */
 bool claim_empty(const message_claim &claim);
-
 } // namespace manotete::game::net

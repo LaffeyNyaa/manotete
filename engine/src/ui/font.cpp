@@ -9,9 +9,7 @@
 #include FT_FREETYPE_H
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr const char *body_files[] = {
     "msyh.ttc",
     "msyhbd.ttc",
@@ -232,7 +230,6 @@ bool find_fallback(FT_Library library, std::string &out) {
 
     return score > 0;
 }
-
 } // namespace
 
 std::string find_body_path() {
@@ -287,5 +284,4 @@ std::string find_fallback_path() {
     FT_Done_FreeType(library);
     return path;
 }
-
 } // namespace manotete::engine::ui

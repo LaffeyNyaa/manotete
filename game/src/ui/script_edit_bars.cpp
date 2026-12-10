@@ -23,9 +23,7 @@
 #include "manotete/game/video/export.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 using engine::ui::make_text_style;
 using engine::ui::row_height;
 
@@ -220,7 +218,6 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         state.text_line = SIZE_MAX;
     }
 }
-
 } // namespace
 
 void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
@@ -349,5 +346,4 @@ void draw_bars(core::state &game, frame_state &frame, script_state &state,
     draw_bar_row(game, frame, state, alpha, bar.y + 8.0f, true);
     draw_bar_row(game, frame, state, alpha, bar.y + 56.0f, false);
 }
-
 } // namespace manotete::game::ui::script_edit

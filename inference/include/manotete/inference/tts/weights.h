@@ -10,7 +10,6 @@
 #include "manotete/inference/text/tokenizer.h"
 
 namespace manotete::inference::tts {
-
 struct backbone {
     std::unique_ptr<model::gguf> gguf;
     std::unique_ptr<text::tokenizer> tokenizer;
@@ -210,5 +209,4 @@ struct token_map {
     std::int32_t lang_russian;
     std::int32_t lang_spanish;
 };
-
 } // namespace manotete::inference::tts

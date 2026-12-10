@@ -10,7 +10,6 @@
 #include "manotete/engine/ui/text_unicode.h"
 
 namespace manotete::engine::ui::text_detail {
-
 using core::utf8_codepoint;
 using core::utf8_decode;
 using core::utf8_previous;
@@ -135,5 +134,4 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
 
     return {position.row, position.column, x, top};
 }
-
 } // namespace manotete::engine::ui::text_detail

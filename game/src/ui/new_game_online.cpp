@@ -3,7 +3,6 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::ui {
-
 bool sync_voice_options(core::state &game, voice_row_state &rows) {
     bool changed = false;
 
@@ -77,5 +76,4 @@ void draw_online_modals(core::state &game, new_game_state &state) {
 void close_online_voices(new_game_state &state) {
     online_api_dialog::cancel(state.online);
 }
-
 } // namespace manotete::game::ui

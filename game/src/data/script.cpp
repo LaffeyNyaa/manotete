@@ -10,9 +10,7 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 const map *find_map(const store &data, const std::string &id) {
     const auto found = std::ranges::find(data.maps(), id, &map::id);
 
@@ -24,7 +22,6 @@ const character *find_character(const store &data, const std::string &id) {
 
     return found != data.characters().end() ? &*found : nullptr;
 }
-
 } // namespace
 
 int script_document::scene_add(std::string scene_name, int map_scene) {
@@ -189,5 +186,4 @@ std::vector<std::string> script_assets(const script_document &script,
 
     return assets;
 }
-
 } // namespace manotete::game::data

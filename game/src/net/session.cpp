@@ -18,7 +18,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr std::uint64_t chat_timeout_ms = 3000;
 constexpr std::uint64_t connect_timeout_ms = 8000;
 
@@ -67,7 +66,6 @@ void advance_history_voice(session &session_data) {
 
     session_data.stop_history_voice();
 }
-
 } // namespace
 
 void session::update() {
@@ -333,5 +331,4 @@ session::~session() {
 
     map_clear(map);
 }
-
 } // namespace manotete::game::net

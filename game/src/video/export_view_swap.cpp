@@ -6,7 +6,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::video::export_detail {
-
 struct view_swap::impl {
     core::state &game;
     std::unique_ptr<ui::script_state> saved;
@@ -29,5 +28,4 @@ view_swap::view_swap(core::state &game,
     : impl_(std::make_unique<impl>(game, owner)) {}
 
 view_swap::~view_swap() = default;
-
 } // namespace manotete::game::video::export_detail

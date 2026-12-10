@@ -16,9 +16,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::platform::archive::detail {
-
 namespace {
-
 class zip_reader {
   public:
     explicit zip_reader(const std::string &path)
@@ -280,7 +278,6 @@ bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
 
     return false;
 }
-
 } // namespace
 
 bool read_zip(const std::string &path, std::vector<entry> &entries) {
@@ -437,5 +434,4 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
 
     return true;
 }
-
 } // namespace manotete::engine::platform::archive::detail

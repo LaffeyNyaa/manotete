@@ -17,9 +17,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -40,7 +38,6 @@ std::string trim_space(std::string_view text) {
 
     return std::string(text.substr(begin, end - begin + 1));
 }
-
 } // namespace
 
 void draw_rename_dialog(core::state &game, frame_state &frame,
@@ -161,5 +158,4 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
         state.delete_modal.target = 0.0f;
     }
 }
-
 } // namespace manotete::game::ui

@@ -10,7 +10,6 @@ struct ID3D11RenderTargetView;
 struct ID3D11Texture2D;
 
 namespace manotete::engine::gpu::d3d11_detail {
-
 /** The offscreen framebuffers a capture draws into; they exist from
     `capture_surface_begin` until `capture_surface_end`, and only the frames
     between `capture_surface_frame_begin` and `capture_surface_frame_end`
@@ -48,5 +47,4 @@ bool capture_surface_read(ID3D11DeviceContext *context,
                           capture_surface &surface,
                           std::vector<std::uint8_t> &pixels, int &width,
                           int &height);
-
 } // namespace manotete::engine::gpu::d3d11_detail

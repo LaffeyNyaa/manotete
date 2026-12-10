@@ -23,9 +23,7 @@
 #include "manotete/game/ui/screens.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::color;
 using engine::ui::frame_state;
@@ -523,7 +521,6 @@ void handle_escape(frame_state &frame, core::state &game,
 
     core::set_screen(game, core::screen::Menu);
 }
-
 } // namespace
 
 void draw_new(core::state &game) {
@@ -627,5 +624,4 @@ void draw_new(core::state &game) {
 
     draw_online_modals(game, state);
 }
-
 } // namespace manotete::game::ui

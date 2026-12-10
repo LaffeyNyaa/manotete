@@ -10,7 +10,6 @@
 #include <vector>
 
 namespace manotete::engine::platform::file {
-
 /** The kind of filesystem change whose failure the game reports to the player.
  */
 enum class file_operation { Write = 0, Remove, MakeDir, Copy };
@@ -146,5 +145,4 @@ bool rename(const std::string &from, const std::string &to);
 
 bool make_dir(const std::string &path);
 std::string join(std::string_view directory, std::string_view name);
-
 } // namespace manotete::engine::platform::file

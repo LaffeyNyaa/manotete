@@ -3,7 +3,6 @@
 #include <cstdint>
 
 namespace manotete::inference::ops {
-
 /** Elements per quantization super-block of the K-quant formats. */
 inline constexpr int quant_group_size = 256;
 
@@ -22,5 +21,4 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
 /** element_count Q6_K values, a multiple of 256, are dequantized into out. */
 int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
                     float *out);
-
 } // namespace manotete::inference::ops

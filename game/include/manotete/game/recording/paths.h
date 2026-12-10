@@ -4,7 +4,6 @@
 #include <string>
 
 namespace manotete::game::recording {
-
 /** The directory under the user data directory that holds every recording. */
 inline constexpr const char *recordings_directory_name = "recordings";
 
@@ -59,5 +58,4 @@ std::string recording_name(const std::string &room_name,
     counter when needed. */
 std::string unique_recording_name(const std::string &root,
                                   const std::string &name);
-
 } // namespace manotete::game::recording

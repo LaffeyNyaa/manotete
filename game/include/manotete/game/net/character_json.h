@@ -10,7 +10,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::net {
-
 /** One expression a character.json lists, still relative to the character's
     own directory. */
 struct character_expression_json {
@@ -50,5 +49,4 @@ struct character_json {
 /** Parses one character.json; nullopt only when the text is not a JSON object,
     so one mistyped field never discards the rest of the character. */
 std::optional<character_json> parse_character_json(std::string_view text);
-
 } // namespace manotete::game::net

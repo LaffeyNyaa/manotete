@@ -8,7 +8,6 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::net {
-
 message_claim claim_of(const playable_role &role) {
     message_claim claim{};
 
@@ -25,5 +24,4 @@ message_claim claim_of(const playable_role &role) {
 bool claim_empty(const message_claim &claim) {
     return wire_text(claim.character_id, sizeof(claim.character_id)).empty();
 }
-
 } // namespace manotete::game::net

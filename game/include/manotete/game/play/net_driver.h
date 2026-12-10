@@ -16,7 +16,6 @@ struct session;
 } // namespace manotete::game::net
 
 namespace manotete::game::play {
-
 /** Presents a live session to the play screen as its driver. The screen never
     builds a network message itself: the admin packets it asks for go through
     this adapter, which knows the session behind them. */
@@ -73,5 +72,4 @@ class net_driver : public driver {
 
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::play

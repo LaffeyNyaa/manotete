@@ -15,7 +15,6 @@
     from its JSON form, writing it out and reading it back: the manifest shape,
     the two failure constructors and the atomic byte writer. */
 namespace manotete::game::script {
-
 using json = nlohmann::ordered_json;
 
 inline constexpr int package_version = 1;
@@ -40,5 +39,4 @@ json script_to_json(const data::script_document &script);
 json map_to_json(const data::map *map_data);
 const data::map *find_map(const data::store &data, const std::string &id);
 bool script_from_json(const json &root, data::script_document &out);
-
 } // namespace manotete::game::script

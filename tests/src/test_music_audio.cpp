@@ -14,7 +14,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace file = manotete::engine::platform::file;
 
 using namespace manotete::engine::media;
@@ -58,7 +57,6 @@ double correlation(const stereo_clip &decoded,
 
     return product / std::sqrt(decoded_energy * source_energy);
 }
-
 } // namespace
 
 TEST_CASE("the loudness helpers scale to the playback reference",

@@ -12,7 +12,6 @@
 #include "manotete/engine/core/term.h"
 
 namespace manotete::engine::inference {
-
 using term = core::term;
 
 /** Speech synthesis and translation backed by the shared inference library. */
@@ -108,5 +107,4 @@ class bridge {
 
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::inference

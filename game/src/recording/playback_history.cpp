@@ -20,7 +20,6 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording::playback_detail {
-
 struct replay_history::impl {
     engine::core::task_pool *workers = nullptr;
     engine::media::audio *audio = nullptr;
@@ -192,5 +191,4 @@ void replay_history::advance(std::uint64_t now) {
 
     impl_->finish();
 }
-
 } // namespace manotete::game::recording::playback_detail

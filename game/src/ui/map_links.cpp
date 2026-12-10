@@ -7,7 +7,6 @@
 
 namespace manotete::game::ui {
 namespace {
-
 bool same_floor(float a, float b) {
     return std::lround(a / data::floor_height) ==
            std::lround(b / data::floor_height);
@@ -55,5 +54,4 @@ std::vector<link_request> link_requests(const data::map &map_data,
 
     return requests;
 }
-
 } // namespace manotete::game::ui

@@ -14,12 +14,10 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 void zero(gpu::device &device, gpu::buffer_id id, const float *zeros,
           std::size_t elements) {
     device.buffer_upload(id, zeros, elements * sizeof(float), 0);
 }
-
 } // namespace
 
 pipeline::pipeline() = default;
@@ -188,5 +186,4 @@ int gpu_code2wav_decode(const decoder &cw, pipeline &tg,
         return -1;
     }
 }
-
 } // namespace manotete::inference::tts

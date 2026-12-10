@@ -19,9 +19,7 @@
 #include "manotete/game/video/export.h"
 
 namespace manotete::game::ui::script_export {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -221,7 +219,6 @@ void draw_progress_cancel(frame_state &frame, video_export_session &session,
     frame.interactive = was_interactive;
     frame.blocked = was_blocked;
 }
-
 } // namespace
 
 void draw_progress(core::state &game) {
@@ -279,5 +276,4 @@ void draw_progress(core::state &game) {
 
     draw_progress_cancel(frame, session, footer, opacity, current.terminal);
 }
-
 } // namespace manotete::game::ui::script_export

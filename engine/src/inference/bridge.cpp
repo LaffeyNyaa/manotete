@@ -30,9 +30,7 @@
 #include "manotete/inference/api.h"
 
 namespace manotete::engine::inference {
-
 namespace {
-
 using detail::cancel_trampoline;
 using detail::cancel_userdata;
 using detail::chunk_handler;
@@ -76,7 +74,6 @@ Fn load_function(SDL_SharedObject *module, const char *name) {
     std::memcpy(&fn, &address, sizeof(fn));
     return fn;
 }
-
 } // namespace
 
 struct bridge::impl {
@@ -552,5 +549,4 @@ bool bridge::translate(const std::string &text,
 
     return true;
 }
-
 } // namespace manotete::engine::inference

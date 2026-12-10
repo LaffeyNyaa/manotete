@@ -7,7 +7,6 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 /** Width the centered panel of the join and loading screens takes, shared so
     both present the same measure. */
 inline constexpr float lobby_panel_width = 640.0f;
@@ -24,5 +23,4 @@ rect lobby_panel_box(const frame_state &frame, float content_height,
                      float padding);
 
 void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity);
-
 } // namespace manotete::game::ui

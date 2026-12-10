@@ -12,9 +12,7 @@
 #include <curl/curl.h>
 
 namespace manotete::engine::online {
-
 namespace {
-
 constexpr long low_speed_limit_bytes_per_second = 1;
 constexpr long low_speed_time_seconds = 60;
 
@@ -108,7 +106,6 @@ struct easy_handle_deleter {
 struct header_list_deleter {
     void operator()(curl_slist *list) const { curl_slist_free_all(list); }
 };
-
 } // namespace
 
 struct http_client::impl {};
@@ -208,5 +205,4 @@ http_result http_client::send(
 
     return result;
 }
-
 } // namespace manotete::engine::online

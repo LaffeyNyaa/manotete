@@ -20,11 +20,8 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
-
 namespace {
-
 namespace key = engine::i18n::key;
-
 } // namespace
 
 struct export_job::impl {
@@ -174,5 +171,4 @@ const std::string &export_job::error_path() const {
 const std::string &export_job::error_detail() const {
     return impl_->state.failure_detail;
 }
-
 } // namespace manotete::game::video

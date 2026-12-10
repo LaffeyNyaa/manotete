@@ -5,7 +5,6 @@
 #include "shaders_embedded.h"
 
 namespace manotete::inference::gpu {
-
 std::size_t shader_count() {
     return sizeof(shader_list) / sizeof(shader_list[0]);
 }
@@ -29,5 +28,4 @@ const shader *find_shader(std::string_view name) {
 
     return nullptr;
 }
-
 } // namespace manotete::inference::gpu

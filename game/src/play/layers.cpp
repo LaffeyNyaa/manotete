@@ -3,7 +3,6 @@
 #include <array>
 
 namespace manotete::game::play {
-
 constexpr std::array<play_layer_rule, 18> play_layer_rules{{
     {&ui::play_state::history_open, &ui::play_state::history,
      play_layer_kind::Panel},
@@ -97,5 +96,4 @@ bool any_play_layer_visible(const ui::play_state &state) {
 
     return false;
 }
-
 } // namespace manotete::game::play

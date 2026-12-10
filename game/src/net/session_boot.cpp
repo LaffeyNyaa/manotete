@@ -24,7 +24,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr float boot_progress_bind = 0.02f;
 constexpr float boot_progress_hash_from = 0.03f;
 constexpr float boot_progress_hash_span = 0.07f;
@@ -362,7 +361,6 @@ void clone_host_voices(session &session_data) {
     session_data.boot = boot_step::Done;
     session_data.current_stage = stage::Preview;
 }
-
 } // namespace
 
 void advance_boot(session &session_data) {
@@ -487,5 +485,4 @@ std::string_view boot_detail_key(const session &session_data) {
 
     return engine::i18n::key::netWaitingServer;
 }
-
 } // namespace manotete::game::net

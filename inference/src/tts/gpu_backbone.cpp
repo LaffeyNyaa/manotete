@@ -10,7 +10,6 @@
 
 namespace manotete::inference::tts {
 namespace {
-
 gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
     return tg.device->arena_alloc(static_cast<std::size_t>(elements) *
                                       sizeof(float),
@@ -185,7 +184,6 @@ int prefix_batch(backbone &bb, pipeline &tg, const float *rows, int seq,
     return gpu_backbone_forward(bb, tg, rows, seq, positions.data(), out_state,
                                 logits);
 }
-
 } // namespace
 
 int gpu_backbone_prefill(backbone &bb, pipeline &tg, prompt_cache &cache,
@@ -407,5 +405,4 @@ int gpu_backbone_logits(const backbone &bb, pipeline &tg, const float *h_state,
 }
 
 void gpu_backbone_reset(pipeline &tg) { tg.backbone_n_kv = 0; }
-
 } // namespace manotete::inference::tts

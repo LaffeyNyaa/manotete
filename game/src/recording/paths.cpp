@@ -13,9 +13,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 constexpr int year_width = 4;
 constexpr int component_width = 2;
 constexpr int millisecond_width = 3;
@@ -76,7 +74,6 @@ std::vector<std::string> existing_directories(const std::string &root) {
     return engine::platform::file::entries(
         root, "*", engine::platform::file::entry_filter::Directories);
 }
-
 } // namespace
 
 std::string recordings_root(const std::string &user_dir) {
@@ -156,5 +153,4 @@ std::string unique_recording_name(const std::string &root,
 bool format_version_supported(int version) {
     return version == legacy_format_version || version == format_version;
 }
-
 } // namespace manotete::game::recording

@@ -7,9 +7,7 @@
 #include <system_error>
 
 namespace manotete::tests {
-
 namespace {
-
 constexpr int temp_dir_attempts = 128;
 
 std::string create_temp_dir() {
@@ -35,7 +33,6 @@ std::string create_temp_dir() {
 
     throw std::runtime_error("failed to create a unique temporary directory");
 }
-
 } // namespace
 
 struct temp_dir::impl {
@@ -56,5 +53,4 @@ void remove_temp_dir(const std::string &path) {
     std::error_code error;
     std::filesystem::remove_all(path, error);
 }
-
 } // namespace manotete::tests

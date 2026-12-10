@@ -10,7 +10,6 @@
 #include "manotete/engine/ui/widget_common.h"
 
 namespace manotete::engine::ui {
-
 using namespace widget_detail;
 
 bool frame_state::approach(float &value, float target, float speed) {
@@ -384,5 +383,4 @@ modal_scope::modal_scope(frame_state &target, float opacity, bool block_input)
     : impl_(std::make_unique<impl>(target, opacity, block_input)) {}
 
 modal_scope::~modal_scope() = default;
-
 } // namespace manotete::engine::ui

@@ -16,9 +16,7 @@
 #include "manotete/engine/online/request.h"
 
 namespace manotete::engine::online {
-
 namespace {
-
 constexpr const char *base_url = "https://tokenhub.tencentmaas.com";
 constexpr const char *translation_path = "/v1/api/translations";
 constexpr std::size_t reference_limit = 10;
@@ -102,7 +100,6 @@ bool read_content(const nlohmann::json &body, std::string &out_text) {
     out_text = reply["content"].get<std::string>();
     return !out_text.empty();
 }
-
 } // namespace
 
 struct tokenhub_client::impl {
@@ -162,5 +159,4 @@ bool tokenhub_client::translate(const std::string &api_key,
         return false;
     }
 }
-
 } // namespace manotete::engine::online

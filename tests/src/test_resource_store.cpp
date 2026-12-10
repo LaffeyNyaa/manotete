@@ -15,7 +15,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace core = manotete::engine::core;
 namespace data = manotete::game::data;
 namespace net = manotete::game::net;
@@ -41,7 +40,6 @@ bool deliver(net::resource_store &store, int idx, const std::string &payload) {
 
     return store.receive_chunk(idx, 0, 1, sz, 0, buf, sz, &done) && done;
 }
-
 } // namespace
 
 TEST_CASE("resource accounting, cache trust and index lookups",

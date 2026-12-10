@@ -20,7 +20,6 @@
 #endif
 
 namespace manotete::apps {
-
 int run_windowed(const command_line &args) {
     manotete::engine::platform::app::config app_config;
 
@@ -94,5 +93,4 @@ int run_windowed(const command_line &args) {
 
     return 0;
 }
-
 } // namespace manotete::apps

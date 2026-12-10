@@ -14,7 +14,6 @@
 #include "manotete/engine/platform/paths.h"
 
 namespace manotete::engine::inference::detail {
-
 void copy_term_text(char (&destination)[256], const std::string &text) {
     const std::size_t length = std::min(text.size(), sizeof(destination) - 1);
 
@@ -77,5 +76,4 @@ std::string digest_memo_directory() {
 
     return platform::file::join(user, "cache/digests");
 }
-
 } // namespace manotete::engine::inference::detail

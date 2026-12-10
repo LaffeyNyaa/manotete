@@ -17,7 +17,6 @@
 
 namespace manotete::engine::video::video_detail {
 namespace {
-
 constexpr std::size_t max_pending_bytes = 32u * 1024u * 1024u;
 
 bool is_content_uri(const std::string &path) {
@@ -55,7 +54,6 @@ std::string make_temp_path() {
 
     return platform::file::join(directory, name);
 }
-
 } // namespace
 
 struct android_muxer::impl {
@@ -244,5 +242,4 @@ void android_muxer::abort() {
         impl_->temp.clear();
     }
 }
-
 } // namespace manotete::engine::video::video_detail

@@ -19,9 +19,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 constexpr float return_menu_confirm_speed = 5.0f;
 
 bool consume_enter(frame_state &frame) {
@@ -246,7 +244,6 @@ void draw_play_loading(frame_state &frame) {
 
     frame.blocked = true;
 }
-
 } // namespace
 
 void send_play_chat(core::state &game, play_state &state) {
@@ -400,5 +397,4 @@ void draw_play(core::state &game) {
             });
     }
 }
-
 } // namespace manotete::game::ui

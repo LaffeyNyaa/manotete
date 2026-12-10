@@ -11,13 +11,10 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 int frame_count_for(double seconds, int frame_rate) {
     return std::max(1, static_cast<int>(std::ceil(seconds * frame_rate)));
 }
-
 } // namespace
 
 void play_line_music(core::state &game, script_state &state,
@@ -102,5 +99,4 @@ void start_preview_line(core::state &game, script_state &state,
         state.voice_mode = voice_preview_mode::None;
     }
 }
-
 } // namespace manotete::game::ui::script_edit

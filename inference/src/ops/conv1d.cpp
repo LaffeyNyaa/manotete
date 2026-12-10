@@ -7,9 +7,7 @@
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
-
 namespace {
-
 constexpr int conv_block_floats = 16384;
 
 int conv_row_block(int row_elems) {
@@ -38,7 +36,6 @@ class scratch_guard {
     arena &memory_;
     std::size_t mark_;
 };
-
 } // namespace
 
 int conv1d(const float *x, const void *weights, const float *bias,
@@ -145,5 +142,4 @@ int conv1d(const float *x, const void *weights, const float *bias,
 
     return 0;
 }
-
 } // namespace manotete::inference::ops

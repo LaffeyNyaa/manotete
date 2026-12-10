@@ -19,9 +19,7 @@
 #include "locales_embedded.h"
 
 namespace manotete::engine::core {
-
 namespace {
-
 using json = nlohmann::ordered_json;
 
 /** The chat model each provider falls back to while none is stored. The
@@ -98,7 +96,6 @@ void fill_online_defaults(settings &target) {
         }
     }
 }
-
 } // namespace
 
 settings defaults() {
@@ -403,5 +400,4 @@ bool save(const settings &source, const std::string &path) {
         return false;
     }
 }
-
 } // namespace manotete::engine::core

@@ -25,9 +25,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::text_style;
 
@@ -166,7 +164,6 @@ const std::string &send_label(core::state &game, play_state &state) {
 
     return label;
 }
-
 } // namespace
 
 void draw_play_dialog(core::state &game, frame_state &frame,
@@ -450,5 +447,4 @@ void draw_play_dialog(core::state &game, frame_state &frame,
         send_play_chat(game, state);
     }
 }
-
 } // namespace manotete::game::ui

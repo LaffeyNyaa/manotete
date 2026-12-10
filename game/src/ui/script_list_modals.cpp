@@ -22,9 +22,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_list {
-
 namespace {
-
 using engine::ui::text_align;
 namespace theme = engine::ui::theme;
 
@@ -151,7 +149,6 @@ void draw_name_error(frame_state &frame, std::string_view error, float left,
                          theme::small_size, theme::error.scaled_alpha(opacity),
                          text_align::Left, dialog_error_height));
 }
-
 } // namespace
 
 void request_create(script_state &state) {
@@ -399,5 +396,4 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
         confirm_rename(game, state);
     }
 }
-
 } // namespace manotete::game::ui::script_list

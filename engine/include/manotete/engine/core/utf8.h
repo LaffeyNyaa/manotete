@@ -5,7 +5,6 @@
 #include <string_view>
 
 namespace manotete::engine::core {
-
 /** The byte offset just past the code point starting at `offset`; a truncated
     sequence advances by one byte so callers always make progress. */
 std::size_t utf8_next(std::string_view text, std::size_t offset);
@@ -56,5 +55,4 @@ char ascii_lower(char character);
 
 /** `text` with every ASCII letter folded to lowercase. */
 std::string ascii_lower(std::string_view text);
-
 } // namespace manotete::engine::core

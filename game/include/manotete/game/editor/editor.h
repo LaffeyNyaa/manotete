@@ -10,7 +10,6 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::editor {
-
 inline constexpr float map_scale = 80.0f;
 inline constexpr float map_top = 58.0f;
 inline constexpr float zoom_min = 0.4f;
@@ -119,5 +118,4 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path);
 
 /** Collects a finished conversion and applies it to the edited data. */
 void poll_import(core::state &game);
-
 } // namespace manotete::game::editor

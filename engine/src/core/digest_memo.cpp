@@ -17,7 +17,6 @@
 
 namespace manotete::engine::core {
 namespace {
-
 constexpr char memo_magic[] = "MANOTETEDMEM";
 constexpr std::uint32_t memo_revision = 1;
 constexpr char memo_extension[] = ".bin";
@@ -54,7 +53,6 @@ std::optional<digest_memo_entry> read_memo(const std::string &path) {
         return std::nullopt;
     }
 }
-
 } // namespace
 
 std::string digest_memo_file_name(const std::string &path) {
@@ -167,5 +165,4 @@ sha256_digest digest_memo::digest(const std::string &path) {
     api.session.emplace(path, result);
     return result;
 }
-
 } // namespace manotete::engine::core

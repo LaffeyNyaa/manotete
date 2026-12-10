@@ -4,7 +4,6 @@
 #include <string>
 
 namespace manotete::apps {
-
 /** What a launch does before any window exists. */
 enum class launch_mode { Windowed = 0, Import, Map };
 
@@ -19,5 +18,4 @@ struct command_line {
 /** Reports why a command line was refused and returns nothing, so a mistyped
     launch exits instead of opening a window. */
 std::optional<command_line> parse_command_line(int argc, char *argv[]);
-
 } // namespace manotete::apps

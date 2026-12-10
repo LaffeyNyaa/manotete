@@ -12,7 +12,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 using json = nlohmann::json;
 
 /** The scene index whose folded display name matches `name`, or SIZE_MAX; an
@@ -115,7 +114,6 @@ const tone_token_entry *tone_token_find(std::string_view token) {
 
     return nullptr;
 }
-
 } // namespace
 
 std::string_view bot_gender_word(data::gender_kind gender) {
@@ -611,5 +609,4 @@ std::vector<engine::online::chat_message> bot_compression_messages(
 
     return messages;
 }
-
 } // namespace manotete::game::net

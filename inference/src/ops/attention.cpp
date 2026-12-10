@@ -10,9 +10,7 @@
 #include "manotete/inference/ops/quant.h"
 
 namespace manotete::inference::ops {
-
 namespace {
-
 constexpr int fa_block = 64;
 constexpr float fa_max_offset = 3.0f * 0.6931f;
 constexpr float fa_init_max = -1.70141184e38f;
@@ -113,7 +111,6 @@ void attention_row_fa(const float *q, const float *k, const float *v,
         out[d] *= lrcp;
     }
 }
-
 } // namespace
 
 struct kv_cache::impl {
@@ -218,7 +215,6 @@ float *kv_cache::v() { return impl_->v.data(); }
 const float *kv_cache::v() const { return impl_->v.data(); }
 
 namespace {
-
 /** Cache geometry shared by the causal grouped query attention variants. */
 struct attention_kv_plan {
     int head_dim;
@@ -275,7 +271,6 @@ void attention_kv_rows(const float *q, int n_q_head, int seq_q, float *out,
         }
     }
 }
-
 } // namespace
 
 int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
@@ -352,5 +347,4 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
 
     return 0;
 }
-
 } // namespace manotete::inference::ops

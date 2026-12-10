@@ -6,11 +6,9 @@
 #include "manotete/inference/tts/state.h"
 
 namespace manotete::inference::tts {
-
 using ops::packed_weight;
 
 namespace {
-
 std::size_t pad(std::size_t bytes) {
     return bytes + ((16u - (bytes & 15u)) & 15u);
 }
@@ -104,7 +102,6 @@ void push_affine(gpu::device *device, affine &af, const packed_weight *weight,
 
     push_param(device, *bias, bias_count, &af.bias, total);
 }
-
 } // namespace
 
 void collect(const decoder &cw, gpu::device *device, code2wav_decoder &dev,
@@ -421,5 +418,4 @@ std::size_t code2wav_arena_bytes(const decoder &cw) {
 
     return peak * sizeof(float);
 }
-
 } // namespace manotete::inference::tts

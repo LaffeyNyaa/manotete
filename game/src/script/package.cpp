@@ -18,9 +18,7 @@
 #include "manotete/game/script/package_parts.h"
 
 namespace manotete::game::script {
-
 namespace {
-
 namespace fs = std::filesystem;
 
 using engine::platform::file::native_path;
@@ -30,7 +28,6 @@ bool ensure_parent(const std::string &file_path) {
     fs::create_directories(native_path(file_path).parent_path(), error);
     return !error;
 }
-
 } // namespace
 
 package_result fail(std::string_view key) {
@@ -126,5 +123,4 @@ package_result export_script(const data::store &data,
     result.ok = true;
     return result;
 }
-
 } // namespace manotete::game::script

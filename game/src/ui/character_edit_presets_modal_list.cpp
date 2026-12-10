@@ -19,9 +19,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -150,7 +148,6 @@ bool draw_preset_row(frame_state &frame, const rect &list_box, const rect &row,
 
     return pressed;
 }
-
 } // namespace
 
 /** Lays out the left preset-name column inside its framed panel and reports the
@@ -227,5 +224,4 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
 
     return pressed;
 }
-
 } // namespace manotete::game::ui

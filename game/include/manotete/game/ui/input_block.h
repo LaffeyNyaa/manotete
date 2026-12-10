@@ -7,7 +7,6 @@ struct frame_state;
 }
 
 namespace manotete::game::ui {
-
 /** Keeps every control drawn inside its scope from reacting, as under a modal
     or a full-screen panel. */
 class input_block {
@@ -22,5 +21,4 @@ class input_block {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::ui

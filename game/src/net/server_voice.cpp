@@ -23,7 +23,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Collects the glossary terms that appear in `text`. */
 std::vector<data::term> match_terms(std::string_view text,
                                     const std::vector<data::term> &terms) {
@@ -82,11 +81,9 @@ void voice_stream_store(server_state &state,
 
     state.voice_streams.push_back(record);
 }
-
 } // namespace
 
 namespace server_detail {
-
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
                          std::int32_t scene, const std::string &text,
                          const session_character &character_data,
@@ -457,6 +454,5 @@ void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker) {
                       return stream.speaker == speaker;
                   });
 }
-
 } // namespace server_detail
 } // namespace manotete::game::net

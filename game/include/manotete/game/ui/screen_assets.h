@@ -7,7 +7,6 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::ui {
-
 /** Requests the screen's textures and reports when all have settled. */
 bool screen_assets_ready(core::state &game, core::screen target);
 
@@ -25,5 +24,4 @@ bool screen_paths_ready(core::state &game,
                         const std::vector<std::string> &paths);
 
 void release_screen_assets(core::state &game, core::screen from);
-
 } // namespace manotete::game::ui

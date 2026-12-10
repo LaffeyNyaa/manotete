@@ -6,7 +6,6 @@
 #include "manotete/inference/ops/tensor.h"
 
 namespace manotete::inference::ops {
-
 inline constexpr int quant_scale_size = 12;
 inline constexpr int q4_k_block_bytes = 144;
 inline constexpr int q6_k_block_bytes = 210;
@@ -42,5 +41,4 @@ void quant_scale_min_k4(int index, const std::uint8_t *scales,
 int weight_dequant_rows(const void *weights, weight_type type,
                         std::uint64_t row_elems, std::uint64_t row_begin,
                         std::uint64_t row_count, float *dst);
-
 } // namespace manotete::inference::ops

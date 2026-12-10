@@ -6,9 +6,7 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::core {
-
 namespace {
-
 bool matches(const std::string &value, std::string_view expected) {
     return std::string_view(value) == expected;
 }
@@ -45,7 +43,6 @@ void store_lobby_settings(state &game) {
 
     game.settings.nickname = game.nickname_buffer.data();
 }
-
 } // namespace
 
 bool remap_lobby_character(state &game, std::string_view old_id,
@@ -81,5 +78,4 @@ void save_settings(state &game) {
     store_lobby_settings(game);
     engine::core::save(game.settings, game.settings_path);
 }
-
 } // namespace manotete::game::core

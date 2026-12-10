@@ -36,9 +36,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::i18n::tr;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -420,7 +418,6 @@ void open_scene_at(core::state &game, frame_state &frame, map_state &view,
     stop_music_preview(game);
     core::set_screen(game, core::screen::SceneEdit);
 }
-
 } // namespace
 
 void draw_map_edit(core::state &game) {
@@ -499,5 +496,4 @@ void draw_map_edit(core::state &game) {
     guard.reset();
     draw_modals(game, frame, view);
 }
-
 } // namespace manotete::game::ui

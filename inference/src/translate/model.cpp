@@ -15,11 +15,9 @@
 
 namespace manotete::inference::translate {
 namespace {
-
 constexpr float repeat_penalty = 1.05F;
 constexpr std::int32_t penalty_last_n = 64;
 constexpr std::uint32_t seed = 42;
-
 } // namespace
 
 struct translator::impl {
@@ -164,5 +162,4 @@ ops::sampler_params model_default_params(const model_state &state) {
     params.seed = seed;
     return params;
 }
-
 } // namespace manotete::inference::translate

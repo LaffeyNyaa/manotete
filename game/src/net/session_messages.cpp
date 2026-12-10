@@ -18,7 +18,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Turns a guest away while the host has not reached its role cards, so nobody
     can look into a room that is still being set up. The client turns the key
     into its own language, the way it does for every rejection. */
@@ -66,7 +65,6 @@ void handle_client_message(session &session_data, std::uint32_t type,
         break;
     }
 }
-
 } // namespace
 
 void client_send_on(session &session_data, msg type, const void *data,
@@ -210,5 +208,4 @@ void handle_net_event(session &session_data, bool from_server,
         break;
     }
 }
-
 } // namespace manotete::game::net

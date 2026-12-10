@@ -13,9 +13,7 @@
 #include "manotete/engine/ui/font.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr std::size_t read_chunk_size = 64 * 1024;
 
 /** `required` marks the body font: losing it leaves the interface with no text
@@ -64,7 +62,6 @@ std::shared_ptr<const font_blob> read_blob(const std::string &path,
     blob->bytes = std::move(bytes);
     return blob;
 }
-
 } // namespace
 
 font_set load_font_set() {
@@ -91,5 +88,4 @@ font_set load_font_set() {
 
     return fonts;
 }
-
 } // namespace manotete::engine::ui

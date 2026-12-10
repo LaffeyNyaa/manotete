@@ -7,7 +7,6 @@
 #include "manotete/game/data/model.h"
 
 namespace {
-
 using namespace manotete::game::data;
 
 map two_scene_map() {
@@ -16,7 +15,6 @@ map two_scene_map() {
     value.scene_add("b", 0.0f, 0.0f, 0.0f, 0.0f);
     return value;
 }
-
 } // namespace
 
 TEST_CASE("a character keeps its expression, term and preset lists", "[data]") {

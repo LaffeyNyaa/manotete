@@ -19,9 +19,7 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording::playback_detail {
-
 namespace {
-
 /** How far ahead of the playhead a voice is decoded, so it starts on time. */
 constexpr std::uint64_t voice_preload_ms = 2000;
 
@@ -34,7 +32,6 @@ std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
 
     return std::min(time_ms - voice.start_ms, voice.duration_ms);
 }
-
 } // namespace
 
 struct replay_timeline::impl {
@@ -388,5 +385,4 @@ bool replay_timeline::active(std::uint64_t time_ms) const {
 
     return false;
 }
-
 } // namespace manotete::game::recording::playback_detail

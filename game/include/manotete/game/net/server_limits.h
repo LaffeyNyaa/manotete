@@ -4,7 +4,6 @@
 #include <cstdint>
 
 namespace manotete::game::net {
-
 inline constexpr std::uint32_t server_chunks_per_frame = 24;
 inline constexpr std::uint32_t server_chat_cooldown_ms = 5000;
 
@@ -114,5 +113,4 @@ inline constexpr std::uint64_t server_voice_stall_ms = 500;
     speech, so the client's audio buffer never still plays the last samples
     when the bot starts talking. */
 inline constexpr std::uint64_t server_voice_tail_margin_ms = 200;
-
 } // namespace manotete::game::net

@@ -14,9 +14,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
-
 namespace {
-
 constexpr float transition_speed = 4.0f;
 
 bool screen_has_session(screen target) {
@@ -55,7 +53,6 @@ void release_transition_assets(core::state &game, screen from, screen to) {
                                             : screen::MapEdit);
     }
 }
-
 } // namespace
 
 void stop_music(core::state &game) {
@@ -175,5 +172,4 @@ void apply_display_mode(core::state &game, int display_mode) {
     game.fullscreen = fullscreen;
     SDL_SetWindowFullscreen(game.app->window(), fullscreen);
 }
-
 } // namespace manotete::game::core

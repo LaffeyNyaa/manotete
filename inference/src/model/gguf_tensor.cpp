@@ -12,7 +12,6 @@
 
 namespace manotete::inference::model {
 namespace {
-
 constexpr std::uint64_t max_dims = 4;
 constexpr std::uint64_t ggml_type_count = 43;
 constexpr std::uint64_t chunk_size = 1ULL << 20;
@@ -54,7 +53,6 @@ std::uint64_t tensor_data_start(std::uint64_t data_offset,
 
     return absolute_offset;
 }
-
 } // namespace
 
 void gguf_tensors_read(gguf_state &state, reader &rd, std::uint64_t count) {
@@ -263,5 +261,4 @@ std::optional<ggml_type_info> gguf::tensor_type_info(std::uint32_t type) {
 
     return ggml_type_info{entry.block_elements, entry.block_bytes};
 }
-
 } // namespace manotete::inference::model

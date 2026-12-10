@@ -23,9 +23,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 template <typename Cleanup> class scope_guard {
   public:
     explicit scope_guard(Cleanup cleanup) : cleanup_(std::move(cleanup)) {}
@@ -210,7 +208,6 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
 
     return ogg_stream_info{rate, frames};
 }
-
 } // namespace
 
 stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
@@ -420,7 +417,6 @@ void encode_ogg(const std::string &path, const float *samples,
 }
 
 namespace audio_detail {
-
 void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
                       std::string path) {
     const std::unique_ptr<ogg_stream> decoded = try_open_ogg(path);
@@ -497,7 +493,5 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         stream->write.store(write, std::memory_order_release);
     }
 }
-
 } // namespace audio_detail
-
 } // namespace manotete::engine::media

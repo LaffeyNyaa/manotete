@@ -8,9 +8,7 @@
 
 namespace manotete::inference::model {
 namespace {
-
 constexpr std::uint64_t max_string_length = 1024ULL * 1024ULL * 1024ULL;
-
 } // namespace
 
 void gguf_read_exact(reader &rd, void *dst, std::uint64_t size) {
@@ -77,5 +75,4 @@ std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment) {
 
     return (value + alignment - 1) & ~(alignment - 1);
 }
-
 } // namespace manotete::inference::model

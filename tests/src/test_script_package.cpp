@@ -13,7 +13,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace i18n_keys = manotete::engine::i18n::key;
 namespace file = manotete::engine::platform::file;
 
@@ -23,7 +22,6 @@ using manotete::game::script::import_script;
 using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
-
 } // namespace
 
 TEST_CASE("a script package round trips and rejects what it cannot place",

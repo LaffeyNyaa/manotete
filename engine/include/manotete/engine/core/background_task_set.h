@@ -5,7 +5,6 @@
 #include <memory>
 
 namespace manotete::engine::core {
-
 /** A set of joinable threads an owner starts for one-off background jobs. The
     owner keeps the work off the main thread but still has a deterministic place
     to close the threads: reap joins and frees the workers that already
@@ -48,5 +47,4 @@ class background_task_set {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::core

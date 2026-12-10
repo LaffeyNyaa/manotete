@@ -19,9 +19,7 @@
 #include "manotete/engine/video/yuv420.h"
 
 namespace manotete::engine::video::video_detail {
-
 namespace {
-
 constexpr std::int64_t time_base = 1'000'000;
 
 constexpr int audio_rate = 48'000;
@@ -632,7 +630,6 @@ void android_encoder::teardown() {
     release_codecs();
     muxer_.abort();
 }
-
 } // namespace
 
 std::unique_ptr<platform_encoder> create_platform_encoder() {
@@ -640,5 +637,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder() {
 }
 
 bool platform_encoder_available() { return true; }
-
 } // namespace manotete::engine::video::video_detail

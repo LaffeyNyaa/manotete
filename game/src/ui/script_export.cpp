@@ -34,9 +34,7 @@
 #include "manotete/game/video/export.h"
 
 namespace manotete::game::ui::script_export {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -406,7 +404,6 @@ void draw_overwrite_prompt(core::state &game, video_export_session &session,
         session.overwrite_pending = false;
     }
 }
-
 } // namespace
 
 void open_settings(core::state &game) {
@@ -546,5 +543,4 @@ void update(core::state &game) {
     session.cancelling = false;
     session.progress_title.clear();
 }
-
 } // namespace manotete::game::ui::script_export

@@ -7,11 +7,9 @@
 #include "manotete/game/data/model.h"
 
 namespace {
-
 using manotete::game::core::remembered_floor_index;
 using manotete::game::data::floor_height;
 using manotete::game::data::map;
-
 } // namespace
 
 TEST_CASE("map floors remember the editor storey and empty scene by scene",

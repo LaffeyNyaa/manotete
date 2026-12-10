@@ -7,7 +7,6 @@
 #include <vector>
 
 namespace manotete::engine::media {
-
 /** A decoded RGBA8 image in CPU memory. */
 struct image {
     std::vector<std::uint8_t> pixels;
@@ -36,5 +35,4 @@ struct image {
         pipeline. Decoded images are straight alpha. */
     void premultiply_alpha();
 };
-
 } // namespace manotete::engine::media

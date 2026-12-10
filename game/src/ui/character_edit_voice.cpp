@@ -15,9 +15,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -31,7 +29,6 @@ std::string_view file_name(std::string_view path) {
 
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
-
 } // namespace
 
 void draw_voice_sample(core::state &game, frame_state &frame,
@@ -98,5 +95,4 @@ void draw_fish_voice(core::state &game, frame_state &frame,
         game.data->character_save(entry);
     }
 }
-
 } // namespace manotete::game::ui

@@ -8,7 +8,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -48,5 +47,4 @@ void draw_left_column(core::state &game, frame_state &frame,
 
 /** Draws the chrome around the stage, fading it in and out with the pointer. */
 void draw_script_edit_panels(core::state &game);
-
 } // namespace manotete::game::ui::script_edit

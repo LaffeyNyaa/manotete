@@ -8,11 +8,8 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::platform::file {
-
 namespace {
-
 constexpr std::size_t max_recorded_failures = 8;
-
 } // namespace
 
 struct failure_queue::impl {
@@ -86,5 +83,4 @@ void record_failure(file_operation operation, const std::string &path,
 std::optional<file_failure> take_failure() {
     return failure_queue::instance().take();
 }
-
 } // namespace manotete::engine::platform::file

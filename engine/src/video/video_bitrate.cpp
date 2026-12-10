@@ -4,7 +4,6 @@
 #include <cstdint>
 
 namespace manotete::engine::video::video_detail {
-
 std::uint32_t video_bitrate(int width, int height, int frame_rate) {
     const std::int64_t pixels_per_second =
         static_cast<std::int64_t>(width) * height * frame_rate;
@@ -14,5 +13,4 @@ std::uint32_t video_bitrate(int width, int height, int frame_rate) {
     return static_cast<std::uint32_t>(
         std::clamp(target, min_video_bitrate, max_video_bitrate));
 }
-
 } // namespace manotete::engine::video::video_detail

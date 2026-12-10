@@ -14,7 +14,6 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace manotete::engine::ui {
-
 using namespace widget_detail;
 
 using core::utf8_byte_at;
@@ -23,7 +22,6 @@ using core::utf8_next;
 using core::utf8_previous;
 
 namespace {
-
 /** Rebuilds the bullet run a password field paints; the field caches it because
     the run only changes with the code point count of the real text, which a
     frame that merely moves the caret must not pay for. */
@@ -353,7 +351,6 @@ void draw_field(frame_state &frame, widget_id id, const rect &box,
 
     frame.draw->pop_clip();
 }
-
 } // namespace
 
 bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
@@ -446,5 +443,4 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     return result;
 }
-
 } // namespace manotete::engine::ui

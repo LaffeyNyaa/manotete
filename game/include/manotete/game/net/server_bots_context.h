@@ -7,9 +7,7 @@
     transcript before it builds its request, while the lifecycle sources reset
     the same watermark, so one definition keeps both halves in step. */
 namespace manotete::game::net {
-
 /** Copies every context entry the transcript does not hold yet into it, in
     ordinal order, then caps the retained host-side window. */
 void bot_fold_entries(server_bot &bot);
-
 } // namespace manotete::game::net

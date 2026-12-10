@@ -25,9 +25,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 constexpr float history_name_height = 28.0f;
 constexpr int history_text_size = 20;
 constexpr float history_text_line = 26.0f;
@@ -83,7 +81,6 @@ std::uint64_t history_source_hash(const play::history_line &entry) {
 
     return hash;
 }
-
 } // namespace
 
 /** Defined in `play_panels.cpp` beside the other panel bodies. */
@@ -429,5 +426,4 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
                                 opacity);
 }
-
 } // namespace manotete::game::ui

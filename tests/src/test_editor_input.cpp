@@ -9,7 +9,6 @@
 #include "manotete/game/editor/editor.h"
 
 namespace {
-
 using manotete::game::data::character;
 using manotete::game::editor::parse_channel_value;
 using manotete::game::editor::parse_finite_float;
@@ -21,7 +20,6 @@ character with_presets() {
     entry.presets.push_back({"Reply", "Sure", ""});
     return entry;
 }
-
 } // namespace
 
 TEST_CASE("editor text input rejects malformed values", "[editor][input]") {

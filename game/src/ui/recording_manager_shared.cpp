@@ -14,7 +14,6 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 column_boxes column_layout(const engine::ui::frame_state &frame) {
     const engine::ui::rect area = page_area(frame);
 
@@ -115,5 +114,4 @@ std::string thumbnail_path(const recording::recording_info &entry) {
 
     return recording::asset_path(entry.directory, entry.meta.thumbnail);
 }
-
 } // namespace manotete::game::ui

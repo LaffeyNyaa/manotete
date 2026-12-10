@@ -11,11 +11,9 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace core = manotete::engine::core;
 namespace online = manotete::engine::online;
 namespace tests = manotete::tests;
-
 } // namespace
 
 TEST_CASE("settings persist and fall back to their defaults", "[settings]") {

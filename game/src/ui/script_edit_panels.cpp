@@ -13,9 +13,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 constexpr float top_height = 64.0f;
 constexpr float bars_top = 64.0f;
 constexpr float bars_height = 112.0f;
@@ -32,7 +30,6 @@ void sync_line_text(script_state &state, data::script_line *line) {
         state.line_text = line == nullptr ? std::string() : line->text;
     }
 }
-
 } // namespace
 
 bool close_dropdowns(script_state &state, const bool *keep) {
@@ -170,5 +167,4 @@ void draw_script_edit_panels(core::state &game) {
         draw_right_column(game, frame, state, alpha);
     }
 }
-
 } // namespace manotete::game::ui::script_edit

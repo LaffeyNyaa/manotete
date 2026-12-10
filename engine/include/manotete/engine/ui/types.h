@@ -6,7 +6,6 @@
 #include <string_view>
 
 namespace manotete::engine::ui {
-
 struct point {
     float x = 0.0f;
     float y = 0.0f;
@@ -154,5 +153,4 @@ widget_id widget_key(std::string_view name, std::size_t index);
     script name, so the widget state follows the entry instead of its position
     in the list. */
 widget_id widget_key(std::string_view name, std::string_view suffix);
-
 } // namespace manotete::engine::ui

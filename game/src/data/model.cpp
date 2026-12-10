@@ -14,9 +14,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 constexpr const char *tts_codes[] = {
     "", "zh", "en", "de", "it", "pt", "es", "ja", "ko", "fr", "ru",
 };
@@ -41,7 +39,6 @@ const std::string_view tts_tone_labels[] = {
     engine::i18n::key::toneGentle,  engine::i18n::key::toneExcited,
     engine::i18n::key::toneFearful,
 };
-
 } // namespace
 
 expression &character::expression_add(const std::string &expression_name,
@@ -358,5 +355,4 @@ bool expression_delete(store &owner, character &target, std::size_t index) {
     target.expression_remove(index);
     return true;
 }
-
 } // namespace manotete::game::data

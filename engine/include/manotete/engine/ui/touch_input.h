@@ -7,7 +7,6 @@
 #include "manotete/engine/ui/frame.h"
 
 namespace manotete::engine::ui::touch_detail {
-
 inline constexpr std::size_t maximum_fingers = 5;
 inline constexpr float drag_threshold = 8.0f;
 inline constexpr std::uint64_t long_press_ms = 500;
@@ -43,5 +42,4 @@ void move(state &value, std::uint64_t id, point position);
 void up(state &value, std::uint64_t id);
 
 void cancel(state &value);
-
 } // namespace manotete::engine::ui::touch_detail

@@ -10,9 +10,7 @@
 #include "manotete/game/ui/online_dialog_shared.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 
 namespace fields = online_config_fields;
@@ -69,7 +67,6 @@ void release(online_voices_modal &modal) {
     modal.ids.clear();
     modal.jobs.clear();
 }
-
 } // namespace
 
 online_config_modal &config_modal(online_api_state &state,
@@ -357,5 +354,4 @@ void online_api_dialog::draw(core::state &game, online_api_state &state,
         draw_voices_window(frame, game, state, voices_screen);
     }
 }
-
 } // namespace manotete::game::ui

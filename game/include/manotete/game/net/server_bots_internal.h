@@ -10,7 +10,6 @@
     source file per responsibility, so what both halves need stays declared
     here even though only the server calls them. */
 namespace manotete::game::net {
-
 /** The nickname a bot is listed under, which prefixes the localized bots label
     so a room list never mixes a computer player up with a person. */
 std::string bot_display_name(const server_bot &bot);
@@ -90,5 +89,4 @@ void bot_reset_voice_wait(server_bot &bot);
     meanwhile, and a long story would otherwise grow the host's copy without
     bound and hand the next call one enormous bundle. */
 void bot_cap_unfolded(server_bot &bot);
-
 } // namespace manotete::game::net

@@ -4,7 +4,6 @@
 #include <cstdint>
 
 namespace manotete::engine::core {
-
 /** Little-endian field codecs for the archive, cache and package formats, so
     every writer and reader of a format agrees on the byte order. */
 
@@ -19,5 +18,4 @@ std::uint16_t get_u16_le(const std::uint8_t *in);
 std::uint32_t get_u32_le(const std::uint8_t *in);
 
 std::uint64_t get_u64_le(const std::uint8_t *in);
-
 } // namespace manotete::engine::core

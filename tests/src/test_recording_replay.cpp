@@ -11,7 +11,6 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace {
-
 namespace net = manotete::game::net;
 namespace play = manotete::game::play;
 namespace recording = manotete::game::recording;
@@ -43,7 +42,6 @@ recording::replay_source make_source() {
 
     return source;
 }
-
 } // namespace
 
 TEST_CASE("replay cursors, journal lookups and legacy voice pairing",

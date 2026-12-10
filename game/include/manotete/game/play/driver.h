@@ -13,7 +13,6 @@ struct playable_role;
 } // namespace manotete::game::net
 
 namespace manotete::game::play {
-
 /** The local playback of one history utterance, so the panel's button beside
     that utterance can read its state; the live session and the replay share the
     shape so the button behaves the same for both. */
@@ -169,5 +168,4 @@ class driver {
         them. */
     virtual void submit_script_stop() {}
 };
-
 } // namespace manotete::game::play

@@ -15,7 +15,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 std::string_view moderation_category_name(moderation_category category) {
     switch (category) {
     case moderation_category::ProhibitedWord:
@@ -28,11 +27,9 @@ std::string_view moderation_category_name(moderation_category category) {
         return {};
     }
 }
-
 } // namespace
 
 namespace server_detail {
-
 chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const message_player &info, std::int32_t scene,
                            std::string_view text, data::tts_tone tone,
@@ -380,6 +377,5 @@ void handle_pong(server_state &state, server_peer &peer,
     peer.ping_sent = 0;
     broadcast_room(state);
 }
-
 } // namespace server_detail
 } // namespace manotete::game::net

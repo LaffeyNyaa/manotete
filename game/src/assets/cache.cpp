@@ -15,9 +15,7 @@
 #include "manotete/engine/media/image.h"
 
 namespace manotete::game::assets {
-
 namespace {
-
 constexpr int worker_count = 3;
 constexpr std::size_t in_flight = 4;
 constexpr std::uint32_t uploads_per_frame = 4;
@@ -62,7 +60,6 @@ void failed(asset_entry &entry) {
                                   entry.path.c_str(), SDL_GetError());
     }
 }
-
 } // namespace
 
 struct cache::impl {
@@ -321,5 +318,4 @@ void cache::clear() {
     impl_->entries.clear();
     impl_->waiting.clear();
 }
-
 } // namespace manotete::game::assets

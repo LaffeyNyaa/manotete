@@ -6,9 +6,7 @@
 #include <vector>
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr int glyph_padding = 1;
 constexpr int maximum_pages = 8;
 
@@ -18,7 +16,6 @@ struct atlas_page {
     int cursor_y = 0;
     int shelf_height = 0;
 };
-
 } // namespace
 
 struct text_atlas::impl {
@@ -163,5 +160,4 @@ void text_atlas::reset() {
     } catch (const std::exception &) {
     }
 }
-
 } // namespace manotete::engine::ui

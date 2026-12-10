@@ -14,12 +14,10 @@
 #include "manotete/inference/tts/synthesizer.h"
 
 namespace manotete::inference {
-
 inline constexpr std::size_t speaker_cache_size = 16;
 
 inline constexpr std::size_t translation_compute_bytes =
     static_cast<std::size_t>(128) * 1024 * 1024;
-
 } // namespace manotete::inference
 
 struct manotete_inference_speaker {
@@ -48,7 +46,6 @@ struct manotete_inference {
 };
 
 namespace manotete::inference {
-
 /** Keeps the load's cancellation check installed for the whole scope. */
 class cancel_scope {
   public:
@@ -84,5 +81,4 @@ std::uint32_t translation_plan(const manotete_inference &inference,
 /** Builds the session device and returns the bytes the models may claim. */
 std::size_t prepare_device(manotete_inference &inference,
                            std::int32_t gpu_layers);
-
 } // namespace manotete::inference

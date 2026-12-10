@@ -9,9 +9,7 @@
 #include <enet/enet.h>
 
 namespace manotete::engine::network {
-
 namespace {
-
 constexpr std::uint32_t max_packet_payload = 4u * 1024u * 1024u;
 constexpr std::size_t channel_count = 2;
 
@@ -98,7 +96,6 @@ void tune_peers(ENetHost *host) {
     std::ranges::for_each(std::views::counted(host->peers, host->peerCount),
                           [](ENetPeer &peer) { tune_peer(&peer); });
 }
-
 } // namespace
 
 struct host::impl {
@@ -180,7 +177,6 @@ bool host::connect(const std::string &remote_address, std::uint16_t port) {
 }
 
 namespace {
-
 ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
     if (enet_host == nullptr || peer_id == 0) {
         return nullptr;
@@ -246,7 +242,6 @@ void handle_receive(const event_fn &on_event, ENetPeer *peer,
                  header.size);
     }
 }
-
 } // namespace
 
 void host::poll(const event_fn &on_event) {
@@ -456,5 +451,4 @@ bool host::peer_is_local(std::uint32_t peer) const {
     return host_text.rfind("127.", 0) == 0 || host_text == "::1" ||
            host_text.rfind("::ffff:127.", 0) == 0;
 }
-
 } // namespace manotete::engine::network

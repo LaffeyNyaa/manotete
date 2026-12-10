@@ -7,7 +7,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 struct font_set;
 
 /** Rasterizes queued glyphs on background threads, so the frame loop only
@@ -33,5 +32,4 @@ class text_prebaker {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::ui

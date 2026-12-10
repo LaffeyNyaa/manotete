@@ -34,9 +34,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -199,7 +197,6 @@ void commit_character_name(core::state &game, character_state &view,
     view.synced_id = entry.id;
     store_text(view.name.data(), view.name.size(), entry.name);
 }
-
 } // namespace
 
 void sync_character(core::state &game, character_state &view,
@@ -357,5 +354,4 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         }
     }
 }
-
 } // namespace manotete::game::ui

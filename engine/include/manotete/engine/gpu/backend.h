@@ -8,7 +8,6 @@
 #include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::engine::gpu {
-
 struct texture_slot {
     texture_id id = texture_none;
     std::uintptr_t handle = 0;
@@ -118,5 +117,4 @@ class backend {
 
 /** Creates the backend for the current platform (D3D11 on Windows). */
 std::unique_ptr<backend> create_backend();
-
 } // namespace manotete::engine::gpu

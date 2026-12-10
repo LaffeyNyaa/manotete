@@ -15,9 +15,7 @@
 #include "manotete/game/recording/playback.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 namespace key = engine::i18n::key;
 
 using engine::ui::rect;
@@ -98,7 +96,6 @@ int dialog_scene(const play::room &room) {
 
     return static_cast<int>(room.current_scene());
 }
-
 } // namespace
 
 void reset_menu_subtitle(menu_subtitle &subtitle, std::uint64_t playhead_ms) {
@@ -223,5 +220,4 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
 
     frame.text->draw(*frame.draw, subtitle.line, box, style);
 }
-
 } // namespace manotete::game::ui

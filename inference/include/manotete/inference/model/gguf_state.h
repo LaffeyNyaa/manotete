@@ -17,7 +17,6 @@
 #include "manotete/inference/model/gguf_reader.h"
 
 namespace manotete::inference::model {
-
 struct kv_entry {
     std::string key;
     gguf_value value;
@@ -58,5 +57,4 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
 
 std::vector<float> gguf_read_tensor_float(const gguf_state &state,
                                           const gguf_tensor &tensor);
-
 } // namespace manotete::inference::model

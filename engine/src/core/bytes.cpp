@@ -3,7 +3,6 @@
 #include <cstddef>
 
 namespace manotete::engine::core {
-
 void put_u16_le(std::uint8_t *out, std::uint16_t value) {
     out[0] = static_cast<std::uint8_t>(value & 0xFFu);
     out[1] = static_cast<std::uint8_t>((value >> 8) & 0xFFu);
@@ -43,5 +42,4 @@ std::uint64_t get_u64_le(const std::uint8_t *in) {
 
     return value;
 }
-
 } // namespace manotete::engine::core

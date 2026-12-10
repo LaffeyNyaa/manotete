@@ -7,7 +7,6 @@
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-
 using model::transformer_block;
 using ops::weight_bytes;
 using ops::weight_row_bytes;
@@ -237,5 +236,4 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
         return 0;
     }
 }
-
 } // namespace manotete::inference::translate

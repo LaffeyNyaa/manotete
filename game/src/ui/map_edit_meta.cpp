@@ -21,9 +21,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::i18n::tr;
 using engine::ui::corners;
 using engine::ui::frame_state;
@@ -385,7 +383,6 @@ void draw_background_block(core::state &game, frame_state &frame,
         commit_map_background(game, view, map_data);
     }
 }
-
 } // namespace
 
 void draw_meta(core::state &game, frame_state &frame, map_state &view,
@@ -454,5 +451,4 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
                                 layout.meta_scroll, heights.content_height,
                                 offset);
 }
-
 } // namespace manotete::game::ui

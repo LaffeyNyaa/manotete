@@ -22,9 +22,7 @@
 #include "manotete/game/ui/voice_preview.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_style;
@@ -168,7 +166,6 @@ void draw_presets_footer(core::state &game, frame_state &frame,
         close_presets_modal(game);
     }
 }
-
 } // namespace
 
 void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
@@ -229,5 +226,4 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     draw_presets_footer(game, frame, message, content, footer_top, message_top,
                         metrics.line, alpha, ready);
 }
-
 } // namespace manotete::game::ui

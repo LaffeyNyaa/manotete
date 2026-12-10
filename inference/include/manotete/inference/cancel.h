@@ -3,7 +3,6 @@
 #include <exception>
 
 namespace manotete::inference {
-
 /** Thrown when a model load is abandoned because the game cancelled it. */
 struct cancelled_error : std::exception {
     const char *what() const noexcept override {
@@ -23,5 +22,4 @@ bool cancelled();
 
 /** Throws cancelled_error when the calling thread's check asked to cancel. */
 void check_cancelled();
-
 } // namespace manotete::inference

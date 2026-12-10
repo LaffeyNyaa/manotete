@@ -14,7 +14,6 @@
 #include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::recording::recorder_detail {
-
 /** Fills `error` with the localized text of `key`, so a caller can write
     `return fail(error, key);`. */
 bool fail(std::string &error, std::string_view key);
@@ -36,5 +35,4 @@ bool append_lines(const std::string &path,
 
 /** Appends one encoded log line; `line` must be terminated by the caller. */
 bool append_line(const std::string &path, const std::string &line);
-
 } // namespace manotete::game::recording::recorder_detail

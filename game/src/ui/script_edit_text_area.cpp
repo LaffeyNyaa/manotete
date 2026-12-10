@@ -6,11 +6,8 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 constexpr std::size_t text_area_capacity = 8192;
-
 } // namespace
 
 bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
@@ -19,5 +16,4 @@ bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
                                  text_area_capacity, enabled, alpha)
         .changed;
 }
-
 } // namespace manotete::game::ui::script_edit

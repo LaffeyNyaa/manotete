@@ -12,7 +12,6 @@
 
 namespace manotete::game::play {
 namespace {
-
 constexpr std::size_t notice_queue_limit = 64;
 
 /** The name a notice uses: a character when the member plays one, the player
@@ -111,7 +110,6 @@ void update_member_notice(room &target, const player &member,
                 engine::i18n::format(engine::i18n::key::playNoticeWentTo,
                                      name.c_str(), destination.c_str()));
 }
-
 } // namespace
 
 void push_notice(room &target, std::string text) {
@@ -172,5 +170,4 @@ void emit_room_notices(room &target, const std::vector<player> &previous,
                         engine::i18n::key::playNoticeDisconnected, false);
     }
 }
-
 } // namespace manotete::game::play

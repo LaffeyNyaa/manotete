@@ -15,9 +15,7 @@
 #include "manotete/game/recording/library_worker.h"
 
 namespace manotete::game::recording {
-
 namespace {
-
 namespace keys = engine::i18n::key;
 
 bool entries_differ(const std::vector<recording_info> &left,
@@ -47,7 +45,6 @@ struct queued_operation {
     std::string target;
     std::vector<std::string> protected_directories;
 };
-
 } // namespace
 
 struct library::impl {
@@ -331,5 +328,4 @@ library_result library::take_result() {
     impl_->results.pop_front();
     return result;
 }
-
 } // namespace manotete::game::recording

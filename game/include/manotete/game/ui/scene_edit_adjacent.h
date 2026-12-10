@@ -7,7 +7,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -28,5 +27,4 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 
 /** Clears the add-adjacent dialog and closes its dropdown. */
 void close_adjacent_dialog(core::state &game, scene_state &view);
-
 } // namespace manotete::game::ui

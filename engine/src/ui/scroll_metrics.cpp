@@ -3,7 +3,6 @@
 #include <algorithm>
 
 namespace manotete::engine::ui::widget_detail {
-
 scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
     scroll_metrics metrics;
 
@@ -34,5 +33,4 @@ float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset) {
 
     return metrics.track.y + position * metrics.range;
 }
-
 } // namespace manotete::engine::ui::widget_detail

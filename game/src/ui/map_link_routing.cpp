@@ -13,7 +13,6 @@
 
 namespace manotete::game::ui {
 namespace {
-
 constexpr float link_gap = 14.0f;
 
 /** A detour needs room to read as a separate path, not as a card border. */
@@ -484,7 +483,6 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
         }
     }
 }
-
 } // namespace
 
 link_route route_link(const link_card &from, const link_card &to, bool faint) {
@@ -619,5 +617,4 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
 
     return routes;
 }
-
 } // namespace manotete::game::ui

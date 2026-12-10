@@ -8,9 +8,7 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::inference {
-
 namespace {
-
 core::log_level to_core_level(manotete_log_level level) {
     switch (level) {
     case manotete_log_level::Info:
@@ -21,7 +19,6 @@ core::log_level to_core_level(manotete_log_level level) {
         return core::log_level::Error;
     }
 }
-
 } // namespace
 
 std::string_view log_stage_key(manotete_log_stage stage) {
@@ -238,5 +235,4 @@ void forward_log(manotete_log_level level, manotete_log_stage stage,
         break;
     }
 }
-
 } // namespace manotete::engine::inference

@@ -5,7 +5,6 @@
 #include <vector>
 
 namespace manotete::engine::ui {
-
 /** One font file read from the device, kept in memory so FreeType can open a
     face on it directly and never has to go back to the file. */
 struct font_blob {
@@ -22,5 +21,4 @@ struct font_set {
 
 /** Finds the three font files and reads each of them once. */
 font_set load_font_set();
-
 } // namespace manotete::engine::ui

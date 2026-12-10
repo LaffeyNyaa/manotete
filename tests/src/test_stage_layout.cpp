@@ -6,7 +6,6 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 
 namespace {
-
 using Catch::Approx;
 
 using manotete::engine::ui::rect;
@@ -17,7 +16,6 @@ using manotete::game::play::stage_motion::sprite_non_humanoid_width;
 using manotete::game::play::stage_motion::sprite_scale;
 using manotete::game::play::stage_motion::sprite_top_gap;
 using manotete::game::ui::stage_sprite_box;
-
 } // namespace
 
 TEST_CASE("standing_x widens with the group size", "[play]") {

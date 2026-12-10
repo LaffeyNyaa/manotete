@@ -7,7 +7,6 @@
 
 namespace manotete::inference::text {
 namespace {
-
 struct symbol {
     std::uint64_t start;
     std::uint64_t end;
@@ -88,7 +87,6 @@ std::int32_t merge_table_find(const vocab_state &state, const char *left,
 
     return -1;
 }
-
 } // namespace
 
 void vocab_encode_word(const vocab_state &state, const char *text,
@@ -271,5 +269,4 @@ void vocab_encode_word(const vocab_state &state, const char *text,
         }
     }
 }
-
 } // namespace manotete::inference::text

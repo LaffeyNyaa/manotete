@@ -9,7 +9,6 @@
 #include "locales_embedded.h"
 
 namespace manotete::engine::i18n {
-
 /** A selectable language: its code and its localized display name. */
 struct language_option {
     std::string code;
@@ -57,5 +56,4 @@ std::string format(std::string_view key, Args... args) {
 
     return std::string{buffer.data(), static_cast<std::size_t>(needed)};
 }
-
 } // namespace manotete::engine::i18n

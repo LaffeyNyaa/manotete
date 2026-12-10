@@ -6,7 +6,6 @@
 #include "manotete/inference/ops/tensor.h"
 
 namespace manotete::inference::ops {
-
 /**
  * Q4_K pays off from a thousand output channels up: one wavefront covers four
  * output rows, reads the shared activations four times less and keeps four
@@ -43,5 +42,4 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 /** Matches the single token GPU path: fp32 math over dequantized weights. */
 int linear_f32(const float *x, const void *weights, weight_type type, int seq,
                int in_dim, int out_dim, float *out, arena &arena);
-
 } // namespace manotete::inference::ops

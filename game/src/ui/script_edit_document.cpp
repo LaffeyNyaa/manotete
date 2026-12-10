@@ -12,7 +12,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 data::script_document *current_script(core::state &game) {
     const std::size_t index = game.script_editor.script_index;
     auto &scripts = game.data->scripts();
@@ -287,5 +286,4 @@ void open_script_delete(core::state &game, int target) {
     game.script_view->delete_target = target;
     game.script_view->delete_modal.target = 1.0f;
 }
-
 } // namespace manotete::game::ui::script_edit

@@ -9,7 +9,6 @@
 #include "manotete/engine/platform/paths.h"
 
 namespace manotete::engine::gpu {
-
 std::string shader_cache_directory() {
     const std::string user = platform::pref_directory();
 
@@ -34,5 +33,4 @@ void clear_shader_cache_directory() {
 
     core::log_info(i18n::key::logShaderCacheCleared);
 }
-
 } // namespace manotete::engine::gpu

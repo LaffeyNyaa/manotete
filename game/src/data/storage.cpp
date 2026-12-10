@@ -15,9 +15,7 @@
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
-
 namespace storage_detail {
-
 std::optional<nlohmann::ordered_json>
 read_document(const std::string &directory, const char *file_name) {
     const std::string path = engine::platform::file::join(directory, file_name);
@@ -38,11 +36,9 @@ read_document(const std::string &directory, const char *file_name) {
 
     return std::nullopt;
 }
-
 } // namespace storage_detail
 
 namespace {
-
 using json = nlohmann::ordered_json;
 
 character reset_character(const std::string &id) {
@@ -425,7 +421,6 @@ bool parse_map(const std::string &directory, const std::string &dir_id,
 
     return true;
 }
-
 } // namespace
 
 void load_characters(store &data) {
@@ -523,5 +518,4 @@ std::size_t store::map_reload(const std::string &id) {
     items.push_back(std::move(parsed));
     return items.size() - 1;
 }
-
 } // namespace manotete::game::data

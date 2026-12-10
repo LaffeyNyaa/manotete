@@ -10,7 +10,6 @@
 #include "manotete/game/data/package.h"
 
 namespace manotete::game::data::package_detail {
-
 inline constexpr int version = 1;
 inline constexpr std::string_view manifest_name = "manifest.json";
 inline constexpr std::string_view asset_prefix = "assets/";
@@ -38,5 +37,4 @@ bool is_entity_asset(const std::string &relative, const std::string &root);
 std::string load_package(const std::string &package_path,
                          std::vector<engine::platform::archive::entry> &entries,
                          nlohmann::ordered_json &manifest, package_info &info);
-
 } // namespace manotete::game::data::package_detail

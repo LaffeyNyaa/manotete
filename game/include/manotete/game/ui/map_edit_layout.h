@@ -4,7 +4,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui {
-
 using engine::ui::color;
 using engine::ui::rect;
 
@@ -39,5 +38,4 @@ inline constexpr float coordinates_width = 400.0f;
 
 /** The fill the metadata panel and the canvas panel share. */
 const color canvas_face = engine::ui::theme::panel;
-
 } // namespace manotete::game::ui

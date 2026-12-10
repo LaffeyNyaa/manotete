@@ -22,7 +22,6 @@
 #include "icon_embedded.h"
 
 namespace manotete::engine::platform {
-
 struct app::impl {
     SDL_Window *window = nullptr;
 
@@ -34,7 +33,6 @@ struct app::impl {
 };
 
 namespace {
-
 #ifdef __ANDROID__
 bool configure_gl_attributes() {
     return SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
@@ -126,7 +124,6 @@ void prefer_discrete_gpu() {
     }
 }
 #endif
-
 } // namespace
 
 app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
@@ -272,5 +269,4 @@ void app::run(const callbacks &app_callbacks) {
 void app::stop() { impl_->running = false; }
 
 SDL_Window *app::window() const { return impl_->window; }
-
 } // namespace manotete::engine::platform

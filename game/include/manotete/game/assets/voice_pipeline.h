@@ -19,7 +19,6 @@
 #include "manotete/game/assets/voiceprint_cache.h"
 
 namespace manotete::game::assets::voice_detail {
-
 inline constexpr std::size_t request_capacity = 8;
 inline constexpr std::size_t status_capacity = request_capacity * 3;
 
@@ -116,5 +115,4 @@ std::string ensure_cloned(voice_runtime &runtime, const std::string &path);
     closing chunk so a failed stage cannot strand the utterance. */
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request);
-
 } // namespace manotete::game::assets::voice_detail

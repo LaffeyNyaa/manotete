@@ -5,7 +5,6 @@
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-
 std::uint32_t groups(std::uint32_t count) { return (count + 63u) / 64u; }
 
 void norm(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weight,
@@ -103,5 +102,4 @@ gpu::buffer_id x_slot(gpu::device &device, pass_state &pass, std::uint32_t slot,
 
     return pass.x[slot];
 }
-
 } // namespace manotete::inference::translate

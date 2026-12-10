@@ -7,7 +7,6 @@
 #include "manotete/inference/gpu/shader.h"
 
 namespace manotete::inference::gpu {
-
 struct buffer {
     std::uint32_t id;
     std::size_t bytes;
@@ -82,5 +81,4 @@ extern const backend backend_ops;
     backends fingerprint their adapter with it and the kernel cache keys off
     the combined result. */
 std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed);
-
 } // namespace manotete::inference::gpu

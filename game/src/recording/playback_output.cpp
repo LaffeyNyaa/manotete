@@ -12,13 +12,10 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording::playback_detail {
-
 namespace {
-
 /** A jump shorter than this is inaudible, so the whole clip is appended and
     needs no copy. */
 constexpr std::uint64_t voice_trim_threshold_ms = 50;
-
 } // namespace
 
 void append_timeline_voice(engine::media::audio *audio, const play::room &room,
@@ -86,5 +83,4 @@ void stop_owner_voices(engine::media::audio *audio, const void *owner) {
         audio->stop_voices(owner);
     }
 }
-
 } // namespace manotete::game::recording::playback_detail

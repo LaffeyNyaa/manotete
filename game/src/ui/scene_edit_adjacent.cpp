@@ -24,9 +24,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -172,7 +170,6 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
 
     return result;
 }
-
 } // namespace
 
 void close_adjacent_dialog(core::state &game, scene_state &view) {
@@ -459,5 +456,4 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
         close_adjacent_dialog(game, view);
     }
 }
-
 } // namespace manotete::game::ui

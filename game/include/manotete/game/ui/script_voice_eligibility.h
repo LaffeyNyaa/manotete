@@ -13,7 +13,6 @@ struct script_line;
 } // namespace manotete::game::data
 
 namespace manotete::game::ui::script_voice {
-
 /** The script index the editor currently works on, falling back to the editor's
     own index while no view is open. */
 std::size_t current_script(const core::state &game);
@@ -29,5 +28,4 @@ const data::character *speaker_character(const core::state &game,
 /** Resolves the speaker and its sample so the pure rule can decide, keeping the
     editor buttons and the batch queue on one definition of eligibility. */
 bool line_can_generate(const core::state &game, const data::script_line &line);
-
 } // namespace manotete::game::ui::script_voice

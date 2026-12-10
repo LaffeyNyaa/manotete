@@ -10,7 +10,6 @@
 #include "manotete/inference/ops/weights.h"
 
 namespace manotete::inference::translate {
-
 /** Device buffers of one transformer layer resident on the GPU. */
 struct layer_state {
     gpu::buffer_id attn_norm = 0;
@@ -103,5 +102,4 @@ int layer(gpu_state &state, const model_view &model, pass_state &pass,
     or a negative value on failure. */
 int end(gpu_state &state, const model_view &model, pass_state &pass,
         std::uint32_t rows, float *x);
-
 } // namespace manotete::inference::translate

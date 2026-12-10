@@ -25,7 +25,6 @@ class background_task_set;
 }
 
 namespace manotete::game::ui {
-
 namespace script_edit {
 struct preview_voice_job;
 }
@@ -354,5 +353,4 @@ struct script_state {
 
     float chrome_mouse_y = 0.0f;
 };
-
 } // namespace manotete::game::ui

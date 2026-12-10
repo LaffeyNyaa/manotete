@@ -12,7 +12,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** Tracks whether the details panel is fading to or from the current entry,
     so the entry is only swapped once the panel is transparent. */
 enum class recording_details_phase { None, Out, In };
@@ -67,5 +66,4 @@ void enter_recording_manager(core::state &game);
 
 /** Draws the recording manager screen. */
 void draw_recording_manager(core::state &game);
-
 } // namespace manotete::game::ui

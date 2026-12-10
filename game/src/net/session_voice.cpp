@@ -11,7 +11,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Most utterances retained for history playback; the oldest drop first, and a
     dropped utterance shows a disabled button instead of a re-synthesis. */
 constexpr std::size_t retained_voice_limit = 128;
@@ -69,7 +68,6 @@ bool start_history_clip(session &session_data) {
 
     return true;
 }
-
 } // namespace
 
 void retain_voice_chunk(session &session_data, std::uint32_t utterance,
@@ -178,5 +176,4 @@ void session::stop_history_voice() {
 }
 
 bool session::history_voice_playing() const { return history_voice.playing; }
-
 } // namespace manotete::game::net

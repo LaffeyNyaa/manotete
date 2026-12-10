@@ -4,9 +4,7 @@
 #include <string>
 
 namespace manotete::inference {
-
 namespace {
-
 class log_sink {
   public:
     void install(log_callback callback, void *userdata) {
@@ -36,7 +34,6 @@ log_sink &sink() {
     static log_sink instance;
     return instance;
 }
-
 } // namespace
 
 void set_log_callback(log_callback callback, void *userdata) {
@@ -68,5 +65,4 @@ void log_elapsed(manotete_log_level level, manotete_log_stage stage,
                  std::uint64_t start_ms) {
     log_record(level, stage, static_cast<std::int64_t>(now_ms() - start_ms));
 }
-
 } // namespace manotete::inference

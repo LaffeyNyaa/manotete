@@ -11,9 +11,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::platform {
-
 namespace {
-
 bool directory_exists(const std::string &path) {
     SDL_PathInfo info;
 
@@ -40,7 +38,6 @@ std::string find_assets(const std::string &base) {
 
     return file::join(base, *found);
 }
-
 } // namespace
 
 std::string pref_directory() {
@@ -99,5 +96,4 @@ const std::string &paths::assets() const { return impl_->assets; }
 std::string paths::user_join(std::string_view path) const {
     return file::join(impl_->user, path);
 }
-
 } // namespace manotete::engine::platform

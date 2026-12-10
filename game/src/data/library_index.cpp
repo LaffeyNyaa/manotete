@@ -17,7 +17,6 @@
 
 namespace manotete::game::data {
 namespace {
-
 std::string memo_directory(const std::string &user_dir) {
     return engine::platform::file::join(
         engine::platform::file::join(user_dir, "cache"), "library_digests");
@@ -92,7 +91,6 @@ struct library_sink {
     std::vector<library_hit> done;
     bool finished = false;
 };
-
 } // namespace
 
 struct library_index::impl {
@@ -211,5 +209,4 @@ library_index::find(const engine::core::sha256_digest &digest) const {
 
     return found != impl_->by_digest.end() ? found->second : std::string{};
 }
-
 } // namespace manotete::game::data

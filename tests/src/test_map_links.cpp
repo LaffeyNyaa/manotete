@@ -8,7 +8,6 @@
 #include "manotete/game/ui/map_links.h"
 
 namespace {
-
 using namespace manotete::game::ui;
 using manotete::game::data::floor_height;
 using manotete::game::data::map;
@@ -29,7 +28,6 @@ map linked_level() {
 const std::vector<link_card> linked_cards{
     {100.0f, 100.0f, 160.0f, 96.0f, true, true},
     {400.0f, 100.0f, 160.0f, 96.0f, true, false}};
-
 } // namespace
 
 TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {

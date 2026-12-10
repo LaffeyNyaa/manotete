@@ -16,7 +16,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** A need that received nothing for this long is reported once, so a transfer
     that never answers stays visible in the log without flooding it. */
 constexpr std::uint64_t download_stall_warn_ms = 5000;
@@ -44,7 +43,6 @@ bool is_preview_resource(const session &session_data,
                    hash_equals(entry.hash.data(), role.preview_hash.data());
         });
 }
-
 } // namespace
 
 bool download_active(const session &session_data) {
@@ -74,7 +72,6 @@ int active_download_index(const session &session_data) {
 }
 
 namespace {
-
 /** Whether this content already waits for an answer, so the start pass never
     asks for it twice. */
 bool need_pending(const session &session_data,
@@ -149,7 +146,6 @@ void retry_pending_downloads(session &session_data, std::uint64_t now) {
         }
     }
 }
-
 } // namespace
 
 void resolve_library_entries(session &session_data) {
@@ -276,5 +272,4 @@ void report_catalog_state(session &session_data) {
     client_send(session_data, msg::CatalogState, &state, sizeof(state));
     session_data.last_reported_missing = missing;
 }
-
 } // namespace manotete::game::net

@@ -6,7 +6,6 @@
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
-
 /** Wire structs keep fixed arrays and explicit padding so their byte layout
     stays stable across the network. `resource_owner` is the peer whose machine
     provides this player's character resources; it is not always the player's
@@ -265,5 +264,4 @@ struct message_room_closed {
 };
 
 static_assert(sizeof(message_room_closed) == 128);
-
 } // namespace manotete::game::net

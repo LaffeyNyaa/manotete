@@ -9,7 +9,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The host bytes one retained context entry costs, close enough to what the
     vector holds to size the budget. */
 std::size_t bot_entry_bytes(const bot_context_entry &entry) {
@@ -43,7 +42,6 @@ void bot_trim_context(server_bot &bot) {
     bot.context.erase(bot.context.begin(),
                       bot.context.begin() + static_cast<std::ptrdiff_t>(first));
 }
-
 } // namespace
 
 /** Copies every context entry the transcript does not hold yet into it, in
@@ -164,5 +162,4 @@ void bot_cap_unfolded(server_bot &bot) {
                           static_cast<std::ptrdiff_t>(unfolded),
                       bot.context.begin() + static_cast<std::ptrdiff_t>(drop));
 }
-
 } // namespace manotete::game::net

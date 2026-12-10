@@ -15,7 +15,6 @@
 #include "manotete/inference/tts/synthesizer_state.h"
 
 namespace manotete::inference::tts {
-
 synthesis decode_utterance(synthesizer_state &state, runtime &run,
                            const generated_frames &generated) {
     const int frame_count = generated.frame_count;
@@ -231,5 +230,4 @@ forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
     state.arena.reset();
     return out;
 }
-
 } // namespace manotete::inference::tts

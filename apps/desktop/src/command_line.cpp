@@ -8,7 +8,6 @@
 
 namespace manotete::apps {
 namespace {
-
 /** Reports the missing value here so the caller can refuse the whole launch. */
 std::optional<std::string_view> option_value(int argc, char *argv[],
                                              int index) {
@@ -49,7 +48,6 @@ bool choose_mode(command_line &parsed, launch_mode mode, const char *option,
     parsed.argument.assign(value);
     return true;
 }
-
 } // namespace
 
 std::optional<command_line> parse_command_line(int argc, char *argv[]) {
@@ -94,5 +92,4 @@ std::optional<command_line> parse_command_line(int argc, char *argv[]) {
 
     return parsed;
 }
-
 } // namespace manotete::apps

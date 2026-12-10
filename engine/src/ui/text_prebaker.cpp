@@ -15,9 +15,7 @@
 #include "manotete/engine/ui/glyph_key.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 struct bake_request {
     font_face face = font_face::Body;
     std::uint32_t codepoint = 0;
@@ -34,7 +32,6 @@ baked_glyph unusable_glyph(const bake_request &request) {
 
     return result;
 }
-
 } // namespace
 
 struct text_prebaker::impl {
@@ -154,5 +151,4 @@ bool text_prebaker::take(baked_glyph &out) {
 
     return true;
 }
-
 } // namespace manotete::engine::ui

@@ -8,7 +8,6 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::play {
-
 /** The name an utterance is attributed to: the loaded character name when it
     is available, the wire character name otherwise. */
 std::string player_name(const player &speaker);
@@ -81,5 +80,4 @@ void update_sprite_targets(room &target);
 
 /** Advances every player's fade and critically damped sprite motion. */
 void update_animations(room &target, float delta);
-
 } // namespace manotete::game::play

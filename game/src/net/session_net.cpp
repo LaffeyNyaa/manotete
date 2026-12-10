@@ -6,7 +6,6 @@
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::net {
-
 bool session::request_role(const playable_role &role) {
     if (claim_requested || role.id.empty()) {
         return false;
@@ -71,5 +70,4 @@ void try_send_claim(session &session_data) {
 
     queue_manifest(session_data);
 }
-
 } // namespace manotete::game::net

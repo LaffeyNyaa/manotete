@@ -7,7 +7,6 @@
 #include "manotete/game/ui/scene_adjacency.h"
 
 namespace {
-
 using manotete::game::data::map;
 using manotete::game::ui::scene_candidate_indices;
 using manotete::game::ui::scene_candidate_signature;
@@ -21,7 +20,6 @@ map three_scenes() {
     result.scene_add("c", 0.0f, 0.0f, 0.0f, 0.0f);
     return result;
 }
-
 } // namespace
 
 TEST_CASE("scene candidates and signatures track adjacency", "[ui][scene]") {

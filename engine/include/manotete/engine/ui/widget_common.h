@@ -9,13 +9,11 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 /** The distance one wheel notch scrolls a region, shared by every scrolling
     surface. */
 inline constexpr float wheel_step = 56.0f;
 
 namespace widget_detail {
-
 inline constexpr float hover_speed = 8.0f;
 inline constexpr float press_speed = 14.0f;
 inline constexpr float delete_size = 26.0f;
@@ -128,7 +126,5 @@ void publish_text_focus(frame_state &frame, widget_id id, const rect &box,
     draws nothing. */
 void draw_caret(frame_state &frame, const rect &caret_box, float blink,
                 float alpha);
-
 } // namespace widget_detail
-
 } // namespace manotete::engine::ui

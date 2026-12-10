@@ -11,7 +11,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::net {
-
 /** The completion slot one bot model call writes from a worker thread. The
     brain keeps it behind a shared_ptr the submitted job also captures, so a
     room torn down while a call is in flight can never make the worker write
@@ -168,5 +167,4 @@ std::string bot_transcript_text(
     whole transcript as one user message. */
 std::vector<engine::online::chat_message> bot_compression_messages(
     const std::vector<engine::online::chat_message> &transcript);
-
 } // namespace manotete::game::net

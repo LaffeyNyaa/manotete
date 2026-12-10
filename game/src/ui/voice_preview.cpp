@@ -9,9 +9,7 @@
 #include "manotete/engine/media/audio.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 /** One decode in flight; the worker keeps its own reference, so stopping the
     preview never frees a job that is still writing its clip. */
 struct preview_decode {
@@ -19,7 +17,6 @@ struct preview_decode {
     bool ok = false;
     std::atomic<bool> done{false};
 };
-
 } // namespace
 
 struct voice_preview::impl {
@@ -142,5 +139,4 @@ bool voice_preview::failed() {
 
     return failure;
 }
-
 } // namespace manotete::game::ui

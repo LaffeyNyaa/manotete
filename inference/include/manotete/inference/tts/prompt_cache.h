@@ -5,7 +5,6 @@
 #include <vector>
 
 namespace manotete::inference::tts {
-
 inline constexpr std::size_t prompt_cache_slots = 8;
 
 /** One voice and language prefix kept between utterances. */
@@ -23,5 +22,4 @@ struct prompt_cache {
     std::vector<prefix_slot> slots;
     std::uint64_t clock = 0;
 };
-
 } // namespace manotete::inference::tts

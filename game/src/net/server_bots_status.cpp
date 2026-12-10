@@ -15,7 +15,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Wire-clipped copy of one conversation line, so a long utterance cannot
     overflow the entry message; the cut follows code points, never bytes. */
 std::string_view clip_entry_text(std::string_view text) {
@@ -48,7 +47,6 @@ void bot_send_entry(server_state &state, const message_bot_entry &message) {
         }
     }
 }
-
 } // namespace
 
 message_bot_state bot_state_of(const server_bot &bot) {
@@ -148,5 +146,4 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
         state.send(to_peer, msg::BotEntry, &message, sizeof(message));
     }
 }
-
 } // namespace manotete::game::net

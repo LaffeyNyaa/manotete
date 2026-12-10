@@ -6,7 +6,6 @@
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
-
 struct message_chat {
     std::uint32_t speaker;
 
@@ -113,5 +112,4 @@ struct message_history {
 };
 
 static_assert(sizeof(message_history) == 8);
-
 } // namespace manotete::game::net

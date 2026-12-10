@@ -11,7 +11,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Sends one chat message the room will publish; every utterance shares the
     same pending flag and timeout, so two chats or presets never overlap. */
 void send_chat_message(session &session_data, const message_chat &chat) {
@@ -23,7 +22,6 @@ void send_chat_message(session &session_data, const message_chat &chat) {
     session_data.chat_pending = true;
     session_data.chat_sent_ticks = static_cast<std::uint64_t>(SDL_GetTicks());
 }
-
 } // namespace
 
 std::uint32_t session::cooldown_remaining(std::uint64_t now_ms) const {
@@ -141,5 +139,4 @@ void session::submit_admin_login(std::string_view password) {
 }
 
 void session::submit_kick(std::uint32_t target) { send_kick(target); }
-
 } // namespace manotete::game::net

@@ -29,9 +29,7 @@
 #include "manotete/game/ui/screens.h"
 
 namespace manotete::game::core {
-
 namespace {
-
 /** How fast the black cover of the main menu fades away once the background
     recording is ready. */
 constexpr float menu_cover_speed = 4.0f;
@@ -225,7 +223,6 @@ void update_menu_library_cleanup(state &game) {
     queue_short_sweep(game);
     game.recordings->refresh();
 }
-
 } // namespace
 
 play::room *active_play_room(state &game) { return game.active_room; }
@@ -496,5 +493,4 @@ void update_recording_flow(state &game) {
     update_menu_library_cleanup(game);
     update_menu_background(game);
 }
-
 } // namespace manotete::game::core

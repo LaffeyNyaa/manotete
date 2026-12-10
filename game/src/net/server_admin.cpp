@@ -10,7 +10,6 @@
 
 namespace manotete::game::net {
 namespace server_detail {
-
 void handle_admin_login(server_state &state, server_peer &peer,
                         const message_admin_login &login) {
     const std::string_view configured = state.owner->admin_password;
@@ -54,6 +53,5 @@ void handle_kick(server_state &state, server_peer &peer,
     engine::core::log_info(engine::i18n::key::logPlayerKicked,
                            static_cast<unsigned long long>(target->id));
 }
-
 } // namespace server_detail
 } // namespace manotete::game::net

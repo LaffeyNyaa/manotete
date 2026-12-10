@@ -9,7 +9,6 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 inline constexpr int quant_dim = 256;
 inline constexpr int channels = 1024;
 inline constexpr int dac_entry = 1536;
@@ -53,5 +52,4 @@ int convnext(decoder &weights, persistence &state, ops::arena &memory,
 int transformer_layer_forward(decoder &weights, persistence &state,
                               ops::arena &memory, int layer, float *cur,
                               int frames, float base);
-
 } // namespace manotete::inference::tts

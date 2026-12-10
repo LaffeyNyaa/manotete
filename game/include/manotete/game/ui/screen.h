@@ -21,7 +21,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -154,5 +153,4 @@ bool consume_escape(frame_state &frame);
 bool enter_pressed(const frame_state &frame);
 
 void advance_fade(frame_state &frame, fade &value);
-
 } // namespace manotete::game::ui

@@ -8,7 +8,6 @@
 #include "manotete/engine/core/task.h"
 
 namespace {
-
 using manotete::engine::core::task_pool;
 
 constexpr std::chrono::seconds wait_budget{10};
@@ -74,7 +73,6 @@ void check_discard_on_destroy(int worker_count) {
 
     REQUIRE(discarded.load() == job_count);
 }
-
 } // namespace
 
 TEST_CASE("task_pool runs submitted jobs and discards uncollected ones",

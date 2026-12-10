@@ -16,7 +16,6 @@
 #endif
 
 namespace manotete::apps {
-
 void begin_startup() {
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
@@ -47,5 +46,4 @@ int finish_process(int code) {
 
     return code;
 }
-
 } // namespace manotete::apps

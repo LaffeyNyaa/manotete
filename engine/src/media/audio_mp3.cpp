@@ -20,9 +20,7 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 constexpr std::size_t stereo_channels = 2U;
 
 struct lame_closer {
@@ -103,11 +101,9 @@ decoded_mp3 decode_frames(const std::string &path) {
 
     return result;
 }
-
 } // namespace
 
 namespace audio_detail {
-
 std::vector<float> decode_mp3(const std::string &path, int target_rate,
                               int *out_rate) {
     decoded_mp3 decoded = decode_frames(path);
@@ -124,7 +120,6 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
     *out_rate = decoded.rate;
     return samples;
 }
-
 } // namespace audio_detail
 
 stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate) {
@@ -203,5 +198,4 @@ void encode_mp3(const std::string &path, const float *samples,
         throw std::runtime_error("failed to write " + path);
     }
 }
-
 } // namespace manotete::engine::media

@@ -10,7 +10,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace file = manotete::engine::platform::file;
 
 using manotete::engine::core::digest_memo;
@@ -32,7 +31,6 @@ digest_memo_entry entry_of(std::string_view text) {
     entry.digest = digest_of(text);
     return entry;
 }
-
 } // namespace
 
 TEST_CASE("digest memos survive their own file format", "[digest_memo]") {

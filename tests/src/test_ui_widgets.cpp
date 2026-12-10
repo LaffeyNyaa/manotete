@@ -10,7 +10,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace {
-
 using manotete::engine::ui::caret_opacity;
 using manotete::engine::ui::caret_restart;
 using manotete::engine::ui::frame_state;
@@ -22,7 +21,6 @@ using manotete::game::ui::play_state;
 
 constexpr text_charset digits = text_charset::Digits;
 constexpr text_charset any = text_charset::Any;
-
 } // namespace
 
 TEST_CASE("text_insert replaces the selection and filters the incoming text",

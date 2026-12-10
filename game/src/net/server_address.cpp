@@ -8,7 +8,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 std::string_view trim_spaces(std::string_view text) {
     std::size_t begin = 0;
 
@@ -63,7 +62,6 @@ std::size_t port_digit_count(std::uint16_t port) {
 
     return digits;
 }
-
 } // namespace
 
 bool parse_server_address(std::string_view text, char *host,
@@ -126,5 +124,4 @@ std::string canonical_server_address(std::string_view text) {
 
     return make_server_address(host, port);
 }
-
 } // namespace manotete::game::net

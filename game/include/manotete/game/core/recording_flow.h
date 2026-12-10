@@ -1,7 +1,6 @@
 #pragma once
 
 namespace manotete::game::core {
-
 struct state;
 
 /** Reconciles the menu backdrop with the recordings the library lists: the
@@ -11,5 +10,4 @@ struct state;
     that collects a library scan or a library mutation calls this one helper,
     so a stale rotation cannot be forgotten somewhere. */
 void sync_menu_background_library(state &game);
-
 } // namespace manotete::game::core

@@ -3,7 +3,6 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::ui {
-
 void draw_menu(core::state &game);
 void draw_settings(core::state &game);
 void draw_join(core::state &game);
@@ -38,5 +37,4 @@ void cancel_role_modal(core::state &game);
 
 /** Closes the host role list and keeps the edited list. */
 void confirm_role_modal(core::state &game);
-
 } // namespace manotete::game::ui

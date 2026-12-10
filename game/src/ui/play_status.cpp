@@ -18,9 +18,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::text_align;
 using engine::ui::text_style;
 
@@ -147,7 +145,6 @@ void draw_moderation_notice(core::state &game, frame_state &frame,
 
     frame.text->draw(*frame.draw, state.moderation_notice_text, box, style);
 }
-
 } // namespace
 
 void draw_play_status(core::state &game, frame_state &frame,
@@ -156,5 +153,4 @@ void draw_play_status(core::state &game, frame_state &frame,
     draw_voice_label(frame, state);
     draw_moderation_notice(game, frame, state);
 }
-
 } // namespace manotete::game::ui

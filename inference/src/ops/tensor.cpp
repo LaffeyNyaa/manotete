@@ -10,15 +10,12 @@
 #include "manotete/inference/log.h"
 
 namespace manotete::inference::ops {
-
 namespace {
-
 void report_overflow(std::size_t size, std::size_t used, std::size_t capacity) {
     log_record(manotete_log_level::Error, manotete_log_stage::ArenaOverflow,
                static_cast<std::int64_t>(size), static_cast<std::int64_t>(used),
                static_cast<std::int64_t>(capacity));
 }
-
 } // namespace
 
 struct arena::impl {
@@ -245,5 +242,4 @@ void merge_heads(const float *src, int seq, int n_head, int head_dim,
         }
     }
 }
-
 } // namespace manotete::inference::ops

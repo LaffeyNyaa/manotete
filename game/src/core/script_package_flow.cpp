@@ -14,9 +14,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
-
 namespace {
-
 void show_script_message(core::state &game, std::string message) {
     if (game.script_view == nullptr) {
         game.script_view = std::make_unique<ui::script_state>();
@@ -38,7 +36,6 @@ std::size_t export_script_index(const core::state &game) {
 
     return index;
 }
-
 } // namespace
 
 void import_script_package(core::state &game, const std::string &path) {
@@ -201,5 +198,4 @@ void poll_script_package(core::state &game) {
     show_script_message(
         game, std::string(engine::i18n::tr(engine::i18n::key::scriptExportOk)));
 }
-
 } // namespace manotete::game::core

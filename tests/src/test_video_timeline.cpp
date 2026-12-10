@@ -13,7 +13,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 using namespace manotete::game::video;
 using manotete::tests::make_temp_dir;
 using manotete::tests::remove_temp_dir;
@@ -39,7 +38,6 @@ export_plan make_plan(int frame_rate, std::vector<export_line> lines) {
     plan.lines = std::move(lines);
     return plan;
 }
-
 } // namespace
 
 TEST_CASE("export timeline pacing and soundtrack rendering",

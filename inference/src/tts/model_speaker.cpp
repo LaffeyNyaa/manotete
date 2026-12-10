@@ -6,7 +6,6 @@
 #include "manotete/inference/tts/model_loading.h"
 
 namespace manotete::inference::tts {
-
 using model::weight_load;
 
 void speaker_encoder_load(speaker_encoder &spk, model::gguf &ctx) {
@@ -81,5 +80,4 @@ void speaker_encoder_load(speaker_encoder &spk, model::gguf &ctx) {
     weight_load(ctx, "mm.a.fc.weight", spk.fc_w);
     weight_load(ctx, "mm.a.fc.bias", spk.fc_b);
 }
-
 } // namespace manotete::inference::tts

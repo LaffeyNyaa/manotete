@@ -15,7 +15,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 constexpr std::uint64_t sync_speed_window_ms = 1000;
 
 /** The loading title for one explicit wait reason. */
@@ -149,7 +148,6 @@ void format_sync_stats(const session &session_data, char *detail,
         static_cast<double>(static_cast<float>(available) / 1048576.0f),
         static_cast<double>(static_cast<float>(total) / 1048576.0f));
 }
-
 } // namespace
 
 void update_progress(session &session_data) {
@@ -348,5 +346,4 @@ void update_speed(session &session_data, std::uint64_t now) {
     session_data.speed_sent_bytes = 0;
     session_data.speed_ticks = now;
 }
-
 } // namespace manotete::game::net

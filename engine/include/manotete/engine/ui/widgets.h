@@ -11,7 +11,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 /** Height of a standard control row. */
 inline constexpr float row_height = 36.0f;
 
@@ -178,5 +177,4 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
 /** Ends a scrolling region and draws its scroll bar. */
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                      float content_height, float offset, float opacity = 1.0f);
-
 } // namespace manotete::engine::ui

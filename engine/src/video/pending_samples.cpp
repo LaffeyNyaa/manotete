@@ -9,7 +9,6 @@
 #include <media/NdkMediaMuxer.h>
 
 namespace manotete::engine::video::video_detail {
-
 bool append_pending_sample(pending_samples &pending, bool video,
                            const AMediaCodecBufferInfo &info,
                            const std::uint8_t *data) {
@@ -57,5 +56,4 @@ bool flush_pending_samples(pending_samples &pending, AMediaMuxer *muxer,
 
     return true;
 }
-
 } // namespace manotete::engine::video::video_detail

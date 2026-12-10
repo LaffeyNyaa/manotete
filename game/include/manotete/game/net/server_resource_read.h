@@ -8,9 +8,7 @@
     file that cannot be served is reported from both halves, and the interval
     below keeps one broken file from filling the log. */
 namespace manotete::game::net {
-
 /** Reports a cache file the room can no longer read; the requesting client
     retries the transfer, so one line per interval says the same thing. */
 void warn_read_failed(server_state &state, const std::string &path);
-
 } // namespace manotete::game::net

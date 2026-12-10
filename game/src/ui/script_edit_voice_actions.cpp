@@ -11,7 +11,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                         script_state &state, float alpha,
                         const engine::ui::rect &content, float top,
@@ -79,5 +78,4 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
     frame.text->draw(*frame.draw, status, {content.x, y, content.w, 22.0f},
                      muted_style);
 }
-
 } // namespace manotete::game::ui::script_edit

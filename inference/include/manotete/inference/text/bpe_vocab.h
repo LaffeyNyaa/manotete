@@ -9,7 +9,6 @@
 #include "manotete/inference/model/gguf.h"
 
 namespace manotete::inference::text {
-
 /** The token vocabulary and merge table of a byte level BPE tokenizer. */
 class bpe_vocab {
   public:
@@ -52,5 +51,4 @@ class bpe_vocab {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::text

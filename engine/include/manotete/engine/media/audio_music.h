@@ -10,7 +10,6 @@
 #include "manotete/engine/media/audio.h"
 
 namespace manotete::engine::media::audio_detail {
-
 struct audio_state;
 
 inline constexpr std::size_t music_ring_frames = 65536;
@@ -90,5 +89,4 @@ bool take_music_ended(audio_state &state);
 
 /** Returns and clears the decode-failure latch set by the mix callback. */
 bool take_music_failed(audio_state &state);
-
 } // namespace manotete::engine::media::audio_detail

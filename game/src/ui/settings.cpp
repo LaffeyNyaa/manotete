@@ -14,9 +14,7 @@
 #include "manotete/game/ui/screens.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -332,7 +330,6 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
 
     state.language_open = view.open;
 }
-
 } // namespace
 
 void draw_settings(core::state &game) {
@@ -395,5 +392,4 @@ void draw_settings(core::state &game) {
                              (1.0f - state.tab_fade) * 255.0f)));
     }
 }
-
 } // namespace manotete::game::ui

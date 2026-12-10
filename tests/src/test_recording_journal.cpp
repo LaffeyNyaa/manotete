@@ -19,7 +19,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 namespace file = manotete::engine::platform::file;
 namespace keys = manotete::engine::i18n::key;
 namespace recording = manotete::game::recording;
@@ -34,7 +33,6 @@ void append_text(const std::string &path, std::string_view text) {
     REQUIRE(stream.is_open());
     stream << text;
 }
-
 } // namespace
 
 TEST_CASE("journal storage, definition round trips and names", "[recording]") {

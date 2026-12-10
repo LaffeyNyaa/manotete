@@ -19,9 +19,7 @@
 #include "manotete/engine/online/tokenhub.h"
 
 namespace manotete::game::assets {
-
 namespace {
-
 constexpr std::size_t clone_prefix_length = 10;
 constexpr float clone_min_seconds = 10.0f;
 constexpr std::size_t clone_max_seconds = 20;
@@ -87,7 +85,6 @@ void set_error(std::string *error, std::string_view reason) {
 
     *error = engine::i18n::tr(reason);
 }
-
 } // namespace
 
 std::string encode_wav_pcm16(const float *samples, std::size_t count,
@@ -366,5 +363,4 @@ bool synthesize_online(const engine::online::dashscope_client &client,
 
     return delivered;
 }
-
 } // namespace manotete::game::assets

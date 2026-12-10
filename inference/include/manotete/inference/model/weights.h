@@ -6,7 +6,6 @@
 #include "manotete/inference/ops/weights.h"
 
 namespace manotete::inference::model {
-
 /** One transformer block of a language model. */
 struct transformer_block {
     ops::packed_weight attn_norm;
@@ -30,5 +29,4 @@ void weight_destroy(ops::packed_weight &weight);
 
 /** Loads one tensor as single precision floats; the caller owns the result. */
 std::unique_ptr<float[]> float_load(gguf &ctx, const char *name);
-
 } // namespace manotete::inference::model

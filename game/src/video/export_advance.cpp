@@ -19,9 +19,7 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video::export_detail {
-
 namespace {
-
 constexpr auto update_budget = std::chrono::milliseconds(8);
 constexpr int min_capture_height = 720;
 constexpr int capture_width_at_min = 1280;
@@ -39,7 +37,6 @@ void start_finishing(export_job_state &state) {
     state.phase = export_phase::Finishing;
     state.encoder->finish();
 }
-
 } // namespace
 
 export_phase advance(export_job_state &state, core::state &game) {
@@ -224,5 +221,4 @@ export_phase advance(export_job_state &state, core::state &game) {
         return state.phase;
     }
 }
-
 } // namespace manotete::game::video::export_detail

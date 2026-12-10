@@ -9,13 +9,11 @@
 #include "manotete/engine/core/log.h"
 
 namespace {
-
 using manotete::engine::core::log_format_lines;
 using manotete::engine::core::log_level;
 using manotete::engine::core::log_level_name;
 
 constexpr std::size_t head_length = 26;
-
 } // namespace
 
 TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {

@@ -6,7 +6,6 @@
 #include <media/NdkMediaFormat.h>
 
 namespace manotete::engine::video::video_detail {
-
 codec_input_layout query_codec_input_layout(AMediaCodec *codec, int width,
                                             int height) {
     codec_input_layout layout{width, height};
@@ -36,5 +35,4 @@ codec_input_layout query_codec_input_layout(AMediaCodec *codec, int width,
 
     return layout;
 }
-
 } // namespace manotete::engine::video::video_detail

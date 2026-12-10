@@ -22,7 +22,6 @@
 #include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
-
 bool upload_budget_fits(std::size_t used, std::size_t bytes) {
     return bytes <= server_upload_budget_bytes &&
            used <= server_upload_budget_bytes - bytes;
@@ -38,7 +37,6 @@ bool state_change_due(std::uint64_t &last_ticks, std::uint64_t now) {
 }
 
 namespace {
-
 void broadcast_voice(server_state &state, std::uint32_t speaker,
                      std::int32_t scene, std::uint32_t sample_rate,
                      std::span<const std::int16_t> samples,
@@ -93,11 +91,9 @@ voice_status_phase wire_status_phase(assets::voice_status status) {
         return voice_status_phase::Clear;
     }
 }
-
 } // namespace
 
 namespace server_detail {
-
 void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
                          std::int32_t scene, std::uint32_t sample_rate,
                          const std::int16_t *samples, std::uint32_t frame_count,
@@ -111,7 +107,6 @@ void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
     broadcast_voice(state, speaker, scene, sample_rate, pcm, frame_count,
                     utterance, last);
 }
-
 } // namespace server_detail
 
 void broadcast_voice_status(server_state &state, std::uint32_t speaker,
@@ -366,7 +361,6 @@ void close_room(server_state &state, std::string_view reason_key) {
 }
 
 namespace server_detail {
-
 std::string presence_name(const message_player &info) {
     const std::string_view character =
         wire_text(info.character_name, name_capacity);
@@ -381,7 +375,6 @@ std::string presence_name(const message_player &info) {
 std::uint8_t online_flag(bool enabled, bool online) {
     return enabled && online ? 1 : 0;
 }
-
 } // namespace server_detail
 
 server_peer *peer_find(server_state &state, std::uint32_t id) {
@@ -538,5 +531,4 @@ void remove_peer(server_state &state, std::size_t index) {
     state.service_uploads();
     try_accept(state);
 }
-
 } // namespace manotete::game::net

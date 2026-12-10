@@ -5,7 +5,6 @@
 #include <vector>
 
 namespace manotete::engine::online {
-
 /** One complete server-sent event. */
 struct sse_event {
     std::string event;
@@ -25,5 +24,4 @@ struct sse_decoder {
 /** Feeds raw bytes into the decoder and appends every completed event. */
 void sse_feed(sse_decoder &decoder, std::string_view bytes,
               std::vector<sse_event> &out_events);
-
 } // namespace manotete::engine::online

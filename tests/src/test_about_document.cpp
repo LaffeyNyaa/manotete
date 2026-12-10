@@ -5,10 +5,8 @@
 #include "manotete/game/about/document.h"
 
 namespace {
-
 using manotete::game::about::format_license;
 using manotete::game::about::format_markdown;
-
 } // namespace
 
 TEST_CASE("about documents fold license text and markdown to plain prose") {

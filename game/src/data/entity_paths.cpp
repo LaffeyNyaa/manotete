@@ -5,9 +5,7 @@
 #include "manotete/game/data/naming.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 std::string folder_prefix(std::string_view category, std::string_view id) {
     std::string prefix(category);
     prefix += '/';
@@ -25,7 +23,6 @@ std::string mapped_id(std::string_view current,
 
     return found != pairs.end() ? found->second : std::string(current);
 }
-
 } // namespace
 
 void rewrite_character_paths(character &target, std::string_view old_id,
@@ -112,5 +109,4 @@ bool rewrite_script_references(script_document &target,
 
     return changed;
 }
-
 } // namespace manotete::game::data

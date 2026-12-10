@@ -13,9 +13,7 @@
 #include "manotete/game/ui/script_edit_document.h"
 
 namespace manotete::game::ui::script_assets {
-
 namespace {
-
 void append(core::state &game, std::vector<std::string> &paths,
             const std::string &relative) {
     if (!relative.empty()) {
@@ -73,7 +71,6 @@ void dedupe(std::vector<std::string> &paths) {
     std::sort(paths.begin(), paths.end());
     paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
 }
-
 } // namespace
 
 std::vector<std::string> scene_paths(core::state &game, std::size_t scene) {
@@ -118,5 +115,4 @@ void prefetch(core::state &game, const std::vector<std::string> &paths) {
 bool ready(core::state &game, const std::vector<std::string> &paths) {
     return screen_paths_ready(game, paths);
 }
-
 } // namespace manotete::game::ui::script_assets

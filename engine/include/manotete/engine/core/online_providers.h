@@ -3,7 +3,6 @@
 #include <string_view>
 
 namespace manotete::engine::core {
-
 inline constexpr std::string_view deepseek_provider_id = "deepseek";
 
 /** Provider id of the default online speech and translation vendor. */
@@ -26,5 +25,4 @@ inline constexpr std::string_view fishaudio_tts_model_id = "s3-pro";
 
 /** Lightweight translation model of the TokenHub service. */
 inline constexpr std::string_view tokenhub_mt_model_id = "hy-mt3-lite";
-
 } // namespace manotete::engine::core

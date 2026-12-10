@@ -8,7 +8,6 @@
 #include "manotete/engine/ui/text_layout.h"
 
 namespace manotete::engine::ui::text_detail {
-
 /** The visual row whose band holds `y`, taken from the row tops the area
     painted with the eased scroll, so a click aims at the pixels on screen. */
 std::size_t row_at_y(const text_layout &layout, float first_top, float row_step,
@@ -49,5 +48,4 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
                          std::string_view run, const text_style &style,
                          const rect &content, float scroll_shown,
                          float row_step, std::size_t offset);
-
 } // namespace manotete::engine::ui::text_detail

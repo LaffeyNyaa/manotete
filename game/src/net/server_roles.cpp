@@ -18,7 +18,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** The wire view of one room role. */
 message_role_entry role_entry_of(const server_role &role) {
     message_role_entry entry{};
@@ -116,7 +115,6 @@ void history_send(server_state &state, std::uint32_t peer_id,
 
     state.send_bulk(peer_id, msg::RoleHistory, buffer.data(), buffer.size());
 }
-
 } // namespace
 
 const data::character *library_character(const core::state &game,
@@ -353,5 +351,4 @@ void roles_fill_room(const server_state &state, message_room_state &room) {
         room.players[room.count++] = role.info;
     }
 }
-
 } // namespace manotete::game::net

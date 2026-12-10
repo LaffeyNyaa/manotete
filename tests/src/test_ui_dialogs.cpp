@@ -7,7 +7,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace {
-
 using manotete::game::core::delete_kind;
 using manotete::game::core::package_import_job;
 using manotete::game::core::package_modal;
@@ -22,7 +21,6 @@ using manotete::game::ui::error_admission;
 using manotete::game::ui::error_dialog_idle;
 using manotete::game::ui::error_queue_capacity;
 using manotete::game::ui::fade;
-
 } // namespace
 
 TEST_CASE("a departing screen keeps decisions, jobs and bounded errors",

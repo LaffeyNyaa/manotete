@@ -8,9 +8,7 @@
 #include "manotete/engine/media/reverb.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 constexpr std::size_t wall_comb_count = 4;
 constexpr std::size_t wall_allpass_count = 2;
 constexpr std::size_t indoor_comb_count = 3;
@@ -89,7 +87,6 @@ float process_allpass(allpass_filter &allpass, float input, float feedback) {
 
     return delayed - input;
 }
-
 } // namespace
 
 struct voice_reverb::impl {
@@ -251,5 +248,4 @@ void voice_reverb::frame(float &left, float &right) {
     left += wet;
     right += wet;
 }
-
 } // namespace manotete::engine::media

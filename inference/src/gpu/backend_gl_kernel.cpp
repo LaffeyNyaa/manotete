@@ -7,7 +7,6 @@
 
 namespace manotete::inference::gpu {
 namespace {
-
 GLuint program_name(void *kernel) {
     return static_cast<GLuint>(reinterpret_cast<std::uintptr_t>(kernel));
 }
@@ -15,7 +14,6 @@ GLuint program_name(void *kernel) {
 void *kernel_handle(GLuint program) {
     return reinterpret_cast<void *>(static_cast<std::uintptr_t>(program));
 }
-
 } // namespace
 
 bool gl_kernel_compile(backend_state *state, const void *code, std::size_t size,
@@ -189,5 +187,4 @@ bool gl_dispatch(backend_state *state, void *kernel, std::uint32_t gx,
 
     return gl_get_error() == gl_no_error;
 }
-
 } // namespace manotete::inference::gpu

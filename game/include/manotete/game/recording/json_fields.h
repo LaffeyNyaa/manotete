@@ -9,7 +9,6 @@
 #include <nlohmann/json.hpp>
 
 namespace manotete::game::recording::json_fields {
-
 using json = nlohmann::ordered_json;
 
 /** A JSON integer clamped to int, with the same out-of-range folding the
@@ -75,5 +74,4 @@ bool boolean_or(const json &object, const char *key, bool fallback = false);
 
 std::string text_or(const json &object, const char *key,
                     std::string_view fallback = {});
-
 } // namespace manotete::game::recording::json_fields

@@ -8,7 +8,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** The gaps and the status size the window's two panes share, so the list and
     the details keep one spacing instead of drifting apart. */
 inline constexpr float script_pane_gap = 16.0f;
@@ -28,5 +27,4 @@ void draw_script_details_pane(engine::ui::frame_state &frame, play_state &state,
                               const play::script_entry *selected,
                               std::string_view playing, bool ready,
                               float opacity);
-
 } // namespace manotete::game::ui

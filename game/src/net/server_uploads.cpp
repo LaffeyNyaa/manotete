@@ -8,7 +8,6 @@
 #include "manotete/game/net/server.h"
 
 namespace manotete::game::net {
-
 void server_state::service_uploads() {
     const std::uint64_t now = SDL_GetTicks();
 
@@ -239,5 +238,4 @@ void server_state::handle_upload_done(server_peer &peer) {
     service_uploads();
     try_accept(*this);
 }
-
 } // namespace manotete::game::net

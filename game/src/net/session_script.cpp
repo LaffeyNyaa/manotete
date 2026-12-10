@@ -14,7 +14,6 @@
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::net {
-
 bool session::script_available() const {
     return host && server_state != nullptr;
 }
@@ -124,5 +123,4 @@ void session::submit_script_stop() {
 
     server_detail::script_stop(*server_state, false);
 }
-
 } // namespace manotete::game::net

@@ -15,7 +15,6 @@
 #include "manotete/game/ui/voice_preview.h"
 
 namespace manotete::game::core {
-
 state::state() : preset_voice_preview(std::make_unique<ui::voice_preview>()) {}
 
 state::~state() {
@@ -85,5 +84,4 @@ int remembered_floor_index(const std::vector<float> &floors,
 
     return 0;
 }
-
 } // namespace manotete::game::core

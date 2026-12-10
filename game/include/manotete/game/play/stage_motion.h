@@ -1,7 +1,6 @@
 #pragma once
 
 namespace manotete::game::play::stage_motion {
-
 /** Shared by the played stage and the editor's stage, so a character stands and
     slides exactly where it will play. */
 inline constexpr float sprite_scale = 1.8f;
@@ -36,5 +35,4 @@ inline constexpr float sprite_fade_rate = 1.0f / sprite_fade_seconds;
 inline constexpr float sprite_slide_omega = 10.0f;
 
 inline constexpr float sprite_expression_fade_rate = 5.0f;
-
 } // namespace manotete::game::play::stage_motion

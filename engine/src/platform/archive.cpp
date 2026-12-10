@@ -8,7 +8,6 @@
 #include "manotete/engine/platform/archive_format.h"
 
 namespace manotete::engine::platform::archive {
-
 bool read(const std::string &path, std::vector<entry> &entries) {
     return detail::read_zip(path, entries);
 }
@@ -46,5 +45,4 @@ bool safe_relative(const std::string &value) {
 
     return true;
 }
-
 } // namespace manotete::engine::platform::archive

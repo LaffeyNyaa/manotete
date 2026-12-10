@@ -8,7 +8,6 @@
 #include "manotete/game/recording/manifest.h"
 
 namespace manotete::game::recording {
-
 /** One recording the library lists. */
 struct recording_info {
     /** Absolute directory of the recording. */
@@ -83,5 +82,4 @@ class library {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::recording

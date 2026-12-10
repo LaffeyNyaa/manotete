@@ -17,7 +17,6 @@
 #include "manotete/game/ui/fade.h"
 
 namespace manotete::game::ui {
-
 /** One texture the play stage draws and the size it decoded to, so an image
     that did not change is not measured again. */
 struct stage_image {
@@ -397,5 +396,4 @@ struct play_state {
     net::bot_add_reason bots_denial = net::bot_add_reason::None;
     std::unordered_map<std::uint32_t, bot_window_view> bots_views;
 };
-
 } // namespace manotete::game::ui

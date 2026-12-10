@@ -6,7 +6,6 @@
 #include "manotete/engine/online/chat.h"
 
 namespace manotete::engine::online {
-
 /** Accumulates one streamed chat completion from raw SSE bytes: feed the
     bytes as they arrive and read `result()` once the stream ends. Deltas of
     reasoning and content append to the strings, tool call deltas merge by
@@ -33,5 +32,4 @@ class chat_accumulator {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::online

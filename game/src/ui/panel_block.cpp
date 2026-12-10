@@ -6,7 +6,6 @@
 #include "manotete/game/ui/input_block.h"
 
 namespace manotete::game::ui {
-
 struct panel_block::impl {
     engine::ui::frame_state &frame;
     std::optional<input_block> block;
@@ -30,5 +29,4 @@ void panel_block::cover(bool open, const engine::ui::rect &value_box,
         impl_->block.emplace(impl_->frame);
     }
 }
-
 } // namespace manotete::game::ui

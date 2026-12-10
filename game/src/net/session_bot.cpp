@@ -13,7 +13,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Conversation lines the session keeps for the admin windows; once the list
     grows past it the oldest lines drop, so an overnight room cannot grow this
     machine's memory without bound. */
@@ -69,7 +68,6 @@ void offer_bot_character(session &session_data) {
 
     queue_manifest(session_data);
 }
-
 } // namespace
 
 void send_bot_add(session &session_data, const message_claim &claim) {
@@ -212,5 +210,4 @@ void handle_bot_result(session &session_data,
         session_data.bot_offer_pending.clear();
     }
 }
-
 } // namespace manotete::game::net

@@ -7,9 +7,7 @@
 #include "manotete/engine/core/hash.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to, float t) {
     const float value = static_cast<float>(from) +
                         (static_cast<float>(to) - static_cast<float>(from)) * t;
@@ -24,7 +22,6 @@ std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to, float t) {
 
     return static_cast<std::uint8_t>(value + 0.5f);
 }
-
 } // namespace
 
 color rgb(std::uint32_t value, std::uint8_t alpha) {
@@ -72,5 +69,4 @@ widget_id widget_key(std::string_view name, std::size_t index) {
 widget_id widget_key(std::string_view name, std::string_view suffix) {
     return core::fnv1a(name, core::fnv1a(suffix));
 }
-
 } // namespace manotete::engine::ui

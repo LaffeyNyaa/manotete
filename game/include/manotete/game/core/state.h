@@ -64,7 +64,6 @@ struct job_manager;
 } // namespace manotete::game::ui
 
 namespace manotete::game::core {
-
 inline constexpr std::size_t message_capacity = 160;
 
 /** The screen the game is showing. */
@@ -557,5 +556,4 @@ void end_session_recording(state &game);
 
 /** Advances recording, playback and menu background work. */
 void update_recording_flow(state &game);
-
 } // namespace manotete::game::core

@@ -22,9 +22,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::color;
 using engine::ui::frame_state;
@@ -133,7 +131,6 @@ void release_role_list_modal(core::state &game, new_game_state &state) {
     reset_fade(state.role_list_modal);
     release_role_add_modal(state);
 }
-
 } // namespace
 
 void prune_missing_roles(core::state &game) {
@@ -502,5 +499,4 @@ void confirm_role_modal(core::state &game) {
 
     core::save_settings(game);
 }
-
 } // namespace manotete::game::ui

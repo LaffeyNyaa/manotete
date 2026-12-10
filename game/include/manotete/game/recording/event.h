@@ -7,7 +7,6 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::recording {
-
 /** The kinds of event a recording journal carries, in wire order. `Unknown`
     lets a newer format's events be skipped without rejecting the journal. */
 enum class event_kind { Room = 0, Chat, Voice, VoiceStatus, Music, Unknown };
@@ -80,5 +79,4 @@ std::string encode_event(const event &value);
 
 /** Decodes one journal line; false when the line is malformed. */
 bool decode_event(std::string_view line, event &out);
-
 } // namespace manotete::game::recording

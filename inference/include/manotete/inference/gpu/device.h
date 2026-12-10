@@ -7,7 +7,6 @@
 #include <string_view>
 
 namespace manotete::inference::gpu {
-
 /** Handle of a device buffer; 0 is the invalid sentinel. */
 using buffer_id = std::uint32_t;
 
@@ -92,5 +91,4 @@ class device {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::gpu

@@ -11,7 +11,6 @@
 #include "manotete/game/recording/manifest.h"
 
 namespace manotete::game::recording::recorder_detail {
-
 /** One finished voice clip waiting for its journal line. */
 struct encoded_voice {
     /** Completion time that keeps the journal monotonic; the clip keeps its own
@@ -79,5 +78,4 @@ class capture_journal {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::recording::recorder_detail

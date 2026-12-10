@@ -18,11 +18,9 @@
 #include "manotete/inference/tts/weights.h"
 
 namespace manotete::inference::tts {
-
 using ops::packed_weight;
 
 namespace {
-
 constexpr int encoder_blocks = 3;
 constexpr int encoder_res2 = 7;
 
@@ -199,7 +197,6 @@ void cleanup(synthesizer_state &state) {
     backbone_destroy(state.backbone);
     state.arena_buffer.reset();
 }
-
 } // namespace
 
 struct synthesizer::impl : synthesizer_state {};
@@ -305,5 +302,4 @@ bool synthesizer::gpu_attach(gpu::device &device, std::size_t budget_bytes) {
 }
 
 void synthesizer::gpu_detach() { detach(impl_->gpu); }
-
 } // namespace manotete::inference::tts

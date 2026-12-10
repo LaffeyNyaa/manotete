@@ -3,16 +3,13 @@
 #include <cmath>
 
 namespace manotete::engine::core {
-
 namespace {
-
 /** A critically damped spring only approaches its target asymptotically, so an
     animation would never settle on the exact value that other code compares
     against; below these two thresholds distance and speed read as rest. */
 constexpr float settle_distance = 0.0005f;
 
 constexpr float settle_velocity = 0.005f;
-
 } // namespace
 
 float approach(float current, float target, float delta_time, float speed) {
@@ -60,5 +57,4 @@ float spring_step(float &value, float &velocity, float target, float delta_time,
 
     return value;
 }
-
 } // namespace manotete::engine::core

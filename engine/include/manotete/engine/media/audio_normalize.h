@@ -6,7 +6,6 @@
 #include "manotete/engine/media/audio.h"
 
 namespace manotete::engine::media {
-
 /** Loudness every voice source is driven toward; aliases the music reference so
     one constant tunes both. Higher would make quiet online sources distort. */
 inline constexpr float voice_target_rms = audio_reference_rms;
@@ -46,5 +45,4 @@ float normalize_voice_clip(std::int16_t *samples, std::size_t count);
     so the Voice volume setting scales them exactly like synthesized ones.
     Clips at or below the gate stay untouched. */
 void normalize_voice_clip(float *samples, std::size_t count);
-
 } // namespace manotete::engine::media

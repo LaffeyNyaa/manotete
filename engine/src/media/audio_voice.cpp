@@ -15,9 +15,7 @@
 #include "manotete/engine/media/audio_state.h"
 
 namespace manotete::engine::media {
-
 namespace {
-
 /** The int16 and float voice normalizers share this so their loudness rules
     cannot drift apart. */
 float limit_voice_sample(float value) {
@@ -35,7 +33,6 @@ float limit_voice_sample(float value) {
 
     return std::clamp(value, -1.0f, 1.0f);
 }
-
 } // namespace
 
 bool voice_floor_blocked(const std::array<float, 3> &source_position,
@@ -148,9 +145,7 @@ void normalize_voice_clip(float *samples, std::size_t count) {
 }
 
 namespace audio_detail {
-
 namespace {
-
 reverb_send select_reverb(const audio_state &state,
                           const voice_utterance &utterance) {
     if (utterance.source_scene >= 0 && state.listener_scene >= 0 &&
@@ -250,7 +245,6 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
 
     return false;
 }
-
 } // namespace
 
 void set_voice_volume(audio_state &state, float volume) {
@@ -424,7 +418,5 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
         state.reverb.frame(destination[0], destination[1]);
     }
 }
-
 } // namespace audio_detail
-
 } // namespace manotete::engine::media

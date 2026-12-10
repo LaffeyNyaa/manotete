@@ -20,9 +20,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 using engine::core::spring_step;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
@@ -267,7 +265,6 @@ void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
 
     frame.draw->image(texture, box, style, 0.0f);
 }
-
 } // namespace
 
 void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
@@ -377,5 +374,4 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
         }
     }
 }
-
 } // namespace manotete::game::ui::script_edit

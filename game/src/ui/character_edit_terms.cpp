@@ -21,9 +21,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::frame_state;
@@ -92,7 +90,6 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
 
     return pressed;
 }
-
 } // namespace
 
 void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
@@ -320,5 +317,4 @@ void confirm_terms_modal(core::state &game) {
 
     editor.terms_modal_open = false;
 }
-
 } // namespace manotete::game::ui

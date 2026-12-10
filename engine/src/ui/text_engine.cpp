@@ -13,9 +13,7 @@
 #include "manotete/engine/ui/text_layout.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 using core::utf8_codepoint;
 using core::utf8_decode;
 using core::utf8_previous;
@@ -38,7 +36,6 @@ using text_detail::text_layout;
 /** Em of slack added above and below a line that may be skipped whole, because
     a glyph bitmap can stick out of its line box. */
 constexpr float line_band_slack = 2.0f;
-
 } // namespace
 
 struct text_engine::impl {
@@ -364,5 +361,4 @@ void text_engine::begin_frame() {
     rebuild_atlas(state);
     drain_glyphs(state, text_detail::glyph_pack_budget_microseconds);
 }
-
 } // namespace manotete::engine::ui

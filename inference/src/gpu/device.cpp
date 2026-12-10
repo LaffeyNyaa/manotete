@@ -18,14 +18,11 @@
 #include "manotete/inference/gpu/shader.h"
 
 namespace manotete::inference::gpu {
-
 static_assert(sizeof(param_block) == 64,
               "params block must match the std140 shader layout");
 
 namespace {
-
 constexpr std::uint32_t max_binding_slot = 7;
-
 } // namespace
 
 struct device::impl {
@@ -467,5 +464,4 @@ bool device::prewarm() {
     impl_->prewarmed = true;
     return true;
 }
-
 } // namespace manotete::inference::gpu

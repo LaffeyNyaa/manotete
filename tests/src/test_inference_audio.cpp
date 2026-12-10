@@ -7,7 +7,6 @@
 #include "manotete/inference/tts/state.h"
 
 namespace {
-
 using manotete::inference::tts::audio_free;
 using manotete::inference::tts::audio_load;
 
@@ -44,7 +43,6 @@ void append_fmt(std::vector<unsigned char> &bytes, std::uint32_t sample_rate) {
     append_u16(bytes, 2);
     append_u16(bytes, 16);
 }
-
 } // namespace
 
 TEST_CASE("audio_load decodes a mono 16-bit wav and rejects a torn one",

@@ -8,7 +8,6 @@
 #include "manotete/inference/gpu/backend.h"
 
 namespace manotete::inference::gpu {
-
 inline constexpr std::uint32_t gl_compute_shader = 0x91B9u;
 inline constexpr std::uint32_t gl_compile_status = 0x8B81u;
 inline constexpr std::uint32_t gl_link_status = 0x8B82u;
@@ -176,5 +175,4 @@ bool gl_device_lost(const backend_state *state);
 std::size_t gl_adapter_total_bytes(const backend_state *state);
 
 void gl_fingerprint(const backend_state *state, std::uint64_t *out_hash);
-
 } // namespace manotete::inference::gpu

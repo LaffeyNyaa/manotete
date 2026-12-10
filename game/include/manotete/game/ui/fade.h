@@ -3,7 +3,6 @@
 #include <cmath>
 
 namespace manotete::game::ui {
-
 /** Linear opacity approach every screen uses to fade a view in and out. */
 struct fade {
     float current = 0.0f;
@@ -22,5 +21,4 @@ struct fade {
         }
     }
 };
-
 } // namespace manotete::game::ui

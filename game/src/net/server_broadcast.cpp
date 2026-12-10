@@ -14,7 +14,6 @@
 
 namespace manotete::game::net {
 namespace server_detail {
-
 void handle_broadcast(server_state &state, server_peer &peer,
                       const message_broadcast &broadcast) {
     if (!peer.ingame || !peer.admin) {
@@ -67,6 +66,5 @@ void handle_broadcast(server_state &state, server_peer &peer,
 
     engine::core::log_info(engine::i18n::key::logBroadcastSent, text.c_str());
 }
-
 } // namespace server_detail
 } // namespace manotete::game::net

@@ -5,7 +5,6 @@
 #include <string>
 
 namespace manotete::game::recording {
-
 /** The metadata stored in one recording's manifest. */
 struct manifest {
     int format_version = 0;
@@ -46,5 +45,4 @@ std::optional<int> manifest_format_version(const std::string &directory);
     rename so an interrupted save cannot leave it truncated. */
 bool write_manifest(const std::string &directory, const manifest &value,
                     std::string &error);
-
 } // namespace manotete::game::recording

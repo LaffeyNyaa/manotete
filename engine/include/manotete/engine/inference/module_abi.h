@@ -8,7 +8,6 @@
 #include "manotete/inference/api.h"
 
 namespace manotete::engine::inference::detail {
-
 #if defined(_WIN32)
 
 /** File name of the shared inference library, resolved next to the
@@ -129,5 +128,4 @@ std::string locate(const char *relative);
 /** The directory of the digest memo cache; empty when the user data directory
     is unavailable. */
 std::string digest_memo_directory();
-
 } // namespace manotete::engine::inference::detail

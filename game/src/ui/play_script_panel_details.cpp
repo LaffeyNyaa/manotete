@@ -23,9 +23,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -212,7 +210,6 @@ void draw_script_action_button(frame_state &frame, play_state &state,
                                    state.script_teleport);
     }
 }
-
 } // namespace
 
 /** The right pane: the selected script's details, its teleport target and the
@@ -252,5 +249,4 @@ void draw_script_details_pane(frame_state &frame, play_state &state,
     draw_script_action_button(frame, state, driver, action_box, selected,
                               playing, ready, opacity);
 }
-
 } // namespace manotete::game::ui

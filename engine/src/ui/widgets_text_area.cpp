@@ -21,11 +21,9 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace manotete::engine::ui {
-
 using namespace widget_detail;
 
 namespace {
-
 using core::utf8_codepoint;
 using core::utf8_codepoints_before;
 using core::utf8_decode;
@@ -100,7 +98,6 @@ std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
 
     return spans;
 }
-
 } // namespace
 
 /** The layout of this frame's text at the area's width, read through the text
@@ -230,7 +227,6 @@ void text_area_move_to(text_area_session &session, std::size_t offset,
 }
 
 namespace {
-
 /** Resolves the box the text lays out in and the focus this frame gives the
     area; a disabled area must lose the focus it had, or the input method would
     stay parked on a field that ignores every key. */
@@ -473,7 +469,6 @@ void draw_text_area_overlay(text_area_session &session,
 
     draw_caret(frame, caret_box, paint.blink, session.alpha);
 }
-
 } // namespace
 
 text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
@@ -526,5 +521,4 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     return session.result;
 }
-
 } // namespace manotete::engine::ui

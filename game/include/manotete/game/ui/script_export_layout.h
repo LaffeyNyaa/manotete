@@ -1,7 +1,6 @@
 #pragma once
 
 namespace manotete::game::ui::script_export {
-
 /** Gap both export dialogs keep between their last content row and the footer.
  */
 inline constexpr float footer_gap = 16.0f;
@@ -18,5 +17,4 @@ inline constexpr float rendering_complete = 0.99f;
 inline constexpr float preparing_share = 0.08f;
 inline constexpr float rendering_share = 0.86f;
 inline constexpr float finishing_share = 0.06f;
-
 } // namespace manotete::game::ui::script_export

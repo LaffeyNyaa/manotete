@@ -13,9 +13,7 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::core {
-
 namespace {
-
 struct task_node {
     task_pool::job work;
     task_pool::job discard;
@@ -35,7 +33,6 @@ void run_guarded(std::string_view stage_key, std::string_view unknown_key,
         log_error(unknown_key);
     }
 }
-
 } // namespace
 
 struct task_pool::impl {
@@ -107,7 +104,6 @@ struct task_pool::impl {
 };
 
 namespace {
-
 void drain(std::deque<task_node> &nodes, std::size_t *count) {
     for (task_node &node : nodes) {
         run_guarded(i18n::key::logDiscardedTaskFailed,
@@ -117,7 +113,6 @@ void drain(std::deque<task_node> &nodes, std::size_t *count) {
     nodes.clear();
     *count = 0;
 }
-
 } // namespace
 
 task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
@@ -232,5 +227,4 @@ std::size_t task_pool::pending() const {
     SDL_UnlockMutex(impl_->mutex);
     return pending;
 }
-
 } // namespace manotete::engine::core

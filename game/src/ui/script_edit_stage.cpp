@@ -22,9 +22,7 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 constexpr float preview_auto_delay =
     static_cast<float>(video::export_line_delay_seconds);
 
@@ -65,7 +63,6 @@ const data::script_line *line_at(const data::script_document &script,
 /** Stands in for the dialogue during a scene fade, so the box keeps its shape
     on the mask instead of vanishing with the stage. */
 const data::script_line empty_line{};
-
 } // namespace
 
 void draw_script_edit_stage(core::state &game) {
@@ -371,5 +368,4 @@ void draw_script_edit_stage(core::state &game) {
         advance_script_preview(game);
     }
 }
-
 } // namespace manotete::game::ui::script_edit

@@ -5,9 +5,7 @@
 #include <cstdint>
 
 namespace manotete::inference::ops {
-
 namespace {
-
 int rope_apply(float *x, const std::int32_t *const pos[3],
                const int sections[3], int n_head, int seq, int head_dim,
                float freq_base, arena &arena) {
@@ -59,7 +57,6 @@ int rope_apply(float *x, const std::int32_t *const pos[3],
 
     return 0;
 }
-
 } // namespace
 
 std::size_t rope_workspace_size(int head_dim) {
@@ -100,5 +97,4 @@ int rope_mrope(float *x, const std::int32_t *pos_t, const std::int32_t *pos_h,
     return rope_apply(x, pos, sections, n_head, seq, head_dim, freq_base,
                       arena);
 }
-
 } // namespace manotete::inference::ops

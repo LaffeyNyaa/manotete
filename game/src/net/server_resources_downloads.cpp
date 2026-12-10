@@ -12,7 +12,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** Sends one chunk of one transfer; false means the cached file cannot serve it
     any more, so the transfer was rewound to its first chunk instead of being
     finished. */
@@ -107,7 +106,6 @@ void send_peer_transfers(server_state &state, server_peer &peer,
                              static_cast<std::ptrdiff_t>(index));
     }
 }
-
 } // namespace
 
 void server_state::update_downloads() {
@@ -132,5 +130,4 @@ void server_state::update_downloads() {
         send_peer_transfers(*this, peer, now, buffer);
     }
 }
-
 } // namespace manotete::game::net

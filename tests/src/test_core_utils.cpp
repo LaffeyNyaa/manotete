@@ -12,7 +12,6 @@
 #include "manotete/engine/core/utf8.h"
 
 namespace {
-
 using manotete::engine::core::approach;
 using manotete::engine::core::ascii_lower;
 using manotete::engine::core::ease;
@@ -29,7 +28,6 @@ using manotete::engine::core::utf8_decode;
 using manotete::engine::core::utf8_prefix;
 
 constexpr char32_t replacement = U'\uFFFD';
-
 } // namespace
 
 TEST_CASE("utf8 text advances by whole code points", "[core]") {

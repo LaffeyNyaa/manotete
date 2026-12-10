@@ -16,7 +16,6 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 row_boxes split_row(const rect &area, float top, float label_share) {
     const float label_width = area.w * label_share;
 
@@ -77,7 +76,6 @@ engine::ui::text_input_result password_field(frame_state &frame, widget_id id,
 }
 
 namespace dropdown_detail {
-
 void clamp_selected(dropdown_state &state, std::size_t count) {
     if (state.selected < 0 ||
         static_cast<std::size_t>(state.selected) >= count) {
@@ -91,7 +89,6 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
     engine::ui::dropdown_button(frame, id, value_box, shown, state.open,
                                 enabled, opacity);
 }
-
 } // namespace dropdown_detail
 
 int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
@@ -253,5 +250,4 @@ bool dialog_confirmed(frame_state &frame, bool confirm_button) {
 bool dialog_cancelled(frame_state &frame, bool cancel_button) {
     return cancel_button || escape_pressed(frame);
 }
-
 } // namespace manotete::game::ui

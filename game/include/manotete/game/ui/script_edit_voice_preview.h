@@ -16,11 +16,9 @@ struct script_line;
 }
 
 namespace manotete::game::ui {
-
 struct script_state;
 
 namespace script_edit {
-
 /** The scene a previewed voice is heard in, so the audition carries the same
     reverberation the played stage would apply to it. */
 struct voice_scene {
@@ -50,6 +48,5 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                         script_state &state, float alpha,
                         const engine::ui::rect &content, float top,
                         data::script_line *line);
-
 } // namespace script_edit
 } // namespace manotete::game::ui

@@ -8,7 +8,6 @@
 #include <vector>
 
 namespace manotete::engine::media {
-
 /** Maximum distance in metres at which a player's voice is audible. */
 inline constexpr float voice_max_distance = 5.0f;
 
@@ -190,5 +189,4 @@ class audio {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::media

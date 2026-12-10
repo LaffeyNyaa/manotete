@@ -9,7 +9,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::play {
-
 /** Current scene of the local listener, or -1. */
 std::int32_t current_scene(const room &target);
 
@@ -51,5 +50,4 @@ bool close_layers(core::state &game);
 
 /** Releases everything the play screen holds, including its history voice. */
 void reset(core::state &game);
-
 } // namespace manotete::game::play

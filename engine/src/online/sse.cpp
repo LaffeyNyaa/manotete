@@ -6,9 +6,7 @@
 #include <vector>
 
 namespace manotete::engine::online {
-
 namespace {
-
 void process_field(sse_decoder &decoder, std::string_view line) {
     std::string_view value;
 
@@ -56,7 +54,6 @@ void finish_line(sse_decoder &decoder, std::vector<sse_event> &out_events) {
     decoder.has_event = false;
     decoder.has_data = false;
 }
-
 } // namespace
 
 void sse_feed(sse_decoder &decoder, std::string_view bytes,
@@ -80,5 +77,4 @@ void sse_feed(sse_decoder &decoder, std::string_view bytes,
         }
     }
 }
-
 } // namespace manotete::engine::online

@@ -17,7 +17,6 @@
 #include "manotete/game/assets/online_voice.h"
 
 namespace {
-
 namespace assets = manotete::game::assets;
 namespace i18n = manotete::engine::i18n;
 namespace on = manotete::engine::online;
@@ -28,7 +27,6 @@ using assets::voice_source_available;
 using json = nlohmann::json;
 
 bool deny() { return false; }
-
 } // namespace
 
 TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {

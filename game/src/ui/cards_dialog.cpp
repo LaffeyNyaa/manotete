@@ -13,9 +13,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_style;
@@ -121,7 +119,6 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
 
     return card_dialog_action::None;
 }
-
 } // namespace
 
 card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
@@ -210,5 +207,4 @@ std::string delete_confirm_text(core::state &game) {
 
     return buffer;
 }
-
 } // namespace manotete::game::ui

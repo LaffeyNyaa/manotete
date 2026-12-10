@@ -17,9 +17,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -185,7 +183,6 @@ void draw_actions(core::state &game, frame_state &frame,
         }
     }
 }
-
 } // namespace
 
 void draw_list_column(core::state &game, frame_state &frame,
@@ -248,5 +245,4 @@ void draw_list_column(core::state &game, frame_state &frame,
 
     draw_actions(game, frame, state, boxes.left_content, boxes.actions_top);
 }
-
 } // namespace manotete::game::ui

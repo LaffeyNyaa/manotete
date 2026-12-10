@@ -20,9 +20,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::core::spring_step;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
@@ -381,7 +379,6 @@ void draw_snapshot(core::state &game, frame_state &frame,
         }
     }
 }
-
 } // namespace
 
 /** Follows the local player's live scene so a move starts the fade at once. */
@@ -469,5 +466,4 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
                     std::clamp(state.transition.alpha, 0.0f, 1.0f) * 255.0f)});
     }
 }
-
 } // namespace manotete::game::ui

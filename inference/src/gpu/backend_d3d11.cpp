@@ -13,7 +13,6 @@
 
 namespace manotete::inference::gpu {
 namespace {
-
 struct d3d11_buffer {
     ID3D11Buffer *buffer;
     ID3D11UnorderedAccessView *uav;
@@ -536,7 +535,6 @@ void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
     *out_hash =
         hash(&d3d->adapter_memory, sizeof(d3d->adapter_memory), *out_hash);
 }
-
 } // namespace
 
 constexpr backend backend_ops = {

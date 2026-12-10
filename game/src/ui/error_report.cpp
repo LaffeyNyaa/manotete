@@ -15,9 +15,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::platform::file::file_failure;
 using engine::platform::file::file_operation;
 
@@ -43,7 +41,6 @@ std::string_view failure_message_key(file_operation operation) {
 
     return engine::i18n::key::errFileOperation;
 }
-
 } // namespace
 
 void show_error(core::state &game, std::string title, std::string message) {
@@ -79,5 +76,4 @@ void pump_file_failures(core::state &game) {
                 failure->path));
     }
 }
-
 } // namespace manotete::game::ui

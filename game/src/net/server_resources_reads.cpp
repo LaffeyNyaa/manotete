@@ -22,12 +22,10 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** How often one client's repeated request for a resource the room does not
     hold yet may reach the log; the request itself is repeated every frame until
     the transfer starts, so the warning must not follow that cadence. */
 constexpr std::uint64_t need_warn_interval_ms = 5000;
-
 } // namespace
 
 void warn_read_failed(server_state &state, const std::string &path) {
@@ -44,7 +42,6 @@ void warn_read_failed(server_state &state, const std::string &path) {
 }
 
 namespace {
-
 /** Replaces the digest a changed file was catalogued under with the digest of
     its new bytes, so the room keeps addressing the resource by content and no
     peer ever receives bytes that no longer match what it asked for. */
@@ -214,7 +211,6 @@ void queue_read_transfer(server_peer &peer, const resource_read &job) {
 
     peer.transfers.push_back(std::move(transfer));
 }
-
 } // namespace
 
 void server_state::handle_resource_need(server_peer &peer,
@@ -344,5 +340,4 @@ void server_state::collect_reads() {
         queue_read_transfer(*peer, *job);
     }
 }
-
 } // namespace manotete::game::net

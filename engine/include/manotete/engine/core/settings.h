@@ -5,7 +5,6 @@
 #include <vector>
 
 namespace manotete::engine::core {
-
 /** One character the host offers from its own room. */
 struct lobby_role {
     std::string character_id;
@@ -71,5 +70,4 @@ bool load(settings &target, const std::string &path);
 
 /** Serializes settings as JSON into the file at `path`; false on failure. */
 bool save(const settings &source, const std::string &path);
-
 } // namespace manotete::engine::core

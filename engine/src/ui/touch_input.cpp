@@ -6,9 +6,7 @@
 #include <iterator>
 
 namespace manotete::engine::ui::touch_detail {
-
 namespace {
-
 float distance(point first, point second) {
     return std::hypot(first.x - second.x, first.y - second.y);
 }
@@ -66,7 +64,6 @@ void update_pinch(state &value) {
     value.suppress_click = true;
     value.long_press_fired = true;
 }
-
 } // namespace
 
 void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
@@ -175,5 +172,4 @@ void cancel(state &value) {
     value.suppress_click = true;
     value.released = true;
 }
-
 } // namespace manotete::engine::ui::touch_detail

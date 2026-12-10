@@ -12,7 +12,6 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace manotete::engine::ui {
-
 using namespace widget_detail;
 
 bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
@@ -66,7 +65,6 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
 }
 
 namespace {
-
 constexpr float dropdown_item_height = 38.0f;
 constexpr float dropdown_radius = 8.0f;
 
@@ -203,7 +201,6 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
 
     return state.scroll_shown;
 }
-
 } // namespace
 
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
@@ -585,5 +582,4 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
     frame.draw->fill_rounded(bar, bar_color.scaled_alpha(alpha),
                              corners{scrollbar_bar * 0.5f});
 }
-
 } // namespace manotete::engine::ui

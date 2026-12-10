@@ -9,7 +9,6 @@
 #include "manotete/engine/ui/text_layout.h"
 
 namespace {
-
 using manotete::engine::ui::text_detail::text_layout;
 using manotete::engine::ui::text_detail::text_offset_at;
 using manotete::engine::ui::text_detail::text_row_at;
@@ -28,7 +27,6 @@ void check_row(const text_layout &layout, std::string_view text,
     REQUIRE(position.row == row);
     REQUIRE(position.column == column);
 }
-
 } // namespace
 
 TEST_CASE("the layout maps offsets to rows and back", "[ui]") {

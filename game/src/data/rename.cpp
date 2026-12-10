@@ -11,9 +11,7 @@
 #include "manotete/game/data/script.h"
 
 namespace manotete::game::data {
-
 namespace {
-
 namespace key = engine::i18n::key;
 
 std::string_view validate_name(const std::string &value) {
@@ -27,7 +25,6 @@ std::string_view validate_name(const std::string &value) {
 
     return {};
 }
-
 } // namespace
 
 std::string_view character_rename(store &data, std::size_t index,
@@ -236,5 +233,4 @@ std::string_view script_rename(store &data, std::size_t index,
 
     return key::errRenameFailed;
 }
-
 } // namespace manotete::game::data

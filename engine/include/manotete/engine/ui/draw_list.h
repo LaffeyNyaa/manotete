@@ -8,7 +8,6 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-
 /** Collects the triangles of one frame in dp and submits them to the GPU in a
     single vertex stream, batching runs that share a clip rectangle and a
     texture into one draw call. */
@@ -72,5 +71,4 @@ class draw_list {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::ui

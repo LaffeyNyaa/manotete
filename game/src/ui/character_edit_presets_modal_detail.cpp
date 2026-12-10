@@ -18,9 +18,7 @@
 #include "manotete/game/ui/voice_preview.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::button_style;
 using engine::ui::frame_state;
 using engine::ui::rect;
@@ -195,7 +193,6 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
         }
     }
 }
-
 } // namespace
 
 /** Lays out the right detail pane of the preset the list selected, including
@@ -280,5 +277,4 @@ void sync_preset_preview(core::state &game, data::character &entry,
         preview->stop();
     }
 }
-
 } // namespace manotete::game::ui

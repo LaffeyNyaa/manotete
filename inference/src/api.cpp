@@ -17,7 +17,6 @@
 #include "manotete/inference/tts/synthesizer.h"
 
 namespace {
-
 using manotete::inference::speaker_embedding;
 using manotete::inference::speaker_inject;
 
@@ -152,7 +151,6 @@ void warmup(manotete_inference &inference, bool (*cancelled)(void *userdata),
                                         manotete_log_stage::WarmupFailed);
     }
 }
-
 } // namespace
 
 void manotete_inference_set_log(manotete_log_callback callback,

@@ -9,7 +9,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 /** Tracks whether the license pane is fading to or from the painted document,
     so the text is swapped only while the pane is invisible. */
 enum class about_document_phase { None, Out, In };
@@ -50,5 +49,4 @@ struct about_state {
 /** Draws the embedded license list on the left and the selected component's
     license on the right, both scrolling on their own. */
 void draw_about(core::state &game);
-
 } // namespace manotete::game::ui

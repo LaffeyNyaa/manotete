@@ -17,7 +17,6 @@ struct clip;
 } // namespace manotete::engine::media
 
 namespace manotete::game::recording::playback_detail {
-
 /** Decoded voice clips by file path, bounded so a replay never holds every
     utterance of a long recording in memory. */
 class voice_clip_cache {
@@ -80,5 +79,4 @@ take_decode_results(const std::shared_ptr<voice_decode_sink> &sink);
 void append_decode_results(
     const std::shared_ptr<voice_decode_sink> &sink,
     const std::deque<std::shared_ptr<voice_decode_result>> &results);
-
 } // namespace manotete::game::recording::playback_detail

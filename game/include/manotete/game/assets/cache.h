@@ -6,7 +6,6 @@
 #include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::game::assets {
-
 /** Decodes image files on worker threads and caches the uploaded textures. */
 class cache {
   public:
@@ -47,5 +46,4 @@ class cache {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::assets

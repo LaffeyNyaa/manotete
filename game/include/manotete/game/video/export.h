@@ -9,7 +9,6 @@ struct state;
 }
 
 namespace manotete::game::video {
-
 /** Why an export stopped; the editor maps this to localized text. */
 enum class export_error {
     None,
@@ -89,5 +88,4 @@ class export_job {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::video

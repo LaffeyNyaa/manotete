@@ -1,9 +1,7 @@
 #include "manotete/inference/cancel.h"
 
 namespace manotete::inference {
-
 namespace {
-
 class cancel_registry {
   public:
     void install(cancel_callback callback, void *userdata) {
@@ -24,7 +22,6 @@ cancel_registry &registry() {
     thread_local cancel_registry instance;
     return instance;
 }
-
 } // namespace
 
 void set_cancel_callback(cancel_callback callback, void *userdata) {
@@ -38,5 +35,4 @@ void check_cancelled() {
         throw cancelled_error();
     }
 }
-
 } // namespace manotete::inference

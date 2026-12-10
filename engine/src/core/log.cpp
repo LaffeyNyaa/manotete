@@ -22,9 +22,7 @@
 #include "locales_embedded.h"
 
 namespace manotete::engine::core {
-
 namespace {
-
 constexpr std::size_t max_log_files = 8;
 constexpr const char *log_subdirectory = "logs";
 
@@ -305,7 +303,6 @@ log_state &state() {
     static log_state instance;
     return instance;
 }
-
 } // namespace
 
 const char *log_level_name(log_level level) {
@@ -363,5 +360,4 @@ void log_message(log_level level, std::string_view key) {
 }
 
 void log_close() { state().close(); }
-
 } // namespace manotete::engine::core

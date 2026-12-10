@@ -22,7 +22,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 void show_message(core::lobby_state &lobby, std::string_view key) {
     editor::set_message(lobby.message.data(), engine::i18n::tr(key).data());
 }
@@ -32,7 +31,6 @@ void prepare_characters(core::state &game) {
         game.lobby.character_index = 0;
     }
 }
-
 } // namespace
 
 std::vector<playable_role> playable_roles(core::state &game) {
@@ -292,5 +290,4 @@ void lobby_leave(core::state &game) {
     game.active_driver = nullptr;
     game.play_view.reset();
 }
-
 } // namespace manotete::game::net

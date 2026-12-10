@@ -14,7 +14,6 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-
 using manotete::engine::core::sha256;
 using manotete::engine::core::sha256_file;
 using manotete::engine::core::sha256_from_hex;
@@ -34,7 +33,6 @@ constexpr std::pair<std::string_view, std::string_view> fips_vectors[] = {
     {"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
      "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"},
 };
-
 } // namespace
 
 TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {

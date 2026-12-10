@@ -13,7 +13,6 @@
     own group of messages hands them back through its own entry point, which
     keeps the table an array of plain pointers. */
 namespace manotete::game::net {
-
 /** One table row's function: every handler takes the raw packet and its length
     so the table itself stays a uniform array of pointers. */
 using room_handler = void (*)(session &session_data, const void *data,
@@ -65,5 +64,4 @@ void room_trampoline(session &session_data, const void *data,
     belongs to another source's table, so the caller keeps looking. */
 bool handle_catalog_room_message(session &session_data, std::uint32_t type,
                                  const void *data, std::size_t size);
-
 } // namespace manotete::game::net

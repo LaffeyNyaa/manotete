@@ -19,9 +19,7 @@
 #include "locales_embedded.h"
 
 namespace manotete::engine::i18n {
-
 namespace {
-
 bool same_ignore_case(std::string_view left, std::string_view right) {
     return left.size() == right.size() &&
            std::ranges::equal(left, right, [](char a, char b) {
@@ -192,7 +190,6 @@ locale_state &state() {
     static locale_state instance;
     return instance;
 }
-
 } // namespace
 
 std::string detect() {
@@ -280,5 +277,4 @@ std::vector<std::uint32_t> codepoints_of(std::string_view text) {
     append_codepoints(text, result);
     return normalize(std::move(result));
 }
-
 } // namespace manotete::engine::i18n

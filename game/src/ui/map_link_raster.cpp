@@ -11,7 +11,6 @@
 
 namespace manotete::game::ui {
 namespace {
-
 int rounded(float value) { return static_cast<int>(std::lround(value)); }
 
 /** A half-open integer interval on one axis. */
@@ -204,5 +203,4 @@ build_segments(const std::vector<link_route> &routes) {
 
     return merge_runs(grouped);
 }
-
 } // namespace manotete::game::ui

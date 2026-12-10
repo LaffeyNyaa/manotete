@@ -10,7 +10,6 @@ class playback;
 }
 
 namespace manotete::game::ui {
-
 /** One line of background chatter and its fade, latched from the watched
     recording so it outlives nothing. */
 struct menu_subtitle {
@@ -46,5 +45,4 @@ int menu_subtitle_scene(const menu_subtitle &subtitle);
 /** Draws the line over the stage, shadow included. */
 void draw_menu_subtitle(engine::ui::frame_state &frame,
                         const menu_subtitle &subtitle);
-
 } // namespace manotete::game::ui

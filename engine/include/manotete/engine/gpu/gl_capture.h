@@ -6,7 +6,6 @@
 #include "manotete/engine/gpu/gl_api.h"
 
 namespace manotete::engine::gpu::gl_detail {
-
 /** The offscreen colour target a capture draws into instead of the window: it
     exists from `capture_surface_begin` until `capture_surface_release`, and
     only the frames drawn while `frame_bound` is set land in it. */
@@ -37,5 +36,4 @@ void capture_surface_release(gl::functions &api, capture_surface &surface);
 bool capture_surface_read(gl::functions &api, capture_surface &surface,
                           std::vector<std::uint8_t> &pixels, int &width,
                           int &height);
-
 } // namespace manotete::engine::gpu::gl_detail

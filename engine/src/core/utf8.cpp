@@ -5,11 +5,8 @@
 #include <cstring>
 
 namespace manotete::engine::core {
-
 namespace {
-
 constexpr char ascii_space_chars[] = " \t\n\r\v\f";
-
 } // namespace
 
 std::size_t utf8_next(std::string_view text, std::size_t offset) {
@@ -216,5 +213,4 @@ std::string ascii_lower(std::string_view text) {
 
     return folded;
 }
-
 } // namespace manotete::engine::core

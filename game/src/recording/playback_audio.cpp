@@ -19,7 +19,6 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording {
-
 struct playback_audio::impl {
     engine::media::audio *audio = nullptr;
     std::shared_ptr<const replay_source> source;
@@ -148,5 +147,4 @@ void playback_audio::pump_history(std::uint64_t now_ms) {
     impl_->drain_history();
     impl_->history->advance(now_ms);
 }
-
 } // namespace manotete::game::recording

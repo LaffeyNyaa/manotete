@@ -7,7 +7,6 @@
 #include <SDL3/SDL.h>
 
 namespace manotete::engine::platform {
-
 struct frame {
     int width;
     int height;
@@ -53,5 +52,4 @@ class app {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::platform

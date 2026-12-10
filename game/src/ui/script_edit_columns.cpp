@@ -28,9 +28,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 namespace {
-
 using engine::ui::corners;
 using engine::ui::make_text_style;
 using engine::ui::row_height;
@@ -400,7 +398,6 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
 
     draw_dialogue_text_row(game, frame, state, line, alpha, content, y);
 }
-
 } // namespace
 
 void draw_left_column(core::state &game, frame_state &frame,
@@ -443,5 +440,4 @@ void draw_left_column(core::state &game, frame_state &frame,
     draw_add_actor(game, frame, state, alpha, content.x, content.w,
                    view.bottom());
 }
-
 } // namespace manotete::game::ui::script_edit

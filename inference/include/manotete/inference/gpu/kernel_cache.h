@@ -8,7 +8,6 @@
 #include "manotete/inference/gpu/backend.h"
 
 namespace manotete::inference::gpu {
-
 /** Compiled kernels persisted between launches, so a matching cache skips the
     shader compilation. Callers hold the device mutex; the cache stays invalid
     until its metadata names the current shader and adapter fingerprint. */
@@ -37,5 +36,4 @@ class kernel_cache {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::inference::gpu

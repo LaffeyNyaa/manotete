@@ -6,7 +6,6 @@
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::game::data {
-
 /** Indexes the content of this machine's own map and character libraries, so a
     resource the room shares is served from a manual import instead of being
     downloaded a second time. Two files are the same resource only when their
@@ -41,5 +40,4 @@ class library_index {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::data

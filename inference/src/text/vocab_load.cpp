@@ -11,7 +11,6 @@
 
 namespace manotete::inference::text {
 namespace {
-
 constexpr const char *kv_tokens = "tokenizer.ggml.tokens";
 constexpr const char *kv_scores = "tokenizer.ggml.scores";
 constexpr const char *kv_token_type = "tokenizer.ggml.token_type";
@@ -108,7 +107,6 @@ void merge_table_insert(vocab_state &state, const char *left,
     state.merge_table[index].text_offset = offset;
     state.merge_table[index].rank = rank;
 }
-
 } // namespace
 
 std::uint64_t vocab_hash_bytes(const char *data, std::uint64_t length) {
@@ -219,5 +217,4 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
                   return a_length > b_length || (a_length == b_length && a < b);
               });
 }
-
 } // namespace manotete::inference::text

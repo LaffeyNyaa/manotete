@@ -18,9 +18,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -180,7 +178,6 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     frame.text->draw(*frame.draw, notice.text, inner_box, style);
 }
-
 } // namespace
 
 void draw_play_notices(core::state &game, frame_state &frame,
@@ -207,5 +204,4 @@ void draw_play_notices(core::state &game, frame_state &frame,
         layout_notice(frame, notice, next_y);
     }
 }
-
 } // namespace manotete::game::ui

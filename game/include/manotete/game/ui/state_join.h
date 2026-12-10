@@ -7,7 +7,6 @@
 #include "manotete/game/ui/online_api_dialog.h"
 
 namespace manotete::game::ui {
-
 struct join_state {
     int variant = 0;
 
@@ -86,5 +85,4 @@ struct new_game_state {
 struct role_select_state {
     float scroll = 0.0f;
 };
-
 } // namespace manotete::game::ui

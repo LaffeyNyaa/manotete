@@ -12,9 +12,7 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::gpu::d3d11_detail {
-
 namespace {
-
 D3D11_TEXTURE2D_DESC capture_texture_description(int pixel_width,
                                                  int pixel_height) {
     D3D11_TEXTURE2D_DESC texture{};
@@ -104,7 +102,6 @@ bool create_capture_staging(ID3D11Device *device, capture_surface &surface) {
 
     return true;
 }
-
 } // namespace
 
 void capture_surface_release(capture_surface &surface) {
@@ -200,5 +197,4 @@ bool capture_surface_read(ID3D11DeviceContext *context,
     height = surface.height;
     return true;
 }
-
 } // namespace manotete::engine::gpu::d3d11_detail

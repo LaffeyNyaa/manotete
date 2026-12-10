@@ -7,7 +7,6 @@
 #include "manotete/engine/video/encoder.h"
 
 namespace manotete::engine::video::video_detail {
-
 /** One platform's MP4 writer behind the public encoder, so the Media
     Foundation and MediaCodec code stays out of the shared source file. */
 class platform_encoder {
@@ -28,5 +27,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder();
 /** Whether the platform has a built-in encoder without an external codec
     library; an unsupported device still reports the failure from `open`. */
 bool platform_encoder_available();
-
 } // namespace manotete::engine::video::video_detail

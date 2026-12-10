@@ -11,7 +11,6 @@
     with the room state handling: the display identity of a speaker and the one
     entry point that appends a line to the history panel. */
 namespace manotete::game::play {
-
 /** The runtime name and colour follow the loaded character when its id still
     matches the room's, so an edit shows up without a reload and a swapped
     character never keeps a stale identity. */
@@ -23,5 +22,4 @@ std::array<std::uint8_t, 3> player_color_of(const player &target);
     it again under the same conditions; an empty text appends nothing. */
 void append_history(room &target, const player &speaker, std::string_view text,
                     bool distant, std::uint32_t utterance, bool preset_voiced);
-
 } // namespace manotete::game::play

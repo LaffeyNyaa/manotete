@@ -17,9 +17,7 @@
 #include "manotete/engine/ui/touch_input.h"
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr gpu::texture_id texture_none = gpu::texture_none;
 constexpr float maximum_frame_time = 0.1f;
 constexpr float minimum_loading_time = 0.35f;
@@ -33,7 +31,6 @@ float clamp_delta(float delta_time) {
 
     return std::min(delta_time, maximum_frame_time);
 }
-
 } // namespace
 
 struct context::impl {
@@ -582,5 +579,4 @@ void context::finish_splash() {
     impl_->splash_alpha = 0.0f;
     impl_->cover = 1.0f;
 }
-
 } // namespace manotete::engine::ui

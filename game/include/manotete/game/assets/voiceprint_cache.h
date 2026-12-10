@@ -10,7 +10,6 @@
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::game::assets {
-
 /** The voice print encoder this cache was written for; entries from another
     revision are discarded. */
 inline constexpr std::uint32_t voiceprint_revision = 3;
@@ -72,5 +71,4 @@ class voiceprint_cache {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::assets

@@ -13,9 +13,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 namespace {
-
 using namespace script_edit;
 
 void handle_stage_click(core::state &game, frame_state &frame) {
@@ -61,7 +59,6 @@ void close_modal(core::state &game) {
 
     close_script_dialogs(state);
 }
-
 } // namespace
 
 void draw_script_edit(core::state &game) {
@@ -124,5 +121,4 @@ void draw_script_edit(core::state &game) {
 
     draw_script_preview_black(game);
 }
-
 } // namespace manotete::game::ui

@@ -16,7 +16,6 @@
 
 namespace manotete::apps {
 namespace {
-
 /** A room tick every 10 ms keeps the server responsive without spinning. */
 constexpr std::uint64_t headless_tick_ms = 10;
 
@@ -56,7 +55,6 @@ int run_map(std::string_view map_query) {
     return server.failed() ? static_cast<int>(exit_code::Failed)
                            : static_cast<int>(exit_code::Completed);
 }
-
 } // namespace
 
 int run_headless(const command_line &args) {
@@ -75,5 +73,4 @@ int run_headless(const command_line &args) {
     SDL_Quit();
     return result;
 }
-
 } // namespace manotete::apps

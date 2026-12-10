@@ -11,7 +11,6 @@
 #include "manotete/engine/core/term.h"
 
 namespace manotete::engine::online {
-
 using core::tokenhub_mt_model_id;
 using core::tokenhub_provider_id;
 
@@ -47,5 +46,4 @@ class tokenhub_client {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::online

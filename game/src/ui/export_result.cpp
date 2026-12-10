@@ -11,11 +11,8 @@
 #include "manotete/game/video/export.h"
 
 namespace manotete::game::ui::script_export {
-
 namespace {
-
 namespace key = engine::i18n::key;
-
 } // namespace
 
 void report_result(core::state &game) {
@@ -80,5 +77,4 @@ void report_result(core::state &game) {
     show_error(game, std::string(engine::i18n::tr(key::videoExportFailed)),
                std::string(engine::i18n::tr(reason)));
 }
-
 } // namespace manotete::game::ui::script_export

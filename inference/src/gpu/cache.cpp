@@ -17,7 +17,6 @@
 #include "manotete/inference/gpu/backend.h"
 
 namespace manotete::inference::gpu {
-
 std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed) {
     const auto *bytes = static_cast<const unsigned char *>(data);
     std::uint64_t value = seed;
@@ -31,7 +30,6 @@ std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed) {
 }
 
 namespace {
-
 std::string cache_concat(const std::string &first, const std::string &second) {
     const bool separator = !first.empty() && first.back() != '/' &&
                            first.back() != '\\' && !second.empty() &&
@@ -66,7 +64,6 @@ std::wstring cache_utf16(const std::string &text) {
 }
 
 #endif
-
 } // namespace
 
 std::string cache_join(const std::string &directory, const std::string &name) {
@@ -248,5 +245,4 @@ bool cache_write(const std::string &path, const void *data, std::size_t size) {
     return ok;
 #endif
 }
-
 } // namespace manotete::inference::gpu

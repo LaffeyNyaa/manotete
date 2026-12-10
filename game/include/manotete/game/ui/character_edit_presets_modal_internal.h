@@ -9,7 +9,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-
 /** The caption size and the vertical gaps the modal's measured layout and its
     detail pane share, so a change lands in both instead of drifting apart. */
 inline constexpr int caption_size = 16;
@@ -36,5 +35,4 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     the selection to another preset. */
 void sync_preset_preview(core::state &game, data::character &entry,
                          character_state &view, bool ready);
-
 } // namespace manotete::game::ui

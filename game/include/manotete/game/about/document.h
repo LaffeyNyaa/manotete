@@ -4,7 +4,6 @@
 #include <string_view>
 
 namespace manotete::game::about {
-
 /** Renders an embedded license text for the About pane: the upstream's hard
     wraps are rejoined inside each paragraph, a blank line starts a new one, and
     symbols the interface font cannot draw are folded to ASCII while drawing, so
@@ -16,5 +15,4 @@ std::string format_license(std::string_view text);
    one line each, so the written offer reads as prose beside the license pages.
  */
 std::string format_markdown(std::string_view text);
-
 } // namespace manotete::game::about

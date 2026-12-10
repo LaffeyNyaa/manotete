@@ -10,7 +10,6 @@
 #include "manotete/game/net/server_bots_internal.h"
 
 namespace manotete::game::net {
-
 void bot_brain_prepare(server_bot &bot) {
     if (bot.chat == nullptr) {
         bot.chat = std::make_shared<engine::online::chat_client>();
@@ -75,5 +74,4 @@ void bot_brain_detach(server_bot &bot) {
     bot.messages.clear();
     bot.call_running = false;
 }
-
 } // namespace manotete::game::net

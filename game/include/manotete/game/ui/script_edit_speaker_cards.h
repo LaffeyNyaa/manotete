@@ -12,7 +12,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-
 using engine::ui::frame_state;
 using engine::ui::rect;
 
@@ -49,5 +48,4 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
 
 void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
                     float alpha, float x, float width, float bottom);
-
 } // namespace manotete::game::ui::script_edit

@@ -8,9 +8,7 @@
 #include <vector>
 
 namespace manotete::engine::ui {
-
 namespace {
-
 constexpr std::size_t vertex_chunk_limit = 16384;
 
 /** A quad is four vertices and six indices, so holding the index budget to that
@@ -69,7 +67,6 @@ bool rounded(const corners &radius) {
     return radius.top_left >= 0.5f || radius.top_right >= 0.5f ||
            radius.bottom_right >= 0.5f || radius.bottom_left >= 0.5f;
 }
-
 } // namespace
 
 struct draw_list::impl {
@@ -509,5 +506,4 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
         }
     }
 }
-
 } // namespace manotete::engine::ui

@@ -12,7 +12,6 @@ struct state;
 }
 
 namespace manotete::game::ui {
-
 struct menu_subtitle;
 
 /** Plays one recording as the main menu backdrop: the scene, its standing
@@ -59,5 +58,4 @@ class menu_background {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::game::ui

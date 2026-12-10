@@ -15,11 +15,9 @@ struct frame_state;
 }
 
 namespace manotete::game::ui {
-
 struct script_state;
 
 namespace script_edit {
-
 /** Draws the scene image of `path`, asking the GPU for its size again only when
     the image changes. A null or empty path clears the cached image. */
 void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
@@ -30,6 +28,5 @@ void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
 void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                         script_state &state, const data::script_line *line,
                         float opacity);
-
 } // namespace script_edit
 } // namespace manotete::game::ui

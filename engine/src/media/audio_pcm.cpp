@@ -11,9 +11,7 @@
 #include "manotete/engine/media/audio_normalize.h"
 
 namespace manotete::engine::media {
-
 namespace audio_detail {
-
 std::vector<float> resample_interleaved(const std::vector<float> &samples,
                                         std::size_t channels, int rate,
                                         int target_rate) {
@@ -78,7 +76,6 @@ float gain_from_mean_square(double mean) {
     return std::clamp(static_cast<float>(audio_reference_rms / rms),
                       voice_min_gain, voice_max_gain);
 }
-
 } // namespace audio_detail
 
 float music_playback_gain(float source_gain, float volume) {
@@ -144,5 +141,4 @@ std::vector<std::int16_t> to_pcm16(const clip &source) {
 
     return result;
 }
-
 } // namespace manotete::engine::media

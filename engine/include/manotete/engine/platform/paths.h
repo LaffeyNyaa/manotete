@@ -5,7 +5,6 @@
 #include <string_view>
 
 namespace manotete::engine::platform {
-
 /** The per-user writable directory; empty when the platform cannot provide
     one. Nothing is created, so callers still have to make their own
     subdirectories. */
@@ -35,5 +34,4 @@ class paths {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::platform

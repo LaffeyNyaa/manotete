@@ -12,7 +12,6 @@ struct ID3D11DepthStencilView;
 struct ID3D11RenderTargetView;
 
 namespace manotete::engine::gpu {
-
 /** The Direct3D device, the swap chain and the framebuffers of the D3D11
     backend, together with the device identity the shader cache is keyed on. */
 class d3d11_output {
@@ -88,5 +87,4 @@ class d3d11_output {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
 } // namespace manotete::engine::gpu

@@ -17,7 +17,6 @@
 
 namespace manotete::game::editor {
 namespace {
-
 constexpr int import_sprite_edge = 1920;
 constexpr int import_thumbnail_edge = 640;
 constexpr double import_min_seconds = 5.0;
@@ -303,7 +302,6 @@ void import_music(import_job &job) {
 
     job.ok = true;
 }
-
 } // namespace
 
 std::string random_music_id() {
@@ -337,5 +335,4 @@ void run_import_job(import_job &job) {
 
     job.finished.store(true, std::memory_order_release);
 }
-
 } // namespace manotete::game::editor

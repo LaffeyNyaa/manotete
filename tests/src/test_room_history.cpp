@@ -12,7 +12,6 @@
 #include "manotete/game/play/room.h"
 
 namespace {
-
 using manotete::game::net::message_history_line;
 using manotete::game::net::wire_copy;
 using manotete::game::play::handle_chat;
@@ -59,7 +58,6 @@ room chat_room() {
 
     return target;
 }
-
 } // namespace
 
 TEST_CASE("room history merges a run and splits it on a marker change",

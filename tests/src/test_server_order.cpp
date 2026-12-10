@@ -7,14 +7,12 @@
 #include "manotete/game/net/server_browser.h"
 
 namespace {
-
 using namespace manotete::game::net;
 
 server_rank row(std::size_t index, server_reach reach,
                 std::uint32_t latency_ms) {
     return {index, reach, latency_ms};
 }
-
 } // namespace
 
 TEST_CASE("server rows order by reach then latency", "[server_order]") {

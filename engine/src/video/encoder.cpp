@@ -5,7 +5,6 @@
 #include "manotete/engine/video/encoder_platform.h"
 
 namespace manotete::engine::video {
-
 struct encoder::impl {
     std::unique_ptr<video_detail::platform_encoder> platform;
     encoder_error error = encoder_error::None;
@@ -100,13 +99,10 @@ encoder_error encoder::error() const { return impl_->error; }
 #if !defined(_WIN32) && !defined(__ANDROID__)
 
 namespace video_detail {
-
 std::unique_ptr<platform_encoder> create_platform_encoder() { return nullptr; }
 
 bool platform_encoder_available() { return false; }
-
 } // namespace video_detail
 
 #endif
-
 } // namespace manotete::engine::video

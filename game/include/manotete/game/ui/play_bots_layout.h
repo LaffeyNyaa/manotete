@@ -9,7 +9,6 @@
     up with the conversation pane. The list, the add window and the footer all
     measure against these, which is why they sit in one place. */
 namespace manotete::game::ui {
-
 inline constexpr float bots_pane_gap = 16.0f;
 inline constexpr float bots_row_gap = 4.0f;
 inline constexpr float bots_footer_gap = 16.0f;
@@ -28,5 +27,4 @@ inline constexpr float bots_list_padding = bots_text_padding;
     bar, so neither a row nor its status text ever sits under the thumb. */
 inline constexpr float bots_scrollbar_width =
     engine::ui::widget_detail::scrollbar_width;
-
 } // namespace manotete::game::ui

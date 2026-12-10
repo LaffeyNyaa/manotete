@@ -8,9 +8,7 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::gpu::gl {
-
 namespace {
-
 std::uint32_t shader_create(const functions &api, std::uint32_t type,
                             const char *source, const char *label) {
     const std::uint32_t shader = api.create_shader(type);
@@ -43,7 +41,6 @@ std::uint32_t shader_create(const functions &api, std::uint32_t type,
 
     return shader;
 }
-
 } // namespace
 
 bool load(functions &api) {
@@ -170,5 +167,4 @@ std::uint32_t program_create(const functions &api, const char *vertex_source,
 
     return program;
 }
-
 } // namespace manotete::engine::gpu::gl

@@ -6,7 +6,6 @@
 #include <string_view>
 
 namespace manotete::game::net {
-
 /** The port a join address uses when it does not carry one. */
 inline constexpr std::uint16_t default_join_port = 13131u;
 
@@ -25,5 +24,4 @@ std::string make_server_address(std::string_view host, std::uint16_t port);
 /** Canonicalizes user input, returning an empty string when it is not a valid
     address. The settings and the join list store only canonical addresses. */
 std::string canonical_server_address(std::string_view text);
-
 } // namespace manotete::game::net

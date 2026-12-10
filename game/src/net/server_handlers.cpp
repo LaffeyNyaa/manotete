@@ -12,7 +12,6 @@
 
 namespace manotete::game::net {
 namespace {
-
 /** An older hello ends after the protocol number, so a short packet is read
     only as far as the version and never as the newer layout. */
 struct legacy_hello_version {
@@ -53,11 +52,9 @@ void handle_query(server_state &state, server_peer &peer,
 
     peer.disconnect_at = SDL_GetTicks() + server_query_drop_delay_ms;
 }
-
 } // namespace
 
 namespace server_detail {
-
 void reject_peer(server_state &state, server_peer &peer,
                  std::string_view reason) {
     const std::string text{engine::i18n::tr(reason)};
@@ -69,7 +66,6 @@ void reject_peer(server_state &state, server_peer &peer,
     state.send(peer.id, msg::Reject, &reject, sizeof(reject));
     peer.disconnect_at = SDL_GetTicks() + server_kick_delay_ms;
 }
-
 } // namespace server_detail
 
 void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
@@ -215,5 +211,4 @@ void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
         break;
     }
 }
-
 } // namespace manotete::game::net
