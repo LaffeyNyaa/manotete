@@ -26,23 +26,9 @@ struct playable_role {
     bool taken = false;
 };
 
-/** The wire payload of a role claim. */
-inline message_claim claim_of(const playable_role &role) {
-    message_claim claim{};
-
-    wire_copy(claim.character_id, sizeof(claim.character_id), role.id);
-    wire_copy(claim.character_name, sizeof(claim.character_name), role.name);
-
-    claim.color[0] = role.color[0];
-    claim.color[1] = role.color[1];
-    claim.color[2] = role.color[2];
-
-    return claim;
-}
+message_claim claim_of(const playable_role &role);
 
 /** True when a claim carries no character to bind. */
-inline bool claim_empty(const message_claim &claim) {
-    return claim.character_id[0] == '\0';
-}
+bool claim_empty(const message_claim &claim);
 
 } // namespace manotete::game::net

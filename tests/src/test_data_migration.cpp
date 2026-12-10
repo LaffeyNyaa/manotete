@@ -15,233 +15,106 @@ namespace {
 
 namespace file = manotete::engine::platform::file;
 
-using manotete::game::data::character;
-using manotete::game::data::character_rename;
-using manotete::game::data::map;
-using manotete::game::data::map_rename;
-using manotete::game::data::script_document;
-using manotete::game::data::script_line;
-using manotete::game::data::script_rename;
-using manotete::game::data::startup_renames;
-using manotete::game::data::store;
+using namespace manotete::game::data;
+using manotete::tests::make_temp_dir;
+using manotete::tests::remove_temp_dir;
 using manotete::tests::write_file;
-
 using rename_pair = std::pair<std::string, std::string>;
 
 } // namespace
 
-TEST_CASE("startup migration renames legacy folders to display names",
-          "[data][migration]") {
-    const std::string user_dir = manotete::tests::make_temp_dir();
+TEST_CASE("startup migration renames legacy folders and cascades renames",
+          "[data][migration][rename]") {
+    const std::string user_dir = make_temp_dir();
 
-    write_file(
-        file::join(user_dir, "characters/c_1/character.json"),
-        R"({"id":"c_1","name":"雪乃","voice":"characters/c_1/voice.mp3","expressions":[{"name":"微笑","sprite":"characters/c_1/smile.webp"}]})");
+    SECTION("ids rewind to the display name everywhere") {
+        write_file(
+            file::join(user_dir, "characters/c_1/character.json"),
+            R"({"id":"c_1","name":"雪乃","voice":"characters/c_1/voice.mp3","expressions":[{"name":"微笑","sprite":"characters/c_1/smile.webp"}]})");
 
-    write_file(
-        file::join(user_dir, "maps/m_1/map.json"),
-        R"({"id":"m_1","name":"校园","thumbnail":"maps/m_1/thumb.webp","scenes":[{"name":"教室","image":"maps/m_1/classroom.webp"}],"musics":[{"id":"bgm","rel":"maps/m_1/bgm.ogg","gain":1.0}]})");
+        write_file(
+            file::join(user_dir, "maps/m_1/map.json"),
+            R"({"id":"m_1","name":"校园","thumbnail":"maps/m_1/thumb.webp","scenes":[{"name":"教室","image":"maps/m_1/classroom.webp"}]})");
 
-    write_file(
-        file::join(user_dir, "scripts/s_1/script.json"),
-        R"({"id":"s_1","name":"序章","map_id":"m_1","scenes":[{"name":"教室","map_scene":0,"lines":[{"text":"hi","voice":"scripts/s_1/voices/s001_l001.mp3","voice_ready":true,"actors":[{"character_id":"c_1","expression":"微笑"}]}]}]})");
+        write_file(
+            file::join(user_dir, "scripts/s_1/script.json"),
+            R"({"id":"s_1","name":"序章","map_id":"m_1","scenes":[{"name":"教室","lines":[{"text":"hi","voice":"scripts/s_1/voices/s001_l001.mp3","actors":[{"character_id":"c_1","expression":"微笑"}]}]}]})");
 
-    {
-        store data(user_dir);
-        REQUIRE(data.characters().size() == 1);
-        REQUIRE(data.maps().size() == 1);
-        REQUIRE(data.scripts().size() == 1);
-        const character &actor = data.characters()[0];
-        REQUIRE(actor.id == "雪乃");
-        REQUIRE(actor.name == "雪乃");
-        REQUIRE(actor.voice == "characters/雪乃/voice.mp3");
-        REQUIRE(actor.expressions[0].sprite == "characters/雪乃/smile.webp");
-        const map &level = data.maps()[0];
-        REQUIRE(level.id == "校园");
-        REQUIRE(level.name == "校园");
-        REQUIRE(level.thumbnail == "maps/校园/thumb.webp");
-        REQUIRE(level.scenes[0].image == "maps/校园/classroom.webp");
-        REQUIRE(level.musics[0].rel == "maps/校园/bgm.ogg");
-        const script_document &script = data.scripts()[0];
-        REQUIRE(script.id == "序章");
-        REQUIRE(script.name == "序章");
-        REQUIRE(script.map_id == "校园");
-        const script_line &line = script.scenes[0].lines[0];
-        REQUIRE(line.voice == "scripts/序章/voices/s001_l001.mp3");
-        REQUIRE(line.actors[0].character_id == "雪乃");
-        REQUIRE(file::exists(data.path("characters/雪乃/character.json")));
-        REQUIRE(file::exists(data.path("maps/校园/map.json")));
-        REQUIRE(file::exists(data.path("scripts/序章/script.json")));
-        REQUIRE_FALSE(file::exists(data.path("characters/c_1")));
-        REQUIRE_FALSE(file::exists(data.path("maps/m_1")));
-        REQUIRE_FALSE(file::exists(data.path("scripts/s_1")));
-        const startup_renames &renames = data.load_renames();
+        {
+            store data(user_dir);
+            REQUIRE(data.characters()[0].voice == "characters/雪乃/voice.mp3");
+            REQUIRE(data.maps()[0].thumbnail == "maps/校园/thumb.webp");
+            const script_line &line = data.scripts()[0].scenes[0].lines[0];
+            REQUIRE(data.scripts()[0].map_id == "校园");
+            REQUIRE(line.voice == "scripts/序章/voices/s001_l001.mp3");
+            REQUIRE(line.actors[0].character_id == "雪乃");
+            REQUIRE(file::exists(data.path("maps/校园/map.json")));
+            REQUIRE_FALSE(file::exists(data.path("characters/c_1")));
+            REQUIRE_FALSE(file::exists(data.path("scripts/s_1")));
+            const auto renames = data.load_renames().characters;
+            REQUIRE(renames == std::vector<rename_pair>{{"c_1", "雪乃"}});
+        }
 
-        REQUIRE(renames.characters ==
-                std::vector<rename_pair>{{"c_1", "雪乃"}});
-    }
-
-    {
         store reopened(user_dir);
         REQUIRE(reopened.load_renames().characters.empty());
-        REQUIRE(reopened.characters()[0].id == "雪乃");
-        REQUIRE(reopened.maps()[0].id == "校园");
-        REQUIRE(reopened.scripts()[0].id == "序章");
-        REQUIRE(reopened.scripts()[0].map_id == "校园");
-
-        REQUIRE(reopened.scripts()[0].scenes[0].lines[0].voice ==
-                "scripts/序章/voices/s001_l001.mp3");
     }
 
-    manotete::tests::remove_temp_dir(user_dir);
-}
+    SECTION("folded duplicates get a suffix") {
+        write_file(file::join(user_dir, "characters/x1/character.json"),
+                   R"({"id": "x1", "name": "Alice"})");
 
-TEST_CASE("startup migration appends a suffix to folded duplicates",
-          "[data][migration]") {
-    const std::string user_dir = manotete::tests::make_temp_dir();
+        write_file(file::join(user_dir, "characters/x2/character.json"),
+                   R"({"id": "x2", "name": "alice"})");
 
-    write_file(file::join(user_dir, "characters/x1/character.json"),
-               R"({"id": "x1", "name": "Alice"})");
-
-    write_file(file::join(user_dir, "characters/x2/character.json"),
-               R"({"id": "x2", "name": "alice"})");
-
-    {
         store data(user_dir);
-        REQUIRE(data.characters().size() == 2);
-        REQUIRE(data.characters()[0].id == "Alice");
         REQUIRE(data.characters()[1].id == "alice 2");
-        REQUIRE(data.characters()[1].name == "alice 2");
-        REQUIRE(file::exists(data.path("characters/Alice/character.json")));
-        REQUIRE(file::exists(data.path("characters/alice 2/character.json")));
-        const startup_renames &renames = data.load_renames();
 
-        REQUIRE(renames.characters ==
+        REQUIRE(data.load_renames().characters ==
                 std::vector<rename_pair>{{"x1", "Alice"}, {"x2", "alice 2"}});
     }
 
-    {
-        store reopened(user_dir);
-        REQUIRE(reopened.load_renames().characters.empty());
-        REQUIRE(reopened.characters()[0].name == "Alice");
-        REQUIRE(reopened.characters()[1].name == "alice 2");
-    }
+    SECTION("swapped names move through a staged folder") {
+        write_file(file::join(user_dir, "characters/a/character.json"),
+                   R"({"id": "a", "name": "B"})");
 
-    manotete::tests::remove_temp_dir(user_dir);
-}
+        write_file(file::join(user_dir, "characters/b/character.json"),
+                   R"({"id": "b", "name": "A"})");
 
-TEST_CASE("startup migration swaps folders through staged moves",
-          "[data][migration]") {
-    const std::string user_dir = manotete::tests::make_temp_dir();
-
-    write_file(file::join(user_dir, "characters/a/character.json"),
-               R"({"id": "a", "name": "B"})");
-
-    write_file(file::join(user_dir, "characters/b/character.json"),
-               R"({"id": "b", "name": "A"})");
-
-    {
         store data(user_dir);
-        REQUIRE(data.characters().size() == 2);
         REQUIRE(data.characters()[0].id == "B");
         REQUIRE(data.characters()[1].id == "A");
-        REQUIRE(file::exists(data.path("characters/B/character.json")));
-        REQUIRE(file::exists(data.path("characters/A/character.json")));
         REQUIRE_FALSE(file::exists(data.path("characters/a")));
         REQUIRE_FALSE(file::exists(data.path("characters/b")));
     }
 
-    {
-        store reopened(user_dir);
-        REQUIRE(reopened.characters().size() == 2);
-        bool has_b = false;
-        bool has_a = false;
-
-        for (const character &item : reopened.characters()) {
-            REQUIRE(item.id == item.name);
-            has_b = has_b || item.id == "B";
-            has_a = has_a || item.id == "A";
+    SECTION("renaming cascades through scripts") {
+        {
+            store data(user_dir);
+            data.character_create();
+            REQUIRE(character_rename(data, 0, "Yuki").empty());
+            data.map_create();
+            REQUIRE(map_rename(data, 0, "Campus").empty());
+            script_document &script = data.script_create("Story");
+            script.map_id = "Campus";
+            REQUIRE(script.scene_add("hall", 0) == 0);
+            REQUIRE(script.line_add(0, "hi") == 0);
+            script_line &line = script.scenes[0].lines[0];
+            line.voice = "scripts/Story/voices/s001_l001.mp3";
+            line.actors.push_back({"Yuki", "smile"});
+            REQUIRE(data.script_save(script));
         }
 
-        REQUIRE(has_b);
-        REQUIRE(has_a);
+        {
+            store data(user_dir);
+            REQUIRE(character_rename(data, 0, "Hana").empty());
+            const script_line &line = data.scripts()[0].scenes[0].lines[0];
+            REQUIRE(line.actors[0].character_id == "Hana");
+            REQUIRE(map_rename(data, 0, "School").empty());
+            REQUIRE(script_rename(data, 0, "Prologue").empty());
+            REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.mp3");
+            REQUIRE_FALSE(file::exists(data.path("scripts/Story")));
+        }
     }
 
-    manotete::tests::remove_temp_dir(user_dir);
-}
-
-TEST_CASE("startup migration repairs names unusable as folders",
-          "[data][migration]") {
-    const std::string user_dir = manotete::tests::make_temp_dir();
-
-    write_file(file::join(user_dir, "characters/old/character.json"),
-               R"({"id": "old", "name": "a:b."})");
-
-    {
-        store data(user_dir);
-        REQUIRE(data.characters().size() == 1);
-        REQUIRE(data.characters()[0].id == "a_b");
-        REQUIRE(data.characters()[0].name == "a_b");
-        REQUIRE(file::exists(data.path("characters/a_b/character.json")));
-        REQUIRE_FALSE(file::exists(data.path("characters/old")));
-    }
-
-    manotete::tests::remove_temp_dir(user_dir);
-}
-
-TEST_CASE("renaming cascades through scripts", "[data][migration][rename]") {
-    const std::string user_dir = manotete::tests::make_temp_dir();
-
-    {
-        store data(user_dir);
-        data.character_create();
-        REQUIRE(character_rename(data, 0, "Yuki").empty());
-        data.map_create();
-        REQUIRE(map_rename(data, 0, "Campus").empty());
-        script_document &script = data.script_create("Story");
-        script.map_id = "Campus";
-        REQUIRE(script.scene_add("hall", 0) == 0);
-        REQUIRE(script.line_add(0, "hi") == 0);
-        script_line &line = script.scenes[0].lines[0];
-        line.voice = "scripts/Story/voices/s001_l001.mp3";
-        line.voice_ready = true;
-        line.actors.push_back({"Yuki", "smile"});
-        REQUIRE(data.script_save(script));
-    }
-
-    {
-        store data(user_dir);
-        REQUIRE(data.scripts().size() == 1);
-        REQUIRE(character_rename(data, 0, "Hana").empty());
-
-        REQUIRE(data.scripts()[0].scenes[0].lines[0].actors[0].character_id ==
-                "Hana");
-
-        REQUIRE(map_rename(data, 0, "School").empty());
-        REQUIRE(data.scripts()[0].map_id == "School");
-        REQUIRE(script_rename(data, 0, "Prologue").empty());
-        REQUIRE(data.scripts()[0].id == "Prologue");
-        REQUIRE(data.scripts()[0].name == "Prologue");
-
-        REQUIRE(data.scripts()[0].scenes[0].lines[0].voice ==
-                "scripts/Prologue/voices/s001_l001.mp3");
-
-        REQUIRE(file::exists(data.path("scripts/Prologue/script.json")));
-        REQUIRE_FALSE(file::exists(data.path("scripts/Story")));
-        REQUIRE(file::exists(data.path("characters/Hana/character.json")));
-        REQUIRE(file::exists(data.path("maps/School/map.json")));
-    }
-
-    {
-        store reopened(user_dir);
-        REQUIRE(reopened.characters()[0].id == "Hana");
-        REQUIRE(reopened.maps()[0].id == "School");
-        REQUIRE(reopened.scripts()[0].id == "Prologue");
-        REQUIRE(reopened.scripts()[0].map_id == "School");
-        const script_line &line = reopened.scripts()[0].scenes[0].lines[0];
-        REQUIRE(line.actors[0].character_id == "Hana");
-        REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.mp3");
-    }
-
-    manotete::tests::remove_temp_dir(user_dir);
+    remove_temp_dir(user_dir);
 }

@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -234,15 +235,16 @@ std::vector<recording_info> scan_root(const std::string &root) {
 void prune_short_recordings(
     const std::string &root,
     const std::vector<std::string> &protected_directories) {
-    for (const recording_info &victim :
-         short_recordings(root, protected_directories)) {
-        if (!file::remove_tree(victim.directory)) {
-            continue;
-        }
+    std::ranges::for_each(short_recordings(root, protected_directories),
+                          [](const recording_info &victim) {
+                              if (!file::remove_tree(victim.directory)) {
+                                  return;
+                              }
 
-        engine::core::log_warning(keys::logRecordingPrunedShort,
+                              engine::core::log_warning(
+                                  keys::logRecordingPrunedShort,
                                   victim.name.c_str());
-    }
+                          });
 }
 
 void prune_recordings(const std::string &root,
@@ -266,11 +268,12 @@ void prune_recordings(const std::string &root,
                   return left.info.name < right.info.name;
               });
 
-    std::uint64_t total = 0;
+    std::uint64_t total = std::accumulate(
+        candidates.begin(), candidates.end(), std::uint64_t{0},
 
-    for (const prune_candidate &candidate : candidates) {
-        total += candidate.size;
-    }
+        [](std::uint64_t sum, const prune_candidate &candidate) {
+            return sum + candidate.size;
+        });
 
     while (candidates.size() > max_recordings || total > max_total_bytes) {
         std::size_t victim = candidates.size();

@@ -24,6 +24,24 @@ using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
 
+/** Restores the frame's interactivity when the scope exits, so a call that
+    throws while an overlay temporarily overrides the flag cannot leave every
+    later frame non-interactive. */
+struct interactivity_scope {
+    engine::ui::frame_state &frame;
+    bool restore;
+
+    interactivity_scope(engine::ui::frame_state &target, bool value)
+        : frame(target), restore(target.interactive) {
+        frame.interactive = value;
+    }
+
+    ~interactivity_scope() { frame.interactive = restore; }
+
+    interactivity_scope(const interactivity_scope &) = delete;
+    interactivity_scope &operator=(const interactivity_scope &) = delete;
+};
+
 constexpr float hud_margin = 16.0f;
 constexpr float hud_top = 18.0f;
 constexpr float hud_width = 240.0f;
@@ -92,7 +110,7 @@ void draw_busy(core::state &game, overlay_state &state) {
 
     const rect panel = modal_panel(frame, body);
 
-    engine::ui::modal_backdrop(frame, alpha);
+    const engine::ui::modal_scope backdrop{frame, alpha, false};
 
     const rect content = dialog_panel(frame, panel, title, alpha);
 
@@ -136,12 +154,6 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     const float inset = dialog_padding + engine::ui::theme::stroke;
     const float content_width = panel_width - inset * 2.0f;
 
-    std::optional<input_block> guard;
-
-    if (!interactive) {
-        guard.emplace(frame);
-    }
-
     text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size,
         engine::ui::theme::error.scaled_alpha(alpha), text_align::Left,
@@ -157,7 +169,7 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 
     const rect panel = modal_panel(frame, body);
 
-    engine::ui::modal_backdrop(frame, alpha);
+    const engine::ui::modal_scope guard{frame, alpha, !interactive};
 
     const rect content = dialog_panel(frame, panel, state.error_title, alpha);
 
@@ -172,17 +184,13 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     engine::ui::button_style button;
     button.alpha = alpha;
 
-    const bool was_interactive = frame.interactive;
-
-    frame.interactive = true;
+    interactivity_scope scope(frame, true);
 
     const bool activated =
         engine::ui::button(frame, widget_key("import-ok"), button_box,
                            engine::i18n::tr(engine::i18n::key::commonOk),
                            button) ||
         (interactive && (enter_pressed(frame) || escape_pressed(frame)));
-
-    frame.interactive = was_interactive;
 
     if (activated) {
         game.error_open = false;

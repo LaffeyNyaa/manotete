@@ -39,11 +39,9 @@ struct package_probe_result {
 /** Reads only the manifest of a package. */
 package_probe_result probe_package(const std::string &package_path);
 
-/** Writes a map and its assets into a package. */
 package_result export_map(const store &data, const map &target,
                           const std::string &output_path);
 
-/** Writes a character and its assets into a package. */
 package_result export_character(const store &data, const character &target,
                                 const std::string &output_path);
 

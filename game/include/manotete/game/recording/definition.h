@@ -57,7 +57,6 @@ struct character_definition {
 /** Resolves a path relative to the recording's assets directory. */
 std::string asset_path(const std::string &directory, const std::string &rel);
 
-/** Resolves one recorded voice file. */
 std::string voice_path(const std::string &directory, const std::string &rel);
 
 bool read_map_definition(const std::string &directory, map_definition &out,

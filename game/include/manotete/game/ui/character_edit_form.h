@@ -16,7 +16,6 @@ using engine::ui::rect;
 void sync_character(core::state &game, character_state &view,
                     const data::character &entry);
 
-/** Draws the character fields above the expression cards. */
 void draw_fields(core::state &game, frame_state &frame, character_state &view,
                  data::character &entry, const rect &content,
                  const edit_metrics &metrics, panel_block &panel);
@@ -38,11 +37,9 @@ void draw_fish_voice(core::state &game, frame_state &frame,
                      data::character &entry, const rect &content,
                      const edit_metrics &metrics);
 
-/** Draws the modal that edits the translation terms of the character. */
 void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                       bool interactive);
 
-/** Handles the delete and package message dialogs of the editor. */
 void update_dialogs(core::state &game, frame_state &frame,
                     character_state &view);
 

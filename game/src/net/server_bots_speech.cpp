@@ -28,11 +28,21 @@ constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
 constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
 
 /** The scheduling jitter of one speech trigger. */
-std::uint64_t trigger_jitter() {
-    static std::mt19937_64 generator{std::random_device{}()};
+class trigger_jitter_source {
+  public:
+    std::uint64_t draw() {
+        return std::uniform_int_distribution<std::uint64_t>(
+            bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator_);
+    }
 
-    return std::uniform_int_distribution<std::uint64_t>(
-        bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator);
+  private:
+    std::mt19937_64 generator_{std::random_device{}()};
+};
+
+trigger_jitter_source &trigger_jitter() {
+    static trigger_jitter_source instance;
+
+    return instance;
 }
 
 /** Pulls one bot's next call to `trigger_at` unless the heartbeat already sits
@@ -60,7 +70,7 @@ void bot_voice_wait_push(server_bot &bot, std::uint32_t utterance,
         const std::uint64_t remaining =
             cooldown_end > now ? cooldown_end - now : 0;
 
-        bot_schedule_call(bot, now + remaining + trigger_jitter());
+        bot_schedule_call(bot, now + remaining + trigger_jitter().draw());
 
         return;
     }
@@ -116,7 +126,7 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot,
     }
 
     if (latest != 0) {
-        bot_schedule_call(bot, latest + trigger_jitter());
+        bot_schedule_call(bot, latest + trigger_jitter().draw());
 
         /** A heartbeat that was already due may only move back up to the real
             audio end, never in front of it. */
@@ -164,18 +174,11 @@ bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
         return false;
     }
 
-    for (const std::int32_t listener : listener_scenes) {
-        if (listener == scene) {
-            return true;
-        }
-
-        if (synthesis && map != nullptr &&
-            bot_scenes_audible(*map, scene, listener)) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(listener_scenes, [map, scene, synthesis](
+                                                    std::int32_t listener) {
+        return listener == scene || (synthesis && map != nullptr &&
+                                     bot_scenes_audible(*map, scene, listener));
+    });
 }
 
 std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
@@ -450,7 +453,7 @@ void bot_hear_broadcast(server_state &state, const std::string &text) {
         handled, so an answer scheduled inside that window would be dropped as
         still cooling down; the reply has to wait the whole cooldown out. */
     const std::uint64_t trigger_at =
-        SDL_GetTicks() + server_chat_cooldown_ms + trigger_jitter();
+        SDL_GetTicks() + server_chat_cooldown_ms + trigger_jitter().draw();
 
     std::array<server_bot *, max_scenes> first_in_scene{};
 

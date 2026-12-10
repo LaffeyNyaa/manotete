@@ -283,7 +283,7 @@ bool android_encoder::fail(encoder_error failure) {
 }
 
 bool android_encoder::configure_video() {
-    constexpr std::array<std::int32_t, 3> color_formats{
+    const std::array<std::int32_t, 3> color_formats{
         video_color_format_semi_planar, video_color_format_planar,
         video_color_format_flexible};
 

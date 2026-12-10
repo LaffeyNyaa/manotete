@@ -4,8 +4,10 @@
 #include <exception>
 #include <format>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <set>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -123,6 +125,11 @@ struct resource_store::impl {
         twice. */
     std::set<std::string> pending;
 
+    /** The catalogued resources in the order add() produced them, which is the
+        index every caller hands in; the class header hides the vector so the
+        store stays its only owner. */
+    std::vector<resource_entry> entries;
+
     std::string cache_path(const std::uint8_t hash[hash_size],
                            std::string_view rel) const {
         if (!is_safe_rel(rel)) {
@@ -154,8 +161,8 @@ bool hash_equals(const std::uint8_t *left, const std::uint8_t *right) {
 }
 
 int resource_store::find(std::uint32_t owner, std::string_view rel) const {
-    for (std::size_t index = 0; index < entries.size(); ++index) {
-        const resource_entry &entry = entries[index];
+    for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
+        const resource_entry &entry = impl_->entries[index];
 
         if (entry.owner == owner && entry.rel == rel) {
             return static_cast<int>(index);
@@ -166,8 +173,8 @@ int resource_store::find(std::uint32_t owner, std::string_view rel) const {
 }
 
 int resource_store::find_hash(const std::uint8_t hash[hash_size]) const {
-    for (std::size_t index = 0; index < entries.size(); ++index) {
-        if (hash_equals(entries[index].hash.data(), hash)) {
+    for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
+        if (hash_equals(impl_->entries[index].hash.data(), hash)) {
             return static_cast<int>(index);
         }
     }
@@ -177,7 +184,7 @@ int resource_store::find_hash(const std::uint8_t hash[hash_size]) const {
 
 const resource_entry *resource_store::find_rel(std::uint32_t owner,
                                                std::string_view rel) const {
-    for (const resource_entry &entry : entries) {
+    for (const resource_entry &entry : impl_->entries) {
         if (entry.owner == owner && entry.rel == rel) {
             return &entry;
         }
@@ -197,7 +204,8 @@ int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
     const int existing = find(owner, rel);
 
     if (existing >= 0) {
-        resource_entry &entry = entries[static_cast<std::size_t>(existing)];
+        resource_entry &entry =
+            impl_->entries[static_cast<std::size_t>(existing)];
 
         if (entry.size == size && entry.kind == kind &&
             hash_equals(entry.hash.data(), hash)) {
@@ -235,16 +243,20 @@ int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
         entry.path = impl_->cache_path(hash, rel);
     }
 
-    entries.push_back(std::move(entry));
-    return static_cast<int>(entries.size() - 1);
+    impl_->entries.push_back(std::move(entry));
+    return static_cast<int>(impl_->entries.size() - 1);
 }
 
 resource_entry *resource_store::at(std::size_t index) {
-    if (index >= entries.size()) {
+    if (index >= impl_->entries.size()) {
         return nullptr;
     }
 
-    return &entries[index];
+    return &impl_->entries[index];
+}
+
+std::span<const resource_entry> resource_store::entries() const {
+    return impl_->entries;
 }
 
 std::string resource_store::cache_file(const std::uint8_t hash[hash_size],
@@ -345,7 +357,7 @@ void resource_store::pump() {
         return;
     }
 
-    for (resource_entry &entry : entries) {
+    for (resource_entry &entry : impl_->entries) {
         if (entry.available) {
             continue;
         }
@@ -377,19 +389,22 @@ bool resource_store::cache_check_pending(const std::uint8_t hash[hash_size],
 }
 
 bool resource_store::downloading(int index) const {
-    if (index < 0 || static_cast<std::size_t>(index) >= entries.size()) {
+    if (index < 0 || static_cast<std::size_t>(index) >= impl_->entries.size()) {
         return false;
     }
 
-    return entries[static_cast<std::size_t>(index)].incoming_chunk_count != 0;
+    const resource_entry &entry =
+        impl_->entries[static_cast<std::size_t>(index)];
+
+    return entry.incoming_chunk_count != 0;
 }
 
 void resource_store::reset_download(int index) {
-    if (index < 0 || static_cast<std::size_t>(index) >= entries.size()) {
+    if (index < 0 || static_cast<std::size_t>(index) >= impl_->entries.size()) {
         return;
     }
 
-    resource_entry &entry = entries[static_cast<std::size_t>(index)];
+    resource_entry &entry = impl_->entries[static_cast<std::size_t>(index)];
 
     entry.incoming.clear();
     entry.incoming.shrink_to_fit();
@@ -415,6 +430,39 @@ void resource_store::note_verified(const std::uint8_t hash[hash_size],
     impl_->pending.erase(path);
 }
 
+std::string
+resource_store::store_verified(const std::uint8_t hash[hash_size],
+                               std::string_view rel,
+                               const std::vector<std::uint8_t> &bytes) {
+    const std::string path = impl_->cache_path(hash, rel);
+
+    if (path.empty()) {
+        return {};
+    }
+
+    const engine::core::sha256_digest digest =
+        engine::core::sha256(bytes.data(), bytes.size());
+
+    if (!hash_equals(hash, digest.data())) {
+        return {};
+    }
+
+    if (const std::size_t slash = path.find_last_of('/');
+        slash != std::string::npos) {
+        engine::platform::file::make_dir(path.substr(0, slash));
+    }
+
+    if (!engine::platform::file::write(path, bytes.data(), bytes.size())) {
+        engine::platform::file::remove(path);
+
+        return {};
+    }
+
+    note_verified(hash, rel, static_cast<std::uint32_t>(bytes.size()));
+
+    return path;
+}
+
 void resource_store::set_path(int index, const std::string &path) {
     resource_entry *entry = at(static_cast<std::size_t>(index));
 
@@ -427,22 +475,17 @@ void resource_store::set_path(int index, const std::string &path) {
 }
 
 void resource_store::remove_owner(std::uint32_t owner) {
-    std::vector<resource_entry> kept;
-    kept.reserve(entries.size());
+    std::erase_if(impl_->entries, [owner](const resource_entry &entry) {
+        return entry.owner == owner;
+    });
 
-    for (resource_entry &entry : entries) {
-        if (entry.owner != owner) {
-            kept.push_back(std::move(entry));
-        }
-    }
-
-    entries = std::move(kept);
+    impl_->entries.shrink_to_fit();
 }
 
-void resource_store::clear() { entries.clear(); }
+void resource_store::clear() { impl_->entries.clear(); }
 
 void resource_store::refresh() {
-    for (resource_entry &entry : entries) {
+    for (resource_entry &entry : impl_->entries) {
         if (entry.available) {
             continue;
         }
@@ -455,47 +498,40 @@ void resource_store::refresh() {
 }
 
 std::uint32_t resource_store::missing_count() const {
-    std::uint32_t missing = 0;
+    const auto missing_entry = [](const resource_entry &entry) {
+        return !entry.available;
+    };
 
-    for (const resource_entry &entry : entries) {
-        if (!entry.available) {
-            ++missing;
-        }
-    }
-
-    return missing;
+    return static_cast<std::uint32_t>(
+        std::ranges::count_if(impl_->entries, missing_entry));
 }
 
 std::uint64_t resource_store::total_bytes() const {
-    std::uint64_t total = 0;
+    return std::accumulate(
+        impl_->entries.begin(), impl_->entries.end(), std::uint64_t{0},
 
-    for (const resource_entry &entry : entries) {
-        total += entry.size;
-    }
-
-    return total;
+        [](std::uint64_t total, const resource_entry &entry) {
+            return total + entry.size;
+        });
 }
 
 std::uint64_t resource_store::available_bytes() const {
-    std::uint64_t total = 0;
+    return std::accumulate(
+        impl_->entries.begin(), impl_->entries.end(), std::uint64_t{0},
 
-    for (const resource_entry &entry : entries) {
-        if (entry.available) {
-            total += entry.size;
-        }
-    }
-
-    return total;
+        [](std::uint64_t total, const resource_entry &entry) {
+            return entry.available ? total + entry.size : total;
+        });
 }
 
 std::uint64_t resource_store::received_bytes() const {
-    std::uint64_t total = 0;
+    return std::accumulate(
+        impl_->entries.begin(), impl_->entries.end(), std::uint64_t{0},
 
-    for (const resource_entry &entry : entries) {
-        total += entry.available ? entry.size : entry.incoming_bytes;
-    }
-
-    return total;
+        [](std::uint64_t total, const resource_entry &entry) {
+            return total +
+                   (entry.available ? entry.size : entry.incoming_bytes);
+        });
 }
 
 bool resource_store::begin_download(int index, std::uint32_t chunk_count,
@@ -569,28 +605,7 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
     }
 
     const std::string cache_path =
-        impl_->cache_path(entry->hash.data(), entry->rel);
-
-    const std::uint64_t stored_size = entry->incoming.size();
-
-    const engine::core::sha256_digest digest =
-        engine::core::sha256(entry->incoming.data(), entry->incoming.size());
-
-    bool stored = false;
-
-    if (!cache_path.empty() && hash_equals(entry->hash.data(), digest.data())) {
-        if (const std::size_t slash = cache_path.find_last_of('/');
-            slash != std::string::npos) {
-            engine::platform::file::make_dir(cache_path.substr(0, slash));
-        }
-
-        stored = engine::platform::file::write(
-            cache_path, entry->incoming.data(), entry->incoming.size());
-
-        if (!stored) {
-            engine::platform::file::remove(cache_path);
-        }
-    }
+        store_verified(entry->hash.data(), entry->rel, entry->incoming);
 
     entry->incoming.clear();
     entry->incoming.shrink_to_fit();
@@ -598,19 +613,9 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
     entry->incoming_bytes = 0;
     entry->incoming_chunk_count = 0;
 
-    if (!stored) {
+    if (cache_path.empty()) {
         return false;
     }
-
-    /** The bytes just verified in memory are the ones on disk now, so the
-        path needs no second check and replaces any damaged verdict. */
-    cache_check check;
-
-    check.path = cache_path;
-    check.valid = true;
-    check.size = stored_size;
-    impl_->checked.insert_or_assign(cache_path, std::move(check));
-    impl_->pending.erase(cache_path);
 
     entry->available = true;
     entry->path = cache_path;

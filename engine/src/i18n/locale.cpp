@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <iterator>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -37,20 +39,26 @@ std::string_view primary_subtag(std::string_view code) {
 
 /** The table index of a language code, or the language count when unknown. */
 std::size_t locate_language(std::string_view code) {
-    const std::span table{embedded::languages};
+    const std::span table{embedded::languages, embedded::language_count};
 
-    for (std::size_t index = 0; index < table.size(); ++index) {
-        if (same_ignore_case(table[index].code, code)) {
-            return index;
-        }
+    const auto exact_code = [code](const embedded::language_entry &entry) {
+        return same_ignore_case(entry.code, code);
+    };
+
+    if (const auto found = std::ranges::find_if(table, exact_code);
+        found != table.end()) {
+        return static_cast<std::size_t>(found - table.begin());
     }
 
     const std::string_view primary = primary_subtag(code);
 
-    for (std::size_t index = 0; index < table.size(); ++index) {
-        if (same_ignore_case(primary_subtag(table[index].code), primary)) {
-            return index;
-        }
+    const auto loose_code = [primary](const embedded::language_entry &entry) {
+        return same_ignore_case(primary_subtag(entry.code), primary);
+    };
+
+    if (const auto found = std::ranges::find_if(table, loose_code);
+        found != table.end()) {
+        return static_cast<std::size_t>(found - table.begin());
     }
 
     return table.size();
@@ -68,8 +76,8 @@ void append_codepoints(std::string_view text, std::vector<std::uint32_t> &out) {
 }
 
 std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
-    std::sort(values.begin(), values.end());
-    values.erase(std::unique(values.begin(), values.end()), values.end());
+    std::ranges::sort(values);
+    values.erase(std::ranges::unique(values).begin(), values.end());
 
     return values;
 }
@@ -77,7 +85,7 @@ std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
 class locale_state {
   public:
     locale_state() {
-        const std::span names{embedded::keys};
+        const std::span names{embedded::keys, embedded::key_count};
 
         for (std::size_t index = 0; index < names.size(); ++index) {
             key_indices_.emplace(names[index], index);
@@ -137,6 +145,30 @@ class locale_state {
         return result;
     }
 
+    /** The selectable languages in the embedded order, relabelled in the active
+        language; the cache refreshes only when that language changes. */
+    const std::vector<language_option> &available_languages() {
+        if (!options_.empty() && cached_language_ == language()) {
+            return options_;
+        }
+
+        options_.clear();
+        cached_language_ = language();
+
+        const std::span table{embedded::languages, embedded::language_count};
+
+        options_.reserve(table.size());
+
+        std::ranges::transform(table, std::back_inserter(options_),
+                               [this](const embedded::language_entry &entry) {
+                                   return language_option{
+                                       entry.code,
+                                       std::string{tr(entry.name_key)}};
+                               });
+
+        return options_;
+    }
+
   private:
     /** The text index of `key`, or `embedded::key_count` when there is none. */
     std::size_t locate(std::string_view key) const {
@@ -152,6 +184,8 @@ class locale_state {
 
     std::atomic<std::size_t> active_language_{0};
     std::unordered_map<std::string_view, std::size_t> key_indices_;
+    std::vector<language_option> options_;
+    std::string cached_language_;
 };
 
 locale_state &state() {
@@ -170,11 +204,9 @@ std::string detect() {
         return result;
     }
 
-    for (int index = 0; index < count; ++index) {
-        const SDL_Locale *locale = locales[index];
-
+    const auto located = [](const SDL_Locale *locale) {
         if (locale == nullptr || locale->language == nullptr) {
-            continue;
+            return embedded::language_count;
         }
 
         const std::string_view language{locale->language};
@@ -189,10 +221,21 @@ std::string detect() {
             found = locate_language(language);
         }
 
-        if (found != embedded::language_count) {
-            result = embedded::languages[found].code;
-            break;
-        }
+        return found;
+    };
+
+    const std::size_t entry_count =
+        count > 0 ? static_cast<std::size_t>(count) : 0;
+
+    const std::span entries{locales, entry_count};
+
+    const auto found =
+        std::ranges::find_if(entries, [&located](const SDL_Locale *locale) {
+            return located(locale) != embedded::language_count;
+        });
+
+    if (found != entries.end()) {
+        result = embedded::languages[located(*found)].code;
     }
 
     SDL_free(locales);
@@ -200,21 +243,7 @@ std::string detect() {
 }
 
 const std::vector<language_option> &available_languages() {
-    static std::vector<language_option> options;
-    static std::string cached_language;
-
-    if (!options.empty() && cached_language == language()) {
-        return options;
-    }
-
-    options.clear();
-    cached_language = language();
-
-    for (const embedded::language_entry &entry : embedded::languages) {
-        options.push_back({entry.code, std::string{tr(entry.name_key)}});
-    }
-
-    return options;
+    return state().available_languages();
 }
 
 void set_language(std::string_view code) { state().set_language(code); }
@@ -228,11 +257,19 @@ std::string localize(std::string_view text) { return state().localize(text); }
 std::vector<std::uint32_t> codepoints() {
     std::vector<std::uint32_t> result;
 
-    for (const embedded::language_entry &entry : embedded::languages) {
-        for (std::size_t index = 0; index < embedded::key_count; ++index) {
-            append_codepoints(entry.texts[index], result);
-        }
-    }
+    const std::span table{embedded::languages, embedded::language_count};
+
+    auto texts =
+        table |
+        std::views::transform([](const embedded::language_entry &entry) {
+            return std::span{entry.texts, embedded::key_count};
+        }) |
+
+        std::views::join;
+
+    std::ranges::for_each(texts, [&result](const char *text) {
+        append_codepoints(text, result);
+    });
 
     return normalize(std::move(result));
 }

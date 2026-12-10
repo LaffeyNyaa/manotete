@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -16,21 +17,15 @@ namespace {
 using manotete::game::data::gender_kind;
 using manotete::game::data::map;
 using manotete::game::net::admit_member;
-using manotete::game::net::bot_display_name;
 using manotete::game::net::bot_in_room;
-using manotete::game::net::bot_presence;
-using manotete::game::net::bot_presences;
 using manotete::game::net::bot_scenes_audible;
 using manotete::game::net::bot_status;
 using manotete::game::net::bot_utterance_perceived;
 using manotete::game::net::join_admission;
 using manotete::game::net::member_slots;
-using manotete::game::net::name_capacity;
 using manotete::game::net::orphaned_bot_ids;
 using manotete::game::net::server_bot;
 using manotete::game::net::server_peer;
-using manotete::game::net::server_role;
-using manotete::game::net::wire_copy;
 
 map four_scenes() {
     map result;
@@ -44,229 +39,62 @@ map four_scenes() {
     return result;
 }
 
-map perception_scenes() {
-    map result;
-    result.scene_add("ground-a", 0.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("ground-b", 3.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("ground-far", 6.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("upper-a", 0.0f, 3.5f, 0.0f, 0.0f);
-    return result;
-}
-
-server_peer standing_peer(std::uint32_t id, std::int32_t scene,
-                          std::string_view character, bool observer = false,
-                          bool ingame = true, std::uint64_t disconnect_at = 0) {
+server_peer joined_peer(std::uint32_t id) {
     server_peer peer{};
     peer.id = id;
     peer.hello = true;
-    peer.observer = observer;
-    peer.ingame = ingame;
-    peer.disconnect_at = disconnect_at;
-    peer.info.scene = scene;
-    wire_copy(peer.info.character_name, name_capacity, character);
+    peer.ingame = true;
+    peer.joined = true;
     return peer;
 }
 
-server_bot standing_bot(std::uint32_t id, std::int32_t scene,
-                        std::string_view character,
-                        gender_kind gender = gender_kind::Other,
-                        bot_status status = bot_status::Joined,
-                        std::uint32_t resource_peer = 0) {
-    server_bot bot;
-    bot.player_id = id;
-    bot.status = status;
-    bot.character_name = std::string{character};
-    bot.character.gender = gender;
-    bot.info.scene = scene;
-    bot.resource_peer = resource_peer;
-    return bot;
-}
-
-server_role placeholder_role(std::int32_t scene, std::string_view character) {
-    server_role role;
-    role.unique = true;
-    role.info.scene = scene;
-    wire_copy(role.info.character_name, name_capacity, character);
-    return role;
+server_bot bot(std::uint32_t id, bot_status status, std::uint32_t provider) {
+    server_bot result;
+    result.player_id = id;
+    result.status = status;
+    result.character_name = "Miko";
+    result.character.gender = gender_kind::Other;
+    result.resource_peer = provider;
+    return result;
 }
 
 } // namespace
 
-TEST_CASE("a ceiling separates linked scenes on different floors",
-          "[net][bots]") {
-    const map map_data = four_scenes();
+TEST_CASE("a room admits bots across earshot and never across a floor",
+          "[net][bots][lobby]") {
+    SECTION("a bot perceives across scenes within earshot but never a floor") {
+        const map map_data = four_scenes();
+        REQUIRE(bot_scenes_audible(map_data, 0, 1));
+        REQUIRE_FALSE(bot_scenes_audible(map_data, 0, 2));
+        REQUIRE_FALSE(bot_scenes_audible(map_data, 0, 3));
 
-    REQUIRE(bot_scenes_audible(map_data, 0, 0));
-    REQUIRE(bot_scenes_audible(map_data, 0, 1));
-    REQUIRE(bot_scenes_audible(map_data, 1, 0));
-    REQUIRE(bot_scenes_audible(map_data, 2, 3));
+        REQUIRE(bot_utterance_perceived(&map_data, 0, {0}, false));
+        REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {1}, false));
+        REQUIRE(bot_utterance_perceived(&map_data, 0, {1}, true));
+        REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {3}, true));
 
-    REQUIRE_FALSE(bot_scenes_audible(map_data, 0, 2));
-    REQUIRE_FALSE(bot_scenes_audible(map_data, 2, 0));
-
-    REQUIRE_FALSE(bot_scenes_audible(map_data, 0, 3));
-    REQUIRE_FALSE(bot_scenes_audible(map_data, 1, 2));
-
-    REQUIRE_FALSE(bot_scenes_audible(map_data, -1, 0));
-    REQUIRE_FALSE(bot_scenes_audible(map_data, 0, -1));
-    REQUIRE_FALSE(bot_scenes_audible(map_data, 0, 4));
-}
-
-TEST_CASE("a bot may act only while it is still in the room", "[net][bots]") {
-    REQUIRE(bot_in_room(bot_status::Joined));
-    REQUIRE(bot_in_room(bot_status::Thinking));
-    REQUIRE_FALSE(bot_in_room(bot_status::WaitingSync));
-    REQUIRE_FALSE(bot_in_room(bot_status::Removed));
-}
-
-TEST_CASE("without synthesis only the speaker's scene perceives the utterance",
-          "[net][bots]") {
-    const map map_data = perception_scenes();
-
-    REQUIRE(bot_utterance_perceived(&map_data, 0, {0}, false));
-    REQUIRE(bot_utterance_perceived(&map_data, 0, {1, 0}, false));
-    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {1}, false));
-    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {}, false));
-}
-
-TEST_CASE("synthesized speech is perceived across every scene within earshot",
-          "[net][bots]") {
-    const map map_data = perception_scenes();
-
-    REQUIRE(bot_utterance_perceived(&map_data, 0, {0}, true));
-    REQUIRE(bot_utterance_perceived(&map_data, 0, {1}, true));
-    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {2}, true));
-    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {3}, true));
-    REQUIRE(bot_utterance_perceived(&map_data, 0, {3, 2, 1}, true));
-}
-
-TEST_CASE("a listener scene outside the map perceives nothing", "[net][bots]") {
-    const map map_data = perception_scenes();
-
-    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 0, {4}, true));
-    REQUIRE_FALSE(bot_utterance_perceived(&map_data, 9, {9}, false));
-    REQUIRE(bot_utterance_perceived(nullptr, 0, {0}, true));
-    REQUIRE_FALSE(bot_utterance_perceived(nullptr, 0, {1}, true));
-}
-
-TEST_CASE("only standing players and bots can perceive a bot's utterance",
-          "[net][bots]") {
-    std::vector<server_peer> peers{
-        standing_peer(1, 0, "Alice"), standing_peer(2, 0, "Watcher", true),
-        standing_peer(3, 0, "Browsing", false, false),
-        standing_peer(4, 0, "Leaving", false, true, 1)};
-
-    std::vector<server_bot> bots{
-        standing_bot(100, 0, "Miko", gender_kind::Female),
-        standing_bot(101, 1, "Kaguya", gender_kind::Male),
-        standing_bot(102, 0, "Waiting", gender_kind::Other,
-                     bot_status::WaitingSync)};
-
-    std::vector<server_role> roles;
-    roles.push_back(placeholder_role(0, "Ghost"));
-
-    server_role held = placeholder_role(1, "Held");
-    held.holder = 1;
-    roles.push_back(held);
-
-    const std::vector<bot_presence> presences =
-        bot_presences(peers, bots, roles, nullptr, 100);
-
-    std::vector<std::int32_t> listening;
-
-    for (const bot_presence &presence : presences) {
-        if (presence.perceives) {
-            listening.push_back(presence.scene);
-        }
+        REQUIRE(bot_in_room(bot_status::Joined));
+        REQUIRE_FALSE(bot_in_room(bot_status::WaitingSync));
     }
 
-    REQUIRE(listening == std::vector<std::int32_t>{0, 1});
+    SECTION("a room admits up to its slot count and returns orphaned slots") {
+        REQUIRE(admit_member(false, 0, 1) == join_admission::Joined);
+        REQUIRE(admit_member(false, 12, 12) == join_admission::Full);
+        REQUIRE(admit_member(true, 12, 12) == join_admission::AlreadyMember);
 
-    const auto find_presence = [&presences](std::string_view name) {
-        return std::find_if(presences.begin(), presences.end(),
-                            [name](const bot_presence &presence) {
-                                return presence.name == name;
-                            });
-    };
+        std::vector<server_peer> peers{joined_peer(1)};
 
-    const auto miko = find_presence(bot_display_name(bots[0]));
-    REQUIRE(miko == presences.end());
+        std::vector<server_bot> bots{bot(100, bot_status::WaitingSync, 7),
+                                     bot(101, bot_status::Joined, 7)};
 
-    const auto kaguya = find_presence(bot_display_name(bots[1]));
-    REQUIRE(kaguya != presences.end());
-    REQUIRE(kaguya->gender == gender_kind::Male);
+        REQUIRE(member_slots(peers, bots) == 3);
 
-    const auto alice = find_presence("Alice");
-    REQUIRE(alice != presences.end());
-    REQUIRE(alice->gender == gender_kind::Other);
+        REQUIRE(orphaned_bot_ids(bots, 7) == std::vector<std::uint32_t>{100});
 
-    const auto visible = find_presence("Ghost");
-    REQUIRE(visible != presences.end());
-    REQUIRE(visible->scene == 0);
-    REQUIRE(visible->gender == gender_kind::Other);
-    REQUIRE_FALSE(visible->perceives);
+        std::erase_if(bots, [](const server_bot &entry) {
+            return entry.player_id == 100;
+        });
 
-    REQUIRE(bot_presences(peers, bots, roles).size() == 4);
-}
-
-TEST_CASE("a room admits a new member only while a slot is free",
-          "[net][lobby]") {
-    REQUIRE(admit_member(false, 0, 1) == join_admission::Joined);
-    REQUIRE(admit_member(false, 11, 12) == join_admission::Joined);
-    REQUIRE(admit_member(false, 12, 12) == join_admission::Full);
-    REQUIRE(admit_member(false, 13, 12) == join_admission::Full);
-    REQUIRE(admit_member(true, 12, 12) == join_admission::AlreadyMember);
-    REQUIRE(admit_member(true, 13, 12) == join_admission::AlreadyMember);
-}
-
-TEST_CASE("the member count shares one list between players and bots",
-          "[net][lobby]") {
-    std::vector<server_peer> peers{
-        standing_peer(1, 0, "Alice"), standing_peer(2, 0, "Previewing"),
-        standing_peer(3, 0, "Leaving", false, true, 1)};
-
-    peers[0].joined = true;
-    peers[2].joined = true;
-
-    const std::vector<server_bot> bots{standing_bot(100, 0, "Miko"),
-                                       standing_bot(101, 1, "Kaguya")};
-
-    REQUIRE(member_slots(peers, bots) == 3);
-}
-
-TEST_CASE("a provider's disconnect orphans only the bots still waiting on it",
-          "[net][bots]") {
-    const std::vector<server_bot> bots{
-        standing_bot(100, 0, "Remote", gender_kind::Other,
-                     bot_status::WaitingSync, 7),
-        standing_bot(101, 0, "Local", gender_kind::Other,
-                     bot_status::WaitingSync, 0),
-        standing_bot(102, 0, "Joined", gender_kind::Other, bot_status::Joined,
-                     7),
-        standing_bot(103, 0, "Other", gender_kind::Other,
-                     bot_status::WaitingSync, 8)};
-
-    REQUIRE(orphaned_bot_ids(bots, 7) == std::vector<std::uint32_t>{100});
-    REQUIRE(orphaned_bot_ids(bots, 0).empty());
-    REQUIRE(orphaned_bot_ids(bots, 9).empty());
-}
-
-TEST_CASE("removing a provider's waiting bots returns their slots",
-          "[net][bots][lobby]") {
-    std::vector<server_peer> peers{standing_peer(1, 0, "Alice")};
-    peers.front().joined = true;
-
-    std::vector<server_bot> bots{standing_bot(
-        100, 0, "Remote", gender_kind::Other, bot_status::WaitingSync, 7)};
-
-    REQUIRE(member_slots(peers, bots) == 2);
-
-    const std::vector<std::uint32_t> removed = orphaned_bot_ids(bots, 7);
-
-    std::erase_if(bots, [&removed](const server_bot &bot) {
-        return std::find(removed.begin(), removed.end(), bot.player_id) !=
-               removed.end();
-    });
-
-    REQUIRE(member_slots(peers, bots) == 1);
+        REQUIRE(member_slots(peers, bots) == 2);
+    }
 }

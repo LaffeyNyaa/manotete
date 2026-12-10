@@ -25,8 +25,8 @@ namespace {
 constexpr std::size_t clone_prefix_length = 10;
 constexpr float clone_min_seconds = 10.0f;
 constexpr std::size_t clone_max_seconds = 20;
-constexpr std::chrono::seconds clone_poll_interval(1);
-constexpr std::chrono::seconds clone_deploy_limit(15);
+std::chrono::seconds clone_poll_interval(1);
+std::chrono::seconds clone_deploy_limit(15);
 
 /** The natural-language delivery prompt of each tone, as the DashScope speech
     models read it from `input.instruction`. Empty means the default delivery.
@@ -41,7 +41,7 @@ constexpr std::string_view tone_instructions[] = {
     "用害怕、紧张的语气说。",
 };
 
-/** The inline delivery tag of each tone, prefixed to the text for Fish, whose
+/** The delivery tag of each tone, prefixed to the text for Fish, whose
     request body has no delivery field. Empty means the default delivery. */
 constexpr std::string_view tone_tags[] = {
     "", "happy", "sad", "angry", "soft tone", "excited", "scared",

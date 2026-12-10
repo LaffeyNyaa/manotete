@@ -37,7 +37,6 @@ void sync_canvas(engine::ui::frame_state &frame, map_state &view,
                  const core::map_editor_state &editor,
                  const data::map &map_data);
 
-/** Draws the canvas panel with its scene cards and the links between them. */
 void draw_canvas_body(core::state &game, engine::ui::frame_state &frame,
                       map_state &view, data::map &map_data,
                       const map_layout &layout, const canvas_camera &camera,

@@ -1,0 +1,107 @@
+#include <cstddef>
+#include <cstdint>
+
+#include "manotete/inference/ops/matmul.h"
+#include "manotete/inference/translate/gpu_pipeline_internal.h"
+
+namespace manotete::inference::translate {
+
+std::uint32_t groups(std::uint32_t count) { return (count + 63u) / 64u; }
+
+void norm(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weight,
+          gpu::buffer_id out, std::uint32_t rows, std::uint32_t dim, float eps,
+          std::uint32_t src_off) {
+    gpu::param_block params{};
+    params.rows = rows;
+    params.dim = dim;
+    params.eps = eps;
+    params.aux0 = src_off;
+    const gpu::binding bindings[] = {{1, x}, {2, weight}, {5, out}};
+    device.dispatch("rms_norm", rows, 1u, 1u, params, bindings);
+}
+
+void matmul(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weights,
+            ops::weight_type type, std::uint32_t rows, std::uint32_t in_dim,
+            std::uint32_t out_dim, gpu::buffer_id out) {
+    gpu::param_block params{};
+    params.rows = rows;
+    params.dim = in_dim;
+    params.out = out_dim;
+    params.flags = static_cast<std::uint32_t>(type);
+    params.aux2 = ops::matmul_wave_rows(type, out_dim);
+    params.aux3 = ops::matmul_seq_tile(type, out_dim, rows);
+    const gpu::binding bindings[] = {{1, x}, {2, weights}, {5, out}};
+
+    device.dispatch("matmul", ops::matmul_groups(type, out_dim),
+                    ops::matmul_seq_groups(type, out_dim, rows), 1u, params,
+                    bindings);
+}
+
+void split_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
+                 std::uint32_t rows, std::uint32_t head_dim,
+                 std::uint32_t heads) {
+    gpu::param_block params{};
+    params.rows = rows;
+    params.dim = head_dim;
+    params.out = heads;
+    const gpu::binding bindings[] = {{1, src}, {5, dst}};
+
+    device.dispatch("split_heads", groups(heads * rows * head_dim), 1u, 1u,
+                    params, bindings);
+}
+
+void merge_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
+                 std::uint32_t rows, std::uint32_t head_dim,
+                 std::uint32_t heads) {
+    gpu::param_block params{};
+    params.rows = rows;
+    params.dim = head_dim;
+    params.out = heads;
+    const gpu::binding bindings[] = {{1, src}, {5, dst}};
+
+    device.dispatch("merge_heads", groups(heads * rows * head_dim), 1u, 1u,
+                    params, bindings);
+}
+
+void rope(gpu::device &device, gpu::buffer_id x, gpu::buffer_id positions,
+          std::uint32_t rows, std::uint32_t head_dim, std::uint32_t heads,
+          float theta_scale) {
+    gpu::param_block params{};
+    params.rows = rows;
+    params.dim = head_dim;
+    params.out = heads;
+    params.scale = theta_scale;
+    const gpu::binding bindings[] = {{1, x}, {2, positions}};
+
+    device.dispatch("rope_1d", groups(head_dim / 2u), rows, heads, params,
+                    bindings);
+}
+
+void add(gpu::device &device, gpu::buffer_id a, gpu::buffer_id b,
+         gpu::buffer_id out, std::uint32_t count) {
+    gpu::param_block params{};
+    params.rows = count;
+    const gpu::binding bindings[] = {{1, a}, {2, b}, {5, out}};
+    device.dispatch("add", groups(count), 1u, 1u, params, bindings);
+}
+
+void swiglu(gpu::device &device, gpu::buffer_id gate, gpu::buffer_id up,
+            gpu::buffer_id out, std::uint32_t count) {
+    gpu::param_block params{};
+    params.rows = count;
+    const gpu::binding bindings[] = {{1, gate}, {2, up}, {5, out}};
+    device.dispatch("swiglu", groups(count), 1u, 1u, params, bindings);
+}
+
+gpu::buffer_id x_slot(gpu::device &device, pass_state &pass, std::uint32_t slot,
+                      std::uint32_t rows, std::uint32_t n_embd) {
+    if (pass.x[slot] == 0) {
+        pass.x[slot] = device.arena_alloc(static_cast<std::size_t>(rows) *
+                                              n_embd * sizeof(float),
+                                          gpu::buffer_owner::Translation);
+    }
+
+    return pass.x[slot];
+}
+
+} // namespace manotete::inference::translate

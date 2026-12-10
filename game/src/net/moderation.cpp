@@ -1,5 +1,6 @@
 #include "manotete/game/net/moderation.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -208,13 +209,8 @@ std::string collapse_repeats(std::string_view text) {
 }
 
 bool is_ascii_term(std::string_view term) {
-    for (const char ch : term) {
-        if (static_cast<unsigned char>(ch) >= 0x80) {
-            return false;
-        }
-    }
-
-    return true;
+    return std::ranges::none_of(
+        term, [](char ch) { return static_cast<unsigned char>(ch) >= 0x80; });
 }
 
 bool boundary_ok(const std::string &text, std::size_t position,
@@ -265,13 +261,10 @@ bool contains_term(const std::string &compact, const std::string &collapsed,
 
 bool matches_any(const std::string &compact, const std::string &collapsed,
                  const auto &words) {
-    for (std::string_view word : words) {
-        if (contains_term(compact, collapsed, word)) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        words, [&compact, &collapsed](std::string_view word) {
+            return contains_term(compact, collapsed, word);
+        });
 }
 
 bool looks_like_phone(std::string_view text) {
@@ -415,10 +408,10 @@ bool looks_like_domain(std::string_view text) {
 
         tld = text.substr(dot + 1, end - dot - 1);
 
-        for (std::string_view domain : link_domains) {
-            if (tld == domain) {
-                return true;
-            }
+        if (std::ranges::any_of(link_domains, [tld](std::string_view domain) {
+                return tld == domain;
+            })) {
+            return true;
         }
     }
 

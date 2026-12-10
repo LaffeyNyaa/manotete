@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -180,17 +181,19 @@ forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
     }
 
     reset_generation(state, run);
-    float *rows = nullptr;
+    float *raw_rows = nullptr;
 
     const float *speaker_row = speaker.empty() ? nullptr : speaker.data();
 
     const int row_count = backbone_build_prompt(
         state.backbone, state.tokens, std::string(text).c_str(),
-        std::string(language).c_str(), speaker_row, &rows);
+        std::string(language).c_str(), speaker_row, &raw_rows);
 
     if (row_count < 0) {
         throw std::runtime_error("failed to build the synthesis prompt");
     }
+
+    std::unique_ptr<float[]> rows(raw_rows);
 
     std::vector<float> out;
 
@@ -198,7 +201,7 @@ forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
         std::vector<float> h_state(
             static_cast<std::size_t>(state.backbone.n_embd));
 
-        if (backbone_prefill(state.backbone, run, rows, row_count,
+        if (backbone_prefill(state.backbone, run, rows.get(), row_count,
                              prompt_prefix_rows(speaker_row), h_state.data(),
                              nullptr) != 0) {
             throw std::runtime_error("backbone prefill failed");
@@ -219,12 +222,12 @@ forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
             throw std::runtime_error("waveform decoding failed");
         }
     } catch (...) {
-        delete[] rows;
+        rows.reset();
         state.arena.reset();
         throw;
     }
 
-    delete[] rows;
+    rows.reset();
     state.arena.reset();
     return out;
 }

@@ -145,7 +145,7 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
         return -1;
     }
 
-    ops::rms_norm(q, layer.attn_q_norm, n_head, head_dim, pred.eps, q);
+    ops::rms_norm(q, layer.attn_q_norm.get(), n_head, head_dim, pred.eps, q);
 
     if (ops::rope_1d(q, positions, n_head, 1, head_dim, pred.rope_base,
                      memory) != 0) {
@@ -157,7 +157,7 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
         return -1;
     }
 
-    ops::rms_norm(k, layer.attn_k_norm, n_head_kv, head_dim, pred.eps, k);
+    ops::rms_norm(k, layer.attn_k_norm.get(), n_head_kv, head_dim, pred.eps, k);
 
     if (ops::rope_1d(k, positions, n_head_kv, 1, head_dim, pred.rope_base,
                      memory) != 0) {

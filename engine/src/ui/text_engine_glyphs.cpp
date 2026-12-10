@@ -2,7 +2,9 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -210,9 +212,8 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds) {
 void queue_prebake(text_engine_state &state) {
     std::vector<std::uint32_t> queue = state.prebake_codepoints;
 
-    for (std::uint32_t codepoint = 0x20u; codepoint <= 0x7Eu; ++codepoint) {
-        queue.push_back(codepoint);
-    }
+    std::ranges::copy(std::views::iota(0x20u, 0x7Fu),
+                      std::back_inserter(queue));
 
     for (std::size_t offset = 0; offset < interface_symbols.size();) {
         const utf8_codepoint decoded = utf8_decode(interface_symbols, offset);

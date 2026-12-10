@@ -1,6 +1,9 @@
 #include "manotete/engine/ui/splash_screen.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <ranges>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/progress_draw.h"
@@ -90,14 +93,12 @@ std::vector<std::uint32_t> splash_codepoints() {
     std::vector<std::uint32_t> splash =
         i18n::codepoints_of(i18n::tr(i18n::key::shaderCompiling));
 
-    for (const std::uint32_t codepoint :
-         i18n::codepoints_of(i18n::tr(i18n::key::fontBaking))) {
-        splash.push_back(codepoint);
-    }
+    std::ranges::copy(i18n::codepoints_of(i18n::tr(i18n::key::fontBaking)),
+                      std::back_inserter(splash));
 
-    for (std::uint32_t digit = '0'; digit <= '9'; ++digit) {
-        splash.push_back(digit);
-    }
+    std::ranges::copy(std::views::iota(static_cast<std::uint32_t>('0'),
+                                       static_cast<std::uint32_t>('9') + 1u),
+                      std::back_inserter(splash));
 
     splash.push_back('%');
 

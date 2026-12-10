@@ -63,4 +63,27 @@ std::string absolute_path(state &game, const std::string &relative) {
     return game.data->path(relative);
 }
 
+int remembered_floor_index(const std::vector<float> &floors,
+                           std::optional<float> remembered) {
+    if (floors.empty()) {
+        return -1;
+    }
+
+    if (remembered.has_value()) {
+        const int level = static_cast<int>(
+            std::lround(remembered.value() / data::floor_height));
+
+        for (std::size_t index = 0; index < floors.size(); ++index) {
+            const int stored = static_cast<int>(
+                std::lround(floors[index] / data::floor_height));
+
+            if (stored == level) {
+                return static_cast<int>(index);
+            }
+        }
+    }
+
+    return 0;
+}
+
 } // namespace manotete::game::core

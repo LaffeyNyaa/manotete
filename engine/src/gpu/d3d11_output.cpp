@@ -1,5 +1,6 @@
 #include "manotete/engine/gpu/d3d11_output.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -134,7 +135,7 @@ void d3d11_output::impl::snapshot_adapter() {
 }
 
 bool d3d11_output::impl::create_device() {
-    static const D3D_FEATURE_LEVEL requested[] = {D3D_FEATURE_LEVEL_11_1};
+    static constexpr D3D_FEATURE_LEVEL requested[] = {D3D_FEATURE_LEVEL_11_1};
     D3D_FEATURE_LEVEL granted = D3D_FEATURE_LEVEL_9_1;
 
     IDXGIFactory2 *factory = nullptr;
@@ -255,8 +256,8 @@ bool d3d11_output::impl::create_swapchain(SDL_Window *window) {
     SDL_GetWindowSizeInPixels(window, &width, &height);
 
     DXGI_SWAP_CHAIN_DESC1 description{};
-    description.Width = static_cast<UINT>(width > 0 ? width : 1);
-    description.Height = static_cast<UINT>(height > 0 ? height : 1);
+    description.Width = static_cast<UINT>(std::max(width, 1));
+    description.Height = static_cast<UINT>(std::max(height, 1));
     description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     description.SampleDesc.Count = 1;
     description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;

@@ -1,5 +1,6 @@
 #include "manotete/game/data/script.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string_view>
 #include <unordered_set>
@@ -13,23 +14,15 @@ namespace manotete::game::data {
 namespace {
 
 const map *find_map(const store &data, const std::string &id) {
-    for (const map &map_data : data.maps()) {
-        if (map_data.id == id) {
-            return &map_data;
-        }
-    }
+    const auto found = std::ranges::find(data.maps(), id, &map::id);
 
-    return nullptr;
+    return found != data.maps().end() ? &*found : nullptr;
 }
 
 const character *find_character(const store &data, const std::string &id) {
-    for (const character &character_data : data.characters()) {
-        if (character_data.id == id) {
-            return &character_data;
-        }
-    }
+    const auto found = std::ranges::find(data.characters(), id, &character::id);
 
-    return nullptr;
+    return found != data.characters().end() ? &*found : nullptr;
 }
 
 } // namespace
@@ -177,12 +170,14 @@ std::vector<std::string> script_assets(const script_document &script,
                     continue;
                 }
 
-                for (const expression &expression_data : owner->expressions) {
-                    if (expression_data.name == actor.expression ||
-                        expression_data.sprite == actor.expression) {
-                        add(expression_data.sprite);
-                        break;
-                    }
+                const auto found = std::ranges::find_if(
+                    owner->expressions, [&actor](const expression &item) {
+                        return item.name == actor.expression ||
+                               item.sprite == actor.expression;
+                    });
+
+                if (found != owner->expressions.end()) {
+                    add(found->sprite);
                 }
             }
 

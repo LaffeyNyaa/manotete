@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -18,12 +20,14 @@ void store_lobby_settings(state &game) {
     game.settings.bots = game.lobby.bots;
     game.settings.lobby_roles.clear();
 
-    for (const host_role &entry : game.lobby.prepared_roles) {
-        engine::core::lobby_role stored;
-        stored.character_id = entry.character_id;
-        stored.unique = entry.unique;
-        game.settings.lobby_roles.push_back(std::move(stored));
-    }
+    std::ranges::transform(game.lobby.prepared_roles,
+                           std::back_inserter(game.settings.lobby_roles),
+                           [](const host_role &entry) {
+                               engine::core::lobby_role stored;
+                               stored.character_id = entry.character_id;
+                               stored.unique = entry.unique;
+                               return stored;
+                           });
 
     if (game.lobby.room_name[0] == '\0') {
         return;

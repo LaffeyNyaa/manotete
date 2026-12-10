@@ -1,7 +1,10 @@
+#include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,11 +37,12 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
 
     std::vector<std::size_t> named;
 
-    for (std::size_t index = 0; index < maps.size(); ++index) {
-        if (data::name_folded(maps[index].name) == folded) {
-            named.push_back(index);
-        }
-    }
+    std::ranges::copy_if(
+        std::views::iota(std::size_t{0}, maps.size()),
+
+        std::back_inserter(named), [&maps, &folded](std::size_t index) {
+            return data::name_folded(maps[index].name) == folded;
+        });
 
     if (named.size() == 1) {
         return named.front();
@@ -65,13 +69,13 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
         return chosen;
     }
 
-    for (std::size_t index = 0; index < maps.size(); ++index) {
-        if (maps[index].id == query) {
-            return index;
-        }
+    const auto found = std::ranges::find(maps, query, &data::map::id);
+
+    if (found == maps.end()) {
+        return std::nullopt;
     }
 
-    return std::nullopt;
+    return static_cast<std::size_t>(found - maps.begin());
 }
 
 /** Copies the saved new-game options into the host's room form, mirroring what

@@ -1,0 +1,234 @@
+#include "manotete/engine/ui/widget_common.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include <SDL3/SDL.h>
+
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
+
+namespace manotete::engine::ui::widget_detail {
+
+namespace {
+
+/** How far the pointer must travel from where it went down before a press
+    becomes a drag, so a plain click never extends a selection. */
+constexpr float drag_threshold = 2.0f;
+
+} // namespace
+
+color with_state(const color &base, const color &hover, const color &press,
+                 float hover_amount, float press_amount) {
+    return mix(mix(base, hover, hover_amount), press, press_amount);
+}
+
+void draw_text(frame_state &frame, const rect &box, std::string_view text,
+               const text_style &style) {
+    frame.text->draw(*frame.draw, text, box, style);
+}
+
+void label_centered(frame_state &frame, const rect &box, std::string_view text,
+                    int size, const color &tint) {
+    text_style style = make_text_style(size, tint, text_align::Center);
+    style.line_height = box.h;
+    draw_text(frame, box, text, style);
+}
+
+rect text_content_box(const rect &box) {
+    return box.inset(text_box_padding_x, text_box_padding_y, text_box_padding_x,
+                     text_box_padding_y);
+}
+
+void clamp_text_offsets(std::string_view text, std::size_t &caret,
+                        std::size_t &anchor) {
+    if (caret > text.size()) {
+        caret = text.size();
+    }
+
+    if (anchor > text.size()) {
+        anchor = text.size();
+    }
+}
+
+void drop_idle_selection(widget_state &state, bool focused) {
+    if (!focused && state.caret != state.anchor) {
+        state.anchor = state.caret;
+    }
+}
+
+text_selection selection_span(std::size_t caret, std::size_t anchor) {
+    return {std::min(caret, anchor), std::max(caret, anchor)};
+}
+
+bool erase_selected_text(std::string &text, std::size_t &caret,
+                         std::size_t &anchor) {
+    if (caret == anchor) {
+        return false;
+    }
+
+    const text_selection span = selection_span(caret, anchor);
+
+    text.erase(span.begin, span.end - span.begin);
+    caret = span.begin;
+    anchor = span.begin;
+
+    return true;
+}
+
+bool copy_selection(std::string_view text, std::size_t caret,
+                    std::size_t anchor) {
+    if (caret == anchor) {
+        return false;
+    }
+
+    const text_selection span = selection_span(caret, anchor);
+    const std::string copied(text.substr(span.begin, span.end - span.begin));
+
+    SDL_SetClipboardText(copied.c_str());
+
+    return true;
+}
+
+bool erase_previous_codepoint(std::string &text, std::size_t &caret,
+                              std::size_t &anchor) {
+    if (caret == 0) {
+        return false;
+    }
+
+    const std::size_t begin = core::utf8_previous(text, caret);
+
+    text.erase(begin, caret - begin);
+    caret = begin;
+    anchor = begin;
+
+    return true;
+}
+
+bool erase_next_codepoint(std::string &text, std::size_t &caret) {
+    if (caret >= text.size()) {
+        return false;
+    }
+
+    const std::size_t end = core::utf8_next(text, caret);
+
+    text.erase(caret, end - caret);
+
+    return true;
+}
+
+std::optional<std::string> clipboard_text() {
+    const auto release = [](char *value) { SDL_free(value); };
+
+    const std::unique_ptr<char, decltype(release)> clipboard(
+        SDL_GetClipboardText(), release);
+
+    if (clipboard == nullptr) {
+        return std::nullopt;
+    }
+
+    return std::string(clipboard.get());
+}
+
+std::string strip_carriage_returns(std::string_view text) {
+    std::string stripped;
+    stripped.reserve(text.size());
+
+    std::ranges::copy_if(text, std::back_inserter(stripped),
+                         [](char value) { return value != '\r'; });
+
+    return stripped;
+}
+
+void select_all(std::string_view text, std::size_t &caret,
+                std::size_t &anchor) {
+    anchor = 0;
+    caret = text.size();
+}
+
+void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state) {
+    state.press_position = frame.mouse;
+    state.dragging = false;
+    frame.pressed_id = id;
+    frame.focus_id = id;
+    frame.focus_clicked = true;
+}
+
+void update_drag_latch(frame_state &frame, widget_id id, widget_state &state,
+                       bool active) {
+    if (!active || frame.pressed_id != id || !frame.mouse_down ||
+        state.dragging) {
+        return;
+    }
+
+    if (std::abs(frame.mouse.x - state.press_position.x) > drag_threshold ||
+        std::abs(frame.mouse.y - state.press_position.y) > drag_threshold) {
+        state.dragging = true;
+    }
+}
+
+void release_pointer_edit(frame_state &frame, widget_id id,
+                          widget_state &state) {
+    if (frame.mouse_released && frame.pressed_id == id) {
+        frame.pressed_id = 0;
+        state.dragging = false;
+    }
+}
+
+caret_paint caret_paint_of(frame_state &frame, widget_state &state,
+                           bool focused, bool clicked, bool typed) {
+    const bool selecting = focused && state.caret != state.anchor;
+
+    const float blink = caret_opacity(
+        frame, state, focused || clicked, selecting,
+        clicked || typed || !frame.composition.empty() || caret_restart(frame));
+
+    return {selecting, blink};
+}
+
+void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
+                      bool focused, bool enabled, float alpha) {
+    frame.approach(state.focus, focused ? 1.0f : 0.0f, hover_speed);
+
+    frame.draw->fill_rounded(
+        box,
+        mix(theme::input, theme::input_focus, state.focus).scaled_alpha(alpha),
+        corners{theme::input_radius});
+
+    const color stroke_color =
+        mix(theme::border, theme::border_focus, state.focus);
+
+    frame.draw->stroke(
+        box,
+        (enabled ? stroke_color : theme::border_disabled).scaled_alpha(alpha),
+        corners{theme::input_radius}, theme::stroke);
+}
+
+void publish_text_focus(frame_state &frame, widget_id id, const rect &box,
+                        const rect &caret_box) {
+    frame.text_focus_id = id;
+    frame.text_focus_box = box;
+    frame.text_focus_cursor = caret_box.x - box.x;
+    frame.text_focus_caret = caret_box;
+}
+
+void draw_caret(frame_state &frame, const rect &caret_box, float blink,
+                float alpha) {
+    if (blink <= 0.0f) {
+        return;
+    }
+
+    const auto level =
+        static_cast<std::uint8_t>(std::lround(blink * 255.0f * alpha));
+
+    frame.draw->fill(caret_box, theme::body_text.with_alpha(level));
+}
+
+} // namespace manotete::engine::ui::widget_detail

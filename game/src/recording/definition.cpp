@@ -1,10 +1,12 @@
 #include "manotete/game/recording/definition.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -306,17 +308,15 @@ bool write_map_definition(const std::string &directory,
 
     json scenes = json::array();
 
-    for (const scene_definition &scene_data : value.scenes) {
-        scenes.push_back(scene_to_json(scene_data));
-    }
+    std::ranges::transform(value.scenes, std::back_inserter(scenes),
+                           scene_to_json);
 
     root["scenes"] = std::move(scenes);
 
     json musics = json::array();
 
-    for (const music_definition &music_data : value.musics) {
-        musics.push_back(music_to_json(music_data));
-    }
+    std::ranges::transform(value.musics, std::back_inserter(musics),
+                           music_to_json);
 
     root["musics"] = std::move(musics);
 
@@ -357,12 +357,13 @@ bool append_character_definition(const std::string &directory,
 
     json expressions = json::array();
 
-    for (const play::expression &expression_data : value.expressions) {
-        json item;
-        item["name"] = expression_data.name;
-        item["sprite"] = expression_data.rel;
-        expressions.push_back(std::move(item));
-    }
+    std::ranges::transform(value.expressions, std::back_inserter(expressions),
+                           [](const play::expression &expression_data) {
+                               json item;
+                               item["name"] = expression_data.name;
+                               item["sprite"] = expression_data.rel;
+                               return item;
+                           });
 
     root["expressions"] = std::move(expressions);
 

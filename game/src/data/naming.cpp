@@ -1,5 +1,6 @@
 #include "manotete/game/data/naming.h"
 
+#include <algorithm>
 #include <cstddef>
 
 #include "manotete/engine/core/utf8.h"
@@ -23,13 +24,9 @@ bool reserved_device(std::string_view name) {
     const std::size_t dot = name.find('.');
     const std::string base = engine::core::ascii_lower(name.substr(0, dot));
 
-    for (const std::string_view device : device_names) {
-        if (base == device) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(device_names, [&base](std::string_view device) {
+        return base == device;
+    });
 }
 
 char repair_char(char value) {
@@ -63,24 +60,20 @@ bool name_usable(std::string_view name) {
         return false;
     }
 
-    for (const char value : name) {
+    const bool plain = std::ranges::none_of(name, [](char value) {
         const auto byte = static_cast<unsigned char>(value);
 
-        if (byte < 0x20U || byte == 0x7FU ||
-            forbidden.find(value) != std::string_view::npos) {
-            return false;
-        }
-    }
+        return byte < 0x20U || byte == 0x7FU ||
+               forbidden.find(value) != std::string_view::npos;
+    });
 
-    return !reserved_device(name);
+    return plain && !reserved_device(name);
 }
 
 std::string name_repair(std::string_view raw, std::string_view fallback) {
     std::string value = name_trim(raw);
 
-    for (char &character_value : value) {
-        character_value = repair_char(character_value);
-    }
+    std::ranges::transform(value, value.begin(), repair_char);
 
     while (!value.empty() && (value.back() == '.' || value.back() == ' ')) {
         value.pop_back();

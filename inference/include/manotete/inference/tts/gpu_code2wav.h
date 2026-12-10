@@ -10,13 +10,13 @@
 
 namespace manotete::inference::tts {
 
-constexpr std::uint32_t quant_dim = 256;
-constexpr std::uint32_t channels = 1024;
-constexpr std::uint32_t entry_channels = 1536;
-constexpr std::uint32_t up_pw = 4096;
-constexpr std::uint32_t chunk_count = 8;
-constexpr float convnext_eps = 1e-6f;
-constexpr std::uint32_t res_units = 3;
+inline constexpr std::uint32_t quant_dim = 256;
+inline constexpr std::uint32_t channels = 1024;
+inline constexpr std::uint32_t entry_channels = 1536;
+inline constexpr std::uint32_t up_pw = 4096;
+inline constexpr std::uint32_t chunk_count = 8;
+inline constexpr float convnext_eps = 1e-6f;
+inline constexpr std::uint32_t res_units = 3;
 
 inline constexpr int dilations[res_units] = {1, 3, 9};
 

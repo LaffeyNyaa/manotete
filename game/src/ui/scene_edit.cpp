@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -16,6 +17,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -46,7 +48,7 @@ constexpr float pi = std::numbers::pi_v<float>;
 
 constexpr float body_top_gap = 16.0f;
 constexpr float panel_padding = 16.0f;
-constexpr float scrollbar_width = 10.0f;
+constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
 
 constexpr float preview_width = 384.0f;
 constexpr float preview_height = 216.0f;
@@ -133,9 +135,9 @@ std::vector<std::string> music_labels(const data::map &map_data) {
     labels.reserve(map_data.musics.size() + 1);
     labels.emplace_back(tr(engine::i18n::key::musicGlobal));
 
-    for (const data::music_track &track : map_data.musics) {
-        labels.push_back(track.name);
-    }
+    std::ranges::transform(
+        map_data.musics, std::back_inserter(labels),
+        [](const data::music_track &item) { return item.name; });
 
     return labels;
 }
@@ -465,8 +467,9 @@ void draw_scene_edit(core::state &game) {
     field_label(frame, name_row.label, tr(engine::i18n::key::sceneName), 1.0f,
                 field_caption_shift);
 
-    const engine::ui::text_input_result name_result = text_field(
-        frame, widget_key("scene-name"), name_row.control, view.name);
+    const engine::ui::text_input_result name_result =
+        text_field(frame, widget_key("scene-name"), name_row.control,
+                   game.field_texts, view.name);
 
     if (name_result.changed) {
         const std::string name =
@@ -518,24 +521,24 @@ void draw_scene_edit(core::state &game) {
     field_label(frame, x_row.label, tr(engine::i18n::key::scenePositionX), 1.0f,
                 field_caption_shift);
 
-    const engine::ui::text_input_result x_result =
-        text_field(frame, widget_key("scene-x"), x_row.control, view.x);
+    const engine::ui::text_input_result x_result = text_field(
+        frame, widget_key("scene-x"), x_row.control, game.field_texts, view.x);
 
     const row_boxes y_row = split_row(area, origin + y_top);
 
     field_label(frame, y_row.label, tr(engine::i18n::key::scenePositionY), 1.0f,
                 field_caption_shift);
 
-    const engine::ui::text_input_result y_result =
-        text_field(frame, widget_key("scene-y"), y_row.control, view.y);
+    const engine::ui::text_input_result y_result = text_field(
+        frame, widget_key("scene-y"), y_row.control, game.field_texts, view.y);
 
     const row_boxes z_row = split_row(area, origin + z_top);
 
     field_label(frame, z_row.label, tr(engine::i18n::key::scenePositionZ), 1.0f,
                 field_caption_shift);
 
-    const engine::ui::text_input_result z_result =
-        text_field(frame, widget_key("scene-z"), z_row.control, view.z);
+    const engine::ui::text_input_result z_result = text_field(
+        frame, widget_key("scene-z"), z_row.control, game.field_texts, view.z);
 
     const row_boxes yaw_row = split_row(area, origin + yaw_top);
 
@@ -543,7 +546,8 @@ void draw_scene_edit(core::state &game) {
                 field_caption_shift);
 
     const engine::ui::text_input_result yaw_result =
-        text_field(frame, widget_key("scene-yaw"), yaw_row.control, view.yaw);
+        text_field(frame, widget_key("scene-yaw"), yaw_row.control,
+                   game.field_texts, view.yaw);
 
     if (x_result.changed) {
         apply_position(game, *map_data, *item, 0, view.x.data());

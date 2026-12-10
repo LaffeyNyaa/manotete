@@ -71,11 +71,10 @@ void draw_color_channels(core::state &game, frame_state &frame,
 
         const bool changed =
             text_field(frame, widget_key("char-channel", index),
-
                        {x, top, channel_input_width, engine::ui::row_height},
 
-                       item.buffer, item.buffer.size() - 1, 1.0f,
-                       engine::ui::text_charset::Digits)
+                       game.field_texts, item.buffer, item.buffer.size() - 1,
+                       1.0f, engine::ui::text_charset::Digits)
                 .changed;
 
         if (changed) {

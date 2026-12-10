@@ -22,7 +22,6 @@ class d3d11_output {
     d3d11_output(const d3d11_output &) = delete;
     d3d11_output &operator=(const d3d11_output &) = delete;
 
-    /** Creates the device, the swap chain and the framebuffers for `window`. */
     bool create(SDL_Window *window, bool vsync);
 
     /** Resizes the swap chain and recreates the framebuffers when the window
@@ -33,7 +32,6 @@ class d3d11_output {
         capture frame is bound. */
     void clear_frame(int pixel_width, int pixel_height);
 
-    /** Presents the finished frame to the window. */
     void present();
 
     /** Allocates the offscreen RGBA8 target frames bracketed by
@@ -78,14 +76,12 @@ class d3d11_output {
     /** Loads the shader cache from disk; false when none is usable. */
     bool cache_load();
 
-    /** Stores the shader cache to disk. */
     void cache_store();
 
     /** Drops every pipeline binding to the framebuffers and releases them,
         including the capture target. */
     void unbind_frame();
 
-    /** Releases the swap chain, the context and the device. */
     void release_device();
 
   private:

@@ -1,0 +1,233 @@
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/character_edit_presets.h"
+#include "manotete/game/ui/character_edit_presets_modal_internal.h"
+#include "manotete/game/ui/character_edit_presets_shared.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
+#include "manotete/game/ui/voice_preview.h"
+
+namespace manotete::game::ui {
+
+namespace {
+
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_style;
+using engine::ui::widget_key;
+
+constexpr float presets_panel_width = 760.0f;
+constexpr float list_share = 0.34f;
+constexpr float column_gap = 20.0f;
+constexpr std::size_t speech_lines = 8;
+constexpr std::size_t speech_min_lines = 3;
+constexpr float dialog_body_gap = 14.0f;
+
+/** Keeps the selected preset inside the list, which the rows themselves can
+    shrink below the stored selection. */
+void clamp_preset_index(data::character &entry, character_state &view) {
+    const std::size_t count = entry.presets.size();
+
+    if (count == 0) {
+        view.preset_index = 0;
+    } else if (view.preset_index >= count) {
+        view.preset_index = count - 1;
+    }
+}
+
+/** The heights the modal's body is laid out from; the speech box shrinks before
+    the dialog itself does, so the footer never leaves the screen. */
+struct presets_modal_metrics {
+    float line = 0.0f;
+    float height = 0.0f;
+};
+
+presets_modal_metrics measure_presets_modal(frame_state &frame,
+                                            float max_height) {
+    text_style body_style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::body_text);
+
+    const float line = frame.text->line_height(body_style);
+
+    text_style wrap_style = body_style;
+    wrap_style.wrap = true;
+    const float wrapped_line = frame.text->line_height(wrap_style);
+    const float wrap_gap = std::max(0.0f, wrap_style.line_gap);
+
+    const float default_speech =
+        2.0f * engine::ui::text_box_padding_y +
+        static_cast<float>(speech_lines) * wrapped_line +
+        static_cast<float>(speech_lines - 1) * wrap_gap;
+
+    const float min_speech =
+        2.0f * engine::ui::text_box_padding_y +
+        static_cast<float>(speech_min_lines) * wrapped_line +
+        static_cast<float>(speech_min_lines - 1) * wrap_gap;
+
+    const float fixed_body = engine::ui::row_height + caption_gap + line +
+                             field_gap + voice_gap + engine::ui::row_height;
+
+    float speech_height = default_speech;
+
+    float height = dialog_content_top + dialog_body_gap + fixed_body +
+                   speech_height + message_gap + line + message_gap +
+                   engine::ui::theme::modal_footer_height + dialog_padding +
+                   engine::ui::theme::stroke;
+
+    if (height > max_height) {
+        const float shrink =
+            std::min(height - max_height, default_speech - min_speech);
+
+        speech_height -= shrink;
+        height -= shrink;
+    }
+
+    if (height > max_height && speech_height > 0.0f) {
+        const float extra = std::min(height - max_height, speech_height);
+
+        speech_height -= extra;
+        height -= extra;
+    }
+
+    return {line, height};
+}
+
+/** The two columns of the modal body: the name list on the left and the detail
+    pane of the selected preset on the right. */
+void draw_presets_body(core::state &game, frame_state &frame,
+                       data::character &entry, character_state &view,
+                       const rect &content, float body_top, float body_bottom,
+                       float alpha, bool ready) {
+    const float list_width = content.w * list_share;
+
+    const rect list_area{content.x, body_top, list_width,
+                         std::max(0.0f, body_bottom - body_top)};
+
+    const rect pane{content.x + list_width + column_gap, body_top,
+                    std::max(0.0f, content.w - list_width - column_gap),
+                    std::max(0.0f, body_bottom - body_top)};
+
+    if (const std::optional<std::size_t> picked = draw_preset_names(
+            game, frame, entry, view, list_area, body_bottom, alpha, ready)) {
+        view.preset_index = *picked;
+        game.character_editor.presets_message[0] = '\0';
+    }
+
+    clamp_preset_index(entry, view);
+    sync_preset_preview(game, entry, view, ready);
+
+    if (!entry.presets.empty() && pane.w > 0.0f) {
+        draw_preset_detail(game, frame, entry, view, pane, body_bottom, alpha,
+                           ready);
+    }
+}
+
+void draw_presets_footer(core::state &game, frame_state &frame,
+                         const char *message, const rect &content,
+                         float footer_top, float message_top, float line,
+                         float alpha, bool ready) {
+    if (message[0] != '\0') {
+        label(frame, {content.x, message_top, content.w, line}, message,
+
+              engine::ui::theme::body_size,
+              engine::ui::theme::error.scaled_alpha(alpha));
+    }
+
+    const dialog_action action =
+        dialog_footer(frame,
+
+                      {content.x, footer_top, content.w,
+                       engine::ui::theme::modal_footer_height},
+
+                      engine::i18n::tr(engine::i18n::key::commonConfirm),
+                      engine::i18n::tr(engine::i18n::key::commonCancel), true,
+                      true, alpha, widget_key("presets-dialog-confirm"),
+                      widget_key("presets-dialog-cancel"));
+
+    if (!ready) {
+        return;
+    }
+
+    if (action == dialog_action::Confirm) {
+        confirm_presets_modal(game);
+    } else if (dialog_cancelled(frame, action == dialog_action::Cancel)) {
+        close_presets_modal(game);
+    }
+}
+
+} // namespace
+
+void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
+                        bool interactive) {
+    core::character_editor_state &editor = game.character_editor;
+    data::character *entry = editor::current_character(game);
+    voice_preview *preview = game.preset_voice_preview.get();
+
+    if (preview != nullptr) {
+        preview->update(frame.dt);
+
+        if (preview->failed()) {
+            set_presets_message(game, engine::i18n::key::errVoiceUnreadable);
+        }
+    }
+
+    if (entry == nullptr || game.character_view == nullptr) {
+        if (preview != nullptr) {
+            preview->stop();
+        }
+
+        return;
+    }
+
+    character_state &view = *game.character_view;
+    const float alpha = engine::ui::modal_alpha(opacity);
+    const bool ready = interactive && alpha >= 1.0f;
+
+    clamp_preset_index(*entry, view);
+
+    const presets_modal_metrics metrics =
+        measure_presets_modal(frame, frame.dp_height - page_padding_y * 2.0f);
+
+    const float width =
+        std::min(presets_panel_width, frame.dp_width - page_padding_x * 2.0f);
+
+    const rect box{(frame.dp_width - width) * 0.5f,
+                   (frame.dp_height - metrics.height) * 0.5f, width,
+                   metrics.height};
+
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
+
+    const rect content = dialog_panel(
+        frame, box, engine::i18n::tr(engine::i18n::key::presetsTitle), alpha);
+
+    const float footer_top =
+        content.y + content.h - engine::ui::theme::modal_footer_height;
+
+    const float message_top = footer_top - message_gap - metrics.line;
+    const float body_bottom = message_top - message_gap;
+
+    draw_presets_body(game, frame, *entry, view, content,
+                      content.y + dialog_body_gap, body_bottom, alpha, ready);
+
+    const char *message =
+        editor.presets_message[0] != '\0' ? editor.presets_message.data() : "";
+
+    draw_presets_footer(game, frame, message, content, footer_top, message_top,
+                        metrics.line, alpha, ready);
+}
+
+} // namespace manotete::game::ui

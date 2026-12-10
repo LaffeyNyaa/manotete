@@ -285,10 +285,10 @@ void draw_join(core::state &game) {
         core::set_screen(game, core::screen::Menu);
     }
 
-    const bool saved_interactive = frame.interactive;
+    std::optional<input_block> header_guard;
 
     if (dialog_open) {
-        frame.interactive = false;
+        header_guard.emplace(frame);
     }
 
     if (page_header(frame, engine::i18n::tr(engine::i18n::key::menuJoinGame),
@@ -296,7 +296,7 @@ void draw_join(core::state &game) {
         core::set_screen(game, core::screen::Menu);
     }
 
-    frame.interactive = saved_interactive;
+    header_guard.reset();
 
     const int wanted = static_cast<int>(desired_variant(game));
 

@@ -1,5 +1,6 @@
 #include "manotete/game/data/migration.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,13 +16,7 @@ namespace {
 
 bool folded_taken(const std::vector<std::string> &taken,
                   const std::string &folded) {
-    for (const std::string &value : taken) {
-        if (value == folded) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::find(taken, folded) != taken.end();
 }
 
 std::string suffixed(const std::string &base, const std::string &tail) {

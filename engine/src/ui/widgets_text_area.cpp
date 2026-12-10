@@ -1,8 +1,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,6 +13,7 @@
 #include "manotete/engine/core/anim.h"
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/text_area_mapping.h"
+#include "manotete/engine/ui/text_area_session.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/text_layout.h"
 #include "manotete/engine/ui/theme.h"
@@ -26,6 +27,7 @@ using namespace widget_detail;
 namespace {
 
 using core::utf8_codepoint;
+using core::utf8_codepoints_before;
 using core::utf8_decode;
 using core::utf8_next;
 using core::utf8_previous;
@@ -45,50 +47,204 @@ constexpr std::size_t undo_limit = 50;
 /** Seconds within which a second press counts as a double click. */
 constexpr float double_click_window = 0.35f;
 
+/** How fast the painted offset chases the wheel target, and how close it has to
+    get before it snaps instead of easing a remaining sliver forever. */
+constexpr float scroll_rate = 22.0f;
+
+constexpr float scroll_snap = 0.05f;
+
+/** The source bytes one visual row covers. */
+struct row_byte_span {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+};
+
+/** Resolves every row's source span in one walk over the run, because turning a
+    row's recorded code point index into a byte offset by rescanning the run
+    from its first byte makes painting a selection cost rows times the run
+    length. A row never starts before the previous one ends, so the walk never
+    has to go back. */
+std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
+                                          std::string_view text) {
+    const std::size_t rows =
+        std::min(layout.lines.size(), layout.line_starts.size());
+
+    std::vector<row_byte_span> spans(layout.lines.size());
+
+    if (rows == 0) {
+        return spans;
+    }
+
+    std::size_t cursor = 0;
+    std::size_t index = 0;
+
+    const auto walk_to = [&text, &cursor, &index](std::size_t target) {
+        while (index < target && cursor < text.size()) {
+            cursor = utf8_next(text, cursor);
+            ++index;
+        }
+
+        return cursor;
+    };
+
+    for (std::size_t row = 0; row < spans.size(); ++row) {
+        const std::size_t source = std::min(row, rows - 1);
+        const std::string &line = layout.lines[source];
+        const std::size_t start = layout.line_starts[source];
+
+        spans[row].begin = walk_to(start);
+
+        spans[row].end =
+            walk_to(start + utf8_codepoints_before(line, line.size()));
+    }
+
+    return spans;
+}
+
 } // namespace
 
-text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
-                            std::string &text, std::size_t max_length,
-                            bool enabled, float opacity) {
-    widget_state &state = frame.state(id);
-    text_input_result result;
+/** The layout of this frame's text at the area's width, read through the text
+    engine's cache so the painter and the hit test see identical rows. */
+std::shared_ptr<const text_detail::text_layout>
+text_area_layout(const text_area_session &session) {
+    return session.frame.text->layout(session.text, session.style,
+                                      session.content.w);
+}
 
-    state.click_timer = std::max(0.0f, state.click_timer - frame.dt);
-
-    // The screen can replace the text while the area is focused, so the
-    // offsets have to be clamped before an erase relies on them.
-    if (state.caret > text.size()) {
-        state.caret = text.size();
+/** Snapshots at most one undo step per frame however many edits the frame
+    lands, and drops the history of a buffer the screen swapped underneath it,
+    because replaying this field's edits into another field's text would corrupt
+    both. */
+void text_area_record(text_area_session &session) {
+    if (session.recorded) {
+        return;
     }
 
-    if (state.anchor > text.size()) {
-        state.anchor = text.size();
+    session.recorded = true;
+
+    widget_state &state = session.state;
+
+    if (state.history_text_valid && state.history_text != session.text) {
+        state.undo.clear();
+        state.redo.clear();
     }
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    if (state.undo.size() >= undo_limit) {
+        state.undo.erase(state.undo.begin());
+    }
 
-    const float padding = text_box_padding_x;
-    const float vertical = text_box_padding_y;
+    state.undo.push_back({session.text, state.caret, state.anchor});
+    state.redo.clear();
+}
 
-    constexpr float scroll_rate = 22.0f;
-    constexpr float scroll_snap = 0.05f;
+/** Applies an insertion on a copy, so a refused edit records no undo step and
+    leaves the buffer and the selection bit for bit untouched. */
+bool text_area_insert(text_area_session &session, std::string_view incoming) {
+    std::string edited = session.text;
+    std::size_t caret = session.state.caret;
+    std::size_t anchor = session.state.anchor;
 
-    text_style style =
-        make_text_style(theme::body_size, theme::body_text, text_align::Left);
+    if (!text_insert(edited, caret, anchor, incoming, session.max_length,
+                     text_charset::Any)) {
+        return false;
+    }
 
-    style.wrap = true;
+    text_area_record(session);
 
-    const bool hot = frame.hot(box);
-    bool clicked = false;
-    bool moved = false;
+    session.text = std::move(edited);
+    session.state.caret = caret;
+    session.state.anchor = anchor;
 
-    const bool focused =
-        enabled && frame.focus_id == id && frame.interactive && !frame.blocked;
+    return true;
+}
 
-    // A disabled area may not keep the focus it had, or the input method would
-    // stay parked on a field that ignores every key.
-    if (!enabled) {
-        if (frame.focus_id == id) {
+/** Cutting, Backspace and Delete all replace the selection the same way, so the
+    undo snapshot, the caret fold and the change report live once. */
+bool text_area_erase_selection(text_area_session &session) {
+    if (session.state.caret == session.state.anchor) {
+        return false;
+    }
+
+    text_area_record(session);
+
+    erase_selected_text(session.text, session.state.caret,
+                        session.state.anchor);
+
+    session.result.changed = true;
+    session.moved = true;
+
+    return true;
+}
+
+/** Undo and redo are mirrors of each other: one stack feeds the other and the
+    restored snapshot carries the selection that belonged to it. */
+void text_area_replay(text_area_session &session,
+                      std::vector<text_edit_snapshot> &from,
+                      std::vector<text_edit_snapshot> &to) {
+    to.push_back({session.text, session.state.caret, session.state.anchor});
+
+    if (to.size() > undo_limit) {
+        to.erase(to.begin());
+    }
+
+    text_edit_snapshot snapshot = std::move(from.back());
+
+    from.pop_back();
+
+    session.text = std::move(snapshot.text);
+    session.state.caret = snapshot.caret;
+    session.state.anchor = snapshot.anchor;
+    session.result.changed = true;
+    session.moved = true;
+}
+
+/** Validates the history against the buffer only on the frame undo or redo is
+    used, so an idle frame never scans and copies a large text just to notice
+    the screen swapped it. */
+bool text_area_history_synced(text_area_session &session) {
+    widget_state &state = session.state;
+
+    if (state.history_text_valid && state.history_text == session.text) {
+        return true;
+    }
+
+    state.undo.clear();
+    state.redo.clear();
+    state.history_text = session.text;
+    state.history_text_valid = true;
+
+    return false;
+}
+
+/** Moves the caret, folding the anchor unless the press extends the selection;
+    every move makes the frame keep the caret in view. */
+void text_area_move_to(text_area_session &session, std::size_t offset,
+                       bool extend) {
+    session.state.caret = offset;
+
+    if (!extend) {
+        session.state.anchor = offset;
+    }
+
+    session.moved = true;
+}
+
+namespace {
+
+/** Resolves the box the text lays out in and the focus this frame gives the
+    area; a disabled area must lose the focus it had, or the input method would
+    stay parked on a field that ignores every key. */
+void prepare_text_area(text_area_session &session) {
+    frame_state &frame = session.frame;
+    widget_state &state = session.state;
+
+    session.hot = frame.hot(session.box);
+
+    session.focused = session.enabled && frame.focus_id == session.id &&
+                      frame.interactive && !frame.blocked;
+
+    if (!session.enabled) {
+        if (frame.focus_id == session.id) {
             frame.focus_id = 0;
         }
 
@@ -97,527 +253,108 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         state.click_timer = 0.0f;
     }
 
-    // A field that lost the focus must drop its selection, or the highlight
-    // would outlive the editing session and paint over an idle field.
-    if (!focused && state.caret != state.anchor) {
-        state.anchor = state.caret;
-    }
+    drop_idle_selection(state, session.focused);
 
-    const rect content = box.inset(padding, vertical, padding, vertical);
+    session.content = text_content_box(session.box);
+    session.line = frame.text->line_height(session.style);
+    session.row_step = session.line + session.style.line_gap;
+}
 
-    const float line = frame.text->line_height(style);
-    const float row_step = line + style.line_gap;
+/** Resolves the press, the drag and the release: a second press inside the
+    window selects the word under the pointer instead of placing the caret, and
+    the drag is latched only once the pointer leaves where it went down, both
+    axes counting so a purely vertical drag extends a wrapped selection. */
+void handle_text_area_pointer(text_area_session &session) {
+    frame_state &frame = session.frame;
+    widget_state &state = session.state;
 
-    const auto layout_now = [&]() -> std::shared_ptr<const text_layout> {
-        return frame.text->layout(text, style, content.w);
-    };
-
-    const bool typed = !frame.text_input.empty();
-
-    if (enabled && hot && frame.mouse_pressed && frame.pressed_id == 0) {
+    if (session.enabled && session.hot && frame.mouse_pressed &&
+        frame.pressed_id == 0) {
         const bool double_click = state.click_timer > 0.0f;
 
         state.click_timer = double_click_window;
-        state.press_position = frame.mouse;
-        frame.pressed_id = id;
-        frame.focus_id = id;
-        frame.focus_clicked = true;
-        clicked = true;
-        state.dragging = false;
+
+        begin_pointer_edit(frame, session.id, state);
+
+        session.clicked = true;
+
+        const auto layout = text_area_layout(session);
 
         if (double_click) {
-            const text_row_position position =
-                pointer_position(*frame.text, *layout_now(), style, content,
-                                 state.scroll_shown, row_step, frame.mouse);
+            const text_row_position position = pointer_position(
+                *frame.text, *layout, session.style, session.content,
+                state.scroll_shown, session.row_step, frame.mouse);
 
-            const auto [begin, end] = word_at(*layout_now(), text, position);
+            const auto [begin, end] = word_at(*layout, session.text, position);
 
             state.anchor = begin;
             state.caret = end;
         } else {
-            state.caret = offset_at_pointer(*frame.text, *layout_now(), text,
-                                            style, content, state.scroll_shown,
-                                            row_step, frame.mouse);
+            state.caret = offset_at_pointer(*frame.text, *layout, session.text,
+                                            session.style, session.content,
+                                            state.scroll_shown,
+                                            session.row_step, frame.mouse);
 
             state.anchor = state.caret;
         }
 
-        moved = true;
+        session.moved = true;
     }
 
-    // The drag latch waits for the pointer to move from where it went down;
-    // comparing against the content origin would latch every press that is not
-    // exactly at the box corner. Both axes count, or a purely vertical drag
-    // across a wrapped row would not extend the selection.
-    if (enabled && frame.pressed_id == id && frame.mouse_down &&
-        !state.dragging &&
-        (std::abs(frame.mouse.x - state.press_position.x) > 2.0f ||
-         std::abs(frame.mouse.y - state.press_position.y) > 2.0f)) {
-        state.dragging = true;
+    update_drag_latch(frame, session.id, state, session.enabled);
+
+    if (session.enabled && state.dragging && frame.mouse_down &&
+        frame.pressed_id == session.id) {
+        const auto layout = text_area_layout(session);
+
+        state.caret = offset_at_pointer(
+            *frame.text, *layout, session.text, session.style, session.content,
+            state.scroll_shown, session.row_step, frame.mouse);
+
+        session.moved = true;
     }
 
-    if (enabled && state.dragging && frame.mouse_down &&
-        frame.pressed_id == id) {
-        state.caret =
-            offset_at_pointer(*frame.text, *layout_now(), text, style, content,
-                              state.scroll_shown, row_step, frame.mouse);
-
-        moved = true;
-    }
-
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
-        state.dragging = false;
-    }
-
-    bool recorded = false;
-
-    const auto record = [&] {
-        if (recorded) {
-            return;
-        }
-
-        recorded = true;
-
-        // A swapped text belongs to another field, so replaying this field's
-        // history into it would corrupt both.
-        if (state.history_text_valid && state.history_text != text) {
-            state.undo.clear();
-            state.redo.clear();
-        }
-
-        if (state.undo.size() >= undo_limit) {
-            state.undo.erase(state.undo.begin());
-        }
-
-        state.undo.push_back({text, state.caret, state.anchor});
-        state.redo.clear();
-    };
-
-    // The insert runs on a copy so a refused edit records no undo step.
-    const auto insert = [&](std::string_view incoming) {
-        std::string edited = text;
-        std::size_t caret = state.caret;
-        std::size_t anchor = state.anchor;
-
-        if (!text_insert(edited, caret, anchor, incoming, max_length,
-                         text_charset::Any)) {
-            return false;
-        }
-
-        record();
-
-        text = std::move(edited);
-        state.caret = caret;
-        state.anchor = anchor;
-
-        return true;
-    };
-
-    // Cutting, Backspace and Delete all replace the selection the same way, so
-    // the undo snapshot, the caret fold and the change report live once.
-    const auto erase_selection = [&] {
-        if (state.caret == state.anchor) {
-            return false;
-        }
-
-        const std::size_t begin = std::min(state.caret, state.anchor);
-        const std::size_t end = std::max(state.caret, state.anchor);
-
-        record();
-        text.erase(begin, end - begin);
-        state.caret = begin;
-        state.anchor = begin;
-        result.changed = true;
-        moved = true;
-
-        return true;
-    };
-
-    // Undo and redo are mirrors of each other: one stack feeds the other and
-    // the restored snapshot carries its own selection.
-    const auto replay = [&](std::vector<text_edit_snapshot> &from,
-                            std::vector<text_edit_snapshot> &to) {
-        to.push_back({text, state.caret, state.anchor});
-
-        if (to.size() > undo_limit) {
-            to.erase(to.begin());
-        }
-
-        text_edit_snapshot snapshot = std::move(from.back());
-        from.pop_back();
-        text = std::move(snapshot.text);
-        state.caret = snapshot.caret;
-        state.anchor = snapshot.anchor;
-        result.changed = true;
-        moved = true;
-    };
-
-    // A screen may swap the buffer while the area sits idle; validating the
-    // snapshot only when undo or redo is used keeps an idle frame from
-    // scanning and copying a large text just to notice the swap.
-    const auto history_synced = [&] {
-        if (state.history_text_valid && state.history_text == text) {
-            return true;
-        }
-
-        state.undo.clear();
-        state.redo.clear();
-        state.history_text = text;
-        state.history_text_valid = true;
-
-        return false;
-    };
-
-    const auto move_to = [&](std::size_t offset, bool extend) {
-        state.caret = offset;
-
-        if (!extend) {
-            state.anchor = offset;
-        }
-
-        moved = true;
-    };
-
-    if (focused) {
-        result.focused = true;
-
-        // The input method owns the keys while it is composing.
-        if (frame.composition.empty()) {
-            for (const key_event &key : frame.keys) {
-                const bool extend = (key.modifiers & SDL_KMOD_SHIFT) != 0;
-                const bool control = (key.modifiers & SDL_KMOD_CTRL) != 0;
-
-                switch (key.keycode) {
-                case SDLK_BACKSPACE:
-                    if (erase_selection()) {
-                        break;
-                    }
-
-                    if (state.caret > 0) {
-                        const std::size_t begin =
-                            utf8_previous(text, state.caret);
-
-                        record();
-                        text.erase(begin, state.caret - begin);
-                        state.caret = begin;
-                        state.anchor = begin;
-                        result.changed = true;
-                        moved = true;
-                    }
-
-                    break;
-                case SDLK_DELETE:
-                    if (erase_selection()) {
-                        break;
-                    }
-
-                    if (state.caret < text.size()) {
-                        const std::size_t end = utf8_next(text, state.caret);
-
-                        record();
-                        text.erase(state.caret, end - state.caret);
-                        result.changed = true;
-                        moved = true;
-                    }
-
-                    break;
-
-                case SDLK_LEFT: {
-                    std::size_t offset = 0;
-
-                    if (control) {
-                        // A logical-line jump, still landing on a boundary the
-                        // wrapped rows paint; from a line start it steps back
-                        // to the previous line instead of standing still.
-                        std::size_t newline =
-                            state.caret == 0
-                                ? std::string_view::npos
-                                : text.rfind('\n', state.caret - 1);
-
-                        if (newline != std::string_view::npos &&
-                            newline + 1 == state.caret) {
-                            newline = newline == 0
-                                          ? std::string_view::npos
-                                          : text.rfind('\n', newline - 1);
-                        }
-
-                        offset =
-                            newline == std::string_view::npos ? 0 : newline + 1;
-                    } else {
-                        const std::shared_ptr<const text_layout> layout =
-                            layout_now();
-
-                        const text_row_position position =
-                            text_row_at(*layout, text, state.caret);
-
-                        if (position.column > 0) {
-                            offset = text_offset_at(
-                                *layout, text, position.row,
-                                utf8_previous(layout->lines[position.row],
-                                              position.column));
-                        } else if (position.row > 0) {
-                            offset = text_offset_at(
-                                *layout, text, position.row - 1,
-                                layout->lines[position.row - 1].size());
-                        }
-                    }
-
-                    move_to(offset, extend);
-                    break;
-                }
-
-                case SDLK_RIGHT: {
-                    std::size_t offset = text.size();
-
-                    if (control) {
-                        // From the newline itself the jump has to look past it,
-                        // or pressing again at a line end would not move.
-                        std::size_t newline = text.find('\n', state.caret);
-
-                        if (newline == state.caret) {
-                            newline = text.find('\n', state.caret + 1);
-                        }
-
-                        if (newline != std::string_view::npos) {
-                            offset = newline;
-                        }
-                    } else {
-                        const std::shared_ptr<const text_layout> layout =
-                            layout_now();
-
-                        const text_row_position position =
-                            text_row_at(*layout, text, state.caret);
-
-                        const std::string &row_text =
-                            layout->lines[position.row];
-
-                        if (position.column < row_text.size()) {
-                            offset = text_offset_at(
-                                *layout, text, position.row,
-                                utf8_next(row_text, position.column));
-                        } else if (position.row + 1 < layout->lines.size()) {
-                            offset = text_offset_at(*layout, text,
-                                                    position.row + 1, 0);
-                        }
-                    }
-
-                    move_to(offset, extend);
-                    break;
-                }
-
-                case SDLK_HOME: {
-                    std::size_t offset = 0;
-
-                    if (!control) {
-                        const std::shared_ptr<const text_layout> layout =
-                            layout_now();
-
-                        const std::size_t row =
-                            text_row_at(*layout, text, state.caret).row;
-
-                        offset = text_offset_at(*layout, text, row, 0);
-                    }
-
-                    move_to(offset, extend);
-                    break;
-                }
-
-                case SDLK_END: {
-                    std::size_t offset = text.size();
-
-                    if (!control) {
-                        const std::shared_ptr<const text_layout> layout =
-                            layout_now();
-
-                        const std::size_t row =
-                            text_row_at(*layout, text, state.caret).row;
-
-                        offset = text_offset_at(*layout, text, row,
-                                                layout->lines[row].size());
-                    }
-
-                    move_to(offset, extend);
-                    break;
-                }
-                case SDLK_UP:
-                case SDLK_DOWN: {
-                    const std::shared_ptr<const text_layout> layout =
-                        layout_now();
-
-                    const text_row_position position =
-                        text_row_at(*layout, text, state.caret);
-
-                    const std::size_t target =
-                        key.keycode == SDLK_UP
-                            ? (position.row > 0 ? position.row - 1
-                                                : position.row)
-                            : (position.row + 1 < layout->lines.size()
-                                   ? position.row + 1
-                                   : position.row);
-
-                    if (target != position.row) {
-                        // The column is kept as an x position inside the old
-                        // row, so the caret stays near its old place even
-                        // though the wrapped row above may hold a different
-                        // number of characters.
-                        const float column = frame.text->caret_offset(
-                            layout->lines[position.row], style,
-                            position.column);
-
-                        const std::size_t target_column =
-                            frame.text->caret_index(layout->lines[target],
-                                                    style, column);
-
-                        move_to(text_offset_at(*layout, text, target,
-                                               target_column),
-                                extend);
-                    }
-
-                    break;
-                }
-                case SDLK_A:
-                    if (control) {
-                        state.anchor = 0;
-                        state.caret = text.size();
-                        moved = true;
-                    }
-
-                    break;
-                case SDLK_C:
-                case SDLK_X:
-                    if (control && state.caret != state.anchor) {
-                        const std::size_t begin =
-                            std::min(state.caret, state.anchor);
-
-                        const std::size_t end =
-                            std::max(state.caret, state.anchor);
-
-                        const std::string copied =
-                            text.substr(begin, end - begin);
-
-                        SDL_SetClipboardText(copied.c_str());
-
-                        if (key.keycode == SDLK_X) {
-                            erase_selection();
-                        }
-                    }
-
-                    break;
-                case SDLK_V:
-                    if (control) {
-                        char *clipboard = SDL_GetClipboardText();
-
-                        if (clipboard != nullptr) {
-                            // Windows hands the clipboard out with a carriage
-                            // return before every newline, and the wrapped rows
-                            // only know '\n', so they are dropped on the way in
-                            // like the game's own multi-line fields do.
-                            std::string pasted;
-
-                            for (const char *value = clipboard; *value != '\0';
-                                 ++value) {
-                                if (*value != '\r') {
-                                    pasted += *value;
-                                }
-                            }
-
-                            if (insert(pasted)) {
-                                result.changed = true;
-                                moved = true;
-                            }
-
-                            SDL_free(clipboard);
-                        }
-                    }
-
-                    break;
-                case SDLK_Z:
-                    if (control && history_synced() && !state.undo.empty()) {
-                        replay(state.undo, state.redo);
-                    }
-
-                    break;
-                case SDLK_Y:
-                    if (control && history_synced() && !state.redo.empty()) {
-                        replay(state.redo, state.undo);
-                    }
-
-                    break;
-                case SDLK_RETURN:
-                case SDLK_KP_ENTER:
-                    // A new line is a character of the text, not a submit.
-                    if (insert("\n")) {
-                        result.changed = true;
-                        moved = true;
-                    }
-
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-
-        if (!frame.text_input.empty()) {
-            // The input method never means to insert a carriage return, and
-            // one would not be painted by any row, so it is dropped like a
-            // pasted line break from another platform.
-            std::string incoming;
-            incoming.reserve(frame.text_input.size());
-
-            for (const char value : frame.text_input) {
-                if (value != '\r') {
-                    incoming += value;
-                }
-            }
-
-            frame.text_input.clear();
-
-            if (insert(incoming)) {
-                result.changed = true;
-                moved = true;
-            }
-        }
-    }
-
-    // The layout after the last edit drives the scroll and the painting, and
-    // the renderer reads the same cache entry, so both see identical rows.
-    const std::shared_ptr<const text_layout> layout = layout_now();
-
-    const float maximum = std::max(0.0f, layout->height - content.h);
-
-    // The area takes the wheel only while focused and able to scroll, so an
-    // idle or fully shown area leaves it to the region around it.
-    if (focused && hot && frame.wheel != 0.0f && !frame.wheel_used &&
-        maximum > 0.0f) {
+    release_pointer_edit(frame, session.id, state);
+}
+
+/** Owns the wheel, the one-finger pan and the eased offset of a focused area
+    that overflows, keeps the caret in view only on frames it moved so wheeling
+    away does not snap the content back, and claims the box for the enclosing
+    scroll region through the popup pass the region reads on the next frame. */
+void handle_text_area_scroll(text_area_session &session,
+                             const std::shared_ptr<const text_layout> &layout) {
+    frame_state &frame = session.frame;
+    widget_state &state = session.state;
+
+    const float maximum = std::max(0.0f, layout->height - session.content.h);
+
+    if (session.focused && session.hot && frame.wheel != 0.0f &&
+        !frame.wheel_used && maximum > 0.0f) {
         state.scroll -= frame.wheel * wheel_step;
         frame.wheel_used = true;
     }
 
-    // A pan frame carries no synthetic click, so reacting to the gesture here
-    // never also drags the selection or moves the caret.
-    if (focused && hot && frame.touch.panning && maximum > 0.0f) {
+    if (session.focused && session.hot && frame.touch.panning &&
+        maximum > 0.0f) {
         state.scroll -= frame.touch.pan_delta.y;
     }
 
-    // A scroll region draws before this area runs, so it reads the claim of the
-    // previous frame; the popup keeps the box alive across that read, and
-    // `end_frame` drops it once no focused area republishes.
-    if (focused && maximum > 0.0f) {
+    if (session.focused && maximum > 0.0f) {
+        const rect box = session.box;
+
         frame.popups.push_back([&frame, box] { frame.text_scroll_area = box; });
     }
 
-    if (focused && moved) {
-        // The view follows the caret only on the frames it moved, or wheeling
-        // away from it would snap the content back on every frame.
-        const std::size_t row = text_row_at(*layout, text, state.caret).row;
-        const float top = static_cast<float>(row) * row_step;
+    if (session.focused && session.moved) {
+        const std::size_t row =
+            text_row_at(*layout, session.text, state.caret).row;
+
+        const float top = static_cast<float>(row) * session.row_step;
 
         if (top < state.scroll) {
             state.scroll = top;
-        } else if (top + row_step > state.scroll + content.h) {
-            state.scroll = top + row_step - content.h;
+        } else if (top + session.row_step > state.scroll + session.content.h) {
+            state.scroll = top + session.row_step - session.content.h;
         }
     }
 
@@ -630,49 +367,51 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         state.scroll_shown = engine::core::ease(
             state.scroll_shown, state.scroll, frame.dt, scroll_rate);
     }
+}
 
-    const bool selecting = focused && state.caret != state.anchor;
+/** The style the painted rows and the composition share, faded with the panel
+    around the area. */
+text_style text_area_visible_style(const text_area_session &session) {
+    text_style visible = session.style;
 
-    const float blink = caret_opacity(
-        frame, state, focused || clicked, selecting,
-        clicked || typed || !frame.composition.empty() || caret_restart(frame));
+    visible.tint = theme::body_text.scaled_alpha(session.alpha);
 
-    frame.approach(state.focus, focused ? 1.0f : 0.0f, hover_speed);
+    return visible;
+}
 
-    frame.draw->fill_rounded(
-        box,
-        mix(theme::input, theme::input_focus, state.focus).scaled_alpha(alpha),
-        corners{theme::input_radius});
+/** Paints the selection band row by row and then the text itself. The newline
+    or the spaces a wrap dropped read as selected up to the edge of the content,
+    like an ordinary editor paints the end of a wrapped line. */
+void draw_text_area_rows(text_area_session &session,
+                         const std::shared_ptr<const text_layout> &layout,
+                         const caret_paint &paint) {
+    frame_state &frame = session.frame;
+    const widget_state &state = session.state;
+    const rect &content = session.content;
 
-    const color stroke_color =
-        enabled ? mix(theme::border, theme::border_focus, state.focus)
-                : theme::border_disabled;
+    if (paint.selecting) {
+        const text_selection span = selection_span(state.caret, state.anchor);
 
-    frame.draw->stroke(box, stroke_color.scaled_alpha(alpha),
-                       corners{theme::input_radius}, theme::stroke);
+        const std::size_t begin = span.begin;
+        const std::size_t end = span.end;
 
-    frame.draw->push_clip(content);
-
-    if (selecting) {
-        const std::size_t begin = std::min(state.caret, state.anchor);
-        const std::size_t end = std::max(state.caret, state.anchor);
+        const std::vector<row_byte_span> spans =
+            row_byte_spans(*layout, session.text);
 
         float row_top = content.y - state.scroll_shown;
 
         for (std::size_t row = 0; row < layout->lines.size(); ++row) {
             const std::string &row_text = layout->lines[row];
 
-            const std::size_t row_begin = text_offset_at(*layout, text, row, 0);
-
-            const std::size_t row_end =
-                text_offset_at(*layout, text, row, row_text.size());
+            const std::size_t row_begin = spans[row].begin;
+            const std::size_t row_end = spans[row].end;
 
             float from = 0.0f;
 
             if (begin > row_begin) {
                 from = begin <= row_end
                            ? frame.text->caret_offset(
-                                 row_text, style,
+                                 row_text, session.style,
                                  std::min(begin - row_begin, row_text.size()))
                            : content.w;
             }
@@ -680,69 +419,112 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
             float to = 0.0f;
 
             if (end > row_end) {
-                // The newline or the spaces a wrap dropped read as selected up
-                // to the edge of the content, like an ordinary editor paints
-                // the end of a wrapped line.
                 to = content.w;
             } else if (end > row_begin) {
                 to = frame.text->caret_offset(
-                    row_text, style,
+                    row_text, session.style,
                     std::min(end - row_begin, row_text.size()));
             }
 
             if (to > from) {
                 frame.draw->fill(
-                    {content.x + from, row_top, to - from, row_step},
+                    {content.x + from, row_top, to - from, session.row_step},
 
-                    theme::accent.scaled_alpha(alpha));
+                    theme::accent.scaled_alpha(session.alpha));
             }
 
-            row_top += row_step;
+            row_top += session.row_step;
         }
     }
 
-    text_style visible = style;
-    visible.tint = theme::body_text.scaled_alpha(alpha);
-
     frame.text->draw(
-        *frame.draw, text,
+        *frame.draw, session.text,
         {content.x, content.y - state.scroll_shown, content.w, layout->height},
 
-        visible);
+        text_area_visible_style(session));
+}
 
-    const caret_spot spot =
-        caret_spot_of(*frame.text, *layout, text, style, content,
-                      state.scroll_shown, row_step, state.caret);
+/** Paints the input method's provisional text and the caret, and publishes the
+    caret so the interface lifts it clear of the on-screen keyboard. */
+void draw_text_area_overlay(text_area_session &session,
+                            const std::shared_ptr<const text_layout> &layout,
+                            const caret_paint &paint) {
+    frame_state &frame = session.frame;
+    const widget_state &state = session.state;
+    const rect &content = session.content;
+
+    const caret_spot spot = caret_spot_of(
+        *frame.text, *layout, session.text, session.style, content,
+        state.scroll_shown, session.row_step, state.caret);
 
     if (!frame.composition.empty()) {
         frame.text->draw(
             *frame.draw, frame.composition,
-            {content.x + spot.x, spot.top, content.w - spot.x, line}, visible);
+            {content.x + spot.x, spot.top, content.w - spot.x, session.line},
+
+            text_area_visible_style(session));
     }
 
-    if (focused) {
-        frame.text_focus_id = id;
-        frame.text_focus_box = box;
-        frame.text_focus_cursor = content.x + spot.x - box.x;
+    const rect caret_box{content.x + spot.x, spot.top, 1.0f, session.row_step};
 
-        frame.text_focus_caret = {content.x + spot.x, spot.top, 1.0f, row_step};
+    if (session.focused) {
+        publish_text_focus(frame, session.id, session.box, caret_box);
     }
 
-    if (blink > 0.0f) {
-        frame.draw->fill({content.x + spot.x, spot.top, 1.0f, row_step},
+    draw_caret(frame, caret_box, paint.blink, session.alpha);
+}
 
-                         theme::body_text.with_alpha(static_cast<std::uint8_t>(
-                             std::lround(blink * 255.0f * alpha))));
-    }
+} // namespace
+
+text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
+                            std::string &text, std::size_t max_length,
+                            bool enabled, float opacity) {
+    text_area_session session{frame,           id,         text,
+                              frame.state(id), max_length, enabled};
+
+    session.box = box;
+
+    session.style =
+        make_text_style(theme::body_size, theme::body_text, text_align::Left);
+
+    session.style.wrap = true;
+    session.alpha = std::clamp(opacity, 0.0f, 1.0f);
+
+    session.state.click_timer =
+        std::max(0.0f, session.state.click_timer - frame.dt);
+
+    clamp_text_offsets(text, session.state.caret, session.state.anchor);
+
+    prepare_text_area(session);
+
+    session.typed = !frame.text_input.empty();
+
+    handle_text_area_pointer(session);
+    handle_text_area_keys(session);
+
+    const auto layout = text_area_layout(session);
+
+    handle_text_area_scroll(session, layout);
+
+    const caret_paint paint = caret_paint_of(
+        frame, session.state, session.focused, session.clicked, session.typed);
+
+    text_field_frame(frame, box, session.state, session.focused,
+                     session.enabled, session.alpha);
+
+    frame.draw->push_clip(session.content);
+
+    draw_text_area_rows(session, layout, paint);
+    draw_text_area_overlay(session, layout, paint);
 
     frame.draw->pop_clip();
 
-    if (result.changed) {
-        state.history_text = text;
-        state.history_text_valid = true;
+    if (session.result.changed) {
+        session.state.history_text = text;
+        session.state.history_text_valid = true;
     }
 
-    return result;
+    return session.result;
 }
 
 } // namespace manotete::engine::ui

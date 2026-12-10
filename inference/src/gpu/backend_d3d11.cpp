@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <new>
 
 #include "manotete/inference/gpu/backend.h"
@@ -184,18 +185,19 @@ bool create_context(d3d11 *d3d) {
 }
 
 bool backend_create(backend_state *state) {
-    auto *d3d = new (std::nothrow) d3d11();
+    std::unique_ptr<d3d11> d3d;
 
-    if (d3d == nullptr) {
+    try {
+        d3d = std::make_unique<d3d11>();
+    } catch (const std::bad_alloc &) {
         return false;
     }
 
-    if (!create_context(d3d)) {
-        delete d3d;
+    if (!create_context(d3d.get())) {
         return false;
     }
 
-    state->platform = d3d;
+    state->platform = d3d.release();
     return true;
 }
 
@@ -206,12 +208,14 @@ void backend_destroy(backend_state *state) {
         return;
     }
 
-    release(d3d->params);
-    release(d3d->staging);
-    release(d3d->context);
-    release(d3d->device);
+    std::unique_ptr<d3d11> owned(d3d);
 
-    delete d3d;
+    release(owned->params);
+    release(owned->staging);
+    release(owned->context);
+    release(owned->device);
+
+    owned.reset();
     state->platform = nullptr;
 }
 
@@ -256,9 +260,11 @@ bool buffer_create(backend_state *state, buffer *record) {
         return false;
     }
 
-    auto *buffer = new (std::nothrow) d3d11_buffer();
+    std::unique_ptr<d3d11_buffer> buffer;
 
-    if (buffer == nullptr) {
+    try {
+        buffer = std::make_unique<d3d11_buffer>();
+    } catch (const std::bad_alloc &) {
         return false;
     }
 
@@ -280,11 +286,10 @@ bool buffer_create(backend_state *state, buffer *record) {
 
     if (!ok) {
         release(buffer->buffer);
-        delete buffer;
         return false;
     }
 
-    record->backend = buffer;
+    record->backend = buffer.release();
     return true;
 }
 
@@ -296,10 +301,13 @@ void buffer_destroy(backend_state *state, buffer *record) {
         return;
     }
 
-    release(buffer->uav);
-    release(buffer->srv);
-    release(buffer->buffer);
-    delete buffer;
+    std::unique_ptr<d3d11_buffer> owned(buffer);
+
+    release(owned->uav);
+    release(owned->srv);
+    release(owned->buffer);
+
+    owned.reset();
     record->backend = nullptr;
 }
 
@@ -451,7 +459,7 @@ bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
     static ID3D11UnorderedAccessView *const null_uavs[8] = {nullptr};
     static ID3D11ShaderResourceView *const null_srvs[8] = {nullptr};
 
-    static const UINT null_counts[8] = {
+    static constexpr UINT null_counts[8] = {
         0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
         0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
     };
@@ -531,7 +539,7 @@ void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
 
 } // namespace
 
-const backend backend_ops = {
+constexpr backend backend_ops = {
     backend_create,
     backend_destroy,
     buffer_create,

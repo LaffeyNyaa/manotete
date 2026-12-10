@@ -6,7 +6,6 @@
 
 namespace manotete::game::script {
 
-/** Extension of one exported script package. */
 inline constexpr const char *script_package_extension = ".manotetescript";
 
 /** Result of a package operation; the error is already localized. */

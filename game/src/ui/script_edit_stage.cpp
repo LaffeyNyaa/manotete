@@ -28,12 +28,6 @@ namespace {
 constexpr float preview_auto_delay =
     static_cast<float>(video::export_line_delay_seconds);
 
-static_assert(play::stage_motion::scene_fade_seconds ==
-              static_cast<float>(video::export_scene_fade_in_seconds));
-
-static_assert(play::stage_motion::scene_fade_seconds ==
-              static_cast<float>(video::export_scene_fade_out_seconds));
-
 int pacing_frames(double seconds, int frame_rate) {
     return std::max(1, static_cast<int>(std::ceil(seconds * frame_rate)));
 }

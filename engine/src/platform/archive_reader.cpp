@@ -122,9 +122,28 @@ bool valid_utf8(std::string_view value) {
     return true;
 }
 
+/** The windows one archive read reuses for every entry it walks, so a package
+    holding thousands of files pays for them once instead of twice per entry.
+    They stay on the reading call's stack rather than in the reader, because the
+    recording library may unpack several packages on different worker threads
+    at the same time. */
+struct unpack_scratch {
+    std::vector<std::uint8_t> input;
+    std::vector<std::uint8_t> output;
+};
+
+/** Grows a window to one chunk and never shrinks it, so the entry loop below
+    keeps paying nothing after the first entry and nothing relies on the stale
+    content of an earlier entry. */
+void require_chunk(std::vector<std::uint8_t> &buffer) {
+    if (buffer.size() < chunk_size) {
+        buffer.resize(chunk_size);
+    }
+}
+
 bool inflate_entry(zip_reader &reader, std::uint16_t method,
                    std::uint32_t compressed_size,
-                   std::uint32_t uncompressed_size,
+                   std::uint32_t uncompressed_size, unpack_scratch &scratch,
                    std::vector<std::uint8_t> &bytes, std::uint32_t &crc) {
     bytes.clear();
 
@@ -138,20 +157,22 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
             return false;
         }
 
-        std::vector<std::uint8_t> buffer(chunk_size);
+        require_chunk(scratch.input);
         std::uint32_t remaining = compressed_size;
 
         while (remaining > 0) {
             const std::size_t take = static_cast<std::size_t>(
                 std::min<std::uint32_t>(remaining, chunk_size));
 
-            if (!reader.read(buffer.data(), take)) {
+            if (!reader.read(scratch.input.data(), take)) {
                 return false;
             }
 
-            crc = crc32(crc, buffer.data(), static_cast<uInt>(take));
+            crc = crc32(crc, scratch.input.data(), static_cast<uInt>(take));
 
-            bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + take);
+            bytes.insert(bytes.end(), scratch.input.begin(),
+                         scratch.input.begin() + take);
+
             remaining -= static_cast<std::uint32_t>(take);
         }
 
@@ -164,8 +185,8 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
         return false;
     }
 
-    std::vector<std::uint8_t> input(chunk_size);
-    std::vector<std::uint8_t> output(chunk_size);
+    require_chunk(scratch.input);
+    require_chunk(scratch.output);
     std::uint32_t remaining = compressed_size;
     bool ok = true;
     bool finished = false;
@@ -174,18 +195,18 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
         const std::size_t take = static_cast<std::size_t>(
             std::min<std::uint32_t>(remaining, chunk_size));
 
-        if (!reader.read(input.data(), take)) {
+        if (!reader.read(scratch.input.data(), take)) {
             ok = false;
             break;
         }
 
         remaining -= static_cast<std::uint32_t>(take);
-        stream.next_in = input.data();
+        stream.next_in = scratch.input.data();
         stream.avail_in = static_cast<uInt>(take);
 
         while (ok) {
-            stream.next_out = output.data();
-            stream.avail_out = static_cast<uInt>(output.size());
+            stream.next_out = scratch.output.data();
+            stream.avail_out = static_cast<uInt>(scratch.output.size());
             const int status = inflate(&stream, Z_NO_FLUSH);
 
             if (status != Z_OK && status != Z_STREAM_END &&
@@ -194,17 +215,19 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
                 break;
             }
 
-            const std::size_t produced = output.size() - stream.avail_out;
+            const std::size_t produced =
+                scratch.output.size() - stream.avail_out;
 
             if (bytes.size() + produced > uncompressed_size) {
                 ok = false;
                 break;
             }
 
-            crc = crc32(crc, output.data(), static_cast<uInt>(produced));
+            crc =
+                crc32(crc, scratch.output.data(), static_cast<uInt>(produced));
 
-            bytes.insert(bytes.end(), output.begin(),
-                         output.begin() + produced);
+            bytes.insert(bytes.end(), scratch.output.begin(),
+                         scratch.output.begin() + produced);
 
             if (status == Z_STREAM_END) {
                 finished = true;
@@ -301,6 +324,7 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
 
     std::uint64_t total_uncompressed = 0;
     std::uint64_t cursor = central_offset;
+    unpack_scratch scratch;
 
     for (std::uint16_t index = 0; index < entries_total; ++index) {
         std::uint8_t central[central_header_length] = {};
@@ -402,7 +426,7 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         std::uint32_t actual_crc = 0;
 
         if (!inflate_entry(reader, method, compressed_size, uncompressed_size,
-                           bytes, actual_crc) ||
+                           scratch, bytes, actual_crc) ||
             actual_crc != expected_crc || bytes.size() != uncompressed_size) {
             return false;
         }

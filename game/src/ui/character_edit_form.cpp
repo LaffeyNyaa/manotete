@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,7 +49,7 @@ constexpr float channel_gap = 8.0f;
 constexpr float side_button_extra = 8.0f;
 constexpr float checkbox_size = 24.0f;
 
-constexpr std::array<std::string_view, 3> gender_keys{
+const std::array<std::string_view, 3> gender_keys{
     engine::i18n::key::genderMale, engine::i18n::key::genderFemale,
     engine::i18n::key::genderOther};
 
@@ -55,9 +57,10 @@ std::vector<std::string> gender_options() {
     std::vector<std::string> options;
     options.reserve(gender_keys.size());
 
-    for (const std::string_view key : gender_keys) {
-        options.emplace_back(engine::i18n::tr(key));
-    }
+    std::ranges::transform(gender_keys, std::back_inserter(options),
+                           [](std::string_view key) {
+                               return std::string(engine::i18n::tr(key));
+                           });
 
     return options;
 }
@@ -66,11 +69,12 @@ std::vector<std::string> tts_options() {
     std::vector<std::string> options;
     options.reserve(static_cast<std::size_t>(data::tts_language::Count));
 
-    for (int index = 0; index < static_cast<int>(data::tts_language::Count);
-         ++index) {
-        options.emplace_back(
-            data::tts_label(static_cast<data::tts_language>(index)));
-    }
+    std::ranges::transform(
+        std::views::iota(0, static_cast<int>(data::tts_language::Count)),
+        std::back_inserter(options), [](int index) {
+            return std::string(
+                data::tts_label(static_cast<data::tts_language>(index)));
+        });
 
     return options;
 }
@@ -163,9 +167,9 @@ void commit_character_name(core::state &game, character_state &view,
     if (value != entry.id) {
         previous_sprites.reserve(entry.expressions.size());
 
-        for (const data::expression &item : entry.expressions) {
-            previous_sprites.push_back(item.sprite);
-        }
+        std::ranges::transform(
+            entry.expressions, std::back_inserter(previous_sprites),
+            [](const data::expression &item) { return item.sprite; });
     }
 
     const std::string_view failure = data::character_rename(
@@ -183,9 +187,9 @@ void commit_character_name(core::state &game, character_state &view,
 
     // The rename moves the sprite files, so their textures are cached under
     // paths that nothing references again.
-    for (const std::string &sprite : previous_sprites) {
+    std::ranges::for_each(previous_sprites, [&game](const std::string &sprite) {
         editor::forget_texture(game, sprite);
-    }
+    });
 
     if (old_id != entry.id &&
         core::remap_lobby_character(game, old_id, entry.id)) {
@@ -254,8 +258,8 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     const widget_id name_id = widget_key("char-name");
 
-    const engine::ui::text_input_result name_result =
-        text_field(frame, name_id, name_row.control, view.name);
+    const engine::ui::text_input_result name_result = text_field(
+        frame, name_id, name_row.control, game.field_texts, view.name);
 
     if (name_result.submitted) {
         frame.consume_key(SDLK_RETURN);

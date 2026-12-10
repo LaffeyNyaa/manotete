@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -71,6 +72,30 @@ std::vector<std::uint8_t> read_prefix(const std::string &path,
     in chunks keeps it out of memory. */
 bool read_range(const std::string &path, std::uint64_t offset, void *data,
                 std::size_t size);
+
+/** A read handle kept open across calls: `read_range` reopens the file every
+    time, which costs more than the read once a sender streams a file chunk by
+    chunk, so streaming belongs here and one-off reads stay on `read_range`. */
+class stream {
+  public:
+    /** Opens `path` for reading, or returns null when it cannot be opened. */
+    static std::unique_ptr<stream> open(const std::string &path);
+
+    ~stream();
+
+    stream(const stream &) = delete;
+    stream &operator=(const stream &) = delete;
+
+    /** Reads `size` bytes at `offset`; false on a short or failed read, and the
+        handle stays usable for another offset afterwards. */
+    bool read_at(std::uint64_t offset, void *data, std::size_t size);
+
+  private:
+    stream();
+
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
 
 /** Throws std::runtime_error when the file cannot be read. */
 std::string read_text(const std::string &path);

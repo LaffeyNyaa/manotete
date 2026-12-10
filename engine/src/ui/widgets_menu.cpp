@@ -117,6 +117,93 @@ visible_rows visible_row_range(std::size_t option_count, float offset,
     return range;
 }
 
+/** Who may take the wheel and the pan for a scrollable surface: a dropdown
+    panel paints above the screen, so only the pointer inside its own box
+    scrolls it, while a region also refuses the wheel an open popup or a focused
+    text area above it already owns.
+ */
+enum class scroll_scope { Region, Popup };
+
+/** Advances one scrollable surface and returns the offset it paints: takes the
+    wheel, the pan and the scrollbar drag, clamps the target and eases the shown
+    offset toward it, so a dropdown panel and a scroll region glide and drag
+    alike. A long press ends the drag because it suppresses the click of the
+    release, and a thumb grabbed for half a second must stop following a pointer
+    that already lifted; the touch pan suppresses the click the same way, so the
+    item a press landed on is not activated by a long press that never moved it.
+    A panel with nothing to scroll still swallows the wheel because it covers
+   the surface behind it, while a region with nothing to scroll leaves the wheel
+   to the controls inside it.
+ */
+float update_scroll(frame_state &frame, widget_id id, widget_state &state,
+                    const rect &area, const scroll_metrics &metrics,
+                    scroll_scope scope) {
+    const float maximum = metrics.maximum;
+
+    if (maximum <= 0.0f) {
+        if (scope == scroll_scope::Popup && area.contains(frame.mouse) &&
+            frame.wheel != 0.0f) {
+            frame.wheel_used = true;
+        }
+
+        state.scroll = 0.0f;
+        state.scroll_shown = 0.0f;
+        return 0.0f;
+    }
+
+    bool owns_input = false;
+
+    if (scope == scroll_scope::Popup) {
+        owns_input = area.contains(frame.mouse);
+    } else {
+        owns_input = frame.hot(area) &&
+                     !frame.popup_wheel_area.contains(frame.mouse) &&
+                     !frame.text_scroll_area.contains(frame.mouse);
+    }
+
+    bool follow_pointer = false;
+
+    if (owns_input && frame.wheel != 0.0f && !frame.wheel_used) {
+        state.scroll -= frame.wheel * wheel_step;
+        frame.wheel_used = true;
+    }
+
+    if (owns_input && frame.touch.panning) {
+        state.scroll -= frame.touch.pan_delta.y;
+        follow_pointer = true;
+    }
+
+    if (frame.interactive && !frame.blocked && frame.mouse_pressed &&
+        frame.pressed_id == 0 && area.contains(frame.mouse) &&
+        frame.mouse.x >= metrics.track.x - 3.0f) {
+        frame.pressed_id = id;
+        state.dragging = true;
+    }
+
+    if (state.dragging && frame.mouse_down && metrics.range > 0.0f) {
+        state.scroll = scroll_metrics_drag_target(metrics, frame.mouse.y);
+        follow_pointer = true;
+    }
+
+    if (frame.mouse_released || frame.touch.long_pressed) {
+        state.dragging = false;
+    }
+
+    state.scroll = std::clamp(state.scroll, 0.0f, maximum);
+
+    state.scroll_shown = std::clamp(state.scroll_shown, 0.0f, maximum);
+
+    if (follow_pointer ||
+        std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
+        state.scroll_shown = state.scroll;
+    } else {
+        state.scroll_shown = engine::core::ease(
+            state.scroll_shown, state.scroll, frame.dt, scroll_rate);
+    }
+
+    return state.scroll_shown;
+}
+
 } // namespace
 
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
@@ -145,52 +232,8 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     widget_state &state = frame.state(id);
 
-    bool follow_pointer = false;
-
-    if (panel.contains(frame.mouse) && frame.wheel != 0.0f &&
-        !frame.wheel_used) {
-        state.scroll -= frame.wheel * wheel_step;
-        frame.wheel_used = true;
-    }
-
-    if (panel.contains(frame.mouse) && frame.touch.panning) {
-        state.scroll -= frame.touch.pan_delta.y;
-        follow_pointer = true;
-    }
-
-    if (maximum > 0.0f && frame.interactive && !frame.blocked &&
-        frame.mouse_pressed && frame.pressed_id == 0 &&
-        panel.contains(frame.mouse) &&
-        frame.mouse.x >= metrics.track.x - 3.0f) {
-        frame.pressed_id = id;
-        state.dragging = true;
-    }
-
-    if (state.dragging && frame.mouse_down && metrics.range > 0.0f) {
-        state.scroll = scroll_metrics_drag_target(metrics, frame.mouse.y);
-        follow_pointer = true;
-    }
-
-    if (frame.mouse_released) {
-        state.dragging = false;
-    }
-
-    if (maximum <= 0.0f) {
-        state.scroll = 0.0f;
-        state.scroll_shown = 0.0f;
-    } else {
-        state.scroll = std::clamp(state.scroll, 0.0f, maximum);
-
-        state.scroll_shown = std::clamp(state.scroll_shown, 0.0f, maximum);
-
-        if (follow_pointer ||
-            std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
-            state.scroll_shown = state.scroll;
-        } else {
-            state.scroll_shown = engine::core::ease(
-                state.scroll_shown, state.scroll, frame.dt, scroll_rate);
-        }
-    }
+    const float offset =
+        update_scroll(frame, id, state, panel, metrics, scroll_scope::Popup);
 
     frame.popup_wheel_area = panel;
 
@@ -208,11 +251,11 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
     frame.draw->push_clip(inner);
 
     const visible_rows rows =
-        visible_row_range(options.size(), state.scroll_shown, inner.h);
+        visible_row_range(options.size(), offset, inner.h);
 
     for (std::size_t index = rows.begin; index < rows.end; ++index) {
         const rect row{inner.x,
-                       inner.y - state.scroll_shown +
+                       inner.y - offset +
                            static_cast<float>(index) * dropdown_item_height,
                        inner.w, dropdown_item_height};
 
@@ -250,7 +293,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     // scroll_area_end pops the clip this panel pushed before drawing the bar.
     if (maximum > 0.0f) {
-        scroll_area_end(frame, id, inner, content, state.scroll_shown, alpha);
+        scroll_area_end(frame, id, inner, content, offset, alpha);
     } else {
         frame.draw->pop_clip();
     }
@@ -498,62 +541,15 @@ void modal_backdrop(frame_state &frame, float opacity) {
 float scroll_area(frame_state &frame, widget_id id, const rect &box,
                   float content_height) {
     widget_state &state = frame.state(id);
+
     const scroll_metrics metrics = scroll_metrics_for(box, content_height);
-    const float maximum = metrics.maximum;
 
-    if (maximum <= 0.0f) {
-        state.scroll = 0.0f;
-        state.scroll_shown = 0.0f;
-    } else {
-        bool follow_pointer = false;
-
-        if (frame.interactive && !frame.blocked && frame.hot(box) &&
-            frame.wheel != 0.0f && !frame.wheel_used &&
-            !frame.popup_wheel_area.contains(frame.mouse) &&
-            !frame.text_scroll_area.contains(frame.mouse)) {
-            state.scroll -= frame.wheel * wheel_step;
-            frame.wheel_used = true;
-        }
-
-        if (frame.interactive && !frame.blocked && frame.hot(box) &&
-            frame.touch.panning &&
-            !frame.popup_wheel_area.contains(frame.mouse) &&
-            !frame.text_scroll_area.contains(frame.mouse)) {
-            state.scroll -= frame.touch.pan_delta.y;
-            follow_pointer = true;
-        }
-
-        if (frame.interactive && !frame.blocked && frame.mouse_pressed &&
-            frame.pressed_id == 0 && frame.hot(box) &&
-            frame.mouse.x >= metrics.track.x - 3.0f) {
-            frame.pressed_id = id;
-            state.dragging = true;
-        }
-
-        if (state.dragging && frame.mouse_down && metrics.range > 0.0f) {
-            state.scroll = scroll_metrics_drag_target(metrics, frame.mouse.y);
-            follow_pointer = true;
-        }
-
-        if (frame.mouse_released || frame.touch.long_pressed) {
-            state.dragging = false;
-        }
-
-        state.scroll = std::clamp(state.scroll, 0.0f, maximum);
-        state.scroll_shown = std::clamp(state.scroll_shown, 0.0f, maximum);
-
-        if (follow_pointer ||
-            std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
-            state.scroll_shown = state.scroll;
-        } else {
-            state.scroll_shown = engine::core::ease(
-                state.scroll_shown, state.scroll, frame.dt, scroll_rate);
-        }
-    }
+    const float offset =
+        update_scroll(frame, id, state, box, metrics, scroll_scope::Region);
 
     frame.draw->push_clip(box);
 
-    return state.scroll_shown;
+    return offset;
 }
 
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,

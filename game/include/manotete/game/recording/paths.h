@@ -8,7 +8,6 @@ namespace manotete::game::recording {
 /** The directory under the user data directory that holds every recording. */
 inline constexpr const char *recordings_directory_name = "recordings";
 
-/** The archive extension of one exported recording package. */
 inline constexpr const char *package_extension = ".manoteterecord";
 
 /** Version of the on-disk recording layout; version 1 stays readable because
@@ -19,9 +18,7 @@ inline constexpr int format_version = 2;
     version-1 manifest as incompatible or rewrite it as a newer one. */
 inline constexpr int legacy_format_version = 1;
 
-inline bool format_version_supported(int version) {
-    return version == legacy_format_version || version == format_version;
-}
+bool format_version_supported(int version);
 
 /** How many recordings are kept; the oldest are pruned first. */
 inline constexpr std::size_t max_recordings = 20;

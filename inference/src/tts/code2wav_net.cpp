@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 #include "manotete/inference/ops/tensor_state.h"
 #include "manotete/inference/tts/state.h"
@@ -85,10 +86,8 @@ void gelu(float *x, std::size_t count) {
 
 } // namespace
 
-void state_alloc(float **slot, std::size_t count) {
-    delete[] *slot;
-    *slot = nullptr;
-    *slot = new float[count]();
+void state_alloc(std::unique_ptr<float[]> &slot, std::size_t count) {
+    slot = std::make_unique<float[]>(count);
 }
 
 float *alloc(ops::arena &memory, std::size_t count) {
@@ -219,9 +218,9 @@ int convnext(decoder &weights, persistence &state, ops::arena &memory,
     float *p2 = alloc(memory, static_cast<std::size_t>(frames) *
                                   static_cast<std::size_t>(channel_count));
 
-    if (conv_causal(memory, blk.dwconv_w, blk.dwconv_b, state.up_dwconv[block],
-                    6, x, frames, channel_count, channel_count, 7, 1,
-                    channel_count, dw) != 0) {
+    if (conv_causal(memory, blk.dwconv_w, blk.dwconv_b,
+                    state.up_dwconv[block].get(), 6, x, frames, channel_count,
+                    channel_count, 7, 1, channel_count, dw) != 0) {
         return -1;
     }
 
@@ -370,7 +369,7 @@ int transformer_layer_forward(decoder &weights, persistence &state,
 
     for (int head = 0; head < weights.transformer_n_head_kv; ++head) {
         std::memcpy(full + static_cast<std::size_t>(head) * total_kv * head_dim,
-                    state.transformer_k[layer] +
+                    state.transformer_k[layer].get() +
                         static_cast<std::size_t>(head) * prefix * head_dim,
                     static_cast<std::size_t>(prefix) * head_dim *
                         sizeof(float));
@@ -383,7 +382,7 @@ int transformer_layer_forward(decoder &weights, persistence &state,
 
         std::memcpy(
             v_full + static_cast<std::size_t>(head) * total_kv * head_dim,
-            state.transformer_v[layer] +
+            state.transformer_v[layer].get() +
                 static_cast<std::size_t>(head) * prefix * head_dim,
             static_cast<std::size_t>(prefix) * head_dim * sizeof(float));
 
@@ -476,14 +475,14 @@ int transformer_layer_forward(decoder &weights, persistence &state,
 
     for (int head = 0; head < weights.transformer_n_head_kv; ++head) {
         std::memcpy(
-            state.transformer_k[layer] +
+            state.transformer_k[layer].get() +
                 static_cast<std::size_t>(head) * prefix * head_dim,
             full +
                 (static_cast<std::size_t>(head) * total_kv + frames) * head_dim,
             static_cast<std::size_t>(prefix) * head_dim * sizeof(float));
 
         std::memcpy(
-            state.transformer_v[layer] +
+            state.transformer_v[layer].get() +
                 static_cast<std::size_t>(head) * prefix * head_dim,
             v_full +
                 (static_cast<std::size_t>(head) * total_kv + frames) * head_dim,

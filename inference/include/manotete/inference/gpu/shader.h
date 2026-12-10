@@ -14,7 +14,6 @@ struct shader {
     std::uint32_t size;
 };
 
-/** Number of embedded shaders. */
 std::size_t shader_count();
 
 /** Embedded shader at index, or nullptr past the end. */

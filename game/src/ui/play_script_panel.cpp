@@ -8,6 +8,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -16,11 +17,17 @@
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_script_panel_internal.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
+
+/** The add and delete dialog sources live in play_script_dialogs.cpp, so the
+    readiness check the window and its dialogs share keeps one definition. */
+bool script_ready(const fade &panel, bool open);
+
 namespace {
 
 using engine::ui::button_style;
@@ -39,28 +46,19 @@ constexpr float script_window_height = 620.0f;
 constexpr float script_window_margin = 24.0f;
 
 constexpr float script_list_share = 0.4f;
-constexpr float script_pane_gap = 16.0f;
-constexpr float script_row_gap = 4.0f;
 constexpr float script_footer_gap = 16.0f;
 constexpr float script_top_gap = 14.0f;
 
 /** The width a scrolling list keeps clear of its rows for the engine's scroll
     bar, so neither a name nor its status ever sits under the thumb. */
-constexpr float script_scrollbar_width = 10.0f;
-
-constexpr int script_status_size = 14;
+constexpr float script_scrollbar_width =
+    engine::ui::widget_detail::scrollbar_width;
 
 /** How often the window reads its entry list and the playing script again: a
     script's sync state changes as peers finish downloading, and a submitted
     action refreshes at once, so one read of the driver per frame is enough to
     keep the window current without rebuilding it while nothing moves. */
 constexpr float script_refresh_interval = 0.25f;
-
-constexpr float script_add_dialog_width = 480.0f;
-constexpr float script_add_dialog_height = 188.0f;
-
-constexpr float script_delete_dialog_width = 480.0f;
-constexpr float script_delete_dialog_height = 200.0f;
 
 /** The window box, shrunk on a small screen so its footer still fits. */
 rect script_window_box(const frame_state &frame) {
@@ -77,40 +75,36 @@ rect script_window_box(const frame_state &frame) {
             height};
 }
 
-rect script_dialog_box(const frame_state &frame, float width, float height) {
-    const float fit_width = std::min(width, static_cast<float>(frame.dp_width) -
-                                                script_window_margin * 2.0f);
+/** The columns the window lays out inside its dialog area; they all follow from
+    that area, so one place decides where the panes and the footer sit. */
+struct script_window_boxes {
+    rect list_box;
+    rect pane;
+    rect footer;
+    float buttons_y = 0.0f;
+};
 
-    const float fit_height =
-        std::min(height, static_cast<float>(frame.dp_height) -
-                             script_window_margin * 2.0f);
+script_window_boxes script_boxes_for(const rect &area) {
+    const float footer_y = area.y + area.h - theme::modal_footer_height;
 
-    return {(static_cast<float>(frame.dp_width) - fit_width) * 0.5f,
-            (static_cast<float>(frame.dp_height) - fit_height) * 0.5f,
-            fit_width, fit_height};
-}
+    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
 
-/** Whether the panel is fully open and settled, so its controls may react. */
-bool script_ready(const fade &panel, bool open) {
-    return open && panel.current >= 1.0f && panel.target >= 1.0f;
-}
+    const float body_top = area.y + script_top_gap;
 
-/** The status one script row shows: whether every player already holds it. */
-std::string_view script_status(const play::script_entry &entry,
-                               std::string_view playing) {
-    if (!playing.empty() && entry.name == playing) {
-        return engine::i18n::tr(key::playScriptPlaying);
-    }
+    const rect body{area.x, body_top, area.w,
+                    footer.y - script_footer_gap - body_top};
 
-    if (!entry.published) {
-        return engine::i18n::tr(key::playScriptNotReady);
-    }
+    const float list_width = body.w * script_list_share;
 
-    if (entry.synced) {
-        return engine::i18n::tr(key::playScriptReady);
-    }
+    const float buttons_y = body.bottom() - engine::ui::row_height;
 
-    return engine::i18n::tr(key::playScriptSync);
+    const rect list_box{body.x, body.y, list_width,
+                        buttons_y - script_footer_gap - body.y};
+
+    const rect pane{list_box.right() + script_pane_gap, body.y,
+                    body.right() - list_box.right() - script_pane_gap, body.h};
+
+    return {list_box, pane, footer, buttons_y};
 }
 
 /** The entry the left list marks as selected, or null while none is. */
@@ -121,13 +115,12 @@ selected_script(const std::vector<play::script_entry> &entries,
         return nullptr;
     }
 
-    for (const play::script_entry &entry : entries) {
-        if (entry.name == name) {
-            return &entry;
-        }
-    }
+    const auto found =
+        std::ranges::find_if(entries, [name](const play::script_entry &entry) {
+            return entry.name == name;
+        });
 
-    return nullptr;
+    return found == entries.end() ? nullptr : &*found;
 }
 
 /** Draws one selectable row with its status on the right, the way the game's
@@ -175,36 +168,6 @@ bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
     return pressed;
 }
 
-/** Fills `view::script_library_options` from the host library, so the add
-    dialog's dropdown has labels that outlive the pass queueing its panel. The
-    dialog rebuilds the list when it opens, because the library cannot change
-    while the room exists. */
-void refresh_library_options(play_state &state, play::driver &driver) {
-    std::vector<std::string> options = driver.script_library();
-
-    if (!state.script_add_choice.empty() &&
-        std::find(options.begin(), options.end(), state.script_add_choice) ==
-            options.end()) {
-        state.script_add_choice.clear();
-    }
-
-    state.script_library_options =
-        std::make_shared<const std::vector<std::string>>(std::move(options));
-}
-
-/** The dropdown index of `choice`, zero when the library is empty. */
-int library_choice_index(const play_state &state) {
-    const std::vector<std::string> &options = *state.script_library_options;
-
-    for (std::size_t index = 0; index < options.size(); ++index) {
-        if (options[index] == state.script_add_choice) {
-            return static_cast<int>(index);
-        }
-    }
-
-    return 0;
-}
-
 /** Fills `view::script_teleport_options` with None plus the room map's scenes,
     once per opening of the window, because the room map cannot change while
     the room exists. */
@@ -250,145 +213,23 @@ void refresh_script_entries(play_state &state, const play::driver &driver) {
     state.script_entries_valid = true;
 }
 
-/** The dropdown index of the teleport scene, None first. */
-int teleport_index(const play_state &state) {
-    return state.script_teleport + 1;
-}
-
-/** The counts line of the selected script, rebuilt only when the selection or
-    the number it shows changes. */
-std::string_view script_counts(play_state &state,
-                               const play::script_entry &entry) {
-    if (state.script_counts_scenes == entry.scenes &&
-        state.script_counts_lines == entry.lines) {
-        return state.script_counts;
-    }
-
-    const std::string scenes_text = std::to_string(entry.scenes);
-    const std::string lines_text = std::to_string(entry.lines);
-
-    state.script_counts = engine::i18n::format(
-        key::playScriptLines, scenes_text.c_str(), lines_text.c_str());
-
-    state.script_counts_scenes = entry.scenes;
-    state.script_counts_lines = entry.lines;
-
-    return state.script_counts;
-}
-
-} // namespace
-
-void draw_play_script_window(core::state &game, frame_state &frame,
-                             play_state &state, bool open) {
-    const float opacity = std::clamp(state.script.current, 0.0f, 1.0f);
-
-    if (opacity <= 0.0f) {
-        return;
-    }
-
-    play::driver *driver = core::active_play_driver(game);
-
-    if (driver == nullptr || !driver->script_available()) {
-        return;
-    }
-
-    const bool ready = script_ready(state.script, open);
-
-    /** A dialog still fading out covers the window, so its controls stay dead
-        until the popup is really gone. */
-    const bool modal_open =
-        state.script_add.current > 0.0f || state.script_delete.current > 0.0f;
-
-    std::optional<input_block> guard;
-
-    if (!ready || modal_open) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
-
-    const rect box = script_window_box(frame);
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(key::playScriptTitle), opacity);
-
-    const float footer_y = area.y + area.h - theme::modal_footer_height;
-
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
-
-    const float body_top = area.y + script_top_gap;
-
-    const rect body{area.x, body_top, area.w,
-                    footer.y - script_footer_gap - body_top};
-
-    const float list_width = body.w * script_list_share;
-
-    const float buttons_y = body.bottom() - engine::ui::row_height;
-
-    const rect list_box{body.x, body.y, list_width,
-                        buttons_y - script_footer_gap - body.y};
-
-    const rect pane{list_box.right() + script_pane_gap, body.y,
-                    body.right() - list_box.right() - script_pane_gap, body.h};
-
-    if (!state.script_teleport_built) {
-        refresh_teleport_options(state, *driver);
-    }
-
-    /** The window stays open for a whole playback, so it reads the room on an
-        interval instead of rebuilding its list every frame; the first frame
-        after opening reads it at once. */
-    state.script_refresh_delay -= frame.dt;
-
-    if (!state.script_entries_valid || state.script_refresh_delay <= 0.0f) {
-        refresh_script_entries(state, *driver);
-    }
-
-    if (!open) {
-        state.script_teleport_built = false;
-        state.script_entries_valid = false;
-    }
-
-    const std::vector<play::script_entry> &entries = state.script_entries;
-
-    const std::string &playing = state.script_playing_name;
-
-    const play::script_entry *selected =
-        selected_script(entries, state.script_selected);
-
-    draw_pane_face(frame, list_box, opacity);
-
-    const rect list_inner = list_box.inset(bots_text_padding);
-
-    label(frame, {list_inner.x, list_inner.y, list_inner.w, section_height},
-
-          engine::i18n::tr(key::playScriptAdded), theme::body_size,
-          theme::secondary.scaled_alpha(opacity), text_align::Left);
-
-    const rect list_rows{
-        list_inner.x, list_inner.y + section_height + row_gap, list_inner.w,
-        list_inner.bottom() - section_height - row_gap - list_inner.y};
-
-    const float stride = engine::ui::row_height + script_row_gap;
-
-    const float list_content = stride * static_cast<float>(entries.size());
-
+/** The rows of the left list plus its empty hint, drawn at the scroll offset
+    the region resolved this frame. */
+void draw_script_entries(frame_state &frame, play_state &state,
+                         const rect &list_rows, float offset, float stride,
+                         bool ready, float opacity) {
     const float row_width = list_rows.w - script_scrollbar_width;
-
-    const widget_id list_scroll = widget_key("play-script-scroll");
-
-    const float offset =
-        engine::ui::scroll_area(frame, list_scroll, list_rows, list_content);
 
     float y = list_rows.y - offset;
 
-    for (const play::script_entry &entry : entries) {
+    for (const play::script_entry &entry : state.script_entries) {
         const rect row_box{list_rows.x, y, row_width, engine::ui::row_height};
 
         const bool chosen = entry.name == state.script_selected;
 
         if (draw_script_row(frame, widget_key("play-script-row", entry.name),
-                            row_box, entry.name, script_status(entry, playing),
+                            row_box, entry.name,
+                            script_status(entry, state.script_playing_name),
                             ready, chosen, opacity) &&
             ready) {
             state.script_selected = entry.name;
@@ -398,7 +239,7 @@ void draw_play_script_window(core::state &game, frame_state &frame,
         y += stride;
     }
 
-    if (entries.empty()) {
+    if (state.script_entries.empty()) {
         text_style empty_style = engine::ui::make_text_style(
             theme::body_size, theme::secondary.scaled_alpha(opacity),
             text_align::Center, engine::ui::row_height);
@@ -406,10 +247,15 @@ void draw_play_script_window(core::state &game, frame_state &frame,
         frame.text->draw(*frame.draw, engine::i18n::tr(key::playScriptEmpty),
                          list_rows, empty_style);
     }
+}
 
-    engine::ui::scroll_area_end(frame, list_scroll, list_rows, list_content,
-                                offset, opacity);
-
+/** The add and delete buttons under the left list; both stay dead while a
+    playback is running because the added set cannot change then. */
+void draw_script_list_buttons(frame_state &frame, play_state &state,
+                              const rect &list_box, float buttons_y,
+                              const play::script_entry *selected,
+                              std::string_view playing, bool ready,
+                              float opacity) {
     const std::string_view add_label = engine::i18n::tr(key::commonAdd);
 
     const rect add_box = button_box(frame, {list_box.x, buttons_y}, add_label,
@@ -443,158 +289,52 @@ void draw_play_script_window(core::state &game, frame_state &frame,
         ready && selected != nullptr && playing.empty()) {
         state.script_delete_open = true;
     }
+}
 
-    draw_pane_face(frame, pane, opacity);
+/** The left pane: the added scripts with their status, and the two buttons that
+    change the added set. */
+void draw_script_list_pane(frame_state &frame, play_state &state,
+                           const script_window_boxes &boxes,
+                           const play::script_entry *selected, bool ready,
+                           float opacity) {
+    draw_pane_face(frame, boxes.list_box, opacity);
 
-    const rect pane_inner = pane.inset(bots_text_padding);
+    const rect list_inner = boxes.list_box.inset(bots_text_padding);
 
-    label(frame, {pane_inner.x, pane_inner.y, pane_inner.w, section_height},
+    label(frame, {list_inner.x, list_inner.y, list_inner.w, section_height},
 
-          engine::i18n::tr(key::playScriptDetails), theme::body_size,
+          engine::i18n::tr(key::playScriptAdded), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Left);
 
-    const rect pane_body{
-        pane_inner.x, pane_inner.y + section_height + row_gap, pane_inner.w,
-        pane_inner.bottom() - section_height - row_gap - pane_inner.y};
+    const rect list_rows{
+        list_inner.x, list_inner.y + section_height + row_gap, list_inner.w,
+        list_inner.bottom() - section_height - row_gap - list_inner.y};
 
-    const float action_height = 56.0f;
+    const float stride = engine::ui::row_height + script_row_gap;
 
-    const rect action_box{pane_body.x, pane_body.bottom() - action_height,
-                          pane_body.w, action_height};
+    const float list_content =
+        stride * static_cast<float>(state.script_entries.size());
 
-    const rect details{pane_body.x, pane_body.y, pane_body.w,
-                       action_box.y - script_pane_gap - pane_body.y};
+    const widget_id list_scroll = widget_key("play-script-scroll");
 
-    float details_y = details.y;
+    const float offset =
+        engine::ui::scroll_area(frame, list_scroll, list_rows, list_content);
 
-    text_style name_style = engine::ui::make_text_style(
-        theme::section_size,
-        (selected != nullptr ? theme::body_text : theme::secondary)
-            .scaled_alpha(opacity),
-        text_align::Left, section_height, engine::ui::font_face::Title);
+    draw_script_entries(frame, state, list_rows, offset, stride, ready,
+                        opacity);
 
-    name_style.ellipsis = true;
+    engine::ui::scroll_area_end(frame, list_scroll, list_rows, list_content,
+                                offset, opacity);
 
-    const std::string_view shown_name =
-        selected != nullptr ? std::string_view(selected->name)
-                            : engine::i18n::tr(key::playScriptEmpty);
+    draw_script_list_buttons(frame, state, boxes.list_box, boxes.buttons_y,
+                             selected, state.script_playing_name, ready,
+                             opacity);
+}
 
-    frame.text->draw(*frame.draw, shown_name,
-                     {details.x, details_y, details.w, section_height},
-
-                     name_style);
-
-    details_y += section_height + script_row_gap;
-
-    if (selected != nullptr) {
-        const std::string_view counts = script_counts(state, *selected);
-
-        text_style counts_style = engine::ui::make_text_style(
-            theme::body_size, theme::secondary.scaled_alpha(opacity),
-            text_align::Left, engine::ui::row_height);
-
-        frame.text->draw(
-            *frame.draw, counts,
-            {details.x, details_y, details.w, engine::ui::row_height},
-
-            counts_style);
-
-        details_y += engine::ui::row_height + script_row_gap;
-
-        const std::string_view status = script_status(*selected, playing);
-
-        const engine::ui::color status_tint =
-            playing.empty() && selected->synced && selected->published
-                ? theme::accent
-                : theme::secondary;
-
-        text_style status_style = engine::ui::make_text_style(
-            script_status_size, status_tint.scaled_alpha(opacity),
-            text_align::Left, engine::ui::row_height);
-
-        frame.text->draw(
-            *frame.draw, status,
-            {details.x, details_y, details.w, engine::ui::row_height},
-
-            status_style);
-
-        details_y += engine::ui::row_height + script_pane_gap;
-    }
-
-    /** The teleport label names a whole sentence in both languages, so it takes
-        a line of its own instead of sharing one with the dropdown and standing
-        clipped under it. */
-    field_label(frame,
-                {details.x, details_y, details.w, engine::ui::row_height},
-
-                engine::i18n::tr(key::playScriptTeleport), opacity);
-
-    details_y += engine::ui::row_height;
-
-    const rect teleport_control{details.x, details_y, details.w,
-                                engine::ui::row_height};
-
-    details_y += engine::ui::row_height;
-
-    dropdown_state teleport_dropdown;
-
-    teleport_dropdown.open = state.script_teleport_dropdown_open;
-
-    teleport_dropdown.selected = teleport_index(state);
-
-    const std::vector<std::string> &teleport_options =
-        *state.script_teleport_options;
-
-    const int teleport_count = static_cast<int>(teleport_options.size());
-
-    const std::string_view teleport_shown =
-        teleport_options[static_cast<std::size_t>(
-            std::clamp(teleport_dropdown.selected, 0, teleport_count - 1))];
-
-    const bool teleport_enabled = ready && playing.empty();
-
-    engine::ui::dropdown_button(
-        frame, widget_key("play-script-teleport"), teleport_control,
-        teleport_shown, teleport_dropdown.open, teleport_enabled, opacity);
-
-    const int teleport_picked = dropdown_animated(
-        frame, widget_key("play-script-teleport"), teleport_control,
-        state.script_teleport_options, teleport_dropdown.selected,
-        teleport_dropdown.open, opacity);
-
-    state.script_teleport_dropdown_open = teleport_dropdown.open;
-
-    if (teleport_picked >= 0 && teleport_enabled) {
-        state.script_teleport = teleport_picked - 1;
-    }
-
-    const bool playable = selected != nullptr && selected->added &&
-                          selected->published && selected->synced &&
-                          playing.empty();
-
-    const std::string_view action_label =
-        playing.empty() ? engine::i18n::tr(key::playScriptPlay)
-                        : engine::i18n::tr(key::playScriptStop);
-
-    button_style action_style;
-    action_style.alpha = opacity;
-    action_style.primary = playing.empty();
-    action_style.font_size = 22;
-    action_style.disabled = playing.empty() && !playable;
-
-    if (engine::ui::button(frame, widget_key("play-script-action"), action_box,
-                           action_label, action_style) &&
-        ready) {
-        state.script_refresh_delay = 0.0f;
-
-        if (!playing.empty()) {
-            driver->submit_script_stop();
-        } else if (playable) {
-            driver->submit_script_play(state.script_selected,
-                                       state.script_teleport);
-        }
-    }
-
+/** The footer's close control, which drops the window only once the outgoing
+    fades settled. */
+void draw_script_close_button(frame_state &frame, play_state &state,
+                              const rect &footer, bool ready, float opacity) {
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
     const rect close_box =
@@ -605,18 +345,43 @@ void draw_play_script_window(core::state &game, frame_state &frame,
     button_style close_style;
     close_style.alpha = opacity;
 
-    if (engine::ui::button(frame, widget_key("play-script-close"), close_box,
-                           close_label, close_style) &&
-        ready) {
-        state.script_open = false;
-        state.script_dropdown_open = false;
-        state.script_teleport_dropdown_open = false;
+    if (!engine::ui::button(frame, widget_key("play-script-close"), close_box,
+                            close_label, close_style)) {
+        return;
     }
+
+    if (!ready) {
+        return;
+    }
+
+    state.script_open = false;
+    state.script_dropdown_open = false;
+    state.script_teleport_dropdown_open = false;
 }
 
-void draw_script_add_modal(core::state &game, frame_state &frame,
-                           play_state &state, bool open) {
-    const float opacity = std::clamp(state.script_add.current, 0.0f, 1.0f);
+} // namespace
+
+/** The status one script row shows: whether every player already holds it. */
+std::string_view script_status(const play::script_entry &entry,
+                               std::string_view playing) {
+    if (!playing.empty() && entry.name == playing) {
+        return engine::i18n::tr(engine::i18n::key::playScriptPlaying);
+    }
+
+    if (!entry.published) {
+        return engine::i18n::tr(engine::i18n::key::playScriptNotReady);
+    }
+
+    if (entry.synced) {
+        return engine::i18n::tr(engine::i18n::key::playScriptReady);
+    }
+
+    return engine::i18n::tr(engine::i18n::key::playScriptSync);
+}
+
+void draw_play_script_window(core::state &game, frame_state &frame,
+                             play_state &state, bool open) {
+    const float opacity = engine::ui::modal_alpha(state.script.current);
 
     if (opacity <= 0.0f) {
         return;
@@ -628,183 +393,48 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
         return;
     }
 
-    const bool ready = script_ready(state.script_add, open);
+    const bool ready = script_ready(state.script, open);
 
-    std::optional<input_block> guard;
+    /** A dialog still fading out covers the window, so its controls stay dead
+        until the popup is really gone. */
+    const bool modal_open =
+        state.script_add.current > 0.0f || state.script_delete.current > 0.0f;
 
-    if (!ready) {
-        guard.emplace(frame);
+    const engine::ui::modal_scope guard{frame, opacity, !ready || modal_open};
+
+    const rect area =
+        dialog_panel(frame, script_window_box(frame),
+                     engine::i18n::tr(key::playScriptTitle), opacity);
+
+    const script_window_boxes boxes = script_boxes_for(area);
+
+    if (!state.script_teleport_built) {
+        refresh_teleport_options(state, *driver);
     }
 
-    engine::ui::modal_backdrop(frame, opacity);
+    /** The window stays open for a whole playback, so it reads the room on an
+        interval instead of rebuilding its list every frame; the first frame
+        after opening reads it at once. */
+    state.script_refresh_delay -= frame.dt;
 
-    const rect box = script_dialog_box(frame, script_add_dialog_width,
-                                       script_add_dialog_height);
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(key::playScriptAddTitle), opacity);
-
-    /** Rebuilt here rather than every frame: the dialog opens from a click, and
-        the host library cannot change while the room exists. */
-    if (!state.script_library_options) {
-        refresh_library_options(state, *driver);
+    if (!state.script_entries_valid || state.script_refresh_delay <= 0.0f) {
+        refresh_script_entries(state, *driver);
     }
 
-    const std::vector<std::string> &library_options =
-        *state.script_library_options;
-
-    if (!library_options.empty()) {
-        const int index = library_choice_index(state);
-
-        if (state.script_add_choice.empty()) {
-            state.script_add_choice =
-                library_options[static_cast<std::size_t>(index)];
-        }
+    if (!open) {
+        state.script_teleport_built = false;
+        state.script_entries_valid = false;
     }
 
-    const rect dropdown_row{area.x, area.y, area.w, engine::ui::row_height};
+    const play::script_entry *selected =
+        selected_script(state.script_entries, state.script_selected);
 
-    dropdown_state dropdown;
+    draw_script_list_pane(frame, state, boxes, selected, ready, opacity);
 
-    dropdown.open = state.script_dropdown_open;
+    draw_script_details_pane(frame, state, driver, boxes.pane, selected,
+                             state.script_playing_name, ready, opacity);
 
-    dropdown.selected = library_choice_index(state);
-
-    if (!library_options.empty()) {
-        engine::ui::dropdown_button(
-            frame, widget_key("play-script-library"), dropdown_row,
-            library_options[static_cast<std::size_t>(
-                std::clamp(dropdown.selected, 0,
-                           static_cast<int>(library_options.size()) - 1))],
-            dropdown.open, ready, opacity);
-
-        const int picked =
-            dropdown_animated(frame, widget_key("play-script-library"),
-                              dropdown_row, state.script_library_options,
-                              dropdown.selected, dropdown.open, opacity);
-
-        if (picked >= 0) {
-            state.script_add_choice =
-                library_options[static_cast<std::size_t>(picked)];
-        }
-    } else {
-        text_style empty_style = engine::ui::make_text_style(
-            theme::body_size, theme::secondary.scaled_alpha(opacity),
-            text_align::Left, engine::ui::row_height);
-
-        frame.text->draw(*frame.draw,
-                         engine::i18n::tr(key::playScriptLibraryEmpty),
-                         dropdown_row, empty_style);
-    }
-
-    state.script_dropdown_open = dropdown.open;
-
-    const float footer_y = area.y + area.h - theme::modal_footer_height;
-
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
-
-    const bool addable =
-        !state.script_add_choice.empty() && !library_options.empty();
-
-    const dialog_action action =
-        dialog_footer(frame, footer, engine::i18n::tr(key::commonConfirm),
-                      engine::i18n::tr(key::commonCancel), true, addable,
-                      opacity, widget_key("play-script-add-confirm"),
-                      widget_key("play-script-add-cancel"));
-
-    const bool confirmed =
-        dialog_confirmed(frame, action == dialog_action::Confirm);
-
-    const bool cancelled =
-        dialog_cancelled(frame, action == dialog_action::Cancel);
-
-    if (cancelled) {
-        state.script_add_open = false;
-        state.script_add_choice.clear();
-        state.script_dropdown_open = false;
-        state.script_library_options.reset();
-    } else if (confirmed && ready && addable) {
-        driver->submit_script_add(state.script_add_choice);
-
-        state.script_selected = state.script_add_choice;
-        state.script_add_open = false;
-        state.script_dropdown_open = false;
-        state.script_library_options.reset();
-        state.script_refresh_delay = 0.0f;
-    }
-}
-
-void draw_script_delete_modal(core::state &game, frame_state &frame,
-                              play_state &state, bool open) {
-    const float opacity = std::clamp(state.script_delete.current, 0.0f, 1.0f);
-
-    if (opacity <= 0.0f) {
-        return;
-    }
-
-    play::driver *driver = core::active_play_driver(game);
-
-    if (driver == nullptr || !driver->script_available()) {
-        return;
-    }
-
-    const bool ready = script_ready(state.script_delete, open);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
-
-    const rect box = script_dialog_box(frame, script_delete_dialog_width,
-                                       script_delete_dialog_height);
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(key::playScriptDeleteTitle), opacity);
-
-    text_style question_style = engine::ui::make_text_style(
-        theme::body_size, theme::body_text.scaled_alpha(opacity),
-        text_align::Left, 0.0f);
-
-    question_style.wrap = true;
-
-    const std::string_view question =
-        engine::i18n::tr(key::playScriptDeleteConfirm);
-
-    const float question_height =
-        frame.text->measure_height(question, question_style, area.w);
-
-    frame.text->draw(*frame.draw, question,
-                     {area.x, area.y, area.w, question_height},
-
-                     question_style);
-
-    const float footer_y = area.y + area.h - theme::modal_footer_height;
-
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
-
-    const bool removable = !state.script_selected.empty();
-
-    const dialog_action action =
-        dialog_footer(frame, footer, engine::i18n::tr(key::commonDelete),
-                      engine::i18n::tr(key::commonCancel), false, removable,
-                      opacity, widget_key("play-script-delete-confirm"),
-                      widget_key("play-script-delete-cancel"));
-
-    const bool cancelled =
-        dialog_cancelled(frame, action == dialog_action::Cancel);
-
-    if (cancelled) {
-        state.script_delete_open = false;
-    } else if (action == dialog_action::Confirm && ready && removable) {
-        driver->submit_script_remove(state.script_selected);
-
-        state.script_selected.clear();
-        state.script_delete_open = false;
-        state.script_refresh_delay = 0.0f;
-    }
+    draw_script_close_button(frame, state, boxes.footer, ready, opacity);
 }
 
 } // namespace manotete::game::ui

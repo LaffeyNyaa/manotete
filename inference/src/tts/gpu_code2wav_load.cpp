@@ -15,6 +15,40 @@ std::size_t pad(std::size_t bytes) {
     return bytes + ((16u - (bytes & 15u)) & 15u);
 }
 
+/** Accounts one buffer in the arena and creates it, so a device-less load and a
+    real one still walk the arena in the same order. */
+void reserve_buffer(gpu::device *device, std::size_t bytes,
+                    gpu::buffer_kind kind, gpu::buffer_id *slot,
+                    std::size_t *total) {
+    *total += pad(bytes);
+
+    if (device == nullptr) {
+        *slot = 1u;
+        return;
+    }
+
+    *slot = device->create_buffer(bytes, kind, gpu::buffer_owner::Speech);
+}
+
+/** Reserves a buffer and fills it from a packed source, destroying it again if
+    the upload throws so a failed load keeps no allocation of its own. */
+void upload_buffer(gpu::device *device, std::size_t bytes, const void *data,
+                   gpu::buffer_kind kind, gpu::buffer_id *slot,
+                   std::size_t *total) {
+    reserve_buffer(device, bytes, kind, slot, total);
+
+    if (device == nullptr) {
+        return;
+    }
+
+    try {
+        device->buffer_upload(*slot, data, bytes, 0);
+    } catch (...) {
+        device->destroy_buffer(*slot);
+        throw;
+    }
+}
+
 void push_weight(gpu::device *device, const packed_weight &weight,
                  std::uint64_t rows, std::uint64_t row_elems,
                  gpu::buffer_id *slot, ops::weight_type *type,
@@ -25,28 +59,12 @@ void push_weight(gpu::device *device, const packed_weight &weight,
         throw std::runtime_error("invalid waveform decoder weight");
     }
 
-    *total += pad(bytes);
-
     if (type != nullptr) {
         *type = weight.type;
     }
 
-    if (device == nullptr) {
-        *slot = 1u;
-        return;
-    }
-
-    const gpu::buffer_id id = device->create_buffer(
-        bytes, gpu::buffer_kind::Weight, gpu::buffer_owner::Speech);
-
-    try {
-        device->buffer_upload(id, weight.data, bytes, 0);
-    } catch (...) {
-        device->destroy_buffer(id);
-        throw;
-    }
-
-    *slot = id;
+    upload_buffer(device, bytes, weight.data, gpu::buffer_kind::Weight, slot,
+                  total);
 }
 
 void push_param(gpu::device *device, const packed_weight &weight,
@@ -57,24 +75,9 @@ void push_param(gpu::device *device, const packed_weight &weight,
     }
 
     const std::size_t bytes = static_cast<std::size_t>(count) * sizeof(float);
-    *total += pad(bytes);
 
-    if (device == nullptr) {
-        *slot = 1u;
-        return;
-    }
-
-    const gpu::buffer_id id = device->create_buffer(
-        bytes, gpu::buffer_kind::Storage, gpu::buffer_owner::Speech);
-
-    try {
-        device->buffer_upload(id, weight.data, bytes, 0);
-    } catch (...) {
-        device->destroy_buffer(id);
-        throw;
-    }
-
-    *slot = id;
+    upload_buffer(device, bytes, weight.data, gpu::buffer_kind::Storage, slot,
+                  total);
 }
 
 void push_storage(gpu::device *device, std::size_t elements,
@@ -85,15 +88,7 @@ void push_storage(gpu::device *device, std::size_t elements,
         throw std::runtime_error("invalid waveform decoder buffer");
     }
 
-    *total += pad(bytes);
-
-    if (device == nullptr) {
-        *slot = 1u;
-        return;
-    }
-
-    *slot = device->create_buffer(bytes, gpu::buffer_kind::Storage,
-                                  gpu::buffer_owner::Speech);
+    reserve_buffer(device, bytes, gpu::buffer_kind::Storage, slot, total);
 }
 
 void push_affine(gpu::device *device, affine &af, const packed_weight *weight,

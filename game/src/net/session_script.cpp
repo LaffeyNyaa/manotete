@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,9 +27,13 @@ std::vector<std::string> session::script_library() const {
         return names;
     }
 
-    for (const data::script_document &document : game->data->scripts()) {
-        names.push_back(document.name);
-    }
+    const auto &documents = game->data->scripts();
+
+    names.reserve(documents.size());
+
+    std::ranges::transform(
+        documents, std::back_inserter(names),
+        [](const data::script_document &document) { return document.name; });
 
     return names;
 }
@@ -41,18 +47,24 @@ std::vector<play::script_entry> session::script_added() const {
 
     const bool synced = server_detail::scripts_ready(*server_state);
 
-    for (const server_script &published : server_state->scripts) {
-        play::script_entry entry;
+    entries.reserve(server_state->scripts.size());
 
-        entry.name = published.name;
-        entry.scenes = published.scenes;
-        entry.lines = published.lines;
-        entry.added = true;
-        entry.published = published.published && published.pending == 0;
-        entry.synced = entry.published && synced;
+    std::ranges::transform(server_state->scripts, std::back_inserter(entries),
+                           [synced](const server_script &published) {
+                               play::script_entry entry;
 
-        entries.push_back(std::move(entry));
-    }
+                               entry.name = published.name;
+                               entry.scenes = published.scenes;
+                               entry.lines = published.lines;
+                               entry.added = true;
+
+                               entry.published = published.published &&
+                                                 published.pending == 0;
+
+                               entry.synced = entry.published && synced;
+
+                               return entry;
+                           });
 
     return entries;
 }
@@ -60,9 +72,11 @@ std::vector<play::script_entry> session::script_added() const {
 std::vector<std::string> session::script_teleport_scenes() const {
     std::vector<std::string> names;
 
-    for (const play::scene &scene_data : map.scenes) {
-        names.push_back(scene_data.name);
-    }
+    names.reserve(map.scenes.size());
+
+    std::ranges::transform(
+        map.scenes, std::back_inserter(names),
+        [](const play::scene &scene_data) { return scene_data.name; });
 
     return names;
 }

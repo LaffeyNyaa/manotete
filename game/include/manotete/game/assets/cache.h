@@ -39,7 +39,6 @@ class cache {
         the new one is ready. */
     void invalidate(const std::string &path);
 
-    /** Frees the texture of the asset at a path and forgets about it. */
     void drop(const std::string &path);
 
     void clear();

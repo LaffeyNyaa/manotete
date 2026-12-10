@@ -1,0 +1,44 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
+#include "manotete/game/script/package.h"
+
+/** The pieces a script package shares between converting the document to and
+    from its JSON form, writing it out and reading it back: the manifest shape,
+    the two failure constructors and the atomic byte writer. */
+namespace manotete::game::script {
+
+using json = nlohmann::ordered_json;
+
+inline constexpr int package_version = 1;
+inline constexpr const char *manifest_name = "manifest.json";
+inline constexpr const char *asset_prefix = "assets/";
+
+/** One file an import replaces, kept so a later failure can restore it or
+    delete a file that did not exist before. */
+struct pending_write {
+    std::string path;
+    bool had_original = false;
+    std::vector<std::uint8_t> original;
+};
+
+package_result fail(std::string_view key);
+package_result fail_named(std::string_view key, const std::string &name);
+
+bool write_bytes(const std::string &path,
+                 const std::vector<std::uint8_t> &bytes);
+
+json script_to_json(const data::script_document &script);
+json map_to_json(const data::map *map_data);
+const data::map *find_map(const data::store &data, const std::string &id);
+bool script_from_json(const json &root, data::script_document &out);
+
+} // namespace manotete::game::script

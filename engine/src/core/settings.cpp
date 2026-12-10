@@ -1,5 +1,9 @@
 #include "manotete/engine/core/settings.h"
 
+#include <algorithm>
+#include <iterator>
+#include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -7,6 +11,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
@@ -26,6 +31,35 @@ constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
 
 constexpr std::string_view tokenhub_bots_model_id = "hy4-flash";
 constexpr std::string_view deepseek_bots_model_id = "deepseek-flash";
+
+constexpr std::string_view tts_provider_ids[] = {dashscope_provider_id,
+                                                 fishaudio_provider_id};
+
+constexpr std::string_view mt_provider_ids[] = {dashscope_provider_id,
+                                                tokenhub_provider_id};
+
+constexpr std::string_view bots_provider_ids[] = {
+    dashscope_provider_id, tokenhub_provider_id, deepseek_provider_id};
+
+/** A stored provider id is only a hint: the chat endpoint throws on an unknown
+    one, and that throw would escape from a computer player's turn, so an id
+    nobody serves falls back to the default instead of propagating. */
+void reset_unknown_provider(std::string &provider,
+                            std::span<const std::string_view> allowed,
+                            std::string_view field, std::string_view fallback) {
+    if (provider.empty() ||
+        std::ranges::find(allowed, std::string_view{provider}) !=
+
+            allowed.end()) {
+        return;
+    }
+
+    const std::string detail = std::string(field) + ": " + provider;
+
+    log_warning(i18n::key::logUnexpectedError, detail.c_str());
+
+    provider.assign(fallback);
+}
 
 void fill_online_defaults(settings &target) {
     if (target.online_tts_provider.empty()) {
@@ -288,6 +322,15 @@ bool load(settings &target, const std::string &path) {
         }
     }
 
+    reset_unknown_provider(target.online_tts_provider, tts_provider_ids,
+                           "online_tts_provider", dashscope_provider_id);
+
+    reset_unknown_provider(target.online_mt_provider, mt_provider_ids,
+                           "online_mt_provider", dashscope_provider_id);
+
+    reset_unknown_provider(target.bots_provider, bots_provider_ids,
+                           "bots_provider", dashscope_provider_id);
+
     fill_online_defaults(target);
 
     return true;
@@ -325,27 +368,30 @@ bool save(const settings &source, const std::string &path) {
 
         json roles = json::array();
 
-        for (const lobby_role &entry : source.lobby_roles) {
-            json item;
-            item["character_id"] = entry.character_id;
-            item["unique"] = entry.unique;
-            roles.push_back(item);
-        }
+        std::ranges::transform(source.lobby_roles, std::back_inserter(roles),
+                               [](const lobby_role &entry) {
+                                   json item;
+                                   item["character_id"] = entry.character_id;
+                                   item["unique"] = entry.unique;
+                                   return item;
+                               });
 
         root["lobby_roles"] = roles;
 
         json servers = json::array();
 
-        for (const lobby_server &entry : source.lobby_servers) {
-            if (entry.address.empty()) {
-                continue;
-            }
+        const auto has_address = [](const lobby_server &entry) {
+            return !entry.address.empty();
+        };
 
-            json item;
-            item["address"] = entry.address;
-            item["name"] = entry.name;
-            servers.push_back(item);
-        }
+        std::ranges::transform(
+            source.lobby_servers | std::views::filter(has_address),
+            std::back_inserter(servers), [](const lobby_server &entry) {
+                json item;
+                item["address"] = entry.address;
+                item["name"] = entry.name;
+                return item;
+            });
 
         root["lobby_servers"] = servers;
 

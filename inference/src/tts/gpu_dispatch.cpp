@@ -9,7 +9,7 @@ namespace manotete::inference::tts {
 
 namespace {
 
-constexpr std::uint32_t copy_groups(std::uint64_t count) {
+std::uint32_t copy_groups(std::uint64_t count) {
     return static_cast<std::uint32_t>((count + 63u) / 64u);
 }
 

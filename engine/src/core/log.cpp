@@ -5,7 +5,10 @@
 #include <cstddef>
 #include <cstdio>
 #include <ctime>
+#include <iterator>
+#include <memory>
 #include <mutex>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -97,38 +100,45 @@ std::string log_file_name(const calendar &stamp) {
 /** Removes every log file older than the newest `max_log_files` of them. */
 void prune_logs(const std::string &directory, const std::string &current) {
     int count = 0;
-    char **found = SDL_GlobDirectory(directory.c_str(), "*.log", 0, &count);
+
+    const auto release = [](char **list) { SDL_free(list); };
+
+    std::unique_ptr<char *, decltype(release)> found(
+        SDL_GlobDirectory(directory.c_str(), "*.log", 0, &count), release);
 
     if (found == nullptr) {
         return;
     }
 
     std::vector<std::string> names;
+    names.reserve(static_cast<std::size_t>(count));
 
-    for (int index = 0; index < count; ++index) {
-        if (found[index] != nullptr) {
-            names.emplace_back(found[index]);
-        }
-    }
+    const auto present = [](char *name) { return name != nullptr; };
 
-    SDL_free(found);
+    std::ranges::transform(
+        std::views::counted(found.get(), static_cast<std::ptrdiff_t>(count)) |
+            std::views::filter(present),
+        std::back_inserter(names),
+        [](char *name) { return std::string(name); });
 
     if (names.size() <= max_log_files) {
         return;
     }
 
-    std::sort(names.begin(), names.end(),
-              [](const std::string &left, const std::string &right) {
-                  return left > right;
-              });
+    std::ranges::sort(names,
+                      [](const std::string &left, const std::string &right) {
+                          return left > right;
+                      });
 
-    for (std::size_t index = max_log_files; index < names.size(); ++index) {
-        if (names[index] == current) {
-            continue;
-        }
+    std::ranges::for_each(names | std::views::drop(max_log_files),
+                          [&directory, &current](const std::string &name) {
+                              if (name == current) {
+                                  return;
+                              }
 
-        platform::file::remove(platform::file::join(directory, names[index]));
-    }
+                              platform::file::remove(
+                                  platform::file::join(directory, name));
+                          });
 }
 
 /** Writes one composed line straight to the console. The game's own lines
@@ -142,9 +152,9 @@ void console_write(log_level level, const std::string &line) {
 }
 
 void print_console(log_level level, const std::vector<std::string> &lines) {
-    for (const std::string &line : lines) {
+    std::ranges::for_each(lines, [level](const std::string &line) {
         console_write(level, line);
-    }
+    });
 }
 
 void append_line(SDL_IOStream *stream, const std::string &line) {
@@ -209,9 +219,9 @@ class log_state {
             }
 
             if (open_ && stream_ != nullptr) {
-                for (const std::string &line : lines) {
+                std::ranges::for_each(lines, [this](const std::string &line) {
                     append_line(stream_, line);
-                }
+                });
             }
         } catch (const std::exception &) {
         } catch (...) {
@@ -346,6 +356,10 @@ std::vector<std::string> log_format_lines(log_level level,
 
 void log_write(log_level level, const char *text) {
     state().write(level, text);
+}
+
+void log_message(log_level level, std::string_view key) {
+    log_write(level, i18n::tr(key).data());
 }
 
 void log_close() { state().close(); }

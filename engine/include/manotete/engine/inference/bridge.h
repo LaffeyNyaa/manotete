@@ -102,6 +102,8 @@ class bridge {
   private:
     struct impl;
 
+    /** Adopts a session this class opened itself. Private because a public
+        signature taking the state would hand `impl` out through the header. */
     explicit bridge(std::unique_ptr<impl> state);
 
     std::unique_ptr<impl> impl_;

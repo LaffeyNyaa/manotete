@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -53,6 +54,11 @@ class resource_store {
     int find_hash(const std::uint8_t hash[hash_size]) const;
     resource_entry *at(std::size_t index);
 
+    /** The catalogued entries in the order add() produced them, which is also
+        the index every caller hands in; the vector itself stays inside the
+        store, so inspecting the catalog cannot reorder or extend it. */
+    std::span<const resource_entry> entries() const;
+
     const resource_entry *find_rel(std::uint32_t owner,
                                    std::string_view rel) const;
 
@@ -77,6 +83,15 @@ class resource_store {
         second time. */
     void note_verified(const std::uint8_t hash[hash_size], std::string_view rel,
                        std::uint32_t size);
+
+    /** Writes bytes that were just hashed against `hash` into this content's
+        cache file and records the verdict, returning its path, or an empty
+        string when the digest does not match or the write fails. A downloaded
+        file and the serving room's received upload both land here, so neither
+        path can start trusting a file the other one would have rejected. */
+    std::string store_verified(const std::uint8_t hash[hash_size],
+                               std::string_view rel,
+                               const std::vector<std::uint8_t> &bytes);
 
     /** Whether a cache file is still being verified, so a miss may not be
         final yet. */
@@ -121,8 +136,6 @@ class resource_store {
                        std::uint32_t chunk_count, std::uint32_t total_size,
                        std::uint32_t offset, const std::uint8_t *data,
                        std::uint32_t size, bool *out_completed);
-
-    std::vector<resource_entry> entries;
 
   private:
     struct impl;

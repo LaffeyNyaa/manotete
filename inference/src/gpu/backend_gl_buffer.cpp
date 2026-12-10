@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <new>
 
 #include "manotete/inference/gpu/backend_gl_state.h"
@@ -14,9 +15,11 @@ bool gl_buffer_create(backend_state *state, buffer *record) {
         return false;
     }
 
-    auto *buffer = new (std::nothrow) gl_buffer();
+    std::unique_ptr<gl_buffer> buffer;
 
-    if (buffer == nullptr) {
+    try {
+        buffer = std::make_unique<gl_buffer>();
+    } catch (const std::bad_alloc &) {
         return false;
     }
 
@@ -31,11 +34,10 @@ bool gl_buffer_create(backend_state *state, buffer *record) {
 
     if (gl_get_error() != gl_no_error) {
         gl_delete_buffers(1, &buffer->name);
-        delete buffer;
         return false;
     }
 
-    record->backend = buffer;
+    record->backend = buffer.release();
     return true;
 }
 
@@ -47,11 +49,13 @@ void gl_buffer_destroy(backend_state *state, buffer *record) {
         return;
     }
 
+    std::unique_ptr<gl_buffer> owned(buffer);
+
     if (gl_ensure_current(gl)) {
         gl_delete_buffers(1, &buffer->name);
     }
 
-    delete buffer;
+    owned.reset();
     record->backend = nullptr;
 }
 

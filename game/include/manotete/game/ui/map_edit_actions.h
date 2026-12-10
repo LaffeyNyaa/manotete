@@ -43,7 +43,6 @@ void draw_context_menu(core::state &game, engine::ui::frame_state &frame,
 void draw_modals(core::state &game, engine::ui::frame_state &frame,
                  map_state &view);
 
-/** Draws the map's music list window and the track actions it offers. */
 void draw_map_music_modal(core::state &game, engine::ui::frame_state &frame,
                           map_state &view);
 

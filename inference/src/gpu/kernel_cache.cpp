@@ -80,14 +80,17 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
                 continue;
             }
 
-            void *blob = nullptr;
+            void *exported = nullptr;
             std::size_t blob_size = 0;
             std::uint32_t format = 0;
 
-            if (!backend_ops.kernel_binary_export(&state, entry.backend, &blob,
-                                                  &blob_size, &format)) {
+            if (!backend_ops.kernel_binary_export(
+                    &state, entry.backend, &exported, &blob_size, &format)) {
                 continue;
             }
+
+            const std::unique_ptr<unsigned char[]> blob(
+                static_cast<unsigned char *>(exported));
 
             char file_name[192];
 
@@ -105,9 +108,8 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
             header.format = format;
             header.size = static_cast<std::uint32_t>(blob_size);
             std::memcpy(buffer.data(), &header, sizeof(header));
-            std::memcpy(buffer.data() + sizeof(header), blob, blob_size);
+            std::memcpy(buffer.data() + sizeof(header), blob.get(), blob_size);
             cache_write(path, buffer.data(), total);
-            delete[] static_cast<unsigned char *>(blob);
         }
     }
 
@@ -137,12 +139,15 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
     void *kernel = nullptr;
 
     if (cache_read(path, data) && data.size() >= sizeof(kernel_blob)) {
-        const auto *header = reinterpret_cast<const kernel_blob *>(data.data());
+        kernel_blob header{};
 
-        if (header->magic == blob_magic && header->version == blob_version &&
-            header->size == data.size() - sizeof(*header)) {
-            backend_ops.kernel_binary_import(&state, header->format, header + 1,
-                                             header->size, &kernel);
+        std::memcpy(&header, data.data(), sizeof header);
+
+        if (header.magic == blob_magic && header.version == blob_version &&
+            header.size == data.size() - sizeof header) {
+            backend_ops.kernel_binary_import(&state, header.format,
+                                             data.data() + sizeof header,
+                                             header.size, &kernel);
         }
     }
 

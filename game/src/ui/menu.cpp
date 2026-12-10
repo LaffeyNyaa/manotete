@@ -53,7 +53,7 @@ struct menu_entry {
     void (*action)(core::state &);
 };
 
-constexpr menu_entry left_rows[] = {
+const menu_entry left_rows[] = {
     {"menu-new", engine::i18n::key::menuNewGame,
      [](core::state &game) { net::lobby_enter_new(game); }},
 
@@ -68,7 +68,7 @@ constexpr menu_entry left_rows[] = {
      [](core::state &game) { game.app->stop(); }},
 };
 
-constexpr menu_entry right_rows[] = {
+const menu_entry right_rows[] = {
     {"menu-characters", engine::i18n::key::menuCharacterEditor,
      [](core::state &game) { editor::enter_character_list(game); }},
 

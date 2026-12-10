@@ -267,6 +267,177 @@ data::tts_tone bot_tone_from_token(std::string_view token) {
     return entry != nullptr ? entry->tone : data::tts_tone::Default;
 }
 
+/** Records one outcome the model reads back without naming a value for the
+    window; the two lists stay parallel, so a kind that carries a parameter
+    appends through the sibling below instead. */
+void record_kind(bot_action &action, std::string text,
+                 bot_tool_result_kind kind) {
+    action.results.push_back(std::move(text));
+    action.result_kinds.push_back(kind);
+}
+
+/** Records one outcome together with the scene, expression or tone token it was
+    about, which the window localizes from. */
+void record_param(bot_action &action, std::string text,
+                  bot_tool_result_kind kind, std::string param) {
+    action.results.push_back(std::move(text));
+    action.result_params.push_back(std::move(param));
+    action.result_kinds.push_back(kind);
+}
+
+/** The scenes of one path joined in walking order, the way the model reads them
+    back. */
+std::string path_names(const data::map &map_data,
+                       const std::vector<std::int32_t> &path) {
+    std::string names;
+
+    for (std::size_t index = 0; index < path.size(); ++index) {
+        if (index > 0) {
+            names += ", ";
+        }
+
+        const std::size_t step = static_cast<std::size_t>(path[index]);
+
+        names += map_data.scenes[step].name;
+    }
+
+    return names;
+}
+
+/** `move_to_adjacent_scene`: the request resolves against the map the same way
+    a peer's move does, and only a neighbour of the scene the bot stood in when
+    it replied is accepted. */
+void apply_move_call(bot_action &action, const data::map &map_data,
+                     std::int32_t scene,
+                     const engine::online::chat_tool_call &call_data) {
+    const std::string requested = string_argument(call_data.arguments, "scene");
+
+    const std::size_t target = scene_index_folded(map_data, requested);
+
+    if (target == SIZE_MAX) {
+        record_kind(action, "Unknown scene.",
+                    bot_tool_result_kind::UnknownScene);
+
+        return;
+    }
+
+    if (scene < 0 ||
+        static_cast<std::size_t>(scene) >= map_data.scenes.size() ||
+        !map_data.scene_is_adjacent(static_cast<std::size_t>(scene), target)) {
+        record_kind(action, "That scene is not adjacent to you.",
+                    bot_tool_result_kind::NotAdjacent);
+
+        return;
+    }
+
+    action.move = true;
+    action.scene = static_cast<std::int32_t>(target);
+
+    record_param(action, "You moved to " + map_data.scenes[target].name + ".",
+                 bot_tool_result_kind::Moved, map_data.scenes[target].name);
+}
+
+/** `query_path_to_scene`: a scene the bot already stands in needs no trip, and
+    a disconnected one reports the failure with the requested name. */
+void apply_path_call(bot_action &action, const data::map &map_data,
+                     std::int32_t scene,
+                     const engine::online::chat_tool_call &call_data) {
+    const std::string requested = string_argument(call_data.arguments, "scene");
+
+    const std::size_t target = scene_index_folded(map_data, requested);
+
+    if (target == SIZE_MAX) {
+        record_kind(action, "Unknown scene.",
+                    bot_tool_result_kind::UnknownScene);
+
+        return;
+    }
+
+    if (target == static_cast<std::size_t>(scene)) {
+        record_param(
+            action, "You are already in " + map_data.scenes[target].name + ".",
+            bot_tool_result_kind::AlreadyThere, map_data.scenes[target].name);
+
+        return;
+    }
+
+    const std::vector<std::int32_t> path =
+        bot_path_to_scene(map_data, scene, static_cast<std::int32_t>(target));
+
+    if (path.empty()) {
+        record_param(
+            action, "No path leads to " + map_data.scenes[target].name + ".",
+            bot_tool_result_kind::PathNone, map_data.scenes[target].name);
+
+        return;
+    }
+
+    const std::string names = path_names(map_data, path);
+
+    record_param(action, "The path is: " + names + ".",
+                 bot_tool_result_kind::PathFound, names);
+}
+
+/** `switch_expression`: the character's own expression list decides, so a name
+    it never defined is rejected rather than silently ignored. */
+void apply_expression_call(bot_action &action,
+                           const std::vector<std::string> &expressions,
+                           const engine::online::chat_tool_call &call_data) {
+    const std::string requested =
+        string_argument(call_data.arguments, "expression");
+
+    const auto found =
+        std::find(expressions.begin(), expressions.end(), requested);
+
+    if (found == expressions.end()) {
+        record_kind(action, "Unknown expression.",
+                    bot_tool_result_kind::UnknownExpression);
+
+        return;
+    }
+
+    action.expression = true;
+
+    action.expression_index =
+        static_cast<std::uint32_t>(found - expressions.begin());
+
+    record_param(action, "Your expression is now " + *found + ".",
+                 bot_tool_result_kind::ExpressionSet, *found);
+}
+
+/** `set_delivery_tone`: an absent tone clears the sticky one, and an unknown
+    token is refused while naming the tones the tool offers. */
+void apply_tone_call(bot_action &action,
+                     const engine::online::chat_tool_call &call_data) {
+    const std::string requested = string_argument(call_data.arguments, "tone");
+
+    const tone_token_entry *entry = tone_token_find(requested);
+
+    if (requested.empty()) {
+        action.tone_set = true;
+        action.tone = data::tts_tone::Default;
+
+        record_param(action, "Tone cleared.", bot_tool_result_kind::ToneCleared,
+                     "");
+
+        return;
+    }
+
+    if (entry == nullptr) {
+        record_kind(action,
+                    "Unknown tone. Available tones: " + tone_token_list() + ".",
+                    bot_tool_result_kind::UnknownTone);
+
+        return;
+    }
+
+    action.tone_set = true;
+    action.tone = entry->tone;
+
+    record_param(action, "Tone set to " + requested + ".",
+                 bot_tool_result_kind::ToneSet, requested);
+}
+
 bot_action
 bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
                      const data::map &map_data, std::int32_t scene,
@@ -275,159 +446,22 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
 
     for (const engine::online::chat_tool_call &call_data : calls) {
         if (call_data.name == "move_to_adjacent_scene") {
-            const std::string requested =
-                string_argument(call_data.arguments, "scene");
-
-            const std::size_t target = scene_index_folded(map_data, requested);
-
-            if (target == SIZE_MAX) {
-                action.results.push_back("Unknown scene.");
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::UnknownScene);
-            } else if (scene < 0 ||
-                       static_cast<std::size_t>(scene) >=
-                           map_data.scenes.size() ||
-                       !map_data.scene_is_adjacent(
-                           static_cast<std::size_t>(scene), target)) {
-                action.results.push_back("That scene is not adjacent to you.");
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::NotAdjacent);
-            } else {
-                action.move = true;
-                action.scene = static_cast<std::int32_t>(target);
-
-                action.results.push_back("You moved to " +
-                                         map_data.scenes[target].name + ".");
-
-                action.result_params.push_back(map_data.scenes[target].name);
-                action.result_kinds.push_back(bot_tool_result_kind::Moved);
-            }
-
+            apply_move_call(action, map_data, scene, call_data);
             continue;
         }
 
         if (call_data.name == "query_path_to_scene") {
-            const std::string requested =
-                string_argument(call_data.arguments, "scene");
-
-            const std::size_t target = scene_index_folded(map_data, requested);
-
-            if (target == SIZE_MAX) {
-                action.results.push_back("Unknown scene.");
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::UnknownScene);
-            } else if (target == static_cast<std::size_t>(scene)) {
-                action.results.push_back("You are already in " +
-                                         map_data.scenes[target].name + ".");
-
-                action.result_params.push_back(map_data.scenes[target].name);
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::AlreadyThere);
-            } else {
-                const std::vector<std::int32_t> path = bot_path_to_scene(
-                    map_data, scene, static_cast<std::int32_t>(target));
-
-                if (path.empty()) {
-                    action.results.push_back("No path leads to " +
-                                             map_data.scenes[target].name +
-                                             ".");
-
-                    action.result_params.push_back(
-                        map_data.scenes[target].name);
-
-                    action.result_kinds.push_back(
-                        bot_tool_result_kind::PathNone);
-                } else {
-                    std::string names;
-
-                    for (std::size_t index = 0; index < path.size(); ++index) {
-                        if (index > 0) {
-                            names += ", ";
-                        }
-
-                        const std::size_t step =
-                            static_cast<std::size_t>(path[index]);
-
-                        names += map_data.scenes[step].name;
-                    }
-
-                    action.results.push_back("The path is: " + names + ".");
-                    action.result_params.push_back(names);
-
-                    action.result_kinds.push_back(
-                        bot_tool_result_kind::PathFound);
-                }
-            }
-
+            apply_path_call(action, map_data, scene, call_data);
             continue;
         }
 
         if (call_data.name == "switch_expression") {
-            const std::string requested =
-                string_argument(call_data.arguments, "expression");
-
-            const auto found =
-                std::find(expressions.begin(), expressions.end(), requested);
-
-            if (found == expressions.end()) {
-                action.results.push_back("Unknown expression.");
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::UnknownExpression);
-            } else {
-                action.expression = true;
-
-                action.expression_index =
-                    static_cast<std::uint32_t>(found - expressions.begin());
-
-                action.results.push_back("Your expression is now " + *found +
-                                         ".");
-
-                action.result_params.push_back(*found);
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::ExpressionSet);
-            }
-
+            apply_expression_call(action, expressions, call_data);
             continue;
         }
 
         if (call_data.name == "set_delivery_tone") {
-            const std::string requested =
-                string_argument(call_data.arguments, "tone");
-
-            const tone_token_entry *entry = tone_token_find(requested);
-
-            if (requested.empty()) {
-                action.tone_set = true;
-                action.tone = data::tts_tone::Default;
-
-                action.results.push_back("Tone cleared.");
-                action.result_params.push_back("");
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::ToneCleared);
-            } else if (entry == nullptr) {
-                action.results.push_back("Unknown tone. Available tones: " +
-                                         tone_token_list() + ".");
-
-                action.result_kinds.push_back(
-                    bot_tool_result_kind::UnknownTone);
-            } else {
-                action.tone_set = true;
-                action.tone = entry->tone;
-
-                action.results.push_back("Tone set to " + requested + ".");
-
-                action.result_params.push_back(requested);
-
-                action.result_kinds.push_back(bot_tool_result_kind::ToneSet);
-            }
-
+            apply_tone_call(action, call_data);
             continue;
         }
 
@@ -438,9 +472,8 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
             continue;
         }
 
-        action.results.push_back("Unknown tool.");
-        action.result_params.push_back(call_data.name);
-        action.result_kinds.push_back(bot_tool_result_kind::UnknownTool);
+        record_param(action, "Unknown tool.", bot_tool_result_kind::UnknownTool,
+                     call_data.name);
     }
 
     return action;

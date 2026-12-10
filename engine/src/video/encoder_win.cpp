@@ -121,6 +121,52 @@ void fill_video_type(IMFMediaType *type, const GUID &subtype, int width,
     MFSetAttributeRatio(type, MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
 }
 
+bool create_locked_buffer(com_ptr<IMFMediaBuffer> &buffer, DWORD byte_count,
+                          BYTE *&data) {
+    if (FAILED(MFCreateMemoryBuffer(byte_count, buffer.put()))) {
+        return false;
+    }
+
+    DWORD capacity = 0;
+
+    if (FAILED(buffer->Lock(&data, &capacity, nullptr))) {
+        return false;
+    }
+
+    if (data == nullptr || capacity < byte_count) {
+        buffer->Unlock();
+        return false;
+    }
+
+    return true;
+}
+
+bool finish_sample(com_ptr<IMFMediaBuffer> &buffer, com_ptr<IMFSample> &sample,
+                   DWORD byte_count) {
+    if (FAILED(buffer->Unlock()) ||
+        FAILED(buffer->SetCurrentLength(byte_count))) {
+        return false;
+    }
+
+    if (FAILED(MFCreateSample(sample.put())) ||
+        FAILED(sample->AddBuffer(buffer.get()))) {
+        return false;
+    }
+
+    return true;
+}
+
+bool write_timed_sample(IMFSinkWriter *writer, DWORD stream, IMFSample *sample,
+                        std::int64_t start, std::int64_t duration) {
+    if (FAILED(sample->SetSampleTime(start)) ||
+        FAILED(sample->SetSampleDuration(duration)) ||
+        FAILED(writer->WriteSample(stream, sample))) {
+        return false;
+    }
+
+    return true;
+}
+
 class windows_encoder final : public platform_encoder {
   public:
     ~windows_encoder() override {
@@ -199,20 +245,9 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
     const DWORD byte_count = static_cast<DWORD>(pixel_count * 4u);
 
     com_ptr<IMFMediaBuffer> buffer;
-
-    if (FAILED(MFCreateMemoryBuffer(byte_count, buffer.put()))) {
-        return fail(encoder_error::VideoFailed);
-    }
-
     BYTE *destination = nullptr;
-    DWORD capacity = 0;
 
-    if (FAILED(buffer->Lock(&destination, &capacity, nullptr))) {
-        return fail(encoder_error::VideoFailed);
-    }
-
-    if (destination == nullptr || capacity < byte_count) {
-        buffer->Unlock();
+    if (!create_locked_buffer(buffer, byte_count, destination)) {
         return fail(encoder_error::VideoFailed);
     }
 
@@ -223,27 +258,17 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
         destination[index * 4 + 3] = rgba[index * 4 + 3];
     }
 
-    if (FAILED(buffer->Unlock()) ||
-        FAILED(buffer->SetCurrentLength(byte_count))) {
-        return fail(encoder_error::VideoFailed);
-    }
-
     com_ptr<IMFSample> sample;
 
-    if (FAILED(MFCreateSample(sample.put())) ||
-        FAILED(sample->AddBuffer(buffer.get()))) {
+    if (!finish_sample(buffer, sample, byte_count)) {
         return fail(encoder_error::VideoFailed);
     }
 
     const std::int64_t timestamp = frame_index_ * time_base / frame_rate_;
     const std::int64_t duration = time_base / frame_rate_;
 
-    if (FAILED(sample->SetSampleTime(timestamp)) ||
-        FAILED(sample->SetSampleDuration(duration))) {
-        return fail(encoder_error::VideoFailed);
-    }
-
-    if (FAILED(writer_->WriteSample(video_stream_, sample.get()))) {
+    if (!write_timed_sample(writer_.get(), video_stream_, sample.get(),
+                            timestamp, duration)) {
         return fail(encoder_error::VideoFailed);
     }
 
@@ -273,34 +298,17 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
             static_cast<DWORD>(chunk * audio_channels * sizeof(std::int16_t));
 
         com_ptr<IMFMediaBuffer> buffer;
-
-        if (FAILED(MFCreateMemoryBuffer(byte_count, buffer.put()))) {
-            return fail(encoder_error::AudioFailed);
-        }
-
         BYTE *destination = nullptr;
-        DWORD capacity = 0;
 
-        if (FAILED(buffer->Lock(&destination, &capacity, nullptr))) {
-            return fail(encoder_error::AudioFailed);
-        }
-
-        if (destination == nullptr || capacity < byte_count) {
-            buffer->Unlock();
+        if (!create_locked_buffer(buffer, byte_count, destination)) {
             return fail(encoder_error::AudioFailed);
         }
 
         std::memcpy(destination, pcm + offset * audio_channels, byte_count);
 
-        if (FAILED(buffer->Unlock()) ||
-            FAILED(buffer->SetCurrentLength(byte_count))) {
-            return fail(encoder_error::AudioFailed);
-        }
-
         com_ptr<IMFSample> sample;
 
-        if (FAILED(MFCreateSample(sample.put())) ||
-            FAILED(sample->AddBuffer(buffer.get()))) {
+        if (!finish_sample(buffer, sample, byte_count)) {
             return fail(encoder_error::AudioFailed);
         }
 
@@ -308,9 +316,8 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
         audio_frames_ += static_cast<std::int64_t>(chunk);
         const std::int64_t end = audio_frames_ * time_base / audio_rate;
 
-        if (FAILED(sample->SetSampleTime(start)) ||
-            FAILED(sample->SetSampleDuration(end - start)) ||
-            FAILED(writer_->WriteSample(audio_stream_, sample.get()))) {
+        if (!write_timed_sample(writer_.get(), audio_stream_, sample.get(),
+                                start, end - start)) {
             return fail(encoder_error::AudioFailed);
         }
 

@@ -35,7 +35,6 @@ class task_pool {
     std::size_t pending() const;
 
   private:
-    /** Opaque implementation state, defined in the matching source file. */
     struct impl;
     std::unique_ptr<impl> impl_;
 };

@@ -114,19 +114,14 @@ void draw_config_window(frame_state &frame, core::state &game,
         }
 
         const fields::stage which = stage_of(dialog);
-        const float opacity = std::clamp(modal.fade, 0.0f, 1.0f);
-
-        engine::ui::modal_backdrop(frame, opacity);
+        const float opacity = engine::ui::modal_alpha(modal.fade);
 
         const rect panel{(frame.dp_width - fields::panel_width) * 0.5f,
                          (frame.dp_height - height) * 0.5f, fields::panel_width,
                          height};
 
-        std::optional<input_block> guard;
-
-        if (!settled(modal) || state.voices.open) {
-            guard.emplace(frame);
-        }
+        const engine::ui::modal_scope guard{
+            frame, opacity, !settled(modal) || state.voices.open};
 
         const rect content =
             dialog_panel(frame, panel,

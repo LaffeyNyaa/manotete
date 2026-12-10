@@ -1,7 +1,10 @@
 #include "manotete/engine/online/tokenhub.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <ranges>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,13 +43,16 @@ constexpr language_code language_codes[] = {
 };
 
 std::string target_code(std::string_view language) {
-    for (const language_code &entry : language_codes) {
-        if (entry.name == language) {
-            return std::string(entry.code);
-        }
+    const auto entry = std::ranges::find_if(
+        language_codes, [language](const language_code &candidate) {
+            return candidate.name == language;
+        });
+
+    if (entry == std::ranges::end(language_codes)) {
+        return std::string(language);
     }
 
-    return std::string(language);
+    return std::string(entry->code);
 }
 
 bool service_error(const nlohmann::json &body) {
@@ -123,8 +129,7 @@ bool tokenhub_client::translate(const std::string &api_key,
         if (terms != nullptr && term_count > 0) {
             nlohmann::json references = nlohmann::json::array();
 
-            const std::size_t count =
-                term_count < reference_limit ? term_count : reference_limit;
+            const std::size_t count = std::min(term_count, reference_limit);
 
             for (std::size_t index = 0; index < count; ++index) {
                 nlohmann::json reference;
@@ -137,33 +142,23 @@ bool tokenhub_client::translate(const std::string &api_key,
             body["references"] = std::move(references);
         }
 
-        std::string response;
+        const request_detail::json_exchange exchange =
+            request_detail::exchange_json(
+                impl_->http,
+                request_detail::json_request(base_url, translation_path,
+                                             api_key, body),
+                cancelled);
 
-        const http_result result = impl_->http.post(
-            request_detail::json_request(base_url, translation_path, api_key,
-                                         body),
-            cancelled,
-            [&response](std::string_view bytes) { response.append(bytes); });
-
-        if (result.cancelled || !result.completed) {
+        if (!exchange.completed || service_error(exchange.body)) {
             return false;
         }
 
-        if (cancelled && cancelled()) {
-            return false;
-        }
-
-        const nlohmann::json parsed =
-            nlohmann::json::parse(response, nullptr, false);
-
-        if (parsed.is_discarded() ||
-            request_detail::status_failed(result.status) ||
-            service_error(parsed)) {
-            return false;
-        }
-
-        return read_content(parsed, out_text);
+        return read_content(exchange.body, out_text);
+    } catch (const std::exception &error) {
+        request_detail::log_unexpected(error);
+        return false;
     } catch (...) {
+        request_detail::log_unexpected();
         return false;
     }
 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <string_view>
 
@@ -44,9 +45,9 @@ bool frame_state::consume_key(std::uint32_t keycode) {
 
 float caret_opacity(frame_state &frame, widget_state &state, bool focused,
                     bool selecting, bool restart) {
-    constexpr float period = 1.0f;
-    constexpr float fade_speed = 5.0f;
-    constexpr float tau = 2.0f * std::numbers::pi_v<float>;
+    const float period = 1.0f;
+    const float fade_speed = 5.0f;
+    const float tau = 2.0f * std::numbers::pi_v<float>;
 
     if (!focused) {
         state.caret_focused = false;
@@ -354,5 +355,34 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
 
     return activated;
 }
+
+float modal_alpha(float opacity) { return std::clamp(opacity, 0.0f, 1.0f); }
+
+struct modal_scope::impl {
+    frame_state &frame;
+    bool blocking;
+    bool saved;
+
+    impl(frame_state &target, float opacity, bool block_input)
+        : frame(target), blocking(block_input),
+          saved(block_input ? target.interactive : true) {
+        modal_backdrop(frame, opacity);
+
+        if (blocking) {
+            frame.interactive = false;
+        }
+    }
+
+    ~impl() {
+        if (blocking) {
+            frame.interactive = saved;
+        }
+    }
+};
+
+modal_scope::modal_scope(frame_state &target, float opacity, bool block_input)
+    : impl_(std::make_unique<impl>(target, opacity, block_input)) {}
+
+modal_scope::~modal_scope() = default;
 
 } // namespace manotete::engine::ui

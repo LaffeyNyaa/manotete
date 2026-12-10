@@ -182,25 +182,41 @@ int android_keyboard_height() {
     return height > 0 ? height : 0;
 }
 
+/** Caches the keyboard height because reading it crosses into the activity's
+    Java layer, which is too expensive to repeat every frame. */
+class keyboard_probe {
+  public:
+    int height() {
+        const std::uint64_t now = SDL_GetTicksNS();
+
+        if (last_query_ns_ != 0 && now - last_query_ns_ < query_interval_ns) {
+            return height_;
+        }
+
+        last_query_ns_ = now;
+        height_ = android_keyboard_height();
+
+        return height_;
+    }
+
+  private:
+    std::uint64_t last_query_ns_ = 0;
+    int height_ = 0;
+};
+
+keyboard_probe &probe() {
+    static keyboard_probe instance;
+
+    return instance;
+}
+
 #endif
 
 } // namespace
 
 int on_screen_keyboard_height() {
 #if defined(SDL_PLATFORM_ANDROID)
-    static std::uint64_t last_query_ns = 0;
-    static int height = 0;
-
-    const std::uint64_t now = SDL_GetTicksNS();
-
-    if (last_query_ns != 0 && now - last_query_ns < query_interval_ns) {
-        return height;
-    }
-
-    last_query_ns = now;
-    height = android_keyboard_height();
-
-    return height;
+    return probe().height();
 #else
     return 0;
 #endif

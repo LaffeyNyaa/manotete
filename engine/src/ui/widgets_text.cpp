@@ -1,6 +1,8 @@
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -20,6 +22,340 @@ using core::utf8_codepoints_before;
 using core::utf8_next;
 using core::utf8_previous;
 
+namespace {
+
+/** Rebuilds the bullet run a password field paints; the field caches it because
+    the run only changes with the code point count of the real text, which a
+    frame that merely moves the caret must not pay for. */
+void refresh_password_mask(widget_state &state, const std::string &text) {
+    const std::size_t codepoints = utf8_codepoints_before(text, text.size());
+
+    if (state.mask_codepoints == codepoints) {
+        return;
+    }
+
+    state.mask.clear();
+    state.mask.reserve(codepoints * 3u);
+
+    for (std::size_t index = 0; index < codepoints; ++index) {
+        state.mask += "\xE2\x80\xA2";
+    }
+
+    state.mask_codepoints = codepoints;
+}
+
+/** The layout offset one byte of the real text occupies in the run the field
+    paints: a password field lays out a three-byte bullet per code point, so the
+    two offsets differ even though they name the same caret. */
+std::size_t shown_offset(bool password, const std::string &text,
+                         std::size_t byte) {
+    if (!password) {
+        return byte;
+    }
+
+    return utf8_codepoints_before(text, byte) * 3u;
+}
+
+/** The byte of the real text under one layout offset of the painted run. */
+std::size_t text_offset(bool password, const std::string &text,
+                        std::size_t shown_byte) {
+    if (!password) {
+        return shown_byte;
+    }
+
+    return utf8_byte_at(text, shown_byte / 3u);
+}
+
+/** The caret byte the pointer landed on, resolved from the painted run back to
+    the real text. */
+std::size_t pointer_caret(frame_state &frame, const widget_state &state,
+                          const rect &content, std::string_view shown,
+                          const text_style &style, bool password,
+                          const std::string &text) {
+    const std::size_t shown_byte = frame.text->caret_index(
+        shown, style, frame.mouse.x - content.x + state.scroll);
+
+    return text_offset(password, text, shown_byte);
+}
+
+/** Backspace: the selection first, then one code point before the caret. */
+void erase_backward(std::string &text, widget_state &state, bool &changed) {
+    if (erase_selected_text(text, state.caret, state.anchor)) {
+        changed = true;
+        return;
+    }
+
+    if (state.caret == 0) {
+        return;
+    }
+
+    const std::size_t begin = utf8_previous(text, state.caret);
+
+    text.erase(begin, state.caret - begin);
+    state.caret = begin;
+    state.anchor = begin;
+    changed = true;
+}
+
+/** Delete: the selection first, then one code point after the caret. */
+void erase_forward(std::string &text, widget_state &state, bool &changed) {
+    if (erase_selected_text(text, state.caret, state.anchor)) {
+        changed = true;
+        return;
+    }
+
+    if (state.caret >= text.size()) {
+        return;
+    }
+
+    const std::size_t end = utf8_next(text, state.caret);
+
+    text.erase(state.caret, end - state.caret);
+    changed = true;
+}
+
+/** Moves the caret for one cursor key, dropping the anchor unless Shift extends
+    the selection. */
+void move_caret(std::uint32_t keycode, bool extend, std::string &text,
+                widget_state &state) {
+    if (keycode == SDLK_LEFT) {
+        state.caret = utf8_previous(text, state.caret);
+    } else if (keycode == SDLK_RIGHT) {
+        state.caret = utf8_next(text, state.caret);
+    } else if (keycode == SDLK_HOME) {
+        state.caret = 0;
+    } else {
+        state.caret = text.size();
+    }
+
+    if (!extend) {
+        state.anchor = state.caret;
+    }
+}
+
+/** The Ctrl shortcuts of a field: select all, copy, cut and paste. A copy still
+    runs on a plain C because the platform clipboard must keep the selection
+    even when only the cut erases it. */
+void clipboard_key(const key_event &key, std::string &text, widget_state &state,
+                   std::size_t max_length, text_charset charset,
+                   bool &changed) {
+    if ((key.modifiers & SDL_KMOD_CTRL) == 0) {
+        return;
+    }
+
+    switch (key.keycode) {
+    case SDLK_A:
+        select_all(text, state.caret, state.anchor);
+        return;
+
+    case SDLK_V: {
+        const std::optional<std::string> pasted = clipboard_text();
+
+        if (pasted && text_insert(text, state.caret, state.anchor, *pasted,
+                                  max_length, charset)) {
+            changed = true;
+        }
+
+        return;
+    }
+    default:
+        break;
+    }
+
+    if (!copy_selection(text, state.caret, state.anchor)) {
+        return;
+    }
+
+    if (key.keycode == SDLK_X) {
+        erase_selected_text(text, state.caret, state.anchor);
+        changed = true;
+    }
+}
+
+/** One key press applied to the focused field. */
+void apply_field_key(const key_event &key, std::string &text,
+                     widget_state &state, std::size_t max_length,
+                     text_charset charset, text_input_result &result) {
+    const bool extend = (key.modifiers & SDL_KMOD_SHIFT) != 0;
+
+    switch (key.keycode) {
+    case SDLK_BACKSPACE:
+        erase_backward(text, state, result.changed);
+        break;
+    case SDLK_DELETE:
+        erase_forward(text, state, result.changed);
+        break;
+    case SDLK_LEFT:
+    case SDLK_RIGHT:
+    case SDLK_HOME:
+    case SDLK_END:
+        move_caret(key.keycode, extend, text, state);
+        break;
+    case SDLK_A:
+    case SDLK_C:
+    case SDLK_X:
+    case SDLK_V:
+        clipboard_key(key, text, state, max_length, charset, result.changed);
+        break;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+        result.submitted = true;
+        break;
+    default:
+        break;
+    }
+}
+
+/** Applies this frame's keys and typed text to the focused field; the input
+    method owns the keys while it is composing, so the keys wait then. */
+void edit_focused_field(frame_state &frame, bool focused, std::string &text,
+                        widget_state &state, std::size_t max_length,
+                        text_charset charset, text_input_result &result) {
+    if (!focused) {
+        return;
+    }
+
+    result.focused = true;
+
+    if (frame.composition.empty()) {
+        for (const key_event &key : frame.keys) {
+            apply_field_key(key, text, state, max_length, charset, result);
+        }
+    }
+
+    if (frame.text_input.empty()) {
+        return;
+    }
+
+    if (text_insert(text, state.caret, state.anchor, frame.text_input,
+                    max_length, charset)) {
+        result.changed = true;
+    }
+
+    frame.text_input.clear();
+}
+
+/** Scrolls the field so the caret stays inside its content box. */
+void follow_caret(widget_state &state, float caret_x, float width) {
+    if (caret_x - state.scroll > width) {
+        state.scroll = caret_x - width;
+    }
+
+    if (caret_x - state.scroll < 0.0f) {
+        state.scroll = caret_x;
+    }
+
+    if (state.scroll < 0.0f) {
+        state.scroll = 0.0f;
+    }
+}
+
+/** Paints the selection highlight behind the text; the caller clipped the draw
+    list to the content box already. */
+void paint_selection(frame_state &frame, const widget_state &state,
+                     const rect &content, std::string_view shown,
+                     const text_style &style, bool password,
+                     const std::string &text, float alpha) {
+    const text_selection span = selection_span(state.caret, state.anchor);
+
+    const float from = frame.text->caret_offset(
+        shown, style, shown_offset(password, text, span.begin));
+
+    const float to = frame.text->caret_offset(
+        shown, style, shown_offset(password, text, span.end));
+
+    frame.draw->fill({content.x + from - state.scroll, content.y - 2.0f,
+                      to - from, content.h + 4.0f},
+
+                     theme::accent.scaled_alpha(alpha));
+}
+
+/** The pointer half of a field: it takes the focus on a press, extends the
+    selection while the pointer drags and releases the edit when it lifts;
+    reports whether this frame's press landed inside the field. */
+bool begin_pointer(frame_state &frame, widget_id id, widget_state &state,
+                   const rect &content, std::string_view shown,
+                   const text_style &style, bool password,
+                   const std::string &text, bool hot) {
+    bool clicked = false;
+
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        begin_pointer_edit(frame, id, state);
+        clicked = true;
+
+        const std::size_t landed =
+            pointer_caret(frame, state, content, shown, style, password, text);
+
+        state.caret = landed;
+        state.anchor = landed;
+    }
+
+    // The latch waits for the pointer to move away from where it went down;
+    // measuring against the content origin latched every press inside the box,
+    // so a plain click became a selection drag. Both axes count, like the
+    // multi-line area.
+    update_drag_latch(frame, id, state, true);
+
+    if (state.dragging && frame.mouse_down) {
+        const std::size_t dragged =
+            pointer_caret(frame, state, content, shown, style, password, text);
+
+        state.caret = dragged;
+    }
+
+    release_pointer_edit(frame, id, state);
+
+    return clicked;
+}
+
+/** Paints the field under the text: its face, the selection, the run it shows,
+    the composition it is composing unless the password hides it, and the caret
+    at `caret`. */
+void draw_field(frame_state &frame, widget_id id, const rect &box,
+                const rect &content, widget_state &state,
+                std::string_view shown, const text_style &style, bool password,
+                const std::string &text, float caret, const caret_paint &paint,
+                bool focused, float alpha) {
+    text_field_frame(frame, box, state, focused, true, alpha);
+
+    frame.draw->push_clip(content);
+
+    if (paint.selecting) {
+        paint_selection(frame, state, content, shown, style, password, text,
+                        alpha);
+    }
+
+    text_style visible = style;
+    visible.tint = theme::body_text.scaled_alpha(alpha);
+
+    frame.text->draw(*frame.draw, shown,
+
+                     {content.x - state.scroll, content.y,
+                      content.w + state.scroll, content.h},
+
+                     visible);
+
+    // A password must not reveal the input method's provisional text.
+    if (!frame.composition.empty() && !password) {
+        frame.text->draw(*frame.draw, frame.composition,
+                         {content.x + caret, content.y, content.w, content.h},
+
+                         visible);
+    }
+
+    const rect caret_box{content.x + caret, content.y, 1.0f, content.h};
+
+    if (focused) {
+        publish_text_focus(frame, id, box, caret_box);
+    }
+
+    draw_caret(frame, caret_box, paint.blink, alpha);
+
+    frame.draw->pop_clip();
+}
+
+} // namespace
+
 bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
                  std::string_view inserted, std::size_t max_length,
                  text_charset charset) {
@@ -27,11 +363,9 @@ bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
     std::string_view accepted = inserted;
 
     if (charset == text_charset::Digits) {
-        for (const char value : inserted) {
-            if (value >= '0' && value <= '9') {
-                filtered += value;
-            }
-        }
+        std::ranges::copy_if(
+            inserted, std::back_inserter(filtered),
+            [](char value) { return value >= '0' && value <= '9'; });
 
         accepted = filtered;
     }
@@ -64,335 +398,51 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     // The screen can replace the text while the field is focused, so the
     // offsets have to be clamped before an erase relies on them.
-    if (state.caret > text.size()) {
-        state.caret = text.size();
-    }
-
-    if (state.anchor > text.size()) {
-        state.anchor = text.size();
-    }
+    clamp_text_offsets(text, state.caret, state.anchor);
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
-
-    const float padding = text_box_padding_x;
-    const float vertical = text_box_padding_y;
 
     const text_style style =
         make_text_style(18, theme::body_text, text_align::Left);
 
     const bool hot = frame.hot(box);
-    bool clicked = false;
 
     const bool focused =
         frame.focus_id == id && frame.interactive && !frame.blocked;
 
     // A field that lost the focus must drop its selection, or the highlight
     // would outlive the editing session and paint over an idle field.
-    if (!focused && state.caret != state.anchor) {
-        state.anchor = state.caret;
-    }
+    drop_idle_selection(state, focused);
 
-    const rect content = box.inset(padding, vertical, padding, vertical);
+    const rect content = text_content_box(box);
 
     if (password) {
-        const std::size_t codepoints =
-            utf8_codepoints_before(text, text.size());
-
-        if (state.mask_codepoints != codepoints) {
-            state.mask.clear();
-            state.mask.reserve(codepoints * 3u);
-
-            for (std::size_t index = 0; index < codepoints; ++index) {
-                state.mask += "\xE2\x80\xA2";
-            }
-
-            state.mask_codepoints = codepoints;
-        }
+        refresh_password_mask(state, text);
     }
 
     const std::string_view shown =
         password ? std::string_view(state.mask) : std::string_view(text);
 
-    // The field edits byte offsets of the real text but lays out the bullets.
-    const auto shown_caret = [&](std::size_t byte) {
-        return password ? utf8_codepoints_before(text, byte) * 3u : byte;
-    };
-
-    const auto text_caret = [&](std::size_t shown_byte) {
-        return password ? utf8_byte_at(text, shown_byte / 3u) : shown_byte;
-    };
-
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-        frame.focus_id = id;
-        frame.focus_clicked = true;
-        clicked = true;
-
-        state.caret = text_caret(frame.text->caret_index(
-            shown, style, frame.mouse.x - content.x + state.scroll));
-
-        state.anchor = state.caret;
-        state.dragging = false;
-    }
-
-    if (frame.pressed_id == id && frame.mouse_down && !state.dragging &&
-        std::abs(frame.mouse.x - content.x) > 2.0f) {
-        state.dragging = true;
-    }
-
-    if (state.dragging && frame.mouse_down) {
-        state.caret = text_caret(frame.text->caret_index(
-            shown, style, frame.mouse.x - content.x + state.scroll));
-    }
-
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
-        state.dragging = false;
-    }
+    const bool clicked = begin_pointer(frame, id, state, content, shown, style,
+                                       password, text, hot);
 
     // The typed flag has to be read before the input is consumed, or the caret
     // restart below would miss the frame the character arrives on.
     const bool typed = !frame.text_input.empty();
 
-    if (focused) {
-        result.focused = true;
+    edit_focused_field(frame, focused, text, state, max_length, charset,
+                       result);
 
-        // The input method owns the keys while it is composing.
-        if (frame.composition.empty()) {
-            for (const key_event &key : frame.keys) {
-                const bool extend = (key.modifiers & SDL_KMOD_SHIFT) != 0;
+    const caret_paint paint =
+        caret_paint_of(frame, state, focused, clicked, typed);
 
-                switch (key.keycode) {
-                case SDLK_BACKSPACE:
-                    if (state.caret != state.anchor) {
-                        const std::size_t begin =
-                            std::min(state.caret, state.anchor);
+    const float caret_x = frame.text->caret_offset(
+        shown, style, shown_offset(password, text, state.caret));
 
-                        const std::size_t end =
-                            std::max(state.caret, state.anchor);
+    follow_caret(state, caret_x, content.w);
 
-                        text.erase(begin, end - begin);
-                        state.caret = begin;
-                        state.anchor = begin;
-                        result.changed = true;
-                    } else if (state.caret > 0) {
-                        const std::size_t begin =
-                            utf8_previous(text, state.caret);
-
-                        text.erase(begin, state.caret - begin);
-                        state.caret = begin;
-                        state.anchor = begin;
-                        result.changed = true;
-                    }
-
-                    break;
-                case SDLK_DELETE:
-                    if (state.caret != state.anchor) {
-                        const std::size_t begin =
-                            std::min(state.caret, state.anchor);
-
-                        const std::size_t end =
-                            std::max(state.caret, state.anchor);
-
-                        text.erase(begin, end - begin);
-                        state.caret = begin;
-                        state.anchor = begin;
-                        result.changed = true;
-                    } else if (state.caret < text.size()) {
-                        const std::size_t end = utf8_next(text, state.caret);
-                        text.erase(state.caret, end - state.caret);
-                        result.changed = true;
-                    }
-
-                    break;
-                case SDLK_LEFT:
-                    state.caret = utf8_previous(text, state.caret);
-
-                    if (!extend) {
-                        state.anchor = state.caret;
-                    }
-
-                    break;
-                case SDLK_RIGHT:
-                    state.caret = utf8_next(text, state.caret);
-
-                    if (!extend) {
-                        state.anchor = state.caret;
-                    }
-
-                    break;
-                case SDLK_HOME:
-                    state.caret = 0;
-
-                    if (!extend) {
-                        state.anchor = 0;
-                    }
-
-                    break;
-                case SDLK_END:
-                    state.caret = text.size();
-
-                    if (!extend) {
-                        state.anchor = text.size();
-                    }
-
-                    break;
-                case SDLK_A:
-                    if ((key.modifiers & SDL_KMOD_CTRL) != 0) {
-                        state.anchor = 0;
-                        state.caret = text.size();
-                    }
-
-                    break;
-                case SDLK_C:
-                case SDLK_X:
-                    if ((key.modifiers & SDL_KMOD_CTRL) != 0 &&
-                        state.caret != state.anchor) {
-                        const std::size_t begin =
-                            std::min(state.caret, state.anchor);
-
-                        const std::size_t end =
-                            std::max(state.caret, state.anchor);
-
-                        const std::string copied =
-                            text.substr(begin, end - begin);
-
-                        SDL_SetClipboardText(copied.c_str());
-
-                        if (key.keycode == SDLK_X) {
-                            text.erase(begin, end - begin);
-                            state.caret = begin;
-                            state.anchor = begin;
-                            result.changed = true;
-                        }
-                    }
-
-                    break;
-                case SDLK_V:
-                    if ((key.modifiers & SDL_KMOD_CTRL) != 0) {
-                        char *clipboard = SDL_GetClipboardText();
-
-                        if (clipboard != nullptr) {
-                            const std::string_view pasted(clipboard);
-
-                            if (text_insert(text, state.caret, state.anchor,
-                                            pasted, max_length, charset)) {
-                                result.changed = true;
-                            }
-
-                            SDL_free(clipboard);
-                        }
-                    }
-
-                    break;
-                case SDLK_RETURN:
-                case SDLK_KP_ENTER:
-                    result.submitted = true;
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-
-        if (!frame.text_input.empty()) {
-            if (text_insert(text, state.caret, state.anchor, frame.text_input,
-                            max_length, charset)) {
-                result.changed = true;
-            }
-
-            frame.text_input.clear();
-        }
-    }
-
-    const bool selecting = focused && state.caret != state.anchor;
-
-    const float blink = caret_opacity(
-        frame, state, focused || clicked, selecting,
-        clicked || typed || !frame.composition.empty() || caret_restart(frame));
-
-    const float caret_x =
-        frame.text->caret_offset(shown, style, shown_caret(state.caret));
-
-    if (caret_x - state.scroll > content.w) {
-        state.scroll = caret_x - content.w;
-    }
-
-    if (caret_x - state.scroll < 0.0f) {
-        state.scroll = caret_x;
-    }
-
-    if (state.scroll < 0.0f) {
-        state.scroll = 0.0f;
-    }
-
-    const float caret = caret_x - state.scroll;
-
-    frame.approach(state.focus, focused ? 1.0f : 0.0f, hover_speed);
-
-    frame.draw->fill_rounded(
-        box,
-        mix(theme::input, theme::input_focus, state.focus).scaled_alpha(alpha),
-        corners{theme::input_radius});
-
-    frame.draw->stroke(box,
-                       mix(theme::border, theme::border_focus, state.focus)
-                           .scaled_alpha(alpha),
-                       corners{theme::input_radius}, theme::stroke);
-
-    frame.draw->push_clip(content);
-
-    if (selecting) {
-        const std::size_t begin = std::min(state.caret, state.anchor);
-        const std::size_t end = std::max(state.caret, state.anchor);
-
-        const float from =
-            frame.text->caret_offset(shown, style, shown_caret(begin));
-
-        const float to =
-            frame.text->caret_offset(shown, style, shown_caret(end));
-
-        frame.draw->fill({content.x + from - state.scroll, content.y - 2.0f,
-                          to - from, content.h + 4.0f},
-
-                         theme::accent.scaled_alpha(alpha));
-    }
-
-    text_style visible = style;
-    visible.tint = theme::body_text.scaled_alpha(alpha);
-
-    frame.text->draw(*frame.draw, shown,
-
-                     {content.x - state.scroll, content.y,
-                      content.w + state.scroll, content.h},
-
-                     visible);
-
-    // A password must not reveal the input method's provisional text.
-    if (!frame.composition.empty() && !password) {
-        frame.text->draw(*frame.draw, frame.composition,
-                         {content.x + caret, content.y, content.w, content.h},
-
-                         visible);
-    }
-
-    if (focused) {
-        frame.text_focus_id = id;
-        frame.text_focus_box = box;
-        frame.text_focus_cursor = content.x + caret - box.x;
-
-        frame.text_focus_caret = {content.x + caret, content.y, 1.0f,
-                                  content.h};
-    }
-
-    if (blink > 0.0f) {
-        frame.draw->fill({content.x + caret, content.y, 1.0f, content.h},
-
-                         theme::body_text.with_alpha(static_cast<std::uint8_t>(
-                             std::lround(blink * 255.0f * alpha))));
-    }
-
-    frame.draw->pop_clip();
+    draw_field(frame, id, box, content, state, shown, style, password, text,
+               caret_x - state.scroll, paint, focused, alpha);
 
     return result;
 }

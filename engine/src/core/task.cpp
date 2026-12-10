@@ -1,7 +1,11 @@
 #include "manotete/engine/core/task.h"
 
+#include <deque>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -15,7 +19,6 @@ namespace {
 struct task_node {
     task_pool::job work;
     task_pool::job discard;
-    task_node *next = nullptr;
 };
 
 void run_guarded(std::string_view stage_key, std::string_view unknown_key,
@@ -39,14 +42,32 @@ struct task_pool::impl {
     std::vector<SDL_Thread *> threads;
     SDL_Mutex *mutex = nullptr;
     SDL_Condition *condition = nullptr;
-    task_node *queue_head = nullptr;
-    task_node *queue_tail = nullptr;
-    task_node *done_head = nullptr;
-    task_node *done_tail = nullptr;
+    std::deque<task_node> queue;
+    std::deque<task_node> done_queue;
     std::size_t queued = 0;
     std::size_t running = 0;
     std::size_t done = 0;
     bool stopping = false;
+
+    /** Stopping and joining here, not in the task_pool destructor, is what
+        makes a constructor that throws after starting some workers safe: the
+        workers hold a pointer to this impl, so it must join on the way out. */
+    ~impl() { stop_workers(); }
+
+    void stop_workers() {
+        if (mutex != nullptr && condition != nullptr) {
+            SDL_LockMutex(mutex);
+            stopping = true;
+            SDL_BroadcastCondition(condition);
+            SDL_UnlockMutex(mutex);
+        }
+
+        for (SDL_Thread *thread : threads) {
+            SDL_WaitThread(thread, nullptr);
+        }
+
+        threads.clear();
+    }
 
     static int SDLCALL worker(void *userdata) {
         impl *state = static_cast<impl *>(userdata);
@@ -54,7 +75,7 @@ struct task_pool::impl {
         SDL_LockMutex(state->mutex);
 
         for (;;) {
-            while (!state->stopping && state->queue_head == nullptr) {
+            while (!state->stopping && state->queue.empty()) {
                 SDL_WaitCondition(state->condition, state->mutex);
             }
 
@@ -62,12 +83,8 @@ struct task_pool::impl {
                 break;
             }
 
-            task_node *node = state->queue_head;
-            state->queue_head = node->next;
-
-            if (state->queue_head == nullptr) {
-                state->queue_tail = nullptr;
-            }
+            task_node node = std::move(state->queue.front());
+            state->queue.pop_front();
 
             --state->queued;
             ++state->running;
@@ -75,20 +92,12 @@ struct task_pool::impl {
             SDL_UnlockMutex(state->mutex);
 
             run_guarded(i18n::key::logQueuedTaskFailed,
-                        i18n::key::logQueuedTaskFailedUnknown, node->work);
+                        i18n::key::logQueuedTaskFailedUnknown, node.work);
 
             SDL_LockMutex(state->mutex);
 
             --state->running;
-            node->next = nullptr;
-
-            if (state->done_tail != nullptr) {
-                state->done_tail->next = node;
-            } else {
-                state->done_head = node;
-            }
-
-            state->done_tail = node;
+            state->done_queue.push_back(std::move(node));
             ++state->done;
         }
 
@@ -99,21 +108,13 @@ struct task_pool::impl {
 
 namespace {
 
-void drain(task_node **head, task_node **tail, std::size_t *count) {
-    task_node *node = *head;
-
-    while (node != nullptr) {
-        task_node *next = node->next;
-
+void drain(std::deque<task_node> &nodes, std::size_t *count) {
+    for (task_node &node : nodes) {
         run_guarded(i18n::key::logDiscardedTaskFailed,
-                    i18n::key::logDiscardedTaskFailedUnknown, node->discard);
-
-        delete node;
-        node = next;
+                    i18n::key::logDiscardedTaskFailedUnknown, node.discard);
     }
 
-    *head = nullptr;
-    *tail = nullptr;
+    nodes.clear();
     *count = 0;
 }
 
@@ -169,24 +170,18 @@ task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
 }
 
 task_pool::~task_pool() {
-    if (impl_->mutex != nullptr && impl_->condition != nullptr) {
-        SDL_LockMutex(impl_->mutex);
-        impl_->stopping = true;
-        SDL_BroadcastCondition(impl_->condition);
-        SDL_UnlockMutex(impl_->mutex);
-    }
-
-    for (SDL_Thread *thread : impl_->threads) {
-        SDL_WaitThread(thread, nullptr);
-    }
+    impl_->stop_workers();
 
     SDL_LockMutex(impl_->mutex);
-    drain(&impl_->queue_head, &impl_->queue_tail, &impl_->queued);
-    drain(&impl_->done_head, &impl_->done_tail, &impl_->done);
+    drain(impl_->queue, &impl_->queued);
+    drain(impl_->done_queue, &impl_->done);
     SDL_UnlockMutex(impl_->mutex);
 
     SDL_DestroyMutex(impl_->mutex);
     SDL_DestroyCondition(impl_->condition);
+
+    impl_->mutex = nullptr;
+    impl_->condition = nullptr;
 }
 
 bool task_pool::submit(job work, job discard) {
@@ -194,23 +189,20 @@ bool task_pool::submit(job work, job discard) {
         return false;
     }
 
-    auto *node = new task_node{std::move(work), std::move(discard), nullptr};
-
     SDL_LockMutex(impl_->mutex);
 
     if (impl_->stopping) {
         SDL_UnlockMutex(impl_->mutex);
-        delete node;
         return false;
     }
 
-    if (impl_->queue_tail != nullptr) {
-        impl_->queue_tail->next = node;
-    } else {
-        impl_->queue_head = node;
+    try {
+        impl_->queue.push_back(task_node{std::move(work), std::move(discard)});
+    } catch (...) {
+        SDL_UnlockMutex(impl_->mutex);
+        throw;
     }
 
-    impl_->queue_tail = node;
     ++impl_->queued;
     SDL_SignalCondition(impl_->condition);
     SDL_UnlockMutex(impl_->mutex);
@@ -218,27 +210,20 @@ bool task_pool::submit(job work, job discard) {
 }
 
 bool task_pool::poll() {
+    task_node node;
+    bool collected = false;
+
     SDL_LockMutex(impl_->mutex);
-    task_node *node = impl_->done_head;
 
-    if (node != nullptr) {
-        impl_->done_head = node->next;
-
-        if (impl_->done_head == nullptr) {
-            impl_->done_tail = nullptr;
-        }
-
+    if (!impl_->done_queue.empty()) {
+        node = std::move(impl_->done_queue.front());
+        impl_->done_queue.pop_front();
         --impl_->done;
+        collected = true;
     }
 
     SDL_UnlockMutex(impl_->mutex);
-
-    if (node == nullptr) {
-        return false;
-    }
-
-    delete node;
-    return true;
+    return collected;
 }
 
 std::size_t task_pool::pending() const {

@@ -149,20 +149,12 @@ bool entity_present(const store &data, package_kind kind,
     }
 
     if (kind == package_kind::Map) {
-        for (const map &item : data.maps()) {
-            if (item.id == id) {
-                return true;
-            }
-        }
-    } else {
-        for (const character &item : data.characters()) {
-            if (item.id == id) {
-                return true;
-            }
-        }
+        return std::ranges::find(data.maps(), id, &map::id) !=
+               data.maps().end();
     }
 
-    return false;
+    return std::ranges::find(data.characters(), id, &character::id) !=
+           data.characters().end();
 }
 
 package_result import_entity(const store &data, const std::string &package_path,

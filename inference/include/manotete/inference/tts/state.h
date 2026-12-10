@@ -43,9 +43,7 @@ inline constexpr int stream_chunk_frames = 8;
 inline constexpr int penalty_window = 64;
 
 /** Leading prompt rows fixed by language and speaker alone. */
-inline int prompt_prefix_rows(const float *speaker_embd) {
-    return prompt_head_rows + (speaker_embd != nullptr ? 1 : 0);
-}
+int prompt_prefix_rows(const float *speaker_embd);
 
 /** Internal data block, not a class: host buffers reused across the frames of
     one utterance; each is grown with `fit` and never shrinks while the model
@@ -85,12 +83,10 @@ struct runtime {
 /** Loads the backbone archive into the backbone struct. */
 void backbone_load(backbone &bb, sampling_config &sampling, const char *path);
 
-/** Releases every weight owned by one transformer block. */
 void block_destroy(model::transformer_block &layer);
 
 void backbone_destroy(backbone &bb);
 
-/** Clears the backbone cache, the generation position and the arena. */
 void backbone_reset(backbone &bb, runtime &execution);
 
 /** Computes the vocabulary logits of an already normalized hidden state. */
@@ -128,7 +124,6 @@ int predictor_step(predictor &pred, runtime &execution, const float *h_state,
                    int code0, std::uint32_t seed, std::int32_t *codes,
                    float *feedback);
 
-/** Resets all predictor caches and sampling state. */
 void predictor_reset(predictor &pred, runtime &execution);
 
 /** Encodes 24 hz samples into a speaker voice print. */
@@ -143,7 +138,6 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
 /** Frees a buffer returned by audio_load. */
 void audio_free(float *samples);
 
-/** Resets all waveform decoder states. */
 void code2wav_reset(decoder &weights, persistence &state, runtime &execution);
 
 /** Decodes group major codes[g][t] for t in [0, frame_count) into PCM. */

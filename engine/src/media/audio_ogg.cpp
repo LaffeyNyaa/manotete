@@ -101,8 +101,8 @@ long tell_ogg_memory(void *source) {
     return static_cast<long>(static_cast<ogg_memory_file *>(source)->position);
 }
 
-const ov_callbacks ogg_memory_callbacks = {read_ogg_memory, seek_ogg_memory,
-                                           close_ogg_memory, tell_ogg_memory};
+constexpr ov_callbacks ogg_memory_callbacks = {
+    read_ogg_memory, seek_ogg_memory, close_ogg_memory, tell_ogg_memory};
 
 /** Owns one decoded OGG file so the open, format lookup and close cannot drift
     apart between the length query and the two decoders. */
@@ -375,7 +375,7 @@ void encode_ogg(const std::string &path, const float *samples,
         }
     };
 
-    constexpr int block_size = 1024;
+    const int block_size = 1024;
 
     for (std::size_t offset = 0; offset < frame_count; offset += block_size) {
         const std::size_t remaining = frame_count - offset;

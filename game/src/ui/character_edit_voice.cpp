@@ -26,7 +26,6 @@ constexpr float channel_gap = 8.0f;
 constexpr float side_button_extra = 8.0f;
 constexpr int label_size = 16;
 
-/** The file name part of a path. */
 std::string_view file_name(std::string_view path) {
     const std::size_t slash = path.find_last_of("/\\");
 

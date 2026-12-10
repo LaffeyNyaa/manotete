@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -42,8 +43,7 @@ void model_release(model_state &state) {
     translate::gpu_detach(state.gpu);
     model::weight_destroy(state.token_embd);
     model::weight_destroy(state.output);
-    delete[] state.output_norm;
-    state.output_norm = nullptr;
+    state.output_norm.reset();
 
     if (state.layers != nullptr) {
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
@@ -53,18 +53,15 @@ void model_release(model_state &state) {
             model::weight_destroy(layer.attn_k);
             model::weight_destroy(layer.attn_v);
             model::weight_destroy(layer.attn_output);
-            delete[] layer.attn_q_norm;
-            layer.attn_q_norm = nullptr;
-            delete[] layer.attn_k_norm;
-            layer.attn_k_norm = nullptr;
+            layer.attn_q_norm.reset();
+            layer.attn_k_norm.reset();
             model::weight_destroy(layer.ffn_norm);
             model::weight_destroy(layer.ffn_gate);
             model::weight_destroy(layer.ffn_up);
             model::weight_destroy(layer.ffn_down);
         }
 
-        delete[] state.layers;
-        state.layers = nullptr;
+        state.layers.reset();
     }
 
     if (state.caches != nullptr) {
@@ -72,18 +69,15 @@ void model_release(model_state &state) {
             state.caches[i].destroy();
         }
 
-        delete[] state.caches;
-        state.caches = nullptr;
+        state.caches.reset();
     }
 
-    delete[] state.arena_buffer;
-    state.arena_buffer = nullptr;
-    delete[] state.logits;
-    state.logits = nullptr;
+    state.arena_buffer.reset();
+    state.logits.reset();
 }
 
 void model_load(model_state &state, const std::string &path) {
-    constexpr std::size_t arena_bytes = 48U * 1024U * 1024U;
+    const std::size_t arena_bytes = 48U * 1024U * 1024U;
 
     try {
         model::gguf ctx(path);
@@ -170,8 +164,11 @@ void model_load(model_state &state, const std::string &path) {
             model::weight_load(ctx, "output.weight", state.output);
         }
 
-        state.layers = new model::transformer_block[state.n_layer]();
-        state.caches = new ops::kv_cache[state.n_layer]();
+        state.layers = std::make_unique<model::transformer_block[]>(
+            static_cast<std::size_t>(state.n_layer));
+
+        state.caches = std::make_unique<ops::kv_cache[]>(
+            static_cast<std::size_t>(state.n_layer));
 
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
             if (state.caches[i].init(static_cast<int>(state.n_kv_head),
@@ -224,9 +221,13 @@ void model_load(model_state &state, const std::string &path) {
 
         state.n_ff = static_cast<std::uint32_t>(ctx.tensor(*ffn_index).dims[1]);
 
-        state.arena_buffer = new unsigned char[arena_bytes];
-        state.logits = new float[state.vocab_size];
-        state.arena = ops::arena(state.arena_buffer, arena_bytes);
+        state.arena_buffer =
+            std::make_unique_for_overwrite<unsigned char[]>(arena_bytes);
+
+        state.logits = std::make_unique_for_overwrite<float[]>(
+            static_cast<std::size_t>(state.vocab_size));
+
+        state.arena = ops::arena(state.arena_buffer.get(), arena_bytes);
     } catch (...) {
         model_release(state);
         throw;

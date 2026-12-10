@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -103,47 +104,37 @@ struct voice_reverb::impl {
     float wall_tail = 0.0f;
 
     impl() {
-        for (std::size_t index = 0; index < wall_comb_count; ++index) {
-            wall_combs[index].buffer.assign(wall_comb_delays[index], 0.0f);
-        }
+        std::ranges::transform(
+            wall_comb_delays, wall_combs.begin(), [](std::size_t delay) {
+                return comb_filter{std::vector<float>(delay, 0.0f)};
+            });
 
-        for (std::size_t index = 0; index < wall_allpass_count; ++index) {
-            wall_allpasses[index].buffer.assign(wall_allpass_delays[index],
-                                                0.0f);
-        }
+        std::ranges::transform(
+            wall_allpass_delays, wall_allpasses.begin(), [](std::size_t delay) {
+                return allpass_filter{std::vector<float>(delay, 0.0f)};
+            });
 
-        for (std::size_t index = 0; index < indoor_comb_count; ++index) {
-            indoor_combs[index].buffer.assign(indoor_comb_delays[index], 0.0f);
-        }
+        std::ranges::transform(
+            indoor_comb_delays, indoor_combs.begin(), [](std::size_t delay) {
+                return comb_filter{std::vector<float>(delay, 0.0f)};
+            });
 
-        for (std::size_t index = 0; index < indoor_allpass_count; ++index) {
-            indoor_allpasses[index].buffer.assign(indoor_allpass_delays[index],
-                                                  0.0f);
-        }
+        std::ranges::transform(indoor_allpass_delays, indoor_allpasses.begin(),
+                               [](std::size_t delay) {
+                                   return allpass_filter{
+                                       std::vector<float>(delay, 0.0f)};
+                               });
 
         indoor_echo_line.assign(indoor_echo_delay, 0.0f);
     }
 
     void clear() {
-        for (comb_filter &comb : wall_combs) {
-            clear_comb(comb);
-        }
+        std::ranges::for_each(wall_combs, &impl::clear_comb);
+        std::ranges::for_each(wall_allpasses, &impl::clear_allpass);
+        std::ranges::for_each(indoor_combs, &impl::clear_comb);
+        std::ranges::for_each(indoor_allpasses, &impl::clear_allpass);
 
-        for (allpass_filter &allpass : wall_allpasses) {
-            clear_allpass(allpass);
-        }
-
-        for (comb_filter &comb : indoor_combs) {
-            clear_comb(comb);
-        }
-
-        for (allpass_filter &allpass : indoor_allpasses) {
-            clear_allpass(allpass);
-        }
-
-        for (float &sample : indoor_echo_line) {
-            sample = 0.0f;
-        }
+        std::ranges::fill(indoor_echo_line, 0.0f);
 
         indoor_echo_cursor = 0;
         wall_input = 0.0f;
@@ -211,18 +202,14 @@ struct voice_reverb::impl {
     }
 
     static void clear_comb(comb_filter &comb) {
-        for (float &sample : comb.buffer) {
-            sample = 0.0f;
-        }
+        std::ranges::fill(comb.buffer, 0.0f);
 
         comb.cursor = 0;
         comb.damped = 0.0f;
     }
 
     static void clear_allpass(allpass_filter &allpass) {
-        for (float &sample : allpass.buffer) {
-            sample = 0.0f;
-        }
+        std::ranges::fill(allpass.buffer, 0.0f);
 
         allpass.cursor = 0;
     }

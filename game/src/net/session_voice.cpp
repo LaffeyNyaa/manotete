@@ -21,26 +21,21 @@ constexpr std::size_t retained_voice_limit = 128;
 constexpr std::size_t retained_voice_bytes_limit = 32 * 1024 * 1024;
 
 bool history_mentions(const play::room &target, std::uint32_t utterance) {
-    for (const play::history_line &line : target.history) {
-        for (const std::uint32_t id : line.utterances) {
-            if (id == utterance) {
-                return true;
-            }
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        target.history, [utterance](const play::history_line &line) {
+            return std::ranges::find(line.utterances, utterance) !=
+                   line.utterances.end();
+        });
 }
 
 const retained_voice *find_retained_voice(const session &session_data,
                                           std::uint32_t utterance) {
-    for (const retained_voice &entry : session_data.retained_voices) {
-        if (entry.utterance == utterance) {
-            return &entry;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        session_data.retained_voices, [utterance](const retained_voice &entry) {
+            return entry.utterance == utterance;
+        });
 
-    return nullptr;
+    return found != session_data.retained_voices.end() ? &*found : nullptr;
 }
 
 /** Sounds the history utterance the client picked and reports whether it

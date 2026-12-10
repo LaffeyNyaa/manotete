@@ -8,13 +8,9 @@ namespace manotete::game::core {
 
 struct state;
 
-/** Release a state that open_headless_state() returned. */
-void close_headless_state(state *game);
-
-/** A headless run holds its state through a handle because the state's own
-    destructor lives where the whole state definition is available, which the
-    headless sources deliberately avoid including. */
-using state_handle = std::unique_ptr<state, void (*)(state *)>;
+/** A headless run owns its state through a unique pointer; the state's
+    destructor is out of line, so every owner includes its definition. */
+using state_handle = std::unique_ptr<state>;
 
 /** Creates the bare state a headless run owns: nothing but the user data, the
     saved options and the language, so no window, renderer, interface, audio

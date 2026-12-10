@@ -90,7 +90,7 @@ void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
 
     check_cancelled();
 
-    static const char *const pieces[] = {
+    static constexpr const char *pieces[] = {
         "<|codec_0|>",
         "<|codec_bos|>",
         "<|codec_eos_token|>",

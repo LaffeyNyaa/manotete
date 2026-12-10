@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -48,8 +49,8 @@ constexpr float menu_item_gap = 6.0f;
 constexpr float menu_border = 1.0f;
 constexpr float menu_body = menu_padding * 2.0f + menu_border * 2.0f;
 
-constexpr color floor_face = rgb(0x0B0B10);
-constexpr color floor_face_press = rgb(0x0D0D12);
+const color floor_face = rgb(0x0B0B10);
+const color floor_face_press = rgb(0x0D0D12);
 
 constexpr std::string_view glyph_down = "\xE2\x96\xBC";
 
@@ -133,9 +134,9 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     std::vector<std::string> options;
     options.reserve(floors.size());
 
-    for (const float value : floors) {
-        options.push_back(data::floor_label(value));
-    }
+    std::ranges::transform(
+        floors, std::back_inserter(options),
+        [](float value) { return data::floor_label(value); });
 
     const int picked =
         dropdown_animated(frame, id, box, options, selected, view.floor_open);

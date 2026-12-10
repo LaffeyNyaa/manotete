@@ -232,28 +232,8 @@ struct script_editor_state {
 
 /** Index of the storey the map editor opens on: `remembered` when the map still
     has that storey, otherwise the first one; -1 when the map has no storey. */
-inline int remembered_floor_index(const std::vector<float> &floors,
-                                  std::optional<float> remembered) {
-    if (floors.empty()) {
-        return -1;
-    }
-
-    if (remembered.has_value()) {
-        const int level = static_cast<int>(
-            std::lround(remembered.value() / data::floor_height));
-
-        for (std::size_t index = 0; index < floors.size(); ++index) {
-            const int stored = static_cast<int>(
-                std::lround(floors[index] / data::floor_height));
-
-            if (stored == level) {
-                return static_cast<int>(index);
-            }
-        }
-    }
-
-    return 0;
-}
+int remembered_floor_index(const std::vector<float> &floors,
+                           std::optional<float> remembered);
 
 /** One character the host makes playable in its own room. */
 struct host_role {
@@ -310,6 +290,13 @@ struct state {
     std::unique_ptr<ui::script_state> script_view;
     std::unique_ptr<ui::play_state> play_view;
     std::unique_ptr<ui::overlay_state> overlays;
+
+    /** The editable text of fixed-length field buffers, keyed by widget id and
+        held between frames so drawing a field never rebuilds its string; the
+        buffers stay authoritative, so a value arriving from the network reaches
+        the field on the next frame it draws. Each game instance owns its own,
+        so no test's fields leak into another. */
+    std::unordered_map<engine::ui::widget_id, std::string> field_texts;
 
     /** The About page keeps its view state by value, so entering it needs no
         per-screen allocation. */
@@ -537,7 +524,6 @@ void start_recording_playback(state &game, const std::string &directory);
     and pauses while the user drags. */
 void request_replay_seek(state &game, double seconds);
 
-/** Pauses or resumes the recording playback. */
 void request_replay_pause_toggle(state &game);
 
 /** Leaves the replay screen, releasing its playback and room resources. */

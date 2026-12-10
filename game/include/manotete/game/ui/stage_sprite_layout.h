@@ -12,33 +12,7 @@ namespace manotete::game::ui {
     whole picture, fitted inside a smaller box and centred vertically, so it
     never fills the screen.
  */
-inline engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
-                                         float center_x, float aspect,
-                                         bool humanoid) {
-    if (aspect <= 0.0f) {
-        aspect = 1.0f;
-    }
-
-    float height = viewport.h * play::stage_motion::sprite_scale;
-    float top = viewport.h * play::stage_motion::sprite_top_gap;
-
-    if (!humanoid) {
-        height = viewport.h * play::stage_motion::sprite_non_humanoid_height;
-    }
-
-    float width = height * aspect;
-
-    if (!humanoid &&
-        width > viewport.w * play::stage_motion::sprite_non_humanoid_width) {
-        width = viewport.w * play::stage_motion::sprite_non_humanoid_width;
-        height = width / aspect;
-    }
-
-    if (!humanoid) {
-        top = (viewport.h - height) * 0.5f;
-    }
-
-    return {viewport.w * center_x - width * 0.5f, top, width, height};
-}
+engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
+                                  float center_x, float aspect, bool humanoid);
 
 } // namespace manotete::game::ui

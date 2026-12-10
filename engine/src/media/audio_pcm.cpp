@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize.h"
 
 namespace manotete::engine::media {
 
@@ -74,8 +75,8 @@ float gain_from_mean_square(double mean) {
 
     const double rms = std::sqrt(mean);
 
-    return std::clamp(static_cast<float>(audio_reference_rms / rms), 0.30f,
-                      16.0f);
+    return std::clamp(static_cast<float>(audio_reference_rms / rms),
+                      voice_min_gain, voice_max_gain);
 }
 
 } // namespace audio_detail
@@ -109,9 +110,10 @@ clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
     clip result;
     result.samples.resize(frame_count);
 
-    for (std::size_t index = 0; index < frame_count; ++index) {
-        result.samples[index] = static_cast<float>(samples[index]) / 32768.0f;
-    }
+    std::transform(samples, samples + frame_count, result.samples.begin(),
+                   [](std::int16_t value) {
+                       return static_cast<float>(value) / 32768.0f;
+                   });
 
     result.sample_rate = sample_rate;
     return result;

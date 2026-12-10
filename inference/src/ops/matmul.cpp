@@ -9,6 +9,35 @@
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
+
+std::uint32_t matmul_tile_rows(weight_type type, std::uint32_t out_dim) {
+    return type == weight_type::Q4K && out_dim >= 1024u ? 32u : 8u;
+}
+
+std::uint32_t matmul_wave_rows(weight_type type, std::uint32_t out_dim) {
+    return matmul_tile_rows(type, out_dim) / 8u;
+}
+
+std::uint32_t matmul_groups(weight_type type, std::uint32_t out_dim) {
+    const std::uint32_t rows = matmul_tile_rows(type, out_dim);
+
+    return (out_dim + rows - 1u) / rows;
+}
+
+std::uint32_t matmul_seq_tile(weight_type type, std::uint32_t out_dim,
+                              std::uint32_t rows) {
+    const bool quantized = type == weight_type::Q4K || type == weight_type::Q6K;
+
+    return quantized && out_dim >= 1024u && rows > 1u ? 4u : 1u;
+}
+
+std::uint32_t matmul_seq_groups(weight_type type, std::uint32_t out_dim,
+                                std::uint32_t rows) {
+    const std::uint32_t tile = matmul_seq_tile(type, out_dim, rows);
+
+    return (rows + tile - 1u) / tile;
+}
+
 namespace {
 
 constexpr int matmul_block_floats = 16384;

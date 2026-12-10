@@ -170,7 +170,7 @@ bool push_layer(gpu::device &device, layer &dst, const packed_weight *attn_norm,
         dst.ffn_gate,  dst.ffn_up,      dst.ffn_down,    dst.k_cache,
         dst.v_cache};
 
-    static constexpr const char *const names[] = {
+    static constexpr const char *names[] = {
         "attn_norm", "attn_q_norm", "attn_k_norm", "ffn_norm", "attn_q",
         "attn_k",    "attn_v",      "attn_output", "ffn_gate", "ffn_up",
         "ffn_down",  "k_cache",     "v_cache"};
@@ -230,9 +230,10 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
 
         if (!push_layer(device, tg.backbone_blocks[static_cast<std::size_t>(l)],
                         &layer.attn_norm, &layer.attn_q, &layer.attn_k,
-                        &layer.attn_v, &layer.attn_output, layer.attn_q_norm,
-                        layer.attn_k_norm, &layer.ffn_norm, &layer.ffn_gate,
-                        &layer.ffn_up, &layer.ffn_down, n_embd, hidden, kv_dim,
+                        &layer.attn_v, &layer.attn_output,
+                        layer.attn_q_norm.get(), layer.attn_k_norm.get(),
+                        &layer.ffn_norm, &layer.ffn_gate, &layer.ffn_up,
+                        &layer.ffn_down, n_embd, hidden, kv_dim,
                         static_cast<std::uint64_t>(bb.n_ff), head_dim, max_seq,
                         "backbone", l)) {
             return false;
@@ -259,14 +260,14 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
     for (int l = 0; l < pred.n_layer; ++l) {
         const transformer_block &layer = pred.layers[l];
 
-        if (!push_layer(device,
-                        tg.predictor_blocks[static_cast<std::size_t>(l)],
-                        &layer.attn_norm, &layer.attn_q, &layer.attn_k,
-                        &layer.attn_v, &layer.attn_output, layer.attn_q_norm,
-                        layer.attn_k_norm, &layer.ffn_norm, &layer.ffn_gate,
-                        &layer.ffn_up, &layer.ffn_down, pred_embd, pred_hidden,
-                        pred_kv_dim, static_cast<std::uint64_t>(pred.n_ff),
-                        pred_head_dim, pred_max_seq, "predictor", l)) {
+        if (!push_layer(
+                device, tg.predictor_blocks[static_cast<std::size_t>(l)],
+                &layer.attn_norm, &layer.attn_q, &layer.attn_k, &layer.attn_v,
+                &layer.attn_output, layer.attn_q_norm.get(),
+                layer.attn_k_norm.get(), &layer.ffn_norm, &layer.ffn_gate,
+                &layer.ffn_up, &layer.ffn_down, pred_embd, pred_hidden,
+                pred_kv_dim, static_cast<std::uint64_t>(pred.n_ff),
+                pred_head_dim, pred_max_seq, "predictor", l)) {
             return false;
         }
 
@@ -424,14 +425,14 @@ void detach(pipeline *&gpu) {
         return;
     }
 
-    gpu_code2wav_release(*gpu);
-
-    if (gpu->device != nullptr) {
-        gpu->device->destroy_owned(gpu::buffer_owner::Speech);
-    }
-
-    delete gpu;
+    std::unique_ptr<pipeline> residency(gpu);
     gpu = nullptr;
+
+    gpu_code2wav_release(*residency);
+
+    if (residency->device != nullptr) {
+        residency->device->destroy_owned(gpu::buffer_owner::Speech);
+    }
 }
 
 bool attach(pipeline *&gpu, gpu::device &device, const backbone &bb,

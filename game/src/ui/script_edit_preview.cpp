@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
@@ -25,13 +26,12 @@ constexpr float preview_black_fade = 0.5f;
 constexpr float preview_black_hold = 1.0f;
 
 std::size_t total_lines(const data::script_document &script) {
-    std::size_t total = 0;
+    return std::accumulate(
+        script.scenes.begin(), script.scenes.end(), std::size_t{0},
 
-    for (const data::script_scene_entry &scene : script.scenes) {
-        total += scene.lines.size();
-    }
-
-    return total;
+        [](std::size_t total, const data::script_scene_entry &scene) {
+            return total + scene.lines.size();
+        });
 }
 
 float preview_black_alpha(const preview_black &black) {
@@ -115,9 +115,15 @@ void begin_script_preview(core::state &game, bool scene_only) {
     std::size_t end = total_lines(*script);
 
     if (scene_only && state.scene_index < script->scenes.size()) {
-        for (std::size_t scene = 0; scene < state.scene_index; ++scene) {
-            start += script->scenes[scene].lines.size();
-        }
+        start = std::accumulate(
+            script->scenes.begin(),
+            script->scenes.begin() +
+                static_cast<std::ptrdiff_t>(state.scene_index),
+            std::size_t{0},
+
+            [](std::size_t total, const data::script_scene_entry &scene) {
+                return total + scene.lines.size();
+            });
 
         end = start + script->scenes[state.scene_index].lines.size();
     } else if (scene_only) {

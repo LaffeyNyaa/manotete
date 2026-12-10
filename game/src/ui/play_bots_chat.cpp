@@ -1,10 +1,13 @@
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <numeric>
+#include <ranges>
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/core/anim.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
@@ -18,6 +21,7 @@
 namespace manotete::game::ui {
 namespace {
 
+using engine::core::spring_step;
 using engine::ui::button_style;
 using engine::ui::corners;
 using engine::ui::frame_state;
@@ -129,26 +133,6 @@ bool bot_row_left(net::bot_entry_kind kind) {
 bool bot_row_centered(net::bot_entry_kind kind) {
     return kind == net::bot_entry_kind::Situational ||
            kind == net::bot_entry_kind::Notice;
-}
-
-/** Advances one critically damped spring toward `target` with the stage
-    sprites' integration, so pane motion never overshoots and never depends
-    on the frame rate. */
-void spring_toward(float &current, float &velocity, float target, float dt) {
-    const float omega = bots_spring_omega;
-
-    const float offset = current - target;
-    const float decay = std::exp(-omega * dt);
-
-    const float impulse = (velocity + omega * offset) * dt;
-
-    current = target + (offset + impulse) * decay;
-    velocity = (velocity - omega * impulse) * decay;
-
-    if (std::fabs(current - target) < 0.0005f && std::fabs(velocity) < 0.005f) {
-        current = target;
-        velocity = 0.0f;
-    }
 }
 
 /** The age of one entry's appear animation, or a settled age when the entry
@@ -406,17 +390,19 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
     std::vector<bot_row_layout> rows;
     rows.reserve(shown);
 
-    float content_height = 0.0f;
+    std::ranges::transform(
+        std::views::drop(view.entries, static_cast<std::ptrdiff_t>(first)),
+        std::back_inserter(rows), [&](const bot_view_entry &entry) {
+            return bot_layout_row(frame, entry, bot.character_name, styles,
+                                  lines_box.w,
+                                  bot_appear_age(view, entry.ordinal));
+        });
 
-    for (std::size_t index = first; index < view.entries.size(); ++index) {
-        const bot_view_entry &entry = view.entries[index];
-
-        rows.push_back(bot_layout_row(frame, entry, bot.character_name, styles,
-                                      lines_box.w,
-                                      bot_appear_age(view, entry.ordinal)));
-
-        content_height += rows.back().height;
-    }
+    const float content_height =
+        std::accumulate(rows.begin(), rows.end(), 0.0f,
+                        [](float total, const bot_row_layout &row) {
+                            return total + row.height;
+                        });
 
     const float maximum = std::max(0.0f, content_height - lines_box.h);
 
@@ -432,8 +418,9 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         view.scroll_offset = view.scroll_target;
         view.scroll_velocity = 0.0f;
     } else {
-        spring_toward(view.scroll_offset, view.scroll_velocity,
-                      view.scroll_target, frame.dt);
+        view.scroll_offset =
+            spring_step(view.scroll_offset, view.scroll_velocity,
+                        view.scroll_target, frame.dt, bots_spring_omega);
 
         view.scroll_offset = std::clamp(view.scroll_offset, 0.0f, maximum);
     }

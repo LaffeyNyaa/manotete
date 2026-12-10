@@ -1,7 +1,7 @@
-if(CMAKE_ARGC LESS 7)
+if(CMAKE_ARGC LESS 8)
     message(
         FATAL_ERROR
-            "usage: cmake -P cmake/EmbedLocales.cmake <output.h> <namespace> <default-code> <source>..."
+            "usage: cmake -P cmake/EmbedLocales.cmake <output.h> <output.cpp> <namespace> <default-code> <source>..."
     )
 endif()
 
@@ -45,15 +45,16 @@ function(selector_label_key code out_var)
 endfunction()
 
 set(output_header "${CMAKE_ARGV3}")
-set(output_namespace "${CMAKE_ARGV4}")
-set(default_language "${CMAKE_ARGV5}")
+set(output_source "${CMAKE_ARGV4}")
+set(output_namespace "${CMAKE_ARGV5}")
+set(default_language "${CMAKE_ARGV6}")
 math(EXPR last_argument_index "${CMAKE_ARGC} - 1")
 
 set(language_codes "")
 set(language_symbols "")
 set(common_keys "")
 
-foreach(argument_index RANGE 6 ${last_argument_index})
+foreach(argument_index RANGE 7 ${last_argument_index})
     set(source_file "${CMAKE_ARGV${argument_index}}")
     get_filename_component(language_code "${source_file}" NAME_WE)
     string(REPLACE "." "_" language_symbol "${language_code}")
@@ -162,32 +163,43 @@ endforeach()
 set(content "#pragma once\n\n#include <cstddef>\n#include <string_view>\n\n")
 string(APPEND content "namespace ${output_namespace} {\n\nnamespace key {\n")
 
+get_filename_component(header_name "${output_header}" NAME)
+
+set(definitions
+    "#include \"${header_name}\"\n\n#include <cstddef>\n#include <string_view>\n\nnamespace ${output_namespace} {\n\nnamespace key {\n"
+)
+
 foreach(text_key ${common_keys})
-    string(APPEND content
-           "inline constexpr std::string_view ${text_key} = \"${text_key}\";\n")
+    string(APPEND content "extern const std::string_view ${text_key};\n")
+
+    string(APPEND definitions
+           "const std::string_view ${text_key} = \"${text_key}\";\n")
 endforeach()
 
 string(APPEND content "}\n\nnamespace embedded {\n\n")
+string(APPEND definitions "}\n\nnamespace embedded {\n\n")
 
-string(APPEND content
-       "inline constexpr std::size_t key_count = ${key_count};\n\n")
+string(APPEND content "extern const std::size_t key_count;\n\n")
+string(APPEND definitions "const std::size_t key_count = ${key_count};\n\n")
 
-string(APPEND content "inline constexpr std::string_view keys[] = {\n")
+string(APPEND content "extern const std::string_view keys[];\n\n")
+string(APPEND definitions "const std::string_view keys[] = {\n")
 
 foreach(text_key ${common_keys})
-    string(APPEND content "    key::${text_key},\n")
+    string(APPEND definitions "    key::${text_key},\n")
 endforeach()
 
-string(APPEND content "};\n\n")
+string(APPEND definitions "};\n\n")
 
-string(APPEND content
-       "inline constexpr std::size_t language_count = ${language_count};\n\n")
+string(APPEND content "extern const std::size_t language_count;\n\n")
 
-string(
-    APPEND
-    content
-    "inline constexpr std::string_view default_language = \"${default_language}\";\n\n"
-)
+string(APPEND definitions
+       "const std::size_t language_count = ${language_count};\n\n")
+
+string(APPEND content "extern const std::string_view default_language;\n\n")
+
+string(APPEND definitions
+       "const std::string_view default_language = \"${default_language}\";\n\n")
 
 string(
     APPEND
@@ -196,17 +208,19 @@ string(
 )
 
 foreach(language_index ${ordered_indexes})
-    list(GET language_codes ${language_index} language_code)
     list(GET language_symbols ${language_index} language_symbol)
 
-    string(
-        APPEND content
-        "inline constexpr const char *const ${language_symbol}_texts[] = {\n")
+    string(APPEND content
+           "extern const char *const ${language_symbol}_texts[];\n")
 
-    string(APPEND content "${${language_symbol}_texts},\n};\n\n")
+    string(APPEND definitions
+           "const char *const ${language_symbol}_texts[] = {\n")
+
+    string(APPEND definitions "${${language_symbol}_texts},\n};\n\n")
 endforeach()
 
-string(APPEND content "inline constexpr language_entry languages[] = {\n")
+string(APPEND content "extern const language_entry languages[];\n")
+string(APPEND definitions "const language_entry languages[] = {\n")
 
 foreach(language_index ${ordered_indexes})
     list(GET language_codes ${language_index} language_code)
@@ -215,17 +229,24 @@ foreach(language_index ${ordered_indexes})
 
     string(
         APPEND
-        content
+        definitions
         "    {\"${language_code}\", \"${selector_label_key}\", ${language_symbol}_texts},\n"
     )
 endforeach()
 
-string(APPEND content "};\n\n} // namespace embedded\n\n}\n")
+string(APPEND content "\n} // namespace embedded\n\n}\n")
+string(APPEND definitions "};\n\n} // namespace embedded\n\n}\n")
 
 get_filename_component(output_directory "${output_header}" DIRECTORY)
 
 if(output_directory)
     file(MAKE_DIRECTORY "${output_directory}")
+endif()
+
+get_filename_component(source_directory "${output_source}" DIRECTORY)
+
+if(source_directory)
+    file(MAKE_DIRECTORY "${source_directory}")
 endif()
 
 # CONFIGURE, not WRITE: file(WRITE) emits CRLF on Windows, and CONFIGURE skips
@@ -236,5 +257,14 @@ file(
     "${output_header}"
     CONTENT
     "${content}"
+    NEWLINE_STYLE
+    UNIX)
+
+file(
+    CONFIGURE
+    OUTPUT
+    "${output_source}"
+    CONTENT
+    "${definitions}"
     NEWLINE_STYLE
     UNIX)

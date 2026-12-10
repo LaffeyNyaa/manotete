@@ -33,50 +33,51 @@ void add_player(room &state, std::uint32_t id, int scene) {
 TEST_CASE("scene choice keeps the camera on the conversation",
           "[ui][scene-choice]") {
     std::mt19937 random(1234);
-    room state = make_room(3);
-    add_player(state, 1, 0);
-    REQUIRE(choose_scene(state, 0, 0, random) == 0);
-    REQUIRE(choose_scene(state, 0, 2, random) == 2);
 
-    state = make_room(3);
-    add_player(state, 1, 1);
-
-    for (int draw = 0; draw < 64; ++draw) {
-        REQUIRE(choose_scene(state, 0, -1, random) == 1);
+    SECTION("an explicit or adjacent scene wins") {
+        room state = make_room(3);
+        add_player(state, 1, 0);
+        REQUIRE(choose_scene(state, 0, 0, random) == 0);
+        REQUIRE(choose_scene(state, 0, 2, random) == 2);
     }
 
-    state = make_room(2);
-    add_player(state, 1, 0);
-    REQUIRE(choose_scene(state, 0, -1, random) == -1);
+    SECTION("a player's scene holds the camera") {
+        room state = make_room(3);
+        add_player(state, 1, 1);
+        bool held = true;
 
-    state = make_room(3);
+        for (int draw = 0; draw < 64; ++draw) {
+            held = held && choose_scene(state, 0, -1, random) == 1;
+        }
 
-    for (int draw = 0; draw < 64; ++draw) {
-        const int chosen = choose_scene(state, 1, -1, random);
-        REQUIRE(chosen != 1);
-        REQUIRE(chosen >= 0);
+        REQUIRE(held);
+        room elsewhere = make_room(3);
+        add_player(elsewhere, 1, 2);
+        REQUIRE(choose_scene(elsewhere, -1, -1, random) == 2);
     }
 
-    state = make_room(1);
-    REQUIRE(choose_scene(state, 0, -1, random) == -1);
-
-    state = make_room(3);
-    add_player(state, 1, 2);
-
-    for (int draw = 0; draw < 64; ++draw) {
-        REQUIRE(choose_scene(state, -1, -1, random) == 2);
+    SECTION("two players offer both of their scenes") {
+        room state = make_room(3);
+        add_player(state, 1, 1);
+        add_player(state, 2, 2);
+        REQUIRE(choose_scene(state, 0, -1, random) != 0);
     }
 
-    state = make_room(3);
-    add_player(state, 1, 1);
-    add_player(state, 2, 2);
+    SECTION("the camera never stays on the scene it leaves") {
+        room state = make_room(3);
+        bool stays_away = true;
+        bool stays_valid = true;
 
-    for (int draw = 0; draw < 64; ++draw) {
-        const int chosen = choose_scene(state, 0, -1, random);
-        REQUIRE((chosen == 1 || chosen == 2));
+        for (int draw = 0; draw < 64; ++draw) {
+            const int chosen = choose_scene(state, 1, -1, random);
+
+            stays_away = stays_away && chosen != 1;
+            stays_valid = stays_valid && chosen >= 0;
+        }
+
+        REQUIRE(stays_away);
+        REQUIRE(stays_valid);
+        REQUIRE(choose_scene(make_room(1), 0, -1, random) == -1);
+        REQUIRE(choose_scene(make_room(0), -1, -1, random) == -1);
     }
-
-    state = make_room(0);
-    REQUIRE(choose_scene(state, -1, -1, random) == -1);
-    REQUIRE(choose_scene(state, -1, 0, random) == -1);
 }

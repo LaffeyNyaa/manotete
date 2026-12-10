@@ -208,7 +208,6 @@ void bot_fill_room(const server_state &state, message_room_state &room);
 
 server_bot *bot_find(server_state &state, std::uint32_t player_id);
 
-/** Sends one bot's statistics to the admin windows. */
 void bot_announce(server_state &state, const server_bot &bot);
 
 /** Appends one entry to a bot's context and forwards it to the admin

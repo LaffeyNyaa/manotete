@@ -4,11 +4,18 @@
 #include <cstdint>
 #include <string>
 
+#include "manotete/game/net/protocol_core.h"
+
 /** Message handling shared by the client session's message sources. The payload
     was already checked against the message's minimum size by the dispatcher. */
 namespace manotete::game::net {
 
 struct session;
+
+/** Sends one message to the host on `channel`, so the control traffic and a
+    chunk stream share one null check and one call instead of one copy each. */
+void client_send_on(session &session_data, msg type, const void *data,
+                    std::size_t size, std::uint32_t channel);
 
 /** Queues one local file for background hashing and offering; the caller passes
     the resource kind as its wire byte. */

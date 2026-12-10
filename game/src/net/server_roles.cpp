@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -48,9 +49,9 @@ message_roles roles_payload(const server_state &state) {
     const std::size_t count = std::min(state.roles.size(), max_roles);
     payload.count = static_cast<std::uint32_t>(count);
 
-    for (std::size_t index = 0; index < count; ++index) {
-        payload.roles[index] = role_entry_of(state.roles[index]);
-    }
+    std::ranges::transform(
+        state.roles | std::views::take(count), payload.roles,
+        [](const server_role &role) { return role_entry_of(role); });
 
     return payload;
 }
@@ -145,23 +146,19 @@ std::uint32_t group_key(const message_player &player) {
 
 std::uint32_t group_members(const server_state &state, std::uint32_t key,
                             std::int32_t scene) {
-    std::uint32_t count = 0;
+    const auto peers_in_group = std::ranges::count_if(
+        state.peers, [key, scene](const server_peer &peer) {
+            return holds_slot(peer) && peer.ingame &&
+                   peer.info.scene == scene && group_key(peer.info) == key;
+        });
 
-    for (const server_peer &peer : state.peers) {
-        if (holds_slot(peer) && peer.ingame && peer.info.scene == scene &&
-            group_key(peer.info) == key) {
-            ++count;
-        }
-    }
+    const auto roles_in_group = std::ranges::count_if(
+        state.roles, [key, scene](const server_role &role) {
+            return role.unique && role.holder == 0 &&
+                   role.info.scene == scene && group_key(role.info) == key;
+        });
 
-    for (const server_role &role : state.roles) {
-        if (role.unique && role.holder == 0 && role.info.scene == scene &&
-            group_key(role.info) == key) {
-            ++count;
-        }
-    }
-
-    return count;
+    return static_cast<std::uint32_t>(peers_in_group + roles_in_group);
 }
 
 std::int32_t spawn_scene(const server_state &state) {

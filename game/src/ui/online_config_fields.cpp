@@ -56,22 +56,48 @@ struct voice_completion {
     std::vector<std::string> voice_ids;
 };
 
-std::mutex &completions_mutex() {
-    static std::mutex value;
+/** Handoffs between a finished voice worker and the screen that queued it; the
+    worker runs on a background task, so the queue needs its own lock. */
+class voice_completion_queue {
+  public:
+    void post(voice_completion completion) {
+        const std::lock_guard<std::mutex> lock(mutex_);
 
-    return value;
-}
+        completions_.push_back(std::move(completion));
+    }
 
-std::vector<voice_completion> &completions() {
-    static std::vector<voice_completion> value;
+    std::vector<voice_completion> take(std::string_view screen) {
+        std::vector<voice_completion> taken;
 
-    return value;
+        const std::lock_guard<std::mutex> lock(mutex_);
+
+        for (std::size_t index = 0; index < completions_.size();) {
+            if (completions_[index].screen == screen) {
+                taken.push_back(std::move(completions_[index]));
+
+                completions_.erase(completions_.begin() +
+                                   static_cast<std::ptrdiff_t>(index));
+            } else {
+                ++index;
+            }
+        }
+
+        return taken;
+    }
+
+  private:
+    std::mutex mutex_;
+    std::vector<voice_completion> completions_;
+};
+
+voice_completion_queue &completion_queue() {
+    static voice_completion_queue instance;
+
+    return instance;
 }
 
 void post_completion(voice_completion completion) {
-    const std::lock_guard<std::mutex> lock(completions_mutex());
-
-    completions().push_back(std::move(completion));
+    completion_queue().post(std::move(completion));
 }
 
 engine::ui::widget_id provider_id(stage which) {
@@ -128,9 +154,11 @@ void run_voice_job(voice_call call) {
 
             completion.voice_ids.reserve(entries.size());
 
-            for (engine::online::dashscope_voice_entry &entry : entries) {
-                completion.voice_ids.push_back(std::move(entry.voice_id));
-            }
+            std::ranges::transform(
+                entries, std::back_inserter(completion.voice_ids),
+                [](engine::online::dashscope_voice_entry &entry) {
+                    return std::move(entry.voice_id);
+                });
         }
 
         completion.ok = true;
@@ -451,23 +479,7 @@ void cancel(voices value) {
 }
 
 std::vector<voice_completion> take_completions(std::string_view screen) {
-    std::vector<voice_completion> taken;
-
-    const std::lock_guard<std::mutex> lock(completions_mutex());
-
-    std::vector<voice_completion> &queue = completions();
-
-    for (std::size_t index = 0; index < queue.size();) {
-        if (queue[index].screen == screen) {
-            taken.push_back(std::move(queue[index]));
-
-            queue.erase(queue.begin() + static_cast<std::ptrdiff_t>(index));
-        } else {
-            ++index;
-        }
-    }
-
-    return taken;
+    return completion_queue().take(screen);
 }
 
 void poll(core::state &game, voices value, bool active) {

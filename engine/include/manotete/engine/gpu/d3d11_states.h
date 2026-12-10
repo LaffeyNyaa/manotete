@@ -66,7 +66,6 @@ class d3d11_states {
 
     void warmup_step(state &frame_state, std::uint32_t step);
 
-    /** Releases the buffers, the shaders and the state objects. */
     void shutdown();
 
   private:

@@ -6,6 +6,7 @@ add_executable(
     src/test_base64.cpp
     src/test_bot_brain.cpp
     src/test_chat.cpp
+    src/test_core_utils.cpp
     src/test_dashscope.cpp
     src/test_data.cpp
     src/test_data_io.cpp
@@ -53,6 +54,7 @@ add_executable(
     src/test_sha256.cpp
     src/test_sse.cpp
     src/test_stage_layout.cpp
+    src/test_task.cpp
     src/test_temp_dir.cpp
     src/test_ui_dialogs.cpp
     src/test_ui_text_layout.cpp

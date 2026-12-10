@@ -1,11 +1,12 @@
 #include "manotete/game/ui/script_edit_stage_draw.h"
 
 #include <algorithm>
-#include <cmath>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/core/anim.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
@@ -22,6 +23,7 @@ namespace manotete::game::ui::script_edit {
 
 namespace {
 
+using engine::core::spring_step;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::image_style;
@@ -33,10 +35,13 @@ constexpr engine::ui::color sprite_tint{255, 255, 255, 255};
     sprite never blanks the stage. */
 const data::expression *find_expression(const data::character &character,
                                         const data::script_actor &actor) {
-    for (const data::expression &item : character.expressions) {
-        if (item.name == actor.expression) {
-            return &item;
-        }
+    const auto found = std::ranges::find_if(
+        character.expressions, [&actor](const data::expression &item) {
+            return item.name == actor.expression;
+        });
+
+    if (found != std::ranges::end(character.expressions)) {
+        return &*found;
     }
 
     return character.expressions.empty() ? nullptr
@@ -224,21 +229,8 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
                 std::max(actor.target_alpha, actor.alpha - alpha_step);
         }
 
-        constexpr float omega = play::stage_motion::sprite_slide_omega;
-
-        const float offset = actor.x - actor.target_x;
-        const float decay = std::exp(-omega * dt);
-
-        const float impulse = (actor.x_velocity + omega * offset) * dt;
-
-        actor.x = actor.target_x + (offset + impulse) * decay;
-        actor.x_velocity = (actor.x_velocity - omega * impulse) * decay;
-
-        if (std::fabs(actor.x - actor.target_x) < 0.0005f &&
-            std::fabs(actor.x_velocity) < 0.005f) {
-            actor.x = actor.target_x;
-            actor.x_velocity = 0.0f;
-        }
+        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x, dt,
+                              play::stage_motion::sprite_slide_omega);
 
         if (actor.previous_valid) {
             actor.expression_fade +=

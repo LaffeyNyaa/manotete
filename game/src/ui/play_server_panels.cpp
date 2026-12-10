@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -51,7 +52,10 @@ constexpr float login_modal_width = 460.0f;
 constexpr float login_modal_height = 184.0f;
 constexpr float modal_footer_gap = 16.0f;
 constexpr float kick_modal_width = 640.0f;
-constexpr float kick_scrollbar_width = 10.0f;
+
+constexpr float kick_scrollbar_width =
+    engine::ui::widget_detail::scrollbar_width;
+
 constexpr float kick_button_padding = 10.0f;
 constexpr int kick_button_size = 14;
 constexpr float kick_button_height = 26.0f;
@@ -352,18 +356,12 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
 
 void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
                       bool open, bool focus_input) {
-    const float opacity = std::clamp(state.admin_login.current, 0.0f, 1.0f);
+    const float opacity = engine::ui::modal_alpha(state.admin_login.current);
 
     const bool ready = open && state.admin_login.current >= 1.0f &&
                        state.admin_login.target >= 1.0f;
 
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
+    const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect box{
         (static_cast<float>(frame.dp_width) - login_modal_width) * 0.5f,
@@ -421,18 +419,12 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
 
 void draw_broadcast_modal(core::state &game, frame_state &frame,
                           play_state &state, bool open) {
-    const float opacity = std::clamp(state.broadcast.current, 0.0f, 1.0f);
+    const float opacity = engine::ui::modal_alpha(state.broadcast.current);
 
     const bool ready = open && state.broadcast.current >= 1.0f &&
                        state.broadcast.target >= 1.0f;
 
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
+    const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect box{
         (static_cast<float>(frame.dp_width) - broadcast_modal_width) * 0.5f,
@@ -489,18 +481,12 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
 
 void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                      bool open) {
-    const float opacity = std::clamp(state.kick.current, 0.0f, 1.0f);
+    const float opacity = engine::ui::modal_alpha(state.kick.current);
 
     const bool ready =
         open && state.kick.current >= 1.0f && state.kick.target >= 1.0f;
 
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
+    const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const play::room *room_ptr = core::active_play_room(game);
 
@@ -510,13 +496,8 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     const play::room &room = *room_ptr;
 
-    std::size_t listed = 0;
-
-    for (const play::player &player : room.players) {
-        if (play_listed_player(player)) {
-            ++listed;
-        }
-    }
+    const std::size_t listed = static_cast<std::size_t>(
+        std::ranges::count_if(room.players, play_listed_player));
 
     const float rows_height = table_row_height * static_cast<float>(listed);
 

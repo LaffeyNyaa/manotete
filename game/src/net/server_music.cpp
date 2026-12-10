@@ -32,34 +32,12 @@ constexpr std::uint64_t probe_open = std::numeric_limits<std::uint64_t>::max();
     carries tracks should start within a few frames of arriving. */
 constexpr std::uint64_t playlist_retry_interval_ms = 250;
 
-/** The length probe in flight. A host serves one room per process, so the probe
-    sits beside the room helpers instead of a header field; the worker only ever
-    writes the atomic, and the token tells the room whether the answer still
-    belongs to the request it waits for. A probe abandoned by a stop or a newer
-    request writes into a slot nobody reads any more. */
-struct length_probe {
-    std::uint64_t token = 0;
-    std::string path;
-    std::shared_ptr<std::atomic<std::uint64_t>> length_ms;
-};
-
-length_probe &active_probe() {
-    static length_probe probe;
-    return probe;
-}
-
-/** When the room last looked for a playlist it came up without. */
-std::uint64_t &retry_ticks() {
-    static std::uint64_t ticks = 0;
-    return ticks;
-}
-
 /** Abandons the probe in flight, so its late answer is never taken for the next
     request's. */
 void discard_probe(server_state &state) {
     state.music_probe_token += 1;
 
-    length_probe &probe = active_probe();
+    music_length_probe &probe = state.music_probe;
     probe.token = state.music_probe_token;
     probe.path.clear();
     probe.length_ms.reset();
@@ -120,7 +98,7 @@ void request_probe(server_state &state, std::size_t map_index) {
 
     const std::string path = session_data.map.musics[map_index].path;
 
-    length_probe &probe = active_probe();
+    music_length_probe &probe = state.music_probe;
     probe.token = state.music_probe_token;
     probe.path = path;
 
@@ -187,15 +165,15 @@ void advance_room_music(server_state &state) {
     const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     if (state.music_index == no_music_index) {
-        if (now - retry_ticks() >= playlist_retry_interval_ms) {
-            retry_ticks() = now;
+        if (now - state.music_retry_ticks >= playlist_retry_interval_ms) {
+            state.music_retry_ticks = now;
             start_room_music(state);
         }
 
         return;
     }
 
-    length_probe &probe = active_probe();
+    music_length_probe &probe = state.music_probe;
 
     if (probe.length_ms != nullptr && probe.token == state.music_probe_token) {
         const std::uint64_t length_ms =

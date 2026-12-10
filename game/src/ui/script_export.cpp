@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -29,6 +29,7 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export.h"
 
@@ -41,6 +42,24 @@ using engine::ui::rect;
 using engine::ui::widget_key;
 
 namespace key = engine::i18n::key;
+
+/** Restores the frame's interactivity when the scope exits, so a call that
+    throws while the export dialog temporarily overrides the flag cannot leave
+    every later frame non-interactive. */
+struct interactivity_scope {
+    engine::ui::frame_state &frame;
+    bool restore;
+
+    interactivity_scope(engine::ui::frame_state &target, bool value)
+        : frame(target), restore(target.interactive) {
+        frame.interactive = value;
+    }
+
+    ~interactivity_scope() { frame.interactive = restore; }
+
+    interactivity_scope(const interactivity_scope &) = delete;
+    interactivity_scope &operator=(const interactivity_scope &) = delete;
+};
 
 constexpr int resolution_count = 6;
 constexpr int frame_rate_count = 3;
@@ -56,45 +75,29 @@ constexpr std::array<std::array<int, 2>, resolution_count> resolutions{{
 
 constexpr std::array<int, frame_rate_count> frame_rates{{24, 30, 60}};
 constexpr float settings_width = 600.0f;
-constexpr float progress_width = 520.0f;
-constexpr float footer_gap = 16.0f;
 constexpr float path_gap = 8.0f;
 constexpr float path_text_inset = 10.0f;
 
 /** Three control rows with one gap between each and above the footer. */
-constexpr float settings_height =
+const float settings_height =
     dialog_content_top + row_gap + 3.0f * (engine::ui::row_height + row_gap) +
     footer_gap + engine::ui::theme::modal_footer_height + dialog_padding +
     engine::ui::theme::stroke;
 
-/** The detail line and the bar with one gap between them and above the
-    footer. */
-constexpr float progress_height = dialog_content_top + row_gap * 2.0f +
-                                  2.0f * engine::ui::row_height + footer_gap +
-                                  engine::ui::theme::modal_footer_height +
-                                  dialog_padding + engine::ui::theme::stroke;
-
-/** The job caps its own progress just below one while the encoder still drains
-    frames, so the shares below split the bar without ever moving it backwards.
- */
-constexpr float rendering_complete = 0.99f;
-
-constexpr float preparing_share = 0.08f;
-constexpr float rendering_share = 0.86f;
-constexpr float finishing_share = 0.06f;
-
 std::string sanitize_name(std::string_view name) {
     std::string out;
 
-    for (const char character : name) {
+    out.reserve(name.size());
+
+    std::ranges::transform(name, std::back_inserter(out), [](char character) {
         const bool bad =
             character == '/' || character == '\\' || character == ':' ||
             character == '*' || character == '?' || character == '"' ||
             character == '<' || character == '>' || character == '|' ||
             static_cast<unsigned char>(character) < 0x20u;
 
-        out.push_back(bad ? '_' : character);
-    }
+        return bad ? '_' : character;
+    });
 
     return out.empty() ? std::string("video") : out;
 }
@@ -132,63 +135,46 @@ struct option_labels {
     std::vector<std::string> frame_rates;
 };
 
+/** Holds the formatted labels because the dialog reads them on every frame. */
+class option_label_cache {
+  public:
+    const option_labels &labels() {
+        const std::string_view language = engine::i18n::language();
+
+        if (cached_.language == language && !cached_.resolutions.empty()) {
+            return cached_;
+        }
+
+        cached_.language = language;
+        cached_.resolutions.clear();
+        cached_.frame_rates.clear();
+        cached_.resolutions.reserve(resolution_count);
+        cached_.frame_rates.reserve(frame_rate_count);
+
+        std::ranges::transform(resolutions,
+                               std::back_inserter(cached_.resolutions),
+                               [](const std::array<int, 2> &size) {
+                                   return engine::i18n::format(
+                                       key::videoExportSize, size[0], size[1]);
+                               });
+
+        std::ranges::transform(
+            frame_rates, std::back_inserter(cached_.frame_rates),
+            [](const int rate) {
+                return engine::i18n::format(key::videoExportFpsLabel, rate);
+            });
+
+        return cached_;
+    }
+
+  private:
+    option_labels cached_;
+};
+
 const option_labels &labels() {
-    static option_labels cached;
-    const std::string_view language = engine::i18n::language();
+    static option_label_cache instance;
 
-    if (cached.language == language && !cached.resolutions.empty()) {
-        return cached;
-    }
-
-    cached.language = language;
-    cached.resolutions.clear();
-    cached.frame_rates.clear();
-    cached.resolutions.reserve(resolution_count);
-    cached.frame_rates.reserve(frame_rate_count);
-
-    for (const std::array<int, 2> &size : resolutions) {
-        cached.resolutions.push_back(
-            engine::i18n::format(key::videoExportSize, size[0], size[1]));
-    }
-
-    for (const int rate : frame_rates) {
-        cached.frame_rates.push_back(
-            engine::i18n::format(key::videoExportFpsLabel, rate));
-    }
-
-    return cached;
-}
-
-/** The detail line is constant for a whole job, so it is formatted once per
-    chosen setting and language instead of on every frame of the export. */
-const std::string &progress_detail(const video::export_job::settings &chosen) {
-    static struct {
-        std::string_view language;
-        int width = 0;
-        int height = 0;
-        int frame_rate = 0;
-        std::string text;
-    } cached;
-
-    const std::string_view language = engine::i18n::language();
-
-    if (cached.width == chosen.width && cached.height == chosen.height &&
-        cached.frame_rate == chosen.frame_rate && cached.language == language) {
-        return cached.text;
-    }
-
-    cached.language = language;
-    cached.width = chosen.width;
-    cached.height = chosen.height;
-    cached.frame_rate = chosen.frame_rate;
-
-    const std::string size =
-        engine::i18n::format(key::videoExportSize, chosen.width, chosen.height);
-
-    cached.text = engine::i18n::format(key::videoExportInfo, size.c_str(),
-                                       chosen.frame_rate);
-
-    return cached.text;
+    return instance.labels();
 }
 
 /** Whether the chosen target already exists on disk; a content URI only
@@ -349,6 +335,78 @@ void draw_setting_rows(frame_state &frame, core::state &game,
     draw_path_row(frame, game, path_row.control, session, opacity);
 }
 
+/** Advances both fades every frame, even while the settings dialog is only
+    fading out, so the overwrite prompt cannot outlive it. */
+void advance_export_dialogs(video_export_session &session, frame_state &frame) {
+    if (!session.settings_open) {
+        session.settings.target = 0.0f;
+    }
+
+    session.overwrite.target = session.overwrite_pending ? 1.0f : 0.0f;
+    advance_fade(frame, session.settings);
+    advance_fade(frame, session.overwrite);
+
+    if (session.settings_open && session.settings.target <= 0.0f &&
+        session.settings.settled()) {
+        session.settings_open = false;
+    }
+}
+
+/** The footer of the settings dialog; confirming asks first when the target
+    file would be replaced. */
+void draw_settings_footer(core::state &game, video_export_session &session,
+                          frame_state &frame, const rect &content,
+                          float opacity) {
+    const rect footer{content.x,
+                      content.y + content.h -
+                          engine::ui::theme::modal_footer_height,
+                      content.w, engine::ui::theme::modal_footer_height};
+
+    const dialog_action action = dialog_footer(
+        frame, footer, engine::i18n::tr(key::videoExportStart),
+        engine::i18n::tr(key::commonCancel), true, !session.path.empty(),
+        opacity, widget_key("export-dialog-confirm"),
+        widget_key("export-dialog-cancel"));
+
+    if (action == dialog_action::Confirm) {
+        if (target_exists(session.path)) {
+            session.resolution_open = session.frame_rate_open = false;
+            session.overwrite_pending = true;
+        } else {
+            start_export(game, session);
+        }
+    } else if (action == dialog_action::Cancel) {
+        dismiss_settings(session);
+    }
+}
+
+/** Confirms replacing the file the export would overwrite. */
+void draw_overwrite_prompt(core::state &game, video_export_session &session,
+                           frame_state &frame) {
+    if (!session.overwrite_pending && session.overwrite.current <= 0.0f) {
+        return;
+    }
+
+    const bool prompt_interactive = session.overwrite_pending &&
+                                    session.overwrite.settled() &&
+                                    session.settings.settled();
+
+    const std::string body = engine::i18n::format(key::videoExportOverwriteBody,
+                                                  session.path.c_str());
+
+    const card_dialog_action choice = draw_package_modal(
+        frame, session.overwrite.current, prompt_interactive,
+        engine::i18n::tr(key::videoExportOverwriteTitle), body,
+        engine::i18n::tr(key::dialogOverwriteTitle), true);
+
+    if (choice == card_dialog_action::Confirm) {
+        session.overwrite_pending = false;
+        start_export(game, session);
+    } else if (choice == card_dialog_action::Cancel) {
+        session.overwrite_pending = false;
+    }
+}
+
 } // namespace
 
 void open_settings(core::state &game) {
@@ -417,18 +475,7 @@ void draw_settings(core::state &game) {
     video_export_session &session = game.script_view->video_export;
     frame_state &frame = game.ui->frame();
 
-    if (!session.settings_open) {
-        session.settings.target = 0.0f;
-    }
-
-    session.overwrite.target = session.overwrite_pending ? 1.0f : 0.0f;
-    advance_fade(frame, session.settings);
-    advance_fade(frame, session.overwrite);
-
-    if (session.settings_open && session.settings.target <= 0.0f &&
-        session.settings.settled()) {
-        session.settings_open = false;
-    }
+    advance_export_dialogs(session, frame);
 
     if (session.settings.current <= 0.0f) {
         return;
@@ -452,242 +499,16 @@ void draw_settings(core::state &game) {
     const rect content = dialog_panel(
         frame, panel, engine::i18n::tr(key::videoExportSettings), opacity);
 
-    const bool was_interactive = frame.interactive;
-    frame.interactive = interactive;
-
     {
+        interactivity_scope scope(frame, interactive);
+
         panel_block block(frame);
 
         draw_setting_rows(frame, game, session, block, content, opacity);
-
-        const rect footer{content.x,
-                          content.y + content.h -
-                              engine::ui::theme::modal_footer_height,
-                          content.w, engine::ui::theme::modal_footer_height};
-
-        const dialog_action action = dialog_footer(
-            frame, footer, engine::i18n::tr(key::videoExportStart),
-            engine::i18n::tr(key::commonCancel), true, !session.path.empty(),
-            opacity, widget_key("export-dialog-confirm"),
-            widget_key("export-dialog-cancel"));
-
-        if (action == dialog_action::Confirm) {
-            if (target_exists(session.path)) {
-                session.resolution_open = session.frame_rate_open = false;
-                session.overwrite_pending = true;
-            } else {
-                start_export(game, session);
-            }
-        } else if (action == dialog_action::Cancel) {
-            dismiss_settings(session);
-        }
+        draw_settings_footer(game, session, frame, content, opacity);
     }
 
-    frame.interactive = was_interactive;
-
-    if (session.overwrite_pending || session.overwrite.current > 0.0f) {
-        const bool prompt_interactive = session.overwrite_pending &&
-                                        session.overwrite.settled() &&
-                                        session.settings.settled();
-
-        const std::string body = engine::i18n::format(
-            key::videoExportOverwriteBody, session.path.c_str());
-
-        const card_dialog_action choice = draw_package_modal(
-            frame, session.overwrite.current, prompt_interactive,
-            engine::i18n::tr(key::videoExportOverwriteTitle), body,
-            engine::i18n::tr(key::dialogOverwriteTitle), true);
-
-        if (choice == card_dialog_action::Confirm) {
-            session.overwrite_pending = false;
-            start_export(game, session);
-        } else if (choice == card_dialog_action::Cancel) {
-            session.overwrite_pending = false;
-        }
-    }
-}
-
-namespace {
-
-/** The bar of the progress dialog redrawn with its fade; the engine progress
-    bar takes no opacity, so its look is repeated here around the same boxes. */
-void faded_progress_bar(frame_state &frame, const rect &box, float fraction,
-                        float opacity) {
-    const engine::ui::corners radius{box.h * 0.5f};
-
-    frame.draw->fill_rounded(
-        box, engine::ui::theme::input.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(box, engine::ui::theme::border.scaled_alpha(opacity),
-                       radius, engine::ui::theme::stroke);
-
-    const float amount = std::clamp(fraction, 0.0f, 1.0f);
-
-    if (amount > 0.0f) {
-        frame.draw->fill_gradient(
-            {box.x, box.y, std::max(radius.top_left, box.w * amount), box.h},
-
-            engine::ui::theme::accent_gradient_top.scaled_alpha(opacity),
-            engine::ui::theme::accent_gradient_bottom.scaled_alpha(opacity),
-            radius);
-    }
-
-    char percent[16] = {};
-
-    SDL_snprintf(percent, sizeof(percent),
-                 engine::i18n::tr(key::videoExportPercent).data(),
-                 static_cast<int>(std::lround(amount * 100.0f)));
-
-    const engine::ui::text_style style = engine::ui::make_text_style(
-        14, engine::ui::theme::body_text.scaled_alpha(opacity),
-        engine::ui::text_align::Center,
-        box.h - engine::ui::theme::stroke * 2.0f);
-
-    frame.text->draw(*frame.draw, percent, box.inset(engine::ui::theme::stroke),
-                     style);
-}
-
-/** How much of the whole job each phase owns; preparation reports its own
-    fraction, so the bar moves from the start and each phase hands over to the
-    next without moving backwards. */
-float overall_progress(const video::export_job &job) {
-    switch (job.phase()) {
-    case video::export_phase::Preparing:
-        return preparing_share * std::clamp(job.audio_progress(), 0.0f, 1.0f);
-    case video::export_phase::Rendering:
-        return preparing_share +
-               rendering_share *
-                   std::clamp(job.progress() / rendering_complete, 0.0f, 1.0f);
-    case video::export_phase::Finishing:
-        return preparing_share + rendering_share +
-               finishing_share *
-                   std::clamp((job.progress() - rendering_complete) /
-                                  (1.0f - rendering_complete),
-                              0.0f, 1.0f);
-    case video::export_phase::Done:
-        return 1.0f;
-    default:
-        return 0.0f;
-    }
-}
-
-} // namespace
-
-void draw_progress(core::state &game) {
-    if (game.script_view == nullptr) {
-        return;
-    }
-
-    video_export_session &session = game.script_view->video_export;
-
-    if (session.job == nullptr) {
-        return;
-    }
-
-    frame_state &frame = game.ui->frame();
-    const video::export_phase phase = session.job->phase();
-
-    const bool terminal = phase == video::export_phase::Idle ||
-                          phase == video::export_phase::Done ||
-                          phase == video::export_phase::Failed ||
-                          phase == video::export_phase::Cancelled;
-
-    session.progress.target = terminal ? 0.0f : 1.0f;
-    advance_fade(frame, session.progress);
-
-    if (!terminal) {
-        session.shown = std::max(session.shown, overall_progress(*session.job));
-    } else if (phase == video::export_phase::Done) {
-        // The encoder reports completion before the finishing share advanced to
-        // its end, so a successful job still fills the bar completely.
-        session.shown = 1.0f;
-    }
-
-    if (session.progress.current <= 0.0f) {
-        return;
-    }
-
-    const float opacity = std::min(session.progress.current, 1.0f);
-    std::string_view title = engine::i18n::tr(key::videoExporting);
-
-    switch (phase) {
-    case video::export_phase::Preparing:
-        title = engine::i18n::tr(key::videoExportPreparing);
-        break;
-    case video::export_phase::Finishing:
-        title = engine::i18n::tr(key::videoExportFinishing);
-        break;
-    case video::export_phase::Cancelled:
-        title = engine::i18n::tr(key::videoExportCancelling);
-        break;
-    default:
-        break;
-    }
-
-    if (session.cancelling) {
-        title = engine::i18n::tr(key::videoExportCancelling);
-    }
-
-    if (!terminal || session.progress_title.empty()) {
-        session.progress_title.assign(title);
-    }
-
-    const rect panel{
-        (static_cast<float>(frame.dp_width) - progress_width) * 0.5f,
-        (static_cast<float>(frame.dp_height) - progress_height) * 0.5f,
-        progress_width, progress_height};
-
-    engine::ui::modal_backdrop(frame, opacity);
-
-    const rect content =
-        dialog_panel(frame, panel, session.progress_title, opacity);
-
-    const video::export_job::settings &chosen = session.job->chosen();
-
-    const engine::ui::text_style style = engine::ui::make_text_style(
-        16, engine::ui::theme::secondary.scaled_alpha(opacity),
-        engine::ui::text_align::Left, engine::ui::row_height);
-
-    const rect detail_box{content.x, content.y + row_gap, content.w,
-                          engine::ui::row_height};
-
-    frame.text->draw(*frame.draw, progress_detail(chosen), detail_box, style);
-
-    const rect progress_box{content.x, detail_box.bottom() + row_gap, content.w,
-                            engine::ui::row_height};
-
-    faded_progress_bar(frame, progress_box, session.shown, opacity);
-
-    const rect footer{content.x,
-                      content.y + content.h -
-                          engine::ui::theme::modal_footer_height,
-                      content.w, engine::ui::theme::modal_footer_height};
-
-    constexpr float cancel_gap = 8.0f;
-    const float cancel_width = (footer.w - cancel_gap) * 0.5f;
-
-    const rect cancel_box{footer.x + cancel_width + cancel_gap, footer.y,
-                          cancel_width, footer.h};
-
-    engine::ui::button_style cancel_style;
-
-    cancel_style.alpha = opacity;
-    cancel_style.disabled = session.cancelling;
-
-    const bool was_interactive = frame.interactive;
-    const bool was_blocked = frame.blocked;
-
-    frame.interactive = !terminal && session.progress.settled();
-    frame.blocked = false;
-
-    if (engine::ui::button(frame, widget_key("video-export-cancel"), cancel_box,
-                           engine::i18n::tr(key::commonCancel), cancel_style)) {
-        session.cancelling = true;
-        session.job->cancel();
-    }
-
-    frame.interactive = was_interactive;
-    frame.blocked = was_blocked;
+    draw_overwrite_prompt(game, session, frame);
 }
 
 void update(core::state &game) {

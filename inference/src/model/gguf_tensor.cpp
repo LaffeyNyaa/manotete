@@ -26,7 +26,7 @@ struct type_entry {
 
 // Indexed by ggml_type, in numeric order. Empty entries {0, 0}
 // mark types without a known block layout.
-constexpr type_entry type_table[static_cast<std::size_t>(ggml_type_count)] = {
+type_entry type_table[static_cast<std::size_t>(ggml_type_count)] = {
     {1, 4},     {1, 2},     {32, 18},   {32, 20},   {0, 0},    {0, 0},
     {32, 22},   {32, 24},   {32, 34},   {32, 36},   {256, 84}, {256, 110},
     {256, 144}, {256, 176}, {256, 210}, {256, 292}, {0, 0},    {0, 0},

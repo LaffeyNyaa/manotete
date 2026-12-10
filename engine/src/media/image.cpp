@@ -250,7 +250,7 @@ bool image::scale_to_fit(int max_long_edge) {
         return false;
     }
 
-    const int long_edge = width > height ? width : height;
+    const int long_edge = std::max(width, height);
 
     if (long_edge <= max_long_edge) {
         return true;

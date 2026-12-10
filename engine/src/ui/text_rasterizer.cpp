@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -62,10 +63,10 @@ struct text_rasterizer::impl {
             return -1;
         }
 
-        for (std::size_t index = 0; index < opened.size(); ++index) {
-            if (opened[index] == blob.get()) {
-                return static_cast<int>(index);
-            }
+        const auto found = std::find(opened.begin(), opened.end(), blob.get());
+
+        if (found != opened.end()) {
+            return static_cast<int>(std::distance(opened.begin(), found));
         }
 
         // Reserved before the face exists: an allocation failure after

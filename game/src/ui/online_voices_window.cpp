@@ -61,13 +61,15 @@ void draw_voices_window(frame_state &frame, core::state &game,
             return;
         }
 
-        const float opacity = std::clamp(voices.fade, 0.0f, 1.0f);
+        const float opacity = engine::ui::modal_alpha(voices.fade);
         const fields::voices voice_fields = voices_of(state, screen);
 
         const bool confirm_active =
             voices.confirm_open || voices.confirm_fade > 0.0f;
 
-        engine::ui::modal_backdrop(frame, opacity);
+        std::optional<engine::ui::modal_scope> guard;
+
+        guard.emplace(frame, opacity, !settled(voices) || confirm_active);
 
         const rect panel{(frame.dp_width - fields::voice_panel_width) * 0.5f,
                          (frame.dp_height - height) * 0.5f,
@@ -75,12 +77,6 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
-
-        std::optional<input_block> guard;
-
-        if (!settled(voices) || confirm_active) {
-            guard.emplace(frame);
-        }
 
         const std::string_view delete_all_text =
             i18n::tr(i18n::key::roomVoiceDeleteAll);

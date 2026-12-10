@@ -172,23 +172,32 @@ bool compress_entry(zip_writer &writer, const std::uint8_t *data,
     return ok;
 }
 
-bool write_local_header(zip_writer &writer, const entry &item) {
-    std::vector<std::uint8_t> header;
-    header.reserve(local_header_length + item.name.size());
-
-    append_u32(header, local_header_signature);
+void append_common_fields(std::vector<std::uint8_t> &header) {
     append_u16(header, 20);
     append_u16(header, flag_utf8 | flag_data_descriptor);
     append_u16(header, method_deflated);
     append_u16(header, 0);
     append_u16(header, 0x0021);
+}
+
+bool write_header(zip_writer &writer, std::vector<std::uint8_t> &header,
+                  const std::string &name) {
+    header.insert(header.end(), name.begin(), name.end());
+    return writer.write(header.data(), header.size());
+}
+
+bool write_local_header(zip_writer &writer, const entry &item) {
+    std::vector<std::uint8_t> header;
+    header.reserve(local_header_length + item.name.size());
+
+    append_u32(header, local_header_signature);
+    append_common_fields(header);
     append_u32(header, 0);
     append_u32(header, 0);
     append_u32(header, 0);
     append_u16(header, static_cast<std::uint16_t>(item.name.size()));
     append_u16(header, 0);
-    header.insert(header.end(), item.name.begin(), item.name.end());
-    return writer.write(header.data(), header.size());
+    return write_header(writer, header, item.name);
 }
 
 bool write_central_header(zip_writer &writer, const central_record &record) {
@@ -197,11 +206,7 @@ bool write_central_header(zip_writer &writer, const central_record &record) {
 
     append_u32(header, central_header_signature);
     append_u16(header, 20);
-    append_u16(header, 20);
-    append_u16(header, flag_utf8 | flag_data_descriptor);
-    append_u16(header, method_deflated);
-    append_u16(header, 0);
-    append_u16(header, 0x0021);
+    append_common_fields(header);
     append_u32(header, record.crc);
     append_u32(header, record.compressed_size);
     append_u32(header, record.uncompressed_size);
@@ -212,8 +217,7 @@ bool write_central_header(zip_writer &writer, const central_record &record) {
     append_u16(header, 0);
     append_u32(header, 0);
     append_u32(header, record.local_offset);
-    header.insert(header.end(), record.name.begin(), record.name.end());
-    return writer.write(header.data(), header.size());
+    return write_header(writer, header, record.name);
 }
 
 } // namespace

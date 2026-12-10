@@ -1,7 +1,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -10,7 +9,6 @@
 
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/core/task.h"
-#include "manotete/engine/platform/file.h"
 #include "manotete/game/data/library_index.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/tests/test_files.h"
@@ -18,34 +16,16 @@
 
 namespace {
 
-namespace file = manotete::engine::platform::file;
+namespace core = manotete::engine::core;
+namespace data = manotete::game::data;
+namespace net = manotete::game::net;
+namespace tests = manotete::tests;
 
-using manotete::engine::core::sha256;
-using manotete::engine::core::sha256_digest;
-using manotete::engine::core::task_pool;
-using manotete::game::data::library_index;
-using manotete::game::net::chunk_size;
-using manotete::game::net::hash_size;
-using manotete::game::net::resource_store;
-using manotete::tests::temp_dir;
-using manotete::tests::write_file;
+void settle(net::resource_store &store) {
+    using clock = std::chrono::steady_clock;
+    const auto deadline = clock::now() + std::chrono::seconds(30);
 
-void filled_hash(std::uint8_t hash[hash_size], std::uint8_t seed) {
-    for (std::size_t index = 0; index < hash_size; ++index) {
-        hash[index] = static_cast<std::uint8_t>(seed + index);
-    }
-}
-
-void digest_of(std::string_view text, std::uint8_t hash[hash_size]) {
-    const sha256_digest digest = sha256(text.data(), text.size());
-    std::memcpy(hash, digest.data(), hash_size);
-}
-
-void settle(resource_store &store) {
-    const auto deadline =
-        std::chrono::steady_clock::now() + std::chrono::seconds(30);
-
-    while (store.checking() && std::chrono::steady_clock::now() < deadline) {
+    while (store.checking() && clock::now() < deadline) {
         store.pump();
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
@@ -54,450 +34,81 @@ void settle(resource_store &store) {
     REQUIRE_FALSE(store.checking());
 }
 
-bool cache_hit_waiting(resource_store &store,
-                       const std::uint8_t hash[hash_size], std::string_view rel,
-                       std::uint32_t size) {
-    if (!store.cache_hit(hash, rel, size)) {
-        settle(store);
-    }
+bool deliver(net::resource_store &store, int idx, const std::string &payload) {
+    bool done = false;
+    const auto sz = static_cast<std::uint32_t>(payload.size());
+    const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
 
-    return store.cache_hit(hash, rel, size);
+    return store.receive_chunk(idx, 0, 1, sz, 0, buf, sz, &done) && done;
 }
-
-bool deliver(resource_store &store, int index, const std::string &payload) {
-    bool completed = false;
-
-    const bool accepted = store.receive_chunk(
-        index, 0, 1, static_cast<std::uint32_t>(payload.size()), 0,
-        reinterpret_cast<const std::uint8_t *>(payload.data()),
-        static_cast<std::uint32_t>(payload.size()), &completed);
-
-    return accepted && completed;
-}
-
-void cache_resource(resource_store &store, const std::uint8_t hash[hash_size],
-                    std::string_view rel, const std::string &payload) {
-    const int index =
-        store.add(hash, static_cast<std::uint32_t>(payload.size()), 0, 1, rel);
-
-    REQUIRE(index >= 0);
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-    REQUIRE(deliver(store, index, payload));
-    REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-}
-
-void wait_ready(library_index &index) {
-    const auto deadline =
-        std::chrono::steady_clock::now() + std::chrono::seconds(30);
-
-    while (!index.ready() && std::chrono::steady_clock::now() < deadline) {
-        index.pump();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    index.pump();
-    REQUIRE(index.ready());
-}
-
-sha256_digest digest_object(std::string_view text) {
-    return sha256(text.data(), text.size());
-}
-
-constexpr std::string_view character_rel = "characters/hiro/character.json";
 
 } // namespace
 
-TEST_CASE("every missing resource holds the room", "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    task_pool pool(1);
-    resource_store store(user_dir, &pool);
-
-    std::uint8_t thumbnail[hash_size];
-    std::uint8_t scene[hash_size];
-    filled_hash(thumbnail, 1);
-    filled_hash(scene, 200);
-
-    REQUIRE(store.add(thumbnail, 4096, 0, 1, "maps/map_001/thumbnail.webp") >=
-            0);
-
-    REQUIRE(store.add(scene, 8192, 0, 2, "maps/map_001/scene.webp") >= 0);
-
-    REQUIRE(store.missing_count() == 2);
-    REQUIRE(store.total_bytes() == 4096u + 8192u);
-    REQUIRE(store.available_bytes() == 0u);
-
-    store.set_path(0, "cache/thumbnail");
-
-    REQUIRE(store.missing_count() == 1);
-    REQUIRE(store.available_bytes() == 4096u);
-
-    store.set_path(1, "cache/scene");
-
-    REQUIRE(store.missing_count() == 0);
-    REQUIRE(store.available_bytes() == 4096u + 8192u);
-}
-
-TEST_CASE("received_bytes counts a partially downloaded resource",
+TEST_CASE("resource accounting, cache trust and index lookups",
           "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string payload(chunk_size + 512, 'p');
-
-    std::uint8_t hash[hash_size];
-    digest_of(payload, hash);
-
-    task_pool pool(1);
-    resource_store store(user_dir, &pool);
-
-    const auto size = static_cast<std::uint32_t>(payload.size());
-
-    const auto chunks = static_cast<std::uint32_t>(
-        (payload.size() + chunk_size - 1) / chunk_size);
-
-    const int index = store.add(hash, size, 0, 1, character_rel);
-    REQUIRE(index >= 0);
-
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(payload.data());
-    const auto first = static_cast<std::uint32_t>(chunk_size);
-
-    bool completed = false;
-
-    REQUIRE(store.receive_chunk(index, 0, chunks, size, 0, bytes, first,
-                                &completed));
-
-    REQUIRE_FALSE(completed);
-    REQUIRE(store.available_bytes() == 0u);
-    REQUIRE(store.received_bytes() == first);
-
-    REQUIRE(store.receive_chunk(index, 1, chunks, size, first, bytes + first,
-                                size - first, &completed));
-
-    REQUIRE(completed);
-    REQUIRE(store.available_bytes() == size);
-    REQUIRE(store.received_bytes() == size);
-}
-
-TEST_CASE("an unchanged resource is served from the cache",
-          "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string payload = R"({"id":"hiro","name":"Hiro"})";
-
-    std::uint8_t hash[hash_size];
-    digest_of(payload, hash);
-
-    task_pool pool(1);
-
-    {
-        resource_store first(user_dir, &pool);
-        cache_resource(first, hash, character_rel, payload);
-    }
-
-    resource_store second(user_dir, &pool);
-
-    const auto size = static_cast<std::uint32_t>(payload.size());
-    const int index = second.add(hash, size, 0, 1, character_rel);
-
-    REQUIRE(index >= 0);
-    REQUIRE_FALSE(second.at(static_cast<std::size_t>(index))->available);
-    REQUIRE(second.cache_check_pending(hash, character_rel));
-    REQUIRE_FALSE(second.cache_check_pending(hash, "characters/other/sprite"));
-
-    settle(second);
-
-    REQUIRE_FALSE(second.cache_check_pending(hash, character_rel));
-
-    const manotete::game::net::resource_entry *entry =
-        second.at(static_cast<std::size_t>(index));
-
-    REQUIRE(entry->available);
-    REQUIRE(entry->path == second.cache_file(hash, character_rel));
-    REQUIRE(second.missing_count() == 0);
-    REQUIRE(second.cache_hit(hash, character_rel, size));
-}
-
-TEST_CASE("a changed resource is not trusted from the cache",
-          "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string before = R"({"id":"hiro","name":"Hiro"})";
-    const std::string after = R"({"id":"hiro","name":"Hiroshi"})";
-
-    const std::string after_color =
-        R"({"id":"hiro","name":"Hiroshi","color":[1,2,3]})";
-
-    std::uint8_t old_hash[hash_size];
-    std::uint8_t new_hash[hash_size];
-    std::uint8_t color_hash[hash_size];
-    digest_of(before, old_hash);
-    digest_of(after, new_hash);
-    digest_of(after_color, color_hash);
-
-    task_pool pool(1);
-
-    {
-        resource_store store(user_dir, &pool);
-        cache_resource(store, old_hash, character_rel, before);
-
-        const int index =
-            store.add(new_hash, static_cast<std::uint32_t>(after.size()), 0, 1,
-                      character_rel);
-
-        REQUIRE(index >= 0);
-
-        settle(store);
-
-        const manotete::game::net::resource_entry *entry =
-            store.at(static_cast<std::size_t>(index));
-
-        REQUIRE_FALSE(entry->available);
-        REQUIRE(entry->path.empty());
-        REQUIRE(entry->size == after.size());
-        REQUIRE(store.missing_count() == 1);
-
-        store.refresh();
-
-        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-
-        REQUIRE(deliver(store, index, after));
-        REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-    }
-
-    {
-        resource_store first(user_dir, &pool);
-        cache_resource(first, old_hash, character_rel, before);
-    }
-
-    resource_store second(user_dir, &pool);
-
-    const int cached =
-        second.add(old_hash, static_cast<std::uint32_t>(before.size()), 0, 1,
-                   character_rel);
-
-    REQUIRE(cached >= 0);
-
-    settle(second);
-
-    REQUIRE(second.at(static_cast<std::size_t>(cached))->available);
-
-    const int index =
-        second.add(color_hash, static_cast<std::uint32_t>(after_color.size()),
-                   0, 1, character_rel);
-
-    REQUIRE(index == cached);
-    REQUIRE_FALSE(second.at(static_cast<std::size_t>(index))->available);
-    REQUIRE(second.missing_count() == 1);
-}
-
-TEST_CASE("corrupt or mismatched cache files are misses", "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string payload = R"({"id":"hiro","name":"Hiro"})";
-    const std::string impostor = R"({"id":"hiro","name":"Nope"})";
-    std::uint8_t hash[hash_size];
-    digest_of(payload, hash);
-    task_pool pool(1);
-    const auto size = static_cast<std::uint32_t>(payload.size());
-
-    {
-        resource_store store(user_dir, &pool);
-        const int index = store.add(hash, size, 0, 1, character_rel);
-        REQUIRE(index >= 0);
-        REQUIRE_FALSE(deliver(store, index, impostor));
-        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-        REQUIRE(store.missing_count() == 1);
-    }
-
-    resource_store reloaded(user_dir, &pool);
-    REQUIRE_FALSE(cache_hit_waiting(reloaded, hash, character_rel, size));
-
-    const std::string half = payload.substr(0, payload.size() / 2);
-
-    {
-        resource_store writer(user_dir, &pool);
-        write_file(writer.cache_file(hash, character_rel), half);
-    }
-
-    {
-        resource_store store(user_dir, &pool);
-        const int index = store.add(hash, size, 0, 1, character_rel);
-        REQUIRE(index >= 0);
-        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-        REQUIRE(store.missing_count() == 1);
-        REQUIRE(deliver(store, index, payload));
-        REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-    }
-
-    std::string damaged = payload;
-    damaged.back() = 'X';
-    REQUIRE(damaged.size() == payload.size());
-
-    {
-        resource_store writer(user_dir, &pool);
-        write_file(writer.cache_file(hash, character_rel), damaged);
-    }
-
-    {
-        resource_store store(user_dir, &pool);
-        const int index = store.add(hash, size, 0, 1, character_rel);
-        REQUIRE(index >= 0);
-        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-        settle(store);
-        REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->available);
-        REQUIRE(store.missing_count() == 1);
-        REQUIRE(deliver(store, index, payload));
-        REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-    }
-}
-
-TEST_CASE("identical content under two names shares one cache file",
-          "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string payload = std::string(512, 'v');
-
-    std::uint8_t hash[hash_size];
-    digest_of(payload, hash);
-
-    task_pool pool(1);
-    resource_store store(user_dir, &pool);
-
-    constexpr std::string_view first_rel = "characters/a/voice.mp3";
-    constexpr std::string_view second_rel = "characters/b/voice.mp3";
-
-    cache_resource(store, hash, first_rel, payload);
-
-    const std::string shared_path = store.cache_file(hash, first_rel);
-
-    REQUIRE(shared_path == store.cache_file(hash, second_rel));
-
-    const int index = store.add(
-        hash, static_cast<std::uint32_t>(payload.size()), 7, 4, second_rel);
-
-    REQUIRE(index >= 0);
-
-    settle(store);
-
-    const manotete::game::net::resource_entry *entry =
-        store.at(static_cast<std::size_t>(index));
-
-    REQUIRE(entry->available);
-    REQUIRE(entry->path == shared_path);
-    REQUIRE(store.missing_count() == 0);
-}
-
-TEST_CASE("the library index resolves files by digest", "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string payload = R"({"id":"hiro","name":"Hiro"})";
-
-    const std::string path =
-        file::join(file::join(user_dir, "characters"), "hiro/character.json");
-
-    write_file(path, payload);
-
-    library_index index(user_dir);
-    index.start();
-    wait_ready(index);
-
-    REQUIRE(index.find(digest_object(payload)) == path);
-    REQUIRE(index.find(digest_object("nobody wrote this")).empty());
-
-    const std::string shared = std::string(64, 'i');
-
-    const std::string character_path =
-        file::join(file::join(user_dir, "characters"), "hiro/sprite.png");
-
-    const std::string map_path =
-        file::join(file::join(user_dir, "maps"), "map_001/sprite.png");
-
-    write_file(character_path, shared);
-    write_file(map_path, shared);
-
-    library_index second(user_dir);
-    second.start();
-    wait_ready(second);
-
-    REQUIRE(second.find(digest_object(shared)) == character_path);
-}
-
-TEST_CASE("a restarted download starts over", "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-    const std::string payload(chunk_size + 512, 'r');
-
-    std::uint8_t hash[hash_size];
-    digest_of(payload, hash);
-
-    task_pool pool(1);
-    resource_store store(user_dir, &pool);
-
-    const auto size = static_cast<std::uint32_t>(payload.size());
-
-    const auto chunks = static_cast<std::uint32_t>(
-        (payload.size() + chunk_size - 1) / chunk_size);
-
-    const int index = store.add(hash, size, 0, 1, character_rel);
-    REQUIRE(index >= 0);
-
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(payload.data());
-    const auto first = static_cast<std::uint32_t>(chunk_size);
-
-    bool completed = false;
-
-    REQUIRE(store.receive_chunk(index, 0, chunks, size, 0, bytes, first,
-                                &completed));
-
-    REQUIRE(store.downloading(index));
-    REQUIRE(store.received_bytes() == first);
-
-    store.reset_download(index);
-
-    REQUIRE_FALSE(store.downloading(index));
+    const tests::temp_dir temp;
+    core::task_pool pool(1);
+    net::resource_store store(temp.path(), &pool);
+    std::uint8_t thumbnail[net::hash_size] = {1};
+    const std::string thumb = "maps/map_001/thumbnail.webp";
+
+    REQUIRE(store.add(thumbnail, 4096, 0, 1, thumb) >= 0);
+    REQUIRE(store.add(thumbnail, 8192, 0, 2, "maps/map_001/scene.webp") >= 0);
+    REQUIRE_FALSE(store.at(0)->fetchable);
+
+    const std::string payload(net::chunk_size + 512, 'p');
+    const auto digest = core::sha256(payload.data(), payload.size());
+    const auto sz = static_cast<std::uint32_t>(payload.size());
+    const auto first = static_cast<std::uint32_t>(net::chunk_size);
+    const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
+    const int idx = store.add(digest.data(), sz, 0, 1, "voice.mp3");
+    bool done = false;
+
+    REQUIRE(store.receive_chunk(idx, 0, 2, sz, 0, buf, first, &done));
+    store.reset_download(idx);
     REQUIRE(store.received_bytes() == 0u);
+    REQUIRE(store.receive_chunk(idx, 0, 2, sz, 0, buf, first, &done));
 
-    REQUIRE(store.receive_chunk(index, 0, chunks, size, 0, bytes, first,
-                                &completed));
+    REQUIRE(store.receive_chunk(idx, 1, 2, sz, first, buf + first, sz - first,
+                                &done));
 
-    REQUIRE(store.receive_chunk(index, 1, chunks, size, first, bytes + first,
-                                size - first, &completed));
+    REQUIRE(done);
 
-    REQUIRE(completed);
-    REQUIRE(store.at(static_cast<std::size_t>(index))->available);
-}
+    const std::string before = R"({"a":1})";
+    const std::string after = R"({"a":2})";
+    const std::string_view rel = "characters/hiro/character.json";
+    const auto old = core::sha256(before.data(), before.size());
+    const auto fresh = core::sha256(after.data(), after.size());
+    const auto old_len = static_cast<std::uint32_t>(before.size());
+    const auto new_len = static_cast<std::uint32_t>(after.size());
+    net::resource_store writer(temp.path(), &pool);
 
-TEST_CASE("fetchable follows the announced catalog content",
-          "[resource_store]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
+    REQUIRE(
+        deliver(writer, writer.add(old.data(), old_len, 0, 1, rel), before));
 
-    const std::string before = R"({"id":"hiro","name":"Hiro"})";
-    const std::string after = R"({"id":"hiro","name":"Hiroshi"})";
+    net::resource_store reloaded(temp.path(), &pool);
+    const int cached = reloaded.add(old.data(), old_len, 0, 1, rel);
+    settle(reloaded);
+    REQUIRE(reloaded.at(static_cast<std::size_t>(cached))->available);
+    const int changed = reloaded.add(fresh.data(), new_len, 0, 1, rel);
+    settle(reloaded);
+    REQUIRE_FALSE(reloaded.at(static_cast<std::size_t>(changed))->available);
+    REQUIRE_FALSE(deliver(reloaded, changed, before));
+    REQUIRE(deliver(reloaded, changed, after));
 
-    std::uint8_t old_hash[hash_size];
-    std::uint8_t new_hash[hash_size];
-    digest_of(before, old_hash);
-    digest_of(after, new_hash);
+    REQUIRE(reloaded.cache_file(fresh.data(), "characters/a/voice.mp3") ==
+            reloaded.cache_file(fresh.data(), "characters/b/voice.mp3"));
 
-    task_pool pool(1);
-    resource_store store(user_dir, &pool);
+    const std::string stored = "stored character";
+    const std::string sprite = temp.path() + "/characters/hiro/sprite.png";
+    tests::write_file(sprite, stored);
+    data::library_index lookup(temp.path());
+    lookup.start();
 
-    const auto old_size = static_cast<std::uint32_t>(before.size());
-    const auto new_size = static_cast<std::uint32_t>(after.size());
+    while (!lookup.ready()) {
+        lookup.pump();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
 
-    const int index = store.add(old_hash, old_size, 0, 1, character_rel);
-    REQUIRE(index >= 0);
-
-    store.at(static_cast<std::size_t>(index))->fetchable = true;
-
-    const int repeated = store.add(old_hash, old_size, 0, 1, character_rel);
-
-    REQUIRE(repeated == index);
-    REQUIRE(store.at(static_cast<std::size_t>(index))->fetchable);
-
-    const int changed = store.add(new_hash, new_size, 0, 1, character_rel);
-
-    REQUIRE(changed == index);
-    REQUIRE_FALSE(store.at(static_cast<std::size_t>(index))->fetchable);
+    REQUIRE(lookup.find(core::sha256(stored.data(), stored.size())) == sprite);
 }

@@ -1,0 +1,41 @@
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "manotete/engine/gpu/gl_api.h"
+
+namespace manotete::engine::gpu::gl_detail {
+
+/** The offscreen colour target a capture draws into instead of the window: it
+    exists from `capture_surface_begin` until `capture_surface_release`, and
+    only the frames drawn while `frame_bound` is set land in it. */
+struct capture_surface {
+    std::uint32_t framebuffer = 0;
+    std::uint32_t texture = 0;
+    int width = 0;
+    int height = 0;
+    bool active = false;
+    bool frame_bound = false;
+    bool drawn = false;
+};
+
+/** Allocates the framebuffer and its RGBA8 texture for `pixel_width` x
+    `pixel_height`, replacing any earlier surface; false when the size is out of
+    range or a step fails. `max_texture_size` is the driver's limit, which caps
+    the backend's own ceiling. */
+bool capture_surface_begin(gl::functions &api, capture_surface &surface,
+                           int max_texture_size, int pixel_width,
+                           int pixel_height);
+
+/** Releases the framebuffer and the texture and clears the surface flags;
+    safe when nothing was allocated. */
+void capture_surface_release(gl::functions &api, capture_surface &surface);
+
+/** Reads the frame drawn into the surface back as tightly packed top-left RGBA8
+    rows; false when no frame was drawn. */
+bool capture_surface_read(gl::functions &api, capture_surface &surface,
+                          std::vector<std::uint8_t> &pixels, int &width,
+                          int &height);
+
+} // namespace manotete::engine::gpu::gl_detail

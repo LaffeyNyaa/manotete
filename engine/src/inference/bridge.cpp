@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -21,6 +22,7 @@
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/inference/log_forward.h"
+#include "manotete/engine/inference/module_abi.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/wav.h"
 #include "manotete/engine/platform/file.h"
@@ -31,152 +33,40 @@ namespace manotete::engine::inference {
 
 namespace {
 
-#if defined(_WIN32)
-constexpr const char *inference_module = "manotete_inference.dll";
-#else
-constexpr const char *inference_module = "libmanotete_inference.so";
-#endif
-
-constexpr const char *inference_backbone =
-    "models/Qwen3-TTS-12Hz-0.6B-Base-Q4_K_M.gguf";
-
-constexpr const char *inference_mmproj =
-    "models/mmproj-Qwen3-TTS-12Hz-0.6B-Base-Q4_K_M.gguf";
-
-constexpr const char *inference_translation = "models/Hy-MT2-1.8B-Q4_K_M.gguf";
-constexpr std::int32_t inference_gpu_layers = -1;
+using detail::cancel_trampoline;
+using detail::cancel_userdata;
+using detail::chunk_handler;
+using detail::chunk_trampoline;
+using detail::chunk_userdata;
+using detail::copy_term_text;
+using detail::create_fn;
+using detail::create_translation_fn;
+using detail::destroy_fn;
+using detail::digest_memo_directory;
+using detail::extract_speaker_fn;
+using detail::free_fn;
+using detail::inference_backbone;
+using detail::inference_gpu_layers;
+using detail::inference_mmproj;
+using detail::inference_module;
+using detail::inference_translation;
+using detail::inject_speaker_fn;
+using detail::load_translation_fn;
+using detail::locate;
+using detail::log_trampoline;
+using detail::prepare_speaker_fn;
+using detail::set_log_fn;
+using detail::synthesize_stream_fn;
+using detail::term_blob;
+using detail::translate_fn;
+using detail::unload_translation_fn;
 
 constexpr std::size_t speaker_cache_capacity = 6;
-
-struct term_blob {
-    char source[256];
-    char target[256];
-};
-
-static_assert(sizeof(term_blob) == 512);
 
 struct speaker_entry {
     std::string path;
     std::vector<std::uint8_t> waveform;
 };
-
-void copy_term_text(char (&destination)[256], const std::string &text) {
-    const std::size_t length = std::min(text.size(), sizeof(destination) - 1);
-    std::memcpy(destination, text.data(), length);
-    destination[length] = '\0';
-}
-
-using create_fn = manotete_inference *(*)(const char *backbone_path,
-                                          const char *mmproj_path,
-                                          std::int32_t gpu_layers,
-                                          bool (*cancelled)(void *), void *);
-
-using create_translation_fn = manotete_inference *(*)(const char *model_path,
-                                                      std::int32_t gpu_layers,
-                                                      bool (*cancelled)(void *),
-                                                      void *);
-
-using destroy_fn = void (*)(manotete_inference *handle);
-
-using synthesize_stream_fn =
-    bool (*)(manotete_inference *handle, const char *text, const char *language,
-             const void *speaker_data, std::size_t speaker_size,
-             bool (*cancelled)(void *), void *cancelled_userdata,
-             manotete_audio_chunk_callback on_chunk, void *chunk_userdata);
-
-using prepare_speaker_fn = bool (*)(manotete_inference *handle,
-                                    const void *speaker_data,
-                                    std::size_t speaker_size,
-                                    bool (*cancelled)(void *), void *);
-
-using extract_speaker_fn = bool (*)(manotete_inference *handle,
-                                    const void *speaker_data,
-                                    std::size_t speaker_size,
-                                    bool (*cancelled)(void *), void *,
-                                    float **out_embedding,
-                                    std::size_t *out_float_count);
-
-using inject_speaker_fn = bool (*)(manotete_inference *handle,
-                                   const float *embedding,
-                                   std::size_t float_count,
-                                   const void *speaker_data,
-                                   std::size_t speaker_size);
-
-using free_fn = void (*)(void *memory);
-
-using load_translation_fn = bool (*)(manotete_inference *handle,
-                                     const char *model_path,
-                                     std::int32_t gpu_layers,
-                                     bool (*cancelled)(void *), void *);
-
-using unload_translation_fn = void (*)(manotete_inference *handle);
-
-using translate_fn = bool (*)(manotete_inference *handle, const char *text,
-                              const char *target_language,
-                              const term_blob *terms, std::size_t term_count,
-                              bool (*cancelled)(void *),
-                              void *cancelled_userdata, char **out_text);
-
-using set_log_fn = void (*)(manotete_log_callback callback, void *userdata);
-
-void log_trampoline(void *, manotete_log_level level, manotete_log_stage stage,
-                    std::int64_t first, std::int64_t second, std::int64_t third,
-                    const char *text) {
-    forward_log(level, stage, first, second, third, text);
-}
-
-bool cancel_trampoline(void *userdata) {
-    const auto *cancelled =
-        static_cast<const std::function<bool()> *>(userdata);
-
-    return cancelled != nullptr ? (*cancelled)() : false;
-}
-
-void *cancel_userdata(const std::function<bool()> &cancelled) {
-    return const_cast<std::function<bool()> *>(&cancelled);
-}
-
-using chunk_handler =
-    std::function<void(const float *, std::size_t, std::int32_t)>;
-
-void chunk_trampoline(void *userdata, const float *samples,
-                      std::size_t frame_count, std::int32_t sample_rate) {
-    const auto *on_chunk = static_cast<const chunk_handler *>(userdata);
-
-    if (on_chunk != nullptr) {
-        (*on_chunk)(samples, frame_count, sample_rate);
-    }
-}
-
-void *chunk_userdata(const chunk_handler &on_chunk) {
-    return const_cast<chunk_handler *>(&on_chunk);
-}
-
-std::string locate(const char *relative) {
-    const char *base = SDL_GetBasePath();
-
-    if (base == nullptr) {
-        return {};
-    }
-
-    const std::string candidate = platform::file::join(base, relative);
-
-    if (!platform::file::exists(candidate)) {
-        return {};
-    }
-
-    return candidate;
-}
-
-std::string digest_memo_directory() {
-    const std::string user = platform::pref_directory();
-
-    if (user.empty()) {
-        return {};
-    }
-
-    return platform::file::join(user, "cache/digests");
-}
 
 template <typename Fn>
 Fn load_function(SDL_SharedObject *module, const char *name) {
@@ -275,11 +165,13 @@ bool bridge::impl::speaker_waveform(std::vector<std::uint8_t> &out,
     {
         std::lock_guard<std::mutex> lock(cache_lock);
 
-        for (const speaker_entry &entry : speaker_cache) {
-            if (entry.path == path) {
-                out = entry.waveform;
-                return true;
-            }
+        const auto found = std::ranges::find_if(
+            speaker_cache,
+            [&path](const speaker_entry &entry) { return entry.path == path; });
+
+        if (found != speaker_cache.end()) {
+            out = found->waveform;
+            return true;
         }
     }
 
@@ -631,10 +523,16 @@ bool bridge::translate(const std::string &text,
     if (terms != nullptr && term_count > 0) {
         abi_terms.resize(term_count);
 
-        for (std::size_t index = 0; index < term_count; ++index) {
-            copy_term_text(abi_terms[index].source, terms[index].source);
-            copy_term_text(abi_terms[index].target, terms[index].target);
-        }
+        std::ranges::transform(std::span{terms, term_count}, abi_terms.begin(),
+
+                               [](const term &entry) {
+                                   term_blob blob{};
+
+                                   copy_term_text(blob.source, entry.source);
+                                   copy_term_text(blob.target, entry.target);
+
+                                   return blob;
+                               });
     }
 
     char *result = nullptr;

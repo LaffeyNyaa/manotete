@@ -8,6 +8,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/fishaudio.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -34,7 +35,6 @@ constexpr float dialog_padding_x = 22.0f;
 constexpr float dialog_padding_top = 10.0f;
 constexpr float dialog_padding_bottom = 16.0f;
 constexpr float dialog_radius = 14.0f;
-constexpr float dialog_scroll_gutter = 10.0f;
 constexpr float speaker_height = 34.0f;
 constexpr float voice_hint_height = 20.0f;
 constexpr float chat_height = 38.0f;
@@ -193,7 +193,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.name_line_height = speaker_height;
     style.text_size = 20;
     style.text_line_height = 26.0f;
-    style.scroll_gutter = dialog_scroll_gutter;
+    style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     style.fill = play_dialog_fill;
     style.border = engine::ui::theme::border;
 

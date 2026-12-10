@@ -148,7 +148,7 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
              hidden);
 
     if (conv_causal(memory, weights.pre_conv_w, weights.pre_conv_b,
-                    state.pre_conv, 2, hidden, frames,
+                    state.pre_conv.get(), 2, hidden, frames,
                     weights.transformer_n_embd, channels, 3, 1, 1, x) != 0) {
         return -1;
     }
@@ -229,7 +229,7 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
             alloc(memory, static_cast<std::size_t>(cur_frames) * dac_entry);
 
         if (conv_causal(memory, weights.dac_entry_w, weights.dac_entry_b,
-                        state.dac_entry, 6, src, cur_frames, channels,
+                        state.dac_entry.get(), 6, src, cur_frames, channels,
                         dac_entry, 7, 1, 1, entry) != 0) {
             return -1;
         }
@@ -258,7 +258,7 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                                   static_cast<std::size_t>(out_channels));
 
             if (conv_transpose(memory, blk.conv_w, blk.conv_b,
-                               state.dac_tail[i], stride, act, cur_frames,
+                               state.dac_tail[i].get(), stride, act, cur_frames,
                                block_channels, out_channels, kernel, stride,
                                tr) != 0) {
                 return -1;
@@ -294,7 +294,7 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                       cur_frames, block_channels, act1);
 
                 if (conv_causal(memory, res.conv1_w, res.conv1_b,
-                                state.dac_res[i][r],
+                                state.dac_res[i][r].get(),
                                 6U * static_cast<std::size_t>(dilation), act1,
                                 cur_frames, block_channels, block_channels, 7,
                                 dilation, 1, conv1) != 0) {
@@ -331,8 +331,8 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
               cur_frames, block_channels, post);
 
         if (conv_causal(memory, weights.post_conv_w, weights.post_conv_b,
-                        state.post_conv, 6, post, cur_frames, block_channels, 1,
-                        7, 1, 1, out) != 0) {
+                        state.post_conv.get(), 6, post, cur_frames,
+                        block_channels, 1, 7, 1, 1, out) != 0) {
             return -1;
         }
 
@@ -374,33 +374,33 @@ void code2wav_reset(decoder &weights, persistence &state, runtime &execution) {
     state.transformer_pos = 0.0F;
 
     for (int l = 0; l < weights.transformer_n_layer; ++l) {
-        state_alloc(&state.transformer_k[l], kv_frames * kv_ch);
-        state_alloc(&state.transformer_v[l], kv_frames * kv_ch);
+        state_alloc(state.transformer_k[l], kv_frames * kv_ch);
+        state_alloc(state.transformer_v[l], kv_frames * kv_ch);
     }
 
-    state_alloc(&state.pre_conv,
+    state_alloc(state.pre_conv,
                 2U * static_cast<std::size_t>(weights.transformer_n_embd));
 
     for (int i = 0; i < weights.up_n_block; ++i) {
-        state_alloc(&state.up_dwconv[i], 6U * channels);
+        state_alloc(state.up_dwconv[i], 6U * channels);
     }
 
-    state_alloc(&state.dac_entry, 6U * channels);
+    state_alloc(state.dac_entry, 6U * channels);
 
     for (int i = 0; i < weights.dac_n_block; ++i) {
-        state_alloc(&state.dac_tail[i],
+        state_alloc(state.dac_tail[i],
                     static_cast<std::size_t>(weights.dac_strides[i]) *
                         static_cast<std::size_t>(weights.dac_out_channels[i]));
 
         for (int r = 0; r < weights.dac_n_res; ++r) {
             state_alloc(
-                &state.dac_res[i][r],
+                state.dac_res[i][r],
                 6U * static_cast<std::size_t>(dac_dilations[r]) *
                     static_cast<std::size_t>(weights.dac_out_channels[i]));
         }
     }
 
-    state_alloc(&state.post_conv,
+    state_alloc(state.post_conv,
                 6U * static_cast<std::size_t>(weights.dac_out_channels[3]));
 }
 

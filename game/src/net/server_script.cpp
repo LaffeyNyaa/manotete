@@ -6,6 +6,7 @@
 #include <exception>
 #include <format>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -141,7 +142,6 @@ script_files(const server_state &state, const data::script_document &script) {
     return files;
 }
 
-/** The held script with one display name, or nullptr. */
 server_script *held_script(server_state &state, std::string_view name) {
     for (server_script &script : state.scripts) {
         if (script.name == name) {
@@ -171,9 +171,12 @@ bool script_add(server_state &state, std::string_view name) {
     entry.name = script->name;
     entry.scenes = static_cast<std::uint32_t>(script->scenes.size());
 
-    for (const data::script_scene_entry &scene_entry : script->scenes) {
-        entry.lines += static_cast<std::uint32_t>(scene_entry.lines.size());
-    }
+    entry.lines = static_cast<std::uint32_t>(std::accumulate(
+        script->scenes.begin(), script->scenes.end(), std::size_t{0},
+
+        [](std::size_t total, const data::script_scene_entry &scene_entry) {
+            return total + scene_entry.lines.size();
+        }));
 
     if (entry.lines == 0) {
         return false;
@@ -325,10 +328,13 @@ bool scripts_ready(const server_state &state) {
         return false;
     }
 
-    for (const server_script &script : state.scripts) {
-        if (!script.published || script.pending != 0) {
-            return false;
-        }
+    const bool published =
+        std::ranges::all_of(state.scripts, [](const server_script &script) {
+            return script.published && script.pending == 0;
+        });
+
+    if (!published) {
+        return false;
     }
 
     if (state.owner != nullptr && state.owner->resources != nullptr &&
@@ -336,17 +342,9 @@ bool scripts_ready(const server_state &state) {
         return false;
     }
 
-    for (const server_peer &peer : state.peers) {
-        if (!peer.joined) {
-            continue;
-        }
-
-        if (peer.missing != 0) {
-            return false;
-        }
-    }
-
-    return true;
+    return std::ranges::none_of(state.peers, [](const server_peer &peer) {
+        return peer.joined && peer.missing != 0;
+    });
 }
 
 } // namespace server_detail

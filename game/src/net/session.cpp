@@ -106,15 +106,15 @@ void session::update() {
 
         if (!library_resolved && library->ready()) {
             library_resolved = true;
-            resolved_entries = resources->entries.size();
+            resolved_entries = resources->entries().size();
             resolve_library_entries(*this);
         }
     }
 
     resources->pump();
 
-    if (library_resolved && resolved_entries != resources->entries.size()) {
-        resolved_entries = resources->entries.size();
+    if (library_resolved && resolved_entries != resources->entries().size()) {
+        resolved_entries = resources->entries().size();
         resolve_library_entries(*this);
     }
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 
@@ -21,15 +22,11 @@ void server_state::service_uploads() {
                 is answered immediately instead of waiting for the watchdog: the
                 client already sent the new offer and its bytes can be requested
                 again under the new digest. */
-            bool referenced = false;
-
-            for (const server_catalog_entry &entry : catalog) {
-                if (hash_equals(entry.hash.data(),
-                                peer.uploading_hash.data())) {
-                    referenced = true;
-                    break;
-                }
-            }
+            bool referenced = std::ranges::any_of(
+                catalog, [&peer](const server_catalog_entry &entry) {
+                    return hash_equals(entry.hash.data(),
+                                       peer.uploading_hash.data());
+                });
 
             if (resource == nullptr || resource->available || !referenced) {
                 peer.uploading = false;

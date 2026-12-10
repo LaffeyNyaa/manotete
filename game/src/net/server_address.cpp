@@ -1,5 +1,6 @@
 #include "manotete/game/net/server_address.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -100,9 +101,7 @@ bool parse_server_address(std::string_view text, char *host,
         return false;
     }
 
-    for (std::size_t index = 0; index < host_text.size(); ++index) {
-        host[index] = host_text[index];
-    }
+    std::ranges::copy(host_text, host);
 
     host[host_text.size()] = '\0';
     port = parsed_port;

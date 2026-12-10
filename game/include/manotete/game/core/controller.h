@@ -33,7 +33,6 @@ class controller {
     void handle_event(const SDL_Event &event);
     void update(int width, int height, int pixel_width, int pixel_height);
 
-    /** Draws and presents one frame. */
     void draw(const engine::platform::frame &frame);
 
   private:

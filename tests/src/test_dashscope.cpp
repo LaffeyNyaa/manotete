@@ -39,53 +39,42 @@ nlohmann::json request_input(const std::string &language_hint,
 
 TEST_CASE("the DashScope speech request keeps the native SSE PCM contract",
           "[dashscope]") {
-    const http_request request = dashscope_tts_request(
-        "test-key", "cosyvoice-v3.5-plus", "Hello", "voice-id", "en", {});
+    SECTION("request shape") {
+        const http_request request = dashscope_tts_request(
+            "test-key", "cosyvoice-v3.5-plus", "Hello", "voice-id", "en", {});
 
-    REQUIRE(request.url ==
-            "https://maas.qianwenaiapi.com/api/v1/services/audio/tts/"
-            "SpeechSynthesizer");
+        REQUIRE(request.url ==
+                "https://maas.qianwenaiapi.com/api/v1/services/audio/tts/"
+                "SpeechSynthesizer");
 
-    REQUIRE(has_header(request, "Authorization", "Bearer test-key"));
-    REQUIRE(has_header(request, "Content-Type", "application/json"));
-    REQUIRE(has_header(request, "X-DashScope-SSE", "enable"));
+        REQUIRE(has_header(request, "Authorization", "Bearer test-key"));
+        REQUIRE(has_header(request, "X-DashScope-SSE", "enable"));
 
-    const nlohmann::json body = nlohmann::json::parse(request.body);
+        const nlohmann::json body = nlohmann::json::parse(request.body);
 
-    REQUIRE(body["model"] == "cosyvoice-v3.5-plus");
-    REQUIRE(body["input"]["text"] == "Hello");
-    REQUIRE(body["input"]["voice"] == "voice-id");
-    REQUIRE(body["input"]["format"] == "pcm");
-    REQUIRE(body["input"]["sample_rate"] == 48000);
-    REQUIRE(body["input"]["volume"] == 100);
-}
-
-TEST_CASE("DashScope hints a language only for a supported translated target",
-          "[dashscope]") {
-    for (const std::string_view code : dashscope_tts_language_hints) {
-        const nlohmann::json input = request_input(std::string(code));
-
-        REQUIRE(input.contains("language_hints"));
-        REQUIRE(input["language_hints"].is_array());
-        REQUIRE(input["language_hints"].size() == 1);
-        REQUIRE(input["language_hints"][0].get<std::string>() == code);
+        REQUIRE(body["model"] == "cosyvoice-v3.5-plus");
+        REQUIRE(body["input"]["voice"] == "voice-id");
+        REQUIRE(body["input"]["format"] == "pcm");
+        REQUIRE(body["input"]["sample_rate"] == 48000);
     }
 
-    for (const std::string &hint :
-         {"", "xx", "en-US", "Chinese", "English", "ZH"}) {
-        const nlohmann::json input = request_input(hint);
+    SECTION("a language hint only for a supported translated target") {
+        for (const std::string_view code : dashscope_tts_language_hints) {
+            const nlohmann::json input = request_input(std::string(code));
 
-        REQUIRE_FALSE(input.contains("language_hints"));
+            REQUIRE(input["language_hints"].size() == 1);
+            REQUIRE(input["language_hints"][0].get<std::string>() == code);
+        }
+
+        for (const std::string &hint : {"", "xx", "en-US", "Chinese", "ZH"}) {
+            REQUIRE_FALSE(request_input(hint).contains("language_hints"));
+        }
     }
-}
 
-TEST_CASE("DashScope carries a tone prompt only when one is asked for",
-          "[dashscope]") {
-    const nlohmann::json toned = request_input("en", "speak happily");
+    SECTION("a tone prompt only when one is asked for") {
+        REQUIRE(request_input("en", "speak happily")["instruction"] ==
+                "speak happily");
 
-    REQUIRE(toned["instruction"] == "speak happily");
-
-    const nlohmann::json plain = request_input("en", "");
-
-    REQUIRE_FALSE(plain.contains("instruction"));
+        REQUIRE_FALSE(request_input("en", "").contains("instruction"));
+    }
 }

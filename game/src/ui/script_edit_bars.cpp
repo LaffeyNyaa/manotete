@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 #include <string>
 #include <string_view>
 
@@ -144,13 +145,17 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
     std::array<float, 6> op_widths{};
 
-    float total =
-        6.0f + nav_width + 6.0f + readout_width + 12.0f + 6.0f + nav_width;
+    std::ranges::transform(op_labels, op_widths.begin(),
+                           [&frame](std::string_view label) {
+                               return button_width(frame, label, 15, 10.0f);
+                           });
 
-    for (std::size_t item = 0; item < op_labels.size(); ++item) {
-        op_widths[item] = button_width(frame, op_labels[item], 15, 10.0f);
-        total += op_widths[item] + 6.0f;
-    }
+    const float total = 6.0f + nav_width + 6.0f + readout_width + 12.0f + 6.0f +
+                        nav_width +
+                        std::accumulate(op_widths.begin(), op_widths.end(),
+                                        0.0f, [](float sum, float width) {
+                                            return sum + (width + 6.0f);
+                                        });
 
     float x = (static_cast<float>(frame.dp_width) - total) * 0.5f + 6.0f +
               bar_row_indent;

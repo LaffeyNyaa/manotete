@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -106,7 +108,6 @@ bool update_modal_fades(core::state &game, frame_state &frame,
            view.message_modal.current > 0.0f;
 }
 
-/** Handles the delete confirmation dialog of the character and map lists. */
 void update_delete_modal(core::state &game, frame_state &frame,
                          card_list_state &view) {
     if (view.delete_modal.current > 0.0f) {
@@ -123,7 +124,6 @@ void update_delete_modal(core::state &game, frame_state &frame,
     }
 }
 
-/** Handles the import, overwrite and confirmation dialogs of a list. */
 void update_package_modals(core::state &game, frame_state &frame,
                            card_list_state &view) {
     const core::package_modal active = game.package_modal_active;
@@ -209,37 +209,49 @@ struct card_list_spec {
 };
 
 void collect_character_cards(core::state &game, std::vector<card_view> &cards) {
-    cards.reserve(game.data->characters().size());
+    const std::vector<data::character> &characters = game.data->characters();
 
-    for (const data::character &entry : game.data->characters()) {
-        card_view card;
-        card.name = entry.name;
-        card.fit = card_fit::Contain;
+    cards.reserve(characters.size());
 
-        if (!entry.expressions.empty()) {
-            card.image = editor::resolve_texture(
-                game, entry.expressions.front().sprite.c_str());
+    std::ranges::transform(
+        characters, std::back_inserter(cards),
+        [&game](const data::character &entry) {
+            card_view card;
+            card.name = entry.name;
+            card.fit = card_fit::Contain;
 
-            card.image_aspect = image_aspect(game, card.image);
-        }
+            if (!entry.expressions.empty()) {
+                card.image = editor::resolve_texture(
+                    game, entry.expressions.front().sprite.c_str());
 
-        card.deletable = true;
-        cards.push_back(std::move(card));
-    }
+                card.image_aspect = image_aspect(game, card.image);
+            }
+
+            card.deletable = true;
+
+            return card;
+        });
 }
 
 void collect_map_cards(core::state &game, std::vector<card_view> &cards) {
-    cards.reserve(game.data->maps().size());
+    const std::vector<data::map> &maps = game.data->maps();
 
-    for (const data::map &entry : game.data->maps()) {
-        card_view card;
-        card.name = entry.name;
-        card.fit = card_fit::Cover;
-        card.image = editor::resolve_texture(game, entry.thumbnail.c_str());
-        card.image_aspect = image_aspect(game, card.image);
-        card.deletable = true;
-        cards.push_back(std::move(card));
-    }
+    cards.reserve(maps.size());
+
+    std::ranges::transform(
+        maps, std::back_inserter(cards), [&game](const data::map &entry) {
+            card_view card;
+            card.name = entry.name;
+            card.fit = card_fit::Cover;
+
+            card.image = editor::resolve_texture(game, entry.thumbnail.c_str());
+
+            card.image_aspect = image_aspect(game, card.image);
+
+            card.deletable = true;
+
+            return card;
+        });
 }
 
 std::size_t create_character_card(core::state &game) {

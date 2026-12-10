@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -16,8 +17,8 @@ namespace manotete::game::assets {
 namespace {
 
 constexpr const char *voiceprint_subdirectory = "voiceprints";
-constexpr const char voiceprint_extension[] = ".bin";
-constexpr const char voiceprint_magic[] = "MANOTETEVPRN";
+constexpr char voiceprint_extension[] = ".bin";
+constexpr char voiceprint_magic[] = "MANOTETEVPRN";
 
 constexpr std::size_t magic_size = sizeof(voiceprint_magic) - 1;
 constexpr std::size_t revision_size = sizeof(std::uint32_t);
@@ -30,7 +31,7 @@ constexpr std::size_t record_size =
 
 constexpr std::size_t max_embedding_floats = 1u << 16;
 
-constexpr std::size_t voiceprint_size(std::size_t floats) {
+std::size_t voiceprint_size(std::size_t floats) {
     return record_size + floats * float_size;
 }
 
@@ -167,9 +168,11 @@ void voiceprint_cache::impl::build_index() {
 
     std::sort(entries.begin(), entries.end());
 
-    for (const std::pair<std::int64_t, std::string> &entry : entries) {
-        index.keys.push_back(entry.second);
-    }
+    std::ranges::transform(
+        entries, std::back_inserter(index.keys),
+        [](const std::pair<std::int64_t, std::string> &entry) {
+            return entry.second;
+        });
 }
 
 void voiceprint_cache::impl::warn() {

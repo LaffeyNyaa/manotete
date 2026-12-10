@@ -3,12 +3,15 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <ranges>
 #include <utility>
 
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_normalize.h"
+#include "manotete/engine/media/audio_pcm.h"
 #include "manotete/engine/media/audio_state.h"
 
 namespace manotete::engine::media {
@@ -18,7 +21,7 @@ namespace {
 /** The int16 and float voice normalizers share this so their loudness rules
     cannot drift apart. */
 float limit_voice_sample(float value) {
-    constexpr float headroom = 1.0f - voice_clip_knee;
+    const float headroom = 1.0f - voice_clip_knee;
 
     const float magnitude = std::fabs(value);
 
@@ -68,11 +71,9 @@ voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
 }
 
 float voice_loudness_gain(float rms) {
-    if (rms <= 0.0f) {
-        return 1.0f;
-    }
+    const double mean = static_cast<double>(rms) * static_cast<double>(rms);
 
-    return std::clamp(voice_target_rms / rms, voice_min_gain, voice_max_gain);
+    return audio_detail::gain_from_mean_square(mean);
 }
 
 float pcm16_rms(const std::int16_t *samples, std::size_t count) {
@@ -80,7 +81,7 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
         return 0.0f;
     }
 
-    constexpr float scale = 32767.0f;
+    const float scale = 32767.0f;
 
     double sum_squares = 0.0;
 
@@ -99,7 +100,7 @@ void apply_loudness_gain(std::int16_t *samples, std::size_t count, float gain) {
         return;
     }
 
-    constexpr float scale = 32767.0f;
+    const float scale = 32767.0f;
 
     for (std::size_t index = 0; index < count; ++index) {
         const float value = limit_voice_sample(
@@ -280,14 +281,12 @@ void append_voice(audio_state &state, std::uint32_t speaker,
 
     const state_guard guard = lock_state(state);
 
-    voice_channel *channel = nullptr;
+    const auto found = std::ranges::find_if(
+        state.channels, [speaker, owner](const voice_channel &candidate) {
+            return candidate.speaker == speaker && candidate.owner == owner;
+        });
 
-    for (voice_channel &candidate : state.channels) {
-        if (candidate.speaker == speaker && candidate.owner == owner) {
-            channel = &candidate;
-            break;
-        }
-    }
+    voice_channel *channel = found != state.channels.end() ? &*found : nullptr;
 
     if (chunk.samples.empty()) {
         if (channel != nullptr) {
@@ -365,14 +364,12 @@ void append_dry_voice(audio_state &state, const clip &chunk,
     created.gain_left = gain;
     created.gain_right = gain;
 
-    voice_channel *channel = nullptr;
+    const auto found = std::ranges::find_if(
+        state.channels, [owner](const voice_channel &candidate) {
+            return candidate.speaker == 0 && candidate.owner == owner;
+        });
 
-    for (voice_channel &candidate : state.channels) {
-        if (candidate.speaker == 0 && candidate.owner == owner) {
-            channel = &candidate;
-            break;
-        }
-    }
+    voice_channel *channel = found != state.channels.end() ? &*found : nullptr;
 
     if (channel == nullptr) {
         state.channels.push_back({0, owner, {}});
@@ -392,13 +389,9 @@ void stop_voices(audio_state &state, const void *owner) {
         return;
     }
 
-    state.channels.erase(std::remove_if(state.channels.begin(),
-                                        state.channels.end(),
-                                        [owner](const voice_channel &channel) {
-                                            return channel.owner == owner;
-                                        }),
-
-                         state.channels.end());
+    std::erase_if(state.channels, [owner](const voice_channel &channel) {
+        return channel.owner == owner;
+    });
 
     if (state.channels.empty()) {
         state.reverb.reset();

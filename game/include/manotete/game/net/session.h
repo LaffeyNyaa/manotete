@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "manotete/engine/network/host.h"
@@ -188,7 +189,6 @@ struct session : public play::room, public play::driver {
     void update();
     void flush();
 
-    /** Sends the claim and starts its resource sync. */
     bool request_role(const playable_role &role);
 
     bool request_observer();
@@ -291,6 +291,16 @@ struct session : public play::room, public play::driver {
     std::size_t mirror_entries = 0;
 
     std::uint64_t mirror_ticks = 0;
+
+    /** The store row every served catalog row was already mirrored into, keyed
+        by the owner and the name the store indexes by; a scan then adds only
+        what the store does not hold yet instead of replaying the whole catalog
+        against its linear lookup. A recorded index is consulted only while the
+        store still holds exactly that row, because a removed owner's entries
+        shift every later one. */
+    std::unordered_map<std::uint32_t,
+                       std::unordered_map<std::string, std::size_t>>
+        mirror_index;
 
     assets::voice_backend voice_backend;
 

@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -26,17 +28,10 @@ bool name_taken(const std::vector<entity> &items, std::string_view name,
         return false;
     }
 
-    for (const entity &item : items) {
-        if (!except_id.empty() && item.id == except_id) {
-            continue;
-        }
-
-        if (name_folded(item.name) == candidate) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(items, [&](const entity &item) {
+        return (except_id.empty() || item.id != except_id) &&
+               name_folded(item.name) == candidate;
+    });
 }
 
 /** The next free name for a new entity: `base`, then `base 2`, `base 3` and so
@@ -146,23 +141,26 @@ bool store::character_save(const character &character_data) {
 
     nlohmann::ordered_json expressions = nlohmann::ordered_json::array();
 
-    for (const expression &expression_data : character_data.expressions) {
-        nlohmann::ordered_json item;
-        item["name"] = expression_data.name;
-        item["sprite"] = expression_data.sprite;
-        expressions.push_back(std::move(item));
-    }
+    std::ranges::transform(character_data.expressions,
+                           std::back_inserter(expressions),
+                           [](const expression &expression_data) {
+                               nlohmann::ordered_json item;
+                               item["name"] = expression_data.name;
+                               item["sprite"] = expression_data.sprite;
+                               return item;
+                           });
 
     root["expressions"] = std::move(expressions);
 
     nlohmann::ordered_json terms = nlohmann::ordered_json::array();
 
-    for (const term &term_data : character_data.terms) {
-        nlohmann::ordered_json item;
-        item["source"] = term_data.source;
-        item["target"] = term_data.target;
-        terms.push_back(std::move(item));
-    }
+    std::ranges::transform(character_data.terms, std::back_inserter(terms),
+                           [](const term &term_data) {
+                               nlohmann::ordered_json item;
+                               item["source"] = term_data.source;
+                               item["target"] = term_data.target;
+                               return item;
+                           });
 
     root["terms"] = std::move(terms);
 
@@ -228,36 +226,39 @@ bool store::map_save(const map &map_data) {
 
     nlohmann::ordered_json scenes = nlohmann::ordered_json::array();
 
-    for (const scene &scene_data : map_data.scenes) {
-        nlohmann::ordered_json item;
-        item["name"] = scene_data.name;
-        item["image"] = scene_data.image;
+    std::ranges::transform(map_data.scenes, std::back_inserter(scenes),
+                           [](const scene &scene_data) {
+                               nlohmann::ordered_json item;
+                               item["name"] = scene_data.name;
+                               item["image"] = scene_data.image;
 
-        item["position"] = nlohmann::ordered_json::array(
+                               item["position"] = nlohmann::ordered_json::array(
 
-            {scene_data.position[0], scene_data.position[1],
-             scene_data.position[2]});
+                                   {scene_data.position[0],
+                                    scene_data.position[1],
+                                    scene_data.position[2]});
 
-        item["yaw"] = scene_data.yaw;
-        item["indoor_echo"] = scene_data.indoor_echo;
-        item["adjacent"] = scene_data.adjacent;
-        item["music_id"] = scene_data.music_id;
-        scenes.push_back(std::move(item));
-    }
+                               item["yaw"] = scene_data.yaw;
+                               item["indoor_echo"] = scene_data.indoor_echo;
+                               item["adjacent"] = scene_data.adjacent;
+                               item["music_id"] = scene_data.music_id;
+                               return item;
+                           });
 
     root["scenes"] = std::move(scenes);
 
     nlohmann::ordered_json musics = nlohmann::ordered_json::array();
 
-    for (const music_track &music : map_data.musics) {
-        nlohmann::ordered_json item;
-        item["id"] = music.id;
-        item["name"] = music.name;
-        item["rel"] = music.rel;
-        item["gain"] = music.gain;
-        item["global"] = music.global;
-        musics.push_back(std::move(item));
-    }
+    std::ranges::transform(map_data.musics, std::back_inserter(musics),
+                           [](const music_track &music) {
+                               nlohmann::ordered_json item;
+                               item["id"] = music.id;
+                               item["name"] = music.name;
+                               item["rel"] = music.rel;
+                               item["gain"] = music.gain;
+                               item["global"] = music.global;
+                               return item;
+                           });
 
     root["musics"] = std::move(musics);
 

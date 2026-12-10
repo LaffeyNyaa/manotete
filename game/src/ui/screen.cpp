@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/assets/cache.h"
@@ -12,6 +13,16 @@
 namespace manotete::game::ui {
 
 namespace {
+
+std::size_t buffer_length(const char *data, std::size_t capacity) {
+    std::size_t length = 0;
+
+    while (length < capacity && data[length] != '\0') {
+        ++length;
+    }
+
+    return length;
+}
 
 constexpr float back_minimum_width = 146.0f;
 constexpr float title_gap = 12.0f;
@@ -197,13 +208,20 @@ std::string buffer_text(const char *data, std::size_t capacity) {
         return {};
     }
 
-    std::size_t length = 0;
+    return std::string(data, buffer_length(data, capacity));
+}
 
-    while (length < capacity && data[length] != '\0') {
-        ++length;
+std::string &field_text(std::unordered_map<widget_id, std::string> &texts,
+                        widget_id id, const char *data, std::size_t capacity) {
+    std::string &text = texts[id];
+
+    if (data != nullptr && capacity > 0) {
+        text.assign(data, buffer_length(data, capacity));
+    } else {
+        text.clear();
     }
 
-    return std::string(data, length);
+    return text;
 }
 
 void store_text(char *data, std::size_t capacity, std::string_view value) {

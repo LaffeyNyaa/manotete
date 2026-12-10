@@ -36,6 +36,14 @@ bool typewriter::complete() const {
     return shown >= static_cast<float>(length);
 }
 
+engine::ui::rect play_dialogue_box(const engine::ui::frame_state &frame) {
+    return {play_dialogue_side,
+            static_cast<float>(frame.dp_height) - play_dialogue_bottom -
+                play_dialogue_height,
+            static_cast<float>(frame.dp_width) - play_dialogue_side * 2.0f,
+            play_dialogue_height};
+}
+
 engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
                                 const engine::ui::rect &box,
                                 const dialogue_style &style) {

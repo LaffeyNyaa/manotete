@@ -1,8 +1,10 @@
 #include "manotete/engine/media/audio_format.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,13 +23,13 @@ bool starts_with(const std::vector<std::uint8_t> &bytes, std::size_t offset,
         return false;
     }
 
-    for (std::size_t index = 0; index < text.size(); ++index) {
-        if (bytes[offset + index] != static_cast<std::uint8_t>(text[index])) {
-            return false;
-        }
-    }
+    const std::span<const std::uint8_t> window(bytes.data() + offset,
+                                               text.size());
 
-    return true;
+    return std::ranges::equal(
+        text, window, [](char expected, std::uint8_t actual) {
+            return actual == static_cast<std::uint8_t>(expected);
+        });
 }
 
 /** The extension stays the last resort for a provider that refuses to open the

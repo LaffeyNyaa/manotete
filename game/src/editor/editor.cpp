@@ -1,5 +1,6 @@
 #include "manotete/game/editor/editor.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -116,13 +117,12 @@ std::optional<int> parse_channel_value(std::string_view text) {
 
 std::size_t preset_index_by_name(const data::character &character,
                                  std::string_view name) {
-    for (std::size_t index = 0; index < character.presets.size(); ++index) {
-        if (character.presets[index].name == name) {
-            return index;
-        }
-    }
+    const auto found =
+        std::ranges::find(character.presets, name, &data::preset::name);
 
-    return SIZE_MAX;
+    return found != character.presets.end()
+               ? static_cast<std::size_t>(found - character.presets.begin())
+               : SIZE_MAX;
 }
 
 namespace {
@@ -209,14 +209,12 @@ void execute_delete(core::state &game) {
         const std::size_t index = game.delete_index;
         const std::string image = map_data->scenes[index].image;
 
-        bool referenced = false;
+        const auto same_image = std::ranges::count_if(
+            map_data->scenes, [&image](const data::scene &scene_data) {
+                return scene_data.image == image;
+            });
 
-        for (std::size_t other = 0; other < map_data->scenes.size(); ++other) {
-            if (other != index && map_data->scenes[other].image == image) {
-                referenced = true;
-                break;
-            }
-        }
+        const bool referenced = same_image > 1;
 
         const bool removed =
             game.data->map_scene_remove(game.map_editor.map_index, index);

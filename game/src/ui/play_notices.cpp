@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -51,15 +53,20 @@ void consume_notices(core::state &game, play_state &state) {
         return;
     }
 
-    for (const play::notice &event : room->notices) {
-        if (event.generation <= state.notice_cursor) {
-            continue;
-        }
+    auto pending =
+        room->notices | std::views::filter([&state](const play::notice &event) {
+            return event.generation > state.notice_cursor;
+        });
 
-        play_notice &notice = state.notices.emplace_back();
-        notice.text = event.text;
-        state.notice_cursor = event.generation;
-    }
+    std::ranges::transform(pending, std::back_inserter(state.notices),
+                           [&state](const play::notice &event) {
+                               state.notice_cursor = event.generation;
+
+                               play_notice notice;
+                               notice.text = event.text;
+
+                               return notice;
+                           });
 }
 
 bool notice_live(const play_notice &notice) {

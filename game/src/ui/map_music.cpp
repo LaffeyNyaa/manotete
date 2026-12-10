@@ -71,7 +71,7 @@ const color delete_line = rgb(0x7A1018);
 /** The map editor's music preview as the owner of the audible track; its
     address is the identity, so the preview only stops the track it started and
     the music director's own background music survives the editor's teardown. */
-const char music_preview_owner = 0;
+constexpr char music_preview_owner = 0;
 
 /** Draws a button whose three color steps are given instead of coming from the
     theme, which only offers the neutral and the primary scheme. */
@@ -294,17 +294,11 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     const rect box{(frame.dp_width - panel_width) * 0.5f,
                    (frame.dp_height - height) * 0.5f, panel_width, height};
 
-    const float opacity = std::clamp(view.music_modal.current, 0.0f, 1.0f);
+    const float opacity = engine::ui::modal_alpha(view.music_modal.current);
 
     const bool ready = game.map_editor.music_modal_open && opacity >= 1.0f;
 
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
+    const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::mapMusic), opacity);

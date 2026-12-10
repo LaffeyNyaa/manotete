@@ -1,21 +1,38 @@
-if(CMAKE_ARGC LESS 7)
+if(CMAKE_ARGC LESS 8)
     message(
         FATAL_ERROR
-            "usage: cmake -P cmake/EmbedBinary.cmake <output.h> <namespace> <suffix> <blob>..."
+            "usage: cmake -P cmake/EmbedBinary.cmake <output.h> <output.cpp|-> <namespace> <suffix> <blob>..."
     )
 endif()
 
+# A `-` source path keeps the arrays in the header with internal linkage, which
+# is what a blob shared by two separate libraries needs: the inference module
+# compiles shaders without linking the engine, so an external definition could
+# only live in one of them.
 set(output_header "${CMAKE_ARGV3}")
-set(embed_namespace "${CMAKE_ARGV4}")
-set(symbol_suffix "${CMAKE_ARGV5}")
+set(output_source "${CMAKE_ARGV4}")
+set(embed_namespace "${CMAKE_ARGV5}")
+set(symbol_suffix "${CMAKE_ARGV6}")
 math(EXPR last_argument_index "${CMAKE_ARGC} - 1")
+
+if(output_source STREQUAL "-")
+    set(external_linkage FALSE)
+else()
+    set(external_linkage TRUE)
+endif()
 
 set(content
     "#pragma once\n\n#include <cstdint>\n\nnamespace ${embed_namespace} {\n")
 
+get_filename_component(header_name "${output_header}" NAME)
+
+set(definitions
+    "#include \"${header_name}\"\n\n#include <cstdint>\n\nnamespace ${embed_namespace} {\n"
+)
+
 set(block_separator "")
 
-foreach(argument_index RANGE 6 ${last_argument_index})
+foreach(argument_index RANGE 7 ${last_argument_index})
     set(source_file "${CMAKE_ARGV${argument_index}}")
 
     get_filename_component(source_stem "${source_file}" NAME_WE)
@@ -43,16 +60,30 @@ foreach(argument_index RANGE 6 ${last_argument_index})
             endif()
         endif()
     endforeach()
-    string(
-        APPEND
-        content
-        "${block_separator}\ninline constexpr unsigned char ${symbol_name}[] = {\n${bytes}};\ninline constexpr std::uint32_t ${symbol_name}_size = static_cast<std::uint32_t>(sizeof(${symbol_name}));"
-    )
+    if(external_linkage)
+        string(
+            APPEND
+            content
+            "${block_separator}\nextern const unsigned char ${symbol_name}[];\nextern const std::uint32_t ${symbol_name}_size;"
+        )
 
+        string(
+            APPEND
+            definitions
+            "${block_separator}\nconst unsigned char ${symbol_name}[] = {\n${bytes}};\nconst std::uint32_t ${symbol_name}_size = static_cast<std::uint32_t>(sizeof(${symbol_name}));"
+        )
+    else()
+        string(
+            APPEND
+            content
+            "${block_separator}\nconst unsigned char ${symbol_name}[] = {\n${bytes}};\nconst std::uint32_t ${symbol_name}_size = static_cast<std::uint32_t>(sizeof(${symbol_name}));"
+        )
+    endif()
     set(block_separator "\n")
 endforeach()
 
 string(APPEND content "\n}\n")
+string(APPEND definitions "\n}\n")
 
 get_filename_component(output_directory "${output_header}" DIRECTORY)
 
@@ -70,3 +101,19 @@ file(
     "${content}"
     NEWLINE_STYLE
     UNIX)
+
+if(external_linkage)
+    get_filename_component(source_directory "${output_source}" DIRECTORY)
+
+    if(source_directory)
+        file(MAKE_DIRECTORY "${source_directory}")
+    endif()
+    file(
+        CONFIGURE
+        OUTPUT
+        "${output_source}"
+        CONTENT
+        "${definitions}"
+        NEWLINE_STYLE
+        UNIX)
+endif()

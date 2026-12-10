@@ -29,12 +29,15 @@ std::vector<std::int16_t> to_pcm16(const float *samples, std::size_t count) {
 
 /** Duration-driven gain (online ~80 ms chunks, local ~0.67 s) and no rise on
     quiet tails, so online speech is not 8x faster to adapt. */
-constexpr float voice_smooth = 0.3f; // most gain changes per chunk
+const float voice_smooth = 0.3f;
 
-constexpr float voice_smooth_fall = 0.6f; // gain decrease time constant (s)
-constexpr float voice_smooth_rise = 2.0f; // gain increase time constant (s)
-constexpr float voice_hold_rms = 0.10f;   // a chunk this loud is speech
-constexpr float voice_hold_time = 0.5f;   // no gain rise this long after speech
+const float voice_smooth_fall = 0.6f;
+
+const float voice_smooth_rise = 2.0f;
+
+const float voice_hold_rms = 0.10f;
+
+const float voice_hold_time = 0.5f;
 
 /** Stateful across calls so loudness stays consistent within and across
     utterances; `sample_rate` converts the chunk length to seconds. */

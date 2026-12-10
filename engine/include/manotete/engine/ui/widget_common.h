@@ -1,11 +1,11 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/text_engine.h"
-#include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
@@ -21,23 +21,113 @@ inline constexpr float press_speed = 14.0f;
 inline constexpr float delete_size = 26.0f;
 inline constexpr float delete_margin = 6.0f;
 
-inline color with_state(const color &base, const color &hover,
-                        const color &press, float hover_amount,
-                        float press_amount) {
-    return mix(mix(base, hover, hover_amount), press, press_amount);
-}
+color with_state(const color &base, const color &hover, const color &press,
+                 float hover_amount, float press_amount);
 
-inline void draw_text(frame_state &frame, const rect &box,
-                      std::string_view text, const text_style &style) {
-    frame.text->draw(*frame.draw, text, box, style);
-}
+void draw_text(frame_state &frame, const rect &box, std::string_view text,
+               const text_style &style);
 
-inline void label_centered(frame_state &frame, const rect &box,
-                           std::string_view text, int size, const color &tint) {
-    text_style style = make_text_style(size, tint, text_align::Center);
-    style.line_height = box.h;
-    draw_text(frame, box, text, style);
-}
+void label_centered(frame_state &frame, const rect &box, std::string_view text,
+                    int size, const color &tint);
+
+/** The byte range a selection covers, low end first; a field paints, cuts and
+    reports a selection through the same range, so the two carets are folded in
+    exactly one place. */
+struct text_selection {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+};
+
+/** The content box a text widget lays its text out in, inset by the padding
+    every editor shares, so a caller sizing a field and the widget drawing it
+    agree on where the text sits. */
+rect text_content_box(const rect &box);
+
+/** Keeps a field's caret and anchor inside the text it now holds; a screen may
+    replace the text while the field is focused, and a later erase must not
+    trust a stale offset. */
+void clamp_text_offsets(std::string_view text, std::size_t &caret,
+                        std::size_t &anchor);
+
+/** Drops the selection of a field that lost the focus, so the highlight never
+    outlives the editing session and paints over an idle field. */
+void drop_idle_selection(widget_state &state, bool focused);
+
+/** The selection range of two carets in either order. */
+text_selection selection_span(std::size_t caret, std::size_t anchor);
+
+/** Removes the selected bytes and folds both carets onto the cut point; reports
+    whether there was a selection at all. */
+bool erase_selected_text(std::string &text, std::size_t &caret,
+                         std::size_t &anchor);
+
+/** Removes the code point before the caret and folds both carets onto it;
+    reports whether there was one, so a caller reports a change only when the
+    text really shrank. */
+bool erase_previous_codepoint(std::string &text, std::size_t &caret,
+                              std::size_t &anchor);
+
+/** Removes the code point after the caret and leaves both carets where they
+    are; reports whether there was one to remove. */
+bool erase_next_codepoint(std::string &text, std::size_t &caret);
+
+/** Puts the selected bytes on the clipboard and reports whether there was a
+    selection to copy. */
+bool copy_selection(std::string_view text, std::size_t caret,
+                    std::size_t anchor);
+
+/** The clipboard's text, or nothing when the platform hands out none. */
+std::optional<std::string> clipboard_text();
+
+/** Drops the carriage return a platform clipboard or input method puts before
+    every newline, because a wrapped row only knows '\n' and would paint the
+    carriage return as an unknown glyph. */
+std::string strip_carriage_returns(std::string_view text);
+
+/** Selects the whole text. */
+void select_all(std::string_view text, std::size_t &caret, std::size_t &anchor);
+
+/** Gives a text field the focus and the press it just took, leaving the caller
+    to resolve the offset the pointer landed on. */
+void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state);
+
+/** Latches a press into a selection drag once the pointer moves away from where
+    it went down; `active` keeps a disabled field from recording a drag, and
+    measuring against the pointer rather than the box keeps a plain click from
+    extending the selection. */
+void update_drag_latch(frame_state &frame, widget_id id, widget_state &state,
+                       bool active);
+
+/** Ends the pointer edit this field started. */
+void release_pointer_edit(frame_state &frame, widget_id id,
+                          widget_state &state);
+
+/** The caret fade and the selection flag a text field paints with; both editors
+    feed the shared blink the same signals, so the two never drift apart. */
+struct caret_paint {
+    bool selecting = false;
+    float blink = 0.0f;
+};
+
+caret_paint caret_paint_of(frame_state &frame, widget_state &state,
+                           bool focused, bool clicked, bool typed);
+
+/** Paints a text field's frame: the focus animation, the filled box and the
+    stroke; `enabled` selects the disabled border and `alpha` fades the field
+    with the panel around it, after the focus animation so the stroke tracks the
+    focus of this frame instead of the previous one. */
+void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
+                      bool focused, bool enabled, float alpha);
+
+/** Publishes the focused field's box and caret, so the interface lifts the
+    caret clear of the on-screen keyboard. */
+void publish_text_focus(frame_state &frame, widget_id id, const rect &box,
+                        const rect &caret_box);
+
+/** Paints the caret block at its spot with the blink fade; a fully faded caret
+    draws nothing. */
+void draw_caret(frame_state &frame, const rect &caret_box, float blink,
+                float alpha);
 
 } // namespace widget_detail
 

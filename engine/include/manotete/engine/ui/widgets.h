@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -121,10 +122,8 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
                         std::size_t option_count, float reveal = 1.0f);
 
-/** Draws a progress bar filled to the given fraction. */
 void progress_bar(frame_state &frame, const rect &box, float fraction);
 
-/** Draws a card whose image fills it, with a name bar and a delete cross. */
 struct card_style {
     gpu::texture_id image = gpu::texture_none;
     float image_aspect = 0.0f;
@@ -151,6 +150,26 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 /** Draws the dimmed backdrop of a modal dialog; `opacity` fades it with the
     dialog itself. */
 void modal_backdrop(frame_state &frame, float opacity = 1.0f);
+
+/** The opacity a modal paints itself with, clamped to the visible range, so the
+    backdrop and every widget of the dialog fade together. */
+float modal_alpha(float opacity);
+
+/** Opens a modal for the rest of its scope: dims the frame behind it and, while
+    `block_input` holds, keeps the content drawn underneath from reacting, which
+    returns when the scope ends. */
+class modal_scope {
+  public:
+    modal_scope(frame_state &frame, float opacity, bool block_input);
+    ~modal_scope();
+
+    modal_scope(const modal_scope &) = delete;
+    modal_scope &operator=(const modal_scope &) = delete;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
 
 /** Clips the contents of a scrolling region and scrolls it with the wheel. */
 float scroll_area(frame_state &frame, widget_id id, const rect &box,

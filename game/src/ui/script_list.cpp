@@ -1,6 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -12,6 +13,7 @@
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_flow.h"
@@ -233,10 +235,10 @@ void draw_script_list(core::state &game) {
 
     frame.draw->fill(frame.viewport, theme::backdrop);
 
-    const bool saved_interactive = frame.interactive;
+    std::optional<input_block> guard;
 
     if (modal_open) {
-        frame.interactive = false;
+        guard.emplace(frame);
     }
 
     if (page_header(frame, engine::i18n::tr(engine::i18n::key::scriptListTitle),
@@ -296,7 +298,7 @@ void draw_script_list(core::state &game) {
 
     draw_actions(game, frame, state);
 
-    frame.interactive = saved_interactive;
+    guard.reset();
 
     script_list::draw_delete(
         game, frame, state, !frame.blocked && state.delete_modal.target > 0.0f);

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <string_view>
 
@@ -92,10 +93,11 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
                              : engine::i18n::key::playButtonStanding),
         engine::i18n::tr(engine::i18n::key::playButtonMove)};
 
-    for (std::size_t index = 0; index < actions.size(); ++index) {
-        state.hud.actions[index] = std::max(
-            hud_action_minimum, button_width(frame, actions[index], hud_size));
-    }
+    std::ranges::transform(
+        actions, state.hud.actions.begin(), [&frame](std::string_view label) {
+            return std::max(hud_action_minimum,
+                            button_width(frame, label, hud_size));
+        });
 
     state.hud.pause[0] = std::max(
         hud_height * 2.0f,
@@ -178,11 +180,9 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         hud_action{action_kind::Move, "play-move",
                    engine::i18n::key::playButtonMove}};
 
-    float total = hud_action_gap * static_cast<float>(actions.size() - 1);
-
-    for (const float width : state.hud.actions) {
-        total += width;
-    }
+    const float total = std::accumulate(
+        state.hud.actions.begin(), state.hud.actions.end(),
+        hud_action_gap * static_cast<float>(actions.size() - 1));
 
     const rect dialog_box = play_dialogue_box(frame);
 

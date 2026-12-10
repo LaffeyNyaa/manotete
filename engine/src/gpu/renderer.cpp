@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
@@ -14,13 +15,13 @@
 namespace manotete::engine::gpu {
 
 texture_slot *state::find_texture(texture_id id) {
-    for (texture_slot &slot : textures) {
-        if (slot.id == id) {
-            return &slot;
-        }
+    const auto found = std::ranges::find(textures, id, &texture_slot::id);
+
+    if (found == textures.end()) {
+        return nullptr;
     }
 
-    return nullptr;
+    return &*found;
 }
 
 texture_slot *state::reserve_texture_slot() {
@@ -57,7 +58,7 @@ renderer::renderer(const config &renderer_config)
 
     impl_->frame_state.next_texture_id = 1;
 
-    constexpr std::uint8_t transparent[4] = {0, 0, 0, 0};
+    const std::uint8_t transparent[4] = {0, 0, 0, 0};
 
     impl_->fallback = create_texture(texture_format::Rgba8, transparent, 1, 1);
 

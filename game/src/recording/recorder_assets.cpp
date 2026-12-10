@@ -69,10 +69,10 @@ class asset_index {
             return;
         }
 
-        rel_by_path_.reserve(session.resources->entries.size() +
+        rel_by_path_.reserve(session.resources->entries().size() +
                              session.owned.size());
 
-        for (const net::resource_entry &entry : session.resources->entries) {
+        for (const net::resource_entry &entry : session.resources->entries()) {
             if (entry.available && !entry.rel.empty()) {
                 rel_by_path_.emplace(entry.path, entry.rel);
             }

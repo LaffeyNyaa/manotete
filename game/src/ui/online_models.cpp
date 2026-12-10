@@ -9,67 +9,53 @@
 
 namespace manotete::game::ui::online_config_fields {
 
-std::vector<std::string> tts_model_ids(int provider_index) {
-    std::vector<std::string> models;
+namespace {
 
-    if (provider_id_at(stage::Tts, provider_index) ==
-        engine::online::fishaudio_provider_id) {
-        for (const std::string_view id :
-             engine::online::fishaudio_tts_model_ids) {
-            models.emplace_back(id);
-        }
-    } else {
-        for (const std::string_view id :
-             engine::online::dashscope_tts_model_ids) {
-            models.emplace_back(id);
-        }
-    }
+std::vector<std::string> collect_model_ids(const auto &ids) {
+    std::vector<std::string> models;
+    models.reserve(std::size(ids));
+
+    std::ranges::transform(ids, std::back_inserter(models),
+                           [](std::string_view id) { return std::string(id); });
 
     return models;
 }
 
-std::vector<std::string> mt_model_ids(int provider_index) {
-    std::vector<std::string> models;
+} // namespace
 
+std::vector<std::string> tts_model_ids(int provider_index) {
+    if (provider_id_at(stage::Tts, provider_index) ==
+        engine::online::fishaudio_provider_id) {
+        return collect_model_ids(engine::online::fishaudio_tts_model_ids);
+    }
+
+    return collect_model_ids(engine::online::dashscope_tts_model_ids);
+}
+
+std::vector<std::string> mt_model_ids(int provider_index) {
     if (provider_index >= 0 &&
         static_cast<std::size_t>(provider_index) < std::size(mt_provider_ids) &&
         mt_provider_ids[static_cast<std::size_t>(provider_index)] ==
             engine::online::tokenhub_provider_id) {
-        for (const std::string_view id :
-             engine::online::tokenhub_mt_model_ids) {
-            models.emplace_back(id);
-        }
-    } else {
-        for (const std::string_view id :
-             engine::online::dashscope_mt_model_ids) {
-            models.emplace_back(id);
-        }
+        return collect_model_ids(engine::online::tokenhub_mt_model_ids);
     }
 
-    return models;
+    return collect_model_ids(engine::online::dashscope_mt_model_ids);
 }
 
 std::vector<std::string> bots_model_ids(int provider_index) {
     const std::string_view provider =
         provider_id_at(stage::Bots, provider_index);
 
-    std::vector<std::string> models;
-
     if (provider == engine::online::tokenhub_provider_id) {
-        for (const std::string_view id : bots_tokenhub_model_ids) {
-            models.emplace_back(id);
-        }
-    } else if (provider == deepseek_provider_id) {
-        for (const std::string_view id : bots_deepseek_model_ids) {
-            models.emplace_back(id);
-        }
-    } else {
-        for (const std::string_view id : bots_dashscope_model_ids) {
-            models.emplace_back(id);
-        }
+        return collect_model_ids(bots_tokenhub_model_ids);
     }
 
-    return models;
+    if (provider == deepseek_provider_id) {
+        return collect_model_ids(bots_deepseek_model_ids);
+    }
+
+    return collect_model_ids(bots_dashscope_model_ids);
 }
 
 std::vector<std::string> model_ids(stage which, int provider_index) {

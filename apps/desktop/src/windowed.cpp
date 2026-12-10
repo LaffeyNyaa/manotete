@@ -90,19 +90,7 @@ int run_windowed(const command_line &args) {
     }
 #endif
 
-    try {
-        app->run(callbacks);
-    } catch (const std::exception &error) {
-        manotete::engine::core::log_error(
-            manotete::engine::i18n::key::logUnexpectedError, error.what());
-
-        return 1;
-    } catch (...) {
-        manotete::engine::core::log_error(
-            manotete::engine::i18n::key::logUnexpectedErrorUnknown);
-
-        return 1;
-    }
+    app->run(callbacks);
 
     return 0;
 }

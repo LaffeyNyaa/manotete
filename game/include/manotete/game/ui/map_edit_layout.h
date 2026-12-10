@@ -38,6 +38,6 @@ inline constexpr float coordinates_height = 38.0f;
 inline constexpr float coordinates_width = 400.0f;
 
 /** The fill the metadata panel and the canvas panel share. */
-inline constexpr color canvas_face = engine::ui::theme::panel;
+const color canvas_face = engine::ui::theme::panel;
 
 } // namespace manotete::game::ui

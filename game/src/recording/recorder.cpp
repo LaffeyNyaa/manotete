@@ -53,7 +53,7 @@ constexpr int worker_count = 2;
 
 /** A shutdown that waits longer than this leaves the directory to the recovery
     pass instead of keeping the player at a frozen window. */
-constexpr std::chrono::milliseconds shutdown_wait(30'000);
+std::chrono::milliseconds shutdown_wait(30'000);
 
 std::int64_t wall_clock_ms() {
     const auto now = std::chrono::system_clock::now().time_since_epoch();

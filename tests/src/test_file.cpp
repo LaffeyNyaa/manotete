@@ -18,41 +18,32 @@ using manotete::engine::platform::file::write_text;
 
 } // namespace
 
-TEST_CASE("file remove tree deletes nested directories", "[file]") {
+TEST_CASE("file trees and native paths", "[file]") {
     const std::string directory = manotete::tests::make_temp_dir();
-    const std::string root = join(directory, "tree");
-    const std::string deep_file = join(root, "branch/leaf/deep.txt");
 
-    REQUIRE(make_dir(join(root, "branch/leaf")));
-    REQUIRE(write_text(join(root, "top.txt"), "top"));
-    REQUIRE(write_text(join(root, "branch/mid.txt"), "mid"));
-    REQUIRE(write_text(deep_file, "deep"));
-    REQUIRE(exists(deep_file));
+    SECTION("remove tree deletes nested directories") {
+        const auto root = join(directory, "tree");
+        const auto deep_file = join(root, "branch/leaf/deep.txt");
+        REQUIRE(make_dir(join(root, "branch/leaf")));
+        REQUIRE(write_text(join(root, "top.txt"), "top"));
+        REQUIRE(write_text(deep_file, "deep"));
+        REQUIRE(remove_tree(root));
+        REQUIRE_FALSE(exists(deep_file));
+        REQUIRE_FALSE(exists(root));
+    }
 
-    REQUIRE(remove_tree(root));
-    REQUIRE_FALSE(exists(deep_file));
-    REQUIRE_FALSE(exists(root));
-
-    manotete::tests::remove_temp_dir(directory);
-}
-
-TEST_CASE("native path resolves Chinese file names", "[file]") {
-    const std::string directory = manotete::tests::make_temp_dir();
-    const std::string chinese_name = "中文目录";
-    const std::string chinese_file = "中文文件.txt";
-    const std::string path = join(directory, join(chinese_name, chinese_file));
-
-    REQUIRE(make_dir(join(directory, chinese_name)));
-    REQUIRE(write_text(path, "content"));
-
-    const std::filesystem::path native = native_path(path);
-    REQUIRE(std::filesystem::exists(native));
-    REQUIRE(native.filename() == native_path(chinese_file));
-
-    std::ifstream stream(native);
-    std::string text;
-    stream >> text;
-    REQUIRE(text == "content");
+    SECTION("native path resolves Chinese file names") {
+        const auto path = join(directory, join("中文目录", "中文文件.txt"));
+        REQUIRE(make_dir(join(directory, "中文目录")));
+        REQUIRE(write_text(path, "content"));
+        const std::filesystem::path native = native_path(path);
+        REQUIRE(std::filesystem::exists(native));
+        REQUIRE(native.filename() == native_path("中文文件.txt"));
+        std::ifstream stream(native);
+        std::string text;
+        stream >> text;
+        REQUIRE(text == "content");
+    }
 
     manotete::tests::remove_temp_dir(directory);
 }

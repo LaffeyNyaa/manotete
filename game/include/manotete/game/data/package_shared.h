@@ -31,11 +31,7 @@ std::string temporary_path(std::string_view prefix);
 
 /** Whether `relative` stays inside the archive and names a file under
     `root`. */
-inline bool is_entity_asset(const std::string &relative,
-                            const std::string &root) {
-    return engine::platform::archive::safe_relative(relative) &&
-           relative.size() > root.size() && relative.rfind(root, 0) == 0;
-}
+bool is_entity_asset(const std::string &relative, const std::string &root);
 
 /** Reads the archive, validates its manifest and returns the normalized
     destination id; returns the localized failure, empty on success. */

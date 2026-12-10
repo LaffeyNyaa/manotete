@@ -40,10 +40,8 @@ class draw_list {
 
     void pop_clip();
 
-    /** Paints a rectangle in a single color. */
     void fill(const rect &area, const color &tint);
 
-    /** Paints a rectangle with rounded corners. */
     void fill_rounded(const rect &area, const color &tint,
                       const corners &radius);
 
@@ -51,7 +49,6 @@ class draw_list {
     void fill_gradient(const rect &area, const color &top, const color &bottom,
                        const corners &radius);
 
-    /** Paints a rounded outline of the given thickness. */
     void stroke(const rect &area, const color &tint, const corners &radius,
                 float thickness);
 
@@ -65,7 +62,6 @@ class draw_list {
     void glyph(gpu::texture_id texture, const rect &area, float u0, float v0,
                float u1, float v1, const color &tint);
 
-    /** Whether anything has been added to the current frame. */
     bool empty() const;
 
     /** Uploads and draws everything collected since begin() for a frame whose

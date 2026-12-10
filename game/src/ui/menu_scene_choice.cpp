@@ -1,5 +1,6 @@
 #include "manotete/game/ui/menu_scene_choice.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <random>
 
@@ -9,15 +10,11 @@ namespace manotete::game::ui {
 
 namespace {
 
-/** Whether somebody stands in `scene`. */
 bool scene_has_player(const play::room &state, int scene) {
-    for (const play::player &member : state.players) {
-        if (member.info.in_game != 0 && member.info.scene == scene) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        state.players, [scene](const play::player &member) {
+            return member.info.in_game != 0 && member.info.scene == scene;
+        });
 }
 
 /** Random scene of the map, never `exclude`; when `require_player` is set only

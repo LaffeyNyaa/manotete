@@ -15,7 +15,6 @@
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
@@ -88,7 +87,7 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
                             float opacity, bool interactive) {
     join_state &view = *game.join_view;
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
     const float height = address_dialog_height();
@@ -96,13 +95,7 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
     const rect box{(frame.dp_width - dialog_width) * 0.5f,
                    (frame.dp_height - height) * 0.5f, dialog_width, height};
 
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::serverAddTitle), alpha);

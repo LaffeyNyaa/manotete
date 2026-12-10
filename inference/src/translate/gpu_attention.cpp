@@ -1,0 +1,183 @@
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+#include "manotete/inference/translate/gpu_pipeline_internal.h"
+
+namespace manotete::inference::translate {
+
+/** The projection half of a layer: normalises the carried state, then
+    projects and rotates the query and key the mix stage gathers with. */
+attention_projection attention_project(gpu::device &device,
+                                       const model_view &model,
+                                       pass_state &pass,
+                                       const layer_state &gpu_layer,
+                                       std::uint32_t rows) {
+    const std::uint32_t n_embd = model.n_embd;
+    const std::uint32_t head_dim = model.head_dim;
+    const std::uint32_t n_head = model.n_head;
+    const std::uint32_t n_kv_head = model.n_kv_head;
+    const std::uint32_t hidden = n_head * head_dim;
+    const std::uint32_t kv_dim = n_kv_head * head_dim;
+    const std::uint32_t seq = rows;
+
+    const std::size_t x_bytes =
+        static_cast<std::size_t>(rows) * n_embd * sizeof(float);
+
+    const gpu::buffer_id normed =
+        device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
+
+    norm(device, pass.x[pass.x_current], gpu_layer.attn_norm, normed, seq,
+         n_embd, model.rms_eps, 0u);
+
+    const gpu::buffer_id q_raw = device.arena_alloc(
+        static_cast<std::size_t>(rows) * hidden * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id raw = device.arena_alloc(
+        static_cast<std::size_t>(rows) * kv_dim * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id v_raw = device.arena_alloc(
+        static_cast<std::size_t>(rows) * kv_dim * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    matmul(device, normed, gpu_layer.attn_q, gpu_layer.attn_q_type, seq, n_embd,
+           hidden, q_raw);
+
+    matmul(device, normed, gpu_layer.attn_k, gpu_layer.attn_k_type, seq, n_embd,
+           kv_dim, raw);
+
+    matmul(device, normed, gpu_layer.attn_v, gpu_layer.attn_v_type, seq, n_embd,
+           kv_dim, v_raw);
+
+    const gpu::buffer_id q = device.arena_alloc(static_cast<std::size_t>(rows) *
+                                                    hidden * sizeof(float),
+                                                gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id qn = device.arena_alloc(
+        static_cast<std::size_t>(rows) * hidden * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id k = device.arena_alloc(static_cast<std::size_t>(rows) *
+                                                    kv_dim * sizeof(float),
+                                                gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id kn = device.arena_alloc(
+        static_cast<std::size_t>(rows) * kv_dim * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id v = device.arena_alloc(static_cast<std::size_t>(rows) *
+                                                    kv_dim * sizeof(float),
+                                                gpu::buffer_owner::Translation);
+
+    split_heads(device, q_raw, q, seq, head_dim, n_head);
+    split_heads(device, raw, k, seq, head_dim, n_kv_head);
+    split_heads(device, v_raw, v, seq, head_dim, n_kv_head);
+
+    const float theta_scale =
+        std::pow(model.rope_freq_base, -2.0f / static_cast<float>(head_dim));
+
+    rope(device, q, pass.positions, seq, head_dim, n_head, theta_scale);
+    rope(device, k, pass.positions, seq, head_dim, n_kv_head, theta_scale);
+
+    norm(device, q, gpu_layer.attn_q_norm, qn, seq * n_head, head_dim,
+         model.rms_eps, 0u);
+
+    norm(device, k, gpu_layer.attn_k_norm, kn, seq * n_kv_head, head_dim,
+         model.rms_eps, 0u);
+
+    return {qn, kn, v};
+}
+
+/** The cache append, the attention gather and the output projection, whose
+    delta lands on the carried state. */
+void attention_mix(gpu::device &device, const model_view &model,
+                   pass_state &pass, const layer_state &gpu_layer,
+                   std::uint32_t index, std::uint32_t rows,
+                   const attention_projection &projected) {
+    const gpu::buffer_id qn = projected.qn;
+    const gpu::buffer_id kn = projected.kn;
+    const gpu::buffer_id v = projected.v;
+
+    const std::uint32_t n_embd = model.n_embd;
+    const std::uint32_t head_dim = model.head_dim;
+    const std::uint32_t n_head = model.n_head;
+    const std::uint32_t n_kv_head = model.n_kv_head;
+    const std::uint32_t hidden = n_head * head_dim;
+    const std::uint32_t max_seq = model.context_size;
+    const std::uint32_t seq = rows;
+
+    const std::size_t x_bytes =
+        static_cast<std::size_t>(rows) * n_embd * sizeof(float);
+
+    ops::kv_cache &cache = model.caches[index];
+    const std::uint32_t n_kv = static_cast<std::uint32_t>(cache.n_kv());
+
+    {
+        gpu::param_block params{};
+        params.rows = seq;
+        params.dim = head_dim;
+        params.out = n_kv_head;
+        params.aux0 = n_kv;
+        params.aux1 = max_seq;
+
+        const gpu::binding bindings[] = {
+            {1, kn}, {2, v}, {5, gpu_layer.cache}, {6, gpu_layer.v_cache}};
+
+        device.dispatch("kv_append", groups(head_dim), seq, n_kv_head, params,
+                        bindings);
+    }
+
+    cache.set_n_kv(cache.n_kv() + static_cast<std::int32_t>(seq));
+
+    const gpu::buffer_id attended = device.arena_alloc(
+        static_cast<std::size_t>(rows) * hidden * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    const gpu::buffer_id scores = device.arena_alloc(
+        static_cast<std::size_t>(n_head) * seq * max_seq * sizeof(float),
+        gpu::buffer_owner::Translation);
+
+    {
+        gpu::param_block params{};
+        params.rows = seq;
+        params.dim = head_dim;
+        params.out = n_head;
+        params.aux0 = static_cast<std::uint32_t>(cache.n_kv());
+        params.aux1 = max_seq;
+        params.aux2 = n_kv_head;
+        params.scale = 1.0f / std::sqrt(static_cast<float>(head_dim));
+
+        const gpu::binding bindings[] = {{1, qn},
+                                         {2, gpu_layer.cache},
+                                         {3, gpu_layer.v_cache},
+                                         {5, attended},
+                                         {7, scores}};
+
+        device.dispatch("attention_kv", n_head, seq, 1u, params, bindings);
+    }
+
+    const gpu::buffer_id merged =
+        device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
+
+    merge_heads(device, attended, merged, seq, head_dim, n_head);
+
+    const gpu::buffer_id attn_delta =
+        device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
+
+    matmul(device, merged, gpu_layer.attn_output, gpu_layer.attn_output_type,
+           seq, n_embd, n_embd, attn_delta);
+
+    {
+        const std::uint32_t next = 1u - pass.x_current;
+
+        const gpu::buffer_id x_next = x_slot(device, pass, next, rows, n_embd);
+
+        add(device, pass.x[pass.x_current], attn_delta, x_next, rows * n_embd);
+
+        pass.x_current = next;
+    }
+}
+
+} // namespace manotete::inference::translate

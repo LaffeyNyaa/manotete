@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -167,8 +168,8 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
 
         ops::split_heads(q, seq, n_head, head_dim, qh);
 
-        ops::rms_norm(qh, layer.attn_q_norm, n_head * seq, head_dim, bb.eps,
-                      qh);
+        ops::rms_norm(qh, layer.attn_q_norm.get(), n_head * seq, head_dim,
+                      bb.eps, qh);
 
         if (ops::rope_1d(qh, positions, n_head, seq, head_dim, bb.rope_base,
                          memory) != 0) {
@@ -184,8 +185,8 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
 
         ops::split_heads(k, seq, n_head_kv, head_dim, kh);
 
-        ops::rms_norm(kh, layer.attn_k_norm, n_head_kv * seq, head_dim, bb.eps,
-                      kh);
+        ops::rms_norm(kh, layer.attn_k_norm.get(), n_head_kv * seq, head_dim,
+                      bb.eps, kh);
 
         if (ops::rope_1d(kh, positions, n_head_kv, seq, head_dim, bb.rope_base,
                          memory) != 0) {
@@ -301,24 +302,34 @@ int backbone_build_prompt(const backbone &bb, const token_map &tokens,
     const int text_rows = static_cast<int>(ids.size()) - 8;
     const int row_count = prompt_head_rows + speaker_rows + text_rows + 2;
 
-    auto *rows = new float[static_cast<std::size_t>(row_count) *
-                           static_cast<std::size_t>(n_embd)];
+    auto rows = std::make_unique_for_overwrite<float[]>(
+        static_cast<std::size_t>(row_count) * static_cast<std::size_t>(n_embd));
 
-    float *cursor = rows;
-    auto *scratch = new float[static_cast<std::size_t>(n_embd)];
+    float *cursor = rows.get();
+
+    auto scratch = std::make_unique_for_overwrite<float[]>(
+        static_cast<std::size_t>(n_embd));
 
     for (int i = 0; i < 3; ++i) {
         token_row(bb, static_cast<std::int32_t>(ids[i]), cursor);
         cursor += n_embd;
     }
 
-    token_rows_sum(bb, tokens.tts_pad, tokens.codec_think, cursor, scratch);
+    token_rows_sum(bb, tokens.tts_pad, tokens.codec_think, cursor,
+                   scratch.get());
+
     cursor += n_embd;
-    token_rows_sum(bb, tokens.tts_pad, tokens.codec_think_bos, cursor, scratch);
+
+    token_rows_sum(bb, tokens.tts_pad, tokens.codec_think_bos, cursor,
+                   scratch.get());
+
     cursor += n_embd;
-    token_rows_sum(bb, tokens.tts_pad, lang_token, cursor, scratch);
+    token_rows_sum(bb, tokens.tts_pad, lang_token, cursor, scratch.get());
     cursor += n_embd;
-    token_rows_sum(bb, tokens.tts_pad, tokens.codec_think_eos, cursor, scratch);
+
+    token_rows_sum(bb, tokens.tts_pad, tokens.codec_think_eos, cursor,
+                   scratch.get());
+
     cursor += n_embd;
 
     if (speaker_embd != nullptr) {
@@ -327,21 +338,21 @@ int backbone_build_prompt(const backbone &bb, const token_map &tokens,
         cursor += n_embd;
     }
 
-    token_rows_sum(bb, tokens.tts_bos, tokens.codec_pad, cursor, scratch);
+    token_rows_sum(bb, tokens.tts_bos, tokens.codec_pad, cursor, scratch.get());
     cursor += n_embd;
 
     for (std::size_t i = 3; i + 5 < ids.size(); ++i) {
         token_rows_sum(bb, static_cast<std::int32_t>(ids[i]), tokens.codec_pad,
-                       cursor, scratch);
+                       cursor, scratch.get());
 
         cursor += n_embd;
     }
 
-    token_rows_sum(bb, tokens.tts_eos, tokens.codec_pad, cursor, scratch);
+    token_rows_sum(bb, tokens.tts_eos, tokens.codec_pad, cursor, scratch.get());
     cursor += n_embd;
-    token_rows_sum(bb, tokens.tts_pad, tokens.codec_bos, cursor, scratch);
-    delete[] scratch;
-    *out_rows = rows;
+    token_rows_sum(bb, tokens.tts_pad, tokens.codec_bos, cursor, scratch.get());
+    scratch.reset();
+    *out_rows = rows.release();
     return row_count;
 }
 
@@ -447,22 +458,24 @@ int backbone_prompt_logits(backbone &bb, runtime &execution,
                            const token_map &tokens, const char *text,
                            const char *language, const float *speaker_embd,
                            float *logits) {
-    float *rows = nullptr;
+    float *raw_rows = nullptr;
 
-    const int row_count =
-        backbone_build_prompt(bb, tokens, text, language, speaker_embd, &rows);
+    const int row_count = backbone_build_prompt(bb, tokens, text, language,
+                                                speaker_embd, &raw_rows);
 
     if (row_count < 0) {
         return -1;
     }
 
+    std::unique_ptr<float[]> rows(raw_rows);
+
     std::array<float, spk_dim> h_state{};
 
-    const int result = backbone_prefill(bb, execution, rows, row_count,
+    const int result = backbone_prefill(bb, execution, rows.get(), row_count,
                                         prompt_prefix_rows(speaker_embd),
                                         h_state.data(), nullptr);
 
-    delete[] rows;
+    rows.reset();
 
     if (result != 0) {
         return result;

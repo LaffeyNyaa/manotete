@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -28,12 +29,12 @@ std::vector<data::term> match_terms(std::string_view text,
                                     const std::vector<data::term> &terms) {
     std::vector<data::term> matched;
 
-    for (const data::term &term_data : terms) {
-        if (!term_data.source.empty() &&
-            text.find(term_data.source) != std::string_view::npos) {
-            matched.push_back(term_data);
-        }
-    }
+    std::ranges::copy_if(terms, std::back_inserter(matched),
+                         [text](const data::term &term_data) {
+                             return !term_data.source.empty() &&
+                                    text.find(term_data.source) !=
+                                        std::string_view::npos;
+                         });
 
     return matched;
 }
@@ -228,11 +229,11 @@ void cancel_preset_voice(server_state &state, std::uint32_t speaker) {
 
     std::vector<std::shared_ptr<preset_voice>> stopped;
 
-    for (const std::shared_ptr<preset_voice> &stream : state.preset_streams) {
-        if (stream->speaker == speaker) {
-            stopped.push_back(stream);
-        }
-    }
+    std::ranges::copy_if(
+        state.preset_streams, std::back_inserter(stopped),
+        [speaker](const std::shared_ptr<preset_voice> &stream) {
+            return stream->speaker == speaker;
+        });
 
     std::erase_if(state.preset_streams,
                   [speaker](const std::shared_ptr<preset_voice> &stream) {

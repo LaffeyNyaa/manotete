@@ -10,7 +10,6 @@ struct wall_filter {
     float state = 0.0f;
 };
 
-/** Which reverberation unit one voice sample feeds. */
 enum class reverb_send {
     Dry,
     Wall,
@@ -36,7 +35,6 @@ class voice_reverb {
     voice_reverb(const voice_reverb &) = delete;
     voice_reverb &operator=(const voice_reverb &) = delete;
 
-    /** Clears every delay line and filter state. */
     void reset();
 
     /** Feeds one sample of one voice into the selected unit and returns the

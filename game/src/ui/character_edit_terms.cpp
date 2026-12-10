@@ -5,6 +5,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -35,7 +36,7 @@ using engine::ui::widget_state;
 
 constexpr float term_row_gap = 8.0f;
 constexpr float terms_panel_width = 640.0f;
-constexpr float scrollbar_width = 10.0f;
+constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
 constexpr float side_button_extra = 8.0f;
 constexpr float hover_speed = 8.0f;
 constexpr float press_speed = 14.0f;
@@ -128,20 +129,14 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float height = dialog_content_top + fixed_body + list_height +
                          dialog_padding + engine::ui::theme::stroke;
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
     const rect box{(frame.dp_width - terms_panel_width) * 0.5f,
                    (frame.dp_height - height) * 0.5f, terms_panel_width,
                    height};
 
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::termsTitle), alpha);

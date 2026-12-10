@@ -14,7 +14,7 @@ namespace {
 
 void load_convnext(model::gguf &ctx, const char *prefix,
                    conv_next_block &block) {
-    static const char *const parts[] = {
+    static constexpr const char *parts[] = {
         ".dwconv.weight", ".dwconv.bias", ".norm.weight",
         ".norm.bias",     ".pw1.weight",  ".pw1.bias",
         ".pw2.weight",    ".pw2.bias",    ".gamma",
@@ -73,7 +73,7 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
 
         weight_load(ctx, name.data(), layer.ln2_w);
 
-        static const char *const parts[] = {
+        static constexpr const char *parts[] = {
             ".attn_q.weight",   ".attn_k.weight",   ".attn_v.weight",
             ".attn_out.weight", ".ffn_gate.weight", ".ffn_up.weight",
             ".ffn_down.weight", ".ls1.weight",      ".ls2.weight",
@@ -152,7 +152,7 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
         for (int r = 0; r < weights.dac_n_res; ++r) {
             residual_unit &res = block.res[r];
 
-            static const char *const parts[] = {
+            static constexpr const char *parts[] = {
                 ".act1.alpha", ".act1.beta", ".conv1.weight", ".conv1.bias",
                 ".act2.alpha", ".act2.beta", ".conv2.weight", ".conv2.bias",
             };

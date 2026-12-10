@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <ranges>
 #include <string_view>
 #include <vector>
 
@@ -121,11 +122,10 @@ void draw_actions(core::state &game, frame_state &frame,
     const std::array<bool, 4> enabled{selected && !busy, selected && !busy,
                                       !busy, selected && !busy};
 
-    float measured = 0.0f;
-
-    for (const std::string_view label : labels) {
-        measured = std::max(measured, button_width(frame, label));
-    }
+    const float measured = std::ranges::max(
+        labels | std::views::transform([&frame](std::string_view label) {
+            return button_width(frame, label);
+        }));
 
     const float width =
         std::max((content.w - action_gap * 3.0f) / 4.0f, measured);

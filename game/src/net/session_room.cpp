@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,6 +22,43 @@ namespace {
     copy scans every entry, so it waits for a change or this interval instead of
     running on every frame. */
 constexpr std::uint64_t catalog_mirror_interval_ms = 100;
+
+/** The store row this catalog row already occupies, or -1 when the store holds
+    no exact copy of it. A recorded index is trusted only while the store still
+    holds exactly this owner, name, digest, length and kind, so a row another
+    pass shifted away is added again under its own name instead of rewriting a
+    neighbour. */
+int mirrored_index(const session &session_data,
+                   const server_catalog_entry &entry,
+                   std::span<const resource_entry> mirrored) {
+    const auto owners = session_data.mirror_index.find(entry.owner);
+
+    if (owners == session_data.mirror_index.end()) {
+        return -1;
+    }
+
+    const auto recorded = owners->second.find(entry.rel);
+
+    if (recorded == owners->second.end()) {
+        return -1;
+    }
+
+    const std::size_t index = recorded->second;
+
+    if (index >= mirrored.size()) {
+        return -1;
+    }
+
+    const resource_entry &local = mirrored[index];
+
+    if (local.owner != entry.owner || local.rel != entry.rel ||
+        local.size != entry.size || local.kind != entry.kind ||
+        !hash_equals(local.hash.data(), entry.hash.data())) {
+        return -1;
+    }
+
+    return static_cast<int>(index);
+}
 
 } // namespace
 
@@ -86,15 +124,34 @@ void serve_room(session &session_data) {
         return;
     }
 
+    /** A shorter catalog means an owner left, so its rows are gone from the
+        store and every later index shifted; dropping the record table keeps it
+        free of keys nothing can match again, and the next pass rebuilds what
+       the store still holds. */
+    if (state->catalog.size() < session_data.mirror_entries) {
+        session_data.mirror_index.clear();
+    }
+
     session_data.mirror_entries = state->catalog.size();
     session_data.mirror_ticks = now;
 
     for (const server_catalog_entry &entry : state->catalog) {
-        const int index = session_data.resources->add(
-            entry.hash.data(), entry.size, entry.owner, entry.kind, entry.rel);
+        /** Adding a row can extend the store, so the span is taken per row
+            rather than once before the loop. */
+        int index = mirrored_index(session_data, entry,
+                                   session_data.resources->entries());
 
         if (index < 0) {
-            continue;
+            index =
+                session_data.resources->add(entry.hash.data(), entry.size,
+                                            entry.owner, entry.kind, entry.rel);
+
+            if (index < 0) {
+                continue;
+            }
+
+            session_data.mirror_index[entry.owner][entry.rel] =
+                static_cast<std::size_t>(index);
         }
 
         const server_resource *resource =

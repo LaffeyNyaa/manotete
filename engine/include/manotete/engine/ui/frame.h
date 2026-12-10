@@ -16,7 +16,6 @@ namespace manotete::engine::ui {
 
 class text_engine;
 
-/** One key press delivered to the UI this frame. */
 struct key_event {
     std::uint32_t keycode = 0;
     std::uint16_t modifiers = 0;
@@ -111,7 +110,6 @@ struct touch_gesture {
     bool suppress_click = false;
     bool tap_pending = false;
 
-    /** True while at least one finger touches the screen. */
     bool finger_down = false;
 
     /** True on the frame a finger lifted (also after a canceled touch), so a
@@ -206,7 +204,6 @@ struct frame_state {
     bool consume_key(std::uint32_t keycode);
 };
 
-/** Draws one control and reports whether the player activated it this frame. */
 struct button_style {
     bool primary = false;
 

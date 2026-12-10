@@ -1,7 +1,10 @@
 #include "manotete/game/net/server_bots.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,12 +95,7 @@ void bot_add(server_state &state, const message_claim &claim,
         bot.character_name = role->name;
         bot.color = role->color;
 
-        for (std::size_t index = 0; index < state.roles.size(); ++index) {
-            if (&state.roles[index] == role) {
-                bot.role_index = index;
-                break;
-            }
-        }
+        bot.role_index = static_cast<std::size_t>(role - state.roles.data());
     } else {
         bot.character_id =
             std::string(wire_text(claim.character_id, id_capacity));
@@ -221,12 +219,14 @@ std::vector<std::uint32_t> orphaned_bot_ids(const std::vector<server_bot> &bots,
         return ids;
     }
 
-    for (const server_bot &bot : bots) {
-        if (bot.status == bot_status::WaitingSync &&
-            bot.resource_peer == provider_peer) {
-            ids.push_back(bot.player_id);
-        }
-    }
+    std::ranges::transform(
+        bots | std::views::filter([provider_peer](const server_bot &bot) {
+            return bot.status == bot_status::WaitingSync &&
+                   bot.resource_peer == provider_peer;
+        }),
+
+        std::back_inserter(ids),
+        [](const server_bot &bot) { return bot.player_id; });
 
     return ids;
 }
@@ -299,15 +299,13 @@ void handle_bot_history(server_state &state, server_peer &peer,
 
 std::uint32_t member_slots(const std::vector<server_peer> &peers,
                            const std::vector<server_bot> &bots) {
-    std::uint32_t count = 0;
+    const auto slots =
+        std::ranges::count_if(peers, [](const server_peer &peer) {
+            return holds_slot(peer) && peer.joined;
+        });
 
-    for (const server_peer &peer : peers) {
-        if (holds_slot(peer) && peer.joined) {
-            ++count;
-        }
-    }
-
-    return count + static_cast<std::uint32_t>(bots.size());
+    return static_cast<std::uint32_t>(slots) +
+           static_cast<std::uint32_t>(bots.size());
 }
 
 std::uint32_t member_count(const server_state &state) {

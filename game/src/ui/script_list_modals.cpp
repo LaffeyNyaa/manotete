@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -170,7 +171,7 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
         maps.empty() ? localized_message(engine::i18n::key::hintCreateMapFirst)
                      : state.create_error;
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
     const float height = name_dialog_height(!error.empty(), true);
@@ -179,13 +180,7 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
                    (static_cast<float>(frame.dp_height) - height) * 0.5f,
                    dialog_width, height};
 
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::scriptCreateTitle),
@@ -205,8 +200,8 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
     }
 
     const engine::ui::text_input_result result =
-        text_field(frame, name_id, name_row.control, state.create_name,
-                   state.create_name.size() - 1, alpha);
+        text_field(frame, name_id, name_row.control, game.field_texts,
+                   state.create_name, state.create_name.size() - 1, alpha);
 
     if (result.changed) {
         state.create_error.clear();
@@ -223,9 +218,9 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
     if (maps.empty()) {
         options.emplace_back(engine::i18n::tr(engine::i18n::key::scriptNoMap));
     } else {
-        for (const data::map &map_data : maps) {
-            options.push_back(map_data.name);
-        }
+        std::ranges::transform(
+            maps, std::back_inserter(options),
+            [](const data::map &map_data) { return map_data.name; });
     }
 
     dropdown_state map_dropdown{state.create_map_open, state.create_map_index};
@@ -338,7 +333,7 @@ void request_rename(core::state &game, script_state &state) {
 
 void draw_rename(core::state &game, frame_state &frame, script_state &state,
                  float opacity, bool interactive) {
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
     const float height = name_dialog_height(!state.rename_error.empty(), false);
@@ -347,13 +342,7 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
                    (static_cast<float>(frame.dp_height) - height) * 0.5f,
                    dialog_width, height};
 
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::scriptRenameTitle),
@@ -372,8 +361,8 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
     }
 
     const engine::ui::text_input_result result =
-        text_field(frame, name_id, name_row.control, state.rename_name,
-                   state.rename_name.size() - 1, alpha);
+        text_field(frame, name_id, name_row.control, game.field_texts,
+                   state.rename_name, state.rename_name.size() - 1, alpha);
 
     if (result.changed) {
         state.rename_error.clear();

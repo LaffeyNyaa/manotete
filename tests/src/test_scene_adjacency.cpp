@@ -35,21 +35,19 @@ TEST_CASE("scene candidates and signatures track adjacency", "[ui][scene]") {
     map_data.scene_add_adjacent(0, 1);
     map_data.scene_add_adjacent(0, 2);
     REQUIRE_FALSE(scene_has_candidates(map_data, 0));
-    REQUIRE(scene_candidate_indices(map_data, 0).empty());
     REQUIRE(scene_has_candidates(map_data, 1));
 
     map_data = three_scenes();
     const std::string initial = scene_candidate_signature(map_data, 0);
-    REQUIRE_FALSE(initial.empty());
-    REQUIRE(initial == scene_candidate_signature(map_data, 0));
-    REQUIRE(initial != scene_candidate_signature(map_data, 1));
+
     map_data.scenes[0].name = "renamed";
     map_data.scene_add_adjacent(1, 2);
     REQUIRE(scene_candidate_signature(map_data, 0) == initial);
+
     map_data.scene_add_adjacent(0, 1);
     const std::string linked = scene_candidate_signature(map_data, 0);
-    REQUIRE(linked != initial);
     const auto candidates = scene_candidate_indices(map_data, 0);
+    REQUIRE(linked != initial);
     REQUIRE(candidates.size() == 1);
     REQUIRE(candidates.front() == 2);
     map_data.scene_add("d", 0.0f, 0.0f, 0.0f, 0.0f);

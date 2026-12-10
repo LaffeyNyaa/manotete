@@ -25,11 +25,11 @@ voice_chunk make_chunk(std::uint32_t utterance, bool last,
     return chunk;
 }
 
-std::vector<std::int16_t> loud_samples(std::size_t count) {
+std::vector<std::int16_t> loud(std::size_t count) {
     return std::vector<std::int16_t>(count, 16384);
 }
 
-std::vector<std::int16_t> quiet_samples(std::size_t count) {
+std::vector<std::int16_t> quiet(std::size_t count) {
     return std::vector<std::int16_t>(count, 131);
 }
 
@@ -41,96 +41,78 @@ std::vector<voice_chunk> step(voice_tail &tail, voice_chunk chunk) {
 
 } // namespace
 
-TEST_CASE("voice_tail_rms_of measures pcm loudness", "[voice_tail]") {
-    REQUIRE(voice_tail_rms_of(std::vector<std::int16_t>(8, 0)) == 0.0f);
+TEST_CASE("voice_tail trims noise tails and keeps speech", "[voice_tail]") {
+    SECTION("voice_tail_rms_of measures pcm loudness") {
+        REQUIRE(voice_tail_rms_of(std::vector<std::int16_t>(8, 0)) == 0.0f);
 
-    REQUIRE(voice_tail_rms_of(std::vector<std::int16_t>(8, 32767)) ==
-            Catch::Approx(1.0f));
+        REQUIRE(voice_tail_rms_of(std::vector<std::int16_t>(8, 32767)) ==
+                Catch::Approx(1.0f));
 
-    REQUIRE(voice_tail_rms_of(std::vector<std::int16_t>(8, 16384)) ==
-            Catch::Approx(16384.0f / 32767.0f));
-}
+        REQUIRE(voice_tail_rms_of(std::vector<std::int16_t>(8, 16384)) ==
+                Catch::Approx(16384.0f / 32767.0f));
+    }
 
-TEST_CASE("the trailing trim holds quiet chunks until speech continues",
-          "[voice_tail]") {
-    voice_tail tail;
+    SECTION("the trailing trim holds quiet chunks until speech continues") {
+        voice_tail tail;
+        const auto first = step(tail, make_chunk(1, false, loud(4)));
+        REQUIRE(first.size() == 1);
+        REQUIRE(step(tail, make_chunk(1, false, quiet(4))).empty());
+        REQUIRE(tail.held.size() == 1);
 
-    const std::vector<voice_chunk> first =
-        step(tail, make_chunk(1, false, loud_samples(4)));
+        const auto resumed = step(tail, make_chunk(1, false, loud(4)));
 
-    REQUIRE(first.size() == 1);
+        REQUIRE(resumed.size() == 2);
+        REQUIRE(resumed[0].samples == quiet(4));
+        REQUIRE(resumed[1].samples == loud(4));
+        REQUIRE(tail.held.empty());
+    }
 
-    const std::vector<voice_chunk> quiet =
-        step(tail, make_chunk(1, false, quiet_samples(4)));
+    SECTION("a soft onset passes without waiting") {
+        voice_tail tail;
+        const auto deliver = step(tail, make_chunk(1, false, quiet(4)));
+        REQUIRE(deliver.size() == 1);
+        REQUIRE(deliver[0].samples == quiet(4));
+        REQUIRE(tail.held.empty());
+    }
 
-    REQUIRE(quiet.empty());
-    REQUIRE(tail.held.size() == 1);
+    SECTION("the closing chunk discards the held tail") {
+        voice_tail tail;
+        step(tail, make_chunk(1, false, loud(4)));
+        step(tail, make_chunk(1, false, quiet(4)));
+        REQUIRE(tail.held.size() == 1);
 
-    const std::vector<voice_chunk> resumed =
-        step(tail, make_chunk(1, false, loud_samples(4)));
+        const auto closing = step(tail, make_chunk(1, true, {}));
 
-    REQUIRE(resumed.size() == 2);
-    REQUIRE(resumed[0].samples == quiet_samples(4));
-    REQUIRE(resumed[1].samples == loud_samples(4));
-    REQUIRE(tail.held.empty());
-}
+        REQUIRE(closing.size() == 1);
+        REQUIRE(closing[0].last);
+        REQUIRE(tail.held.empty());
+    }
 
-TEST_CASE("a soft onset passes without waiting", "[voice_tail]") {
-    voice_tail tail;
+    SECTION("a new utterance drops the tail held for the previous one") {
+        voice_tail tail;
+        step(tail, make_chunk(1, false, loud(4)));
+        step(tail, make_chunk(1, false, quiet(4)));
+        REQUIRE(tail.held.size() == 1);
 
-    const std::vector<voice_chunk> deliver =
-        step(tail, make_chunk(1, false, quiet_samples(4)));
+        const auto next = step(tail, make_chunk(2, false, loud(4)));
 
-    REQUIRE(deliver.size() == 1);
-    REQUIRE(deliver[0].samples == quiet_samples(4));
-    REQUIRE(tail.held.empty());
-}
+        REQUIRE(next.size() == 1);
+        REQUIRE(next[0].utterance == 2);
+        REQUIRE(tail.held.empty());
+    }
 
-TEST_CASE("the closing chunk discards the held tail", "[voice_tail]") {
-    voice_tail tail;
-    step(tail, make_chunk(1, false, loud_samples(4)));
-    step(tail, make_chunk(1, false, quiet_samples(4)));
-    REQUIRE(tail.held.size() == 1);
+    SECTION("a capped utterance keeps its speech and drops the noise tail") {
+        voice_tail tail;
+        const auto first = step(tail, make_chunk(1, false, loud(4)));
+        REQUIRE(first.size() == 1);
+        step(tail, make_chunk(1, false, quiet(4)));
+        step(tail, make_chunk(1, false, quiet(8)));
+        REQUIRE(tail.held.size() == 2);
 
-    const std::vector<voice_chunk> closing =
-        step(tail, make_chunk(1, true, {}));
+        const auto closing = step(tail, make_chunk(1, true, {}));
 
-    REQUIRE(closing.size() == 1);
-    REQUIRE(closing[0].last);
-    REQUIRE(tail.held.empty());
-}
-
-TEST_CASE("a new utterance drops the tail held for the previous one",
-          "[voice_tail]") {
-    voice_tail tail;
-    step(tail, make_chunk(1, false, loud_samples(4)));
-    step(tail, make_chunk(1, false, quiet_samples(4)));
-    REQUIRE(tail.held.size() == 1);
-
-    const std::vector<voice_chunk> next =
-        step(tail, make_chunk(2, false, loud_samples(4)));
-
-    REQUIRE(next.size() == 1);
-    REQUIRE(next[0].utterance == 2);
-    REQUIRE(tail.held.empty());
-}
-
-TEST_CASE("a capped utterance keeps its speech and drops the noise tail",
-          "[voice_tail]") {
-    voice_tail tail;
-
-    const std::vector<voice_chunk> first =
-        step(tail, make_chunk(1, false, loud_samples(4)));
-
-    REQUIRE(first.size() == 1);
-    step(tail, make_chunk(1, false, quiet_samples(4)));
-    step(tail, make_chunk(1, false, quiet_samples(8)));
-    REQUIRE(tail.held.size() == 2);
-
-    const std::vector<voice_chunk> closing =
-        step(tail, make_chunk(1, true, {}));
-
-    REQUIRE(closing.size() == 1);
-    REQUIRE(closing[0].last);
-    REQUIRE(tail.held.empty());
+        REQUIRE(closing.size() == 1);
+        REQUIRE(closing[0].last);
+        REQUIRE(tail.held.empty());
+    }
 }

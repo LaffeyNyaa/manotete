@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -188,18 +190,14 @@ bool immediately_above(const std::vector<row_state> &rows, int candidate,
     const float candidate_centre = rows.at(candidate).centre;
     const float upper_centre = rows.at(upper).centre;
 
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        if (rows[i].parent != static_cast<int>(i)) {
-            continue;
-        }
+    return std::ranges::none_of(
+        std::views::iota(std::size_t{0}, rows.size()),
 
-        if (rows[i].centre > candidate_centre &&
-            rows[i].centre < upper_centre) {
-            return false;
-        }
-    }
-
-    return true;
+        [&rows, candidate_centre, upper_centre](std::size_t index) {
+            return rows[index].parent == static_cast<int>(index) &&
+                   rows[index].centre > candidate_centre &&
+                   rows[index].centre < upper_centre;
+        });
 }
 
 link_route side_branch_route(const link_card &upper, const link_card &lower,
@@ -232,15 +230,16 @@ bool segment_hits_card(const link_anchor &from, const link_anchor &to,
 
 bool path_clears_cards(const std::vector<link_anchor> &points,
                        const std::vector<link_card> &obstacles) {
-    for (std::size_t i = 1; i < points.size(); ++i) {
-        for (const link_card &card : obstacles) {
-            if (segment_hits_card(points[i - 1], points[i], card)) {
-                return false;
-            }
-        }
-    }
+    return std::ranges::none_of(
+        std::views::iota(std::size_t{1}, points.size()),
 
-    return true;
+        [&points, &obstacles](std::size_t index) {
+            return std::ranges::any_of(
+                obstacles, [&points, index](const link_card &card) {
+                    return segment_hits_card(points[index - 1], points[index],
+                                             card);
+                });
+        });
 }
 
 void append_anchor(link_route &route, const link_anchor &point) {
@@ -343,11 +342,10 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
         const link_anchor end = original[i];
         std::vector<link_card> hit;
 
-        for (const link_card &card : obstacles) {
-            if (segment_hits_card(start, end, card)) {
-                hit.push_back(card);
-            }
-        }
+        std::ranges::copy_if(obstacles, std::back_inserter(hit),
+                             [&start, &end](const link_card &card) {
+                                 return segment_hits_card(start, end, card);
+                             });
 
         if (hit.empty()) {
             append_anchor(route, end);

@@ -69,14 +69,19 @@ void handle_client_message(session &session_data, std::uint32_t type,
 
 } // namespace
 
-void client_send(session &session_data, msg type, const void *data,
-                 std::size_t size) {
+void client_send_on(session &session_data, msg type, const void *data,
+                    std::size_t size, std::uint32_t channel) {
     if (!session_data.client) {
         return;
     }
 
     session_data.client->send(1, static_cast<std::uint32_t>(type), data, size,
-                              0);
+                              channel);
+}
+
+void client_send(session &session_data, msg type, const void *data,
+                 std::size_t size) {
+    client_send_on(session_data, type, data, size, 0);
 }
 
 void pump_upload_request(session &session_data) {

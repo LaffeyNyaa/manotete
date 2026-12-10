@@ -1,5 +1,6 @@
 #include "manotete/engine/core/sha256.h"
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <stdexcept>
@@ -106,9 +107,7 @@ void transform(sha256_state &state, const std::uint8_t block[64]) {
 }
 
 void init(sha256_state &state) {
-    for (int index = 0; index < 8; ++index) {
-        state.state[index] = initial[index];
-    }
+    std::ranges::copy(initial, state.state);
 
     state.bit_count = 0;
     state.buffer_size = 0;
@@ -238,7 +237,7 @@ sha256_digest sha256_file(const std::string &path) {
 }
 
 std::string sha256_hex(const sha256_digest &hash) {
-    static const char digits[] = "0123456789abcdef";
+    static constexpr char digits[] = "0123456789abcdef";
     std::string out;
     out.reserve(hash.size() * 2);
 

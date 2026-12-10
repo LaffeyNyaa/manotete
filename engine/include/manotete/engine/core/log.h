@@ -31,20 +31,19 @@ void log_write(log_level level, const char *text);
 /** Flushes and closes the log file; later writes stay console-only. */
 void log_close();
 
+/** Writes the localized text of `key` at `level`, with no arguments to
+    format. */
+void log_message(log_level level, std::string_view key);
+
 /** Writes the localized text of `key` at `level`. Each argument must be
     printf-compatible with that text; sizes go to `unsigned long long`. */
 template <typename... Args>
 void log_message(log_level level, std::string_view key, const Args &...args) {
     const std::string_view text = i18n::tr(key);
+    char buffer[2048];
 
-    if constexpr (sizeof...(Args) == 0) {
-        log_write(level, text.data());
-    } else {
-        char buffer[2048];
-
-        SDL_snprintf(buffer, sizeof(buffer), text.data(), args...);
-        log_write(level, buffer);
-    }
+    SDL_snprintf(buffer, sizeof(buffer), text.data(), args...);
+    log_write(level, buffer);
 }
 
 template <typename... Args>

@@ -488,11 +488,11 @@ std::size_t store::character_reload(const std::string &id) {
 
     std::vector<character> &items = characters();
 
-    for (std::size_t index = 0; index < items.size(); ++index) {
-        if (items[index].id == parsed.id) {
-            items[index] = std::move(parsed);
-            return index;
-        }
+    const auto found = std::ranges::find(items, parsed.id, &character::id);
+
+    if (found != items.end()) {
+        *found = std::move(parsed);
+        return static_cast<std::size_t>(found - items.begin());
     }
 
     items.push_back(std::move(parsed));
@@ -513,11 +513,11 @@ std::size_t store::map_reload(const std::string &id) {
 
     std::vector<map> &items = maps();
 
-    for (std::size_t index = 0; index < items.size(); ++index) {
-        if (items[index].id == parsed.id) {
-            items[index] = std::move(parsed);
-            return index;
-        }
+    const auto found = std::ranges::find(items, parsed.id, &map::id);
+
+    if (found != items.end()) {
+        *found = std::move(parsed);
+        return static_cast<std::size_t>(found - items.begin());
     }
 
     items.push_back(std::move(parsed));

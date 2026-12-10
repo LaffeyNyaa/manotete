@@ -21,9 +21,17 @@ constexpr std::size_t no_index = SIZE_MAX;
     later one took the audio over. Stopping through a non-owner would silence
     the track the newcomer just started, so only the owner reaches the engine.
  */
+class track_ownership {
+  public:
+    const void *&owner() { return owner_; }
+
+  private:
+    const void *owner_ = nullptr;
+};
+
 const void *&track_owner() {
-    static const void *owner = nullptr;
-    return owner;
+    static track_ownership instance;
+    return instance.owner();
 }
 
 } // namespace

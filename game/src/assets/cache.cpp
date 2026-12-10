@@ -1,5 +1,6 @@
 #include "manotete/game/assets/cache.h"
 
+#include <algorithm>
 #include <deque>
 #include <exception>
 #include <mutex>
@@ -78,13 +79,9 @@ struct cache::impl {
     std::unique_ptr<engine::core::task_pool> tasks;
 
     const asset_entry *find(const std::string &path) const {
-        for (const asset_entry &entry : entries) {
-            if (entry.path == path) {
-                return &entry;
-            }
-        }
+        const auto found = std::ranges::find(entries, path, &asset_entry::path);
 
-        return nullptr;
+        return found != entries.end() ? &*found : nullptr;
     }
 
     asset_entry *find(const std::string &path) {
@@ -256,27 +253,23 @@ void cache::pump() {
 }
 
 std::uint32_t cache::pending() const {
-    std::uint32_t count = impl_->in_flight;
+    const auto queued =
+        std::ranges::count_if(impl_->waiting, [this](const asset_job_ptr &job) {
+            const asset_entry *entry = impl_->find(job->path);
 
-    for (const asset_job_ptr &job : impl_->waiting) {
-        const asset_entry *entry = impl_->find(job->path);
+            return entry != nullptr && entry->queued &&
+                   entry->serial == job->serial;
+        });
 
-        if (entry != nullptr && entry->queued && entry->serial == job->serial) {
-            ++count;
-        }
-    }
-
-    return count;
+    return impl_->in_flight + static_cast<std::uint32_t>(queued);
 }
 
 bool cache::loaded(const std::string &path) const {
-    for (const asset_entry &entry : impl_->entries) {
-        if (entry.path == path) {
-            return entry.texture != engine::gpu::texture_none;
-        }
-    }
+    const auto found =
+        std::ranges::find(impl_->entries, path, &asset_entry::path);
 
-    return false;
+    return found != impl_->entries.end() &&
+           found->texture != engine::gpu::texture_none;
 }
 
 bool cache::settled(const std::string &path) const {
@@ -304,28 +297,26 @@ void cache::invalidate(const std::string &path) {
 }
 
 void cache::drop(const std::string &path) {
-    for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
-        asset_entry &entry = impl_->entries[index];
+    const auto found =
+        std::ranges::find(impl_->entries, path, &asset_entry::path);
 
-        if (entry.path != path) {
-            continue;
-        }
-
-        if (entry.texture != engine::gpu::texture_none) {
-            impl_->gpu->texture_destroy(entry.texture);
-        }
-
-        impl_->entries.erase(impl_->entries.begin() + static_cast<long>(index));
+    if (found == impl_->entries.end()) {
         return;
     }
+
+    if (found->texture != engine::gpu::texture_none) {
+        impl_->gpu->texture_destroy(found->texture);
+    }
+
+    impl_->entries.erase(found);
 }
 
 void cache::clear() {
-    for (asset_entry &entry : impl_->entries) {
+    std::ranges::for_each(impl_->entries, [this](asset_entry &entry) {
         if (entry.texture != engine::gpu::texture_none) {
             impl_->gpu->texture_destroy(entry.texture);
         }
-    }
+    });
 
     impl_->entries.clear();
     impl_->waiting.clear();

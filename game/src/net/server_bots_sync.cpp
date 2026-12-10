@@ -4,6 +4,7 @@
 #include <deque>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -105,14 +106,19 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
 
     parsed.sprite_rels.reserve(source->expressions.size());
 
-    for (const character_expression_json &item : source->expressions) {
-        play::expression expression_data;
-        expression_data.name = item.name;
-        expression_data.rel = item.sprite;
+    std::ranges::transform(
+        source->expressions, std::back_inserter(parsed.sprite_rels),
+        [](const character_expression_json &item) { return item.sprite; });
 
-        parsed.sprite_rels.push_back(expression_data.rel);
-        character.expressions.push_back(std::move(expression_data));
-    }
+    std::ranges::transform(source->expressions,
+                           std::back_inserter(character.expressions),
+                           [](const character_expression_json &item) {
+                               play::expression expression_data;
+                               expression_data.name = item.name;
+                               expression_data.rel = item.sprite;
+
+                               return expression_data;
+                           });
 
     character.terms = source->terms;
 
@@ -320,10 +326,13 @@ bool bot_enter(server_state &state, server_bot &bot) {
         parsed = &bot.parsed;
     }
 
-    for (const std::string &sprite_rel : parsed->sprite_rels) {
-        if (!catalog_rel_available(state, bot.resource_peer, sprite_rel)) {
-            return false;
-        }
+    const bool sprites_available = std::ranges::all_of(
+        parsed->sprite_rels, [&state, &bot](const std::string &sprite_rel) {
+            return catalog_rel_available(state, bot.resource_peer, sprite_rel);
+        });
+
+    if (!sprites_available) {
+        return false;
     }
 
     if (!parsed->character.voice_rel.empty() &&
@@ -345,10 +354,11 @@ bool bot_enter(server_state &state, server_bot &bot) {
 
     bot.expressions.clear();
 
-    for (const play::expression &expression_data :
-         parsed->character.expressions) {
-        bot.expressions.push_back(expression_data.name);
-    }
+    std::ranges::transform(parsed->character.expressions,
+                           std::back_inserter(bot.expressions),
+                           [](const play::expression &expression_data) {
+                               return expression_data.name;
+                           });
 
     bot.character = parsed->character;
     bot.parsed = bot_character_data{};

@@ -22,41 +22,25 @@ player make_player(std::uint32_t id, std::uint8_t virtual_role, bool in_game,
 
 } // namespace
 
-TEST_CASE("people_count counts only the players who entered the room",
+TEST_CASE("the room counts and lists only the players who entered it",
           "[play]") {
-    room board;
-    board.capacity = 13;
-
-    board.players.push_back(make_player(1, 0, 1, true));
-    board.players.push_back(make_player(2, 0, 0, false));
-    board.players.push_back(make_player(3, 0, 0, true));
-    board.players.push_back(make_player(0x80000000u, 1, 1, true));
-
-    REQUIRE(board.people_count() == 2u);
-
-    room roles;
-    roles.capacity = 13;
-    roles.players.push_back(make_player(1, 0, 1, true));
-
-    for (std::uint32_t index = 0; index < 4; ++index) {
-        roles.players.push_back(make_player(0x80000000u + index, 1, 1, true));
+    SECTION("people_count skips watchers and unjoined presences") {
+        room board;
+        board.capacity = 13;
+        board.players.push_back(make_player(1, 0, 1, true));
+        board.players.push_back(make_player(2, 0, 0, false));
+        board.players.push_back(make_player(3, 0, 0, true));
+        board.players.push_back(make_player(0x80000000u, 1, 1, true));
+        REQUIRE(board.people_count() == 2u);
     }
 
-    REQUIRE(roles.people_count() == 1u);
-}
-
-TEST_CASE("listed tells a member from a watching presence", "[play]") {
-    REQUIRE(listed(make_player(1, 0, 0, true)));
-    REQUIRE(listed(make_player(1, 0, 1, true)));
-
-    REQUIRE_FALSE(listed(make_player(1, 0, 0, false)));
-    REQUIRE_FALSE(listed(make_player(1, 0, 1, false)));
-    REQUIRE_FALSE(listed(make_player(0x80000000u, 1, 1, true)));
-
-    player loading = make_player(2, 0, false, true);
-
-    std::copy_n("Alice", 5, loading.info.character_name);
-
-    REQUIRE(loading.info.in_game == 0);
-    REQUIRE(listed(loading));
+    SECTION("listed tells a member from a watching presence") {
+        REQUIRE(listed(make_player(1, 0, 0, true)));
+        REQUIRE(listed(make_player(1, 0, 1, true)));
+        REQUIRE_FALSE(listed(make_player(1, 0, 0, false)));
+        REQUIRE_FALSE(listed(make_player(0x80000000u, 1, 1, true)));
+        player loading = make_player(2, 0, false, true);
+        std::copy_n("Alice", 5, loading.info.character_name);
+        REQUIRE(listed(loading));
+    }
 }

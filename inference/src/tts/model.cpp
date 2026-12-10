@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -27,7 +28,7 @@ void load_i32(model::gguf &ctx, const char *key, int &out, int fallback) {
 
 constexpr std::size_t block_weight_count = 9;
 
-const char *const backbone_parts[] = {
+constexpr const char *backbone_parts[] = {
     "blk.%d.attn_norm.weight",   "blk.%d.attn_q.weight",
     "blk.%d.attn_k.weight",      "blk.%d.attn_v.weight",
     "blk.%d.attn_output.weight", "blk.%d.ffn_norm.weight",
@@ -43,8 +44,12 @@ void load_backbone_weights(backbone &bb, model::gguf &ctx) {
     weight_load(ctx, "token_embd.weight", bb.token_embd);
     weight_load(ctx, "output_norm.weight", bb.output_norm);
     weight_load(ctx, "output.weight", bb.output);
-    bb.layers = new transformer_block[static_cast<std::size_t>(bb.n_layer)]();
-    bb.kv = new ops::kv_cache[static_cast<std::size_t>(bb.n_layer)]();
+
+    bb.layers = std::make_unique<transformer_block[]>(
+        static_cast<std::size_t>(bb.n_layer));
+
+    bb.kv =
+        std::make_unique<ops::kv_cache[]>(static_cast<std::size_t>(bb.n_layer));
 
     for (int i = 0; i < bb.n_layer; ++i) {
         if (i % layer_cancel_stride == 0) {
@@ -88,7 +93,7 @@ void backbone_load(backbone &bb, sampling_config &sampling, const char *path) {
     log_record(manotete_log_level::Info, manotete_log_stage::BackboneParsing,
                path);
 
-    bb.gguf = new model::gguf(path);
+    bb.gguf = std::make_unique<model::gguf>(path);
     model::gguf &ctx = *bb.gguf;
     check_cancelled();
     load_i32(ctx, "qwen3tts.block_count", bb.n_layer, 28);
@@ -128,7 +133,7 @@ void backbone_load(backbone &bb, sampling_config &sampling, const char *path) {
     }
 
     try {
-        bb.tokenizer = new text::tokenizer(path);
+        bb.tokenizer = std::make_unique<text::tokenizer>(path);
     } catch (...) {
         throw std::runtime_error("failed to load the backbone tokenizer");
     }
@@ -163,8 +168,7 @@ void backbone_load(backbone &bb, sampling_config &sampling, const char *path) {
     log_record(manotete_log_level::Info,
                manotete_log_stage::BackboneLayersLoaded, bb.n_layer);
 
-    delete bb.gguf;
-    bb.gguf = nullptr;
+    bb.gguf.reset();
 }
 
 void block_destroy(transformer_block &layer) {
@@ -177,10 +181,8 @@ void block_destroy(transformer_block &layer) {
         weight_destroy(*weights[p]);
     }
 
-    delete[] layer.attn_q_norm;
-    layer.attn_q_norm = nullptr;
-    delete[] layer.attn_k_norm;
-    layer.attn_k_norm = nullptr;
+    layer.attn_q_norm.reset();
+    layer.attn_k_norm.reset();
 }
 
 void backbone_destroy(backbone &bb) {
@@ -190,8 +192,7 @@ void backbone_destroy(backbone &bb) {
         }
     }
 
-    delete[] bb.kv;
-    bb.kv = nullptr;
+    bb.kv.reset();
 
     if (bb.layers != nullptr) {
         for (int i = 0; i < bb.n_layer; ++i) {
@@ -199,15 +200,12 @@ void backbone_destroy(backbone &bb) {
         }
     }
 
-    delete[] bb.layers;
-    bb.layers = nullptr;
+    bb.layers.reset();
     weight_destroy(bb.token_embd);
     weight_destroy(bb.output_norm);
     weight_destroy(bb.output);
-    delete bb.tokenizer;
-    bb.tokenizer = nullptr;
-    delete bb.gguf;
-    bb.gguf = nullptr;
+    bb.tokenizer.reset();
+    bb.gguf.reset();
 }
 
 } // namespace manotete::inference::tts

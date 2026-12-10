@@ -41,13 +41,10 @@ void check_one(sse_decoder &decoder, std::string_view input,
 } // namespace
 
 TEST_CASE("sse_feed dispatches complete events", "[sse]") {
-    SECTION("single event") {
+    SECTION("one event carries its data and its optional event field") {
         sse_decoder decoder;
-        check_one(decoder, "data:hello\n\n", "hello");
-    }
 
-    SECTION("event field is captured") {
-        sse_decoder decoder;
+        check_one(decoder, "data:hello\n\n", "hello");
 
         check_one(decoder, "event: result\ndata:{\"a\":1}\n\n", "{\"a\":1}",
                   "result");

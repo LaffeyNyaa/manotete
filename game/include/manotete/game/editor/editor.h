@@ -71,10 +71,8 @@ std::string unique_file(const char *directory, const char *prefix,
 std::string relative_path(const char *category, const char *id,
                           const char *absolute);
 
-/** Drops the cached texture of a relative asset path. */
 void forget_texture(core::state &game, const std::string &relative);
 
-/** Deletes the data of a pending card deletion. */
 void execute_delete(core::state &game);
 
 /** A file conversion carried out off the main thread. */

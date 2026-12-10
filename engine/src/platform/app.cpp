@@ -1,5 +1,6 @@
 #include "manotete/engine/platform/app.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -89,15 +90,12 @@ void prefer_discrete_gpu() {
             continue;
         }
 
-        bool plain = true;
+        const char *cursor = entry->d_name + 4;
 
-        for (const char *cursor = entry->d_name + 4; *cursor != '\0';
-             ++cursor) {
-            if (*cursor < '0' || *cursor > '9') {
-                plain = false;
-                break;
-            }
-        }
+        const bool plain = std::all_of(
+            cursor, cursor + std::strlen(cursor), [](char character) {
+                return character >= '0' && character <= '9';
+            });
 
         if (!plain) {
             continue;

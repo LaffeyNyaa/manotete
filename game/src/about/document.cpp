@@ -1,5 +1,6 @@
 #include "manotete/game/about/document.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -87,12 +88,13 @@ void append_folded(std::string &out, std::string_view text) {
         if (codepoint < 0x80u) {
             out.push_back(static_cast<char>(codepoint));
         } else {
-            for (const glyph_fold &fold : glyph_folds) {
-                if (fold.from == codepoint) {
-                    out.append(fold.to);
+            const auto found = std::ranges::find_if(
+                glyph_folds, [codepoint](const glyph_fold &fold) {
+                    return fold.from == codepoint;
+                });
 
-                    break;
-                }
+            if (found != std::ranges::end(glyph_folds)) {
+                out.append(found->to);
             }
         }
 
@@ -118,13 +120,8 @@ bool is_separator_line(std::string_view line) {
         return false;
     }
 
-    for (const char character : line) {
-        if (character != glyph) {
-            return false;
-        }
-    }
-
-    return true;
+    return std::ranges::all_of(
+        line, [glyph](char character) { return character == glyph; });
 }
 
 /** License files wrap at the upstream's own column, which would leave ragged

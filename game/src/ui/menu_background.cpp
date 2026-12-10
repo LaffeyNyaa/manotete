@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <random>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -119,22 +121,26 @@ struct menu_background::impl {
         const double latest =
             std::max(0.0, playback->duration() - start_margin_seconds);
 
+        const std::vector<std::uint64_t> times = playback->utterance_times_ms();
+
         std::vector<double> starts;
-        double earliest = -1.0;
+        starts.reserve(times.size());
 
-        for (const std::uint64_t time_ms : playback->utterance_times_ms()) {
-            const double start_seconds =
-                std::max(0.0, static_cast<double>(time_ms) / 1000.0 -
-                                  utterance_lead_seconds);
+        std::ranges::transform(
+            times, std::back_inserter(starts), [](std::uint64_t time_ms) {
+                const double start_seconds =
+                    std::max(0.0, static_cast<double>(time_ms) / 1000.0 -
+                                      utterance_lead_seconds);
 
-            if (earliest < 0.0 || start_seconds < earliest) {
-                earliest = start_seconds;
-            }
+                return start_seconds;
+            });
 
-            if (start_seconds <= latest) {
-                starts.push_back(start_seconds);
-            }
-        }
+        double earliest =
+            starts.empty() ? -1.0 : *std::ranges::min_element(starts);
+
+        std::erase_if(starts, [latest](double start_seconds) {
+            return start_seconds > latest;
+        });
 
         double seek_seconds = random_between(0.0, latest);
 

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -30,11 +31,12 @@ void snapshot_plan(export_job_state &state, core::state &game) {
     plan.music_volume = game.settings.music_volume;
     plan.pcm_path = make_pcm_path();
 
-    std::size_t line_count = 0;
+    const std::size_t line_count = std::accumulate(
+        script->scenes.begin(), script->scenes.end(), std::size_t{0},
 
-    for (const data::script_scene_entry &scene : script->scenes) {
-        line_count += scene.lines.size();
-    }
+        [](std::size_t total, const data::script_scene_entry &scene) {
+            return total + scene.lines.size();
+        });
 
     plan.lines.reserve(line_count);
 

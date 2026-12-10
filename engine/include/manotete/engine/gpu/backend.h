@@ -111,7 +111,6 @@ class backend {
     /** Loads the shader cache from disk; false when none is usable. */
     virtual bool cache_load(state &frame_state) = 0;
 
-    /** Stores the shader cache to disk. */
     virtual void cache_store(state &frame_state) = 0;
 
     virtual void present(state &frame_state) = 0;

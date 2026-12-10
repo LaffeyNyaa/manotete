@@ -1,8 +1,8 @@
 # Command line
 
 - The desktop build ships one executable: with no arguments it runs the game with a window, while `--import` and `--map` run it headless, without creating a window, renderer, interface, audio device or inference module. On Windows the executable is a windowed one, so its lines reach a terminal only when it was started from one; see [WINDOWS_CONSOLE.md](WINDOWS_CONSOLE.md).
-- Both headless modes read the options saved on that machine and never write them back. Every line, including every refusal, goes through the logging module in the game's current language: a mode that finished exits with `0`, one that refused to continue exits with `1`.
-- Arguments are read left to right, and a launch mode takes the argument after it as its value. `--import` and `--map` cannot be combined; a second launch mode, a missing value or any other argument logs one localized `ERROR` naming the accepted arguments and exits with `1`. A value that begins with `--` counts as missing, so the next option is never taken as a value.
+- Both headless modes read the options saved on that machine and never write them back. Every line, including every refusal, goes through the logging module in the game's current language. The process then reports one of the four codes listed under [Exit codes](#exit-codes).
+- Arguments are read left to right, and a launch mode takes the argument after it as its value. `--import` and `--map` cannot be combined; a second launch mode, a missing value or any other argument logs one localized `ERROR` naming the accepted arguments and exits with `3`. A value that begins with `--` counts as missing, so the next option is never taken as a value.
 
 ## `--no-shader-cache`
 
@@ -20,5 +20,12 @@
 - The map is matched against every map's display name, compared like a name (trimmed, ASCII case-insensitive); a query matching no name is tried as an id. Several maps sharing a name resolve to the one whose id equals the argument, otherwise the first by id, and log that choice as a `WARN`.
 - The saved new-game options supply the room: the room name (an empty one falls back to the map's name, logged as a `WARN`), the capacity, the admin password, the port, whether the host supplies the role list, and the prepared roles.
 - The room starts only when the map exists, has at least one scene, its files can be read, and the saved port is between `1` and `65535` and can be bound; each refusal logs one localized `ERROR` and exits with `1`.
-- Once the room is up one `INFO` names the room, the map and the port, and the run keeps serving until Ctrl+C, Ctrl+Break, closing the terminal or a quit event. It then stops its voice worker, closes the log and exits with `0`.
+- Once the room is up one `INFO` names the room, the map and the port, and the run keeps serving until Ctrl+C, Ctrl+Break, closing the terminal or a quit event. It then stops its voice worker, closes the log and exits with `2` when a console control event stopped it, otherwise with `1` when the session reported a failure and `0` when nothing failed.
 - A headless run loads no inference module, so speech synthesis and auto translation can only use their configured online backend; a stage enabled in the options whose online configuration is incomplete is disabled with a `WARN` instead of falling back to local inference.
+
+## Exit codes
+
+- `0`: the accepted mode finished, or the `--map` server stopped without reporting a failure.
+- `1`: the run failed, including a package that `--import` could not take and a `--map` room that could not be opened.
+- `2`: the `--map` server was serving when a console control event stopped it, so a supervisor that stopped the run is told apart from one that finished.
+- `3`: the command line was refused before any mode started, so nothing ran.

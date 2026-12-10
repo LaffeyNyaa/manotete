@@ -1,9 +1,12 @@
 #include "manotete/game/ui/script_edit_panels.h"
 
-#include <array>
+#include <algorithm>
+#include <optional>
+#include <ranges>
 #include <string>
 
 #include "manotete/game/core/state.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_voice_panel.h"
@@ -47,11 +50,7 @@ bool close_dropdowns(script_state &state, const bool *keep) {
     close(state.scene_open);
     close(state.speaker_open);
 
-    for (std::array<bool, actor_fields> &row : state.actor_open) {
-        for (bool &item : row) {
-            close(item);
-        }
-    }
+    std::ranges::for_each(std::views::join(state.actor_open), close);
 
     if (keep == nullptr) {
         state.dropdown_area = {};
@@ -159,18 +158,16 @@ void draw_script_edit_panels(core::state &game) {
     const float alpha = state.chrome.current;
 
     if (alpha > 0.0f) {
-        const bool was_interactive = frame.interactive;
+        std::optional<input_block> guard;
 
         if (state.preview_active || block_area.contains(frame.mouse)) {
-            frame.interactive = false;
+            guard.emplace(frame);
         }
 
         draw_top_bar(game, frame, state, alpha);
         draw_bars(game, frame, state, alpha);
         draw_left_column(game, frame, state, alpha);
         draw_right_column(game, frame, state, alpha);
-
-        frame.interactive = was_interactive;
     }
 }
 

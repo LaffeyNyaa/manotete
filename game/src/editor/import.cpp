@@ -1,52 +1,28 @@
-#include <cstdint>
-#include <exception>
-#include <format>
+#include <atomic>
+#include <cstddef>
 #include <memory>
-#include <optional>
-#include <random>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/media/audio.h"
-#include "manotete/engine/media/audio_format.h"
-#include "manotete/engine/media/audio_normalize.h"
-#include "manotete/engine/media/image.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/import_internal.h"
 #include "manotete/game/ui/error_report.h"
 
 namespace manotete::game::editor {
 
 namespace {
 
-constexpr int import_sprite_edge = 1920;
-constexpr int import_thumbnail_edge = 640;
-constexpr double import_min_seconds = 5.0;
-constexpr double import_max_seconds = 60.0;
-constexpr int import_min_rate = 16000;
-constexpr float import_quality = 90.0f;
-
 std::string file_name(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
 
     return slash == std::string::npos ? path : path.substr(slash + 1);
-}
-
-/** Short random id used as the stored stem of an imported music file. */
-std::string random_music_id() {
-    std::random_device device;
-    std::string id;
-    id.reserve(16);
-
-    for (int byte = 0; byte < 8; ++byte) {
-        id += std::format("{:02x}", device() & 0xFFU);
-    }
-
-    return id;
 }
 
 void show_import_error(core::state &game, std::string_view reason) {
@@ -59,285 +35,6 @@ void show_import_error(core::state &game, std::string_view reason) {
     ui::show_error(game, title, message);
 }
 
-/** Swaps a converted temporary file in as `target`, so a rejected conversion
-    never truncates or deletes the file it would have replaced. */
-bool commit_import(const std::string &staged, const std::string &target) {
-    if (engine::platform::file::rename(staged, target)) {
-        return true;
-    }
-
-    engine::platform::file::remove(staged);
-    return false;
-}
-
-void import_image(import_job &job) {
-    std::optional<engine::media::image> image =
-        engine::media::image::load(job.source);
-
-    if (!image.has_value()) {
-        job.failure = engine::i18n::key::errImportFailed;
-        return;
-    }
-
-    if (job.kind == core::dialog_kind::MapThumbnail) {
-        if (image->width != image->height ||
-            image->width > import_thumbnail_edge) {
-            image->scale_to_square(import_thumbnail_edge);
-        }
-    } else {
-        image->scale_to_fit(import_sprite_edge);
-    }
-
-    const std::string staged = engine::platform::file::temp_path(job.target);
-
-    if (!image->save_webp(staged, import_quality) ||
-        !commit_import(staged, job.target)) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    job.ok = true;
-}
-
-void import_voice(import_job &job) {
-    engine::media::clip clip;
-
-    try {
-        clip = engine::media::decode(job.source);
-    } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
-    if (clip.samples.empty() || clip.sample_rate <= 0) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
-    const int sample_rate = clip.sample_rate;
-
-    const double duration = static_cast<double>(clip.frame_count()) /
-                            static_cast<double>(sample_rate);
-
-    const std::string staged = engine::platform::file::temp_path(job.target);
-    bool written = false;
-
-    const bool source_mp3 = engine::media::detect_audio_format(job.source) ==
-                            engine::media::audio_format::Mp3;
-
-    if (source_mp3) {
-        written = engine::platform::file::copy(job.source, staged);
-    } else {
-        try {
-            engine::media::encode_mp3(staged, clip.samples.data(),
-                                      clip.samples.size(), clip.sample_rate);
-
-            written = true;
-        } catch (const std::exception &) {
-            written = false;
-        }
-    }
-
-    if (!written) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    const std::optional<std::size_t> size =
-        engine::platform::file::size(staged);
-
-    std::string_view reason;
-
-    if (!size.has_value() || *size == 0U) {
-        reason = engine::i18n::key::errSaveFailed;
-    } else if (*size > max_voice_bytes) {
-        reason = engine::i18n::key::errVoiceTooLarge;
-    } else if (duration < import_min_seconds) {
-        reason = engine::i18n::key::errVoiceTooShort;
-    } else if (duration > import_max_seconds) {
-        reason = engine::i18n::key::errVoiceTooLong;
-    } else if (sample_rate < import_min_rate) {
-        reason = engine::i18n::key::errSampleRateLow;
-    }
-
-    if (!reason.empty()) {
-        engine::platform::file::remove(staged);
-        job.failure = reason;
-        return;
-    }
-
-    if (!commit_import(staged, job.target)) {
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    job.ok = true;
-}
-
-/** Converts a supported voice file to the line's mp3 at any length, normalized
-    to the shared reference loudness so it matches a synthesized voice. A
-    preset voice additionally follows the character sample's size and rate
-    rules, while a script line keeps the unrestricted custom import. */
-void import_voice_custom(import_job &job) {
-    const bool preset_voice =
-        job.kind == core::dialog_kind::CharacterPresetVoice;
-
-    const bool source_ogg = engine::media::detect_audio_format(job.source) ==
-                            engine::media::audio_format::Ogg;
-
-    engine::media::clip clip;
-
-    try {
-        if (source_ogg) {
-            const engine::media::stereo_clip stereo =
-                engine::media::decode_ogg_stereo(job.source, 0);
-
-            const std::size_t frames = stereo.frame_count();
-
-            clip.sample_rate = stereo.sample_rate;
-            clip.samples.resize(frames);
-
-            for (std::size_t index = 0; index < frames; ++index) {
-                clip.samples[index] = (stereo.samples[index * 2U] +
-                                       stereo.samples[index * 2U + 1U]) *
-                                      0.5f;
-            }
-        } else {
-            clip = engine::media::decode(job.source);
-        }
-    } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
-    if (clip.samples.empty() || clip.sample_rate <= 0) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
-    if (preset_voice && clip.sample_rate < import_min_rate) {
-        job.failure = engine::i18n::key::errSampleRateLow;
-        return;
-    }
-
-    engine::media::normalize_voice_clip(clip.samples.data(),
-                                        clip.samples.size());
-
-    const std::string staged = engine::platform::file::temp_path(job.target);
-
-    try {
-        engine::media::encode_mp3(staged, clip.samples.data(),
-                                  clip.samples.size(), clip.sample_rate);
-    } catch (const std::exception &) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    const std::optional<std::size_t> size =
-        engine::platform::file::size(staged);
-
-    if (!size.has_value() || *size == 0U) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    if (preset_voice && *size > max_voice_bytes) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errVoiceTooLarge;
-        return;
-    }
-
-    if (!commit_import(staged, job.target)) {
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    job.ok = true;
-}
-
-void import_music(import_job &job) {
-    const engine::media::audio_format format =
-        engine::media::detect_audio_format(job.source);
-
-    const bool source_ogg = format == engine::media::audio_format::Ogg;
-    const bool source_mp3 = format == engine::media::audio_format::Mp3;
-
-    if (!source_ogg && !source_mp3) {
-        job.failure = engine::i18n::key::errMusicSpec;
-        return;
-    }
-
-    const std::optional<std::size_t> size =
-        engine::platform::file::size(job.source);
-
-    if (!size.has_value() || *size == 0U) {
-        job.failure = engine::i18n::key::errMusicSpec;
-        return;
-    }
-
-    const std::string staged = engine::platform::file::temp_path(job.target);
-
-    if (source_ogg) {
-        try {
-            job.gain = engine::media::ogg_loudness_gain(job.source);
-        } catch (const std::exception &) {
-            job.failure = engine::i18n::key::errMusicSpec;
-            return;
-        }
-
-        if (!engine::platform::file::copy(job.source, staged)) {
-            engine::platform::file::remove(staged);
-            job.failure = engine::i18n::key::errSaveFailed;
-            return;
-        }
-
-        if (!commit_import(staged, job.target)) {
-            job.failure = engine::i18n::key::errSaveFailed;
-            return;
-        }
-
-        job.ok = true;
-        return;
-    }
-
-    engine::media::stereo_clip clip;
-
-    try {
-        clip = engine::media::decode_mp3_stereo(job.source, 0);
-    } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errMusicSpec;
-        return;
-    }
-
-    try {
-        engine::media::encode_ogg(staged, clip.samples.data(),
-                                  clip.frame_count(), clip.sample_rate, 1U);
-    } catch (const std::exception &) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    try {
-        job.gain = engine::media::ogg_loudness_gain(staged);
-    } catch (const std::exception &) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errMusicSpec;
-        return;
-    }
-
-    if (!commit_import(staged, job.target)) {
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    job.ok = true;
-}
-
 std::string import_target(const std::string &directory, const char *name,
                           const char *prefix, const char *extension = "webp") {
     if (name != nullptr) {
@@ -347,9 +44,9 @@ std::string import_target(const std::string &directory, const char *name,
     return unique_file(directory.c_str(), prefix, extension);
 }
 
-void apply_import(core::state &game, import_job &job) {
-    core::character_editor_state &editor = game.character_editor;
-    core::map_editor_state &map_editor = game.map_editor;
+/** What a finished job applies to: the data the conversion belongs to, plus the
+    flags that decide which parts of it the commit has to save. */
+struct import_owner {
     data::character *character_data = nullptr;
     data::map *map_data = nullptr;
     data::script_document *script_data = nullptr;
@@ -362,123 +59,133 @@ void apply_import(core::state &game, import_job &job) {
     bool forget = false;
     bool music = false;
     bool preset_voice = false;
+};
+
+/** Resolves the data a job belongs to, refusing one whose editor left the slot
+    it was queued for; a refused job drops its converted file where the file was
+    already written. */
+bool resolve_import_owner(core::state &game, import_job &job,
+                          import_owner &owner) {
+    core::character_editor_state &editor = game.character_editor;
+    core::map_editor_state &map_editor = game.map_editor;
 
     switch (job.kind) {
     case core::dialog_kind::CharacterSprite:
         if (job.owner_index != editor.character_index ||
             !editor.expression_modal_open) {
-            return;
+            return false;
         }
 
-        character_data = current_character(game);
+        owner.character_data = current_character(game);
 
-        if (character_data == nullptr) {
-            return;
+        if (owner.character_data == nullptr) {
+            return false;
         }
 
-        relative = nullptr;
-        category = "characters";
-        id = character_data->id.c_str();
-        break;
+        owner.relative = nullptr;
+        owner.category = "characters";
+        owner.id = owner.character_data->id.c_str();
+        return true;
     case core::dialog_kind::CharacterVoice:
         if (job.owner_index != editor.character_index) {
-            return;
+            return false;
         }
 
-        character_data = current_character(game);
+        owner.character_data = current_character(game);
 
-        if (character_data == nullptr) {
-            return;
+        if (owner.character_data == nullptr) {
+            return false;
         }
 
-        relative = &character_data->voice;
-        category = "characters";
-        id = character_data->id.c_str();
-        save_character = true;
-        break;
+        owner.relative = &owner.character_data->voice;
+        owner.category = "characters";
+        owner.id = owner.character_data->id.c_str();
+        owner.save_character = true;
+        return true;
 
     case core::dialog_kind::CharacterPresetVoice: {
-        character_data = current_character(game);
+        owner.character_data = current_character(game);
 
         const std::size_t target =
-            character_data == nullptr
+            owner.character_data == nullptr
                 ? SIZE_MAX
-                : preset_index_by_name(*character_data, job.preset_name);
+                : preset_index_by_name(*owner.character_data, job.preset_name);
 
         if (job.owner_index != editor.character_index ||
             !editor.presets_modal_open || target == SIZE_MAX) {
             engine::platform::file::remove(job.target);
-            return;
+            return false;
         }
 
         job.slot_index = target;
-        preset_voice = true;
-        break;
+        owner.preset_voice = true;
+        return true;
     }
     case core::dialog_kind::MapThumbnail:
         if (job.owner_index != map_editor.map_index) {
-            return;
+            return false;
         }
 
-        map_data = current_map(game);
+        owner.map_data = current_map(game);
 
-        if (map_data == nullptr ||
+        if (owner.map_data == nullptr ||
             job.owner_index >= game.data->maps().size()) {
-            return;
+            return false;
         }
 
-        relative = &game.data->maps()[job.owner_index].thumbnail;
-        category = "maps";
-        id = game.data->maps()[job.owner_index].id.c_str();
-        save_map = true;
-        forget = true;
-        break;
+        owner.relative = &game.data->maps()[job.owner_index].thumbnail;
+        owner.category = "maps";
+        owner.id = game.data->maps()[job.owner_index].id.c_str();
+        owner.save_map = true;
+        owner.forget = true;
+        return true;
     case core::dialog_kind::SceneImage:
         if (job.owner_index != map_editor.map_index ||
             job.slot_index != map_editor.scene_index) {
-            return;
+            return false;
         }
 
-        map_data = current_map(game);
+        owner.map_data = current_map(game);
 
-        if (map_data == nullptr || job.slot_index >= map_data->scenes.size()) {
-            return;
+        if (owner.map_data == nullptr ||
+            job.slot_index >= owner.map_data->scenes.size()) {
+            return false;
         }
 
-        relative = &map_data->scenes[job.slot_index].image;
-        category = "maps";
-        id = map_data->id.c_str();
-        save_map = true;
-        break;
+        owner.relative = &owner.map_data->scenes[job.slot_index].image;
+        owner.category = "maps";
+        owner.id = owner.map_data->id.c_str();
+        owner.save_map = true;
+        return true;
     case core::dialog_kind::ScriptVoice:
         if (job.script_index >= game.data->scripts().size()) {
-            return;
+            return false;
         }
 
-        script_data = &game.data->scripts()[job.script_index];
+        owner.script_data = &game.data->scripts()[job.script_index];
 
-        if (job.owner_index >= script_data->scenes.size() ||
+        if (job.owner_index >= owner.script_data->scenes.size() ||
             job.slot_index >=
-                script_data->scenes[job.owner_index].lines.size()) {
-            return;
+                owner.script_data->scenes[job.owner_index].lines.size()) {
+            return false;
         }
 
-        save_script = true;
-        break;
+        owner.save_script = true;
+        return true;
     case core::dialog_kind::MapMusic:
         if (job.owner_index != map_editor.map_index) {
-            return;
+            return false;
         }
 
-        map_data = current_map(game);
+        owner.map_data = current_map(game);
 
-        if (map_data == nullptr) {
-            return;
+        if (owner.map_data == nullptr) {
+            return false;
         }
 
-        music = true;
-        save_map = true;
-        break;
+        owner.music = true;
+        owner.save_map = true;
+        return true;
     case core::dialog_kind::ScriptImport:
     case core::dialog_kind::ScriptExport:
     case core::dialog_kind::MapImport:
@@ -489,6 +196,81 @@ void apply_import(core::state &game, import_job &job) {
     case core::dialog_kind::RecordingImport:
     case core::dialog_kind::RecordingExport:
     case core::dialog_kind::None:
+        return false;
+    }
+
+    return false;
+}
+
+/** Writes the converted file's reference into the data it belongs to, choosing
+    the field by what the job turned out to be. */
+void apply_import_result(core::state &game, import_job &job,
+                         import_owner &owner) {
+    if (owner.preset_voice && owner.character_data != nullptr) {
+        const std::string voice_path = "characters/" +
+                                       owner.character_data->id + "/presets/" +
+                                       file_name(job.target);
+
+        owner.character_data->presets[job.slot_index].voice = voice_path;
+        game.character_editor.presets_created_voices.push_back(voice_path);
+    } else if (owner.music) {
+        data::music_track track;
+        track.id = engine::platform::file::stem(job.target);
+        track.name = job.label;
+
+        track.rel =
+            "maps/" + owner.map_data->id + "/music/" + track.id + ".ogg";
+
+        track.gain = job.gain;
+        track.global = false;
+        owner.map_data->music_add(track);
+    } else if (owner.save_script && owner.script_data != nullptr) {
+        data::script_line &line =
+            owner.script_data->scenes[job.owner_index].lines[job.slot_index];
+
+        line.voice = "scripts/" + owner.script_data->id + "/voices/" +
+                     data::script_voice_name(job.owner_index, job.slot_index);
+
+        line.voice_ready = true;
+        line.spoken_text.clear();
+    } else if (owner.relative != nullptr) {
+        *owner.relative =
+            relative_path(owner.category, owner.id, job.target.c_str());
+    } else {
+        const std::string text =
+            relative_path(owner.category, owner.id, job.target.c_str());
+
+        SDL_strlcpy(game.character_editor.expression_sprite.data(),
+                    text.c_str(),
+                    game.character_editor.expression_sprite.size());
+    }
+}
+
+/** Persists only the data the applied reference belongs to, so an import never
+    rewrites an unrelated library. */
+void save_import_owner(core::state &game, import_job &job,
+                       const import_owner &owner) {
+    if (owner.save_script && owner.script_data != nullptr) {
+        game.data->script_save(*owner.script_data);
+    }
+
+    if (owner.save_character && owner.character_data != nullptr) {
+        game.data->character_save(*owner.character_data);
+    }
+
+    if (owner.save_map && owner.map_data != nullptr) {
+        game.data->map_save(*owner.map_data);
+    }
+
+    if (owner.forget) {
+        game.assets->invalidate(job.target);
+    }
+}
+
+void apply_import(core::state &game, import_job &job) {
+    import_owner owner;
+
+    if (!resolve_import_owner(game, job, owner)) {
         return;
     }
 
@@ -497,124 +279,82 @@ void apply_import(core::state &game, import_job &job) {
         return;
     }
 
-    if (preset_voice && character_data != nullptr) {
-        const std::string voice_path = "characters/" + character_data->id +
-                                       "/presets/" + file_name(job.target);
+    apply_import_result(game, job, owner);
 
-        character_data->presets[job.slot_index].voice = voice_path;
-        editor.presets_created_voices.push_back(voice_path);
-    } else if (music) {
-        data::music_track track;
-        track.id = engine::platform::file::stem(job.target);
-        track.name = job.label;
-        track.rel = "maps/" + map_data->id + "/music/" + track.id + ".ogg";
-        track.gain = job.gain;
-        track.global = false;
-        map_data->music_add(track);
-    } else if (save_script && script_data != nullptr) {
-        data::script_line &line =
-            script_data->scenes[job.owner_index].lines[job.slot_index];
-
-        line.voice = "scripts/" + script_data->id + "/voices/" +
-                     data::script_voice_name(job.owner_index, job.slot_index);
-
-        line.voice_ready = true;
-        line.spoken_text.clear();
-    } else if (relative != nullptr) {
-        *relative = relative_path(category, id, job.target.c_str());
-    } else {
-        const std::string text =
-            relative_path(category, id, job.target.c_str());
-
-        SDL_strlcpy(editor.expression_sprite.data(), text.c_str(),
-                    editor.expression_sprite.size());
-    }
-
-    if (save_script && script_data != nullptr) {
-        game.data->script_save(*script_data);
-    }
-
-    if (save_character && character_data != nullptr) {
-        game.data->character_save(*character_data);
-    }
-
-    if (save_map && map_data != nullptr) {
-        game.data->map_save(*map_data);
-    }
-
-    if (forget) {
-        game.assets->invalidate(job.target);
-    }
+    save_import_owner(game, job, owner);
 }
 
-} // namespace
-
-void start_import(core::state &game, core::dialog_kind kind, const char *path) {
-    if (path == nullptr || game.import_job != nullptr) {
-        return;
-    }
-
-    core::character_editor_state &editor = game.character_editor;
-    core::map_editor_state &map_editor = game.map_editor;
-    data::character *character_data = nullptr;
-    auto job = std::make_unique<import_job>();
-    job->kind = kind;
-    job->source = path;
-
+/** Where a picked file lands: the directory, the fixed name or generated stem
+    the kind calls for, and the prefix a random name starts with. */
+struct import_target_spec {
     std::string directory;
     std::string generated_name;
     const char *name = nullptr;
     const char *prefix = nullptr;
+};
+
+/** Resolves the destination of a picked file, refusing a kind this window does
+    not import from a file dialog. */
+bool resolve_import_target(core::state &game, import_job &job,
+                           core::dialog_kind kind, const char *path,
+                           import_target_spec &spec) {
+    core::character_editor_state &editor = game.character_editor;
+    core::map_editor_state &map_editor = game.map_editor;
 
     switch (kind) {
-    case core::dialog_kind::CharacterSprite:
-        character_data = current_character(game);
+    case core::dialog_kind::CharacterSprite: {
+        data::character *character_data = current_character(game);
 
         if (character_data == nullptr || !editor.expression_modal_open) {
-            return;
+            return false;
         }
 
         editor.message[0] = '\0';
-        directory = game.data->character_dir(*character_data);
-        job->owner_index = editor.character_index;
-        prefix = "sprite";
-        break;
-    case core::dialog_kind::CharacterVoice:
-        character_data = current_character(game);
+        spec.directory = game.data->character_dir(*character_data);
+        job.owner_index = editor.character_index;
+        spec.prefix = "sprite";
+        return true;
+    }
+
+    case core::dialog_kind::CharacterVoice: {
+        data::character *character_data = current_character(game);
 
         if (character_data == nullptr) {
-            return;
+            return false;
         }
 
         editor.message[0] = '\0';
-        directory = game.data->character_dir(*character_data);
-        job->owner_index = editor.character_index;
-        name = "voice.mp3";
-        break;
-    case core::dialog_kind::CharacterPresetVoice:
-        character_data = current_character(game);
+        spec.directory = game.data->character_dir(*character_data);
+        job.owner_index = editor.character_index;
+        spec.name = "voice.mp3";
+        return true;
+    }
+
+    case core::dialog_kind::CharacterPresetVoice: {
+        data::character *character_data = current_character(game);
 
         if (character_data == nullptr || !editor.presets_modal_open ||
             preset_index_by_name(*character_data, editor.preset_voice_target) ==
                 SIZE_MAX) {
-            return;
+            return false;
         }
 
         editor.presets_message[0] = '\0';
 
-        directory = engine::platform::file::join(
+        spec.directory = engine::platform::file::join(
             game.data->character_dir(*character_data), "presets");
 
-        engine::platform::file::make_dir(directory);
-        job->owner_index = editor.character_index;
-        job->preset_name = editor.preset_voice_target;
-        prefix = "preset";
-        break;
+        engine::platform::file::make_dir(spec.directory);
+        job.owner_index = editor.character_index;
+        job.preset_name = editor.preset_voice_target;
+        spec.prefix = "preset";
+        return true;
+    }
 
     case core::dialog_kind::ScriptVoice: {
         if (game.script_view == nullptr ||
             game.script_editor.script_index >= game.data->scripts().size()) {
-            return;
+            return false;
         }
 
         const std::size_t script_index = game.script_editor.script_index;
@@ -624,68 +364,68 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
 
         if (scene_index >= script.scenes.size() ||
             line_index >= script.scenes[scene_index].lines.size()) {
-            return;
+            return false;
         }
 
-        directory = engine::platform::file::join(
+        spec.directory = engine::platform::file::join(
             game.data->script_dir(script).c_str(), "voices");
 
-        engine::platform::file::make_dir(directory);
-        generated_name = data::script_voice_name(scene_index, line_index);
-        name = generated_name.c_str();
-        job->script_index = script_index;
-        job->owner_index = scene_index;
-        job->slot_index = line_index;
-        break;
+        engine::platform::file::make_dir(spec.directory);
+        spec.generated_name = data::script_voice_name(scene_index, line_index);
+        spec.name = spec.generated_name.c_str();
+        job.script_index = script_index;
+        job.owner_index = scene_index;
+        job.slot_index = line_index;
+        return true;
     }
 
     case core::dialog_kind::MapThumbnail: {
         data::map *map_data = current_map(game);
 
         if (map_data == nullptr) {
-            return;
+            return false;
         }
 
         map_editor.message[0] = '\0';
-        directory = game.data->map_dir(*map_data);
-        job->owner_index = map_editor.map_index;
-        name = "thumbnail.webp";
-        break;
+        spec.directory = game.data->map_dir(*map_data);
+        job.owner_index = map_editor.map_index;
+        spec.name = "thumbnail.webp";
+        return true;
     }
 
     case core::dialog_kind::SceneImage: {
         data::map *map_data = current_map(game);
 
         if (map_data == nullptr || current_scene(game) == nullptr) {
-            return;
+            return false;
         }
 
         map_editor.message[0] = '\0';
-        directory = game.data->map_dir(*map_data);
-        job->owner_index = map_editor.map_index;
-        job->slot_index = map_editor.scene_index;
-        prefix = "scene";
-        break;
+        spec.directory = game.data->map_dir(*map_data);
+        job.owner_index = map_editor.map_index;
+        job.slot_index = map_editor.scene_index;
+        spec.prefix = "scene";
+        return true;
     }
 
     case core::dialog_kind::MapMusic: {
         data::map *map_data = current_map(game);
 
         if (map_data == nullptr) {
-            return;
+            return false;
         }
 
         map_editor.message[0] = '\0';
 
-        directory = engine::platform::file::join(
+        spec.directory = engine::platform::file::join(
             game.data->map_dir(*map_data).c_str(), "music");
 
-        engine::platform::file::make_dir(directory);
-        generated_name = random_music_id() + ".ogg";
-        name = generated_name.c_str();
-        job->owner_index = map_editor.map_index;
-        job->label = engine::platform::file::stem(path);
-        break;
+        engine::platform::file::make_dir(spec.directory);
+        spec.generated_name = random_music_id() + ".ogg";
+        spec.name = spec.generated_name.c_str();
+        job.owner_index = map_editor.map_index;
+        job.label = engine::platform::file::stem(path);
+        return true;
     }
     case core::dialog_kind::ScriptImport:
     case core::dialog_kind::ScriptExport:
@@ -697,13 +437,34 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
     case core::dialog_kind::RecordingImport:
     case core::dialog_kind::RecordingExport:
     case core::dialog_kind::None:
+        return false;
+    }
+
+    return false;
+}
+
+} // namespace
+
+void start_import(core::state &game, core::dialog_kind kind, const char *path) {
+    if (path == nullptr || game.import_job != nullptr) {
+        return;
+    }
+
+    auto job = std::make_unique<import_job>();
+    job->kind = kind;
+    job->source = path;
+
+    import_target_spec spec;
+
+    if (!resolve_import_target(game, *job, kind, path, spec)) {
         return;
     }
 
     const char *extension =
         kind == core::dialog_kind::CharacterPresetVoice ? "mp3" : "webp";
 
-    std::string target = import_target(directory, name, prefix, extension);
+    std::string target =
+        import_target(spec.directory, spec.name, spec.prefix, extension);
 
     if (target.empty()) {
         show_import_error(game, engine::i18n::key::errSaveFailed);
@@ -715,29 +476,9 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
     game.import_phase = 0.0f;
     import_job *raw = job.get();
 
-    const bool submitted = game.tasks->submit(
-        [raw]() {
-            try {
-                if (raw->kind == core::dialog_kind::CharacterVoice) {
-                    import_voice(*raw);
-                } else if (raw->kind == core::dialog_kind::ScriptVoice ||
-                           raw->kind ==
-                               core::dialog_kind::CharacterPresetVoice) {
-                    import_voice_custom(*raw);
-                } else if (raw->kind == core::dialog_kind::MapMusic) {
-                    import_music(*raw);
-                } else {
-                    import_image(*raw);
-                }
-            } catch (const std::exception &) {
-                raw->ok = false;
-                raw->failure = engine::i18n::key::errImportFailed;
-            }
+    const bool submitted = game.tasks->submit([raw]() { run_import_job(*raw); },
 
-            raw->finished.store(true, std::memory_order_release);
-        },
-
-        []() {});
+                                              []() {});
 
     if (!submitted) {
         show_import_error(game, engine::i18n::key::errImportFailed);

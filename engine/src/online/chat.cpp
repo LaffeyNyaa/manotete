@@ -1,9 +1,12 @@
 #include "manotete/engine/online/chat.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -295,9 +298,8 @@ void chat_stream::sync_tool_calls() {
     result.tool_calls.clear();
     result.tool_calls.reserve(tool_slots.size());
 
-    for (const auto &entry : tool_slots) {
-        result.tool_calls.push_back(entry.second);
-    }
+    std::ranges::transform(tool_slots, std::back_inserter(result.tool_calls),
+                           [](const auto &entry) { return entry.second; });
 }
 
 } // namespace

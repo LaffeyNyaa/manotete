@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,13 +33,13 @@ constexpr float volume_max = 1.0f;
 constexpr float checkbox_size = 24.0f;
 constexpr std::size_t volume_text_capacity = 96;
 
-constexpr std::string_view tab_keys[tab_count] = {
+const std::string_view tab_keys[tab_count] = {
     engine::i18n::key::tabVideo,
     engine::i18n::key::tabAudio,
     engine::i18n::key::menuSettings,
 };
 
-constexpr std::string_view display_mode_keys[display_mode_count] = {
+const std::string_view display_mode_keys[display_mode_count] = {
     engine::i18n::key::settingsFullscreen,
     engine::i18n::key::settingsWindowed,
 };
@@ -52,33 +53,47 @@ struct localized_labels {
     std::vector<std::string> languages;
 };
 
+/** Holds the cached labels because both dropdowns read them on every frame. */
+class dropdown_label_cache {
+  public:
+    const localized_labels &labels() {
+        const std::string_view language = engine::i18n::language();
+
+        if (cache_.language == language) {
+            return cache_;
+        }
+
+        cache_.language = language;
+        cache_.display_modes.clear();
+        cache_.languages.clear();
+
+        std::ranges::transform(display_mode_keys,
+                               std::back_inserter(cache_.display_modes),
+                               [](std::string_view key) {
+                                   return std::string(engine::i18n::tr(key));
+                               });
+
+        const std::vector<engine::i18n::language_option> &options =
+            engine::i18n::available_languages();
+
+        cache_.languages.reserve(options.size());
+
+        std::ranges::transform(options, std::back_inserter(cache_.languages),
+                               [](const engine::i18n::language_option &item) {
+                                   return item.name;
+                               });
+
+        return cache_;
+    }
+
+  private:
+    localized_labels cache_;
+};
+
 const localized_labels &dropdown_labels() {
-    static localized_labels cache;
+    static dropdown_label_cache instance;
 
-    const std::string_view language = engine::i18n::language();
-
-    if (cache.language == language) {
-        return cache;
-    }
-
-    cache.language = language;
-    cache.display_modes.clear();
-    cache.languages.clear();
-
-    for (std::string_view key : display_mode_keys) {
-        cache.display_modes.emplace_back(engine::i18n::tr(key));
-    }
-
-    const std::vector<engine::i18n::language_option> &options =
-        engine::i18n::available_languages();
-
-    cache.languages.reserve(options.size());
-
-    for (const engine::i18n::language_option &option : options) {
-        cache.languages.push_back(option.name);
-    }
-
-    return cache;
+    return instance.labels();
 }
 
 std::string volume_label(std::string_view key, float value) {
@@ -263,7 +278,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
                 engine::i18n::tr(engine::i18n::key::settingsPlayerName));
 
     text_field(frame, widget_key("settings-nickname"), rows.nickname.control,
-               game.nickname_buffer);
+               game.field_texts, game.nickname_buffer);
 
     field_label(frame, rows.fps.label,
                 engine::i18n::tr(engine::i18n::key::settingsShowFps));

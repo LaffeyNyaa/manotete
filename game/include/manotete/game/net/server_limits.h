@@ -1,0 +1,118 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace manotete::game::net {
+
+inline constexpr std::uint32_t server_chunks_per_frame = 24;
+inline constexpr std::uint32_t server_chat_cooldown_ms = 5000;
+
+/** Bytes one peer may hold queued in ENet before the room pauses its transfers
+    for that frame: the window bounds data in flight, not the queued commands a
+    fast sender builds up behind it. */
+inline constexpr std::size_t server_send_window_bytes = 512 * 1024;
+
+/** How long a repeated ResourceNeed for a file the room just queued is ignored;
+    the client repeats its request until the first chunk arrives, and a repeat
+    must not start the same transfer a second time. */
+inline constexpr std::uint64_t server_need_grace_ms = 3000;
+
+/** How many recently queued files one peer remembers for that grace window. */
+inline constexpr std::size_t server_recent_transfer_limit = 8;
+
+/** The most partial-upload bytes the room reserves across all providers at
+    once; a request reserves a whole file up front, so one global budget
+    replaces a per-file buffer that could grow to the peer count. */
+inline constexpr std::size_t server_upload_budget_bytes = 64 * 1024 * 1024;
+
+/** How often the room prunes resources nothing references any more. */
+inline constexpr std::uint64_t server_reclaim_interval_ms = 1000;
+
+/** How often the room logs its memory figures; a long-running host is watched
+    for growth without a per-frame record. */
+inline constexpr std::uint64_t server_memory_log_interval_ms = 5 * 60 * 1000;
+
+/** How many file reads the room runs at once, so the worker pool stays bounded
+    while several peers sync at the same time. */
+inline constexpr std::size_t server_reads_in_flight_limit = 8;
+
+/** How many of those reads one peer may own, so one client cannot fill the
+    whole pool. */
+inline constexpr std::size_t server_reads_per_peer_limit = 2;
+
+inline constexpr std::uint64_t server_ping_interval_ms = 5000;
+inline constexpr std::uint64_t server_kick_delay_ms = 200;
+
+/** How long a probe peer is kept after its query is answered: the reply drains
+    on its own way and the peer is gone before it could ever look like a client
+    that merely stopped talking. */
+inline constexpr std::uint32_t server_query_drop_delay_ms = 1000;
+
+/** How long a peer may leave a ping unanswered before the room drops it: a
+    zombie connection otherwise keeps its slot and its transfers forever. */
+inline constexpr std::uint64_t server_ping_timeout_ms = 15000;
+
+inline constexpr std::uint32_t server_max_group = 3;
+
+/** How often the host repeats in the log why a peer has not entered yet. */
+inline constexpr std::uint64_t server_accept_log_interval_ms = 5000;
+
+/** How long a provider may leave an upload without delivering a chunk before
+    the room drops the partial bytes and asks again; a stalled transfer must not
+    keep a file unavailable for the whole room forever. */
+inline constexpr std::uint64_t server_upload_timeout_ms = 10000;
+
+/** Ids at or above this belong to a room-owned role presence instead of a
+    connected peer. */
+inline constexpr std::uint32_t virtual_role_id_base = 0x80000000u;
+
+/** Preset utterances take ids from the top of the range, so a recorded preset
+    voice never reuses an id the speech synthesizer queued for the same room. */
+inline constexpr std::uint32_t preset_utterance_base = 0x80000000u;
+
+/** How much audio one paced preset chunk carries: the room sends a recorded
+    preset voice at the clip's own pace instead of as fast as it can. */
+inline constexpr std::uint32_t preset_voice_chunk_ms = 20;
+
+/** How many chunks one update may send to catch up after a slow frame without
+    flooding a client on a longer stall. */
+inline constexpr std::uint32_t preset_voice_catch_up_chunks = 2;
+
+/** How many lines a unique role keeps on the host for its next player. Both
+    host memory and a bot's context grow with this: a computer player taking
+    over the role reads the history whole, and RoleHistory restore draws from
+    the same store, so the cap stays lean. */
+inline constexpr std::size_t server_history_limit = 200;
+
+/** How many connections the server keeps besides its player capacity. A peer
+    counts only once it enters the room, so players who are still on the join
+    screen need a connection of their own to wait for a free slot. */
+inline constexpr std::size_t lobby_viewer_slots = 8;
+
+/** The shortest gap between two room-wide state changes one peer may publish.
+    Every expression, standing, scene-move or observer-teleport change makes
+    the room broadcast its whole snapshot to every peer, so the cheapest way to
+    keep one client from multiplying that traffic is to drop the extras. */
+inline constexpr std::uint64_t server_state_change_interval_ms = 100;
+
+/** How many broadcast voice streams the room tracks while the bots wait on
+    them; an utterance leaves the table once its projected playback is long
+    past, so a bounded table suffices. */
+inline constexpr std::size_t server_voice_stream_limit = 64;
+
+/** How long the tracker waits for a stream's first chunk before it counts the
+    stream as dropped: the voice pipeline normally pushes a closing chunk even
+    on failure, so a wait that outlives this can only hang on a lost stream. */
+inline constexpr std::uint64_t server_voice_start_timeout_ms = 8000;
+
+/** How long after the projected playback end a stream must stay silent without
+    its closing chunk before the audio is considered drained anyway. */
+inline constexpr std::uint64_t server_voice_stall_ms = 500;
+
+/** The tail a bot leaves between the projected end of a voice and its own
+    speech, so the client's audio buffer never still plays the last samples
+    when the bot starts talking. */
+inline constexpr std::uint64_t server_voice_tail_margin_ms = 200;
+
+} // namespace manotete::game::net

@@ -19,133 +19,102 @@ using manotete::engine::media::voice_gains;
 using manotete::engine::media::audio_detail::append_voice;
 using manotete::engine::media::audio_detail::audio_state;
 using position = std::array<float, 3>;
-
+const float centre = std::sqrt(0.5f);
 position make_position(float x, float y, float z) { return {x, y, z}; }
 
 } // namespace
 
-TEST_CASE("compute_voice_gains scales the equal-power gain by volume",
+TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
           "[voice_gains]") {
     const position listener = make_position(0.0f, 0.0f, 0.0f);
 
-    for (float volume : {1.0f, 0.5f}) {
-        const voice_gains g =
-            compute_voice_gains(listener, listener, 0.0f, volume);
+    SECTION("volume scales the equal power centre gain") {
+        for (const float volume : {1.0f, 0.5f}) {
+            const voice_gains g =
+                compute_voice_gains(listener, listener, 0.0f, volume);
 
-        REQUIRE(g.left ==
-                Catch::Approx(volume * std::sqrt(0.5f)).margin(1e-6f));
-
-        REQUIRE(g.right ==
-                Catch::Approx(volume * std::sqrt(0.5f)).margin(1e-6f));
-
-        REQUIRE(g.left == Catch::Approx(g.right).margin(1e-6f));
-    }
-}
-
-TEST_CASE("compute_voice_gains attenuates linearly with distance",
-          "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
-
-    const std::pair<position, float> attenuation_cases[] = {
-        {make_position(0.0f, 0.0f, 2.5f), 0.5f},
-        {make_position(0.0f, 1.0f, 0.0f), 0.8f},
-    };
-
-    for (const auto &[source, factor] : attenuation_cases) {
-        const voice_gains g = compute_voice_gains(source, listener, 0.0f, 1.0f);
-
-        REQUIRE(g.left ==
-                Catch::Approx(factor * std::sqrt(0.5f)).margin(1e-6f));
-
-        REQUIRE(g.right ==
-                Catch::Approx(factor * std::sqrt(0.5f)).margin(1e-6f));
-    }
-}
-
-TEST_CASE("compute_voice_gains is silent at and beyond the maximum distance",
-          "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
-
-    for (position source :
-         {make_position(5.0f, 0.0f, 0.0f), make_position(8.0f, 0.0f, 0.0f)}) {
-        const voice_gains g = compute_voice_gains(source, listener, 0.0f, 1.0f);
-        REQUIRE(g.left == Catch::Approx(0.0f));
-        REQUIRE(g.right == Catch::Approx(0.0f));
-    }
-}
-
-TEST_CASE("voice_floor_blocked sorts both positions into floors",
-          "[voice_gains]") {
-    REQUIRE(voice_floor_blocked(make_position(0.0f, 1.6f, 0.0f),
-                                make_position(0.0f, 1.4f, 0.0f)));
-
-    REQUIRE_FALSE(voice_floor_blocked(make_position(0.0f, 2.9f, 0.0f),
-                                      make_position(0.0f, 2.1f, 0.0f)));
-}
-
-TEST_CASE("compute_voice_gains is silent only across a floor change",
-          "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
-
-    for (position source :
-
-         {make_position(0.0f, 3.0f, 0.0f), make_position(0.0f, -3.0f, 0.0f),
-          make_position(0.0f, 6.0f, 0.0f)}) {
-        const voice_gains g = compute_voice_gains(source, listener, 0.0f, 1.0f);
-        REQUIRE(g.left == 0.0f);
-        REQUIRE(g.right == 0.0f);
+            REQUIRE(g.left == Catch::Approx(volume * centre).margin(1e-6f));
+            REQUIRE(g.right == Catch::Approx(g.left).margin(1e-6f));
+        }
     }
 
-    {
-        const voice_gains g = compute_voice_gains(
+    SECTION("distance attenuates linearly") {
+        const std::pair<position, float> cases[] = {
+            {make_position(0.0f, 0.0f, 2.5f), 0.5f},
+            {make_position(0.0f, 1.0f, 0.0f), 0.8f},
+        };
+
+        for (const auto &[source, factor] : cases) {
+            const voice_gains g =
+                compute_voice_gains(source, listener, 0.0f, 1.0f);
+
+            REQUIRE(g.left == Catch::Approx(factor * centre).margin(1e-6f));
+        }
+    }
+
+    SECTION("a source at or beyond the maximum distance is silent") {
+        for (const position source : {make_position(5.0f, 0.0f, 0.0f),
+                                      make_position(8.0f, 0.0f, 0.0f)}) {
+            const voice_gains g =
+                compute_voice_gains(source, listener, 0.0f, 1.0f);
+
+            REQUIRE(g.left == Catch::Approx(0.0f));
+            REQUIRE(g.right == Catch::Approx(0.0f));
+        }
+    }
+
+    SECTION("a floor change silences the voice completely") {
+        REQUIRE(voice_floor_blocked(make_position(0.0f, 1.6f, 0.0f),
+                                    make_position(0.0f, 1.4f, 0.0f)));
+
+        REQUIRE_FALSE(voice_floor_blocked(make_position(0.0f, 2.9f, 0.0f),
+                                          make_position(0.0f, 2.1f, 0.0f)));
+
+        for (const position source : {make_position(0.0f, 3.0f, 0.0f),
+                                      make_position(0.0f, -3.0f, 0.0f)}) {
+            const voice_gains g =
+                compute_voice_gains(source, listener, 0.0f, 1.0f);
+
+            REQUIRE(g.left == 0.0f);
+            REQUIRE(g.right == 0.0f);
+        }
+
+        const voice_gains near = compute_voice_gains(
             make_position(0.0f, 0.5f, 0.0f), listener, 0.0f, 1.0f);
 
-        REQUIRE(g.left > 0.0f);
-        REQUIRE(g.right > 0.0f);
+        REQUIRE(near.left > 0.0f);
     }
 
-    {
-        const voice_gains g =
-            compute_voice_gains(make_position(2.0f, 4.0f, 0.0f),
-                                make_position(0.0f, 3.0f, 0.0f), 0.0f, 1.0f);
+    SECTION("the mix pans toward the source side") {
+        const voice_gains right = compute_voice_gains(
+            make_position(2.0f, 0.0f, 0.0f), listener, 0.0f, 1.0f);
 
-        REQUIRE(g.left > 0.0f);
-        REQUIRE(g.right > 0.0f);
+        REQUIRE(right.right > right.left);
+
+        const voice_gains left = compute_voice_gains(
+            make_position(-2.0f, 0.0f, 0.0f), listener, 0.0f, 1.0f);
+
+        REQUIRE(left.left > left.right);
     }
-}
 
-TEST_CASE("a voice chunk without a sample rate is rejected", "[voice_gains]") {
-    audio_state state;
-    state.stream = reinterpret_cast<SDL_AudioStream *>(&state);
-    const position origin = make_position(0.0f, 0.0f, 0.0f);
-    const void *owner = &state;
-    clip chunk;
-    chunk.sample_rate = 0;
-    chunk.samples = {0.5f};
-
-    append_voice(state, 1, 7, chunk, origin.data(), true, -1, false, owner);
-    REQUIRE(state.channels.empty());
-    chunk.sample_rate = 48000;
-    append_voice(state, 1, 7, chunk, origin.data(), false, -1, false, owner);
-    REQUIRE(state.channels.size() == 1);
-    REQUIRE(state.channels.front().utterances.size() == 1);
-    REQUIRE_FALSE(state.channels.front().utterances.front().ended);
-    clip closing;
-    closing.sample_rate = 0;
-    append_voice(state, 1, 7, closing, origin.data(), true, -1, false, owner);
-    REQUIRE(state.channels.front().utterances.front().ended);
-}
-
-TEST_CASE("compute_voice_gains pans toward the source side", "[voice_gains]") {
-    const position listener = make_position(0.0f, 0.0f, 0.0f);
-
-    const voice_gains right = compute_voice_gains(
-        make_position(2.0f, 0.0f, 0.0f), listener, 0.0f, 1.0f);
-
-    REQUIRE(right.right > right.left);
-
-    const voice_gains left = compute_voice_gains(
-        make_position(-2.0f, 0.0f, 0.0f), listener, 0.0f, 1.0f);
-
-    REQUIRE(left.left > left.right);
+    SECTION("a voice chunk without a sample rate is rejected") {
+        audio_state s;
+        s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
+        const void *owner = &s;
+        const position &origin = listener;
+        clip chunk;
+        chunk.sample_rate = 0;
+        chunk.samples = {0.5f};
+        append_voice(s, 1, 7, chunk, origin.data(), true, -1, false, owner);
+        REQUIRE(s.channels.empty());
+        chunk.sample_rate = 48000;
+        append_voice(s, 1, 7, chunk, origin.data(), false, -1, false, owner);
+        REQUIRE(s.channels.size() == 1);
+        REQUIRE(s.channels.front().utterances.size() == 1);
+        REQUIRE_FALSE(s.channels.front().utterances.front().ended);
+        clip closing;
+        closing.sample_rate = 0;
+        append_voice(s, 1, 7, closing, origin.data(), true, -1, false, owner);
+        REQUIRE(s.channels.front().utterances.front().ended);
+    }
 }

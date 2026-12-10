@@ -8,7 +8,7 @@
 namespace manotete::inference::tts {
 namespace {
 
-const char *const predictor_parts[] = {
+constexpr const char *predictor_parts[] = {
     "a.gen.code.blk.%d.ln1.weight",      "a.gen.code.blk.%d.attn_q.weight",
     "a.gen.code.blk.%d.attn_k.weight",   "a.gen.code.blk.%d.attn_v.weight",
     "a.gen.code.blk.%d.attn_out.weight", "a.gen.code.blk.%d.ln2.weight",

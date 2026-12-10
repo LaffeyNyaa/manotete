@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 #include <SDL3/SDL.h>
 
@@ -117,13 +118,22 @@ std::string buffer_text(const char *data, std::size_t capacity);
     terminator. */
 void store_text(char *data, std::size_t capacity, std::string_view value);
 
+/** The editable text of the fixed-length buffer of field `id`, held in `texts`
+    so drawing a field never rebuilds its string; the buffer stays
+   authoritative, so a value arriving from the network reaches the field on the
+   next frame it draws. The map belongs to the game state, never to a static,
+   because every test and screen instance shares one process. */
+std::string &field_text(std::unordered_map<widget_id, std::string> &texts,
+                        widget_id id, const char *data, std::size_t capacity);
+
 template <std::size_t N>
 engine::ui::text_input_result
 text_field(frame_state &frame, widget_id id, const rect &box,
+           std::unordered_map<widget_id, std::string> &texts,
            std::array<char, N> &buffer, std::size_t max_length = N - 1,
            float opacity = 1.0f,
            engine::ui::text_charset charset = engine::ui::text_charset::Any) {
-    std::string value = buffer_text(buffer.data(), N);
+    std::string &value = field_text(texts, id, buffer.data(), N);
 
     engine::ui::text_input_result result = engine::ui::text_input(
         frame, id, box, value, max_length, false, opacity, charset);

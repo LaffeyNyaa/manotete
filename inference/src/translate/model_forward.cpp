@@ -18,7 +18,7 @@ int final_cpu(model_state &state, const float *x, std::size_t rows) {
     float *final_normed = static_cast<float *>(state.arena.alloc(
         static_cast<std::size_t>(state.n_embd) * sizeof(float)));
 
-    ops::rms_norm(x + (rows - 1) * state.n_embd, state.output_norm, 1,
+    ops::rms_norm(x + (rows - 1) * state.n_embd, state.output_norm.get(), 1,
                   static_cast<int>(state.n_embd), state.rms_eps, final_normed);
 
     const ops::packed_weight &output_weights =
@@ -26,7 +26,7 @@ int final_cpu(model_state &state, const float *x, std::size_t rows) {
 
     if (ops::linear(final_normed, output_weights.data, output_weights.type, 1,
                     static_cast<int>(state.n_embd),
-                    static_cast<int>(state.vocab_size), state.logits,
+                    static_cast<int>(state.vocab_size), state.logits.get(),
                     state.arena) != 0) {
         return -1;
     }
@@ -198,11 +198,11 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
             return -5;
         }
 
-        ops::rms_norm(q, layer.attn_q_norm,
+        ops::rms_norm(q, layer.attn_q_norm.get(),
                       static_cast<int>(rows * state.n_head),
                       static_cast<int>(state.head_dim), state.rms_eps, qn);
 
-        ops::rms_norm(k, layer.attn_k_norm,
+        ops::rms_norm(k, layer.attn_k_norm.get(),
                       static_cast<int>(rows * state.n_kv_head),
                       static_cast<int>(state.head_dim), state.rms_eps, kn);
 

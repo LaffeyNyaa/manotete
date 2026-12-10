@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <ranges>
 #include <string>
 
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
@@ -24,13 +27,12 @@ const data::map *bound_map(core::state &game) {
         return nullptr;
     }
 
-    for (const data::map &entry : game.data->maps()) {
-        if (entry.id == script->map_id) {
-            return &entry;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        game.data->maps(), [script](const data::map &entry) {
+            return entry.id == script->map_id;
+        });
 
-    return nullptr;
+    return found != std::ranges::end(game.data->maps()) ? &*found : nullptr;
 }
 
 data::script_scene_entry *selected_scene(core::state &game) {
@@ -58,13 +60,12 @@ data::script_line *selected_line(core::state &game) {
 
 const data::character *character_by_id(core::state &game,
                                        const std::string &id) {
-    for (const data::character &entry : game.data->characters()) {
-        if (entry.id == id) {
-            return &entry;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        game.data->characters(),
+        [&id](const data::character &entry) { return entry.id == id; });
 
-    return nullptr;
+    return found != std::ranges::end(game.data->characters()) ? &*found
+                                                              : nullptr;
 }
 
 void save_script(core::state &game) {
@@ -74,7 +75,22 @@ void save_script(core::state &game) {
         return;
     }
 
-    game.data->script_save(*script);
+    if (!game.data->script_save(*script)) {
+        if (game.script_view != nullptr) {
+            game.script_view->saved_hold = 0.0f;
+        }
+
+        const std::string title(
+            engine::i18n::tr(engine::i18n::key::scriptEditorTitle));
+
+        const std::string message(
+            engine::i18n::tr(engine::i18n::key::errSaveFailed));
+
+        show_error(game, title, message);
+
+        return;
+    }
+
     mark_script_saved(game);
 }
 

@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -90,24 +92,21 @@ owned_resource *owned_add(session &session_data,
 
 const owned_resource *owned_find_hash(const session &session_data,
                                       const std::uint8_t hash[hash_size]) {
-    for (const owned_resource &owned : session_data.owned) {
-        if (hash_equals(owned.hash.data(), hash)) {
-            return &owned;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        session_data.owned, [hash](const owned_resource &owned) {
+            return hash_equals(owned.hash.data(), hash);
+        });
 
-    return nullptr;
+    return found != session_data.owned.end() ? &*found : nullptr;
 }
 
 const owned_resource *owned_find_rel(const session &session_data,
                                      const std::string &rel) {
-    for (const owned_resource &owned : session_data.owned) {
-        if (owned.rel == rel) {
-            return &owned;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        session_data.owned,
+        [&rel](const owned_resource &owned) { return owned.rel == rel; });
 
-    return nullptr;
+    return found != session_data.owned.end() ? &*found : nullptr;
 }
 
 void release_character(session &session_data, session_player &player) {
@@ -300,7 +299,7 @@ bool map_load(session &session_data) {
 }
 
 bool character_load(session &session_data, session_player &player) {
-    if (player.info.character_id[0] == '\0') {
+    if (wire_text(player.info.character_id, id_capacity).empty()) {
         return false;
     }
 
@@ -402,16 +401,19 @@ bool character_load(session &session_data, session_player &player) {
 
     character_data.expressions.reserve(parsed->expressions.size());
 
-    for (const character_expression_json &source : parsed->expressions) {
-        session_expression target;
-        target.name = source.name;
-        target.rel = source.sprite;
+    std::ranges::transform(
+        parsed->expressions, std::back_inserter(character_data.expressions),
+        [&session_data, &player](const character_expression_json &source) {
+            session_expression target;
 
-        target.path =
-            resource_path(session_data, player.info.resource_owner, target.rel);
+            target.name = source.name;
+            target.rel = source.sprite;
 
-        character_data.expressions.push_back(std::move(target));
-    }
+            target.path = resource_path(session_data,
+                                        player.info.resource_owner, target.rel);
+
+            return target;
+        });
 
     character_data.terms = parsed->terms;
 
@@ -623,12 +625,12 @@ void run_load_task(session &session_data) {
         if (index < session_data.players.size()) {
             session_player &player = session_data.players[index];
 
+            const std::string id{
+                wire_text(player.info.character_id, id_capacity)};
+
             if (character_load(session_data, player)) {
                 preload_character(session_data, player);
-            } else if (player.info.character_id[0] != '\0') {
-                const std::string id{
-                    wire_text(player.info.character_id, id_capacity)};
-
+            } else if (!id.empty()) {
                 engine::core::log_error(engine::i18n::key::logCharacterMissing,
                                         id.c_str());
             }

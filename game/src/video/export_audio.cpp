@@ -253,13 +253,10 @@ void render_export_audio(const export_plan &plan, audio_result &result,
 
         std::vector<double> voice_seconds(plan.lines.size(), 0.0);
 
-        std::size_t voices_to_decode = 0;
-
-        for (const export_line &line : plan.lines) {
-            if (!line.voice_path.empty()) {
-                ++voices_to_decode;
-            }
-        }
+        const std::size_t voices_to_decode = static_cast<std::size_t>(
+            std::ranges::count_if(plan.lines, [](const export_line &line) {
+                return !line.voice_path.empty();
+            }));
 
         float progress_base = 0.0f;
 

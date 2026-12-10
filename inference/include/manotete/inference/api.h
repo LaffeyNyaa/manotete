@@ -168,7 +168,6 @@ MANOTETE_INFERENCE_API bool manotete_inference_inject_speaker(
     std::size_t float_count, const void *speaker_data,
     std::size_t speaker_size);
 
-/** Frees memory the module handed out, such as out_text or out_embedding. */
 MANOTETE_INFERENCE_API void manotete_inference_free(void *memory);
 
 /** Creates a session hosting only the translation model, for when speech goes

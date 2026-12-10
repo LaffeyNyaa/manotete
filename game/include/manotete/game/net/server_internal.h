@@ -74,7 +74,6 @@ void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker);
 void handle_bot_add(server_state &state, server_peer &peer,
                     const message_claim &claim);
 
-/** Sends the whole bot list to one admin window. */
 void handle_bot_list(server_state &state, server_peer &peer);
 
 /** Sends one bot's conversation history to one admin window. */
@@ -171,14 +170,8 @@ enum class join_admission { Joined = 0, AlreadyMember, Full };
 
 /** Whether the room may take one more member. Every path into the room,
     including a computer player's, consults this one rule. */
-inline join_admission admit_member(bool already_joined, std::uint32_t members,
-                                   std::uint32_t capacity) {
-    if (already_joined) {
-        return join_admission::AlreadyMember;
-    }
-
-    return members < capacity ? join_admission::Joined : join_admission::Full;
-}
+join_admission admit_member(bool already_joined, std::uint32_t members,
+                            std::uint32_t capacity);
 
 /** Everyone the room counts against its capacity: peers that entered plus the
     computer players, which hold a slot each like a peer does. */

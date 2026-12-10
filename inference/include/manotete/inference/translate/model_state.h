@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,12 +37,12 @@ struct model_state {
     std::int32_t sampling_top_k = 0;
     ops::packed_weight token_embd{};
     ops::packed_weight output{};
-    float *output_norm = nullptr;
-    model::transformer_block *layers = nullptr;
-    ops::kv_cache *caches = nullptr;
+    std::unique_ptr<float[]> output_norm = nullptr;
+    std::unique_ptr<model::transformer_block[]> layers = nullptr;
+    std::unique_ptr<ops::kv_cache[]> caches = nullptr;
     ops::arena arena;
-    unsigned char *arena_buffer = nullptr;
-    float *logits = nullptr;
+    std::unique_ptr<unsigned char[]> arena_buffer = nullptr;
+    std::unique_ptr<float[]> logits = nullptr;
     std::size_t n_past = 0;
     std::vector<std::uint32_t> cached_tokens;
     gpu_state gpu;

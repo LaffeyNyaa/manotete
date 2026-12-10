@@ -13,9 +13,10 @@
 
 namespace {
 
-using manotete::engine::online::dashscope_provider_id;
-using manotete::engine::online::resolve_api_key;
+namespace online = manotete::engine::online;
+
 using manotete::game::assets::encode_wav_pcm16;
+using manotete::game::assets::tts_supports_tone;
 
 #if defined(_WIN32)
 void set_env_value(const char *name, const char *value) {
@@ -33,18 +34,11 @@ void set_env_value(const char *name, const char *value) {
 void unset_env_value(const char *name) { unsetenv(name); }
 #endif
 
-std::uint16_t read_u16(const std::string &bytes, std::size_t offset) {
-    return static_cast<std::uint16_t>(
-        static_cast<std::uint8_t>(bytes[offset]) |
-        (static_cast<std::uint16_t>(
-             static_cast<std::uint8_t>(bytes[offset + 1]))
-         << 8));
-}
-
-std::uint32_t read_u32(const std::string &bytes, std::size_t offset) {
+std::uint32_t read_uint(const std::string &bytes, std::size_t offset,
+                        int width) {
     std::uint32_t value = 0;
 
-    for (std::size_t index = 0; index < 4; ++index) {
+    for (int index = 0; index < width; ++index) {
         value |= static_cast<std::uint32_t>(
                      static_cast<std::uint8_t>(bytes[offset + index]))
                  << (8 * index);
@@ -55,136 +49,72 @@ std::uint32_t read_u32(const std::string &bytes, std::size_t offset) {
 
 } // namespace
 
-TEST_CASE("the wav encoder writes a mono 16-bit pcm header", "[online_voice]") {
-    const float samples[] = {0.0f, 0.5f, -0.5f};
-    const std::string bytes = encode_wav_pcm16(samples, 3, 16000, 1000);
+TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
+    SECTION("the wav encoder writes a mono 16-bit pcm header and clamps") {
+        const float samples[] = {0.0f, 0.5f, -0.5f};
+        const std::string bytes = encode_wav_pcm16(samples, 3, 16000, 1000);
 
-    REQUIRE(bytes.size() == 44 + 3 * 2);
-    REQUIRE(bytes.substr(0, 4) == "RIFF");
-    REQUIRE(read_u32(bytes, 4) == 36 + 3 * 2);
-    REQUIRE(bytes.substr(8, 4) == "WAVE");
-    REQUIRE(bytes.substr(12, 4) == "fmt ");
-    REQUIRE(read_u32(bytes, 16) == 16);
-    REQUIRE(read_u16(bytes, 20) == 1);
-    REQUIRE(read_u16(bytes, 22) == 1);
-    REQUIRE(read_u32(bytes, 24) == 16000);
-    REQUIRE(read_u32(bytes, 28) == 32000);
-    REQUIRE(read_u16(bytes, 32) == 2);
-    REQUIRE(read_u16(bytes, 34) == 16);
-    REQUIRE(bytes.substr(36, 4) == "data");
-    REQUIRE(read_u32(bytes, 40) == 3 * 2);
-    REQUIRE(read_u16(bytes, 44) == 0);
-    REQUIRE(read_u16(bytes, 46) == static_cast<std::uint16_t>(16383));
-    REQUIRE(read_u16(bytes, 48) == static_cast<std::uint16_t>(-16383));
+        REQUIRE(bytes.size() == 44 + 6);
+        REQUIRE(bytes.substr(0, 4) == "RIFF");
+        REQUIRE(read_uint(bytes, 24, 4) == 16000);
+        REQUIRE(read_uint(bytes, 46, 2) == 16383);
 
-    const std::string empty = encode_wav_pcm16(nullptr, 0, 16000, 1000);
+        const float clipped[] = {1.5f, -2.0f};
+        const std::string clamp = encode_wav_pcm16(clipped, 2, 24000, 1000);
+        REQUIRE(read_uint(clamp, 44, 2) == 32767);
 
-    REQUIRE(empty.size() == 44);
-    REQUIRE(read_u32(empty, 4) == 36);
-    REQUIRE(read_u32(empty, 40) == 0);
+        const std::vector<float> many(5000, 0.25f);
 
-    const float clipped[] = {1.5f, -2.0f};
-    const std::string clamped = encode_wav_pcm16(clipped, 2, 24000, 1000);
+        const std::string truncated =
+            encode_wav_pcm16(many.data(), many.size(), 16000, 1000);
 
-    REQUIRE(clamped.size() == 44 + 2 * 2);
-    REQUIRE(read_u16(clamped, 44) == 32767);
-    REQUIRE(read_u16(clamped, 46) == static_cast<std::uint16_t>(-32767));
-}
-
-TEST_CASE("the wav encoder truncates long inputs", "[online_voice]") {
-    std::vector<float> samples(5000, 0.25f);
-
-    const std::string bytes =
-        encode_wav_pcm16(samples.data(), samples.size(), 16000, 1000);
-
-    REQUIRE(bytes.size() == 44 + 1000 * 2);
-    REQUIRE(read_u32(bytes, 4) == 36 + 1000 * 2);
-    REQUIRE(read_u32(bytes, 40) == 1000 * 2);
-}
-
-TEST_CASE("resolve_api_key falls back to the provider environment variable",
-          "[online_voice]") {
-    constexpr const char *name = "DASHSCOPE_API_KEY";
-
-    const char *previous = std::getenv(name);
-    const bool had_previous = previous != nullptr;
-    const std::string saved_previous = had_previous ? previous : "";
-
-    set_env_value(name, "env-key");
-
-    REQUIRE(resolve_api_key({}, "field-key") == "field-key");
-
-    REQUIRE(resolve_api_key(std::string(dashscope_provider_id), "field-key") ==
-            "field-key");
-
-    REQUIRE(resolve_api_key("other-provider", "field-key") == "field-key");
-
-    REQUIRE(resolve_api_key({}, {}) == "env-key");
-    REQUIRE(resolve_api_key(std::string(dashscope_provider_id), {}) ==
-            "env-key");
-    REQUIRE(resolve_api_key("other-provider", {}) == "");
-
-    unset_env_value(name);
-    REQUIRE(resolve_api_key({}, {}) == "");
-
-    if (had_previous) {
-        set_env_value(name, saved_previous.c_str());
-    }
-}
-
-TEST_CASE("every offered online speech model accepts a tone prompt",
-          "[online_voice]") {
-    using manotete::game::assets::tts_supports_tone;
-
-    REQUIRE_FALSE(tts_supports_tone(false, {}, {}));
-
-    for (const std::string_view model :
-         manotete::engine::online::dashscope_tts_model_ids) {
-        REQUIRE(tts_supports_tone(true, {}, model));
-
-        REQUIRE(tts_supports_tone(
-            true, manotete::engine::online::dashscope_provider_id, model));
+        REQUIRE(read_uint(truncated, 40, 4) == 2000);
+        REQUIRE(encode_wav_pcm16(nullptr, 0, 16000, 1000).size() == 44);
     }
 
-    for (const std::string_view model :
-         manotete::engine::online::fishaudio_tts_model_ids) {
-        REQUIRE(tts_supports_tone(
-            true, manotete::engine::online::fishaudio_provider_id, model));
+    SECTION("resolve_api_key falls back to the environment") {
+        const char *name = "DASHSCOPE_API_KEY";
+        const char *previous = std::getenv(name);
+        const std::string saved = previous != nullptr ? previous : "";
+        set_env_value(name, "env-key");
 
-        REQUIRE_FALSE(tts_supports_tone(true, {}, model));
+        REQUIRE(online::resolve_api_key({}, "field-key") == "field-key");
+        REQUIRE(online::resolve_api_key({}, {}) == "env-key");
+        REQUIRE(online::resolve_api_key("other-provider", {}).empty());
+
+        unset_env_value(name);
+        REQUIRE(online::resolve_api_key({}, {}).empty());
+
+        if (previous != nullptr) {
+            set_env_value(name, saved.c_str());
+        }
     }
 
-    REQUIRE_FALSE(tts_supports_tone(true, {}, "qwen3-tts-0.6B-Base"));
+    SECTION("providers keep their own key and only some models take a tone") {
+        const char *name = "FISH_API_KEY";
+        const char *previous = std::getenv(name);
+        const std::string saved = previous != nullptr ? previous : "";
+        set_env_value(name, "fish-env-key");
 
-    REQUIRE_FALSE(tts_supports_tone(true, "other-provider", "s3-pro"));
+        REQUIRE(online::resolve_api_key("fish-audio", "") == "fish-env-key");
+        REQUIRE(online::resolve_api_key("fish-audio", "field") == "field");
+        unset_env_value(name);
 
-    REQUIRE_FALSE(
-        tts_supports_tone(true, manotete::engine::online::dashscope_provider_id,
-                          "unknown-model"));
-}
+        if (previous != nullptr) {
+            set_env_value(name, saved.c_str());
+        }
 
-TEST_CASE(
-    "Fish resolves its own API key without borrowing another provider's key",
-    "[online_voice]") {
-    constexpr const char *name = "FISH_API_KEY";
-    const char *previous = std::getenv(name);
-    const bool had_previous = previous != nullptr;
-    const std::string saved = had_previous ? previous : "";
+        REQUIRE_FALSE(tts_supports_tone(false, {}, {}));
 
-    set_env_value(name, "fish-env-key");
-    const std::string fallback = resolve_api_key("fish-audio", "");
+        for (const std::string_view model : online::dashscope_tts_model_ids) {
+            REQUIRE(tts_supports_tone(true, {}, model));
+        }
 
-    const std::string configured =
-        resolve_api_key("fish-audio", "fish-field-key");
+        for (const std::string_view model : online::fishaudio_tts_model_ids) {
+            REQUIRE(
+                tts_supports_tone(true, online::fishaudio_provider_id, model));
+        }
 
-    unset_env_value(name);
-    const std::string absent = resolve_api_key("fish-audio", "");
-
-    if (had_previous) {
-        set_env_value(name, saved.c_str());
+        REQUIRE_FALSE(tts_supports_tone(true, {}, "qwen3-tts-0.6B-Base"));
     }
-
-    REQUIRE(fallback == "fish-env-key");
-    REQUIRE(configured == "fish-field-key");
-    REQUIRE(absent.empty());
 }

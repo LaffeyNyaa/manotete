@@ -58,7 +58,6 @@ class device {
 
     void destroy_buffer(buffer_id id);
 
-    /** Frees every buffer the owner holds, including its arena slots. */
     void destroy_owned(buffer_owner owner);
 
     /** Copies host bytes into the buffer; offset must be a multiple of four. */

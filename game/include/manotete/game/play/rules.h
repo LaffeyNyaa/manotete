@@ -41,7 +41,6 @@ std::size_t utf8_count(const char *text);
 void utf8_prefix(const char *text, std::size_t count, char *out,
                  std::size_t capacity);
 
-/** Closes the move, stand, expression and tone menus. */
 void close_menus(ui::play_state &play);
 
 /** Closes all play menus and panels, reporting whether a layer was open. */

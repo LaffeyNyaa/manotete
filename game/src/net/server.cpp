@@ -1,7 +1,9 @@
 #include "manotete/game/net/server.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -20,42 +22,61 @@
 #include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
+
+bool upload_budget_fits(std::size_t used, std::size_t bytes) {
+    return bytes <= server_upload_budget_bytes &&
+           used <= server_upload_budget_bytes - bytes;
+}
+
+bool state_change_due(std::uint64_t &last_ticks, std::uint64_t now) {
+    if (last_ticks != 0 && now - last_ticks < server_state_change_interval_ms) {
+        return false;
+    }
+
+    last_ticks = now;
+    return true;
+}
+
 namespace {
 
-void broadcast_voice(server_state &state, std::vector<std::uint8_t> &buffer,
-                     const assets::voice_chunk &chunk) {
-    if (chunk.frame_count > 0 &&
-        (chunk.sample_rate == 0 ||
-         chunk.samples.size() < static_cast<std::size_t>(chunk.frame_count))) {
+void broadcast_voice(server_state &state, std::uint32_t speaker,
+                     std::int32_t scene, std::uint32_t sample_rate,
+                     std::span<const std::int16_t> samples,
+                     std::uint32_t frame_count, std::uint32_t utterance,
+                     bool last) {
+    if (frame_count > 0 && (sample_rate == 0 || samples.size() < frame_count)) {
         return;
     }
 
-    if (chunk.frame_count == 0 && !chunk.last) {
+    if (frame_count == 0 && !last) {
         return;
     }
 
-    server_detail::voice_stream_note_chunk(
-        state, chunk.utterance, chunk.speaker, chunk.scene, chunk.sample_rate,
-        chunk.frame_count, chunk.last, SDL_GetTicks());
+    server_detail::voice_stream_note_chunk(state, utterance, speaker, scene,
+                                           sample_rate, frame_count, last,
+                                           SDL_GetTicks());
 
     const std::size_t payload =
-        static_cast<std::size_t>(chunk.frame_count) * sizeof(std::int16_t);
+        static_cast<std::size_t>(frame_count) * sizeof(std::int16_t);
 
-    /** The buffer is reused across a frame's chunks: the network layer copies a
-        packet before it returns, so the same storage can serve the next chunk.
+    /** The buffer lives on the room and is reused across a frame's chunks: the
+        network layer copies a packet before it returns, so the same storage can
+        serve the next chunk.
      */
+    std::vector<std::uint8_t> &buffer = state.voice_buffer;
+
     buffer.resize(sizeof(message_voice) + payload);
 
     auto *message = reinterpret_cast<message_voice *>(buffer.data());
-    message->speaker = chunk.speaker;
-    message->scene = chunk.scene;
-    message->sample_rate = chunk.sample_rate;
-    message->frame_count = chunk.frame_count;
-    message->utterance = chunk.utterance;
-    message->flags = chunk.last ? voice_flag_last : 0U;
+    message->speaker = speaker;
+    message->scene = scene;
+    message->sample_rate = sample_rate;
+    message->frame_count = frame_count;
+    message->utterance = utterance;
+    message->flags = last ? voice_flag_last : 0U;
 
     if (payload > 0) {
-        std::memcpy(buffer.data() + sizeof(message_voice), chunk.samples.data(),
+        std::memcpy(buffer.data() + sizeof(message_voice), samples.data(),
                     payload);
     }
 
@@ -81,21 +102,14 @@ void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
                          std::int32_t scene, std::uint32_t sample_rate,
                          const std::int16_t *samples, std::uint32_t frame_count,
                          std::uint32_t utterance, bool last) {
-    assets::voice_chunk chunk;
-    chunk.speaker = speaker;
-    chunk.scene = scene;
-    chunk.utterance = utterance;
-    chunk.sample_rate = sample_rate;
-    chunk.frame_count = frame_count;
-    chunk.last = last;
+    std::span<const std::int16_t> pcm;
 
     if (frame_count > 0 && samples != nullptr) {
-        chunk.samples.assign(samples,
-                             samples + static_cast<std::size_t>(frame_count));
+        pcm = std::span<const std::int16_t>(samples, frame_count);
     }
 
-    std::vector<std::uint8_t> buffer;
-    broadcast_voice(state, buffer, chunk);
+    broadcast_voice(state, speaker, scene, sample_rate, pcm, frame_count,
+                    utterance, last);
 }
 
 } // namespace server_detail
@@ -189,10 +203,13 @@ void update(server_state &state) {
 
     if (session_data.voice) {
         assets::voice_chunk chunk;
-        std::vector<std::uint8_t> buffer;
 
         while (session_data.voice->poll(chunk)) {
-            broadcast_voice(state, buffer, chunk);
+            const std::span<const std::int16_t> pcm(chunk.samples);
+
+            broadcast_voice(state, chunk.speaker, chunk.scene,
+                            chunk.sample_rate, pcm, chunk.frame_count,
+                            chunk.utterance, chunk.last);
         }
 
         assets::voice_status_event status;

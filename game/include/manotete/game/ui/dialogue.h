@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui {
@@ -41,14 +42,7 @@ inline constexpr float play_dialogue_height = 270.0f;
     dialogue box. */
 inline constexpr float play_dialogue_top_gap = 10.0f;
 
-inline engine::ui::rect
-play_dialogue_box(const engine::ui::frame_state &frame) {
-    return {play_dialogue_side,
-            static_cast<float>(frame.dp_height) - play_dialogue_bottom -
-                play_dialogue_height,
-            static_cast<float>(frame.dp_width) - play_dialogue_side * 2.0f,
-            play_dialogue_height};
-}
+engine::ui::rect play_dialogue_box(const engine::ui::frame_state &frame);
 
 /** The geometry and colors of one dialogue panel, so screens with different
     box sizes still draw the shared surface and text. */
@@ -70,7 +64,7 @@ struct dialogue_style {
     /** Line box height of the speaker name; zero derives it from the font. */
     float name_line_height = 0.0f;
 
-    float scroll_gutter = 10.0f;
+    float scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     engine::ui::color fill{};
     engine::ui::color border{};
     engine::ui::color speaker_tint{};

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -446,13 +448,17 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
         state.upload_indices.reserve(index_total);
 
         for (const impl::chunk_part &part : state.parts) {
-            const std::size_t end = part.first + part.count;
+            const auto begin =
+                state.indices.begin() + static_cast<std::ptrdiff_t>(part.first);
 
-            for (std::size_t item = part.first; item < end; ++item) {
-                state.upload_indices.push_back(static_cast<std::uint32_t>(
-                    static_cast<std::size_t>(state.indices[item]) -
-                    first_vertex));
-            }
+            const auto end = begin + static_cast<std::ptrdiff_t>(part.count);
+
+            std::transform(begin, end, std::back_inserter(state.upload_indices),
+                           [first_vertex](std::uint32_t used) {
+                               return static_cast<std::uint32_t>(
+                                   static_cast<std::size_t>(used) -
+                                   first_vertex);
+                           });
         }
 
         if (!gpu.draw_ui_upload(

@@ -33,12 +33,12 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 
 /** The colors the main game adds on top of the theme. */
-inline constexpr color play_stage_fill = engine::ui::rgb(0x08080C);
+const color play_stage_fill = engine::ui::rgb(0x08080C);
 
-inline constexpr color play_dialog_fill = engine::ui::rgb(0x0B0B10, 0xEB);
-inline constexpr color play_overlay_dim = engine::ui::rgb(0x000000, 0xC0);
-inline constexpr color play_modal_dim = engine::ui::rgb(0x000000, 0xB3);
-inline constexpr color play_chat_divider = engine::ui::rgb(0xFFFFFF, 0x10);
+const color play_dialog_fill = engine::ui::rgb(0x0B0B10, 0xEB);
+const color play_overlay_dim = engine::ui::rgb(0x000000, 0xC0);
+const color play_modal_dim = engine::ui::rgb(0x000000, 0xB3);
+const color play_chat_divider = engine::ui::rgb(0xFFFFFF, 0x10);
 
 /** Longest chat line that may be sent, in code points. */
 inline constexpr std::size_t play_chat_max_characters = 60;
@@ -49,50 +49,12 @@ inline constexpr float bots_text_padding = 12.0f;
 /** The face of a framed pane: the inset fill and border the computer players
     window's conversation and its two lists share, so every column reads as the
     same kind of surface instead of only the conversation being framed. */
-inline void draw_pane_face(frame_state &frame, const rect &pane,
-                           float opacity) {
-    const engine::ui::corners radius{engine::ui::theme::card_radius};
-
-    frame.draw->fill_rounded(
-        pane, engine::ui::theme::control.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(pane, engine::ui::theme::border.scaled_alpha(opacity),
-                       radius, engine::ui::theme::stroke);
-}
+void draw_pane_face(frame_state &frame, const rect &pane, float opacity);
 
 /** Draws one selectable list row with its face interpolating on hover and
     press, the way every list row in the game does, and reports the click. */
-inline bool draw_row_face(frame_state &frame, const widget_id &id,
-                          const rect &box, bool enabled, bool selected,
-                          float opacity) {
-    engine::ui::widget_state &widget = frame.state(id);
-
-    const bool pressed = engine::ui::pressable(frame, id, box, widget, enabled);
-
-    engine::ui::color face =
-        selected
-            ? engine::ui::theme::control_hover
-            : engine::ui::mix(engine::ui::theme::control,
-                              engine::ui::theme::control_hover, widget.hover);
-
-    face =
-        engine::ui::mix(face, engine::ui::theme::control_press, widget.press);
-
-    const engine::ui::corners radius{engine::ui::theme::control_radius};
-
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(
-        box,
-        (selected
-             ? engine::ui::theme::accent
-             : engine::ui::mix(engine::ui::theme::border,
-                               engine::ui::theme::border_hover, widget.hover))
-            .scaled_alpha(opacity),
-        radius, engine::ui::theme::stroke);
-
-    return pressed;
-}
+bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
+                   bool enabled, bool selected, float opacity);
 
 /** Asks for the newest history page: every real ordinal lies below it. */
 inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFu;
@@ -117,81 +79,44 @@ inline constexpr float bots_spring_omega =
     into its appear animation: the at-rest closed form of the stage's
     critically damped slide, so the row eases up without an initial jump and
     reads as settled once the pane prunes it. */
-inline float bots_appear_offset(float age) {
-    if (age >= bots_appear_seconds) {
-        return 0.0f;
-    }
-
-    const float decay = std::exp(-bots_spring_omega * age);
-
-    return bots_appear_slide * (1.0f + bots_spring_omega * age) * decay;
-}
+float bots_appear_offset(float age);
 
 /** The opacity a conversation row still fades in with `age` seconds into its
     appear animation. */
-inline float bots_appear_alpha(float age) {
-    return std::min(1.0f, age / bots_appear_fade_seconds);
-}
+float bots_appear_alpha(float age);
 
 /** Whether an open panel, modal or menu hides the hud over the scene. */
-inline bool play_chat_blocked(const play_state &state) {
-    return play::any_play_layer_open(state);
-}
+bool play_chat_blocked(const play_state &state);
 
 /** Whether a full-screen layer still covers the hud and the dialog. */
-inline bool play_layers_visible(const play_state &state) {
-    return play::any_play_layer_visible(state);
-}
+bool play_layers_visible(const play_state &state);
 
 /** Whether one of the option menus is open. */
-inline bool play_menu_open(const play_state &state) {
-    return play::any_play_layer_open(state, play::play_layer_kind::Menu);
-}
+bool play_menu_open(const play_state &state);
 
 /** Whether a player only exists as a room presence and is never played. */
-inline bool play_room_role(const play::player &player) {
-    return player.info.virtual_role != 0;
-}
+bool play_room_role(const play::player &player);
 
 /** Whether a player watches without playing a character. */
-inline bool play_observer_role(const play::player &player) {
-    return player.info.observer != 0;
-}
+bool play_observer_role(const play::player &player);
 
 /** Whether the room lists and counts a player. The room model owns that
     judgement, so the server panel, the kick list and the people counts can
     never disagree about who is a member. */
-inline bool play_listed_player(const play::player &player) {
-    return play::listed(player);
-}
+bool play_listed_player(const play::player &player);
 
 /** Whether a player has a card in the present-character panel, which shows the
     scene the listener is in: that scene's unplayed host-supplied role keeps its
     presence card, while an observer has no character to show. */
-inline bool play_present_character(const play::room &room,
-                                   const play::player &player) {
-    const std::int32_t scene = room.current_scene();
-
-    return scene >= 0 && player.info.in_game != 0 &&
-           !play_observer_role(player) && player.info.scene == scene;
-}
+bool play_present_character(const play::room &room, const play::player &player);
 
 /** A style that only carries the size the labels are measured with. */
-inline text_style measure_style(int size) {
-    text_style style;
-    style.size = size;
-
-    return style;
-}
+text_style measure_style(int size);
 
 /** The label shortened to `width` and cached in `out`, so a label that already
     fits the button is not copied into a new string every frame. */
-inline std::string_view elided(frame_state &frame, std::string_view text,
-                               int size, float width, std::string &out) {
-    frame.text->elide(text, measure_style(size), width, out);
-
-    return out;
-}
+std::string_view elided(frame_state &frame, std::string_view text, int size,
+                        float width, std::string &out);
 
 /** The character name a player is listed with, or the localized `None` while
     the player has not picked a character yet. */

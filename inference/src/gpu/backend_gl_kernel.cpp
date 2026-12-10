@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <new>
 
 #include "manotete/inference/gpu/backend_gl_state.h"
@@ -91,10 +92,12 @@ bool gl_kernel_binary_export(backend_state *state, void *kernel,
         return false;
     }
 
-    auto *blob =
-        new (std::nothrow) unsigned char[static_cast<std::size_t>(length)];
+    std::unique_ptr<unsigned char[]> blob;
 
-    if (blob == nullptr) {
+    try {
+        blob = std::make_unique_for_overwrite<unsigned char[]>(
+            static_cast<std::size_t>(length));
+    } catch (const std::bad_alloc &) {
         return false;
     }
 
@@ -102,14 +105,13 @@ bool gl_kernel_binary_export(backend_state *state, void *kernel,
     GLsizei written = 0;
 
     gl_get_program_binary(program, static_cast<GLsizei>(length), &written,
-                          &format, blob);
+                          &format, blob.get());
 
     if (written <= 0 || format == 0) {
-        delete[] blob;
         return false;
     }
 
-    *out_data = blob;
+    *out_data = blob.release();
     *out_size = static_cast<std::size_t>(written);
     *out_format = static_cast<std::uint32_t>(format);
     return true;

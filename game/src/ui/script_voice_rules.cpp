@@ -1,6 +1,8 @@
 #include "manotete/game/ui/script_voice_rules.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,13 +29,11 @@ bool blank(char value) {
 
 const data::character *find_character(const data::store &data,
                                       const std::string &id) {
-    for (const data::character &character : data.characters()) {
-        if (character.id == id) {
-            return &character;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        data.characters(),
+        [&id](const data::character &character) { return character.id == id; });
 
-    return nullptr;
+    return found != std::ranges::end(data.characters()) ? &*found : nullptr;
 }
 
 std::string speaker_of(const data::script_line &line) {
@@ -108,13 +108,19 @@ speech_plan plan_speech(const data::character &speaker, std::string_view text) {
             plan.language = code;
             plan.target_language = name != nullptr ? name : code;
 
-            for (const data::term &term : speaker.terms) {
-                if (!term.source.empty() &&
-                    text.find(term.source) != std::string_view::npos) {
-                    plan.terms.push_back(
-                        engine::inference::term{term.source, term.target});
-                }
-            }
+            std::ranges::copy(
+                speaker.terms |
+                    std::views::filter([text](const data::term &term) {
+                        return !term.source.empty() &&
+                               text.find(term.source) != std::string_view::npos;
+                    }) |
+
+                    std::views::transform([](const data::term &entry) {
+                        return engine::inference::term{entry.source,
+                                                       entry.target};
+                    }),
+
+                std::back_inserter(plan.terms));
 
             return plan;
         }
@@ -130,13 +136,8 @@ bool line_generatable(bool has_voice, bool speaker_has_sample,
         return false;
     }
 
-    for (char value : spoken_text) {
-        if (!blank(value)) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(spoken_text,
+                               [](char value) { return !blank(value); });
 }
 
 bool generatable(const core::state &game, std::size_t scene_index,
@@ -164,15 +165,13 @@ bool any_generatable(const core::state &game) {
         return false;
     }
 
-    for (const data::script_scene_entry &scene : script->scenes) {
-        for (const data::script_line &line : scene.lines) {
-            if (line_can_generate(game, line)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        script->scenes, [&game](const data::script_scene_entry &scene) {
+            return std::ranges::any_of(scene.lines,
+                                       [&game](const data::script_line &line) {
+                                           return line_can_generate(game, line);
+                                       });
+        });
 }
 
 } // namespace manotete::game::ui::script_voice

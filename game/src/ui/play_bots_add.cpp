@@ -1,0 +1,265 @@
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/net/lobby.h"
+#include "manotete/game/net/roles.h"
+#include "manotete/game/net/session.h"
+#include "manotete/game/play/room.h"
+#include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_bots_layout.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/state.h"
+
+namespace manotete::game::ui {
+namespace {
+
+using engine::ui::button_style;
+using engine::ui::corners;
+using engine::ui::frame_state;
+using engine::ui::rect;
+using engine::ui::text_align;
+using engine::ui::text_style;
+using engine::ui::widget_id;
+using engine::ui::widget_key;
+
+namespace key = engine::i18n::key;
+namespace theme = engine::ui::theme;
+
+constexpr float bots_add_window_width = 520.0f;
+
+/** The add window grew past the unframed list's height so the framed role list
+    keeps the old visible row count once the top gap and the frame's padding
+    moved in. */
+constexpr float bots_add_window_height = 456.0f;
+
+constexpr float bots_dot_size = 12.0f;
+
+/** The gap between the framed role list and the denial line below it in the
+    add window. */
+constexpr float bots_list_denial_gap = 12.0f;
+
+std::string_view bot_denial_label(net::bot_add_reason reason) {
+    switch (reason) {
+    case net::bot_add_reason::NotEnabled:
+        return engine::i18n::tr(key::botsDeniedNotEnabled);
+    case net::bot_add_reason::NoConfig:
+        return engine::i18n::tr(key::botsDeniedNoConfig);
+    case net::bot_add_reason::Capacity:
+        return engine::i18n::tr(key::botsDeniedCapacity);
+    case net::bot_add_reason::CharacterUnavailable:
+        return engine::i18n::tr(key::botsDeniedUnavailable);
+    case net::bot_add_reason::NotAdmin:
+        return engine::i18n::tr(key::botsDeniedNotAdmin);
+    default:
+        return {};
+    }
+}
+
+/** The room's answer to the last add arrives here: an acceptance closes the
+    window, a refusal shows its reason until the next attempt. */
+void handle_add_result(net::session &session_data, play_state &state) {
+    if (!session_data.bot_result_seen) {
+        return;
+    }
+
+    session_data.bot_result_seen = false;
+
+    if (session_data.bot_result == net::bot_add_reason::None) {
+        state.bots_denial = net::bot_add_reason::None;
+        state.bots_add_pending = false;
+        state.bots_add_open = false;
+
+        return;
+    }
+
+    state.bots_denial = session_data.bot_result;
+    state.bots_add_pending = false;
+}
+
+/** Draws the framed role list; a row submits its role through the driver, which
+    is why the list needs the driver as well as the roles. */
+void draw_role_rows(frame_state &frame, play_state &state,
+                    const std::vector<net::playable_role> &roles,
+                    play::driver *driver, const rect &list_box, bool ready,
+                    float opacity) {
+    draw_pane_face(frame, list_box, opacity);
+
+    const rect inner = list_box.inset(bots_list_padding);
+
+    const float stride = engine::ui::row_height + bots_row_gap;
+    const float list_content = stride * static_cast<float>(roles.size());
+
+    const float row_width = inner.w - bots_scrollbar_width;
+
+    const widget_id list_scroll = widget_key("play-bots-add-scroll");
+
+    const float offset =
+        engine::ui::scroll_area(frame, list_scroll, inner, list_content);
+
+    float y = inner.y - offset;
+
+    for (std::size_t index = 0; index < roles.size(); ++index) {
+        const net::playable_role &role = roles[index];
+
+        const rect row_box{inner.x, y, row_width, engine::ui::row_height};
+
+        const widget_id row_id = widget_key("play-bots-add-row", index);
+
+        const bool choosable = ready && driver != nullptr &&
+                               !state.bots_add_pending &&
+                               !(role.unique && role.taken);
+
+        if (draw_row_face(frame, row_id, row_box, choosable, false, opacity)) {
+            state.bots_denial = net::bot_add_reason::None;
+            state.bots_add_pending = true;
+
+            driver->submit_bot_add(role);
+        }
+
+        const rect dot{row_box.x + bots_text_padding,
+                       row_box.y +
+                           (engine::ui::row_height - bots_dot_size) * 0.5f,
+                       bots_dot_size, bots_dot_size};
+
+        frame.draw->fill_rounded(
+            dot,
+            engine::ui::color{role.color[0], role.color[1], role.color[2], 255}
+
+                .scaled_alpha(opacity),
+            corners{theme::control_radius});
+
+        text_style name_style = engine::ui::make_text_style(
+            theme::body_size,
+            (choosable ? theme::body_text : theme::secondary)
+                .scaled_alpha(opacity),
+            text_align::Left, engine::ui::row_height);
+
+        name_style.ellipsis = true;
+
+        const float text_left = dot.right() + bots_pane_gap;
+
+        const float text_width =
+            row_box.right() - bots_text_padding - text_left;
+
+        frame.text->draw(*frame.draw, role.name,
+                         {text_left, row_box.y, text_width, row_box.h},
+
+                         name_style);
+
+        y += stride;
+    }
+
+    engine::ui::scroll_area_end(frame, list_scroll, inner, list_content, offset,
+                                opacity);
+}
+
+/** The Close button of the add window, so its footer reads like the one the
+    role list and the conversation window draw. */
+void draw_add_footer(frame_state &frame, play_state &state, const rect &footer,
+                     float opacity, bool ready) {
+    const std::string_view close_label = engine::i18n::tr(key::commonClose);
+
+    const rect close_box =
+        button_box(frame, {footer.x, footer.y}, close_label, theme::body_size,
+
+                   theme::modal_footer_height);
+
+    button_style close_style;
+    close_style.alpha = opacity;
+
+    if (engine::ui::button(frame, widget_key("play-bots-add-close"), close_box,
+                           close_label, close_style) &&
+        ready) {
+        state.bots_add_open = false;
+    }
+}
+
+} // namespace
+
+void draw_bots_add_window(core::state &game, frame_state &frame,
+                          play_state &state, bool open) {
+    const float opacity = engine::ui::modal_alpha(state.bots_add.current);
+
+    const bool ready =
+        open && state.bots_add.current >= 1.0f && state.bots_add.target >= 1.0f;
+
+    const engine::ui::modal_scope guard{frame, opacity, !ready};
+
+    const rect box{
+        (static_cast<float>(frame.dp_width) - bots_add_window_width) * 0.5f,
+        (static_cast<float>(frame.dp_height) - bots_add_window_height) * 0.5f,
+        bots_add_window_width, bots_add_window_height};
+
+    const rect area =
+        dialog_panel(frame, box, engine::i18n::tr(key::botsAddTitle), opacity);
+
+    if (game.session == nullptr) {
+        return;
+    }
+
+    net::session &session_data = *game.session;
+
+    play::driver *driver = core::active_play_driver(game);
+
+    handle_add_result(session_data, state);
+
+    const std::vector<net::playable_role> roles = net::playable_roles(game);
+
+    const float footer_y = area.y + area.h - theme::modal_footer_height;
+
+    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
+
+    /** The body starts under the accent line, so the framed role list never
+        touches it, and ends one footer gap above the Close button. */
+    const float body_top = area.y + bots_window_top_gap;
+
+    const rect body{area.x, body_top, area.w,
+                    footer.y - bots_footer_gap - body_top};
+
+    const std::string_view denial = bot_denial_label(state.bots_denial);
+
+    text_style denial_style;
+
+    float denial_height = 0.0f;
+
+    if (!denial.empty()) {
+        denial_style = engine::ui::make_text_style(
+            theme::small_size, theme::secondary.scaled_alpha(opacity),
+            text_align::Left, 0.0f);
+
+        denial_style.wrap = true;
+
+        denial_height =
+            frame.text->measure_height(denial, denial_style, body.w);
+    }
+
+    const float denial_block =
+        denial.empty() ? 0.0f : denial_height + bots_list_denial_gap;
+
+    const rect list_box{body.x, body.y, body.w, body.h - denial_block};
+
+    draw_role_rows(frame, state, roles, driver, list_box, ready, opacity);
+
+    if (!denial.empty()) {
+        frame.text->draw(*frame.draw, denial,
+
+                         {body.x, list_box.bottom() + bots_list_denial_gap,
+                          body.w, denial_height},
+
+                         denial_style);
+    }
+
+    draw_add_footer(frame, state, footer, opacity, ready);
+}
+
+} // namespace manotete::game::ui

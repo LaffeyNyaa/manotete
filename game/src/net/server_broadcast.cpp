@@ -49,9 +49,7 @@ void handle_broadcast(server_state &state, server_peer &peer,
         the utterance that would immediately follow it. */
     const std::uint64_t now = SDL_GetTicks();
 
-    for (std::size_t slot = 0; slot < max_scenes; ++slot) {
-        state.cooldown_until[slot] = now + server_chat_cooldown_ms;
-    }
+    std::ranges::fill(state.cooldown_until, now + server_chat_cooldown_ms);
 
     if (const data::map *map_data = server_map(state); map_data != nullptr) {
         const std::size_t scene_count =

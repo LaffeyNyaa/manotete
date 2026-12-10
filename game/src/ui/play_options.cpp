@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,21 +62,24 @@ void build_move_rows(const play::room &room,
         const play::scene &entry =
             room.map.scenes[static_cast<std::size_t>(scene)];
 
-        for (const int target : entry.adjacent) {
-            if (target < 0 ||
-                static_cast<std::size_t>(target) >= room.map.scenes.size()) {
-                continue;
-            }
+        const std::size_t scene_count = room.map.scenes.size();
 
-            rows.push_back(
+        auto valid =
+            entry.adjacent | std::views::filter([scene_count](int target) {
+                return target >= 0 &&
+                       static_cast<std::size_t>(target) < scene_count;
+            });
 
-                {.label = std::string(
-                     room.map.scenes[static_cast<std::size_t>(target)].name),
-                 .id = widget_key("play-move-option",
-                                  static_cast<std::size_t>(target)),
-                 .kind = menu_option_kind::Move,
-                 .value = static_cast<std::uint32_t>(target)});
-        }
+        std::ranges::transform(
+            valid, std::back_inserter(rows), [&room](const int target) {
+                const std::size_t index = static_cast<std::size_t>(target);
+
+                return menu_option_row{
+                    .label = std::string(room.map.scenes[index].name),
+                    .id = widget_key("play-move-option", index),
+                    .kind = menu_option_kind::Move,
+                    .value = static_cast<std::uint32_t>(target)};
+            });
     }
 
     if (rows.empty()) {
@@ -145,30 +150,37 @@ void build_expression_rows(const play::room &room,
 
     const std::uint32_t active = play::current_expression(*self);
 
-    for (std::size_t index = 0; index < self->character.expressions.size();
-         ++index) {
-        rows.push_back({.label = self->character.expressions[index].name,
-                        .id = widget_key("play-expression-option", index),
-                        .kind = menu_option_kind::Expression,
-                        .enabled = static_cast<std::uint32_t>(index) != active,
-                        .value = static_cast<std::uint32_t>(index)});
-    }
+    std::ranges::transform(
+        std::views::iota(std::size_t{0}, self->character.expressions.size()),
+
+        std::back_inserter(rows), [self, active](std::size_t index) {
+            return menu_option_row{
+                .label = self->character.expressions[index].name,
+                .id = widget_key("play-expression-option", index),
+                .kind = menu_option_kind::Expression,
+                .enabled = static_cast<std::uint32_t>(index) != active,
+                .value = static_cast<std::uint32_t>(index)};
+        });
 }
 
 /** The tone menu offers every tone the speech model accepts, with the tone the
     player already picked marked like the active expression. */
 void build_tone_rows(const play_state &state,
                      std::vector<menu_option_row> &rows) {
-    for (std::size_t index = 0;
-         index < static_cast<std::size_t>(data::tts_tone::Count); ++index) {
-        const auto tone = static_cast<data::tts_tone>(index);
+    std::ranges::transform(
+        std::views::iota(std::size_t{0},
 
-        rows.push_back({.label = std::string(data::tts_tone_label(tone)),
-                        .id = widget_key("play-tone-option", index),
-                        .kind = menu_option_kind::Tone,
-                        .enabled = tone != state.tone,
-                        .value = static_cast<std::uint32_t>(index)});
-    }
+                         static_cast<std::size_t>(data::tts_tone::Count)),
+        std::back_inserter(rows), [tone = state.tone](std::size_t index) {
+            const auto value = static_cast<data::tts_tone>(index);
+
+            return menu_option_row{.label =
+                                       std::string(data::tts_tone_label(value)),
+                                   .id = widget_key("play-tone-option", index),
+                                   .kind = menu_option_kind::Tone,
+                                   .enabled = value != tone,
+                                   .value = static_cast<std::uint32_t>(index)};
+        });
 }
 
 /** The preset menu lists the local character's canned utterances in their
@@ -181,13 +193,16 @@ void build_preset_rows(const play::room &room,
         return;
     }
 
-    for (std::size_t index = 0; index < self->character.presets.size();
-         ++index) {
-        rows.push_back({.label = self->character.presets[index].name,
-                        .id = widget_key("play-preset-option", index),
-                        .kind = menu_option_kind::Preset,
-                        .value = static_cast<std::uint32_t>(index)});
-    }
+    std::ranges::transform(
+        std::views::iota(std::size_t{0}, self->character.presets.size()),
+
+        std::back_inserter(rows), [self](std::size_t index) {
+            return menu_option_row{.label = self->character.presets[index].name,
+                                   .id =
+                                       widget_key("play-preset-option", index),
+                                   .kind = menu_option_kind::Preset,
+                                   .value = static_cast<std::uint32_t>(index)};
+        });
 }
 
 /** The teleport menu lists every presence an observer can watch: played

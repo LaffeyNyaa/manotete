@@ -168,13 +168,9 @@ void send_cooldown(server_state &state, std::uint32_t peer_id,
 }
 
 bool accept_pending(const server_state &state) {
-    for (const server_peer &peer : state.peers) {
-        if (peer.hello && peer.entered && !peer.ingame) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(state.peers, [](const server_peer &peer) {
+        return peer.hello && peer.entered && !peer.ingame;
+    });
 }
 
 void try_accept(server_state &state) {

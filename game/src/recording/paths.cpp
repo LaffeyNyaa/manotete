@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -44,12 +45,13 @@ std::string sanitize_component(const std::string &value, const char *fallback) {
     std::string result;
     result.reserve(value.size());
 
-    for (const char character : value) {
-        result.push_back(
-            illegal_file_name_character(static_cast<unsigned char>(character))
-                ? '_'
-                : character);
-    }
+    std::ranges::transform(value, std::back_inserter(result),
+                           [](char character) {
+                               return illegal_file_name_character(
+                                          static_cast<unsigned char>(character))
+                                          ? '_'
+                                          : character;
+                           });
 
     const std::string_view trimmed = engine::core::trim_ascii(result);
 
@@ -149,6 +151,10 @@ std::string unique_recording_name(const std::string &root,
             return candidate;
         }
     }
+}
+
+bool format_version_supported(int version) {
+    return version == legacy_format_version || version == format_version;
 }
 
 } // namespace manotete::game::recording

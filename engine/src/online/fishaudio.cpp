@@ -13,6 +13,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/pcm.h"
 
 namespace manotete::engine::online {
@@ -22,9 +24,8 @@ http_request fishaudio_tts_request(const std::string &api_key,
                                    const std::string &text,
                                    const std::string &voice) {
     if (api_key.empty() || text.empty() || voice.empty() ||
-        std::find(fishaudio_tts_model_ids.begin(),
-                  fishaudio_tts_model_ids.end(),
-                  model) == fishaudio_tts_model_ids.end()) {
+        std::ranges::find(fishaudio_tts_model_ids, model) ==
+            fishaudio_tts_model_ids.end()) {
         throw std::invalid_argument("invalid Fish Audio speech configuration");
     }
 
@@ -51,7 +52,7 @@ bool fishaudio_audio_response(const http_response &response) {
 
     std::string type = response.content_type;
 
-    std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) {
+    std::ranges::transform(type, type.begin(), [](unsigned char c) {
         return static_cast<char>(std::tolower(c));
     });
 
@@ -109,7 +110,10 @@ bool fishaudio_client::tts_stream(
             [&](const http_response &response) {
                 audio = fishaudio_audio_response(response);
             });
+    } catch (const std::exception &error) {
+        core::log_warning(i18n::key::logUnexpectedError, error.what());
     } catch (...) {
+        core::log_warning(i18n::key::logUnexpectedErrorUnknown);
     }
 
     return delivered;

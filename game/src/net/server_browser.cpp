@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -281,13 +283,10 @@ void server_browser::impl::update() {
         retire(record);
     }
 
-    std::size_t live = 0;
-
-    for (const auto &entry : probes) {
-        if (entry.second.client != nullptr) {
-            ++live;
-        }
-    }
+    std::size_t live = static_cast<std::size_t>(
+        std::ranges::count_if(probes, [](const auto &entry) {
+            return entry.second.client != nullptr;
+        }));
 
     std::size_t started = 0;
 
@@ -321,17 +320,10 @@ void server_browser::impl::cancel() {
 }
 
 bool server_browser::impl::active() const {
-    if (!pending.empty()) {
-        return true;
-    }
-
-    for (const auto &entry : probes) {
-        if (entry.second.client != nullptr) {
-            return true;
-        }
-    }
-
-    return false;
+    return !pending.empty() ||
+           std::ranges::any_of(probes, [](const auto &entry) {
+               return entry.second.client != nullptr;
+           });
 }
 
 server_browser::server_browser() : impl_(std::make_unique<impl>()) {}
@@ -425,12 +417,14 @@ void refresh_saved_servers(core::state &game) {
 
     addresses.reserve(game.settings.lobby_servers.size());
 
-    for (const engine::core::lobby_server &entry :
-         game.settings.lobby_servers) {
-        if (!entry.address.empty()) {
-            addresses.push_back(entry.address);
-        }
-    }
+    std::ranges::transform(
+        game.settings.lobby_servers |
+            std::views::filter([](const engine::core::lobby_server &entry) {
+                return !entry.address.empty();
+            }),
+
+        std::back_inserter(addresses),
+        [](const engine::core::lobby_server &entry) { return entry.address; });
 
     if (addresses.empty()) {
         if (game.server_browser != nullptr) {
@@ -528,11 +522,14 @@ server_edit add_saved_server(core::state &game, std::string_view address) {
         return server_edit::Invalid;
     }
 
-    for (const engine::core::lobby_server &entry :
-         game.settings.lobby_servers) {
-        if (canonical_server_address(entry.address) == canonical) {
-            return server_edit::Duplicate;
-        }
+    const bool duplicate = std::ranges::any_of(
+        game.settings.lobby_servers,
+        [&canonical](const engine::core::lobby_server &entry) {
+            return canonical_server_address(entry.address) == canonical;
+        });
+
+    if (duplicate) {
+        return server_edit::Duplicate;
     }
 
     if (game.settings.lobby_servers.size() >= max_saved_servers) {

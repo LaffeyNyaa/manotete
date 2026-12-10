@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,9 +47,9 @@ constexpr float dialog_width = 460.0f;
 constexpr float dialog_row_gap = 8.0f;
 constexpr float dialog_footer_gap = 16.0f;
 
-constexpr color remove_face = engine::ui::theme::accent_press;
-constexpr color remove_hover = engine::ui::theme::accent;
-constexpr color remove_press = rgb(0x5E0A10);
+const color remove_face = engine::ui::theme::accent_press;
+const color remove_hover = engine::ui::theme::accent;
+const color remove_press = rgb(0x5E0A10);
 
 struct adjacent_face {
     bool name_hover = false;
@@ -262,9 +263,8 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     if (dragging) {
         cells.reserve(adjacent_count);
 
-        for (std::size_t slot = 0; slot < adjacent_count; ++slot) {
-            cells.push_back(slot_box(slot));
-        }
+        std::ranges::transform(std::views::iota(std::size_t{0}, adjacent_count),
+                               std::back_inserter(cells), slot_box);
 
         for (std::size_t index = 0; index < adjacent_count; ++index) {
             if (index == dragged) {
@@ -373,7 +373,7 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
                          scene_state &view) {
     core::map_editor_state &editor = game.map_editor;
     data::map *map_data = editor::current_map(game);
-    const float opacity = std::clamp(view.adjacent_modal.current, 0.0f, 1.0f);
+    const float opacity = engine::ui::modal_alpha(view.adjacent_modal.current);
 
     if (map_data == nullptr || opacity <= 0.0f) {
         return;
@@ -381,13 +381,7 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 
     const bool ready = editor.adjacent_add_open && opacity >= 1.0f;
 
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
-
-    engine::ui::modal_backdrop(frame, opacity);
+    const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const float body = dialog_row_gap + engine::ui::row_height +
                        dialog_footer_gap +
@@ -414,9 +408,11 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const std::vector<std::size_t> candidates =
         scene_candidate_indices(*map_data, editor.scene_index);
 
-    for (const std::size_t index : candidates) {
-        labels.push_back(map_data->scenes[index].name);
-    }
+    labels.reserve(labels.size() + candidates.size());
+
+    std::ranges::transform(
+        candidates, std::back_inserter(labels),
+        [map_data](std::size_t index) { return map_data->scenes[index].name; });
 
     const int maximum = static_cast<int>(labels.size()) - 1;
 

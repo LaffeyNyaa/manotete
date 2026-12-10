@@ -45,7 +45,6 @@ class background_task_set {
     std::size_t size() const;
 
   private:
-    /** Opaque implementation state, defined in the matching source file. */
     struct impl;
     std::unique_ptr<impl> impl_;
 };

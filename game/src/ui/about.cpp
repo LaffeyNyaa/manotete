@@ -4,10 +4,12 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <span>
 #include <string>
 #include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
@@ -41,7 +43,7 @@ constexpr float panel_padding = 16.0f;
 
 /** The engine draws a scroll bar inside the box a scrolling region is given,
     so a column reserves that width plus a small gap from its padding. */
-constexpr float scrollbar_width = 10.0f;
+constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
 
 constexpr float scroll_gap = 8.0f;
 constexpr float row_height = 38.0f;
@@ -85,7 +87,7 @@ struct license_row {
     this project's own prose, folded only while it is drawn. Build-time tools
     never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
     alone. */
-constexpr license_row license_rows[] = {
+const license_row license_rows[] = {
     {i18n::key::aboutManotete, "AGPL-3.0-or-later", "LICENSE.txt"},
     {i18n::key::aboutSourceOffer, "", "SOURCE_OFFER.md", true},
     {i18n::key::aboutSdl, "Zlib AND BSD-3-Clause AND SunPro", "sdl.txt"},
@@ -108,13 +110,19 @@ constexpr license_row license_rows[] = {
 };
 
 std::string_view license_body(std::string_view file) {
-    for (const about::embedded_license &entry : about::embedded_licenses) {
-        if (entry.file == file) {
-            return entry.text;
-        }
+    const std::span<const about::embedded_license> licenses{
+        about::embedded_licenses, about::embedded_license_count};
+
+    const auto entry = std::ranges::find_if(
+        licenses, [file](const about::embedded_license &item) {
+            return item.file == file;
+        });
+
+    if (entry == licenses.end()) {
+        return {};
     }
 
-    return {};
+    return entry->text;
 }
 
 /** The width a column may use once its scroll bar is kept out of the way. */

@@ -13,11 +13,13 @@
 - No comments anywhere other than doc comments, except a non-doc comment in English may be preserved when it records a pitfall or hard-won lesson.
 - Do not write restating comments: a comment must say why, not merely repeat what the code says.
 - Follow the single responsibility principle: extract shared logic and split large source files.
-- Keep a single source file under roughly 800 lines, except pure data tables.
+- Keep a single source file under roughly 800 lines, except pure data tables; extracting helpers from a long function can push that count up, because the formatter separates every statement, so judge a file by its longest function as well as by its lines.
+- Never hold a mutable process-wide value in a bare file-scope `static` variable: give it a small state class reached through a static instance function.
 - Keep `AGENTS.md` concise: key information only, no technical details.
 - Follow `C++20` and use modern C++ syntax wherever possible, but not modules.
+- Never write `inline` on a function and never write a `constexpr` function; `inline constexpr` on a constant is the only allowed `inline`. Declare a compile-time constant as `constexpr` rather than `const`, and keep `const` only where the initialiser is not a constant expression. A header defines its compile-time constants as `inline constexpr`, a source file keeps its own in an anonymous namespace, and a constant shared by several translation units stays `extern const` in the header with a `constexpr` definition in its source file. A header otherwise keeps only declarations.
 - snake_case for classes, structs, enum classes, functions and variables.
-- snake_case also for variables qualified with const and constexpr.
+- snake_case also for variables qualified with const.
 - PascalCase for enumerators.
 - Namespace form `<project>::<module>::<submodule if any>`, e.g. `manotete::engine`.
 - Include headers in this order, with a blank line between each group: the current source file's own header, standard library headers, third-party headers, other modules' headers in this project, other headers in this module.
@@ -34,7 +36,7 @@
 - Treat the `impl` struct as an internal data block: its members take no trailing underscore. Underscores are only for private class members.
 - Enable exceptions, use them, and guarantee exception safety.
 - Read and write fixed-length network fields through `net::wire_text` and `net::wire_copy`; never copy raw char arrays directly.
-- Reuse the shared helper instead of writing another copy: `core::bytes`, `core::hash`, `core::utf8`, `i18n::format`, `platform::file`, `media::wav`, the `ui` types, text and theme helpers, and the recording library's scan helpers.
+- Reuse the shared helper instead of writing another copy: `core::bytes`, `core::hash`, `core::utf8`, `i18n::format`, `platform::file`, `media::wav`, the `ui` types, `ui::widget_detail`'s text-editing layer, text and theme helpers, and the recording library's scan helpers.
 - Never detach a thread: one-off background work registers in `engine::core::background_task_set`, whose owner reaps finished workers and joins the rest at teardown.
 - Private variable names take a trailing underscore.
 - Declare a member whose name equals its type with the elaborated specifier (`struct map map;`); GCC rejects the bare form.
@@ -56,7 +58,7 @@
 - `scripts` holds the build and format scripts plus any other tooling; `cmake` holds build helper modules. Each script is a thin entry point (`scripts/build.py`, `scripts/format.py`) whose implementation lives in the matching `scripts/build/` and `scripts/format/` packages, with shared helpers in `scripts/common`; keep the entry commands unchanged.
 - Build with the single script `python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference] [--no-tests]`; all environment variables are expected to be configured already, and the scripts never set a proxy: vcpkg and curl read `HTTP_PROXY`/`HTTPS_PROXY`, while Gradle reads `~/.gradle/gradle.properties`. ctest runs automatically afterwards unless `--no-tests` is passed.
 - CMake must support GCC, Clang and MSVC with LTO and all recommended warnings, covering all project code with no blanket suppression. It lists every source file explicitly: register new files in the matching `MANOTETE_*_SOURCES`, and platform-specific files only in that platform's branch.
-- Tests use Catch2 v3 in `tests/src` and cover only pure logic of the three modules (no GPU, window or network I/O). The whole suite runs as one process, so no case may rely on process-fresh global state; keep mutable counters and ids in the owning object instead of a process-wide static. `MANOTETE_BUILD_TESTS` defaults on and is off for Android. Shared test helpers: headers in `tests/include`, implementations in `tests/src`.
+- Tests use Catch2 v3 in `tests/src` and cover only pure logic of the three modules (no GPU, window or network I/O). The whole suite runs as one process, so no case may rely on process-fresh global state; keep mutable counters and ids in the owning object instead of a process-wide static. `MANOTETE_BUILD_TESTS` defaults on and is off for Android. Shared test helpers: headers in `tests/include`, implementations in `tests/src`. One `TEST_CASE` per tested unit with `SECTION`s for the individual behaviours; keep a test file near 120 lines and assert only the behaviour that matters. The suite compiles only part of `inference/src`, so a green suite never proves the inference library builds: build with `--inference` as well after touching it.
 - Dependencies link statically on Windows through `x64-windows-static-md` and on Linux through the project triplet `x64-linux-static` in `cmake/triplets`, and `manotete_inference.dll` is the only runtime library shipped with the game. Enable only the features each dependency needs and disable everything else: SDL3 builds through the overlay port `cmake/overlay-ports/sdl3` with rendering, gamepads, haptics, HIDAPI, sensors, power, camera and DirectX disabled, while OpenGL support must stay.
 - Everything needed to run goes to `dist` inside the build directory (e.g. `build/clang-debug/dist`): executable, and, when inference is enabled, `manotete_inference.dll` and `models`. Run the program straight from `dist`. The default native build excludes inference: no dll and no models. `python scripts/build.py --inference` builds the dll and downloads missing models from HuggingFace into the gitignored `assets/models`, then syncs them into `dist/models` after the build.
 - The version number is written once, in the CMake `project` declaration, and injected at build time as `MANOTETE_PROJECT_VERSION`; the UI display, the asset-extraction check and the online handshake's full-string comparison read it. Android's `versionName` is maintained by Gradle itself.
@@ -134,6 +136,7 @@
 - Disabled controls stop hover and press animation uniformly inside the widgets; do not add separate graying styles at the screen layer.
 - The text input owns its caret and focus; use vertical padding so the content box equals the line height and the caret does not touch the border. Typing and pasting replace the selection before the length limit is checked, and a digits field filters only the incoming characters.
 - One control has one implementation: bind the toolkit widget instead of drawing a copy. In particular the toolkit owns the only multi-line text editor (`text_area`), so a screen with wrapped text binds it and never implements its own caret, selection, scrolling or undo.
+- `theme::rgb` is a plain function, so the theme's colour constants stay `const` instead of `inline constexpr`; they are the only exception to declaring a compile-time constant as `constexpr`.
 
 ## Cards
 

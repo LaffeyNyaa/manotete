@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -142,9 +144,25 @@ bool service_failed(const nlohmann::json &body, std::string &out_message) {
 
 bool supported_language_hint(const std::string &hint) {
     return !hint.empty() &&
-           std::find(dashscope_tts_language_hints.begin(),
-                     dashscope_tts_language_hints.end(),
-                     hint) != dashscope_tts_language_hints.end();
+           std::ranges::find(dashscope_tts_language_hints, hint) !=
+               dashscope_tts_language_hints.end();
+}
+
+void assign_string_field(const nlohmann::json &object, const char *key,
+                         std::string &out) {
+    if (object.contains(key) && object[key].is_string()) {
+        out = object[key].get<std::string>();
+    }
+}
+
+dashscope_voice_entry voice_entry_of(const nlohmann::json &item) {
+    dashscope_voice_entry entry;
+
+    assign_string_field(item, "voice_id", entry.voice_id);
+    assign_string_field(item, "target_model", entry.target_model);
+    assign_string_field(item, "status", entry.status);
+
+    return entry;
 }
 
 nlohmann::json customization_post(const http_client &http,
@@ -335,7 +353,11 @@ bool dashscope_client::tts_stream(
         }
 
         return any_samples;
+    } catch (const std::exception &error) {
+        request_detail::log_unexpected(error);
+        return false;
     } catch (...) {
+        request_detail::log_unexpected();
         return false;
     }
 }
@@ -379,42 +401,31 @@ bool dashscope_client::translate(
         parameters["result_format"] = "message";
         body["parameters"] = std::move(parameters);
 
-        std::string response;
+        const request_detail::json_exchange exchange =
+            request_detail::exchange_json(
+                impl_->http,
+                request_detail::json_request(base_url, translation_path,
+                                             api_key, body),
+                cancelled);
 
-        const http_result result = impl_->http.post(
-            request_detail::json_request(base_url, translation_path, api_key,
-                                         body),
-            cancelled,
-            [&response](std::string_view bytes) { response.append(bytes); });
-
-        if (result.cancelled || !result.completed) {
-            return false;
-        }
-
-        if (cancelled && cancelled()) {
-            return false;
-        }
-
-        const nlohmann::json parsed =
-            nlohmann::json::parse(response, nullptr, false);
-
-        if (parsed.is_discarded() ||
-            request_detail::status_failed(result.status)) {
+        if (!exchange.completed) {
             return false;
         }
 
         std::string failure_message;
 
-        if (service_failed(parsed, failure_message)) {
+        if (service_failed(exchange.body, failure_message)) {
             return false;
         }
 
         const nlohmann::json *choices = nullptr;
 
-        if (parsed.contains("choices") && parsed["choices"].is_array()) {
-            choices = &parsed["choices"];
-        } else if (parsed.contains("output") && parsed["output"].is_object()) {
-            const nlohmann::json &output = parsed["output"];
+        if (exchange.body.contains("choices") &&
+            exchange.body["choices"].is_array()) {
+            choices = &exchange.body["choices"];
+        } else if (exchange.body.contains("output") &&
+                   exchange.body["output"].is_object()) {
+            const nlohmann::json &output = exchange.body["output"];
 
             if (output.contains("text") && output["text"].is_string()) {
                 out_text = output["text"].get<std::string>();
@@ -445,7 +456,11 @@ bool dashscope_client::translate(
 
         out_text = reply["content"].get<std::string>();
         return true;
+    } catch (const std::exception &error) {
+        request_detail::log_unexpected(error);
+        return false;
     } catch (...) {
+        request_detail::log_unexpected();
         return false;
     }
 }
@@ -498,29 +513,14 @@ dashscope_client::voice_list(const std::string &api_key,
         const nlohmann::json &output = parsed["output"];
 
         if (output.contains("voice_list") && output["voice_list"].is_array()) {
-            for (const nlohmann::json &item : output["voice_list"]) {
-                if (!item.is_object()) {
-                    continue;
-                }
+            const nlohmann::json &voice_list = output["voice_list"];
 
-                dashscope_voice_entry entry;
+            std::ranges::copy(
+                voice_list | std::views::filter([](const nlohmann::json &item) {
+                    return item.is_object();
+                }) | std::views::transform(voice_entry_of),
 
-                if (item.contains("voice_id") && item["voice_id"].is_string()) {
-                    entry.voice_id = item["voice_id"].get<std::string>();
-                }
-
-                if (item.contains("target_model") &&
-                    item["target_model"].is_string()) {
-                    entry.target_model =
-                        item["target_model"].get<std::string>();
-                }
-
-                if (item.contains("status") && item["status"].is_string()) {
-                    entry.status = item["status"].get<std::string>();
-                }
-
-                entries.push_back(std::move(entry));
-            }
+                std::back_inserter(entries));
         }
 
         bool more_pages = false;

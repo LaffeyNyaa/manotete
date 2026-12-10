@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <new>
 #include <utility>
@@ -29,7 +30,7 @@ bool load_procs() {
         void **target;
     };
 
-    static const gl_proc procs[] = {
+    static constexpr gl_proc procs[] = {
         {"glCreateShader", reinterpret_cast<void **>(&gl_create_shader)},
         {"glShaderSource", reinterpret_cast<void **>(&gl_shader_source)},
         {"glCompileShader", reinterpret_cast<void **>(&gl_compile_shader)},
@@ -162,24 +163,24 @@ display_registry &displays() {
 }
 
 bool init_display(gpu_gl *gl) {
-    static const EGLint config_attribs[] = {EGL_SURFACE_TYPE,
-                                            EGL_PBUFFER_BIT,
-                                            EGL_RENDERABLE_TYPE,
-                                            EGL_OPENGL_BIT,
-                                            EGL_RED_SIZE,
-                                            8,
-                                            EGL_GREEN_SIZE,
-                                            8,
-                                            EGL_BLUE_SIZE,
-                                            8,
-                                            EGL_ALPHA_SIZE,
-                                            8,
-                                            EGL_NONE};
+    static constexpr EGLint config_attribs[] = {EGL_SURFACE_TYPE,
+                                                EGL_PBUFFER_BIT,
+                                                EGL_RENDERABLE_TYPE,
+                                                EGL_OPENGL_BIT,
+                                                EGL_RED_SIZE,
+                                                8,
+                                                EGL_GREEN_SIZE,
+                                                8,
+                                                EGL_BLUE_SIZE,
+                                                8,
+                                                EGL_ALPHA_SIZE,
+                                                8,
+                                                EGL_NONE};
 
-    static const EGLint fallback_attribs[] = {EGL_RENDERABLE_TYPE,
-                                              EGL_OPENGL_BIT, EGL_NONE};
+    static constexpr EGLint fallback_attribs[] = {EGL_RENDERABLE_TYPE,
+                                                  EGL_OPENGL_BIT, EGL_NONE};
 
-    static const EGLint context_attribs[] = {
+    static constexpr EGLint context_attribs[] = {
         EGL_CONTEXT_MAJOR_VERSION,
         4,
         EGL_CONTEXT_MINOR_VERSION,
@@ -344,12 +345,15 @@ bool gl_ensure_current(gpu_gl *gl) {
 }
 
 bool gl_backend_create(backend_state *state) {
-    auto *gl = new (std::nothrow) gpu_gl();
+    std::unique_ptr<gpu_gl> owned;
 
-    if (gl == nullptr) {
+    try {
+        owned = std::make_unique<gpu_gl>();
+    } catch (const std::bad_alloc &) {
         return false;
     }
 
+    gpu_gl *const gl = owned.release();
     state->platform = gl;
 
     if (!init_display(gl)) {
@@ -383,6 +387,8 @@ void gl_backend_destroy(backend_state *state) {
         return;
     }
 
+    std::unique_ptr<gpu_gl> owned(gl);
+
     if (gl_ensure_current(gl)) {
         if (gl->params != 0) {
             gl_delete_buffers(1, &gl->params);
@@ -408,7 +414,7 @@ void gl_backend_destroy(backend_state *state) {
         displays().release(gl->display);
     }
 
-    delete gl;
+    owned.reset();
     state->platform = nullptr;
 }
 
@@ -434,7 +440,7 @@ void gl_fingerprint(const backend_state *state, std::uint64_t *out_hash) {
     *out_hash = hash(&gl->adapter_total, sizeof(gl->adapter_total), *out_hash);
 }
 
-const backend backend_ops = {
+constexpr backend backend_ops = {
     gl_backend_create,       gl_backend_destroy, gl_buffer_create,
     gl_buffer_destroy,       gl_buffer_upload,   gl_buffer_download,
     gl_kernel_compile,       gl_kernel_destroy,  gl_kernel_binary_export,

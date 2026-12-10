@@ -24,6 +24,22 @@ bool is_content_uri(const std::string &path) {
     return path.rfind("content://", 0) == 0;
 }
 
+/** Keeps the temporary names unique within one run, because two exports can
+    stamp the same clock tick. */
+class temp_name_counter {
+  public:
+    unsigned next() { return counter_.fetch_add(1); }
+
+  private:
+    std::atomic<unsigned> counter_{0};
+};
+
+temp_name_counter &temp_names() {
+    static temp_name_counter instance;
+
+    return instance;
+}
+
 std::string make_temp_path() {
     const std::string directory = platform::pref_directory();
 
@@ -31,13 +47,11 @@ std::string make_temp_path() {
         return {};
     }
 
-    static std::atomic<unsigned> counter{0};
-
     const auto stamp =
         std::chrono::steady_clock::now().time_since_epoch().count();
 
     const std::string name = "video-" + std::to_string(stamp) + "-" +
-                             std::to_string(counter.fetch_add(1)) + ".mp4";
+                             std::to_string(temp_names().next()) + ".mp4";
 
     return platform::file::join(directory, name);
 }

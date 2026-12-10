@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <memory>
+#include <numeric>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -273,22 +276,27 @@ int tone_count() { return static_cast<int>(data::tts_tone::Count); }
     language changes. */
 std::shared_ptr<const std::vector<std::string>>
 cached_tone_options(script_state &view) {
+    const auto tones = std::views::iota(0, tone_count());
+
     std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
-    for (int value = 0; value < tone_count(); ++value) {
-        key = engine::core::fnv1a(
-            data::tts_tone_label(static_cast<data::tts_tone>(value)), key);
-    }
+    key = std::accumulate(
+        std::ranges::begin(tones), std::ranges::end(tones), key,
+        [](std::uint64_t value, int tone) {
+            return engine::core::fnv1a(
+                data::tts_tone_label(static_cast<data::tts_tone>(tone)), value);
+        });
 
     if (view.tone_options == nullptr || view.tone_options_key != key) {
         std::vector<std::string> options;
 
         options.reserve(static_cast<std::size_t>(tone_count()));
 
-        for (int value = 0; value < tone_count(); ++value) {
-            options.emplace_back(
-                data::tts_tone_label(static_cast<data::tts_tone>(value)));
-        }
+        std::ranges::transform(
+            tones, std::back_inserter(options), [](int tone) {
+                return std::string(
+                    data::tts_tone_label(static_cast<data::tts_tone>(tone)));
+            });
 
         view.tone_options = std::make_shared<const std::vector<std::string>>(
             std::move(options));

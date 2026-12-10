@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -191,17 +192,19 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
 
     reset_generation(state, run);
 
-    float *rows = nullptr;
+    float *raw_rows = nullptr;
 
     const float *speaker_row = speaker.empty() ? nullptr : speaker.data();
 
     const int row_count = backbone_build_prompt(
         bb, state.tokens, std::string(text).c_str(),
-        std::string(language).c_str(), speaker_row, &rows);
+        std::string(language).c_str(), speaker_row, &raw_rows);
 
     if (row_count < 0) {
         throw std::runtime_error("failed to build the synthesis prompt");
     }
+
+    std::unique_ptr<float[]> rows(raw_rows);
 
     host_pool &pool = *run.host;
 
@@ -224,7 +227,7 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
         weight_row(bb.token_embd, static_cast<std::uint64_t>(n_embd),
                    static_cast<std::uint64_t>(state.tokens.tts_pad), pad_row);
 
-        if (backbone_prefill(bb, run, rows, row_count,
+        if (backbone_prefill(bb, run, rows.get(), row_count,
                              prompt_prefix_rows(speaker_row), h_state,
                              logits) != 0) {
             throw std::runtime_error("backbone prefill failed");
@@ -285,12 +288,12 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
             throw std::runtime_error("synthesis produced no frames");
         }
     } catch (...) {
-        delete[] rows;
+        rows.reset();
         state.arena.reset();
         throw;
     }
 
-    delete[] rows;
+    rows.reset();
     state.arena.reset();
     return generated_frames{codes, frame_count, completed};
 }

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,9 +24,11 @@
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/map_edit_actions.h"
 #include "manotete/game/ui/map_edit_canvas.h"
 #include "manotete/game/ui/map_edit_layout.h"
+#include "manotete/game/ui/map_edit_meta.h"
 #include "manotete/game/ui/map_links.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_assets.h"
@@ -37,122 +40,13 @@ namespace manotete::game::ui {
 namespace {
 
 using engine::i18n::tr;
-using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
-using engine::ui::rgb;
-using engine::ui::text_align;
-using engine::ui::text_style;
 using engine::ui::widget_key;
 
 constexpr float body_top_gap = 16.0f;
 constexpr float meta_share = 0.33f;
 constexpr float canvas_gap = 12.0f;
-constexpr float meta_padding = 16.0f;
-constexpr float thumb_size = 160.0f;
-constexpr int thumb_image_radius = 9;
-
-constexpr float meta_name_top = row_gap;
-
-constexpr float meta_thumb_row_top =
-    meta_name_top + engine::ui::row_height + row_gap;
-
-// The background block hangs a caption band and a fixed number of text lines
-// at the end of the rows, under the spawn point row or the no-scenes hint; the
-// box height only exists once the text engine has baked its line height, so
-// the block's top is computed at draw time.
-constexpr int meta_background_lines = 7;
-
-constexpr float meta_thumb_top =
-    meta_thumb_row_top + engine::ui::row_height + row_gap;
-
-constexpr float meta_music_top =
-    meta_thumb_top + thumb_size + engine::ui::theme::stroke * 2.0f + row_gap;
-
-constexpr float meta_spawn_top =
-    meta_music_top + engine::ui::row_height + row_gap;
-
-constexpr float meta_empty_gap = 8.0f;
-
-/** Shows the localized reason a rename was rejected in the shared error dialog
-    and clears the inline message, which remains for the editor's other
-    failures: the field is already back to the stored name, so a line about the
-    rejected text would point at text the player can no longer see. */
-void report_name_error(core::state &game, std::string_view reason,
-                       const std::string &name) {
-    game.map_editor.message[0] = '\0';
-
-    const std::string title(tr(engine::i18n::key::mapEdit));
-
-    const std::string message = engine::i18n::format(reason, name.c_str());
-
-    show_error(game, title, message);
-}
-
-/** Commits the name field once it loses focus or its edit is submitted; the
-    rename moves the folder and follows into every reference, or changes
-    nothing, puts the stored name back and reports why in the error dialog. */
-void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
-    const std::string_view raw{view.name.data()};
-
-    if (raw == map_data.name) {
-        return;
-    }
-
-    const std::string value = data::name_trim(raw);
-
-    if (value == map_data.name && value == map_data.id) {
-        store_text(view.name.data(), view.name.size(), map_data.name);
-
-        return;
-    }
-
-    const std::string old_id = map_data.id;
-
-    const std::string_view failure =
-        data::map_rename(*game.data, game.map_editor.map_index, value);
-
-    if (!failure.empty()) {
-        store_text(view.name.data(), view.name.size(), map_data.name);
-
-        report_name_error(game, failure, value);
-
-        return;
-    }
-
-    game.map_editor.message[0] = '\0';
-
-    if (old_id != map_data.id) {
-        const auto remembered = game.map_editor.floor_memory.find(old_id);
-
-        if (remembered != game.map_editor.floor_memory.end()) {
-            const float floor = remembered->second;
-            game.map_editor.floor_memory.erase(remembered);
-            game.map_editor.floor_memory[map_data.id] = floor;
-        }
-    }
-
-    store_text(view.name.data(), view.name.size(), map_data.name);
-}
-
-/** Commits the background field once it loses focus; the text is free-form, so
-    it stores verbatim and rewrites the map's JSON without the rename cascade.
- */
-void commit_map_background(core::state &game, map_state &view,
-                           data::map &map_data) {
-    const std::string value =
-        buffer_text(view.background.data(), view.background.size());
-
-    view.background_edited = false;
-
-    if (value == map_data.background) {
-        return;
-    }
-
-    map_data.background = value;
-    view.background_sync = value;
-    game.data->map_save(map_data);
-}
 
 map_layout measure_layout(const frame_state &frame) {
     const rect area = page_body(frame, body_top_gap);
@@ -187,276 +81,10 @@ int scene_at(const std::vector<link_card> &places, float x, float y) {
     return -1;
 }
 
-void draw_meta(core::state &game, frame_state &frame, map_state &view,
-               core::map_editor_state &editor, const map_layout &layout,
-               data::map &map_data, bool assets_ready) {
-    const rect area = layout.meta_content;
-    const std::string_view message{editor.message.data()};
-
-    text_style muted_style = engine::ui::make_text_style(
-        engine::ui::theme::body_size, engine::ui::theme::secondary);
-
-    muted_style.wrap = true;
-
-    const float muted_height =
-        map_data.scenes.empty()
-            ? frame.text->measure_height(tr(engine::i18n::key::mapNoScenes),
-                                         muted_style, area.w)
-            : 0.0f;
-
-    // The box wraps `meta_background_lines` lines of the body font, so its
-    // height depends on the line height the current font bakes.
-    text_style background_style = engine::ui::make_text_style(
-        engine::ui::theme::body_size, engine::ui::theme::body_text,
-        text_align::Left);
-
-    background_style.wrap = true;
-
-    const float background_box_height =
-        static_cast<float>(meta_background_lines) *
-            frame.text->line_height(background_style) +
-        static_cast<float>(meta_background_lines - 1) *
-            background_style.line_gap +
-        2.0f * engine::ui::text_box_padding_y;
-
-    float background_top = meta_spawn_top + engine::ui::row_height + row_gap;
-
-    if (map_data.scenes.empty()) {
-        background_top = meta_music_top + engine::ui::row_height +
-                         meta_empty_gap + muted_height + row_gap;
-    }
-
-    float content_height =
-        background_top + engine::ui::row_height + background_box_height;
-
-    text_style message_style = engine::ui::make_text_style(
-        engine::ui::theme::body_size, engine::ui::theme::secondary);
-
-    message_style.wrap = true;
-
-    const float message_height =
-        message.empty()
-            ? 0.0f
-            : frame.text->measure_height(message, message_style, area.w);
-
-    const float message_top = content_height + row_gap;
-
-    if (!message.empty()) {
-        content_height += row_gap + message_height;
-    }
-
-    frame.draw->fill_rounded(layout.meta, canvas_face,
-                             corners{engine::ui::theme::panel_radius});
-
-    frame.draw->stroke(layout.meta, engine::ui::theme::border,
-                       corners{engine::ui::theme::panel_radius},
-
-                       engine::ui::theme::stroke);
-
-    const engine::ui::widget_id background_id = widget_key("map-background");
-
-    const float offset = engine::ui::scroll_area(
-        frame, widget_key("map-meta"), layout.meta_scroll, content_height);
-
-    const float top = area.y - offset;
-
-    const row_boxes name_row = split_row(area, top + meta_name_top);
-
-    field_label(frame, name_row.label, tr(engine::i18n::key::mapName), 1.0f,
-                field_caption_shift);
-
-    const engine::ui::text_input_result name_result =
-        text_field(frame, widget_key("map-name"), name_row.control, view.name);
-
-    if (name_result.submitted) {
-        frame.consume_key(SDLK_RETURN);
-        frame.consume_key(SDLK_KP_ENTER);
-    }
-
-    if (name_result.submitted || !name_result.focused) {
-        commit_map_name(game, view, map_data);
-    }
-
-    const row_boxes thumb_row = split_row(area, top + meta_thumb_row_top);
-    field_label(frame, thumb_row.label, tr(engine::i18n::key::mapThumbnail));
-
-    const std::string_view upload = tr(engine::i18n::key::mapUploadThumbnail);
-    const float upload_width = button_width(frame, upload);
-
-    if (engine::ui::button(frame, widget_key("map-thumb-upload"),
-
-                           {thumb_row.control.x, thumb_row.control.y,
-                            upload_width, engine::ui::row_height},
-
-                           upload)) {
-        core::open_dialog(game, core::dialog_kind::MapThumbnail,
-                          engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
-    }
-
-    const rect thumb{area.x, top + meta_thumb_top,
-                     thumb_size + engine::ui::theme::stroke * 2.0f,
-                     thumb_size + engine::ui::theme::stroke * 2.0f};
-
-    frame.draw->fill_rounded(thumb, engine::ui::theme::surface,
-                             corners{engine::ui::theme::card_radius});
-
-    frame.draw->stroke(thumb, engine::ui::theme::border,
-                       corners{engine::ui::theme::card_radius},
-
-                       engine::ui::theme::stroke);
-
-    if (!assets_ready) {
-        label(frame, thumb.inset(engine::ui::theme::stroke),
-              tr(engine::i18n::key::loadingTitle), engine::ui::theme::body_size,
-              engine::ui::theme::secondary, text_align::Center);
-    } else {
-        engine::ui::image_style photo;
-        photo.tint = rgb(0xFFFFFF).scaled_alpha(view.canvas_fade.current);
-        photo.radius = corners{static_cast<float>(thumb_image_radius)};
-        photo.cover = true;
-
-        draw_image(frame, load_image(game, map_data.thumbnail),
-                   thumb.inset(engine::ui::theme::stroke), photo);
-    }
-
-    const row_boxes music_row = split_row(area, top + meta_music_top);
-    field_label(frame, music_row.label, tr(engine::i18n::key::mapMusic));
-
-    const std::string_view manage = tr(engine::i18n::key::mapManageMusic);
-    const float manage_width = button_width(frame, manage);
-
-    if (engine::ui::button(frame, widget_key("map-music-manage"),
-
-                           {music_row.control.right() - manage_width,
-                            music_row.control.y, manage_width,
-                            engine::ui::row_height},
-
-                           manage)) {
-        editor.music_modal_open = true;
-    }
-
-    panel_block covered(frame);
-
-    if (map_data.scenes.empty()) {
-        label(frame,
-
-              {area.x,
-               top + meta_music_top + engine::ui::row_height + meta_empty_gap,
-               area.w, muted_height},
-
-              tr(engine::i18n::key::mapNoScenes), engine::ui::theme::body_size,
-              engine::ui::theme::secondary, text_align::Left);
-    } else {
-        const row_boxes spawn_row = split_row(area, top + meta_spawn_top);
-
-        field_label(frame, spawn_row.label,
-                    tr(engine::i18n::key::mapSpawnPoint), 1.0f,
-                    field_caption_shift);
-
-        const int scene_count = static_cast<int>(map_data.scenes.size());
-        int selected = std::clamp(map_data.spawn_scene, 0, scene_count - 1);
-        const engine::ui::widget_id spawn_id = widget_key("dd-spawn");
-
-        engine::ui::dropdown_button(
-            frame, spawn_id, spawn_row.control,
-            map_data.scenes[static_cast<std::size_t>(selected)].name,
-            view.spawn_open);
-
-        if (view.spawn_open || frame.state(spawn_id).reveal > 0.0f) {
-            std::vector<std::string> options;
-            options.reserve(map_data.scenes.size());
-
-            for (const data::scene &item : map_data.scenes) {
-                options.push_back(item.name);
-            }
-
-            covered.cover(view.spawn_open, spawn_row.control, options.size());
-
-            const int picked =
-                dropdown_animated(frame, spawn_id, spawn_row.control, options,
-                                  selected, view.spawn_open);
-
-            if (picked >= 0) {
-                map_data.spawn_scene = picked;
-                game.data->map_save(map_data);
-            }
-        }
-    }
-
-    // The map's background is the buffer's to lose: refill it only when the
-    // stored text changed underneath, and commit on focus loss like the name
-    // field, so typing never rewrites the map's JSON every frame.
-    if (view.background_sync != map_data.background) {
-        store_text(view.background.data(), view.background.size(),
-                   map_data.background);
-
-        view.background_sync = map_data.background;
-        view.background_edited = false;
-    }
-
-    field_label(frame,
-                {area.x, top + background_top, area.w, engine::ui::row_height},
-
-                tr(engine::i18n::key::mapBackground));
-
-    const rect background_box{area.x,
-                              top + background_top + engine::ui::row_height,
-                              area.w, background_box_height};
-
-    std::string background_value =
-        buffer_text(view.background.data(), view.background.size());
-
-    const engine::ui::text_input_result background_result =
-        engine::ui::text_area(frame, background_id, background_box,
-                              background_value, view.background.size() - 1);
-
-    if (background_result.changed) {
-        store_text(view.background.data(), view.background.size(),
-                   background_value);
-
-        view.background_edited = true;
-    }
-
-    if (view.background_edited && !background_result.focused) {
-        commit_map_background(game, view, map_data);
-    }
-
-    const std::string_view shown_message{editor.message.data()};
-
-    if (!shown_message.empty()) {
-        frame.text->draw(*frame.draw, shown_message,
-                         {area.x, top + message_top, area.w, message_height},
-
-                         message_style);
-    }
-
-    engine::ui::scroll_area_end(frame, widget_key("map-meta"),
-                                layout.meta_scroll, content_height, offset);
-}
-
-} // namespace
-
-void draw_map_edit(core::state &game) {
-    frame_state &frame = game.ui->frame();
-    core::map_editor_state &editor = game.map_editor;
-    data::map *map_data = editor::current_map(game);
-
-    if (map_data == nullptr) {
-        frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
-        editor::enter_map_list(game);
-
-        return;
-    }
-
-    if (!game.map_view) {
-        game.map_view = std::make_unique<map_state>();
-    }
-
-    map_state &view = *game.map_view;
-    const map_layout layout = measure_layout(frame);
-
-    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
-
+/** Whether the map's art is in VRAM; the fade waits for it so the canvas does
+    not pop in after the transition. */
+bool sync_canvas_assets(core::state &game, frame_state &frame,
+                        map_state &view) {
     bool assets_ready = view.canvas_ready;
 
     if (!assets_ready) {
@@ -467,6 +95,13 @@ void draw_map_edit(core::state &game) {
     view.canvas_fade.target = assets_ready ? 1.0f : 0.0f;
     advance_fade(frame, view.canvas_fade);
 
+    return assets_ready;
+}
+
+/** Drops the scene cards, the open dropdowns and any music audition of the map
+    the editor left, so a newly opened map does not inherit them. */
+void sync_editor_state(core::state &game, core::map_editor_state &editor,
+                       map_state &view, data::map &map_data) {
     if (view.synced_map != editor.map_index || !view.meta_ready) {
         view.lines.clear();
         view.floor_open = false;
@@ -479,16 +114,21 @@ void draw_map_edit(core::state &game) {
         editor.music_modal_open = false;
     }
 
-    sync_meta(game, view, editor, *map_data);
+    sync_meta(game, view, editor, map_data);
 
     if (editor.has_floor) {
-        editor.floor_memory[map_data->id] = editor.floor_y;
+        editor.floor_memory[map_data.id] = editor.floor_y;
     }
 
     if (!editor.music_modal_open && editor.music_preview_index != SIZE_MAX) {
         stop_music_preview(game);
     }
+}
 
+/** Advances the four modal fades and reports whether one of them blocks the
+    editor underneath. */
+bool advance_modals(core::state &game, frame_state &frame,
+                    core::map_editor_state &editor, map_state &view) {
     const bool delete_open = game.delete_confirm_open;
 
     const bool message_open =
@@ -503,48 +143,45 @@ void draw_map_edit(core::state &game) {
     advance_fade(frame, view.music_modal);
     advance_fade(frame, view.package_message_modal);
 
-    const bool blocking = delete_open || view.delete_modal.current > 0.0f ||
-                          editor.music_modal_open ||
-                          view.music_modal.current > 0.0f || message_open ||
-                          view.package_message_modal.current > 0.0f;
+    return delete_open || view.delete_modal.current > 0.0f ||
+           editor.music_modal_open || view.music_modal.current > 0.0f ||
+           message_open || view.package_message_modal.current > 0.0f;
+}
 
-    if (!frame.blocked && consume_escape(frame) && game.import_job == nullptr &&
-        !game.package_busy) {
-        if (delete_open) {
-            game.delete_confirm_open = false;
-        } else if (game.package_modal_active != core::package_modal::None) {
-            core::close_package_modal(game);
-        } else if (editor.music_modal_open || view.music_modal.current > 0.0f) {
-            editor.music_modal_open = false;
-        } else if (editor.context_menu_open) {
-            editor.context_menu_open = false;
-        } else if (view.floor_open || view.spawn_open) {
-            view.floor_open = false;
-            view.spawn_open = false;
-        } else if (frame.focus_id != 0) {
-            frame.focus_id = 0;
-        } else {
-            editor.panning = false;
-            editor.context_menu_open = false;
-            view.floor_open = false;
-            view.spawn_open = false;
-            stop_music_preview(game);
-            core::set_screen(game, core::screen::MapList);
-        }
+/** Escape closes the topmost layer, and the last layer leaves the screen. */
+void handle_escape(core::state &game, frame_state &frame,
+                   core::map_editor_state &editor, map_state &view) {
+    if (frame.blocked || !consume_escape(frame) || game.import_job != nullptr ||
+        game.package_busy) {
+        return;
     }
 
-    std::optional<input_block> guard;
-
-    if (blocking) {
-        guard.emplace(frame);
+    if (game.delete_confirm_open) {
+        game.delete_confirm_open = false;
+    } else if (game.package_modal_active != core::package_modal::None) {
+        core::close_package_modal(game);
+    } else if (editor.music_modal_open || view.music_modal.current > 0.0f) {
+        editor.music_modal_open = false;
+    } else if (editor.context_menu_open) {
+        editor.context_menu_open = false;
+    } else if (view.floor_open || view.spawn_open) {
         view.floor_open = false;
         view.spawn_open = false;
-
-        if (delete_open || message_open) {
-            editor.context_menu_open = false;
-        }
+    } else if (frame.focus_id != 0) {
+        frame.focus_id = 0;
+    } else {
+        editor.panning = false;
+        editor.context_menu_open = false;
+        view.floor_open = false;
+        view.spawn_open = false;
+        stop_music_preview(game);
+        core::set_screen(game, core::screen::MapList);
     }
+}
 
+void draw_header(core::state &game, frame_state &frame,
+                 core::map_editor_state &editor, map_state &view,
+                 data::map &map_data) {
     const std::string_view export_label = tr(engine::i18n::key::commonExport);
     const float export_width = button_width(frame, export_label);
 
@@ -563,39 +200,63 @@ void draw_map_edit(core::state &game) {
         core::open_save_dialog(
             game, core::dialog_kind::MapExport,
             engine::i18n::key::packageFilterMap, "manotetemap",
-            core::package_export_filename(map_data->name, map_data->id,
+            core::package_export_filename(map_data.name, map_data.id,
                                           data::map_package_extension));
     }
+}
 
-    draw_meta(game, frame, view, editor, layout, *map_data, assets_ready);
-    sync_canvas(frame, view, editor, *map_data);
+/** The two overlay boxes the canvas draws above the map itself. */
+struct canvas_boxes {
+    rect floor;
+    rect coordinates;
+};
 
-    const rect floor_box{layout.canvas_inner.x + floor_left,
-                         layout.canvas_inner.y + floor_top, floor_width,
-                         engine::ui::row_height};
+canvas_boxes overlay_boxes(const map_layout &layout) {
+    const rect floor{layout.canvas_inner.x + floor_left,
+                     layout.canvas_inner.y + floor_top, floor_width,
+                     engine::ui::row_height};
 
-    const rect coordinates_box{layout.canvas_inner.right() - coordinates_right -
-                                   coordinates_width,
-                               layout.canvas_inner.y + coordinates_top,
-                               coordinates_width, coordinates_height};
+    const rect coordinates{layout.canvas_inner.right() - coordinates_right -
+                               coordinates_width,
+                           layout.canvas_inner.y + coordinates_top,
+                           coordinates_width, coordinates_height};
 
-    panel_block floor_covered(frame);
+    return {floor, coordinates};
+}
 
-    if (assets_ready) {
-        floor_covered.cover(view.floor_open, floor_box, view.floors.size());
-    }
+/** Whether the pointer is over the canvas at all, and whether it is over the
+   map itself rather than over a dropdown or the zoom readout. */
+struct canvas_hover {
+    bool area = false;
+    bool pointing = false;
+};
 
-    const bool area_hover = frame.interactive && !frame.blocked &&
-                            assets_ready &&
-                            layout.canvas_hot.contains(frame.mouse);
+canvas_hover canvas_target(frame_state &frame, const map_layout &layout,
+                           const canvas_boxes &boxes, bool assets_ready) {
+    const bool area = frame.interactive && !frame.blocked && assets_ready &&
+                      layout.canvas_hot.contains(frame.mouse);
 
-    const bool pointing = area_hover && !floor_box.contains(frame.mouse) &&
-                          !coordinates_box.contains(frame.mouse);
+    const bool pointing = area && !boxes.floor.contains(frame.mouse) &&
+                          !boxes.coordinates.contains(frame.mouse);
 
-    const float unit = editor::map_scale * editor.zoom_shown;
+    return {area, pointing};
+}
+
+/** The pointer in map layout coordinates, reported together with the zoom ratio
+    the camera and the scene cards are placed with. */
+struct canvas_pointer {
+    float x;
+    float y;
+    float ratio;
+};
+
+/** A pinch or the wheel zooms around its anchor, and the pan follows the anchor
+    so the point under the fingers stays put while the zoom eases in. */
+void apply_zoom(frame_state &frame, core::map_editor_state &editor,
+                const map_layout &layout, const canvas_hover &hover) {
     const float previous_zoom = editor.zoom_shown;
 
-    if (area_hover && !editor.context_menu_open && frame.touch.pinching &&
+    if (hover.area && !editor.context_menu_open && frame.touch.pinching &&
         frame.touch.zoom_scale > 0.0f) {
         const float target = std::clamp(editor.zoom * frame.touch.zoom_scale,
                                         editor::zoom_min, editor::zoom_max);
@@ -611,7 +272,7 @@ void draw_map_edit(core::state &game) {
         }
     }
 
-    if (area_hover && !editor.context_menu_open && !frame.wheel_used &&
+    if (hover.area && !editor.context_menu_open && !frame.wheel_used &&
         frame.wheel != 0.0f) {
         const float target =
             std::clamp(editor.zoom * std::pow(editor::zoom_step, frame.wheel),
@@ -640,8 +301,13 @@ void draw_map_edit(core::state &game) {
         editor.pan_y = editor.zoom_anchor_y +
                        (editor.pan_y - editor.zoom_anchor_y) * zoom_ratio;
     }
+}
 
-    if (pointing && !editor.context_menu_open && frame.middle_pressed) {
+/** The middle button holds a pan while it stays down, and one finger pans the
+   map under itself. */
+void apply_pan(frame_state &frame, core::map_editor_state &editor,
+               const canvas_hover &hover) {
+    if (hover.pointing && !editor.context_menu_open && frame.middle_pressed) {
         editor.panning = true;
         editor.drag_mouse_x = frame.mouse.x;
         editor.drag_mouse_y = frame.mouse.y;
@@ -658,10 +324,46 @@ void draw_map_edit(core::state &game) {
         }
     }
 
-    if (pointing && !editor.context_menu_open && frame.touch.panning) {
+    if (hover.pointing && !editor.context_menu_open && frame.touch.panning) {
         editor.pan_x += frame.touch.pan_delta.x;
         editor.pan_y += frame.touch.pan_delta.y;
     }
+}
+
+/** Right-clicking the canvas opens the context menu on the scene under the
+    pointer, storing both the menu's offset and the world position it maps to.
+ */
+void open_scene_menu(frame_state &frame, const map_state &view,
+                     core::map_editor_state &editor, const map_layout &layout,
+                     float unit, float layout_mouse_x, float layout_mouse_y,
+                     const canvas_hover &hover) {
+    if (!hover.pointing || editor.context_menu_open || !frame.right_pressed) {
+        return;
+    }
+
+    editor.context_menu_x = frame.mouse.x - layout.canvas_inner.x;
+    editor.context_menu_y = frame.mouse.y - layout.canvas_inner.y;
+
+    editor.context_scene_index =
+        scene_at(view.places, layout_mouse_x, layout_mouse_y);
+
+    editor.context_world_x = (editor.context_menu_x - editor.pan_x) / unit;
+
+    editor.context_world_z =
+        -(editor.context_menu_y - editor.pan_y - editor::map_top) / unit;
+
+    editor.context_menu_open = true;
+}
+
+/** The canvas gestures: a pinch or the wheel zooms around its anchor, the
+   middle button and one finger pan, and the right button opens the context menu
+   on the scene under the pointer. */
+canvas_pointer apply_canvas_input(frame_state &frame, const map_state &view,
+                                  core::map_editor_state &editor,
+                                  const map_layout &layout, float unit,
+                                  const canvas_hover &hover) {
+    apply_zoom(frame, editor, layout, hover);
+    apply_pan(frame, editor, hover);
 
     const float ratio = editor.zoom_shown / editor::zoom_max;
 
@@ -672,44 +374,120 @@ void draw_map_edit(core::state &game) {
                                   editor.pan_y - editor::map_top) /
                                  ratio;
 
-    if (pointing && !editor.context_menu_open && frame.right_pressed) {
-        editor.context_menu_x = frame.mouse.x - layout.canvas_inner.x;
-        editor.context_menu_y = frame.mouse.y - layout.canvas_inner.y;
+    open_scene_menu(frame, view, editor, layout, unit, layout_mouse_x,
+                    layout_mouse_y, hover);
 
-        editor.context_scene_index =
-            scene_at(view.places, layout_mouse_x, layout_mouse_y);
+    return {layout_mouse_x, layout_mouse_y, ratio};
+}
 
-        editor.context_world_x = (editor.context_menu_x - editor.pan_x) / unit;
-
-        editor.context_world_z =
-            -(editor.context_menu_y - editor.pan_y - editor::map_top) / unit;
-
-        editor.context_menu_open = true;
+/** Holds the canvas still while a modal is up: the guard blocks its input for
+   as long as it lives, and the dropdowns and the context menu close with it. */
+void hold_canvas(core::state &game, frame_state &frame,
+                 core::map_editor_state &editor, map_state &view,
+                 std::optional<input_block> &guard, bool blocking) {
+    if (!blocking) {
+        return;
     }
 
+    guard.emplace(frame);
+    view.floor_open = false;
+    view.spawn_open = false;
+
+    if (game.delete_confirm_open ||
+        game.package_modal_active == core::package_modal::Message) {
+        editor.context_menu_open = false;
+    }
+}
+
+/** Clicking a scene card opens the scene editor on it and closes whatever the
+    canvas had open. */
+void open_scene_at(core::state &game, frame_state &frame, map_state &view,
+                   core::map_editor_state &editor, bool pointing, int hovered) {
+    if (!pointing || !frame.mouse_released || frame.pressed_id != 0 ||
+        hovered < 0 || editor.context_menu_open) {
+        return;
+    }
+
+    editor.scene_index = static_cast<std::size_t>(hovered);
+    editor.panning = false;
+    editor.context_menu_open = false;
+    editor.adjacent_add_index = 0;
+    editor.adjacent_add_open = false;
+    editor.music_modal_open = false;
+    editor.message[0] = '\0';
+    view.floor_open = false;
+    view.spawn_open = false;
+    stop_music_preview(game);
+    core::set_screen(game, core::screen::SceneEdit);
+}
+
+} // namespace
+
+void draw_map_edit(core::state &game) {
+    frame_state &frame = game.ui->frame();
+    core::map_editor_state &editor = game.map_editor;
+    data::map *map_data = editor::current_map(game);
+
+    if (map_data == nullptr) {
+        frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+        editor::enter_map_list(game);
+
+        return;
+    }
+
+    if (!game.map_view) {
+        game.map_view = std::make_unique<map_state>();
+        game.map_view->background_edit_text.clear();
+    }
+
+    map_state &view = *game.map_view;
+    const map_layout layout = measure_layout(frame);
+
+    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+
+    const bool assets_ready = sync_canvas_assets(game, frame, view);
+
+    sync_editor_state(game, editor, view, *map_data);
+
+    const bool blocking = advance_modals(game, frame, editor, view);
+
+    handle_escape(game, frame, editor, view);
+
+    std::optional<input_block> guard;
+
+    hold_canvas(game, frame, editor, view, guard, blocking);
+
+    draw_header(game, frame, editor, view, *map_data);
+
+    draw_meta(game, frame, view, editor, layout, *map_data, assets_ready);
+    sync_canvas(frame, view, editor, *map_data);
+
+    const canvas_boxes boxes = overlay_boxes(layout);
+
+    panel_block floor_covered(frame);
+
+    if (assets_ready) {
+        floor_covered.cover(view.floor_open, boxes.floor, view.floors.size());
+    }
+
+    const canvas_hover hover =
+        canvas_target(frame, layout, boxes, assets_ready);
+
+    const float unit = editor::map_scale * editor.zoom_shown;
+
+    const canvas_pointer pointer =
+        apply_canvas_input(frame, view, editor, layout, unit, hover);
+
     const int hovered =
-        pointing ? scene_at(view.places, layout_mouse_x, layout_mouse_y) : -1;
+        hover.pointing ? scene_at(view.places, pointer.x, pointer.y) : -1;
 
     const bool card_pressed =
         hovered >= 0 && frame.mouse_down && frame.pressed_id == 0;
 
-    if (pointing && frame.mouse_released && frame.pressed_id == 0 &&
-        hovered >= 0 && !editor.context_menu_open) {
-        editor.scene_index = static_cast<std::size_t>(hovered);
-        editor.panning = false;
-        editor.context_menu_open = false;
-        editor.adjacent_add_index = 0;
-        editor.adjacent_add_open = false;
-        editor.music_modal_open = false;
-        editor.message[0] = '\0';
-        view.floor_open = false;
-        view.spawn_open = false;
-        stop_music_preview(game);
-        core::set_screen(game, core::screen::SceneEdit);
-    }
+    open_scene_at(game, frame, view, editor, hover.pointing, hovered);
 
-    canvas_camera camera{layout.canvas_inner, editor.pan_x, editor.pan_y, ratio,
-                         view.canvas_fade.current};
+    canvas_camera camera{layout.canvas_inner, editor.pan_x, editor.pan_y,
+                         pointer.ratio, view.canvas_fade.current};
 
     draw_canvas_body(game, frame, view, *map_data, layout, camera, assets_ready,
                      hovered, card_pressed);

@@ -32,7 +32,6 @@ class recorder {
     recorder(const recorder &) = delete;
     recorder &operator=(const recorder &) = delete;
 
-    /** Captures a room snapshot. */
     void capture_room(const net::message_room_state &state);
 
     /** Captures an utterance; `scene` is the speaker's scene. */

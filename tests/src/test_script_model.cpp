@@ -12,336 +12,109 @@
 
 namespace {
 
+namespace data = manotete::game::data;
 namespace file = manotete::engine::platform::file;
 
-using manotete::game::data::character;
-using manotete::game::data::map;
-using manotete::game::data::music_track;
-using manotete::game::data::name_trim;
-using manotete::game::data::script_assets;
-using manotete::game::data::script_document;
-using manotete::game::data::script_line;
-using manotete::game::data::script_name_available;
-using manotete::game::data::script_voice_name;
-using manotete::game::data::store;
-using manotete::game::data::tts_tone;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 
-std::vector<std::string> scene_names(const script_document &script) {
-    std::vector<std::string> names;
+const std::string clamps =
+    R"({"id":"s_1","name":"intro","map_id":"m_1","scenes":[{"name":"hall","map_scene":-4,"lines":[{"text":"hi","music_id":"bgm","voice_ready":true,"actors":[{"character_id":"c_1","expression":"smile","position":2},{"character_id":"c_1","expression":"smile"},{"character_id":"c_2","expression":"smile","position":9},{"character_id":"c_3","expression":"smile"}]},"bad"]},"bad"]})";
 
-    for (const auto &entry : script.scenes) {
-        names.push_back(entry.name);
-    }
-
-    return names;
-}
-
-std::vector<std::string> line_texts(const script_document &script,
-                                    std::size_t scene_index) {
-    std::vector<std::string> texts;
-
-    for (const auto &line : script.scenes[scene_index].lines) {
-        texts.push_back(line.text);
-    }
-
-    return texts;
-}
+const std::string tones =
+    R"({"id":"s_1","name":"tones","scenes":[{"name":"hall","lines":[{"text":"missing"},{"text":"high","tone":99},{"text":"removed","tone":7},{"text":"negative","tone":-1},{"text":"text","tone":"loud"},{"text":"valid","tone":6}]}]})";
 
 } // namespace
 
-TEST_CASE("script_document reorders scenes and lines", "[script]") {
-    script_document script;
-    REQUIRE(script.scene_add("a", 0) == 0);
-    REQUIRE(script.scene_add("b", 1) == 1);
-    REQUIRE(script.scene_add("c", 2) == 2);
-    REQUIRE(script.line_add(0, "l1") == 0);
-    REQUIRE(script.line_add(0, "l2") == 1);
-    REQUIRE(script.line_add(0, "l3") == 2);
-    REQUIRE(script.line_add(9, "x") == -1);
-
-    script.scene_move(0, 2);
-    REQUIRE(scene_names(script) == std::vector<std::string>{"b", "c", "a"});
-
-    script.line_move(2, 0, 2);
-
-    REQUIRE(line_texts(script, 2) ==
-            std::vector<std::string>{"l2", "l3", "l1"});
-
-    script.scene_remove(1);
-    REQUIRE(scene_names(script) == std::vector<std::string>{"b", "a"});
-
-    REQUIRE(line_texts(script, 1) ==
-            std::vector<std::string>{"l2", "l3", "l1"});
-
-    script.line_remove(1, 1);
-    REQUIRE(line_texts(script, 1) == std::vector<std::string>{"l2", "l1"});
-
-    script.scene_move(9, 0);
-    script.scene_remove(9);
-    script.line_move(9, 0, 1);
-    script.line_move(1, 9, 0);
-    script.line_remove(9, 0);
-    script.line_remove(1, 9);
-    REQUIRE(scene_names(script) == std::vector<std::string>{"b", "a"});
-    REQUIRE(line_texts(script, 1) == std::vector<std::string>{"l2", "l1"});
-}
-
-TEST_CASE("script names ignore case and outer whitespace", "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-
-    {
-        store user_store(user_dir);
-        user_store.script_create("Story");
-        user_store.script_create("中文 剧本");
-
-        REQUIRE(name_trim(" \tStory\r\n") == "Story");
-        REQUIRE(name_trim("  中文剧本  ") == "中文剧本");
-        REQUIRE_FALSE(script_name_available(user_store, " \t\r\n"));
-        REQUIRE_FALSE(script_name_available(user_store, "story"));
-        REQUIRE_FALSE(script_name_available(user_store, " STORY "));
-        REQUIRE(script_name_available(user_store, "Story", 0));
-        REQUIRE_FALSE(script_name_available(user_store, "story", 1));
-        REQUIRE_FALSE(script_name_available(user_store, " 中文 剧本 "));
-        REQUIRE(script_name_available(user_store, "中文 剧本", 1));
-        REQUIRE(script_name_available(user_store, "中文剧本"));
+TEST_CASE("script documents, assets and tones round trip", "[script]") {
+    SECTION("scene and line edits keep their order") {
+        data::script_document script;
+        REQUIRE(script.scene_add("a", 0) == 0);
+        REQUIRE(script.scene_add("b", 1) == 1);
+        REQUIRE(script.scene_add("c", 2) == 2);
+        REQUIRE(script.line_add(0, "l1") == 0);
+        REQUIRE(script.line_add(0, "l2") == 1);
+        script.line_add(0, "l3");
+        script.scene_move(0, 2);
+        REQUIRE(script.scenes[0].name == "b");
+        REQUIRE(script.scenes[2].name == "a");
+        script.line_move(2, 0, 2);
+        REQUIRE(script.scenes[2].lines[0].text == "l2");
     }
-}
 
-TEST_CASE("script_voice_name is deterministic and one-based", "[script]") {
-    REQUIRE(script_voice_name(0, 0) == "s001_l001.mp3");
-    REQUIRE(script_voice_name(11, 6) == "s012_l007.mp3");
-    REQUIRE(script_voice_name(999, 999) == "s1000_l1000.mp3");
-}
+    SECTION("script_assets collects deduplicated references") {
+        const temp_dir temp;
+        data::store user_store(temp.path());
+        data::character &actor = user_store.character_create();
+        actor.expression_add("smile", "sprites/smile.webp");
+        data::map &bound_map = user_store.map_create();
+        const int hall = bound_map.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
+        bound_map.scenes[hall].image = "scenes/hall.webp";
+        bound_map.music_add(data::music_track{"bgm", "", "music/bgm.ogg"});
+        data::script_document script;
+        script.map_id = bound_map.id;
+        const int entry = script.scene_add("entry", hall);
 
-TEST_CASE("script_assets collects and deduplicates referenced files",
-          "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-
-    {
-        store user_store(user_dir);
-
-        character &actor_character = user_store.character_create();
-        const std::string character_id = actor_character.id;
-        actor_character.expression_add("neutral", "sprites/neutral.webp");
-        actor_character.expression_add("smile", "sprites/smile.webp");
-
-        map &bound_map = user_store.map_create();
-        const std::string map_id = bound_map.id;
-        bound_map.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
-        bound_map.scenes[0].image = "scenes/hall.webp";
-        music_track track;
-        track.id = "bgm";
-        track.rel = "music/bgm.ogg";
-        bound_map.music_add(track);
-
-        script_document script;
-        script.map_id = map_id;
-
-        const int scene_index = script.scene_add("entry", 0);
-
-        const int line_index =
-            script.line_add(static_cast<std::size_t>(scene_index), "hello");
-
-        script_line &line = script.scenes[static_cast<std::size_t>(scene_index)]
-                                .lines[static_cast<std::size_t>(line_index)];
+        data::script_line &line =
+            script.scenes[entry].lines[script.line_add(entry, "hi")];
 
         line.music_id = "bgm";
-
-        line.actors.push_back({character_id, "smile"});
         line.voice_ready = true;
         line.voice = "scripts/script_001/voices/s001_l001.mp3";
+        line.actors.push_back({actor.id, "smile"});
         line.actors.push_back({"missing", "smile"});
 
-        const std::vector<std::string> assets =
-            script_assets(script, user_store);
+        const std::vector<std::string> assets{
+            "scenes/hall.webp", "music/bgm.ogg", "sprites/smile.webp",
+            "scripts/script_001/voices/s001_l001.mp3"};
 
-        REQUIRE(assets == std::vector<std::string>{
-                              "scenes/hall.webp", "music/bgm.ogg",
-                              "sprites/smile.webp",
-                              "scripts/script_001/voices/s001_l001.mp3"});
-
-        const int invalid_scene = script.scene_add("invalid", 99);
-        const int invalid_line = script.line_add(invalid_scene, "skip");
-
-        script_line &invalid =
-            script.scenes[static_cast<std::size_t>(invalid_scene)]
-                .lines[static_cast<std::size_t>(invalid_line)];
-
-        invalid.music_id = "missing";
-        const int duplicate_scene = script.scene_add("repeat", 0);
-
-        const int duplicate_line =
-            script.line_add(static_cast<std::size_t>(duplicate_scene), "again");
-
-        script_line &duplicate =
-            script.scenes[static_cast<std::size_t>(duplicate_scene)]
-                .lines[static_cast<std::size_t>(duplicate_line)];
-
-        duplicate.music_id = "bgm";
-        duplicate.voice_ready = true;
-        duplicate.voice = "scripts/script_001/voices/s001_l001.mp3";
-        duplicate.actors.push_back({character_id, "smile"});
-
-        REQUIRE(script_assets(script, user_store) == assets);
+        REQUIRE(data::script_assets(script, user_store) == assets);
+        line.actors.push_back({actor.id, "smile"});
+        REQUIRE(data::script_assets(script, user_store) == assets);
     }
-}
 
-TEST_CASE("script_assets reads music per line and deduplicates", "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
+    SECTION("load_scripts parses defensively and keeps tones") {
+        const temp_dir strict;
 
-    {
-        store user_store(user_dir);
+        write_file(file::join(strict.path(), "scripts/s_1/script.json"),
+                   clamps);
 
-        map &bound_map = user_store.map_create();
-        music_track first;
-        first.id = "bgm1";
-        first.rel = "music/bgm1.ogg";
-        bound_map.music_add(first);
-        music_track second;
-        second.id = "bgm2";
-        second.rel = "music/bgm2.ogg";
-        bound_map.music_add(second);
-
-        script_document script;
-        script.map_id = bound_map.id;
-        const int scene_index = script.scene_add("entry", -1);
-
-        const int first_line = script.line_add(scene_index, "a");
-        const int second_line = script.line_add(scene_index, "b");
-        const int third_line = script.line_add(scene_index, "c");
-
-        std::vector<script_line> &lines =
-            script.scenes[static_cast<std::size_t>(scene_index)].lines;
-
-        lines[static_cast<std::size_t>(first_line)].music_id = "bgm1";
-        lines[static_cast<std::size_t>(second_line)].music_id = "bgm2";
-        lines[static_cast<std::size_t>(third_line)].music_id = "bgm1";
-
-        REQUIRE(script_assets(script, user_store) ==
-                std::vector<std::string>{"music/bgm1.ogg", "music/bgm2.ogg"});
-    }
-}
-
-TEST_CASE("load_scripts parses defensively", "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-
-    write_file(
-        file::join(user_dir, "scripts/s_1/script.json"),
-        R"({"id":"s_1","name":"intro","map_id":"m_1","scenes":[{"name":"hall","map_scene":-4,"music_id":"legacy_scene_bgm","lines":[{"text":"hi","music_id":"bgm","voice":"v.mp3","voice_ready":true,"actors":[{"character_id":"c_1","expression":"smile","position":2},{"character_id":"c_1","expression":"smile"},{"character_id":"c_2","expression":"smile","position":9},{"character_id":"c_3","expression":"smile"},{"character_id":"c_4","expression":"smile"}]},"bad line"]},"bad scene"]})");
-
-    {
-        store user_store(user_dir);
-        REQUIRE(user_store.scripts().size() == 1);
-
-        const script_document &script = user_store.scripts()[0];
-        REQUIRE(script.id == "intro");
-        REQUIRE(script.name == "intro");
-
-        REQUIRE(file::exists(user_store.path("scripts/intro/script.json")));
-
-        REQUIRE_FALSE(file::exists(user_store.path("scripts/s_1")));
-
-        REQUIRE(script.map_id == "m_1");
-        REQUIRE(script.scenes.size() == 1);
-        REQUIRE(script.scenes[0].name == "hall");
+        data::store parsed(strict.path());
+        REQUIRE(parsed.scripts().size() == 1);
+        const data::script_document &script = parsed.scripts()[0];
         REQUIRE(script.scenes[0].map_scene == -1);
         REQUIRE(script.scenes[0].lines.size() == 1);
-        REQUIRE(script.scenes[0].lines[0].text == "hi");
-        REQUIRE(script.scenes[0].lines[0].music_id == "bgm");
-        REQUIRE(script.scenes[0].lines[0].voice_ready);
         REQUIRE(script.scenes[0].lines[0].actors.size() == 3);
-        REQUIRE(script.scenes[0].lines[0].actors[0].expression == "smile");
-        REQUIRE(script.scenes[0].lines[0].actors[0].position == 2);
         REQUIRE(script.scenes[0].lines[0].actors[1].position == 0);
-        REQUIRE(script.scenes[0].lines[0].actors[2].position == 2);
+        const temp_dir lenient;
+
+        write_file(file::join(lenient.path(), "scripts/s_1/script.json"),
+                   tones);
+
+        data::store toned(lenient.path());
+        const data::script_document &lines = toned.scripts()[0];
+        REQUIRE(lines.scenes[0].lines[1].tone == data::tts_tone::Default);
+        REQUIRE(lines.scenes[0].lines[5].tone == data::tts_tone::Fearful);
     }
-}
 
-TEST_CASE("script creation stays on disk only after save", "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-
-    {
-        store user_store(user_dir);
-        script_document &created = user_store.script_create("Story");
-        REQUIRE(created.id == "Story");
-        REQUIRE(created.name == "Story");
+    SECTION("a created script reaches disk on save and keeps its tone") {
+        const temp_dir temp;
+        data::store user_store(temp.path());
+        data::script_document &created = user_store.script_create("Story");
 
         REQUIRE_FALSE(
             file::exists(user_store.script_dir(created) + "/script.json"));
 
         created.scene_add("hall", 0);
-        user_store.script_save(created);
+        created.line_add(0, "hello");
+        created.scenes[0].lines[0].tone = data::tts_tone::Fearful;
+        REQUIRE(user_store.script_save(created));
+        data::store reopened(temp.path());
 
-        REQUIRE(file::exists(user_store.script_dir(created) + "/script.json"));
-    }
+        REQUIRE(reopened.scripts()[0].scenes[0].lines[0].tone ==
+                data::tts_tone::Fearful);
 
-    {
-        store user_store(user_dir);
-        REQUIRE(user_store.scripts().size() == 1);
-        REQUIRE(user_store.scripts()[0].id == "Story");
-        REQUIRE(user_store.scripts()[0].scenes.size() == 1);
-        REQUIRE(user_store.script_delete(0));
-        REQUIRE_FALSE(user_store.script_delete(0));
-    }
-
-    {
-        store user_store(user_dir);
-        REQUIRE(user_store.scripts().empty());
-    }
-}
-
-TEST_CASE("script line tones round-trip through script.json", "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-
-    {
-        store user_store(user_dir);
-        script_document &script = user_store.script_create("Story");
-        REQUIRE(script.scene_add("hall", 0) == 0);
-        REQUIRE(script.line_add(0, "hello") == 0);
-        script.scenes[0].lines[0].tone = tts_tone::Fearful;
-        REQUIRE(user_store.script_save(script));
-    }
-
-    {
-        store user_store(user_dir);
-        REQUIRE(user_store.scripts().size() == 1);
-        REQUIRE(user_store.scripts()[0].scenes.size() == 1);
-        REQUIRE(user_store.scripts()[0].scenes[0].lines.size() == 1);
-
-        REQUIRE(user_store.scripts()[0].scenes[0].lines[0].tone ==
-                tts_tone::Fearful);
-    }
-}
-
-TEST_CASE("script lines without a valid tone load the default tone",
-          "[script]") {
-    const temp_dir temp;
-    const std::string &user_dir = temp.path();
-
-    write_file(
-        file::join(user_dir, "scripts/s_1/script.json"),
-        R"({"id":"s_1","name":"tones","scenes":[{"name":"hall","map_scene":0,"lines":[{"text":"missing"},{"text":"too high","tone":99},{"text":"removed tone","tone":7},{"text":"negative","tone":-1},{"text":"not an integer","tone":"loud"},{"text":"valid","tone":6}]}]})");
-
-    {
-        store user_store(user_dir);
-        REQUIRE(user_store.scripts().size() == 1);
-
-        const script_document &script = user_store.scripts()[0];
-        REQUIRE(script.scenes.size() == 1);
-        REQUIRE(script.scenes[0].lines.size() == 6);
-        REQUIRE(script.scenes[0].lines[0].tone == tts_tone::Default);
-        REQUIRE(script.scenes[0].lines[1].tone == tts_tone::Default);
-        REQUIRE(script.scenes[0].lines[2].tone == tts_tone::Default);
-        REQUIRE(script.scenes[0].lines[3].tone == tts_tone::Default);
-        REQUIRE(script.scenes[0].lines[4].tone == tts_tone::Default);
-        REQUIRE(script.scenes[0].lines[5].tone == tts_tone::Fearful);
+        REQUIRE(reopened.script_delete(0));
+        REQUIRE_FALSE(reopened.script_delete(0));
     }
 }

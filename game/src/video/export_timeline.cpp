@@ -41,7 +41,7 @@ build_export_timeline(const export_plan &plan,
     const int frame_rate = plan.frame_rate > 0 ? plan.frame_rate : 1;
     const double seconds_per_frame = 1.0 / static_cast<double>(frame_rate);
 
-    constexpr std::size_t no_index = std::numeric_limits<std::size_t>::max();
+    const std::size_t no_index = std::numeric_limits<std::size_t>::max();
 
     const int fade_in_frames =
         pacing_frames(export_scene_fade_in_seconds, frame_rate);

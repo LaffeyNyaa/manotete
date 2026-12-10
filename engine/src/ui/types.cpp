@@ -1,6 +1,7 @@
 #include "manotete/engine/ui/types.h"
 
 #include <array>
+#include <cstdint>
 #include <cstdio>
 
 #include "manotete/engine/core/hash.h"
@@ -9,8 +10,7 @@ namespace manotete::engine::ui {
 
 namespace {
 
-constexpr std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
-                                    float t) {
+std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to, float t) {
     const float value = static_cast<float>(from) +
                         (static_cast<float>(to) - static_cast<float>(from)) * t;
 
@@ -27,12 +27,30 @@ constexpr std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
 
 } // namespace
 
+color rgb(std::uint32_t value, std::uint8_t alpha) {
+    return {static_cast<std::uint8_t>((value >> 16) & 0xFFu),
+            static_cast<std::uint8_t>((value >> 8) & 0xFFu),
+            static_cast<std::uint8_t>(value & 0xFFu), alpha};
+}
+
 color mix(const color &from, const color &to, float t) {
     const float amount = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
 
     return {
         lerp_channel(from.r, to.r, amount), lerp_channel(from.g, to.g, amount),
         lerp_channel(from.b, to.b, amount), lerp_channel(from.a, to.a, amount)};
+}
+
+text_style make_text_style(int size, const color &tint, text_align align,
+                           float line_height, font_face face) {
+    text_style style;
+    style.size = size;
+    style.tint = tint;
+    style.align = align;
+    style.line_height = line_height;
+    style.face = face;
+
+    return style;
 }
 
 widget_id widget_key(std::string_view name) { return core::fnv1a(name); }

@@ -1,11 +1,11 @@
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
 
+#include "manotete/engine/core/anim.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -23,6 +23,7 @@ namespace manotete::game::ui {
 
 namespace {
 
+using engine::core::spring_step;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::image_style;
@@ -256,20 +257,8 @@ void advance_script_actors(play_state &state, float dt) {
             actor.alpha = std::max(actor.target_alpha, actor.alpha - fade_step);
         }
 
-        constexpr float omega = play::stage_motion::sprite_slide_omega;
-
-        const float offset = actor.x - actor.target_x;
-        const float decay = std::exp(-omega * dt);
-        const float impulse = (actor.x_velocity + omega * offset) * dt;
-
-        actor.x = actor.target_x + (offset + impulse) * decay;
-        actor.x_velocity = (actor.x_velocity - omega * impulse) * decay;
-
-        if (std::fabs(actor.x - actor.target_x) < 0.0005f &&
-            std::fabs(actor.x_velocity) < 0.005f) {
-            actor.x = actor.target_x;
-            actor.x_velocity = 0.0f;
-        }
+        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x, dt,
+                              play::stage_motion::sprite_slide_omega);
 
         if (actor.previous_valid) {
             actor.expression_fade +=

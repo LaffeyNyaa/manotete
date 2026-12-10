@@ -136,7 +136,14 @@ speaker_embedding(manotete_inference &inference, const void *speaker_data,
     }
 
     const std::lock_guard lock(inference.speaker_mutex);
+
+    if (const manotete_inference_speaker *cached =
+            speaker_find(inference, hash)) {
+        return cached->embedding;
+    }
+
     manotete_inference_speaker *entry = speaker_reserve(inference);
+
     entry->embedding = std::move(embedding);
     entry->hash = hash;
     return entry->embedding;

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <string>
@@ -45,14 +46,11 @@ bool fail_job(mutation_job &job, std::string_view text_key) {
 
 bool name_taken(const std::string &root, const std::string &name,
                 const std::string &own_directory) {
-    for (const std::string &candidate : file::entries(root)) {
-        if (file::join(root, candidate) != own_directory &&
-            SDL_strcasecmp(candidate.c_str(), name.c_str()) == 0) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        file::entries(root), [&](const std::string &candidate) {
+            return file::join(root, candidate) != own_directory &&
+                   SDL_strcasecmp(candidate.c_str(), name.c_str()) == 0;
+        });
 }
 
 bool rename_recording(const std::string &root, mutation_job &job) {

@@ -35,7 +35,7 @@ UINT texel_bytes(texture_format format) {
     return format == texture_format::R8 ? 1u : 4u;
 }
 
-constexpr vertex warmup_vertex(float x, float y, float u, float v) {
+vertex warmup_vertex(float x, float y, float u, float v) {
     vertex result{};
 
     result.x = x;
@@ -49,11 +49,10 @@ constexpr vertex warmup_vertex(float x, float y, float u, float v) {
     return result;
 }
 
-constexpr vertex warmup_vertices[4] = {
-    warmup_vertex(0.0f, 0.0f, 0.0f, 0.0f),
-    warmup_vertex(800.0f, 0.0f, 1.0f, 0.0f),
-    warmup_vertex(800.0f, 600.0f, 1.0f, 1.0f),
-    warmup_vertex(0.0f, 600.0f, 0.0f, 1.0f)};
+const vertex warmup_vertices[4] = {warmup_vertex(0.0f, 0.0f, 0.0f, 0.0f),
+                                   warmup_vertex(800.0f, 0.0f, 1.0f, 0.0f),
+                                   warmup_vertex(800.0f, 600.0f, 1.0f, 1.0f),
+                                   warmup_vertex(0.0f, 600.0f, 0.0f, 1.0f)};
 
 constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
 

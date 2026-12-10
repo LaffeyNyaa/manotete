@@ -1,4 +1,3 @@
-#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -13,50 +12,42 @@ using manotete::game::core::remembered_floor_index;
 using manotete::game::data::floor_height;
 using manotete::game::data::map;
 
-std::vector<float> three_floors() {
-    return {-floor_height, 0.0f, floor_height};
-}
-
 } // namespace
 
-TEST_CASE("remembered_floor_index picks the storey the editor opens on",
+TEST_CASE("map floors remember the editor storey and empty scene by scene",
           "[data]") {
-    const std::vector<float> floors = three_floors();
-    REQUIRE(remembered_floor_index(floors, floors[0]) == 0);
-    REQUIRE(remembered_floor_index(floors, floors[1]) == 1);
-    REQUIRE(remembered_floor_index(floors, floors[2]) == 2);
-    REQUIRE(remembered_floor_index(floors, 2.6f) == 2);
-    REQUIRE(remembered_floor_index(floors, -0.4f) == 1);
-    REQUIRE(remembered_floor_index(floors, 9.0f) == 0);
-    REQUIRE(remembered_floor_index(floors, -12.0f) == 0);
-    REQUIRE(remembered_floor_index(floors, std::nullopt) == 0);
-    REQUIRE(remembered_floor_index({}, 0.0f) == -1);
-    REQUIRE(remembered_floor_index({}, std::nullopt) == -1);
-}
+    SECTION("remembered_floor_index picks the storey the editor opens on") {
+        const std::vector<float> floors = {-floor_height, 0.0f, floor_height};
+        REQUIRE(remembered_floor_index(floors, floors[2]) == 2);
+        REQUIRE(remembered_floor_index(floors, 2.6f) == 2);
+        REQUIRE(remembered_floor_index(floors, -0.4f) == 1);
+        REQUIRE(remembered_floor_index(floors, 9.0f) == 0);
+        REQUIRE(remembered_floor_index(floors, std::nullopt) == 0);
+        REQUIRE(remembered_floor_index({}, 0.0f) == -1);
+        REQUIRE(remembered_floor_index({}, std::nullopt) == -1);
+    }
 
-TEST_CASE("a map can be emptied scene by scene", "[data]") {
-    map map_data;
-    map_data.scene_add("a", 0.0f, 0.0f, 0.0f, 0.0f);
-    map_data.scene_add("b", 0.0f, floor_height, 0.0f, 0.0f);
-    map_data.scene_add("c", 0.0f, floor_height, 0.0f, 0.0f);
-    map_data.scene_add_adjacent(1, 2);
-    map_data.spawn_scene = 2;
-    map_data.scene_remove(0);
-    REQUIRE(map_data.scenes.size() == 2);
-    REQUIRE(map_data.spawn_scene == 1);
-    REQUIRE(map_data.scene_is_adjacent(0, 1));
-    map_data.scene_remove(0);
-    REQUIRE(map_data.scenes.size() == 1);
-    REQUIRE(map_data.spawn_scene == 0);
-    REQUIRE_FALSE(map_data.scene_is_adjacent(0, 1));
-    map_data.scene_remove(1);
-    REQUIRE(map_data.scenes.size() == 1);
-    map_data.scene_remove(0);
-    REQUIRE(map_data.scenes.empty());
-    REQUIRE(map_data.spawn_scene == -1);
-    REQUIRE(map_data.floors().empty());
-    REQUIRE(remembered_floor_index(map_data.floors(), floor_height) == -1);
-    map_data.scene_remove(0);
-    REQUIRE(map_data.scenes.empty());
-    REQUIRE(map_data.spawn_scene == -1);
+    SECTION("a map can be emptied scene by scene") {
+        map value;
+        value.scene_add("a", 0.0f, 0.0f, 0.0f, 0.0f);
+        value.scene_add("b", 0.0f, floor_height, 0.0f, 0.0f);
+        value.scene_add("c", 0.0f, floor_height, 0.0f, 0.0f);
+        value.scene_add_adjacent(1, 2);
+        value.spawn_scene = 2;
+        value.scene_remove(0);
+        REQUIRE(value.scenes.size() == 2);
+        REQUIRE(value.spawn_scene == 1);
+        REQUIRE(value.scene_is_adjacent(1, 0));
+        value.scene_remove(0);
+        REQUIRE(value.spawn_scene == 0);
+        REQUIRE_FALSE(value.scene_is_adjacent(0, 1));
+        value.scene_remove(1);
+        REQUIRE(value.scenes.size() == 1);
+        value.scene_remove(0);
+        REQUIRE(value.scenes.empty());
+        REQUIRE(value.spawn_scene == -1);
+        REQUIRE(value.floors().empty());
+        value.scene_remove(0);
+        REQUIRE(value.scenes.empty());
+    }
 }

@@ -2,6 +2,7 @@
 
 #include <string_view>
 
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/state.h"
@@ -60,7 +61,7 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
     style.name_height = 34.0f;
     style.text_size = 22;
     style.text_line_height = 30.0f;
-    style.scroll_gutter = 10.0f;
+    style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     style.fill = engine::ui::theme::dialog.with_alpha(0xEE);
     style.border = engine::ui::theme::border_strong;
     style.speaker_tint = character_tint(speaker);

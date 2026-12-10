@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,35 +60,31 @@ const data::character *find_character(core::state &game, std::string_view id) {
 }
 
 bool listed_role(const core::state &game, std::string_view id) {
-    for (const core::host_role &entry : game.lobby.prepared_roles) {
-        if (entry.character_id == id) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(game.lobby.prepared_roles,
+                               [id](const core::host_role &entry) {
+                                   return entry.character_id == id;
+                               });
 }
 
-/** Whether any character could be added to the role list. */
 bool has_role_candidate(const core::state &game) {
-    for (const data::character &character : game.data->characters()) {
-        if (!listed_role(game, character.id)) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(game.data->characters(),
+                               [&game](const data::character &character) {
+                                   return !listed_role(game, character.id);
+                               });
 }
 
 std::vector<std::size_t> role_candidates(core::state &game) {
     std::vector<std::size_t> candidates;
     const std::vector<data::character> &characters = game.data->characters();
 
-    for (std::size_t index = 0; index < characters.size(); ++index) {
-        if (!listed_role(game, characters[index].id)) {
-            candidates.push_back(index);
-        }
-    }
+    candidates.reserve(characters.size());
+
+    std::ranges::copy_if(std::views::iota(std::size_t{0}, characters.size()),
+
+                         std::back_inserter(candidates),
+                         [&game, &characters](std::size_t index) {
+                             return !listed_role(game, characters[index].id);
+                         });
 
     return candidates;
 }
@@ -188,18 +186,13 @@ void draw_role_modal(frame_state &frame, core::state &game,
     }
 
     frame.popups.push_back([&frame, &game, &state, opacity, ready] {
-        // The add dialog draws above this one, so the list must not take the
-        // clicks meant for it.
-        std::optional<input_block> blocked;
-
-        if (!ready || state.role_add_open) {
-            blocked.emplace(frame);
-        }
-
         const std::vector<core::host_role> &roles = game.lobby.prepared_roles;
         const float height = role_panel_height(roles.size());
 
-        engine::ui::modal_backdrop(frame, opacity);
+        // The add dialog draws above this one, so the list must not take the
+        // clicks meant for it.
+        const engine::ui::modal_scope blocked{frame, opacity,
+                                              !ready || state.role_add_open};
 
         const rect panel{std::round((frame.dp_width - role_panel_width) * 0.5f),
                          std::round((frame.dp_height - height) * 0.5f),
@@ -384,12 +377,6 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
     }
 
     frame.popups.push_back([&frame, &game, &state, opacity, ready] {
-        std::optional<input_block> blocked;
-
-        if (!ready) {
-            blocked.emplace(frame);
-        }
-
         const std::vector<std::size_t> candidates = role_candidates(game);
 
         const std::vector<data::character> &characters =
@@ -399,7 +386,7 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
             dialog_content_top + row_gap + engine::ui::row_height + footer_gap +
             theme::modal_footer_height + dialog_padding + theme::stroke;
 
-        engine::ui::modal_backdrop(frame, opacity);
+        const engine::ui::modal_scope blocked{frame, opacity, !ready};
 
         const rect panel{(frame.dp_width - role_add_width) * 0.5f,
                          (frame.dp_height - height) * 0.5f, role_add_width,
@@ -421,9 +408,10 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
         labels.reserve(candidates.size() + 1);
         labels.emplace_back(i18n::tr(i18n::key::roleListPick));
 
-        for (const std::size_t index : candidates) {
-            labels.push_back(characters[index].name);
-        }
+        std::ranges::transform(candidates, std::back_inserter(labels),
+                               [&characters](std::size_t index) {
+                                   return characters[index].name;
+                               });
 
         if (state.role_add_index < 0 ||
             static_cast<std::size_t>(state.role_add_index) >= labels.size()) {

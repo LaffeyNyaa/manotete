@@ -1,6 +1,8 @@
 #include "manotete/engine/network/host.h"
 
+#include <algorithm>
 #include <cstring>
+#include <ranges>
 #include <stdexcept>
 #include <string_view>
 
@@ -93,9 +95,8 @@ void tune_peers(ENetHost *host) {
         return;
     }
 
-    for (std::size_t index = 0; index < host->peerCount; ++index) {
-        tune_peer(&host->peers[index]);
-    }
+    std::ranges::for_each(std::views::counted(host->peers, host->peerCount),
+                          [](ENetPeer &peer) { tune_peer(&peer); });
 }
 
 } // namespace
@@ -185,22 +186,23 @@ ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
         return nullptr;
     }
 
-    for (std::size_t index = 0; index < enet_host->peerCount; ++index) {
-        ENetPeer *peer = &enet_host->peers[index];
+    const auto peers =
+        std::views::counted(enet_host->peers, enet_host->peerCount);
 
-        if (peer->state == ENET_PEER_STATE_DISCONNECTED ||
-            peer->state == ENET_PEER_STATE_ZOMBIE) {
-            continue;
+    const auto live = [peer_id](const ENetPeer &peer) {
+        if (peer.state == ENET_PEER_STATE_DISCONNECTED ||
+            peer.state == ENET_PEER_STATE_ZOMBIE) {
+            return false;
         }
 
-        if (peer->data != nullptr &&
-            static_cast<std::uint32_t>(
-                reinterpret_cast<std::uintptr_t>(peer->data)) == peer_id) {
-            return peer;
-        }
-    }
+        return peer.data != nullptr &&
+               static_cast<std::uint32_t>(
+                   reinterpret_cast<std::uintptr_t>(peer.data)) == peer_id;
+    };
 
-    return nullptr;
+    const auto matched = std::ranges::find_if(peers, live);
+
+    return matched == std::ranges::end(peers) ? nullptr : &*matched;
 }
 
 std::size_t queued_command_bytes(ENetList &commands) {
@@ -421,13 +423,13 @@ void host::disconnect_all() {
         return;
     }
 
-    for (std::size_t index = 0; index < impl_->host->peerCount; ++index) {
-        ENetPeer *peer = &impl_->host->peers[index];
-
-        if (peer->state == ENET_PEER_STATE_CONNECTED) {
-            enet_peer_disconnect(peer, 0);
-        }
-    }
+    std::ranges::for_each(
+        std::views::counted(impl_->host->peers, impl_->host->peerCount),
+        [](ENetPeer &peer) {
+            if (peer.state == ENET_PEER_STATE_CONNECTED) {
+                enet_peer_disconnect(&peer, 0);
+            }
+        });
 
     enet_host_flush(impl_->host);
 }

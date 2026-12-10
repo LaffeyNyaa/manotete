@@ -1,7 +1,9 @@
 #include "manotete/game/data/package.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -22,15 +24,15 @@ std::string sanitize_component(const std::string &value) {
     std::string result;
     result.reserve(value.size());
 
-    for (const char ch : value) {
+    std::ranges::transform(value, std::back_inserter(result), [](char ch) {
         const auto byte = static_cast<unsigned char>(ch);
 
         const bool unsafe = ch == '<' || ch == '>' || ch == ':' || ch == '"' ||
                             ch == '/' || ch == '\\' || ch == '|' || ch == '?' ||
                             ch == '*' || byte < 0x20;
 
-        result += unsafe ? '_' : ch;
-    }
+        return unsafe ? '_' : ch;
+    });
 
     while (!result.empty() && (result.back() == '.' || result.back() == ' ')) {
         result.pop_back();
@@ -60,22 +62,13 @@ void show_export_result(core::state &game, std::string message) {
 bool package_id_exists(const core::state &game, const std::string &id,
                        bool is_map) {
     if (is_map) {
-        for (const data::map &entry : game.data->maps()) {
-            if (entry.id == id) {
-                return true;
-            }
-        }
-
-        return false;
+        return std::ranges::find(game.data->maps(), id, &data::map::id) !=
+               game.data->maps().end();
     }
 
-    for (const data::character &entry : game.data->characters()) {
-        if (entry.id == id) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::find(game.data->characters(), id,
+                             &data::character::id) !=
+           game.data->characters().end();
 }
 
 void submit_package_probe(core::state &game) {

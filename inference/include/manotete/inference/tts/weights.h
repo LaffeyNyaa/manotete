@@ -1,27 +1,23 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/model/weights.h"
 #include "manotete/inference/ops/attention.h"
 #include "manotete/inference/ops/weights.h"
-
-namespace manotete::inference {
-namespace text {
-class tokenizer;
-}
-} // namespace manotete::inference
+#include "manotete/inference/text/tokenizer.h"
 
 namespace manotete::inference::tts {
 
 struct backbone {
-    model::gguf *gguf;
-    text::tokenizer *tokenizer;
+    std::unique_ptr<model::gguf> gguf;
+    std::unique_ptr<text::tokenizer> tokenizer;
     ops::packed_weight token_embd;
     ops::packed_weight output_norm;
     ops::packed_weight output;
-    model::transformer_block *layers;
+    std::unique_ptr<model::transformer_block[]> layers;
     int n_layer;
     int n_embd;
     int n_head;
@@ -32,7 +28,7 @@ struct backbone {
     int logits_base;
     float eps;
     float rope_base;
-    ops::kv_cache *kv;
+    std::unique_ptr<ops::kv_cache[]> kv;
 
     /** Position the next decode step runs at; prompt rows start at zero. */
     int pos;
@@ -154,14 +150,14 @@ struct decoder {
 /** Persistent state of the waveform decoder across window flushes. */
 struct persistence {
     float transformer_pos;
-    float *transformer_k[8];
-    float *transformer_v[8];
-    float *pre_conv;
-    float *up_dwconv[2];
-    float *dac_entry;
-    float *dac_tail[4];
-    float *dac_res[4][3];
-    float *post_conv;
+    std::unique_ptr<float[]> transformer_k[8];
+    std::unique_ptr<float[]> transformer_v[8];
+    std::unique_ptr<float[]> pre_conv;
+    std::unique_ptr<float[]> up_dwconv[2];
+    std::unique_ptr<float[]> dac_entry;
+    std::unique_ptr<float[]> dac_tail[4];
+    std::unique_ptr<float[]> dac_res[4][3];
+    std::unique_ptr<float[]> post_conv;
 };
 
 struct speaker_encoder_block {

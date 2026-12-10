@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 #include "manotete/inference/ops/tensor.h"
 #include "manotete/inference/ops/weights.h"
@@ -9,20 +10,19 @@
 
 namespace manotete::inference::tts {
 
-constexpr int quant_dim = 256;
-constexpr int channels = 1024;
-constexpr int dac_entry = 1536;
-constexpr int up_pw = 4096;
-constexpr int dac_res_units = 3;
-constexpr float convnext_eps = 1e-6F;
-constexpr int gemm_block_floats = 16384;
+inline constexpr int quant_dim = 256;
+inline constexpr int channels = 1024;
+inline constexpr int dac_entry = 1536;
+inline constexpr int up_pw = 4096;
+inline constexpr int dac_res_units = 3;
+inline constexpr float convnext_eps = 1e-6F;
+inline constexpr int gemm_block_floats = 16384;
 
 inline constexpr int dac_dilations[dac_res_units] = {1, 3, 9};
 
 /** Reserves a decoder state slot, replacing any buffer it already owned. */
-void state_alloc(float **slot, std::size_t count);
+void state_alloc(std::unique_ptr<float[]> &slot, std::size_t count);
 
-/** Reserves count floats from the scratch arena. */
 float *alloc(ops::arena &memory, std::size_t count);
 
 /**

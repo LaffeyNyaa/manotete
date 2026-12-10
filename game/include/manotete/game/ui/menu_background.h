@@ -34,7 +34,6 @@ class menu_background {
     /** Advances the recording, the camera changes and the subtitle. */
     void update();
 
-    /** Draws the stage behind the menu controls. */
     void draw(engine::ui::frame_state &frame);
 
     /** True once the recording and its first random position are ready. */

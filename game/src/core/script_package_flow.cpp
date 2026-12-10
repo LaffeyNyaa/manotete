@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -168,12 +169,12 @@ void poll_script_package(core::state &game) {
         // The worker wrote the files only, so the store changes on this thread.
         game.data->scripts().push_back(std::move(document));
 
-        for (std::size_t index = 0; index < game.data->scripts().size();
-             ++index) {
-            if (game.data->scripts()[index].id == imported_id) {
-                game.script_editor.script_index = index;
-                break;
-            }
+        const auto found = std::ranges::find(game.data->scripts(), imported_id,
+                                             &data::script_document::id);
+
+        if (found != game.data->scripts().end()) {
+            game.script_editor.script_index =
+                static_cast<std::size_t>(found - game.data->scripts().begin());
         }
 
         show_script_message(game, std::string(engine::i18n::tr(

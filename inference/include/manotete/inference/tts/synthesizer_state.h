@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -26,7 +27,7 @@ struct synthesizer_state {
     decoder waveform;
     persistence waveform_state;
     ops::arena arena;
-    unsigned char *arena_buffer;
+    std::unique_ptr<unsigned char[]> arena_buffer;
     pipeline *gpu;
     sampling_config sampling;
     token_map tokens;
@@ -34,9 +35,7 @@ struct synthesizer_state {
     prompt_cache prefix;
 };
 
-inline runtime execution(synthesizer_state &state) {
-    return runtime{&state.arena, state.gpu, &state.host, &state.prefix};
-}
+runtime execution(synthesizer_state &state);
 
 /** Frame major acoustic codes from one generation pass, owned by its pool. */
 struct generated_frames {
@@ -46,10 +45,7 @@ struct generated_frames {
 };
 
 /** Clears the predictor and waveform caches so an utterance starts at zero. */
-inline void reset_generation(synthesizer_state &state, runtime &run) {
-    predictor_reset(state.predictor, run);
-    code2wav_reset(state.waveform, state.waveform_state, run);
-}
+void reset_generation(synthesizer_state &state, runtime &run);
 
 /** Generates the acoustic frames of one utterance, reporting every frame to
     `on_frame` right after it is produced when the callback is set. */

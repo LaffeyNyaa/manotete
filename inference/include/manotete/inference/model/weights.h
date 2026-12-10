@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/ops/weights.h"
 
@@ -12,8 +14,8 @@ struct transformer_block {
     ops::packed_weight attn_k;
     ops::packed_weight attn_v;
     ops::packed_weight attn_output;
-    float *attn_q_norm;
-    float *attn_k_norm;
+    std::unique_ptr<float[]> attn_q_norm;
+    std::unique_ptr<float[]> attn_k_norm;
     ops::packed_weight ffn_norm;
     ops::packed_weight ffn_gate;
     ops::packed_weight ffn_up;
@@ -24,11 +26,9 @@ struct transformer_block {
     caller can destroy the weight safely. */
 void weight_load(gguf &ctx, const char *name, ops::packed_weight &out);
 
-/** Releases the buffer of one packed weight. */
 void weight_destroy(ops::packed_weight &weight);
 
-/** Loads one tensor as single precision floats; the caller owns the result and
-    releases it with delete[]. */
-float *float_load(gguf &ctx, const char *name);
+/** Loads one tensor as single precision floats; the caller owns the result. */
+std::unique_ptr<float[]> float_load(gguf &ctx, const char *name);
 
 } // namespace manotete::inference::model

@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #include "manotete/inference/tts/state.h"
@@ -165,13 +166,15 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
     const auto *samples16 = reinterpret_cast<const std::int16_t *>(pcm_data);
 
     if (sample_rate == static_cast<std::uint32_t>(pcm_sample_rate)) {
-        auto *samples = new float[static_cast<std::size_t>(raw_count)];
+        std::unique_ptr<float[]> samples =
+            std::make_unique_for_overwrite<float[]>(
+                static_cast<std::size_t>(raw_count));
 
         for (int i = 0; i < raw_count; ++i) {
             samples[i] = static_cast<float>(samples16[i]) / 32768.0f;
         }
 
-        *out_samples = samples;
+        *out_samples = samples.release();
         *out_count = raw_count;
         return 0;
     }
@@ -184,12 +187,13 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
         return -1;
     }
 
-    auto *samples = new float[static_cast<std::size_t>(resampled_count)];
+    std::unique_ptr<float[]> samples = std::make_unique_for_overwrite<float[]>(
+        static_cast<std::size_t>(resampled_count));
 
     resample_signal(samples16, raw_count, static_cast<int>(sample_rate),
-                    pcm_sample_rate, samples, resampled_count);
+                    pcm_sample_rate, samples.get(), resampled_count);
 
-    *out_samples = samples;
+    *out_samples = samples.release();
     *out_count = resampled_count;
     return 0;
 }

@@ -165,12 +165,12 @@ if(MANOTETE_SHADER_EMBED_MODE STREQUAL binary)
     set(MANOTETE_ENGINE_EMBED_SCRIPT
         "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake")
 
-    set(MANOTETE_ENGINE_EMBED_ARGS "manotete::engine::shaders" "_cso")
+    set(MANOTETE_ENGINE_EMBED_ARGS "-" "manotete::engine::shaders" "_cso")
 else()
     set(MANOTETE_ENGINE_EMBED_SCRIPT
         "${PROJECT_SOURCE_DIR}/cmake/EmbedText.cmake")
 
-    set(MANOTETE_ENGINE_EMBED_ARGS "")
+    set(MANOTETE_ENGINE_EMBED_ARGS "-")
 endif()
 
 add_custom_command(

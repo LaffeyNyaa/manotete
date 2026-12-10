@@ -1,5 +1,7 @@
 #include "manotete/game/data/entity_paths.h"
 
+#include <algorithm>
+
 #include "manotete/game/data/naming.h"
 
 namespace manotete::game::data {
@@ -16,13 +18,12 @@ std::string folder_prefix(std::string_view category, std::string_view id) {
 
 std::string mapped_id(std::string_view current,
                       const std::vector<id_pair> &pairs) {
-    for (const id_pair &pair : pairs) {
-        if (pair.first == current) {
-            return pair.second;
-        }
-    }
+    const auto found =
+        std::ranges::find_if(pairs, [current](const id_pair &pair) {
+            return pair.first == current;
+        });
 
-    return std::string(current);
+    return found != pairs.end() ? found->second : std::string(current);
 }
 
 } // namespace
@@ -34,13 +35,13 @@ void rewrite_character_paths(character &target, std::string_view old_id,
 
     target.voice = rewrite_path_prefix(target.voice, from, to);
 
-    for (expression &item : target.expressions) {
+    std::ranges::for_each(target.expressions, [&from, &to](expression &item) {
         item.sprite = rewrite_path_prefix(item.sprite, from, to);
-    }
+    });
 
-    for (preset &item : target.presets) {
+    std::ranges::for_each(target.presets, [&from, &to](preset &item) {
         item.voice = rewrite_path_prefix(item.voice, from, to);
-    }
+    });
 }
 
 void rewrite_map_paths(map &target, std::string_view old_id,
@@ -50,13 +51,13 @@ void rewrite_map_paths(map &target, std::string_view old_id,
 
     target.thumbnail = rewrite_path_prefix(target.thumbnail, from, to);
 
-    for (scene &item : target.scenes) {
+    std::ranges::for_each(target.scenes, [&from, &to](scene &item) {
         item.image = rewrite_path_prefix(item.image, from, to);
-    }
+    });
 
-    for (music_track &item : target.musics) {
+    std::ranges::for_each(target.musics, [&from, &to](music_track &item) {
         item.rel = rewrite_path_prefix(item.rel, from, to);
-    }
+    });
 }
 
 void rewrite_script_voice_paths(script_document &target,
@@ -65,11 +66,13 @@ void rewrite_script_voice_paths(script_document &target,
     const std::string from = folder_prefix("scripts", old_id);
     const std::string to = folder_prefix("scripts", new_id);
 
-    for (script_scene_entry &scene_entry : target.scenes) {
-        for (script_line &line : scene_entry.lines) {
-            line.voice = rewrite_path_prefix(line.voice, from, to);
-        }
-    }
+    std::ranges::for_each(
+        target.scenes, [&from, &to](script_scene_entry &scene_entry) {
+            std::ranges::for_each(
+                scene_entry.lines, [&from, &to](script_line &line) {
+                    line.voice = rewrite_path_prefix(line.voice, from, to);
+                });
+        });
 }
 
 bool rewrite_script_references(script_document &target,

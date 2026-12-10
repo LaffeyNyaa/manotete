@@ -18,9 +18,9 @@
 namespace manotete::engine::core {
 namespace {
 
-constexpr const char memo_magic[] = "MANOTETEDMEM";
+constexpr char memo_magic[] = "MANOTETEDMEM";
 constexpr std::uint32_t memo_revision = 1;
-constexpr const char memo_extension[] = ".bin";
+constexpr char memo_extension[] = ".bin";
 
 constexpr std::size_t magic_size = sizeof(memo_magic) - 1;
 constexpr std::size_t revision_size = sizeof(std::uint32_t);

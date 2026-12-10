@@ -36,9 +36,19 @@ namespace {
     recording is ready. */
 constexpr float menu_cover_speed = 4.0f;
 
-std::mt19937_64 &random_engine() {
-    static std::mt19937_64 engine{std::random_device{}()};
-    return engine;
+/** The random source behind the menu backdrop's recording rotation. */
+class rotation_random {
+  public:
+    std::mt19937_64 &engine() { return engine_; }
+
+  private:
+    std::mt19937_64 engine_{std::random_device{}()};
+};
+
+rotation_random &rotation_random_engine() {
+    static rotation_random instance;
+
+    return instance;
 }
 
 bool failed_before(const state &game, const std::string &directory) {
@@ -55,13 +65,13 @@ const recording::recording_info *playable_entry(const state &game,
         return nullptr;
     }
 
-    for (const recording::recording_info &entry : game.recordings->entries()) {
-        if (entry.playable && entry.directory == directory) {
-            return &entry;
-        }
-    }
+    const auto found = std::ranges::find_if(
+        game.recordings->entries(),
+        [&directory](const recording::recording_info &entry) {
+            return entry.playable && entry.directory == directory;
+        });
 
-    return nullptr;
+    return found != game.recordings->entries().end() ? &*found : nullptr;
 }
 
 /** Rebuilds the rotation bag from every playable recording. The one playing
@@ -117,7 +127,7 @@ const recording::recording_info *take_queued_recording(state &game) {
         std::uniform_int_distribution<std::size_t> draw(
             0, game.menu_background_queue.size() - 1);
 
-        const std::size_t index = draw(random_engine());
+        const std::size_t index = draw(rotation_random_engine().engine());
 
         const std::string directory =
             std::move(game.menu_background_queue[index]);

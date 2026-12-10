@@ -2,14 +2,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <numeric>
 #include <optional>
 #include <string>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/network/host.h"
-#include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/memory.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
@@ -28,33 +27,12 @@ unsigned long long megabytes_of(std::size_t bytes) {
 } // namespace
 
 bool write_resource(server_state &state, server_resource &resource) {
-    const engine::core::sha256_digest digest = engine::core::sha256(
-        resource.incoming.data(), resource.incoming.size());
+    const std::string path = state.owner->resources->store_verified(
+        resource.hash.data(), resource.rel, resource.incoming);
 
-    const std::string path =
-        state.owner->resources->cache_file(resource.hash.data(), resource.rel);
-
-    if (path.empty() || !hash_equals(resource.hash.data(), digest.data())) {
+    if (path.empty()) {
         return false;
     }
-
-    const std::size_t slash = path.find_last_of('/');
-
-    if (slash != std::string::npos) {
-        engine::platform::file::make_dir(path.substr(0, slash));
-    }
-
-    if (!engine::platform::file::write(path, resource.incoming.data(),
-                                       resource.incoming.size())) {
-        engine::platform::file::remove(path);
-        return false;
-    }
-
-    /** These bytes were hashed just above, so the store may trust the file
-        without spending another worker pass on it. */
-    state.owner->resources->note_verified(
-        resource.hash.data(), resource.rel,
-        static_cast<std::uint32_t>(resource.incoming.size()));
 
     resource.available = true;
     resource.path = path;
@@ -161,9 +139,12 @@ void server_state::log_memory() {
     std::size_t outbound = 0;
 
     if (owner != nullptr && owner->server != nullptr) {
-        for (const server_peer &peer : peers) {
-            outbound += owner->server->queued_bytes(peer.id);
-        }
+        outbound = std::accumulate(
+            peers.begin(), peers.end(), std::size_t{0},
+
+            [this](std::size_t total, const server_peer &peer) {
+                return total + owner->server->queued_bytes(peer.id);
+            });
     }
 
     engine::core::log_info(

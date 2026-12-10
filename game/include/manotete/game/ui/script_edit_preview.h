@@ -33,7 +33,6 @@ void end_script_preview(core::state &game);
 /** Moves the preview to its next line, ending it after the last one. */
 void advance_script_preview(core::state &game);
 
-/** Draws the full-screen black mask of a preview above the editor. */
 void draw_script_preview_black(core::state &game);
 
 /** Advances the mask through its cover, hold and reveal phases. */

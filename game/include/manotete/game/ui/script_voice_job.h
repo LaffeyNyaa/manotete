@@ -1,0 +1,100 @@
+#pragma once
+
+#include <atomic>
+#include <condition_variable>
+#include <cstddef>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "manotete/engine/inference/bridge.h"
+#include "manotete/engine/online/dashscope.h"
+#include "manotete/game/assets/online_voice.h"
+#include "manotete/game/data/model.h"
+
+namespace manotete::game::ui::script_voice {
+
+/** How far one voice job got before it stopped, so the batch can report a
+    missing asset separately from a backend failure. */
+enum class failure { None = 0, Asset, Backend };
+
+/** Everything a worker needs, captured on the main thread before submission. */
+struct voice_job {
+    std::size_t scene_index = 0;
+    std::size_t line_index = 0;
+    std::string script_id;
+    std::string text;
+    std::string voice_sample;
+    std::string reference_id;
+    std::string language;
+    std::string target_language;
+    std::vector<engine::inference::term> terms;
+    std::string voice_rel;
+    std::string voice_abs;
+    std::string voice_dir_abs;
+    bool tts_online = false;
+    bool mt_online = false;
+    data::tts_tone tone = data::tts_tone::Default;
+    assets::voice_online_config online_config;
+    std::shared_ptr<std::atomic<bool>> cancelled;
+
+    failure error = failure::None;
+    std::string spoken_text;
+};
+
+/** The editor's background voice work: the jobs still running, the jobs waiting
+    to be collected, and the backend session they reuse. The game owns exactly
+    one, so a worker always finishes before the bridge it used is released. */
+struct job_manager {
+    std::mutex mutex;
+    std::condition_variable finished;
+    std::shared_ptr<std::atomic<bool>> cancelled;
+    std::vector<std::shared_ptr<voice_job>> running;
+    std::deque<std::shared_ptr<voice_job>> done;
+
+    std::mutex backend_mutex;
+
+    std::shared_ptr<engine::inference::bridge> local_bridge;
+
+    /** Whether `local_bridge` hosts only the translation model, which is enough
+        while speech runs online; a later speech job replaces it with a full
+        session, because loading the speech models into it would waste VRAM. */
+    bool bridge_translation_only = false;
+
+    std::shared_ptr<engine::online::dashscope_client> online_client;
+    std::map<std::string, std::string> online_voices;
+    std::atomic<int> phase{0};
+    std::size_t failed = 0;
+    std::size_t asset_failed = 0;
+
+    /** Last stage line handed to the editor, so a redraw only reformats the
+        status when the worker moved to another step or the count changed. */
+    int status_phase = -1;
+
+    std::size_t status_line = 0;
+    std::size_t status_total = 0;
+};
+
+/** The worker stage shown to the editor while a voice job runs. */
+enum class phase {
+    Idle = 0,
+    LoadModel,
+    LoadTranslation,
+    Translate,
+    Prepare,
+    Synthesize,
+    Encode
+};
+
+void set_phase(job_manager &state, phase value);
+
+std::string_view phase_key(phase value);
+
+/** Runs one synthesis entirely on a worker; never touches shared game data. */
+void run_job(job_manager &state, voice_job &job);
+
+} // namespace manotete::game::ui::script_voice

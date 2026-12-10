@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -106,9 +107,9 @@ void bot_announce_list(server_state &state, std::uint32_t to_peer) {
     const std::size_t count = std::min(state.bots.size(), max_players);
     message.count = static_cast<std::uint32_t>(count);
 
-    for (std::size_t index = 0; index < count; ++index) {
-        message.bots[index] = bot_state_of(state.bots[index]);
-    }
+    std::ranges::transform(
+        state.bots | std::views::take(count), message.bots,
+        [](const server_bot &bot) { return bot_state_of(bot); });
 
     state.send(to_peer, msg::BotList, &message, sizeof(message));
 }

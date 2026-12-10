@@ -1,0 +1,103 @@
+#pragma once
+
+#include <cstdint>
+
+#include "manotete/game/net/protocol_core.h"
+
+namespace manotete::game::net {
+
+/** One resource the room knows. `available` reports whether the room's server
+    already holds the bytes, so a client only asks for what can be served and
+    never polls a resource that is still being uploaded. */
+struct message_catalog_entry {
+    std::uint8_t hash[hash_size];
+    std::uint32_t size;
+    std::uint32_t owner;
+    std::uint8_t kind;
+    std::uint8_t available;
+    std::uint8_t padding[2];
+    char rel[rel_capacity];
+};
+
+static_assert(sizeof(message_catalog_entry) == 556);
+
+/** The catalog end marker only terminates the entry stream, so `count` stays on
+    the wire as reserved and the message layout needs no protocol bump. */
+struct message_catalog_end {
+    std::uint32_t count;
+};
+
+static_assert(sizeof(message_catalog_end) == 4);
+
+struct message_catalog_remove {
+    std::uint32_t owner;
+};
+
+static_assert(sizeof(message_catalog_remove) == 4);
+
+struct message_upload_offer {
+    std::uint8_t hash[hash_size];
+    std::uint32_t size;
+    std::uint32_t owner;
+    std::uint8_t kind;
+    std::uint8_t padding[3];
+    char rel[rel_capacity];
+};
+
+static_assert(sizeof(message_upload_offer) == 556);
+
+/** The upload end marker only signals that every offer was sent, so `count`
+    stays on the wire as reserved and the message layout needs no protocol
+    bump. */
+struct message_upload_end {
+    std::uint32_t count;
+};
+
+static_assert(sizeof(message_upload_end) == 4);
+
+struct message_upload_request {
+    std::uint8_t hash[hash_size];
+};
+
+static_assert(sizeof(message_upload_request) == 32);
+
+/** The upload done marker carries no data; its field stays on the wire as
+    reserved so the message keeps its fixed layout. */
+struct message_upload_done {
+    std::uint32_t unused;
+};
+
+static_assert(sizeof(message_upload_done) == 4);
+
+struct message_resource_need {
+    std::uint8_t hash[hash_size];
+};
+
+static_assert(sizeof(message_resource_need) == 32);
+
+struct message_resource_part {
+    std::uint8_t hash[hash_size];
+    std::uint32_t chunk_index;
+    std::uint32_t chunk_count;
+    std::uint32_t total_size;
+    std::uint16_t bytes;
+    std::uint16_t padding;
+};
+
+static_assert(sizeof(message_resource_part) == 48);
+
+struct message_catalog_state {
+    std::uint32_t missing;
+};
+
+static_assert(sizeof(message_catalog_state) == 4);
+
+/** Announced when the room's server finished receiving one catalogued resource,
+    so its owner does not have to poll every resource it knows about. */
+struct message_resource_ready {
+    std::uint8_t hash[hash_size];
+};
+
+static_assert(sizeof(message_resource_ready) == 32);
+
+} // namespace manotete::game::net

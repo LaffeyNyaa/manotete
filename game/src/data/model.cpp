@@ -17,16 +17,16 @@ namespace manotete::game::data {
 
 namespace {
 
-const char *const tts_codes[] = {
+constexpr const char *tts_codes[] = {
     "", "zh", "en", "de", "it", "pt", "es", "ja", "ko", "fr", "ru",
 };
 
-const char *const tts_names[] = {
+constexpr const char *tts_names[] = {
     nullptr,   "Chinese",  "English", "German", "Italian", "Portuguese",
     "Spanish", "Japanese", "Korean",  "French", "Russian",
 };
 
-constexpr std::string_view tts_labels[] = {
+const std::string_view tts_labels[] = {
     engine::i18n::key::langOriginal, engine::i18n::key::langChinese,
     engine::i18n::key::langEnglish,  engine::i18n::key::langGerman,
     engine::i18n::key::langItalian,  engine::i18n::key::langPortuguese,
@@ -35,7 +35,7 @@ constexpr std::string_view tts_labels[] = {
     engine::i18n::key::langRussian,
 };
 
-constexpr std::string_view tts_tone_labels[] = {
+const std::string_view tts_tone_labels[] = {
     engine::i18n::key::toneDefault, engine::i18n::key::toneHappy,
     engine::i18n::key::toneSad,     engine::i18n::key::toneAngry,
     engine::i18n::key::toneGentle,  engine::i18n::key::toneExcited,
@@ -107,10 +107,8 @@ void character::preset_remove(std::size_t index) {
 void scene::add_adjacent(std::size_t other) {
     const int value = static_cast<int>(other);
 
-    for (int index : adjacent) {
-        if (index == value) {
-            return;
-        }
+    if (std::ranges::find(adjacent, value) != adjacent.end()) {
+        return;
     }
 
     adjacent.push_back(value);
@@ -119,13 +117,7 @@ void scene::add_adjacent(std::size_t other) {
 void scene::remove_adjacent(std::size_t other) {
     const int value = static_cast<int>(other);
 
-    for (std::size_t index = 0; index < adjacent.size();) {
-        if (adjacent[index] == value) {
-            adjacent.erase(adjacent.begin() + static_cast<long>(index));
-        } else {
-            ++index;
-        }
-    }
+    std::erase_if(adjacent, [value](int index) { return index == value; });
 }
 
 void scene::move_adjacent(std::size_t from, std::size_t to) {
@@ -141,13 +133,7 @@ void scene::move_adjacent(std::size_t from, std::size_t to) {
 bool scene::is_adjacent(std::size_t other) const {
     const int value = static_cast<int>(other);
 
-    for (int index : adjacent) {
-        if (index == value) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::find(adjacent, value) != adjacent.end();
 }
 
 int map::scene_add(const std::string &scene_name, float x, float y, float z,
@@ -266,10 +252,11 @@ std::vector<float> map::floors() const {
     std::vector<int> levels;
     levels.reserve(scenes.size());
 
-    for (const scene &scene_data : scenes) {
-        levels.push_back(static_cast<int>(
-            std::lround(scene_data.position[1] / floor_height)));
-    }
+    std::ranges::transform(
+        scenes, std::back_inserter(levels), [](const scene &scene_data) {
+            return static_cast<int>(
+                std::lround(scene_data.position[1] / floor_height));
+        });
 
     std::sort(levels.begin(), levels.end());
     levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
@@ -277,9 +264,9 @@ std::vector<float> map::floors() const {
     std::vector<float> floors;
     floors.reserve(levels.size());
 
-    for (int level : levels) {
-        floors.push_back(static_cast<float>(level) * floor_height);
-    }
+    std::ranges::transform(levels, std::back_inserter(floors), [](int level) {
+        return static_cast<float>(level) * floor_height;
+    });
 
     return floors;
 }
@@ -298,13 +285,11 @@ void map::music_remove(std::size_t index) {
 }
 
 std::size_t map::music_index(const std::string &track_id) const {
-    for (std::size_t index = 0; index < musics.size(); ++index) {
-        if (musics[index].id == track_id) {
-            return index;
-        }
-    }
+    const auto found = std::ranges::find(musics, track_id, &music_track::id);
 
-    return SIZE_MAX;
+    return found != musics.end()
+               ? static_cast<std::size_t>(found - musics.begin())
+               : SIZE_MAX;
 }
 
 bool map::scene_is_adjacent(std::size_t scene_index,
@@ -360,17 +345,12 @@ bool expression_delete(store &owner, character &target, std::size_t index) {
     const std::string &sprite = target.expressions[index].sprite;
 
     if (!sprite.empty()) {
-        bool referenced = false;
+        const auto same = std::ranges::count_if(
+            target.expressions, [&sprite](const expression &item) {
+                return item.sprite == sprite;
+            });
 
-        for (std::size_t other = 0; other < target.expressions.size();
-             ++other) {
-            if (other != index && target.expressions[other].sprite == sprite) {
-                referenced = true;
-                break;
-            }
-        }
-
-        if (!referenced) {
+        if (same < 2) {
             engine::platform::file::remove(owner.path(sprite));
         }
     }

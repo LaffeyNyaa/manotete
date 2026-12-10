@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,29 +35,37 @@ play::map make_map(const std::string &directory,
     result.spawn_scene = definition.spawn_scene;
     result.scenes.reserve(definition.scenes.size());
 
-    for (const scene_definition &source : definition.scenes) {
-        play::scene converted;
-        converted.name = source.name;
-        converted.image = resolve_asset(directory, source.image);
-        converted.position = source.position;
-        converted.yaw = source.yaw;
-        converted.indoor_echo = source.indoor_echo;
-        converted.adjacent = source.adjacent;
-        converted.music_id = source.music_id;
-        result.scenes.push_back(std::move(converted));
-    }
+    std::ranges::transform(definition.scenes, std::back_inserter(result.scenes),
+                           [&directory](const scene_definition &source) {
+                               play::scene converted;
+                               converted.name = source.name;
+
+                               converted.image =
+                                   resolve_asset(directory, source.image);
+
+                               converted.position = source.position;
+                               converted.yaw = source.yaw;
+                               converted.indoor_echo = source.indoor_echo;
+                               converted.adjacent = source.adjacent;
+                               converted.music_id = source.music_id;
+                               return converted;
+                           });
 
     result.musics.reserve(definition.musics.size());
 
-    for (const music_definition &source : definition.musics) {
-        play::music converted;
-        converted.id = source.id;
-        converted.name = source.name;
-        converted.path = resolve_asset(directory, source.rel);
-        converted.gain = source.gain;
-        converted.global = source.global;
-        result.musics.push_back(std::move(converted));
-    }
+    std::ranges::transform(definition.musics, std::back_inserter(result.musics),
+                           [&directory](const music_definition &source) {
+                               play::music converted;
+                               converted.id = source.id;
+                               converted.name = source.name;
+
+                               converted.path =
+                                   resolve_asset(directory, source.rel);
+
+                               converted.gain = source.gain;
+                               converted.global = source.global;
+                               return converted;
+                           });
 
     return result;
 }
@@ -71,13 +80,15 @@ play::character make_character(const std::string &directory,
     result.loaded = true;
     result.expressions.reserve(definition.expressions.size());
 
-    for (const play::expression &source : definition.expressions) {
-        play::expression converted;
-        converted.name = source.name;
-        converted.rel = source.rel;
-        converted.path = resolve_asset(directory, source.rel);
-        result.expressions.push_back(std::move(converted));
-    }
+    std::ranges::transform(
+        definition.expressions, std::back_inserter(result.expressions),
+        [&directory](const play::expression &source) {
+            play::expression converted;
+            converted.name = source.name;
+            converted.rel = source.rel;
+            converted.path = resolve_asset(directory, source.rel);
+            return converted;
+        });
 
     return result;
 }
@@ -137,9 +148,11 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     out.map = make_map(directory, map_recorded);
     out.characters.reserve(characters_recorded.size());
 
-    for (const character_definition &definition : characters_recorded) {
-        out.characters.push_back(make_character(directory, definition));
-    }
+    std::ranges::transform(
+        characters_recorded, std::back_inserter(out.characters),
+        [&directory](const character_definition &definition) {
+            return make_character(directory, definition);
+        });
 
     out.events = std::move(events_recorded);
 

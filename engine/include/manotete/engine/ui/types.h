@@ -7,13 +7,11 @@
 
 namespace manotete::engine::ui {
 
-/** A point in dp. */
 struct point {
     float x = 0.0f;
     float y = 0.0f;
 };
 
-/** An axis-aligned rectangle in dp. */
 struct rect {
     float x = 0.0f;
     float y = 0.0f;
@@ -60,26 +58,6 @@ struct rect {
 
         return {left, top, right_value - left, bottom_value - top};
     }
-
-    /** Splits off a horizontal band of the given height from the top. */
-    rect take_top(float height) {
-        const float used = height < h ? height : h;
-        const rect band{x, y, w, used};
-        y += used;
-        h -= used;
-
-        return band;
-    }
-
-    /** Splits off a vertical band of the given width from the left. */
-    rect take_left(float width) {
-        const float used = width < w ? width : w;
-        const rect band{x, y, used, h};
-        x += used;
-        w -= used;
-
-        return band;
-    }
 };
 
 /** A straight alpha color; only straight colors are stored, uploads
@@ -90,11 +68,9 @@ struct color {
     std::uint8_t b = 0;
     std::uint8_t a = 255;
 
-    constexpr color with_alpha(std::uint8_t alpha) const {
-        return {r, g, b, alpha};
-    }
+    color with_alpha(std::uint8_t alpha) const { return {r, g, b, alpha}; }
 
-    constexpr color scaled_alpha(float factor) const {
+    color scaled_alpha(float factor) const {
         const float value = static_cast<float>(a) * factor;
 
         const auto clamped =
@@ -104,12 +80,7 @@ struct color {
     }
 };
 
-/** Builds a color from a 0xRRGGBB literal. */
-constexpr color rgb(std::uint32_t value, std::uint8_t alpha = 255) {
-    return {static_cast<std::uint8_t>((value >> 16) & 0xFFu),
-            static_cast<std::uint8_t>((value >> 8) & 0xFFu),
-            static_cast<std::uint8_t>(value & 0xFFu), alpha};
-}
+color rgb(std::uint32_t value, std::uint8_t alpha = 255);
 
 /** Interpolates two colors in straight alpha space. */
 color mix(const color &from, const color &to, float t);
@@ -132,7 +103,6 @@ struct text_style {
     /** Line box height in dp; zero derives it from the font size. */
     float line_height = 0.0f;
 
-    /** Centers the whole block vertically inside its box. */
     bool center_vertical = false;
 
     /** Code points already revealed by a typewriter effect; the fractional
@@ -142,33 +112,23 @@ struct text_style {
 
 /** The style the toolkit's rows share: size and tint are the usual decisions,
     and the line box follows the font size unless the caller overrides it. */
-inline text_style make_text_style(int size, const color &tint,
-                                  text_align align = text_align::Left,
-                                  float line_height = 0.0f,
-                                  font_face face = font_face::Body) {
-    text_style style;
-    style.size = size;
-    style.tint = tint;
-    style.align = align;
-    style.line_height = line_height;
-    style.face = face;
+text_style make_text_style(int size, const color &tint,
+                           text_align align = text_align::Left,
+                           float line_height = 0.0f,
+                           font_face face = font_face::Body);
 
-    return style;
-}
-
-/** Corner radii of a rounded rectangle. */
 struct corners {
     float top_left = 0.0f;
     float top_right = 0.0f;
     float bottom_right = 0.0f;
     float bottom_left = 0.0f;
 
-    constexpr corners(float radius = 0.0f)
+    corners(float radius = 0.0f)
         : top_left(radius), top_right(radius), bottom_right(radius),
           bottom_left(radius) {}
 
-    constexpr corners(float top_left_value, float top_right_value,
-                      float bottom_right_value, float bottom_left_value)
+    corners(float top_left_value, float top_right_value,
+            float bottom_right_value, float bottom_left_value)
         : top_left(top_left_value), top_right(top_right_value),
           bottom_right(bottom_right_value), bottom_left(bottom_left_value) {}
 };
@@ -188,7 +148,6 @@ using widget_id = std::uint64_t;
 /** Hashes a stable widget name, such as "settings-tab-video". */
 widget_id widget_key(std::string_view name);
 
-/** Builds a stable widget name from a prefix and an index. */
 widget_id widget_key(std::string_view name, std::size_t index);
 
 /** Builds a stable widget name from a prefix and a text suffix, such as a row's

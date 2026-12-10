@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -68,7 +69,6 @@ void close_expression_modal(core::state &game) {
     game.character_editor.expression_modal_open = false;
 }
 
-/** Stores the expression form into the character and closes the modal. */
 void apply_expression_modal(core::state &game) {
     core::character_editor_state &editor = game.character_editor;
     data::character *entry = editor::current_character(game);
@@ -127,20 +127,14 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
     const rect box{(frame.dp_width - expression_panel_width) * 0.5f,
                    (frame.dp_height - height) * 0.5f, expression_panel_width,
                    height};
 
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content =
         dialog_panel(frame, box,
@@ -157,8 +151,9 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
 
     const widget_id name_id = widget_key("expression-name");
 
-    text_field(frame, name_id, row.control, editor.expression_name,
-               editor.expression_name.size() - 1, alpha);
+    text_field(frame, name_id, row.control, game.field_texts,
+               editor.expression_name, editor.expression_name.size() - 1,
+               alpha);
 
     const rect preview{content.x, row_top + engine::ui::row_height + body_gap,
                        content.w, preview_height};
@@ -270,30 +265,34 @@ void draw_expressions(core::state &game, frame_state &frame,
         std::vector<card_view> cards;
         cards.reserve(entry.expressions.size());
 
-        for (const data::expression &item : entry.expressions) {
-            const engine::gpu::texture_id texture =
-                item.sprite.empty()
-                    ? engine::gpu::texture_none
-                    : editor::resolve_texture(game, item.sprite.c_str());
+        std::ranges::transform(
+            entry.expressions, std::back_inserter(cards),
+            [&game](const data::expression &item) {
+                const engine::gpu::texture_id texture =
+                    item.sprite.empty()
+                        ? engine::gpu::texture_none
+                        : editor::resolve_texture(game, item.sprite.c_str());
 
-            const auto [width, height] = texture == engine::gpu::texture_none
-                                             ? std::pair{0, 0}
+                const auto [width, height] =
+                    texture == engine::gpu::texture_none
+                        ? std::pair{0, 0}
 
-                                             : game.gpu->texture_size(texture);
+                        : game.gpu->texture_size(texture);
 
-            card_view card;
-            card.name = item.name;
-            card.image = texture;
+                card_view card;
+                card.name = item.name;
+                card.image = texture;
 
-            card.image_aspect =
-                width > 0 && height > 0
-                    ? static_cast<float>(width) / static_cast<float>(height)
-                    : 1.0f;
+                card.image_aspect =
+                    width > 0 && height > 0
+                        ? static_cast<float>(width) / static_cast<float>(height)
+                        : 1.0f;
 
-            card.fit = card_fit::Contain;
-            card.deletable = true;
-            cards.push_back(card);
-        }
+                card.fit = card_fit::Contain;
+                card.deletable = true;
+
+                return card;
+            });
 
         const card_grid_result result = draw_card_grid(
             frame, "expr-card", grid_area, cards,

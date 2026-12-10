@@ -223,7 +223,6 @@ class store {
     store(const store &) = delete;
     store &operator=(const store &) = delete;
 
-    /** The directory holding all stored characters and maps. */
     const std::string &user_dir() const;
 
     /** The loaded characters, modifiable in place. */

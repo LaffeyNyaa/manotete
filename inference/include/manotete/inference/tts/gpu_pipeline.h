@@ -160,7 +160,6 @@ std::size_t gpu_code2wav_required_bytes(const decoder &cw);
 /** Uploads the waveform decoder weights and allocates its device buffers. */
 bool gpu_code2wav_attach(const decoder &cw, pipeline &tg);
 
-/** Releases the device buffers of the waveform decoder. */
 void gpu_code2wav_release(pipeline &tg);
 
 /** Clears the device decoder state between utterances; throws when the device

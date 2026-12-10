@@ -145,35 +145,27 @@ void destroy_decoder(decoder &weights, persistence &state) {
         }
     }
 
-    delete[] state.pre_conv;
-    state.pre_conv = nullptr;
+    state.pre_conv.reset();
 
     for (int i = 0; i < weights.up_n_block; ++i) {
-        delete[] state.up_dwconv[i];
-        state.up_dwconv[i] = nullptr;
+        state.up_dwconv[i].reset();
     }
 
-    delete[] state.dac_entry;
-    state.dac_entry = nullptr;
+    state.dac_entry.reset();
 
     for (int i = 0; i < weights.dac_n_block; ++i) {
-        delete[] state.dac_tail[i];
-        state.dac_tail[i] = nullptr;
+        state.dac_tail[i].reset();
 
         for (int r = 0; r < weights.dac_n_res; ++r) {
-            delete[] state.dac_res[i][r];
-            state.dac_res[i][r] = nullptr;
+            state.dac_res[i][r].reset();
         }
     }
 
-    delete[] state.post_conv;
-    state.post_conv = nullptr;
+    state.post_conv.reset();
 
     for (int l = 0; l < weights.transformer_n_layer; ++l) {
-        delete[] state.transformer_k[l];
-        state.transformer_k[l] = nullptr;
-        delete[] state.transformer_v[l];
-        state.transformer_v[l] = nullptr;
+        state.transformer_k[l].reset();
+        state.transformer_v[l].reset();
     }
 }
 
@@ -205,8 +197,7 @@ void cleanup(synthesizer_state &state) {
     destroy_decoder(state.waveform, state.waveform_state);
     destroy_speaker_encoder(state.speaker_encoder);
     backbone_destroy(state.backbone);
-    delete[] state.arena_buffer;
-    state.arena_buffer = nullptr;
+    state.arena_buffer.reset();
 }
 
 } // namespace
@@ -222,13 +213,14 @@ synthesizer::synthesizer(const std::string &backbone_path,
         mmproj_load(impl_->backbone, impl_->predictor, impl_->waveform,
                     impl_->speaker_encoder, impl_->tokens, mmproj_path.c_str());
 
-        impl_->arena_buffer = new unsigned char[arena_bytes];
+        impl_->arena_buffer =
+            std::make_unique_for_overwrite<unsigned char[]>(arena_bytes);
     } catch (...) {
         cleanup(*impl_);
         throw;
     }
 
-    impl_->arena = ops::arena(impl_->arena_buffer, arena_bytes);
+    impl_->arena = ops::arena(impl_->arena_buffer.get(), arena_bytes);
     runtime run = execution(*impl_);
     reset_generation(*impl_, run);
 }

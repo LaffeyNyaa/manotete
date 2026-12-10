@@ -1,8 +1,12 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <numeric>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,6 +32,16 @@
 
 namespace manotete::game::ui {
 
+/** Lives in `play_history_panel.cpp`, which owns the history panel's
+    measurement and draw pass. */
+void draw_history(core::state &game, frame_state &frame, play_state &state,
+                  float opacity);
+
+/** Draws a panel's empty state; the history panel calls it from another
+    translation unit, so the body lives here. */
+float draw_empty(frame_state &frame, const rect &body, std::string_view text,
+                 float opacity);
+
 namespace {
 
 using engine::ui::corners;
@@ -36,20 +50,7 @@ using engine::ui::text_style;
 
 constexpr float overlay_body_gap = 12.0f;
 
-constexpr float history_name_height = 28.0f;
-constexpr int history_text_size = 20;
-constexpr float history_text_line = 26.0f;
-constexpr float history_entry_gap = 14.0f;
-constexpr float history_utterance_gap = 10.0f;
 constexpr float empty_line_height = 28.0f;
-
-constexpr int history_voice_button_size = 14;
-constexpr float history_voice_button_height = 26.0f;
-constexpr float history_voice_column_gap = 12.0f;
-
-/** The engine draws its scroll bar inside the region it scrolls, so the text
-    and the voice column stop short of that gutter. */
-constexpr float history_scroll_gutter = 10.0f;
 
 constexpr float character_column_width = 160.0f;
 constexpr float character_column_margin = 12.0f;
@@ -72,6 +73,32 @@ void draw_dim(frame_state &frame, float opacity) {
 /** The body of one play panel; every panel receives the view it draws from. */
 using panel_body = void (*)(core::state &, frame_state &, play_state &, float);
 
+/** One fade-driven overlay of the play screen: the fade that carries its
+    opacity and the flag that keeps it open, so the frame pass sets one target
+    and advances one fade per row instead of repeating each pair. */
+struct overlay_entry {
+    fade *value;
+    const bool *open;
+};
+
+/** A play panel drawn through `draw_panel`; the rows keep the order the panels
+    stack in, which decides which one covers the others. */
+struct panel_entry {
+    const fade *value;
+    bool *open;
+    std::string_view title;
+    panel_body body;
+};
+
+/** A play modal queued into `frame.popups` while it fades; the flag is copied
+    as the frame queues it, so a modal opened by a panel that closes on the same
+    frame still draws with that frame's interactivity. */
+struct modal_entry {
+    const fade *value;
+    const bool *open;
+    void (*draw)(core::state &, frame_state &, play_state &, bool);
+};
+
 void draw_panel(core::state &game, frame_state &frame, play_state &state,
                 float opacity, bool &open, std::string_view title,
                 panel_body body) {
@@ -92,371 +119,6 @@ void draw_panel(core::state &game, frame_state &frame, play_state &state,
     }
 
     body(game, frame, state, opacity);
-}
-
-void draw_empty(frame_state &frame, const rect &body, std::string_view text,
-                float &y, float opacity) {
-    label(frame, {body.x, y, body.w, empty_line_height}, text,
-
-          static_cast<int>(engine::ui::theme::small_size),
-          engine::ui::theme::secondary.scaled_alpha(opacity), text_align::Left);
-
-    y += empty_line_height;
-}
-
-/** Folds every field a history line's measured blocks depend on, so a line
-    rewritten in place is re-measured while its untouched neighbours are not. */
-std::uint64_t history_source_hash(const play::history_line &entry) {
-    std::uint64_t hash = engine::core::fnv1a(entry.text);
-
-    hash = engine::core::fnv1a(entry.name.empty() ? "" : "named", hash);
-    hash = engine::core::fnv1a(entry.voiced ? "voiced" : "plain", hash);
-
-    hash = engine::core::fnv1a(entry.preset_voiced ? "preset" : "synthesized",
-                               hash);
-
-    hash = engine::core::fnv1a(entry.bot ? "bot" : "person", hash);
-
-    for (const std::string &piece : entry.utterance_texts) {
-        hash = engine::core::fnv1a(piece, hash);
-    }
-
-    if (!entry.utterances.empty()) {
-        hash = engine::core::fnv1a_bytes(
-            entry.utterances.data(),
-            entry.utterances.size() * sizeof(std::uint32_t), hash);
-    }
-
-    return hash;
-}
-
-void draw_history(core::state &game, frame_state &frame, play_state &state,
-                  float opacity) {
-    const play::room &room = *core::active_play_room(game);
-    const rect body = overlay_body(frame);
-    play::driver *driver = core::active_play_driver(game);
-
-    if (state.history_voice_utterance != 0 &&
-        (driver == nullptr || !state.history_open ||
-         !driver->history_voice_playing())) {
-        if (driver != nullptr) {
-            driver->stop_history_voice();
-        }
-
-        state.history_voice_utterance = 0;
-    }
-
-    if (room.history.empty()) {
-        float y = body.y;
-
-        draw_empty(frame, body,
-                   engine::i18n::tr(engine::i18n::key::playNoHistory), y,
-                   opacity);
-
-        return;
-    }
-
-    text_style body_style = engine::ui::make_text_style(
-        history_text_size, engine::ui::theme::body_text.scaled_alpha(opacity),
-        text_align::Left, history_text_line);
-
-    body_style.wrap = true;
-
-    text_style distant_style = body_style;
-    distant_style.tint = engine::ui::theme::secondary.scaled_alpha(opacity);
-
-    const std::string_view text_notice =
-        engine::i18n::tr(engine::i18n::key::playHistoryAiTextNotice);
-
-    const std::string_view voice_notice =
-        engine::i18n::tr(engine::i18n::key::playHistoryAiVoiceNotice);
-
-    const std::string_view text_voice_notice =
-        engine::i18n::tr(engine::i18n::key::playHistoryAiTextVoiceNotice);
-
-    const std::string_view play_label =
-        engine::i18n::tr(engine::i18n::key::playHistoryPlay);
-
-    const std::string_view stop_label =
-        engine::i18n::tr(engine::i18n::key::playHistoryStop);
-
-    const float play_width =
-        button_width(frame, play_label, history_voice_button_size);
-
-    const float stop_width =
-        button_width(frame, stop_label, history_voice_button_size);
-
-    const float column_width = std::max(play_width, stop_width);
-
-    const float text_width =
-        std::max(1.0f, body.w - history_scroll_gutter - column_width -
-                           history_voice_column_gap);
-
-    /** The measured list survives between frames: the room's history revision
-        says whether any line changed, its source hash decides which one, and a
-        language, width or scale change re-measures the whole list because it
-        moves the wrap and the localized annotations. */
-    history_layout_view &layout = state.history_layout;
-
-    const std::string_view language = engine::i18n::language();
-
-    if (layout.width != text_width || layout.scale != frame.scale ||
-        std::string_view(layout.language) != language) {
-        layout.entries.clear();
-        layout.width = text_width;
-        layout.scale = frame.scale;
-        layout.language = std::string(language);
-    }
-
-    if (layout.revision != room.history_revision ||
-        layout.entries.size() != room.history.size()) {
-        if (!layout.entries.empty() &&
-            layout.entries.front().id != room.history.front().id) {
-            std::size_t kept = layout.entries.size();
-
-            for (std::size_t index = 0; index < layout.entries.size();
-                 ++index) {
-                if (layout.entries[index].id == room.history.front().id) {
-                    kept = index;
-                    break;
-                }
-            }
-
-            layout.entries.erase(layout.entries.begin(),
-                                 layout.entries.begin() +
-                                     static_cast<std::ptrdiff_t>(kept));
-        }
-
-        if (layout.entries.size() > room.history.size()) {
-            layout.entries.resize(room.history.size());
-        }
-
-        for (std::size_t index = 0; index < layout.entries.size(); ++index) {
-            if (layout.entries[index].id != room.history[index].id ||
-                layout.entries[index].source_hash !=
-                    history_source_hash(room.history[index])) {
-                layout.entries.resize(index);
-                break;
-            }
-        }
-
-        for (std::size_t index = layout.entries.size();
-             index < room.history.size(); ++index) {
-            const play::history_line &entry = room.history[index];
-
-            history_layout_entry measured;
-            measured.id = entry.id;
-            measured.source_hash = history_source_hash(entry);
-
-            /** A broadcast line has no speaker, so it takes only its text's
-                height; an empty name would leave a blank band above it. */
-            const float name_height =
-                entry.name.empty() ? 0.0f : history_name_height;
-
-            const bool per_utterance =
-                entry.voiced &&
-                entry.utterance_texts.size() == entry.utterances.size() &&
-                !entry.utterance_texts.empty();
-
-            if (per_utterance) {
-                measured.blocks.reserve(entry.utterance_texts.size());
-
-                for (std::size_t piece = 0;
-                     piece < entry.utterance_texts.size(); ++piece) {
-                    history_block block;
-
-                    block.text = entry.utterance_texts[piece];
-                    block.utterance = entry.utterances[piece];
-
-                    measured.blocks.push_back(std::move(block));
-                }
-            } else {
-                history_block block;
-
-                block.text = entry.text;
-
-                measured.blocks.push_back(std::move(block));
-            }
-
-            if (entry.voiced) {
-                if (!entry.preset_voiced) {
-                    measured.blocks.back().text.append(
-                        entry.bot ? text_voice_notice : voice_notice);
-                }
-            } else if (entry.bot) {
-                measured.blocks.back().text.append(text_notice);
-            }
-
-            float text_height = 0.0f;
-
-            for (std::size_t piece_index = 0;
-                 piece_index < measured.blocks.size(); ++piece_index) {
-                history_block &block = measured.blocks[piece_index];
-
-                block.height = frame.text->measure_height(
-                    block.text, body_style, text_width);
-
-                block.offset = text_height;
-                text_height += block.height;
-
-                if (piece_index + 1 < measured.blocks.size()) {
-                    text_height += history_utterance_gap;
-                }
-            }
-
-            measured.entry_height =
-                name_height + text_height + history_entry_gap;
-
-            layout.entries.push_back(std::move(measured));
-        }
-
-        layout.revision = room.history_revision;
-    }
-
-    float content_height = 0.0f;
-
-    for (const history_layout_entry &measured : layout.entries) {
-        content_height += measured.entry_height;
-    }
-
-    const auto voice_button = [&](widget_id id, const rect &box,
-                                  std::string_view label, bool enabled) {
-        engine::ui::button_style style;
-
-        style.font_size = history_voice_button_size;
-        style.disabled = !enabled;
-        style.alpha = opacity;
-
-        const bool saved_interactive = frame.interactive;
-
-        frame.interactive = saved_interactive && body.contains(frame.mouse);
-
-        const bool pressed = engine::ui::button(frame, id, box, label, style);
-
-        frame.interactive = saved_interactive;
-
-        return pressed;
-    };
-
-    const widget_id scroll_id = widget_key("play-history-scroll");
-
-    const float offset =
-        engine::ui::scroll_area(frame, scroll_id, body, content_height);
-
-    float y = body.y - offset;
-
-    for (std::size_t index = 0; index < room.history.size(); ++index) {
-        const play::history_line &entry = room.history[index];
-
-        const history_layout_entry &measured = layout.entries[index];
-        const float entry_height = measured.entry_height;
-
-        const float name_height =
-            entry.name.empty() ? 0.0f : history_name_height;
-
-        const std::vector<history_block> &record = measured.blocks;
-
-        if (y + entry_height >= body.y && y <= body.bottom()) {
-            const engine::ui::color name_tint =
-                entry.distant
-                    ? engine::ui::theme::secondary.scaled_alpha(opacity)
-
-                    : engine::ui::color{entry.color[0], entry.color[1],
-                                        entry.color[2], 255}
-
-                          .scaled_alpha(opacity);
-
-            text_style name_style = engine::ui::make_text_style(
-                22, name_tint, text_align::Left, history_name_height);
-
-            name_style.face = engine::ui::font_face::Title;
-            name_style.ellipsis = true;
-
-            frame.text->draw(*frame.draw, entry.name,
-                             {body.x, y, text_width, history_name_height},
-
-                             name_style);
-
-            const float record_top = y + name_height;
-
-            for (const history_block &block : record) {
-                const float piece_y = record_top + block.offset;
-
-                frame.text->draw(*frame.draw, block.text,
-                                 {body.x, piece_y, text_width, block.height},
-
-                                 entry.distant ? distant_style : body_style);
-
-                if (block.utterance != 0 && driver != nullptr) {
-                    const bool playing =
-                        state.history_voice_utterance == block.utterance;
-
-                    const bool enabled =
-                        driver->history_voice_available(block.utterance);
-
-                    const std::string_view label =
-                        playing ? stop_label : play_label;
-
-                    const float label_width =
-                        button_width(frame, label, history_voice_button_size);
-
-                    const float x = body.x + text_width +
-                                    history_voice_column_gap +
-                                    (column_width - label_width);
-
-                    const float button_height =
-                        std::min(history_voice_button_height, block.height);
-
-                    const rect box{x,
-                                   piece_y + std::max(0.0f, (block.height -
-                                                             button_height) *
-                                                                0.5f),
-                                   label_width, button_height};
-
-                    const widget_id id =
-                        widget_key("play-history-voice", block.utterance);
-
-                    if (voice_button(id, box, label, enabled)) {
-                        if (playing) {
-                            driver->stop_history_voice();
-                            state.history_voice_utterance = 0;
-                        } else if (enabled) {
-                            driver->play_history_voice(block.utterance);
-                            state.history_voice_utterance = block.utterance;
-                        }
-                    }
-                }
-            }
-
-            /** A restored line carries the voiced flag but no utterance ids,
-                so its control stays visible and disabled instead of claiming
-                the voice is still here. */
-            if (entry.voiced && driver != nullptr && record.size() == 1 &&
-                record.front().utterance == 0) {
-                const float record_height = entry_height - history_entry_gap;
-
-                const float button_height =
-                    std::min(history_voice_button_height, record_height);
-
-                const float x = body.x + text_width + history_voice_column_gap +
-                                (column_width - play_width);
-
-                const rect box{
-                    x,
-                    y + std::max(0.0f, (record_height - button_height) * 0.5f),
-                    play_width, button_height};
-
-                voice_button(
-                    widget_key("play-history-voice-unavailable", entry.id), box,
-                    play_label, false);
-            }
-        }
-
-        y += entry_height;
-    }
-
-    engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
-                                opacity);
 }
 
 /** Draws the character card image of a player, asking the GPU for its size only
@@ -510,19 +172,16 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
                      float opacity) {
     const play::room &room = *core::active_play_room(game);
     const rect body = overlay_body(frame);
-    std::uint32_t count = 0;
 
-    for (const play::player &player : room.players) {
-        if (play_present_character(room, player)) {
-            ++count;
-        }
-    }
+    const std::uint32_t count =
+        static_cast<std::uint32_t>(std::ranges::count_if(
+            room.players, [&room](const play::player &player) {
+                return play_present_character(room, player);
+            }));
 
     if (count == 0) {
-        float y = body.y;
-
         draw_empty(frame, body,
-                   engine::i18n::tr(engine::i18n::key::playNoCharacters), y,
+                   engine::i18n::tr(engine::i18n::key::playNoCharacters),
                    opacity);
 
         return;
@@ -630,6 +289,16 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
 
 } // namespace
 
+float draw_empty(frame_state &frame, const rect &body, std::string_view text,
+                 float opacity) {
+    label(frame, {body.x, body.y, body.w, empty_line_height}, text,
+
+          static_cast<int>(engine::ui::theme::small_size),
+          engine::ui::theme::secondary.scaled_alpha(opacity), text_align::Left);
+
+    return body.y + empty_line_height;
+}
+
 std::string_view display_character_name(const play::player &player) {
     if (player.info.observer != 0) {
         return engine::i18n::tr(engine::i18n::key::roleObserver);
@@ -718,50 +387,45 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
     const bool login_was_open = state.login_was_open;
 
-    state.history.target = state.history_open ? 1.0f : 0.0f;
-    state.characters.target = state.characters_open ? 1.0f : 0.0f;
-    state.server.target = state.server_open ? 1.0f : 0.0f;
-    state.admin.target = state.admin_open ? 1.0f : 0.0f;
-    state.admin_login.target = login_open ? 1.0f : 0.0f;
-    state.kick.target = kick_open ? 1.0f : 0.0f;
-    state.broadcast.target = broadcast_open ? 1.0f : 0.0f;
-    state.bots.target = bots_open ? 1.0f : 0.0f;
-    state.bots_add.target = bots_add_open ? 1.0f : 0.0f;
-    state.script.target = script_open ? 1.0f : 0.0f;
-    state.script_add.target = script_add_open ? 1.0f : 0.0f;
-    state.script_delete.target = script_delete_open ? 1.0f : 0.0f;
+    const std::array<overlay_entry, 12> overlays = {
+        {{&state.history, &state.history_open},
+         {&state.characters, &state.characters_open},
+         {&state.server, &state.server_open},
+         {&state.admin, &state.admin_open},
+         {&state.admin_login, &login_open},
+         {&state.kick, &kick_open},
+         {&state.broadcast, &broadcast_open},
+         {&state.bots, &bots_open},
+         {&state.bots_add, &bots_add_open},
+         {&state.script, &script_open},
+         {&state.script_add, &script_add_open},
+         {&state.script_delete, &script_delete_open}}};
 
-    advance_fade(frame, state.history);
-    advance_fade(frame, state.characters);
-    advance_fade(frame, state.server);
-    advance_fade(frame, state.admin);
-    advance_fade(frame, state.admin_login);
-    advance_fade(frame, state.kick);
-    advance_fade(frame, state.broadcast);
-    advance_fade(frame, state.bots);
-    advance_fade(frame, state.bots_add);
-    advance_fade(frame, state.script);
-    advance_fade(frame, state.script_add);
-    advance_fade(frame, state.script_delete);
-
-    if (state.history.current > 0.0f) {
-        draw_panel(game, frame, state, state.history.current,
-                   state.history_open,
-                   engine::i18n::tr(engine::i18n::key::playButtonHistory),
-                   draw_history);
+    for (const overlay_entry &entry : overlays) {
+        entry.value->target = *entry.open ? 1.0f : 0.0f;
     }
 
-    if (state.characters.current > 0.0f) {
-        draw_panel(game, frame, state, state.characters.current,
-                   state.characters_open,
-                   engine::i18n::tr(engine::i18n::key::playButtonCharacters),
-                   draw_characters);
+    for (const overlay_entry &entry : overlays) {
+        advance_fade(frame, *entry.value);
     }
 
-    if (state.server.current > 0.0f) {
-        draw_panel(game, frame, state, state.server.current, state.server_open,
-                   engine::i18n::tr(engine::i18n::key::playButtonServer),
-                   draw_server);
+    const std::array<panel_entry, 3> panels = {
+        {{&state.history, &state.history_open,
+          engine::i18n::key::playButtonHistory, draw_history},
+
+         {&state.characters, &state.characters_open,
+          engine::i18n::key::playButtonCharacters, draw_characters},
+
+         {&state.server, &state.server_open,
+          engine::i18n::key::playButtonServer, draw_server}}};
+
+    for (const panel_entry &entry : panels) {
+        if (entry.value->current <= 0.0f) {
+            continue;
+        }
+
+        draw_panel(game, frame, state, entry.value->current, *entry.open,
+                   engine::i18n::tr(entry.title), entry.body);
     }
 
     if (state.admin.current > 0.0f) {
@@ -791,46 +455,33 @@ void draw_play_panels(core::state &game, frame_state &frame,
         });
     }
 
-    if (state.kick.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, kick_open] {
-            draw_kick_modal(game, frame, state, kick_open);
-        });
-    }
+    const std::array<modal_entry, 7> modals = {
+        {{&state.kick, &kick_open, draw_kick_modal},
 
-    if (state.broadcast.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, broadcast_open] {
-            draw_broadcast_modal(game, frame, state, broadcast_open);
-        });
-    }
+         {&state.broadcast, &broadcast_open, draw_broadcast_modal},
 
-    if (state.bots.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, bots_open] {
-            draw_bots_window(game, frame, state, bots_open);
-        });
-    }
+         {&state.bots, &bots_open, draw_bots_window},
 
-    if (state.bots_add.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, bots_add_open] {
-            draw_bots_add_window(game, frame, state, bots_add_open);
-        });
-    }
+         {&state.bots_add, &bots_add_open, draw_bots_add_window},
 
-    if (state.script.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, script_open] {
-            draw_play_script_window(game, frame, state, script_open);
-        });
-    }
+         {&state.script, &script_open, draw_play_script_window},
 
-    if (state.script_add.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, script_add_open] {
-            draw_script_add_modal(game, frame, state, script_add_open);
-        });
-    }
+         {&state.script_add, &script_add_open, draw_script_add_modal},
 
-    if (state.script_delete.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, script_delete_open] {
-            draw_script_delete_modal(game, frame, state, script_delete_open);
-        });
+         {&state.script_delete, &script_delete_open,
+          draw_script_delete_modal}}};
+
+    for (const modal_entry &entry : modals) {
+        if (entry.value->current <= 0.0f) {
+            continue;
+        }
+
+        const bool modal_open = *entry.open;
+
+        frame.popups.push_back(
+            [&game, &frame, &state, paint = entry.draw, modal_open] {
+                paint(game, frame, state, modal_open);
+            });
     }
 
     if (login_was_open && !login_open) {

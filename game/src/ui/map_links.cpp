@@ -14,8 +14,8 @@ bool same_floor(float a, float b) {
 }
 
 bool lists_scene(const data::scene &scene, std::size_t index) {
-    return std::find(scene.adjacent.begin(), scene.adjacent.end(),
-                     static_cast<int>(index)) != scene.adjacent.end();
+    return std::ranges::find(scene.adjacent, static_cast<int>(index)) !=
+           scene.adjacent.end();
 }
 
 bool on_storey(const data::scene &scene, const link_card &card, float floor_y) {

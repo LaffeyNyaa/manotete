@@ -1,6 +1,7 @@
 #include "manotete/game/ui/script_assets.h"
 
 #include <algorithm>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -35,17 +36,15 @@ void append_sprites(core::state &game, const data::script_scene_entry &scene,
                 continue;
             }
 
-            const data::expression *expression =
-                &character->expressions.front();
+            const auto found = std::ranges::find_if(
+                character->expressions, [&actor](const data::expression &item) {
+                    return item.name == actor.expression;
+                });
 
-            for (const data::expression &item : character->expressions) {
-                if (item.name == actor.expression) {
-                    expression = &item;
-                    break;
-                }
-            }
-
-            append(game, paths, expression->sprite);
+            append(game, paths,
+                   found != std::ranges::end(character->expressions)
+                       ? found->sprite
+                       : character->expressions.front().sprite);
         }
     }
 }

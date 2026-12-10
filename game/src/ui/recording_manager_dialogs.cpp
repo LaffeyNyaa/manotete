@@ -47,7 +47,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
                         recording_manager_state &state) {
     state.rename_modal.target = state.rename_open ? 1.0f : 0.0f;
 
-    const float alpha = std::clamp(state.rename_modal.current, 0.0f, 1.0f);
+    const float alpha = engine::ui::modal_alpha(state.rename_modal.current);
 
     const bool ready = !frame.blocked && state.rename_open &&
                        state.rename_modal.current >= 1.0f;
@@ -60,13 +60,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
                    (static_cast<float>(frame.dp_height) - height) * 0.5f,
                    dialog_width, height};
 
-    engine::ui::modal_backdrop(frame, alpha);
-
-    std::optional<input_block> guard;
-
-    if (!ready) {
-        guard.emplace(frame);
-    }
+    const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(key::recordingRenameTitle), alpha);
@@ -81,8 +75,9 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
         state.name_focus = false;
     }
 
-    const engine::ui::text_input_result result = text_field(
-        frame, field_id, field, state.name, state.name.size() - 1, alpha);
+    const engine::ui::text_input_result result =
+        text_field(frame, field_id, field, game.field_texts, state.name,
+                   state.name.size() - 1, alpha);
 
     const std::string name =
         trim_space(buffer_text(state.name.data(), state.name.size()));

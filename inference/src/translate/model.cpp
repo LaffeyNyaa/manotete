@@ -126,7 +126,7 @@ std::string translator::translate(text::tokenizer &tok, std::string_view text,
 
     return generate(*this, tok, text, target_language, terms, chain_params,
                     impl_->model.vocab_size, impl_->model.context_size,
-                    impl_->model.logits, cancelled);
+                    impl_->model.logits.get(), cancelled);
 }
 
 model_view model_device_view(const model_state &state) {
@@ -143,10 +143,10 @@ model_view model_device_view(const model_state &state) {
     view.rope_freq_base = state.rope_freq_base;
     view.token_embd = state.token_embd;
     view.output = state.output;
-    view.output_norm = state.output_norm;
-    view.layers = state.layers;
-    view.caches = state.caches;
-    view.logits = state.logits;
+    view.output_norm = state.output_norm.get();
+    view.layers = state.layers.get();
+    view.caches = state.caches.get();
+    view.logits = state.logits.get();
     return view;
 }
 

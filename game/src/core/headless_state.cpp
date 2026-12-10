@@ -1,3 +1,4 @@
+#include <memory>
 #include <string>
 
 #include "manotete/engine/core/settings.h"
@@ -22,11 +23,7 @@ constexpr const char *settings_file_name = "settings.json";
 
 } // namespace
 
-void close_headless_state(state *game) { delete game; }
-
-state_handle open_headless_state() {
-    return state_handle(new state(), close_headless_state);
-}
+state_handle open_headless_state() { return std::make_unique<state>(); }
 
 void load_user_data(state &game) {
     engine::platform::paths paths;

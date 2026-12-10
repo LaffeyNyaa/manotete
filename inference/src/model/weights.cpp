@@ -42,8 +42,9 @@ void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
 
     out.data = nullptr;
 
-    std::unique_ptr<unsigned char[]> data(
-        new unsigned char[static_cast<std::size_t>(tensor.byte_size)]);
+    std::unique_ptr<unsigned char[]> data =
+        std::make_unique_for_overwrite<unsigned char[]>(
+            static_cast<std::size_t>(tensor.byte_size));
 
     ctx.read_tensor(tensor, data.get());
     out.data = data.release();
@@ -54,7 +55,7 @@ void weight_destroy(ops::packed_weight &weight) {
     weight.data = nullptr;
 }
 
-float *float_load(gguf &ctx, const char *name) {
+std::unique_ptr<float[]> float_load(gguf &ctx, const char *name) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
     if (!index) {
@@ -62,8 +63,11 @@ float *float_load(gguf &ctx, const char *name) {
     }
 
     const std::vector<float> values = ctx.read_tensor_float(ctx.tensor(*index));
-    float *out = new float[values.size()];
-    std::copy(values.begin(), values.end(), out);
+
+    std::unique_ptr<float[]> out =
+        std::make_unique_for_overwrite<float[]>(values.size());
+
+    std::copy(values.begin(), values.end(), out.get());
     return out;
 }
 

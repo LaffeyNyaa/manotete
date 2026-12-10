@@ -1,11 +1,11 @@
 #include "manotete/engine/platform/file.h"
 
 #include <algorithm>
-#include <deque>
 #include <filesystem>
+#include <iterator>
 #include <memory>
-#include <mutex>
 #include <random>
+#include <ranges>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -26,62 +26,15 @@ namespace manotete::engine::platform::file {
 
 namespace {
 
-constexpr std::size_t max_recorded_failures = 8;
-
-std::mutex &failure_mutex() {
-    static std::mutex value;
-
-    return value;
-}
-
-std::deque<file_failure> &failures() {
-    static std::deque<file_failure> value;
-
-    return value;
-}
-
 std::string last_error() {
     const char *text = SDL_GetError();
 
     return text == nullptr ? std::string() : std::string(text);
 }
 
-/** Queues one failure for the game's error dialog and logs it here, because
-    doing both in one place keeps the visible and recorded reasons identical. */
 void report_failure(file_operation operation, const std::string &path,
                     const std::string &detail) {
-    {
-        const std::lock_guard<std::mutex> lock(failure_mutex());
-
-        if (failures().size() >= max_recorded_failures) {
-            failures().pop_front();
-        }
-
-        failures().push_back(file_failure{operation, path, detail});
-    }
-
-    switch (operation) {
-    case file_operation::Write:
-        core::log_error(i18n::key::logFileWriteFailed, path.c_str(),
-                        detail.c_str());
-
-        break;
-    case file_operation::Remove:
-        core::log_error(i18n::key::logFileRemoveFailed, path.c_str(),
-                        detail.c_str());
-
-        break;
-    case file_operation::MakeDir:
-        core::log_error(i18n::key::logFileMkdirFailed, path.c_str(),
-                        detail.c_str());
-
-        break;
-    case file_operation::Copy:
-        core::log_error(i18n::key::logFileCopyFailed, path.c_str(),
-                        detail.c_str());
-
-        break;
-    }
+    failure_queue::instance().report(operation, path, detail);
 }
 
 #ifdef SDL_PLATFORM_ANDROID
@@ -137,11 +90,6 @@ bool write_bytes(const std::string &path, const void *data, std::size_t size,
 
 } // namespace
 
-void record_failure(file_operation operation, const std::string &path,
-                    const std::string &detail) {
-    report_failure(operation, path, detail);
-}
-
 std::filesystem::path native_path(const std::string &utf8) {
 #ifdef _WIN32
     const int units =
@@ -190,32 +138,32 @@ std::vector<std::string> entries(const std::string &directory,
     std::vector<std::string> names;
     names.reserve(static_cast<std::size_t>(count));
 
-    for (int index = 0; index < count; ++index) {
-        if (found.get()[index] == nullptr) {
-            continue;
+    const auto present = [](char *name) { return name != nullptr; };
+
+    const auto wanted = [&directory, filter](char *name) {
+        if (filter == entry_filter::All) {
+            return true;
         }
 
-        if (filter != entry_filter::All) {
-            SDL_PathInfo info;
-            const std::string path = join(directory, found.get()[index]);
+        SDL_PathInfo info;
+        const std::string path = join(directory, name);
 
-            if (!SDL_GetPathInfo(path.c_str(), &info)) {
-                continue;
-            }
-
-            const bool wanted = filter == entry_filter::Files
-                                    ? info.type == SDL_PATHTYPE_FILE
-                                    : info.type == SDL_PATHTYPE_DIRECTORY;
-
-            if (!wanted) {
-                continue;
-            }
+        if (!SDL_GetPathInfo(path.c_str(), &info)) {
+            return false;
         }
 
-        names.emplace_back(found.get()[index]);
-    }
+        return filter == entry_filter::Files
+                   ? info.type == SDL_PATHTYPE_FILE
+                   : info.type == SDL_PATHTYPE_DIRECTORY;
+    };
 
-    std::sort(names.begin(), names.end());
+    std::ranges::transform(
+        std::views::counted(found.get(), static_cast<std::ptrdiff_t>(count)) |
+            std::views::filter(present) | std::views::filter(wanted),
+        std::back_inserter(names),
+        [](char *name) { return std::string(name); });
+
+    std::ranges::sort(names);
     return names;
 }
 
@@ -284,18 +232,20 @@ std::vector<std::uint8_t> read(const std::string &path) {
 #endif
 
     std::size_t size = 0;
-    void *data = SDL_LoadFile(path.c_str(), &size);
+
+    const auto release = [](void *block) { SDL_free(block); };
+
+    std::unique_ptr<void, decltype(release)> data(
+        SDL_LoadFile(path.c_str(), &size), release);
 
     if (data == nullptr) {
         throw std::runtime_error("failed to read " + path + ": " +
                                  SDL_GetError());
     }
 
-    std::vector<std::uint8_t> result(static_cast<std::uint8_t *>(data),
-                                     static_cast<std::uint8_t *>(data) + size);
+    const auto *bytes = static_cast<std::uint8_t *>(data.get());
 
-    SDL_free(data);
-    return result;
+    return std::vector<std::uint8_t>(bytes, bytes + size);
 }
 
 std::vector<std::uint8_t> read_prefix(const std::string &path,
@@ -348,6 +298,46 @@ bool read_range(const std::string &path, std::uint64_t offset, void *data,
     SDL_CloseIO(stream);
 
     return seeked && count == size;
+}
+
+struct stream::impl {
+    SDL_IOStream *handle = nullptr;
+};
+
+stream::stream() : impl_{new impl{}} {}
+
+stream::~stream() {
+    if (impl_ != nullptr && impl_->handle != nullptr) {
+        SDL_CloseIO(impl_->handle);
+    }
+}
+
+std::unique_ptr<stream> stream::open(const std::string &path) {
+    SDL_IOStream *handle = SDL_IOFromFile(path.c_str(), input_mode);
+
+    if (handle == nullptr) {
+        return nullptr;
+    }
+
+    std::unique_ptr<stream> opened{new stream{}};
+    opened->impl_->handle = handle;
+
+    return opened;
+}
+
+bool stream::read_at(std::uint64_t offset, void *data, std::size_t size) {
+    if (impl_ == nullptr || impl_->handle == nullptr || data == nullptr ||
+        size == 0 || offset > static_cast<std::uint64_t>(SDL_MAX_SINT64)) {
+        return false;
+    }
+
+    const Sint64 start = static_cast<Sint64>(offset);
+
+    if (SDL_SeekIO(impl_->handle, start, SDL_IO_SEEK_SET) != start) {
+        return false;
+    }
+
+    return SDL_ReadIO(impl_->handle, data, size) == size;
 }
 
 std::string read_text(const std::string &path) {
@@ -413,7 +403,7 @@ std::string temp_path(const std::string &path) {
 }
 
 std::string random_token(std::size_t length) {
-    constexpr char digits[] = "0123456789abcdef";
+    const char digits[] = "0123456789abcdef";
 
     thread_local std::mt19937_64 engine(std::random_device{}());
     std::uniform_int_distribution<std::size_t> digit(0, 15);
@@ -596,16 +586,14 @@ bool make_dir(const std::string &path) {
 
     std::string buffer = path;
 
-    for (std::size_t index = 1; index < buffer.size(); ++index) {
-        const char saved = buffer[index];
+    for (std::size_t slash = buffer.find_first_of("/\\", 1);
+         slash != std::string::npos;
+         slash = buffer.find_first_of("/\\", slash + 1)) {
+        const char saved = buffer[slash];
 
-        if (saved != '/' && saved != '\\') {
-            continue;
-        }
-
-        buffer[index] = '\0';
+        buffer[slash] = '\0';
         SDL_CreateDirectory(buffer.c_str());
-        buffer[index] = saved;
+        buffer[slash] = saved;
     }
 
     SDL_ClearError();
@@ -616,18 +604,6 @@ bool make_dir(const std::string &path) {
 
     report_failure(file_operation::MakeDir, path, last_error());
     return false;
-}
-
-std::optional<file_failure> take_failure() {
-    const std::lock_guard<std::mutex> lock(failure_mutex());
-
-    if (failures().empty()) {
-        return std::nullopt;
-    }
-
-    file_failure failure = std::move(failures().front());
-    failures().pop_front();
-    return failure;
 }
 
 std::string join(std::string_view directory, std::string_view name) {

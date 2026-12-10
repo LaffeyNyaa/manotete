@@ -110,7 +110,7 @@ bool start_host(core::state &game) {
         return false;
     }
 
-    if (lobby.room_name[0] == '\0') {
+    if (wire_text(lobby.room_name.data(), lobby.room_name.size()).empty()) {
         show_message(lobby, engine::i18n::key::errRoomNameEmpty);
         return false;
     }
@@ -204,7 +204,7 @@ bool start_host(core::state &game) {
         return false;
     }
 
-    lobby.message[0] = '\0';
+    wire_copy(lobby.message.data(), lobby.message.size(), {});
     play::reset(game);
     core::set_screen(game, core::screen::Loading);
     return true;
@@ -238,7 +238,7 @@ bool start_join(core::state &game) {
         return false;
     }
 
-    lobby.message[0] = '\0';
+    wire_copy(lobby.message.data(), lobby.message.size(), {});
     return true;
 }
 
@@ -255,7 +255,7 @@ void lobby_enter_new(core::state &game) {
     leave_session_if_any(game);
     game.lobby.map_selected = false;
     game.lobby.map_index = 0;
-    game.lobby.message[0] = '\0';
+    wire_copy(game.lobby.message.data(), game.lobby.message.size(), {});
     prepare_characters(game);
     core::set_screen(game, core::screen::NewGame);
 }
@@ -263,7 +263,7 @@ void lobby_enter_new(core::state &game) {
 void lobby_enter_join(core::state &game) {
     leave_session_if_any(game);
     stop_server_browser(game);
-    game.lobby.message[0] = '\0';
+    wire_copy(game.lobby.message.data(), game.lobby.message.size(), {});
     prepare_characters(game);
     core::set_screen(game, core::screen::JoinGame);
 }

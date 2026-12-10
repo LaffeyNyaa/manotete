@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,8 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/gpu/backend.h"
 #include "manotete/engine/gpu/gl_api.h"
+#include "manotete/engine/gpu/gl_capture.h"
+#include "manotete/engine/gpu/gl_program_cache.h"
 #include "manotete/engine/gpu/shader_cache.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
@@ -21,10 +24,6 @@
 namespace manotete::engine::gpu {
 
 namespace {
-
-constexpr const char *shader_cache_format = "manoteteglsl2";
-
-constexpr int max_capture_dimension = 8192;
 
 constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
 
@@ -49,7 +48,7 @@ std::uint32_t pixel_format(texture_format format) {
 class gl_backend final : public backend {
   public:
     ~gl_backend() override {
-        release_capture();
+        gl_detail::capture_surface_release(gl_, capture_);
 
         if (program_ != 0) {
             gl_.delete_program(program_);
@@ -88,7 +87,7 @@ class gl_backend final : public backend {
 
     bool create(state &frame_state, SDL_Window *window, bool vsync) override {
         window_ = window;
-        cache_directory_ = shader_cache_directory();
+        cache_ = std::make_unique<gl_program_cache>(shader_cache_directory());
 
         if (!gl::load(gl_)) {
             return false;
@@ -103,62 +102,13 @@ class gl_backend final : public backend {
         core::log_info(i18n::key::logGlInfo, gl_.get_string(gl::version),
                        gl_.get_string(gl::renderer_name), max_texture_size);
 
-        gl_.gen_vertex_arrays(1, &vertex_array_);
-        gl_.bind_vertex_array(vertex_array_);
-
-        gl_.gen_buffers(1, &vertex_buffer_);
-        gl_.gen_buffers(1, &index_buffer_);
-
-        if (vertex_buffer_ == 0 || index_buffer_ == 0) {
-            core::log_error(i18n::key::logGlUiBuffersFailed);
-
+        if (!create_geometry()) {
             return false;
         }
 
-        gl_.bind_buffer(gl::array_buffer, vertex_buffer_);
-
-        gl_.vertex_attrib_pointer(0, 2, gl::float_type, gl::false_value,
-                                  static_cast<int>(sizeof(vertex)), nullptr);
-
-        gl_.vertex_attrib_pointer(1, 2, gl::float_type, gl::false_value,
-                                  static_cast<int>(sizeof(vertex)),
-                                  reinterpret_cast<const void *>(8));
-
-        gl_.vertex_attrib_pointer(2, 4, gl::unsigned_byte, gl::true_value,
-                                  static_cast<int>(sizeof(vertex)),
-                                  reinterpret_cast<const void *>(16));
-
-        gl_.vertex_attrib_pointer(3, 4, gl::float_type, gl::false_value,
-                                  static_cast<int>(sizeof(vertex)),
-                                  reinterpret_cast<const void *>(20));
-
-        gl_.vertex_attrib_pointer(4, 4, gl::float_type, gl::false_value,
-                                  static_cast<int>(sizeof(vertex)),
-                                  reinterpret_cast<const void *>(36));
-
-        gl_.vertex_attrib_pointer(5, 1, gl::float_type, gl::false_value,
-                                  static_cast<int>(sizeof(vertex)),
-                                  reinterpret_cast<const void *>(52));
-
-        gl_.enable_vertex_attrib_array(0);
-        gl_.enable_vertex_attrib_array(1);
-        gl_.enable_vertex_attrib_array(2);
-        gl_.enable_vertex_attrib_array(3);
-        gl_.enable_vertex_attrib_array(4);
-        gl_.enable_vertex_attrib_array(5);
-        gl_.bind_buffer(gl::element_array_buffer, index_buffer_);
-
-        gl_.gen_buffers(1, &vertex_uniforms_);
-        gl_.gen_buffers(1, &fragment_uniforms_);
-
-        if (vertex_uniforms_ == 0 || fragment_uniforms_ == 0) {
-            core::log_error(i18n::key::logUniformBuffersFailed);
-
+        if (!create_uniform_blocks()) {
             return false;
         }
-
-        gl_.bind_buffer_base(gl::uniform_buffer, 0, vertex_uniforms_);
-        gl_.bind_buffer_base(gl::uniform_buffer, 1, fragment_uniforms_);
 
         if (cache_load(frame_state)) {
             return true;
@@ -259,11 +209,11 @@ class gl_backend final : public backend {
                    int pixel_height) override {
         static_cast<void>(frame_state);
 
-        if (capture_frame_active_) {
-            gl_.bind_framebuffer(gl::framebuffer, capture_framebuffer_);
-            pixel_height_ = capture_height_;
-            gl_.viewport(0, 0, capture_width_, capture_height_);
-            capture_drawn_ = true;
+        if (capture_.frame_bound) {
+            gl_.bind_framebuffer(gl::framebuffer, capture_.framebuffer);
+            pixel_height_ = capture_.height;
+            gl_.viewport(0, 0, capture_.width, capture_.height);
+            capture_.drawn = true;
         } else {
             gl_.bind_framebuffer(gl::framebuffer, 0);
             pixel_height_ = pixel_height;
@@ -276,104 +226,18 @@ class gl_backend final : public backend {
 
     bool capture_begin(state &frame_state, int pixel_width,
                        int pixel_height) override {
-        if (pixel_width <= 0 || pixel_height <= 0) {
-            return false;
-        }
-
-        int limit = max_capture_dimension;
-
-        if (frame_state.max_texture_size > 0) {
-            limit = std::min(limit, frame_state.max_texture_size);
-        }
-
-        if (pixel_width > limit || pixel_height > limit) {
-            core::log_error(i18n::key::logTextureExceedsMax,
-                            static_cast<unsigned>(pixel_width),
-                            static_cast<unsigned>(pixel_height), limit);
-
-            return false;
-        }
-
-        release_capture();
-
-        capture_width_ = pixel_width;
-        capture_height_ = pixel_height;
-
-        gl_.gen_textures(1, &capture_texture_);
-
-        if (capture_texture_ == 0) {
-            core::log_error(i18n::key::logTextureCreateNull,
-                            static_cast<unsigned>(pixel_width),
-                            static_cast<unsigned>(pixel_height));
-
-            release_capture();
-            return false;
-        }
-
-        gl_.bind_texture(gl::texture_2d, capture_texture_);
-        gl_.pixel_store_i(gl::unpack_alignment, 1);
-        gl_.tex_parameter_i(gl::texture_2d, gl::texture_min_filter, gl::linear);
-        gl_.tex_parameter_i(gl::texture_2d, gl::texture_mag_filter, gl::linear);
-
-        gl_.tex_image_2d(gl::texture_2d, 0, static_cast<int>(gl::rgba8),
-                         pixel_width, pixel_height, 0, gl::rgba,
-                         gl::unsigned_byte, nullptr);
-
-        const std::uint32_t texture_error = gl_.get_error();
-        gl_.bind_texture(gl::texture_2d, 0);
-
-        if (texture_error != gl::no_error) {
-            core::log_error(i18n::key::logGlTextureUploadFailed,
-                            static_cast<unsigned>(pixel_width),
-                            static_cast<unsigned>(pixel_height), texture_error);
-
-            release_capture();
-            return false;
-        }
-
-        gl_.gen_framebuffers(1, &capture_framebuffer_);
-
-        if (capture_framebuffer_ == 0) {
-            core::log_error(i18n::key::logTextureCreateNull,
-                            static_cast<unsigned>(pixel_width),
-                            static_cast<unsigned>(pixel_height));
-
-            release_capture();
-            return false;
-        }
-
-        gl_.bind_framebuffer(gl::framebuffer, capture_framebuffer_);
-
-        gl_.framebuffer_texture_2d(gl::framebuffer, gl::color_attachment0,
-                                   gl::texture_2d, capture_texture_, 0);
-
-        const std::uint32_t status =
-            gl_.check_framebuffer_status(gl::framebuffer);
-
-        gl_.bind_framebuffer(gl::framebuffer, 0);
-
-        if (status != gl::framebuffer_complete) {
-            core::log_error(i18n::key::logGlTextureUploadFailed,
-                            static_cast<unsigned>(pixel_width),
-                            static_cast<unsigned>(pixel_height), status);
-
-            release_capture();
-            return false;
-        }
-
-        capture_active_ = true;
-        capture_frame_active_ = false;
-        capture_drawn_ = false;
-        return true;
+        return gl_detail::capture_surface_begin(gl_, capture_,
+                                                frame_state.max_texture_size,
+                                                pixel_width, pixel_height);
     }
 
     bool capture_frame_begin(state &frame_state) override {
-        if (!capture_active_ || capture_framebuffer_ == 0) {
+        if (!capture_.active || capture_.framebuffer == 0) {
             return false;
         }
 
-        capture_frame_active_ = true;
-        use_frame(frame_state, capture_width_, capture_height_);
+        capture_.frame_bound = true;
+        use_frame(frame_state, capture_.width, capture_.height);
 
         gl_.clear_color(clear_color[0], clear_color[1], clear_color[2],
                         clear_color[3]);
@@ -384,68 +248,25 @@ class gl_backend final : public backend {
 
     void capture_frame_end(state &frame_state) override {
         static_cast<void>(frame_state);
-        capture_frame_active_ = false;
+        capture_.frame_bound = false;
     }
 
     bool capture_read(state &frame_state, std::vector<std::uint8_t> &pixels,
                       int &width, int &height) override {
         static_cast<void>(frame_state);
 
-        if (!capture_active_ || !capture_drawn_ || capture_framebuffer_ == 0 ||
-            capture_texture_ == 0) {
-            return false;
-        }
-
-        const std::size_t row_bytes =
-            static_cast<std::size_t>(capture_width_) * 4u;
-
-        pixels.resize(row_bytes * static_cast<std::size_t>(capture_height_));
-
-        gl_.bind_framebuffer(gl::framebuffer, capture_framebuffer_);
-        gl_.pixel_store_i(gl::pack_alignment, 1);
-
-        gl_.read_pixels(0, 0, capture_width_, capture_height_, gl::rgba,
-                        gl::unsigned_byte, pixels.data());
-
-        const std::uint32_t error = gl_.get_error();
-
-        gl_.pixel_store_i(gl::pack_alignment, 4);
-        gl_.bind_framebuffer(gl::framebuffer, 0);
-
-        if (error != gl::no_error) {
-            core::log_error(i18n::key::logGlTextureUpdateFailed,
-                            static_cast<unsigned>(capture_width_),
-                            static_cast<unsigned>(capture_height_), error);
-
-            return false;
-        }
-
-        // glReadPixels returns rows bottom-up, but video export expects the
-        // top-left origin the interface is laid out in.
-        for (int row = 0; row < capture_height_ / 2; ++row) {
-            std::uint8_t *top =
-                pixels.data() + static_cast<std::size_t>(row) * row_bytes;
-
-            std::uint8_t *bottom =
-                pixels.data() +
-                static_cast<std::size_t>(capture_height_ - 1 - row) * row_bytes;
-
-            std::swap_ranges(top, top + row_bytes, bottom);
-        }
-
-        width = capture_width_;
-        height = capture_height_;
-        return true;
+        return gl_detail::capture_surface_read(gl_, capture_, pixels, width,
+                                               height);
     }
 
     void capture_end(state &frame_state) override {
         static_cast<void>(frame_state);
 
-        if (!capture_active_) {
+        if (!capture_.active) {
             return;
         }
 
-        release_capture();
+        gl_detail::capture_surface_release(gl_, capture_);
     }
 
     bool upload_stream(state &frame_state, const void *vertices,
@@ -559,62 +380,13 @@ class gl_backend final : public backend {
     bool cache_load(state &frame_state) override {
         static_cast<void>(frame_state);
 
-        if (cache_directory_.empty()) {
+        if (!cache_) {
             return false;
         }
 
-        const std::uint64_t fingerprint = this->fingerprint();
-
-        const std::string meta_path =
-            platform::file::join(cache_directory_, "program.meta");
-
-        std::string meta;
-
-        try {
-            meta = platform::file::read_text(meta_path);
-        } catch (const std::runtime_error &) {
-            return false;
-        }
-
-        std::uint64_t stored_fingerprint = 0;
-        unsigned int format = 0;
-        int length = 0;
-
-        if (std::sscanf(
-                meta.c_str(),
-                (std::string(shader_cache_format) + " %" SCNx64 " %u %d")
-                    .c_str(),
-                &stored_fingerprint, &format, &length) != 3 ||
-            stored_fingerprint != fingerprint || length <= 0) {
-            return false;
-        }
-
-        std::vector<std::uint8_t> binary;
-
-        try {
-            binary = platform::file::read(
-                platform::file::join(cache_directory_, "program.bin"));
-        } catch (const std::runtime_error &) {
-            return false;
-        }
-
-        if (binary.size() != static_cast<std::size_t>(length)) {
-            return false;
-        }
-
-        const std::uint32_t program = gl_.create_program();
+        const std::uint32_t program = cache_->load(gl_);
 
         if (program == 0) {
-            return false;
-        }
-
-        gl_.program_binary(program, format, binary.data(), length);
-
-        int status = 0;
-        gl_.get_program_iv(program, gl::link_status, &status);
-
-        if (status == 0) {
-            gl_.delete_program(program);
             return false;
         }
 
@@ -627,51 +399,11 @@ class gl_backend final : public backend {
     void cache_store(state &frame_state) override {
         static_cast<void>(frame_state);
 
-        if (cache_directory_.empty() || program_ == 0) {
+        if (!cache_ || program_ == 0) {
             return;
         }
 
-        int binary_formats = 0;
-        gl_.get_integerv(gl::num_program_binary_formats, &binary_formats);
-
-        if (binary_formats <= 0) {
-            core::log_info(i18n::key::logGlNoProgramBinary);
-
-            return;
-        }
-
-        int length = 0;
-        gl_.get_program_iv(program_, gl::program_binary_length, &length);
-
-        if (length <= 0) {
-            return;
-        }
-
-        std::vector<std::uint8_t> binary(static_cast<std::size_t>(length));
-        unsigned int format = 0;
-        int written = 0;
-
-        gl_.get_program_binary(program_, length, &written, &format,
-                               binary.data());
-
-        if (written <= 0) {
-            return;
-        }
-
-        if (!platform::file::write(
-                platform::file::join(cache_directory_, "program.bin"),
-                binary.data(), static_cast<std::size_t>(written))) {
-            return;
-        }
-
-        char meta[128];
-
-        std::snprintf(
-            meta, sizeof(meta), "%s %016llx %u %d\n", shader_cache_format,
-            static_cast<unsigned long long>(fingerprint()), format, written);
-
-        platform::file::write_text(
-            platform::file::join(cache_directory_, "program.meta"), meta);
+        cache_->store(gl_, program_);
     }
 
     void present(state &frame_state) override {
@@ -680,23 +412,67 @@ class gl_backend final : public backend {
     }
 
   private:
-    void release_capture() {
-        if (capture_framebuffer_ != 0) {
-            gl_.bind_framebuffer(gl::framebuffer, 0);
-            gl_.delete_framebuffers(1, &capture_framebuffer_);
-            capture_framebuffer_ = 0;
+    bool create_geometry() {
+        gl_.gen_vertex_arrays(1, &vertex_array_);
+        gl_.bind_vertex_array(vertex_array_);
+
+        gl_.gen_buffers(1, &vertex_buffer_);
+        gl_.gen_buffers(1, &index_buffer_);
+
+        if (vertex_buffer_ == 0 || index_buffer_ == 0) {
+            core::log_error(i18n::key::logGlUiBuffersFailed);
+
+            return false;
         }
 
-        if (capture_texture_ != 0) {
-            gl_.delete_textures(1, &capture_texture_);
-            capture_texture_ = 0;
+        gl_.bind_buffer(gl::array_buffer, vertex_buffer_);
+
+        gl_.vertex_attrib_pointer(0, 2, gl::float_type, gl::false_value,
+                                  static_cast<int>(sizeof(vertex)), nullptr);
+
+        gl_.vertex_attrib_pointer(1, 2, gl::float_type, gl::false_value,
+                                  static_cast<int>(sizeof(vertex)),
+                                  reinterpret_cast<const void *>(8));
+
+        gl_.vertex_attrib_pointer(2, 4, gl::unsigned_byte, gl::true_value,
+                                  static_cast<int>(sizeof(vertex)),
+                                  reinterpret_cast<const void *>(16));
+
+        gl_.vertex_attrib_pointer(3, 4, gl::float_type, gl::false_value,
+                                  static_cast<int>(sizeof(vertex)),
+                                  reinterpret_cast<const void *>(20));
+
+        gl_.vertex_attrib_pointer(4, 4, gl::float_type, gl::false_value,
+                                  static_cast<int>(sizeof(vertex)),
+                                  reinterpret_cast<const void *>(36));
+
+        gl_.vertex_attrib_pointer(5, 1, gl::float_type, gl::false_value,
+                                  static_cast<int>(sizeof(vertex)),
+                                  reinterpret_cast<const void *>(52));
+
+        gl_.enable_vertex_attrib_array(0);
+        gl_.enable_vertex_attrib_array(1);
+        gl_.enable_vertex_attrib_array(2);
+        gl_.enable_vertex_attrib_array(3);
+        gl_.enable_vertex_attrib_array(4);
+        gl_.enable_vertex_attrib_array(5);
+        gl_.bind_buffer(gl::element_array_buffer, index_buffer_);
+        return true;
+    }
+
+    bool create_uniform_blocks() {
+        gl_.gen_buffers(1, &vertex_uniforms_);
+        gl_.gen_buffers(1, &fragment_uniforms_);
+
+        if (vertex_uniforms_ == 0 || fragment_uniforms_ == 0) {
+            core::log_error(i18n::key::logUniformBuffersFailed);
+
+            return false;
         }
 
-        capture_width_ = 0;
-        capture_height_ = 0;
-        capture_active_ = false;
-        capture_frame_active_ = false;
-        capture_drawn_ = false;
+        gl_.bind_buffer_base(gl::uniform_buffer, 0, vertex_uniforms_);
+        gl_.bind_buffer_base(gl::uniform_buffer, 1, fragment_uniforms_);
+        return true;
     }
 
     void draw_indexed(std::size_t first_index, std::uint32_t count) {
@@ -704,29 +480,6 @@ class gl_backend final : public backend {
             gl::triangles, static_cast<int>(count), gl::unsigned_int,
             reinterpret_cast<const void *>(static_cast<std::uintptr_t>(
                 first_index * sizeof(std::uint32_t))));
-    }
-
-    std::uint64_t fingerprint() const {
-        const char *version = gl_.get_string(gl::version);
-        const char *renderer_info = gl_.get_string(gl::renderer_name);
-        version = version != nullptr ? version : "";
-        renderer_info = renderer_info != nullptr ? renderer_info : "";
-
-        std::uint64_t hash = core::fnv1a_bytes(
-            shader_cache_format, std::strlen(shader_cache_format));
-
-        hash = core::fnv1a_bytes(shaders::ui_vert,
-                                 std::strlen(shaders::ui_vert), hash);
-
-        hash = core::fnv1a_bytes(shaders::ui_frag,
-                                 std::strlen(shaders::ui_frag), hash);
-
-        hash = core::fnv1a_bytes(version, std::strlen(version), hash);
-
-        hash =
-            core::fnv1a_bytes(renderer_info, std::strlen(renderer_info), hash);
-
-        return hash;
     }
 
     bool compile_programs() {
@@ -759,13 +512,7 @@ class gl_backend final : public backend {
 
     int pixel_height_ = 0;
 
-    std::uint32_t capture_framebuffer_ = 0;
-    std::uint32_t capture_texture_ = 0;
-    int capture_width_ = 0;
-    int capture_height_ = 0;
-    bool capture_active_ = false;
-    bool capture_frame_active_ = false;
-    bool capture_drawn_ = false;
+    gl_detail::capture_surface capture_;
 
     float fragment_values_[8] = {0.0f, 0.0f, 0.0f, 0.0f,
                                  0.0f, 0.0f, 0.0f, 0.0f};
@@ -781,7 +528,7 @@ class gl_backend final : public backend {
     std::uint32_t program_ = 0;
     pipeline pipeline_ = pipeline::None;
 
-    std::string cache_directory_;
+    std::unique_ptr<gl_program_cache> cache_;
 };
 
 std::unique_ptr<backend> create_backend() {

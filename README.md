@@ -9,7 +9,7 @@ Manotete is a multiplayer online visual novel game written in C++20. Everything 
 - Characters, maps and scripts authored in-game; rooms hosted or joined over ENet.
 - Host-run script playback: the host adds scripts from its own library, the room syncs their scenes, sprites, music and voices to every player, and everyone watches the same staged story with the room's controls hidden until it ends.
 - Voice played in 3D space: attenuation with distance, floors that block speech completely, muffled walls and indoor echo.
-- Speech synthesis and translation, either locally through the optional inference module or through online APIs. Speech supports DashScope and Fish Audio, with manually entered, externally created Fish voice IDs, and its online models accept a selectable delivery tone (happy, sad, angry, gentle, excited, fearful) that the local model does not support; translation supports DashScope and TokenHub.
+- Speech synthesis and translation, either locally through the optional inference module or through online APIs. Speech supports DashScope and Fish Audio, with manually entered, externally created Fish voice IDs, and its online models accept a selectable delivery tone (happy, sad, angry, gentle, excited, fearful) that the local model does not support; translation supports DashScope and TokenHub. The local inference module is not finished yet, so the local path is work in progress; see [Status](#status).
 - Character presets: saved lines with optional recorded voices, sent from the dialog's preset button; a recorded preset voice plays as recorded, without synthesis or translation.
 - Computer players: host-driven characters that join the room, hear what a person at their position hears, act through tools (move, expression, delivery tone) and talk through the online chat APIs of DashScope, TokenHub and DeepSeek.
 - Every session recorded automatically and replayable from any observer position; recordings can also run as the menu backdrop.
@@ -26,6 +26,10 @@ python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--
 The game lands in `build/<toolchain>-<configuration>/dist`. `--inference` additionally builds the local inference library and downloads its GGUF models from HuggingFace. Android builds also need the Android SDK/NDK and a JDK, and are signed with the key named by `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`.
 
 Downloads made while building use each tool's own proxy configuration: vcpkg and curl follow the standard `HTTP_PROXY`/`HTTPS_PROXY` environment variables (vcpkg also picks up the Windows system proxy), and Gradle reads its proxy from the `systemProp.*` properties in `~/.gradle/gradle.properties`. The build scripts never set a proxy themselves.
+
+## Status
+
+The local inference module is unfinished. Its model loading, GPU pipelines and their numeric paths may still change without notice, and a `--inference` build is a work-in-progress artefact rather than a supported feature. The online speech and translation APIs are unaffected and remain fully usable.
 
 ## Documentation
 

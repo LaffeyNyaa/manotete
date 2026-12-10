@@ -1,0 +1,164 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <string_view>
+
+namespace manotete::game::net {
+
+inline constexpr std::uint32_t protocol_version = 17u;
+inline constexpr std::size_t max_players = 32;
+inline constexpr std::size_t max_roles = max_players;
+inline constexpr std::size_t name_capacity = 64;
+inline constexpr std::size_t game_version_capacity = 32;
+inline constexpr std::size_t id_capacity = 64;
+inline constexpr std::size_t rel_capacity = 512;
+inline constexpr std::size_t chat_capacity = 512;
+inline constexpr std::size_t password_capacity = 64;
+inline constexpr std::size_t reason_capacity = 128;
+inline constexpr std::size_t hash_size = 32;
+inline constexpr std::size_t hash_hex_size = 65;
+inline constexpr std::size_t chunk_size = 16384;
+inline constexpr std::uint32_t max_transfer_chunks = 4096u;
+
+/** How many resources one peer may have in flight at once, so a small
+    metadata file never waits behind a large scene and a slow read of one file
+    cannot idle the whole sync. */
+inline constexpr std::uint32_t max_parallel_transfers = 4u;
+
+inline constexpr std::uint64_t max_offer_bytes =
+    static_cast<std::uint64_t>(chunk_size) * max_transfer_chunks;
+
+/** How many wire chunks a file of `total_size` bytes occupies. */
+std::uint32_t chunk_count_of(std::uint64_t total_size);
+
+/** One framed resource chunk: where its payload starts inside the file and how
+    many bytes that payload carries. */
+struct resource_part_span {
+    std::uint32_t offset;
+    std::uint32_t bytes;
+};
+
+/** Frames the chunk at `chunk_index` of a `total_size` byte file inside
+    `buffer` and reports where its payload lies. The serving room streams a
+    cached file and a client streams its upload through this same framing, so
+    both directions put identical bytes on the wire; the caller writes the
+    payload right after the header. */
+resource_part_span frame_resource_part(std::uint8_t *buffer,
+                                       const std::uint8_t hash[hash_size],
+                                       std::uint32_t chunk_index,
+                                       std::uint32_t chunk_count,
+                                       std::uint32_t total_size);
+
+inline constexpr std::size_t max_scenes = 128;
+
+/** Ordinal in the room's global playlist; the maximum value means no track. */
+inline constexpr std::uint32_t no_music_index =
+    std::numeric_limits<std::uint32_t>::max();
+
+enum class msg {
+    Hello = 1,
+    Welcome,
+    Reject,
+    RoomState,
+    CatalogEntry,
+    CatalogEnd,
+    CatalogRemove,
+    UploadOffer,
+    UploadEnd,
+    UploadRequest,
+    UploadDone,
+    ResourceNeed,
+    ResourcePart,
+    ResourceReady,
+    CatalogState,
+    Enter,
+    Ready,
+    EnterAccepted,
+    Chat,
+    Voice,
+    Cooldown,
+    Move,
+    Teleport,
+    Stand,
+    Expression,
+    AdminLogin,
+    AdminResult,
+    Kick,
+    Kicked,
+    Ping,
+    Pong,
+    Roles,
+    RoleDenied,
+    RoleHistory,
+    VoiceStatus,
+    ChatRejected,
+    WaitStatus,
+    GlobalMusic,
+    Join,
+    RoomClosed,
+    BotAdd,
+    BotListRequest,
+    BotHistoryRequest,
+    BotList,
+    BotState,
+    BotEntry,
+    BotResult,
+    Broadcast,
+    ScriptState,
+    ScriptLine,
+    Query = 51,
+    QueryReply = 52,
+};
+
+/** One past the highest message value, so a table indexed by `msg` can be sized
+    and compile-time checked against the enum instead of a magic count. */
+inline constexpr std::size_t msg_count =
+    static_cast<std::size_t>(msg::QueryReply) + 1;
+
+enum class resource_kind {
+    CharacterJson = 0,
+    CharacterSprite,
+    CharacterVoice,
+    MapJson,
+    MapThumbnail,
+    MapScene,
+    MapMusic,
+    CharacterPresetVoice,
+    ScriptJson,
+    ScriptVoice,
+};
+
+/** Speaking characters one script line can stand on stage. */
+inline constexpr std::size_t max_script_actors = 3;
+
+/** The stage a room reports for one utterance after the text is broadcast. */
+enum class voice_status_phase { Clear = 0, Translating, Synthesizing };
+
+/** Why the host holds a client on the loading screen before letting it in.
+    `None` means the client may enter as soon as the room allows it. */
+enum class accept_wait {
+    None = 0,
+    Ready,
+    Resources,
+    Uploads,
+    VoiceRole,
+    VoicePrint,
+};
+
+/** The smallest payload a receiver must hold before it may read the fields of
+    `type`; zero where the message carries nothing the receiver reads, so a
+    handler cannot start from a packet shorter than the message it parses. */
+std::size_t message_min_size(msg type);
+
+/** The text held by a fixed wire buffer, bounded by its own capacity so an
+    unterminated buffer received from the network cannot be read past its end.
+ */
+std::string_view wire_text(const char *field, std::size_t capacity);
+
+/** Stores `text` in a fixed wire buffer, always leaving a terminating NUL. */
+void wire_copy(char *field, std::size_t capacity, std::string_view text);
+
+} // namespace manotete::game::net

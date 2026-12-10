@@ -41,11 +41,11 @@ constexpr float pi = std::numbers::pi_v<float>;
 
 constexpr int card_chip_radius = 5;
 
-constexpr color chip_face = rgb(0x0B0B10);
-constexpr color link_solid = rgb(0x6F6F7A, 0x99);
-constexpr color link_faint = rgb(0x6F6F7A, 0x4D);
-constexpr color overlay_hover = rgb(0xFFFFFF, 0x29);
-constexpr color overlay_press = rgb(0x000000, 0x3D);
+const color chip_face = rgb(0x0B0B10);
+const color link_solid = rgb(0x6F6F7A, 0x99);
+const color link_faint = rgb(0x6F6F7A, 0x4D);
+const color overlay_hover = rgb(0xFFFFFF, 0x29);
+const color overlay_press = rgb(0x000000, 0x3D);
 
 bool same_floor(float left, float right) {
     return std::lround(left / data::floor_height) ==

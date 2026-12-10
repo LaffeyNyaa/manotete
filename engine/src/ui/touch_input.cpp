@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <iterator>
 
 namespace manotete::engine::ui::touch_detail {
 
@@ -16,19 +18,25 @@ point midpoint(point first, point second) {
 }
 
 std::size_t find_finger(const state &value, std::uint64_t id) {
-    for (std::size_t index = 0; index < value.count; ++index) {
-        if (value.fingers[index].id == id) {
-            return index;
-        }
-    }
+    const auto end =
+        value.fingers.begin() + static_cast<std::ptrdiff_t>(value.count);
 
-    return value.count;
+    const auto found =
+        std::find_if(value.fingers.begin(), end,
+                     [id](const finger &entry) { return entry.id == id; });
+
+    return static_cast<std::size_t>(
+        std::distance(value.fingers.begin(), found));
 }
 
 void remove_finger(state &value, std::size_t index) {
-    for (std::size_t next = index + 1; next < value.count; ++next) {
-        value.fingers[next - 1] = value.fingers[next];
-    }
+    const auto begin =
+        value.fingers.begin() + static_cast<std::ptrdiff_t>(index);
+
+    const auto end =
+        value.fingers.begin() + static_cast<std::ptrdiff_t>(value.count);
+
+    std::move(begin + 1, end, begin);
 
     --value.count;
     value.fingers[value.count] = {};

@@ -1,0 +1,269 @@
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+#include "manotete/game/net/protocol_core.h"
+
+namespace manotete::game::net {
+
+/** Wire structs keep fixed arrays and explicit padding so their byte layout
+    stays stable across the network. `resource_owner` is the peer whose machine
+    provides this player's character resources; it is not always the player's
+    own peer id. `virtual_role` marks a room-owned presence no player plays.
+    `observer` marks a peer that watches without playing a character and is
+    invisible to everyone else. `joined` marks a player who entered the room
+    through the join screen, so a peer still browsing the role cards is not
+    counted as a member. */
+struct message_player {
+    std::uint32_t id;
+    std::uint32_t resource_owner;
+    std::uint32_t stand;
+    std::uint32_t expression;
+    std::int32_t scene;
+    std::uint16_t ping;
+    std::uint8_t in_game;
+    std::uint8_t joined = 0;
+    std::uint8_t synced;
+    char nickname[name_capacity];
+    char character_id[id_capacity];
+    char character_name[name_capacity];
+    std::uint8_t color[3];
+    std::uint8_t virtual_role;
+    std::uint8_t observer;
+    std::uint8_t bot;
+    std::uint8_t padding[1];
+};
+
+static_assert(sizeof(message_player) == 224);
+
+/** A connecting client carries no character; roles are claimed later. The
+    game version travels with the protocol number so a build can reject a peer
+    whose protocol happens to match but whose build does not. */
+struct message_hello {
+    std::uint32_t version;
+    char nickname[name_capacity];
+    char game_version[game_version_capacity];
+    std::uint8_t padding[4];
+};
+
+static_assert(sizeof(message_hello) == 104);
+
+/** Compares the whole game version of a hello with the local build; a field
+    clipped on the wire can never pass as the longer version it came from. */
+bool game_version_matches(const message_hello &hello,
+                          std::string_view expected);
+
+/** The role a client claims, sent with `msg::Enter`. */
+struct message_claim {
+    char character_id[id_capacity];
+    char character_name[name_capacity];
+    std::uint8_t color[3];
+    std::uint8_t padding[1];
+};
+
+static_assert(sizeof(message_claim) == 132);
+
+/** `host_characters` tells the client the room supplies its own role list.
+    `voice_online` reports the speech stage and `mt_online` the translation
+    stage; each is set only where that stage is enabled and served online.
+    `bots_enabled` reports that the room was created with computer players
+    allowed, so an admin may open their window and add them. */
+struct message_welcome {
+    std::uint32_t player_id;
+    std::uint32_t capacity;
+    std::uint8_t voice_synthesis;
+    std::uint8_t voice_translation;
+    std::uint8_t has_thumbnail;
+    std::uint8_t host_characters;
+    std::uint8_t thumbnail[hash_size];
+    char room_name[name_capacity];
+    char map_id[id_capacity];
+    char map_name[name_capacity];
+    std::uint8_t voice_online;
+    std::uint8_t mt_online;
+    std::uint8_t bots_enabled;
+    std::uint8_t padding[1];
+};
+
+static_assert(sizeof(message_welcome) == 240);
+
+struct message_reject {
+    char reason[reason_capacity];
+};
+
+static_assert(sizeof(message_reject) == 128);
+
+/** `voice_online` reports the speech stage and `mt_online` the translation
+    stage of the room; `voice_fish` reports that an online speech stage is
+    served by Fish, whose characters may synthesize from a reference id instead
+    of an imported sample; `voice_tone` reports that the served speech model
+    accepts a delivery prompt. */
+struct message_room_state {
+    char room_name[name_capacity];
+    char map_id[id_capacity];
+    char map_name[name_capacity];
+    std::uint32_t capacity;
+    std::uint32_t count;
+    std::uint8_t voice_synthesis;
+    std::uint8_t voice_translation;
+    std::uint8_t padding[2];
+    message_player players[max_players];
+    std::uint8_t voice_online;
+    std::uint8_t mt_online;
+    std::uint8_t voice_fish;
+    std::uint8_t voice_tone;
+    std::uint32_t global_music_index;
+};
+
+static_assert(sizeof(message_room_state) == 7380);
+
+struct message_enter_accepted {
+    std::int32_t scene;
+    std::uint32_t player_id;
+};
+
+static_assert(sizeof(message_enter_accepted) == 8);
+
+/** The explicit reason one client still waits for entry, plus the player whose
+    progress blocks it and how many resources that player still misses. */
+struct message_wait_status {
+    std::uint32_t reason;
+    std::uint32_t player;
+    std::uint32_t missing;
+    std::uint8_t padding[4];
+};
+
+static_assert(sizeof(message_wait_status) == 16);
+
+/** Authoritative global playlist ordinal published by the host. The reserved
+    word keeps the message fixed length for future flags. */
+struct message_global_music {
+    std::uint32_t index;
+    std::uint32_t reserved;
+};
+
+static_assert(sizeof(message_global_music) == 8);
+
+struct message_move {
+    std::int32_t scene;
+};
+
+static_assert(sizeof(message_move) == 4);
+
+/** An observer asks to be moved to the scene of one room presence. */
+struct message_teleport {
+    std::uint32_t target;
+};
+
+static_assert(sizeof(message_teleport) == 4);
+
+struct message_stand {
+    std::uint32_t target;
+};
+
+static_assert(sizeof(message_stand) == 4);
+
+struct message_expression {
+    std::uint32_t index;
+};
+
+static_assert(sizeof(message_expression) == 4);
+
+struct message_admin_login {
+    char password[password_capacity];
+};
+
+static_assert(sizeof(message_admin_login) == 64);
+
+struct message_admin_result {
+    std::uint8_t ok;
+    std::uint8_t padding[3];
+};
+
+static_assert(sizeof(message_admin_result) == 4);
+
+struct message_kick {
+    std::uint32_t target;
+};
+
+static_assert(sizeof(message_kick) == 4);
+
+/** A kick reports no reason to the client yet; `reason` stays on the wire as
+    reserved so the message layout needs no protocol bump. */
+struct message_kicked {
+    std::uint8_t reason;
+    std::uint8_t padding[3];
+};
+
+static_assert(sizeof(message_kicked) == 4);
+
+struct message_ping {
+    std::uint32_t token;
+};
+
+static_assert(sizeof(message_ping) == 4);
+
+/** A join screen's lightweight probe of whether a room is up; it never makes
+    the sender a member and the room answers without a handshake. */
+struct message_query {
+    std::uint32_t token = 0;
+    std::uint32_t padding = 0;
+};
+
+static_assert(sizeof(message_query) == 8);
+
+/** The answer to a query, carrying only what the join list draws; the token is
+    echoed so a probe can drop a reply that answers an older request. */
+struct message_query_reply {
+    std::uint32_t token = 0;
+    std::uint16_t protocol = 0;
+    std::uint16_t padding = 0;
+    std::uint32_t capacity = 0;
+    std::uint32_t players = 0;
+    char room_name[name_capacity] = {};
+    char game_version[game_version_capacity] = {};
+};
+
+static_assert(sizeof(message_query_reply) == 112);
+
+/** One playable role of the room. `preview` is the hash of the character's
+    first sprite, so a card can show it before the character is claimed. */
+struct message_role_entry {
+    char character_id[id_capacity];
+    char character_name[name_capacity];
+    std::uint8_t color[3];
+    std::uint8_t unique;
+    std::uint8_t taken;
+    std::uint8_t has_preview;
+    std::uint8_t padding[1];
+    std::uint8_t preview[hash_size];
+};
+
+static_assert(sizeof(message_role_entry) == 167);
+
+struct message_roles {
+    std::uint32_t count;
+    std::uint32_t padding;
+    message_role_entry roles[max_roles];
+};
+
+static_assert(sizeof(message_roles) == 5352);
+
+/** A claim the room refused, so the player has to choose another role. */
+struct message_role_denied {
+    char character_id[id_capacity];
+};
+
+static_assert(sizeof(message_role_denied) == 64);
+
+/** Why the room went away, sent before the host drops every connection so a
+    client can name the reason instead of only reporting a lost connection.
+    `reason` holds a localization key, the way `message_reject` does. */
+struct message_room_closed {
+    char reason[reason_capacity];
+};
+
+static_assert(sizeof(message_room_closed) == 128);
+
+} // namespace manotete::game::net

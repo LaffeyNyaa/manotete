@@ -33,10 +33,8 @@ void submit(session &session_data, assets::voice &model,
         return;
     }
 
-    const auto queued = std::find(session_data.voice_prep_paths.begin(),
-                                  session_data.voice_prep_paths.end(), path);
-
-    if (queued != session_data.voice_prep_paths.end()) {
+    if (std::ranges::find(session_data.voice_prep_paths, path) !=
+        session_data.voice_prep_paths.end()) {
         return;
     }
 

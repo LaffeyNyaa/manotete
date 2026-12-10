@@ -9,7 +9,6 @@ namespace manotete::game::ui {
 using engine::ui::frame_state;
 using engine::ui::rect;
 
-/** Draws the preset field row that opens the preset modal. */
 void draw_presets_field(core::state &game, frame_state &frame,
                         const rect &content, const edit_metrics &metrics);
 

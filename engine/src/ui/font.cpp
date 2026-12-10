@@ -12,7 +12,7 @@ namespace manotete::engine::ui {
 
 namespace {
 
-constexpr const char *const body_files[] = {
+constexpr const char *body_files[] = {
     "msyh.ttc",
     "msyhbd.ttc",
     "simhei.ttf",
@@ -26,7 +26,7 @@ constexpr const char *const body_files[] = {
     "DroidSansFallback.ttf",
 };
 
-constexpr const char *const title_files[] = {
+constexpr const char *title_files[] = {
     "msyhbd.ttc",
     "simhei.ttf",
     "msyh.ttc",
@@ -54,7 +54,7 @@ bool file_exists(const char *path) {
 const char *font_directory(std::size_t index,
                            [[maybe_unused]] std::string &scratch) {
 #if defined(__ANDROID__)
-    static const char *const directories[] = {
+    static constexpr const char *directories[] = {
         "/system/fonts",
         "/product/fonts",
         "/vendor/fonts",
