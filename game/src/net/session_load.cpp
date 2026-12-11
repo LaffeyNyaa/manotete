@@ -57,7 +57,7 @@ void preload_character(session &session_data, session_player &player) {
 
 owned_resource *owned_add(session &session_data,
                           const std::uint8_t hash[hash_size], const char *rel,
-                          const char *path, std::uint8_t kind,
+                          const char *path, resource_kind kind,
                           std::uint32_t owner) {
     for (owned_resource &owned : session_data.owned) {
         if (owned.rel != rel) {
@@ -72,7 +72,7 @@ owned_resource *owned_add(session &session_data,
             owned.path = path;
         }
 
-        owned.kind = kind;
+        owned.kind = static_cast<std::uint8_t>(kind);
         owned.owner = owner;
 
         return &owned;
@@ -82,7 +82,7 @@ owned_resource *owned_add(session &session_data,
     std::memcpy(owned.hash.data(), hash, hash_size);
     owned.rel = rel;
     owned.path = path;
-    owned.kind = kind;
+    owned.kind = static_cast<std::uint8_t>(kind);
     owned.owner = owner;
     session_data.owned.push_back(std::move(owned));
     return &session_data.owned.back();

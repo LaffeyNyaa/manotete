@@ -27,6 +27,7 @@ using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
+using engine::ui::uniform_corners;
 using engine::ui::widget_key;
 
 namespace key = engine::i18n::key;
@@ -154,14 +155,23 @@ const text_style &bot_bubble_style(const bot_row_layout &row,
     return bot_row_centered(row.kind) ? styles.notice : styles.heard;
 }
 
+/** The pane width a row fits in and how young its fade-in is; bundled so a
+    fresh age can never be passed as the width. */
+struct bot_row_placement {
+    float area_width = 0.0f;
+    float appear_age = 0.0f;
+};
+
 /** Lays out one conversation row: a reply becomes a left bubble, the messages
     the bot heard right ones with the situational prompts and notices among
     them in a centered small face, and the tool traffic and observed room
     events plain centered lines. The row height includes the gap below it. */
 bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
                               std::string_view bot_name,
-                              const bot_row_styles &styles, float area_width,
-                              float appear_age) {
+                              const bot_row_styles &styles,
+                              const bot_row_placement &placement) {
+    const float area_width = placement.area_width;
+    const float appear_age = placement.appear_age;
     bot_row_layout row;
     row.kind = entry.kind;
     row.appear_alpha = bots_appear_alpha(appear_age);
@@ -217,13 +227,14 @@ bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
     return row;
 }
 
-/** Draws one laid-out conversation row with its top at `y`; a row still
+/** Draws one laid-out conversation row with its top at `area.y`; a row still
     appearing fades in and slides up on top of the pane's own opacity, while
     the system lines stay the raw display text they arrived as. */
 void bot_draw_row(frame_state &frame, const bot_row_layout &row,
-                  const bot_row_styles &styles, const rect &area, float y,
+                  const bot_row_styles &styles, const rect &area,
                   float opacity) {
-    const corners radius{theme::control_radius};
+    const corners radius = uniform_corners(theme::control_radius);
+    float y = area.y;
 
     /** The bubble fills read the pane's opacity directly, so they multiply
         the row's fade-in in at once. */
@@ -316,10 +327,10 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         !bot.log_complete && !(view.entries.empty() && view.newest_requested);
 
     if (more_visible) {
-        const rect more_box =
-            button_box(frame, {log_box.x, y}, more_label, theme::small_size,
+        const rect more_box = button_box(
+            frame, {log_box.x, y}, more_label,
 
-                       engine::ui::row_height);
+            {.size = theme::small_size, .height = engine::ui::row_height});
 
         button_style more_style;
         more_style.font_size = theme::small_size;
@@ -333,10 +344,11 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
                 nothing but a repeated transfer. */
             view.pages += 1;
 
-            driver->request_bot_history(bot.player_id,
-                                        view.entries.empty()
-                                            ? bots_no_ordinal
-                                            : view.entries.front().ordinal);
+            driver->request_bot_history(
+
+                {bot.player_id, view.entries.empty()
+                                    ? bots_no_ordinal
+                                    : view.entries.front().ordinal});
         }
 
         y = more_box.bottom() + bots_line_gap;
@@ -391,9 +403,9 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
     std::ranges::transform(
         std::views::drop(view.entries, static_cast<std::ptrdiff_t>(first)),
         std::back_inserter(rows), [&](const bot_view_entry &entry) {
-            return bot_layout_row(frame, entry, bot.character_name, styles,
-                                  lines_box.w,
-                                  bot_appear_age(view, entry.ordinal));
+            return bot_layout_row(
+                frame, entry, bot.character_name, styles,
+                {lines_box.w, bot_appear_age(view, entry.ordinal)});
         });
 
     const float content_height =
@@ -418,7 +430,7 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
     } else {
         view.scroll_offset =
             spring_step(view.scroll_offset, view.scroll_velocity,
-                        view.scroll_target, frame.dt, bots_spring_omega);
+                        view.scroll_target, {frame.dt, bots_spring_omega});
 
         view.scroll_offset = std::clamp(view.scroll_offset, 0.0f, maximum);
     }
@@ -434,7 +446,9 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         const float row_y = ly + row.appear_slide;
 
         if (row_y + row.height >= lines_box.y && row_y <= lines_box.bottom()) {
-            bot_draw_row(frame, row, styles, lines_box, row_y, opacity);
+            const rect row_box{lines_box.x, row_y, lines_box.w, lines_box.h};
+
+            bot_draw_row(frame, row, styles, row_box, opacity);
         }
 
         ly += row.height;

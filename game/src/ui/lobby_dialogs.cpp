@@ -89,8 +89,11 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
 
     const float height = address_dialog_height();
 
-    const rect box{(frame.dp_width - dialog_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, dialog_width, height};
+    const float dp_width = static_cast<float>(frame.dp_width);
+    const float dp_height = static_cast<float>(frame.dp_height);
+
+    const rect box{(dp_width - dialog_width) * 0.5f,
+                   (dp_height - height) * 0.5f, dialog_width, height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -125,10 +128,14 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
     const rect footer{content.x, content.bottom() - theme::modal_footer_height,
                       content.w, theme::modal_footer_height};
 
-    dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonAdd),
-        engine::i18n::tr(engine::i18n::key::commonCancel), true, true, alpha,
-        widget_key("server-add-confirm"), widget_key("server-add-cancel"));
+    dialog_action action =
+        dialog_footer(frame, footer,
+
+                      {engine::i18n::tr(engine::i18n::key::commonAdd),
+                       engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+                      {true, true, alpha}, widget_key("server-add-confirm"),
+                      widget_key("server-add-cancel"));
 
     if (!ready) {
         return;

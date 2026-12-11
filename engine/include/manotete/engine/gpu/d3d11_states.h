@@ -12,6 +12,13 @@ struct ID3D11DepthStencilView;
 struct ID3D11RenderTargetView;
 
 namespace manotete::engine::gpu {
+/** One pixel-shader texture binding: the slot it fills and the view handle it
+    carries. */
+struct texture_binding {
+    std::uint32_t slot = 0;
+    std::uintptr_t handle = 0;
+};
+
 /** The shaders, fixed-function states and dynamic buffers of the D3D11 backend,
     created on a device owned by the output. */
 class d3d11_states {
@@ -42,7 +49,7 @@ class d3d11_states {
     /** Whether the next geometry samples distance fields as glyph coverage. */
     void set_text_mode(bool sdf);
 
-    void bind_texture(std::uint32_t slot, std::uintptr_t handle);
+    void bind_texture(const texture_binding &binding);
 
     void draw(state &frame_state, std::size_t first_index, std::uint32_t count);
 
@@ -55,9 +62,8 @@ class d3d11_states {
     void texture_destroy(std::uintptr_t handle);
 
     /** Writes tightly packed pixels into a sub-rectangle of a texture. */
-    bool texture_update(std::uintptr_t handle, texture_format format, int x,
-                        int y, std::uint32_t width, std::uint32_t height,
-                        const std::uint8_t *pixels);
+    bool texture_update(std::uintptr_t handle, texture_format format,
+                        const texture_rect &region, const std::uint8_t *pixels);
 
     /** How many warm-up steps the pipeline needs before the cache is complete.
      */

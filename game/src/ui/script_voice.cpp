@@ -105,8 +105,9 @@ make_job(core::state &game, const data::script_document &script,
 
     if (character == nullptr ||
         !assets::voice_source_available(
-            job->tts_online, job->online_config.tts_provider, character->voice,
-            character->fish_audio_voice)) {
+
+            job->tts_online, {job->online_config.tts_provider, character->voice,
+                              character->fish_audio_voice})) {
         job->error = failure::Asset;
         return job;
     }
@@ -185,11 +186,12 @@ void set_stage_status(job_manager &state, ui::script_state &view, phase value,
     state.status_line = line;
     state.status_total = total;
 
-    view.voice_status =
-        engine::i18n::format(engine::i18n::key::scriptVoiceStepProgress,
-                             engine::i18n::tr(phase_key(value)).data(),
-                             static_cast<unsigned long long>(line),
-                             static_cast<unsigned long long>(total));
+    const std::string phase{engine::i18n::tr(phase_key(value))};
+
+    view.voice_status = engine::i18n::format(
+        engine::i18n::key::scriptVoiceStepProgress, phase.c_str(),
+        static_cast<unsigned long long>(line),
+        static_cast<unsigned long long>(total));
 }
 
 /** Polls the pools the finished jobs came from before their results are read,
@@ -287,8 +289,10 @@ void collect_finished(core::state &game, job_manager &state,
 }
 } // namespace
 
-void generate(core::state &game, std::size_t scene_index,
-              std::size_t line_index) {
+void generate(core::state &game, const script_line_target &target) {
+    const std::size_t scene_index = target.scene_index;
+    const std::size_t line_index = target.line_index;
+
     job_manager &state = jobs(game);
     const std::size_t index = current_script(game);
 
@@ -349,8 +353,10 @@ void generate_all(core::state &game) {
     }
 }
 
-void remove(core::state &game, std::size_t scene_index,
-            std::size_t line_index) {
+void remove(core::state &game, const script_line_target &target) {
+    const std::size_t scene_index = target.scene_index;
+    const std::size_t line_index = target.line_index;
+
     const std::size_t index = current_script(game);
 
     if (index >= game.data->scripts().size()) {

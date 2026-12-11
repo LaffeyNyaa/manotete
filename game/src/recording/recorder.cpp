@@ -78,6 +78,20 @@ struct voice_job {
     std::uint64_t start_ms = 0;
     std::string file;
 };
+
+/** One copied asset waiting for a worker. Its strings sit behind the shared
+    pointer the closure captures because a closure the pool copies must not be
+    able to throw: only the worker body has a handler. */
+struct asset_job {
+    std::string directory;
+    asset_copy copy;
+};
+
+/** The library pair one background prune reads, carried the same way. */
+struct prune_job {
+    std::string root;
+    std::string keep_directory;
+};
 } // namespace
 
 struct recorder::impl {
@@ -188,10 +202,12 @@ struct recorder::impl {
         event value;
         value.kind = event_kind::Music;
         value.music.index = session->global_music_index;
+
+        const std::uint32_t index = value.music.index;
         journal->push_seed(std::move(value));
 
         music_seen = true;
-        last_music_index = value.music.index;
+        last_music_index = index;
     }
 
     void capture_room(const net::message_room_state &state) {
@@ -259,7 +275,7 @@ struct recorder::impl {
         }
 
         const std::uint64_t key =
-            (static_cast<std::uint64_t>(message.speaker) << 32) |
+            (static_cast<std::uint64_t>(message.speaker) << 32u) |
             static_cast<std::uint64_t>(message.utterance);
 
         const bool last = (message.flags & net::voice_flag_last) != 0;
@@ -355,7 +371,8 @@ struct recorder::impl {
             return;
         }
 
-        journal->finish(wall_clock_ms(), SDL_GetTicks() - start_ticks);
+        journal->finish(wall_clock_ms(), std::chrono::milliseconds(
+                                             SDL_GetTicks() - start_ticks));
     }
 
     void shutdown() {
@@ -406,10 +423,21 @@ struct recorder::impl {
 
     void queue_assets(const std::vector<asset_copy> &copies) {
         for (const asset_copy &copy : copies) {
-            const std::string directory = recording_directory;
+            auto job = std::make_shared<asset_job>();
+            job->directory = recording_directory;
+            job->copy = copy;
 
-            journal->submit(
-                [directory, copy]() { copy_asset(directory, copy); });
+            journal->submit([job]() {
+                try {
+                    copy_asset(job->directory, job->copy);
+                } catch (const std::exception &error) {
+                    engine::core::log_warning(keys::logFileWriteFailed,
+                                              job->directory.c_str(),
+                                              error.what());
+                } catch (...) {
+                    engine::core::log_warning(keys::logUnexpectedErrorUnknown);
+                }
+            });
         }
     }
 
@@ -549,8 +577,20 @@ void update_recording(core::state &game) {
     const std::string root = recordings_root(game.data->user_dir());
 
     if (game.tasks != nullptr) {
-        game.tasks->submit(
-            [root, directory]() { prune_recordings(root, directory); });
+        auto job = std::make_shared<prune_job>();
+        job->root = root;
+        job->keep_directory = directory;
+
+        game.tasks->submit([job]() {
+            try {
+                prune_recordings(job->root, job->keep_directory);
+            } catch (const std::exception &error) {
+                engine::core::log_warning(keys::logRecordingFailed,
+                                          error.what());
+            } catch (...) {
+                engine::core::log_warning(keys::logUnexpectedErrorUnknown);
+            }
+        });
     }
 }
 } // namespace manotete::game::recording

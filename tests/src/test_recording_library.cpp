@@ -27,20 +27,26 @@ using manotete::tests::localized;
 using manotete::tests::sample_manifest;
 using manotete::tests::temp_dir;
 
+/** Where a fixture recording sits on the timeline. Bundled so a start can never
+    land in the duration's slot. */
+struct span_ms {
+    std::int64_t start_ms = 0;
+    std::uint64_t duration_ms = 0;
+};
+
 std::string mk(const std::string &root, const std::string &name,
-               std::int64_t start_ms, std::uint64_t duration_ms,
-               bool finalized = true, int format = 0) {
+               const span_ms &span, bool finalized = true, int format = 0) {
     const std::string dir = file::join(root, name);
     recording::manifest info = sample_manifest();
     recording::event chat;
     std::string error;
 
     info.name = name;
-    info.start_ms = start_ms;
-    info.duration_ms = duration_ms;
+    info.start_ms = span.start_ms;
+    info.duration_ms = span.duration_ms;
     info.format_version = format == 0 ? recording::format_version : format;
     chat.kind = recording::event_kind::Chat;
-    chat.time_ms = static_cast<std::int64_t>(duration_ms);
+    chat.time_ms = static_cast<std::int64_t>(span.duration_ms);
     chat.chat.text = "hello";
     REQUIRE(file::make_dir(dir));
 
@@ -79,9 +85,9 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
     recording::library library(root, pool);
 
     SECTION("a scan repairs, flags a newer format and edits the disk") {
-        const std::string alpha = mk(root, "alpha", 1000, 100);
-        mk(root, "late", 6000, 7000, false);
-        mk(root, "future", 9000, 500, true, recording::format_version + 1);
+        const std::string alpha = mk(root, "alpha", {1000, 100});
+        mk(root, "late", {6000, 7000}, false);
+        mk(root, "future", {9000, 500}, true, recording::format_version + 1);
         library.refresh();
         settle(library);
         REQUIRE(library.entries().size() == 3);
@@ -108,7 +114,7 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         for (std::size_t index = 0; index < recording::max_recordings + 2;
              ++index) {
             many.push_back(mk(root, std::to_string(index),
-                              static_cast<std::int64_t>(index) * 1000, 100));
+                              {static_cast<std::int64_t>(index) * 1000, 100}));
         }
 
         recording::prune_recordings(root, many.back());

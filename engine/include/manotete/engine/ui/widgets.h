@@ -174,7 +174,15 @@ class modal_scope {
 float scroll_area(frame_state &frame, widget_id id, const rect &box,
                   float content_height);
 
-/** Ends a scrolling region and draws its scroll bar. */
+/** What a scrolling region holds and how far into it the view sits; one value
+    so a region's content height and its offset can never be swapped. */
+struct scroll_view {
+    float content_height = 0.0f;
+    float offset = 0.0f;
+};
+
+/** Ends a scrolling region and draws its scroll bar; `opacity` fades the bar
+    with the panel around it. */
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
-                     float content_height, float offset, float opacity = 1.0f);
+                     const scroll_view &view, float opacity = 1.0f);
 } // namespace manotete::engine::ui

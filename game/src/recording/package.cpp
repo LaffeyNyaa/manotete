@@ -31,7 +31,7 @@ using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::native_path;
 
-constexpr std::size_t manifest_limit = 1u << 20;
+constexpr std::size_t manifest_limit = std::size_t{1} << 20u;
 
 /** A hostile package must not exhaust memory, so the importer refuses one
     larger than this before reading it; the limit lives in docs/RECORDING.md. */
@@ -121,9 +121,9 @@ bool add_file_entry(std::vector<archive_entry> &entries,
     return true;
 }
 
-bool write_archive(const std::string &output, const std::string &directory) {
+bool write_archive(const std::string &output, std::string_view directory) {
     std::vector<archive_entry> entries;
-    const fs::path base = native_path(directory);
+    const fs::path base = native_path(std::string(directory));
 
     std::error_code code;
 
@@ -290,7 +290,10 @@ bool extract_file(const archive_entry &item, const std::string &target) {
         }
     }
 
-    std::ofstream stream(target_path, std::ios::binary | std::ios::trunc);
+    std::ofstream stream(target_path,
+                         static_cast<std::ios_base::openmode>(
+                             static_cast<std::uint64_t>(std::ios::binary) |
+                             static_cast<std::uint64_t>(std::ios::trunc)));
 
     if (!stream.is_open()) {
         return false;

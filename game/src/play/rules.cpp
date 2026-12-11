@@ -43,22 +43,22 @@ const std::string &expression_path(const player &target,
     return target.character.expressions[expression_data].path;
 }
 
-float standing_x(std::size_t members, std::size_t slot) {
-    if (members <= 1) {
+float standing_x(const standing_layout &group) {
+    if (group.members <= 1) {
         return 0.5f;
     }
 
-    if (members == 2) {
-        return slot == 0 ? 0.25f : 0.75f;
+    if (group.members == 2) {
+        return group.slot == 0 ? 0.25f : 0.75f;
     }
 
-    return slot == 0 ? 0.15f : (slot == 1 ? 0.5f : 0.85f);
+    return group.slot == 0 ? 0.15f : (group.slot == 1 ? 0.5f : 0.85f);
 }
 
-std::size_t script_actor_slot(std::size_t members, int position) {
-    position = std::clamp(position, 0, 2);
+std::size_t script_actor_slot(const actor_placement &placement) {
+    const int position = std::clamp(placement.position, 0, 2);
 
-    if (members >= 3) {
+    if (placement.members >= 3) {
         return position == 1 ? 0 : (position == 2 ? 2 : 1);
     }
 

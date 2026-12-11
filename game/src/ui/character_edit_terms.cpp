@@ -50,11 +50,13 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     const bool hot = frame.hot(box);
 
-    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.hover,
+                   engine::ui::glide{hot ? 1.0f : 0.0f, hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, held ? 1.0f : 0.0f, press_speed);
+    frame.approach(state.press,
+                   engine::ui::glide{held ? 1.0f : 0.0f, press_speed});
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
@@ -63,7 +65,8 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
                                         engine::ui::theme::accent, state.hover),
                         delete_active, state.press);
 
-    const corners radius{engine::ui::theme::control_radius};
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
 
@@ -118,8 +121,9 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                              engine::ui::theme::modal_footer_height;
 
     const float max_list_height = std::max(
-        0.0f, frame.dp_height - page_padding_y * 2.0f - dialog_content_top -
-                  dialog_padding - engine::ui::theme::stroke - fixed_body);
+        0.0f, static_cast<float>(frame.dp_height) - page_padding_y * 2.0f -
+                  dialog_content_top - dialog_padding -
+                  engine::ui::theme::stroke - fixed_body);
 
     const float list_height = std::min(rows_height, max_list_height);
 
@@ -129,9 +133,11 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
-    const rect box{(frame.dp_width - terms_panel_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, terms_panel_width,
-                   height};
+    const float dp_width = static_cast<float>(frame.dp_width);
+    const float dp_height = static_cast<float>(frame.dp_height);
+
+    const rect box{(dp_width - terms_panel_width) * 0.5f,
+                   (dp_height - height) * 0.5f, terms_panel_width, height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -252,7 +258,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 
     if (count > 0) {
         engine::ui::scroll_area_end(frame, widget_key("terms-scroll"), list_box,
-                                    rows_height, offset, alpha);
+                                    {rows_height, offset}, alpha);
     }
 
     if (has_notice) {
@@ -267,16 +273,17 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 
     const float footer_top = list_box.bottom() + notice_height + message_gap;
 
-    const dialog_action action =
-        dialog_footer(frame,
+    const dialog_action action = dialog_footer(
+        frame,
 
-                      {content.x, footer_top, content.w,
-                       engine::ui::theme::modal_footer_height},
+        {content.x, footer_top, content.w,
+         engine::ui::theme::modal_footer_height},
 
-                      engine::i18n::tr(engine::i18n::key::commonOk),
-                      engine::i18n::tr(engine::i18n::key::commonCancel), false,
-                      true, alpha, widget_key("character-dialog-confirm"),
-                      widget_key("character-dialog-cancel"));
+        {engine::i18n::tr(engine::i18n::key::commonOk),
+         engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+        {false, true, alpha}, widget_key("character-dialog-confirm"),
+        widget_key("character-dialog-cancel"));
 
     if (!ready) {
         return;

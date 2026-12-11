@@ -43,9 +43,15 @@ struct row_boxes {
     rect control;
 };
 
-/** Splits the row starting at `top`; `label_share` is the width part the label
+/** The label's width share of a row; its own type so a call can never swap it
+    with the row's `top` coordinate unnoticed. */
+struct row_share {
+    float value = 0.34f;
+};
+
+/** Splits the row starting at `top`; `share` is the width part the label
     takes up. */
-row_boxes split_row(const rect &area, float top, float label_share = 0.34f);
+row_boxes split_row(const rect &area, float top, row_share share = {});
 
 void section_title(frame_state &frame, const rect &area, float top,
                    std::string_view text);
@@ -67,40 +73,41 @@ engine::ui::text_input_result password_field(frame_state &frame, widget_id id,
 float dropdown_reveal(frame_state &frame, widget_id id, bool open);
 
 namespace dropdown_detail {
+/** Keeps a stored selection inside the option range, resetting it to the first
+    option when it does not fit. */
+void clamp_selected(dropdown_state &state, std::size_t count);
+
 /** Shared animation and hit handling of a dropdown's option panel; `queued`
     runs only while the panel is visible, so the caller decides how its labels
     outlive this frame without copying them on every idle frame. */
 template <typename Queue>
 int animate(frame_state &frame, widget_id id, const rect &value_box,
-            std::size_t option_count, int &selected, bool &open,
-            Queue &&queued) {
+            std::size_t option_count, dropdown_state &state, Queue &&queued) {
     if (option_count == 0) {
         return -1;
     }
 
-    if (selected < 0 || static_cast<std::size_t>(selected) >= option_count) {
-        selected = 0;
-    }
+    clamp_selected(state, option_count);
 
-    if (open && frame.mouse_pressed && !value_box.contains(frame.mouse) &&
+    if (state.open && frame.mouse_pressed && !value_box.contains(frame.mouse) &&
         !engine::ui::dropdown_panel_box(frame, value_box, option_count,
                                         frame.state(id).reveal)
              .contains(frame.mouse)) {
-        open = false;
+        state.open = false;
 
         frame.popups.push_back([&frame] { frame.pressed_id = 0; });
     }
 
-    const float reveal = dropdown_reveal(frame, id, open);
+    const float reveal = dropdown_reveal(frame, id, state.open);
     int picked = -1;
 
-    if (open && reveal >= 1.0f) {
+    if (state.open && reveal >= 1.0f) {
         picked =
             engine::ui::dropdown_panel_pick(frame, id, value_box, option_count);
 
         if (picked >= 0) {
-            selected = picked;
-            open = false;
+            state.selected = picked;
+            state.open = false;
         }
     }
 
@@ -114,8 +121,6 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
 void field_value(frame_state &frame, widget_id id, const rect &value_box,
                  std::string_view shown, dropdown_state &state, bool enabled,
                  float opacity);
-
-void clamp_selected(dropdown_state &state, std::size_t count);
 } // namespace dropdown_detail
 
 /** Queues the option panel of a dropdown from options the caller keeps alive
@@ -123,14 +128,14 @@ void clamp_selected(dropdown_state &state, std::size_t count);
     on every frame the panel is open. */
 int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
                       std::shared_ptr<const std::vector<std::string>> options,
-                      int &selected, bool &open, float opacity = 1.0f);
+                      dropdown_state &state, float opacity = 1.0f);
 
 /** The panel draws after the caller returned, so a borrowed list is copied into
     the popup and needs no lifetime of its own; the copy happens only on a frame
     the panel is visible, never on an idle frame. */
 int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
-                      const std::vector<std::string> &options, int &selected,
-                      bool &open, float opacity = 1.0f);
+                      const std::vector<std::string> &options,
+                      dropdown_state &state, float opacity = 1.0f);
 
 /** Draws a dropdown value button whose option panel is queued as a popup. */
 void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
@@ -152,14 +157,27 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
 
 enum class dialog_action { None, Confirm, Cancel };
 
+/** The footer's two labels; bundled because swapping confirm and cancel at a
+    call site still compiles and silently inverts the dialog's meaning. */
+struct dialog_labels {
+    std::string_view confirm;
+    std::string_view cancel;
+};
+
+/** The footer buttons' look: accent, enabled gate and fade. */
+struct dialog_look {
+    bool confirm_primary = false;
+    bool confirm_enabled = true;
+    float opacity = 1.0f;
+};
+
 /** Draws the confirm and cancel buttons of a dialog footer, confirm first. A
     popup drawn over a screen that uses the same footer takes its own widget
    ids: sharing them would reuse the hidden footer's press animation and let it
    eat the popup's click first. */
 dialog_action dialog_footer(frame_state &frame, const rect &area,
-                            std::string_view confirm, std::string_view cancel,
-                            bool confirm_primary = false,
-                            bool confirm_enabled = true, float opacity = 1.0f,
+                            dialog_labels labels, dialog_look look = {},
+
                             widget_id confirm_id = widget_key("dialog-confirm"),
                             widget_id cancel_id = widget_key("dialog-cancel"));
 

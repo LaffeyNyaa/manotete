@@ -38,7 +38,7 @@ bool deliver(net::resource_store &store, int idx, const std::string &payload) {
     const auto sz = static_cast<std::uint32_t>(payload.size());
     const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
 
-    return store.receive_chunk(idx, 0, 1, sz, 0, buf, sz, &done) && done;
+    return store.receive_chunk(idx, {0, 1, sz}, 0, buf, sz, &done) && done;
 }
 } // namespace
 
@@ -50,8 +50,12 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     std::uint8_t thumbnail[net::hash_size] = {1};
     const std::string thumb = "maps/map_001/thumbnail.webp";
 
-    REQUIRE(store.add(thumbnail, 4096, 0, 1, thumb) >= 0);
-    REQUIRE(store.add(thumbnail, 8192, 0, 2, "maps/map_001/scene.webp") >= 0);
+    REQUIRE(store.add(thumbnail, 4096, static_cast<net::resource_kind>(1), 0,
+                      thumb) >= 0);
+
+    REQUIRE(store.add(thumbnail, 8192, static_cast<net::resource_kind>(2), 0,
+                      "maps/map_001/scene.webp") >= 0);
+
     REQUIRE_FALSE(store.at(0)->fetchable);
 
     const std::string payload(net::chunk_size + 512, 'p');
@@ -59,15 +63,18 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     const auto sz = static_cast<std::uint32_t>(payload.size());
     const auto first = static_cast<std::uint32_t>(net::chunk_size);
     const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
-    const int idx = store.add(digest.data(), sz, 0, 1, "voice.mp3");
+
+    const int idx = store.add(
+        digest.data(), sz, static_cast<net::resource_kind>(1), 0, "voice.mp3");
+
     bool done = false;
 
-    REQUIRE(store.receive_chunk(idx, 0, 2, sz, 0, buf, first, &done));
+    REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0, buf, first, &done));
     store.reset_download(idx);
     REQUIRE(store.received_bytes() == 0u);
-    REQUIRE(store.receive_chunk(idx, 0, 2, sz, 0, buf, first, &done));
+    REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0, buf, first, &done));
 
-    REQUIRE(store.receive_chunk(idx, 1, 2, sz, first, buf + first, sz - first,
+    REQUIRE(store.receive_chunk(idx, {1, 2, sz}, first, buf + first, sz - first,
                                 &done));
 
     REQUIRE(done);
@@ -81,14 +88,22 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     const auto new_len = static_cast<std::uint32_t>(after.size());
     net::resource_store writer(temp.path(), &pool);
 
-    REQUIRE(
-        deliver(writer, writer.add(old.data(), old_len, 0, 1, rel), before));
+    REQUIRE(deliver(writer,
+                    writer.add(old.data(), old_len,
+                               static_cast<net::resource_kind>(1), 0, rel),
+                    before));
 
     net::resource_store reloaded(temp.path(), &pool);
-    const int cached = reloaded.add(old.data(), old_len, 0, 1, rel);
+
+    const int cached = reloaded.add(old.data(), old_len,
+                                    static_cast<net::resource_kind>(1), 0, rel);
+
     settle(reloaded);
     REQUIRE(reloaded.at(static_cast<std::size_t>(cached))->available);
-    const int changed = reloaded.add(fresh.data(), new_len, 0, 1, rel);
+
+    const int changed = reloaded.add(
+        fresh.data(), new_len, static_cast<net::resource_kind>(1), 0, rel);
+
     settle(reloaded);
     REQUIRE_FALSE(reloaded.at(static_cast<std::size_t>(changed))->available);
     REQUIRE_FALSE(deliver(reloaded, changed, before));

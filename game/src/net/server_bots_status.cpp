@@ -76,13 +76,13 @@ void bot_announce(server_state &state, const server_bot &bot) {
 }
 
 void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
-                    std::string_view speaker, std::string_view text) {
+                    const bot_entry_speech &speech) {
     const std::uint32_t ordinal = bot.next_ordinal++;
 
     bot_context_entry entry;
     entry.kind = kind;
-    entry.speaker = std::string(speaker);
-    entry.text = std::string(text);
+    entry.speaker = std::string(speech.speaker);
+    entry.text = std::string(speech.text);
     entry.ordinal = ordinal;
     bot.context.push_back(std::move(entry));
 
@@ -94,8 +94,8 @@ void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
     message.player_id = bot.player_id;
     message.ordinal = ordinal;
     message.kind = static_cast<std::uint8_t>(kind);
-    wire_copy(message.speaker, sizeof(message.speaker), speaker);
-    wire_copy(message.text, sizeof(message.text), clip_entry_text(text));
+    wire_copy(message.speaker, sizeof(message.speaker), speech.speaker);
+    wire_copy(message.text, sizeof(message.text), clip_entry_text(speech.text));
 
     bot_send_entry(state, message);
 }

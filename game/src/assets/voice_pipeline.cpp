@@ -70,7 +70,7 @@ void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
         normalizer.hold = voice_hold_time;
     }
 
-    engine::media::apply_loudness_gain(pcm.data(), pcm.size(), normalizer.gain);
+    engine::media::apply_loudness_gain(pcm, normalizer.gain);
 }
 } // namespace
 
@@ -227,7 +227,8 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
             });
     } else {
         synthesized = model->synthesize_stream(
-            speech, request.language, request.speaker_path,
+            {speech, request.language, request.speaker_path},
+
             [&runtime]() { return runtime.is_cancelled(); },
 
             [&runtime, &request, &sample_rate,

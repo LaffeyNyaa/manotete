@@ -371,7 +371,7 @@ struct play_state {
     std::uint32_t dialog_generation = 0;
 
     /** The generation of the newest net notice already consumed into
-        `notices`, so a later pass over the event deque shows nothing twice. */
+        `notices`, so a later pass over the event queue shows nothing twice. */
     std::uint64_t notice_cursor = 0;
 
     std::vector<play_notice> notices;

@@ -25,7 +25,6 @@ constexpr int display_mode_count = 2;
 constexpr float tab_gap = 6.0f;
 constexpr float tab_row_gap = 12.0f;
 constexpr float content_gap = 28.0f;
-constexpr float label_share = 0.34f;
 constexpr float tab_fade_speed = 9.0f;
 constexpr float volume_max = 1.0f;
 constexpr float checkbox_size = 24.0f;
@@ -97,11 +96,12 @@ const localized_labels &dropdown_labels() {
 std::string volume_label(std::string_view key, float value) {
     char text[volume_text_capacity] = {};
 
-    const std::string_view format =
-        engine::i18n::tr(engine::i18n::key::settingsVolumeValue);
+    const std::string format{
+        engine::i18n::tr(engine::i18n::key::settingsVolumeValue)};
 
-    SDL_snprintf(text, sizeof(text), format.data(),
-                 engine::i18n::tr(key).data(),
+    const std::string name{engine::i18n::tr(key)};
+
+    SDL_snprintf(text, sizeof(text), format.c_str(), name.c_str(),
                  static_cast<double>(value * 100.0f));
 
     return text;
@@ -166,7 +166,7 @@ void advance_tab_fade(frame_state &frame, settings_state &state) {
 void draw_video(core::state &game, settings_state &state, const rect &content,
                 panel_block &panels) {
     frame_state &frame = game.ui->frame();
-    const row_boxes row = split_row(content, content.y + row_gap, label_share);
+    const row_boxes row = split_row(content, content.y + row_gap);
 
     const std::vector<std::string> &labels = dropdown_labels().display_modes;
 
@@ -204,7 +204,7 @@ void draw_video(core::state &game, settings_state &state, const rect &content,
 
 void draw_audio(core::state &game, const rect &content) {
     frame_state &frame = game.ui->frame();
-    row_boxes row = split_row(content, content.y + row_gap, label_share);
+    row_boxes row = split_row(content, content.y + row_gap);
 
     field_label(frame, row.label,
                 volume_label(engine::i18n::key::settingsMusicVolume,
@@ -217,7 +217,7 @@ void draw_audio(core::state &game, const rect &content) {
         core::save_settings(game);
     }
 
-    row = split_row(content, row.control.bottom() + row_gap, label_share);
+    row = split_row(content, row.control.bottom() + row_gap);
 
     field_label(frame, row.label,
                 volume_label(engine::i18n::key::settingsVoiceVolume,
@@ -240,13 +240,11 @@ struct game_rows {
 game_rows game_layout(const rect &content) {
     game_rows rows;
 
-    rows.nickname = split_row(content, content.y + row_gap, label_share);
+    rows.nickname = split_row(content, content.y + row_gap);
 
-    rows.fps = split_row(content, rows.nickname.control.bottom() + row_gap,
-                         label_share);
+    rows.fps = split_row(content, rows.nickname.control.bottom() + row_gap);
 
-    rows.language =
-        split_row(content, rows.fps.control.bottom() + row_gap, label_share);
+    rows.language = split_row(content, rows.fps.control.bottom() + row_gap);
 
     return rows;
 }

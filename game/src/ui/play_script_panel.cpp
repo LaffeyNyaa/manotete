@@ -121,11 +121,21 @@ selected_script(const std::vector<play::script_entry> &entries,
     return found == entries.end() ? nullptr : &*found;
 }
 
+/** The texts of one selectable script row, bundled so a name can never be
+    drawn in the status slot. */
+struct script_row_texts {
+    std::string_view name;
+    std::string_view status;
+};
+
 /** Draws one selectable row with its status on the right, the way the game's
     lists paint a row, and reports the click. */
 bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
-                     std::string_view name, std::string_view status,
-                     bool enabled, bool selected, float opacity) {
+                     const script_row_texts &texts, bool enabled, bool selected,
+                     float opacity) {
+    const std::string_view name = texts.name;
+    const std::string_view status = texts.status;
+
     const bool pressed =
         draw_row_face(frame, id, box, enabled, selected, opacity);
 
@@ -211,30 +221,38 @@ void refresh_script_entries(play_state &state, const play::driver &driver) {
     state.script_entries_valid = true;
 }
 
+/** The scroll offset and row pitch of a virtual list, bundled because two
+    adjacent floats can be passed the wrong way round without any type error. */
+struct scroll_geometry {
+    float offset = 0.0f;
+    float stride = 0.0f;
+};
+
 /** The rows of the left list plus its empty hint, drawn at the scroll offset
     the region resolved this frame. */
 void draw_script_entries(frame_state &frame, play_state &state,
-                         const rect &list_rows, float offset, float stride,
+                         const rect &list_rows, const scroll_geometry &geometry,
                          bool ready, float opacity) {
     const float row_width = list_rows.w - script_scrollbar_width;
 
-    float y = list_rows.y - offset;
+    float y = list_rows.y - geometry.offset;
 
     for (const play::script_entry &entry : state.script_entries) {
         const rect row_box{list_rows.x, y, row_width, engine::ui::row_height};
 
         const bool chosen = entry.name == state.script_selected;
 
-        if (draw_script_row(frame, widget_key("play-script-row", entry.name),
-                            row_box, entry.name,
-                            script_status(entry, state.script_playing_name),
-                            ready, chosen, opacity) &&
+        if (draw_script_row(
+                frame, widget_key("play-script-row", entry.name), row_box,
+                {entry.name, script_status(entry, state.script_playing_name)},
+
+                ready, chosen, opacity) &&
             ready) {
             state.script_selected = entry.name;
             state.script_delete_open = false;
         }
 
-        y += stride;
+        y += geometry.stride;
     }
 
     if (state.script_entries.empty()) {
@@ -256,8 +274,10 @@ void draw_script_list_buttons(frame_state &frame, play_state &state,
                               float opacity) {
     const std::string_view add_label = engine::i18n::tr(key::commonAdd);
 
-    const rect add_box = button_box(frame, {list_box.x, buttons_y}, add_label,
-                                    theme::body_size, engine::ui::row_height);
+    const rect add_box = button_box(
+        frame, {list_box.x, buttons_y}, add_label,
+
+        {.size = theme::body_size, .height = engine::ui::row_height});
 
     button_style add_style;
     add_style.alpha = opacity;
@@ -273,10 +293,10 @@ void draw_script_list_buttons(frame_state &frame, play_state &state,
 
     const std::string_view delete_label = engine::i18n::tr(key::commonDelete);
 
-    const rect delete_box =
-        button_box(frame, {add_box.right() + script_row_gap, buttons_y},
+    const rect delete_box = button_box(
+        frame, {add_box.right() + script_row_gap, buttons_y}, delete_label,
 
-                   delete_label, theme::body_size, engine::ui::row_height);
+        {.size = theme::body_size, .height = engine::ui::row_height});
 
     button_style delete_style;
     delete_style.alpha = opacity;
@@ -318,11 +338,11 @@ void draw_script_list_pane(frame_state &frame, play_state &state,
     const float offset =
         engine::ui::scroll_area(frame, list_scroll, list_rows, list_content);
 
-    draw_script_entries(frame, state, list_rows, offset, stride, ready,
+    draw_script_entries(frame, state, list_rows, {offset, stride}, ready,
                         opacity);
 
-    engine::ui::scroll_area_end(frame, list_scroll, list_rows, list_content,
-                                offset, opacity);
+    engine::ui::scroll_area_end(frame, list_scroll, list_rows,
+                                {list_content, offset}, opacity);
 
     draw_script_list_buttons(frame, state, boxes.list_box, boxes.buttons_y,
                              selected, state.script_playing_name, ready,
@@ -335,10 +355,10 @@ void draw_script_close_button(frame_state &frame, play_state &state,
                               const rect &footer, bool ready, float opacity) {
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
-    const rect close_box =
-        button_box(frame, {footer.x, footer.y}, close_label, theme::body_size,
+    const rect close_box = button_box(
+        frame, {footer.x, footer.y}, close_label,
 
-                   theme::modal_footer_height);
+        {.size = theme::body_size, .height = theme::modal_footer_height});
 
     button_style close_style;
     close_style.alpha = opacity;

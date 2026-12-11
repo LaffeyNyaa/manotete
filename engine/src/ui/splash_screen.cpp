@@ -47,10 +47,10 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
                      splash_panel_width, splash_panel_height};
 
     draw.fill_rounded(panel, theme::dialog.with_alpha(0xF5).scaled_alpha(alpha),
-                      theme::panel_radius);
+                      uniform_corners(theme::panel_radius));
 
     draw.stroke(panel, theme::border_strong.scaled_alpha(alpha),
-                theme::panel_radius, theme::stroke);
+                uniform_corners(theme::panel_radius), theme::stroke);
 
     text_style title;
     title.size = 24;
@@ -75,7 +75,7 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
                      panel.w - splash_padding * 2.0f, splash_track_height};
 
     widget_detail::progress_bar_style bar;
-    bar.radius = corners{splash_track_radius};
+    bar.radius = uniform_corners(splash_track_radius);
     bar.track = theme::input.scaled_alpha(alpha);
     bar.border = theme::border.scaled_alpha(alpha);
     bar.fill_top = theme::accent_gradient_top.scaled_alpha(alpha);

@@ -47,7 +47,8 @@ TEST_CASE("online config model menus list every model and round-trip",
                 const int index =
                     fields::model_index_of(data.stage, provider, id);
 
-                REQUIRE(fields::model_id_at(data.stage, provider, index) == id);
+                REQUIRE(fields::model_id_at(data.stage, {provider, index}) ==
+                        id);
             }
         }
     }
@@ -75,8 +76,8 @@ TEST_CASE("online config model menus list every model and round-trip",
                 const int index =
                     fields::model_index_of(fields::stage::Bots, provider, id);
 
-                REQUIRE(fields::model_id_at(fields::stage::Bots, provider,
-                                            index) == id);
+                REQUIRE(fields::model_id_at(fields::stage::Bots,
+                                            {provider, index}) == id);
             }
         }
     }

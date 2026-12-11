@@ -16,8 +16,8 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-row_boxes split_row(const rect &area, float top, float label_share) {
-    const float label_width = area.w * label_share;
+row_boxes split_row(const rect &area, float top, row_share share) {
+    const float label_width = area.w * share.value;
 
     return {{area.x, top, label_width, engine::ui::row_height},
 
@@ -62,7 +62,7 @@ rect contain_box(const rect &box, float aspect) {
 float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     engine::ui::widget_state &state = frame.state(id);
 
-    frame.approach(state.reveal, open ? 1.0f : 0.0f, 14.0f);
+    frame.approach(state.reveal, engine::ui::glide{open ? 1.0f : 0.0f, 14.0f});
 
     return state.reveal;
 }
@@ -93,11 +93,11 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
 
 int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
                       std::shared_ptr<const std::vector<std::string>> options,
-                      int &selected, bool &open, float opacity) {
+                      dropdown_state &state, float opacity) {
     const std::size_t count = options == nullptr ? 0 : options->size();
 
     return dropdown_detail::animate(
-        frame, id, value_box, count, selected, open,
+        frame, id, value_box, count, state,
         [&frame, id, value_box, options, opacity](float reveal) {
             frame.popups.push_back(
                 [&frame, id, value_box, options, reveal, opacity] {
@@ -108,10 +108,10 @@ int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
 }
 
 int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
-                      const std::vector<std::string> &options, int &selected,
-                      bool &open, float opacity) {
+                      const std::vector<std::string> &options,
+                      dropdown_state &state, float opacity) {
     return dropdown_detail::animate(
-        frame, id, value_box, options.size(), selected, open,
+        frame, id, value_box, options.size(), state,
         [&frame, id, value_box, &options, opacity](float reveal) {
             const std::shared_ptr<const std::vector<std::string>> owned =
                 std::make_shared<const std::vector<std::string>>(options);
@@ -140,8 +140,8 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
         (*options)[static_cast<std::size_t>(state.selected)], state, enabled,
         opacity);
 
-    const int picked = dropdown_animated(frame, id, value_box, options,
-                                         state.selected, state.open, opacity);
+    const int picked =
+        dropdown_animated(frame, id, value_box, options, state, opacity);
 
     if (picked >= 0) {
         on_pick(picked);
@@ -163,8 +163,8 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
         frame, id, value_box, options[static_cast<std::size_t>(state.selected)],
         state, enabled, opacity);
 
-    const int picked = dropdown_animated(frame, id, value_box, options,
-                                         state.selected, state.open, opacity);
+    const int picked =
+        dropdown_animated(frame, id, value_box, options, state, opacity);
 
     if (picked >= 0) {
         on_pick(picked);
@@ -173,7 +173,9 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
 
 rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
                   float opacity) {
-    const engine::ui::corners radius{engine::ui::theme::panel_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
+
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
     frame.draw->fill_gradient(
@@ -211,32 +213,30 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
 }
 
 dialog_action dialog_footer(frame_state &frame, const rect &area,
-                            std::string_view confirm, std::string_view cancel,
-                            bool confirm_primary, bool confirm_enabled,
-                            float opacity, widget_id confirm_id,
-                            widget_id cancel_id) {
+                            dialog_labels labels, dialog_look look,
+                            widget_id confirm_id, widget_id cancel_id) {
     const float gap = 8.0f;
 
     const float width = (area.w - gap) * 0.5f;
 
     engine::ui::button_style primary;
-    primary.primary = confirm_primary;
-    primary.disabled = !confirm_enabled;
-    primary.alpha = opacity;
+    primary.primary = look.confirm_primary;
+    primary.disabled = !look.confirm_enabled;
+    primary.alpha = look.opacity;
 
     if (engine::ui::button(frame, confirm_id, {area.x, area.y, width, area.h},
 
-                           confirm, primary)) {
+                           labels.confirm, primary)) {
         return dialog_action::Confirm;
     }
 
     engine::ui::button_style secondary;
-    secondary.alpha = opacity;
+    secondary.alpha = look.opacity;
 
     if (engine::ui::button(frame, cancel_id,
                            {area.x + width + gap, area.y, width, area.h},
 
-                           cancel, secondary)) {
+                           labels.cancel, secondary)) {
         return dialog_action::Cancel;
     }
 

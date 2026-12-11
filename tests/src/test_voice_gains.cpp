@@ -29,7 +29,7 @@ TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
     SECTION("volume scales the equal power centre gain") {
         for (const float volume : {1.0f, 0.5f}) {
             const voice_gains g =
-                compute_voice_gains(listener, listener, 0.0f, volume);
+                compute_voice_gains(listener, {listener, 0.0f}, volume);
 
             REQUIRE(g.left == Catch::Approx(volume * centre).margin(1e-6f));
             REQUIRE(g.right == Catch::Approx(g.left).margin(1e-6f));
@@ -44,7 +44,7 @@ TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
 
         for (const auto &[source, factor] : cases) {
             const voice_gains g =
-                compute_voice_gains(source, listener, 0.0f, 1.0f);
+                compute_voice_gains(source, {listener, 0.0f}, 1.0f);
 
             REQUIRE(g.left == Catch::Approx(factor * centre).margin(1e-6f));
         }
@@ -54,7 +54,7 @@ TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
         for (const position source : {make_position(5.0f, 0.0f, 0.0f),
                                       make_position(8.0f, 0.0f, 0.0f)}) {
             const voice_gains g =
-                compute_voice_gains(source, listener, 0.0f, 1.0f);
+                compute_voice_gains(source, {listener, 0.0f}, 1.0f);
 
             REQUIRE(g.left == Catch::Approx(0.0f));
             REQUIRE(g.right == Catch::Approx(0.0f));
@@ -71,26 +71,26 @@ TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
         for (const position source : {make_position(0.0f, 3.0f, 0.0f),
                                       make_position(0.0f, -3.0f, 0.0f)}) {
             const voice_gains g =
-                compute_voice_gains(source, listener, 0.0f, 1.0f);
+                compute_voice_gains(source, {listener, 0.0f}, 1.0f);
 
             REQUIRE(g.left == 0.0f);
             REQUIRE(g.right == 0.0f);
         }
 
         const voice_gains near = compute_voice_gains(
-            make_position(0.0f, 0.5f, 0.0f), listener, 0.0f, 1.0f);
+            make_position(0.0f, 0.5f, 0.0f), {listener, 0.0f}, 1.0f);
 
         REQUIRE(near.left > 0.0f);
     }
 
     SECTION("the mix pans toward the source side") {
         const voice_gains right = compute_voice_gains(
-            make_position(2.0f, 0.0f, 0.0f), listener, 0.0f, 1.0f);
+            make_position(2.0f, 0.0f, 0.0f), {listener, 0.0f}, 1.0f);
 
         REQUIRE(right.right > right.left);
 
         const voice_gains left = compute_voice_gains(
-            make_position(-2.0f, 0.0f, 0.0f), listener, 0.0f, 1.0f);
+            make_position(-2.0f, 0.0f, 0.0f), {listener, 0.0f}, 1.0f);
 
         REQUIRE(left.left > left.right);
     }
@@ -103,16 +103,16 @@ TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
         clip chunk;
         chunk.sample_rate = 0;
         chunk.samples = {0.5f};
-        append_voice(s, 1, 7, chunk, origin.data(), true, -1, false, owner);
+        append_voice(s, {1, 7}, chunk, origin.data(), true, -1, false, owner);
         REQUIRE(s.channels.empty());
         chunk.sample_rate = 48000;
-        append_voice(s, 1, 7, chunk, origin.data(), false, -1, false, owner);
+        append_voice(s, {1, 7}, chunk, origin.data(), false, -1, false, owner);
         REQUIRE(s.channels.size() == 1);
         REQUIRE(s.channels.front().utterances.size() == 1);
         REQUIRE_FALSE(s.channels.front().utterances.front().ended);
         clip closing;
         closing.sample_rate = 0;
-        append_voice(s, 1, 7, closing, origin.data(), true, -1, false, owner);
+        append_voice(s, {1, 7}, closing, origin.data(), true, -1, false, owner);
         REQUIRE(s.channels.front().utterances.front().ended);
     }
 }

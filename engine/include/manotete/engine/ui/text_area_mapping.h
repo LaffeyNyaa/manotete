@@ -8,10 +8,17 @@
 #include "manotete/engine/ui/text_layout.h"
 
 namespace manotete::engine::ui::text_detail {
+/** The painted row band a click or a caret maps through: the first row's top
+    and the step between rows travel as one value, so neither can be swapped
+    for the other or for a raw y coordinate. */
+struct row_grid {
+    float first_top = 0.0f;
+    float row_step = 0.0f;
+};
+
 /** The visual row whose band holds `y`, taken from the row tops the area
     painted with the eased scroll, so a click aims at the pixels on screen. */
-std::size_t row_at_y(const text_layout &layout, float first_top, float row_step,
-                     float y);
+std::size_t row_at_y(const text_layout &layout, const row_grid &grid, float y);
 
 /** The visual row and the byte column inside its own line text that a pointer
     lands on; the row keeps the click on painted text instead of blank space. */
@@ -46,6 +53,5 @@ struct caret_spot {
 
 caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
                          std::string_view run, const text_style &style,
-                         const rect &content, float scroll_shown,
-                         float row_step, std::size_t offset);
+                         const row_grid &grid, std::size_t offset);
 } // namespace manotete::engine::ui::text_detail

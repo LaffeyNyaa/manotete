@@ -152,6 +152,12 @@ struct script_package_job {
     bool ok = false;
     std::string error;
     std::string imported_id;
+
+    /** The package file the worker reads or writes. The job holds it so the
+        submitted task captures only pointers: copying a captured string would
+        allocate inside the pool's non-throwing task wrapper. */
+    std::string path;
+
     data::script_document document;
     std::atomic<bool> finished = false;
 };

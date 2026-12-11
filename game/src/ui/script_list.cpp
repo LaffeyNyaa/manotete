@@ -57,8 +57,11 @@ bool list_row(frame_state &frame, const widget_id &id, const rect &box,
             ? theme::accent
             : engine::ui::mix(theme::border, theme::border_hover, state.hover);
 
-    frame.draw->fill_rounded(box, face, corners{theme::control_radius});
-    frame.draw->stroke(box, line, corners{theme::control_radius},
+    frame.draw->fill_rounded(
+        box, face, engine::ui::uniform_corners(theme::control_radius));
+
+    frame.draw->stroke(box, line,
+                       engine::ui::uniform_corners(theme::control_radius),
                        theme::stroke);
 
     frame.text->draw(
@@ -246,8 +249,11 @@ void draw_script_list(core::state &game) {
     rect panel = page_body(frame, panel_gap);
     panel.h -= actions_height + actions_gap;
 
-    frame.draw->fill_rounded(panel, theme::panel, corners{theme::panel_radius});
-    frame.draw->stroke(panel, theme::border, corners{theme::panel_radius},
+    frame.draw->fill_rounded(panel, theme::panel,
+                             engine::ui::uniform_corners(theme::panel_radius));
+
+    frame.draw->stroke(panel, theme::border,
+                       engine::ui::uniform_corners(theme::panel_radius),
                        theme::stroke);
 
     const rect content = panel.inset(panel_padding);
@@ -288,7 +294,7 @@ void draw_script_list(core::state &game) {
         }
 
         engine::ui::scroll_area_end(frame, widget_key("script-rows"), content,
-                                    content_height, offset);
+                                    {content_height, offset});
     }
 
     clamp_selection(game);

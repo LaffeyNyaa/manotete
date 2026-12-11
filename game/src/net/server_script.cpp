@@ -5,6 +5,7 @@
 #include <deque>
 #include <exception>
 #include <format>
+#include <memory>
 #include <mutex>
 #include <numeric>
 #include <optional>
@@ -188,56 +189,71 @@ bool script_add(server_state &state, std::string_view name) {
     entry.pending = static_cast<std::uint32_t>(files.size());
     entry.generation = ++state.script_generation;
 
-    const std::string script_name = script->name;
     const std::uint32_t generation = entry.generation;
 
     state.scripts.push_back(std::move(entry));
 
     server_state *room = &state;
 
+    /** The task pool copies and destroys a submitted closure on a worker
+        where nothing may throw, so the batch travels as shared storage:
+        neither the script's name nor the file vector may live inside the
+        closure itself. */
+    auto batch = std::make_shared<script_publish_batch>();
+
+    batch->name = script->name;
+    batch->generation = generation;
+    batch->files = std::move(files);
+
     if (state.owner->hashes == nullptr ||
-        !state.owner->hashes->submit([room, script_name, generation,
-                                      files =
-                                          std::move(files)]() mutable -> void {
-            script_publish_batch batch;
-            batch.name = script_name;
-            batch.generation = generation;
-            batch.files = std::move(files);
+        !state.owner->hashes->submit([room, batch] {
+            /** The worker thread has no caller to unwind into, so nothing it
+                runs may escape here; a dropped batch leaves the publish entry
+                waiting, which the next republish replaces. */
+            try {
+                bool root_ok = true;
 
-            bool root_ok = true;
-
-            for (script_publish_file &file : batch.files) {
-                if (!root_ok) {
-                    break;
-                }
-
-                try {
-                    const std::optional<std::size_t> size =
-                        engine::platform::file::size(file.path);
-
-                    if (size && *size != 0 &&
-                        static_cast<std::uint64_t>(*size) <= max_offer_bytes) {
-                        const engine::core::sha256_digest digest =
-                            engine::core::sha256_file(file.path);
-
-                        std::copy(digest.begin(), digest.end(),
-                                  file.digest.begin());
-
-                        file.size = static_cast<std::uint32_t>(*size);
-                        file.ok = true;
+                for (script_publish_file &file : batch->files) {
+                    if (!root_ok) {
+                        break;
                     }
-                } catch (const std::exception &) {
-                    file.ok = false;
+
+                    try {
+                        const std::optional<std::size_t> size =
+                            engine::platform::file::size(file.path);
+
+                        if (size && *size != 0 &&
+                            static_cast<std::uint64_t>(*size) <=
+                                max_offer_bytes) {
+                            const engine::core::sha256_digest digest =
+                                engine::core::sha256_file(file.path);
+
+                            std::copy(digest.begin(), digest.end(),
+                                      file.digest.begin());
+
+                            file.size = static_cast<std::uint32_t>(*size);
+                            file.ok = true;
+                        }
+                    } catch (const std::exception &) {
+                        file.ok = false;
+                    }
+
+                    if (file.kind == resource_kind::ScriptJson && !file.ok) {
+                        root_ok = false;
+                    }
                 }
 
-                if (file.kind == resource_kind::ScriptJson && !file.ok) {
-                    root_ok = false;
-                }
+                const std::lock_guard<std::mutex> lock(
+                    room->script_publish_mutex);
+
+                room->script_publish_done.push_back(std::move(*batch));
+            } catch (...) {
+                /** A log call could itself throw on this worker, so the batch
+                    records its own failure instead: a zero generation names no
+                    live entry, so a half-built batch is ignored even if it
+                    still reaches the queue. */
+                batch->generation = 0;
             }
-
-            const std::lock_guard<std::mutex> lock(room->script_publish_mutex);
-
-            room->script_publish_done.push_back(std::move(batch));
         })) {
         state.scripts.pop_back();
         return false;

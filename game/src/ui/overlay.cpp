@@ -64,10 +64,11 @@ void draw_hud(core::state &game, overlay_state &state) {
     }
 
     char text[64] = {};
-    const int fps = static_cast<int>(game.fps + 0.5f);
+    const int fps = static_cast<int>(std::lround(game.fps));
 
-    SDL_snprintf(text, sizeof(text),
-                 engine::i18n::tr(engine::i18n::key::hudFps).data(), fps);
+    const std::string format{engine::i18n::tr(engine::i18n::key::hudFps)};
+
+    SDL_snprintf(text, sizeof(text), format.c_str(), fps);
 
     const rect box{static_cast<float>(frame.dp_width) - hud_margin - hud_width,
                    hud_top, hud_width, static_cast<float>(hud_size) * 1.3f};
@@ -120,7 +121,8 @@ void draw_busy(core::state &game, overlay_state &state) {
     const rect track{content.x, content.y + modal_text_line + track_gap,
                      content.w, track_height};
 
-    const corners radius{engine::ui::theme::input_radius};
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::input_radius);
 
     frame.draw->fill_rounded(
         track, engine::ui::theme::input.scaled_alpha(alpha), radius);
@@ -234,8 +236,7 @@ void draw_overlays(core::state &game) {
 
     const bool error = !busy && game.error_open;
 
-    latch_busy_kind(busy, game.package_export_busy, state.busy_open,
-                    state.busy_exporting);
+    latch_busy_kind(state, busy, game.package_export_busy);
 
     state.busy.target = busy ? 1.0f : 0.0f;
     state.error.target = error ? 1.0f : 0.0f;

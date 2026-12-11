@@ -9,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -66,7 +67,7 @@ struct d3d11_output::impl {
     void snapshot_adapter();
     bool create_swapchain(SDL_Window *window);
     void release_targets();
-    bool create_depth_stencil(int pixel_width, int pixel_height);
+    bool create_depth_stencil(const pixel_size &size);
     bool create_targets();
 };
 
@@ -75,17 +76,20 @@ std::uint64_t d3d11_output::impl::fingerprint() const {
                                            std::strlen(shader_cache_format));
 
     hash = core::fnv1a_bytes(shaders::ui_vert_cso, shaders::ui_vert_cso_size,
-                             hash);
+                             {hash});
 
-    hash = core::fnv1a_bytes(shaders::ui_cso, shaders::ui_cso_size, hash);
+    hash = core::fnv1a_bytes(shaders::ui_cso, shaders::ui_cso_size, {hash});
 
     hash = core::fnv1a_bytes(adapter_description,
-                             std::strlen(adapter_description), hash);
+                             std::strlen(adapter_description), {hash});
 
-    hash = core::fnv1a_bytes(&adapter_vendor, sizeof(adapter_vendor), hash);
-    hash = core::fnv1a_bytes(&adapter_device, sizeof(adapter_device), hash);
-    hash = core::fnv1a_bytes(&adapter_revision, sizeof(adapter_revision), hash);
-    hash = core::fnv1a_bytes(&adapter_memory, sizeof(adapter_memory), hash);
+    hash = core::fnv1a_bytes(&adapter_vendor, sizeof(adapter_vendor), {hash});
+    hash = core::fnv1a_bytes(&adapter_device, sizeof(adapter_device), {hash});
+
+    hash =
+        core::fnv1a_bytes(&adapter_revision, sizeof(adapter_revision), {hash});
+
+    hash = core::fnv1a_bytes(&adapter_memory, sizeof(adapter_memory), {hash});
 
     return hash;
 }
@@ -123,8 +127,9 @@ void d3d11_output::impl::snapshot_adapter() {
 
         adapter_description[sizeof(adapter_description) - 1] = '\0';
 
-        core::log_info(i18n::key::logD3dDeviceOn, adapter_description,
-                       static_cast<unsigned>(adapter_memory / (1024u * 1024u)));
+        core::log_info(
+            i18n::key::logD3dDeviceOn, adapter_description,
+            static_cast<unsigned>(adapter_memory / (1024ull * 1024ull)));
     }
 
     adapter->Release();
@@ -151,7 +156,8 @@ bool d3d11_output::impl::create_device() {
             DXGI_ADAPTER_DESC1 description;
 
             if (SUCCEEDED(adapter->GetDesc1(&description)) &&
-                (description.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 &&
+                (description.Flags &
+                 static_cast<UINT>(DXGI_ADAPTER_FLAG_SOFTWARE)) == 0 &&
                 description.DedicatedVideoMemory > best_memory) {
                 best_memory = description.DedicatedVideoMemory;
 
@@ -169,7 +175,7 @@ bool d3d11_output::impl::create_device() {
 
                 core::log_info(
                     i18n::key::logD3dPreferringAdapter, name,
-                    static_cast<unsigned>(best_memory / (1024u * 1024u)));
+                    static_cast<unsigned>(best_memory / (1024ull * 1024ull)));
             } else {
                 adapter->Release();
             }
@@ -290,11 +296,10 @@ void d3d11_output::impl::release_targets() {
     release(depth_stencil_texture);
 }
 
-bool d3d11_output::impl::create_depth_stencil(int pixel_width,
-                                              int pixel_height) {
+bool d3d11_output::impl::create_depth_stencil(const pixel_size &size) {
     D3D11_TEXTURE2D_DESC texture{};
-    texture.Width = static_cast<UINT>(pixel_width);
-    texture.Height = static_cast<UINT>(pixel_height);
+    texture.Width = static_cast<UINT>(size.width);
+    texture.Height = static_cast<UINT>(size.height);
     texture.MipLevels = 1;
     texture.ArraySize = 1;
     texture.Format = DXGI_FORMAT_R24G8_TYPELESS;
@@ -358,7 +363,7 @@ bool d3d11_output::impl::create_targets() {
     const int width = static_cast<int>(back_buffer.Width);
     const int height = static_cast<int>(back_buffer.Height);
 
-    if (!create_depth_stencil(width, height)) {
+    if (!create_depth_stencil({width, height})) {
         release_targets();
         return false;
     }
@@ -432,23 +437,21 @@ bool d3d11_output::prepare_frame(int pixel_width, int pixel_height) {
     return impl_->target != nullptr;
 }
 
-void d3d11_output::clear_frame(int pixel_width, int pixel_height) {
+void d3d11_output::clear_frame(const pixel_size &size) {
     ID3D11RenderTargetView *render_target_view = render_target();
 
     if (render_target_view == nullptr) {
         return;
     }
 
-    int width = pixel_width;
-    int height = pixel_height;
+    pixel_size extent = size;
 
     if (impl_->capture.frame_bound) {
-        width = impl_->capture.width;
-        height = impl_->capture.height;
+        extent = {impl_->capture.width, impl_->capture.height};
     }
 
-    const D3D11_RECT full{0, 0, static_cast<LONG>(width),
-                          static_cast<LONG>(height)};
+    const D3D11_RECT full{0, 0, static_cast<LONG>(extent.width),
+                          static_cast<LONG>(extent.height)};
 
     impl_->context->RSSetScissorRects(1, &full);
     impl_->context->ClearRenderTargetView(render_target_view, clear_color);
@@ -488,8 +491,8 @@ bool d3d11_output::capture_begin(int pixel_width, int pixel_height) {
     }
 
     return d3d11_detail::capture_surface_begin(impl_->device, impl_->context,
-                                               impl_->capture, pixel_width,
-                                               pixel_height);
+                                               impl_->capture,
+                                               {pixel_width, pixel_height});
 }
 
 bool d3d11_output::capture_frame_begin() {
@@ -507,23 +510,28 @@ void d3d11_output::capture_frame_end() { impl_->capture.frame_bound = false; }
 
 bool d3d11_output::capture_read(std::vector<std::uint8_t> &pixels, int &width,
                                 int &height) {
-    return d3d11_detail::capture_surface_read(impl_->context, impl_->capture,
-                                              pixels, width, height);
+    pixel_size size;
+
+    if (!d3d11_detail::capture_surface_read(impl_->context, impl_->capture,
+                                            pixels, size)) {
+        return false;
+    }
+
+    std::tie(width, height) = std::make_tuple(size.width, size.height);
+    return true;
 }
 
 void d3d11_output::capture_end() {
     d3d11_detail::capture_surface_end(impl_->context, impl_->capture);
 }
 
-void d3d11_output::target_size(int &pixel_width, int &pixel_height) const {
+void d3d11_output::target_size(pixel_size &size) const {
     if (impl_->capture.frame_bound) {
-        pixel_width = impl_->capture.width;
-        pixel_height = impl_->capture.height;
+        size = {impl_->capture.width, impl_->capture.height};
         return;
     }
 
-    pixel_width = impl_->swapchain_width;
-    pixel_height = impl_->swapchain_height;
+    size = {impl_->swapchain_width, impl_->swapchain_height};
 }
 
 bool d3d11_output::cache_load() {

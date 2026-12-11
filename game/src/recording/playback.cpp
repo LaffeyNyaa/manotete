@@ -101,7 +101,7 @@ struct playback::impl {
     void adopt_room(replay_derive_result &result, std::uint64_t playhead_ms,
                     bool initial);
 
-    void request_derive(std::uint64_t time_ms, int camera);
+    void request_derive(std::uint64_t time_ms);
     void pump_derive();
     void apply_listener();
     void sync_music(std::uint32_t index, bool forced);
@@ -279,9 +279,9 @@ void playback::impl::accept_derive(replay_derive_result &result) {
     pump_derive();
 }
 
-void playback::impl::request_derive(std::uint64_t time_ms, int camera) {
+void playback::impl::request_derive(std::uint64_t time_ms) {
     requested_time = time_ms;
-    requested_camera = camera;
+    requested_camera = camera_scene;
     derive_pending = true;
     ++request_serial;
     pump_derive();
@@ -295,12 +295,16 @@ void playback::impl::pump_derive() {
     derive_pending = false;
     derive_running = true;
 
+    derive_request request;
+    request.serial = request_serial;
+    request.camera_scene = requested_camera;
+    request.voice_synthesis = meta.voice_synthesis;
+    request.position.time_ms = requested_time;
+    request.position.history_revision_seed = room.next_history_revision;
+
     const bool submitted = workers->submit(
-        [target_sink = sink, target_source = source, serial = request_serial,
-         camera = requested_camera, voice_synthesis = meta.voice_synthesis,
-         time_ms = requested_time, revision_seed = room.next_history_revision] {
-            run_derive_job(target_sink, target_source, serial, camera,
-                           voice_synthesis, time_ms, revision_seed);
+        [target_sink = sink, target_source = source, request]() {
+            run_derive_job(target_sink, target_source, request);
         });
 
     if (!submitted) {
@@ -319,14 +323,14 @@ void playback::impl::apply_listener() {
         const play::scene &entry =
             room.map.scenes[static_cast<std::size_t>(camera_scene)];
 
-        game->audio->set_listener(entry.position.data(), entry.yaw,
-                                  camera_scene, entry.indoor_echo);
+        game->audio->set_listener({entry.position, entry.yaw}, camera_scene,
+                                  entry.indoor_echo);
 
         return;
     }
 
     const std::array<float, 3> origin{};
-    game->audio->set_listener(origin.data(), 0.0f, -1, false);
+    game->audio->set_listener({origin, 0.0f}, -1, false);
 }
 
 /** Reconciles the audible track with the recording. A `forced` call skips the
@@ -406,7 +410,7 @@ void playback::impl::seek_to(double seconds) {
         return;
     }
 
-    const std::uint64_t target = seek_time_ms(seconds, duration_ms);
+    const std::uint64_t target = seek_time_ms({seconds, duration_ms});
 
     position = static_cast<double>(target) / 1000.0;
     ended = false;
@@ -414,7 +418,7 @@ void playback::impl::seek_to(double seconds) {
     sync_music(music_index_at(*source, target), true);
 
     voices->stop();
-    request_derive(target, camera_scene);
+    request_derive(target);
 }
 
 void playback::impl::set_camera(int scene) {
@@ -439,7 +443,7 @@ void playback::impl::set_camera(int scene) {
     sync_music(music_index_at(*source, position_ms()), true);
 
     voices->stop();
-    request_derive(position_ms(), camera_scene);
+    request_derive(position_ms());
 }
 
 void playback::impl::set_paused(bool value) {

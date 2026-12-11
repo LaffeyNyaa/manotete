@@ -102,8 +102,9 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
             voice_character != nullptr &&
             assets::voice_source_available(
                 state.owner->voice_backend.tts_online,
-                state.owner->voice_backend.online.tts_provider,
-                voice_character->voice, voice_character->fish_audio_voice)) {
+
+                {state.owner->voice_backend.online.tts_provider,
+                 voice_character->voice, voice_character->fish_audio_voice})) {
             utterance = synthesize(*state.owner, speaker_id, scene,
                                    std::string{text}, *voice_character, tone);
         }
@@ -133,11 +134,12 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     roles_remember(state, holder, text, utterance != 0, preset_voiced);
 
     if (preset_voiced) {
-        start_preset_voice(state, speaker_id, scene, utterance, preset->voice);
+        start_preset_voice(state, {utterance, speaker_id, scene},
+                           preset->voice);
     }
 
     if (utterance != 0) {
-        voice_stream_publish(state, utterance, speaker_id, scene, now);
+        voice_stream_publish(state, {utterance, speaker_id, scene}, now);
     }
 
     if (published_utterance != nullptr) {
@@ -198,7 +200,7 @@ void handle_chat(server_state &state, server_peer &peer,
 
     switch (outcome) {
     case chat_pipeline::Cooldown:
-        send_cooldown(state, peer.id, scene);
+        send_cooldown(state, peer);
         return;
     case chat_pipeline::Blocked:
         return;
@@ -206,8 +208,8 @@ void handle_chat(server_state &state, server_peer &peer,
         break;
     }
 
-    bot_hear_chat(state, peer.id, scene, presence_name(peer.info), spoken_text,
-                  utterance);
+    bot_hear_chat(state, {peer.id, scene}, presence_name(peer.info),
+                  spoken_text, utterance);
 }
 
 void handle_move(server_state &state, server_peer &peer,
@@ -246,7 +248,7 @@ void handle_move(server_state &state, server_peer &peer,
     peer.info.scene = move.scene;
     peer.info.stand = 0;
     roles_mirror(state, peer);
-    send_cooldown(state, peer.id, peer.info.scene);
+    send_cooldown(state, peer);
     broadcast_room(state);
 
     /** An observer is no room presence the bots can perceive, so its

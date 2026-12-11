@@ -82,7 +82,11 @@ TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {
         const std::string text(200000, 'x');
 
         {
-            std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+            std::ofstream stream(path,
+                                 static_cast<std::ios::openmode>(
+                                     static_cast<unsigned>(std::ios::binary) |
+                                     static_cast<unsigned>(std::ios::trunc)));
+
             stream << text;
         }
 

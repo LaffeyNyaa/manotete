@@ -16,7 +16,7 @@
 namespace manotete::game::net {
 namespace {
 /** One megabyte in the units the memory log reports. */
-constexpr std::size_t megabyte = 1024 * 1024;
+constexpr std::size_t megabyte = std::size_t{1024} * 1024;
 
 unsigned long long megabytes_of(std::size_t bytes) {
     return static_cast<unsigned long long>(bytes / megabyte);

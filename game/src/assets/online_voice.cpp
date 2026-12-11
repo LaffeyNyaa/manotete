@@ -1,5 +1,6 @@
 #include "manotete/game/assets/online_voice.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -87,18 +88,11 @@ void set_error(std::string *error, std::string_view reason) {
 }
 } // namespace
 
-std::string encode_wav_pcm16(const float *samples, std::size_t count,
-                             int sample_rate, std::size_t max_samples) {
-    if (samples == nullptr) {
-        count = 0;
-    }
-
-    if (count > max_samples) {
-        count = max_samples;
-    }
-
+std::string encode_wav_pcm16(std::span<const float> samples,
+                             const wav_capture &capture) {
     const std::vector<std::uint8_t> wave = engine::media::wav_encode_mono16(
-        std::span<const float>(samples, count), sample_rate);
+        samples.first(std::min(samples.size(), capture.max_samples)),
+        capture.sample_rate);
 
     return std::string(reinterpret_cast<const char *>(wave.data()),
                        wave.size());
@@ -169,12 +163,12 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
         const std::size_t clone_max_samples =
             clone_max_seconds * static_cast<std::size_t>(sample.sample_rate);
 
-        const std::string wav =
-            encode_wav_pcm16(sample.samples.data(), sample.samples.size(),
-                             sample.sample_rate, clone_max_samples);
+        const std::string wav = encode_wav_pcm16(
+            sample.samples, {sample.sample_rate, clone_max_samples});
 
-        voice_id =
-            client.voice_create(config.tts_key, config.tts_model, prefix, wav);
+        voice_id = client.voice_create(
+            config.tts_key,
+            {.target_model = config.tts_model, .prefix = prefix}, wav);
     }
 
     if (deployed || cancelled()) {
@@ -271,28 +265,26 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
     return voice_id;
 }
 
-bool voice_source_available(bool online, std::string_view provider,
-                            std::string_view sample,
-                            std::string_view reference_id) {
-    if (online && provider == engine::online::fishaudio_provider_id) {
-        return !reference_id.empty();
+bool voice_source_available(bool online, const voice_source &source) {
+    if (online && source.provider == engine::online::fishaudio_provider_id) {
+        return !source.reference_id.empty();
     }
 
-    return !sample.empty();
+    return !source.sample.empty();
 }
 
-bool tts_supports_tone(bool tts_online, std::string_view provider,
-                       std::string_view model) {
+bool tts_supports_tone(bool tts_online, const voice_model_ref &model) {
     if (!tts_online) {
         return false;
     }
 
-    if (provider == engine::online::fishaudio_provider_id) {
-        return listed(engine::online::fishaudio_tts_model_ids, model);
+    if (model.provider == engine::online::fishaudio_provider_id) {
+        return listed(engine::online::fishaudio_tts_model_ids, model.model);
     }
 
-    if (provider.empty() || provider == engine::online::dashscope_provider_id) {
-        return listed(engine::online::dashscope_tts_model_ids, model);
+    if (model.provider.empty() ||
+        model.provider == engine::online::dashscope_provider_id) {
+        return listed(engine::online::dashscope_tts_model_ids, model.model);
     }
 
     return false;
@@ -306,18 +298,22 @@ bool translate_online(const engine::online::dashscope_client &client,
                       std::size_t term_count,
                       const std::function<bool()> &cancelled,
                       std::string &out_text) {
+    const engine::online::translation_call call{
+        .api_key = config.mt_key,
+        .model = config.mt_model,
+        .text = text,
+        .target_language = target_language,
+    };
+
     if (config.mt_provider == engine::online::tokenhub_provider_id) {
         const engine::online::tokenhub_client tokenhub;
 
-        return tokenhub.translate(config.mt_key, config.mt_model, text,
-                                  target_language, terms, term_count, cancelled,
+        return tokenhub.translate(call, terms, term_count, cancelled,
                                   out_text) &&
                !out_text.empty();
     }
 
-    return client.translate(config.mt_key, config.mt_model, text,
-                            target_language, terms, term_count, cancelled,
-                            out_text) &&
+    return client.translate(call, terms, term_count, cancelled, out_text) &&
            !out_text.empty();
 }
 
@@ -342,7 +338,7 @@ bool synthesize_online(const engine::online::dashscope_client &client,
     };
 
     const bool toned =
-        tts_supports_tone(true, config.tts_provider, config.tts_model);
+        tts_supports_tone(true, {config.tts_provider, config.tts_model});
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         const engine::online::fishaudio_client fish;

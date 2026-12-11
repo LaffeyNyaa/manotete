@@ -55,6 +55,18 @@ struct script_entry {
     bool synced = false;
 };
 
+/** One page request of a computer player's conversation: whose history it is
+    and which ordinal to page from. The pair is a struct so the two ids can
+    never be passed in each other's place. */
+struct bot_history_ref {
+    /** The computer player whose conversation the page belongs to. */
+    std::uint32_t player_id = 0;
+
+    /** The newest ordinal the caller already read, or the no-ordinal sentinel
+        when it wants the current page. */
+    std::uint32_t ordinal = 0;
+};
+
 /** The actions the play screen asks from whatever currently drives it: a live
     network session or a recording playback. Keeping these behind one interface
     is what lets both feed the same screen. */
@@ -107,10 +119,8 @@ class driver {
 
     /** Asks the room for one older page of a computer player's conversation;
         a driver without a live room ignores it. */
-    virtual void request_bot_history(std::uint32_t player_id,
-                                     std::uint32_t ordinal) {
-        (void)player_id;
-        (void)ordinal;
+    virtual void request_bot_history(const bot_history_ref &request) {
+        (void)request;
     }
 
     /** Whether one history utterance still has playable audio here; a restored

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,11 +38,27 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            std::uint8_t preset_field = 0,
                            std::uint32_t *published_utterance = nullptr);
 
+/** Which utterance's stream one call speaks about: the utterance id, the
+    speaker and the scene it came from. A struct so an id can never be passed
+    in another's place. */
+struct voice_stream_id {
+    std::uint32_t utterance = 0;
+    std::uint32_t speaker = 0;
+    std::int32_t scene = -1;
+};
+
+/** The audio shape of one arriving chunk: its rate, its frame count and
+    whether it closes the stream. A struct so rate and count stay in order. */
+struct voice_chunk_shape {
+    std::uint32_t sample_rate = 0;
+    std::uint32_t frame_count = 0;
+    bool last = false;
+};
+
 /** Starts tracking the broadcast voice an accepted utterance will publish; a
     new utterance of the same speaker replaces its predecessor, because the
     room stops the old audio the way the dialog stops the last line. */
-void voice_stream_publish(server_state &state, std::uint32_t utterance,
-                          std::uint32_t speaker, std::int32_t scene,
+void voice_stream_publish(server_state &state, const voice_stream_id &line,
                           std::uint64_t now);
 
 /** Records one broadcast voice chunk of an utterance, moving its projected
@@ -49,11 +66,8 @@ void voice_stream_publish(server_state &state, std::uint32_t utterance,
     so a waiting bot never depends on the client's mix. A stream first seen
     here starts at `now`, so a chunk that arrives without a publish still
     resolves. */
-void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
-                             std::uint32_t speaker, std::int32_t scene,
-                             std::uint32_t sample_rate,
-                             std::uint32_t frame_count, bool last,
-                             std::uint64_t now);
+void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
+                             const voice_chunk_shape &chunk, std::uint64_t now);
 
 /** Reports whether one stream's audio really drained and, if so, the first
     tick a bot may speak after it: the projected playback end plus the tail
@@ -61,8 +75,8 @@ void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
     it stays silent past its projected end, and a stream that never produced a
     chunk resolves after a start timeout, so a wait never hangs on a lost
     stream. */
-bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
-                              std::uint64_t now, std::uint64_t &finished_at);
+std::optional<std::uint64_t> voice_stream_finished_at(server_state &state,
+                                                      std::uint32_t utterance);
 
 /** Drops one speaker's pending stream records, because a departure or a
     replacement stream means a wait on them can never complete on time. */
@@ -132,8 +146,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
 /** Decodes a preset voice file on a worker; the main thread then streams its
     PCM chunks in real time. The Chat broadcast already went out, so a file that
     cannot be decoded simply produces no audio. */
-void start_preset_voice(server_state &state, std::uint32_t speaker,
-                        std::int32_t scene, std::uint32_t utterance,
+void start_preset_voice(server_state &state, const voice_stream_id &line,
                         const std::string &path);
 
 /** Stops whatever preset voice one speaker still decodes or streams, because a

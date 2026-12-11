@@ -22,7 +22,7 @@ enum class pipeline {
 };
 
 inline constexpr texture_id texture_none = 0;
-inline constexpr std::uint64_t max_texture_bytes = 256u * 1024u * 1024u;
+inline constexpr std::uint64_t max_texture_bytes = 256ull * 1024ull * 1024ull;
 
 /** One interface vertex. The shape fields carry the rounded rectangle a pixel
     is masked against; they stay zero for text and for plain quads. */
@@ -38,6 +38,28 @@ struct vertex {
 };
 
 static_assert(sizeof(vertex) == 56, "UI vertex must be 56 bytes");
+
+/** A framebuffer's size in device pixels; packed because two bare adjacent
+    ints invite a caller to hand the width where the height belongs. */
+struct pixel_size {
+    int width = 0;
+    int height = 0;
+};
+
+/** The sub-rectangle of a texture an update writes its tightly packed pixels
+    into. */
+struct texture_rect {
+    int x = 0;
+    int y = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+
+/** One shader warm-up pass: the steps done and the steps the pass holds. */
+struct shader_cache_status {
+    std::uint32_t step = 0;
+    std::uint32_t total = 0;
+};
 
 /** Renders the interface through the platform backend (D3D11 or GL). */
 class renderer {
@@ -124,8 +146,8 @@ class renderer {
 
     /** Binds the texture the following draws sample; an id that is no longer
         resolved binds a transparent fallback so nothing is painted with a
-        stale texture. */
-    void draw_ui_texture(std::uint32_t slot, texture_id id);
+        stale texture. UI batches share the one sampled slot. */
+    void draw_ui_texture(texture_id id);
 
     void draw_ui_triangles(std::size_t first_index, std::uint32_t count);
 
@@ -139,7 +161,7 @@ class renderer {
     bool shader_cache_advance();
 
     /** Warm-up progress counters for the compiling-shaders screen. */
-    void shader_cache_progress(std::uint32_t &step, std::uint32_t &total) const;
+    shader_cache_status shader_cache_progress() const;
 
   private:
     struct impl;
@@ -148,8 +170,7 @@ class renderer {
     texture_id create_texture(texture_format format, const std::uint8_t *pixels,
                               std::uint32_t width, std::uint32_t height);
 
-    void update_texture(texture_format format, texture_id id, int x, int y,
-                        std::uint32_t width, std::uint32_t height,
-                        const std::uint8_t *pixels);
+    void update_texture(texture_format format, texture_id id,
+                        const texture_rect &region, const std::uint8_t *pixels);
 };
 } // namespace manotete::engine::gpu

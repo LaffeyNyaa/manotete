@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -10,20 +9,18 @@
 namespace manotete::game::data {
 using id_pair = std::pair<std::string, std::string>;
 
-/** Repoints a character's stored asset paths from its old folder id to its new
+/** Repoints a character's stored asset paths from the pair's old folder id to
+    its new one. */
+void rewrite_character_paths(character &target, const id_pair &rename);
+
+/** Repoints a map's stored asset paths from the pair's old folder id to its new
     one. */
-void rewrite_character_paths(character &target, std::string_view old_id,
-                             std::string_view new_id);
+void rewrite_map_paths(map &target, const id_pair &rename);
 
-/** Repoints a map's stored asset paths from its old folder id to its new one.
+/** Repoints a script's voice paths from the pair's old folder id to its new
+ * one.
  */
-void rewrite_map_paths(map &target, std::string_view old_id,
-                       std::string_view new_id);
-
-/** Repoints a script's voice paths from its old folder id to its new one. */
-void rewrite_script_voice_paths(script_document &target,
-                                std::string_view old_id,
-                                std::string_view new_id);
+void rewrite_script_voice_paths(script_document &target, const id_pair &rename);
 
 /** Rewrites every character and map reference in a script; true when anything
     changed. */

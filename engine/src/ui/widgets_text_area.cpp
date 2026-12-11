@@ -174,11 +174,15 @@ bool text_area_erase_selection(text_area_session &session) {
 }
 
 /** Undo and redo are mirrors of each other: one stack feeds the other and the
-    restored snapshot carries the selection that belonged to it. */
-void text_area_replay(text_area_session &session,
-                      std::vector<text_edit_snapshot> &from,
-                      std::vector<text_edit_snapshot> &to) {
-    to.push_back({session.text, session.state.caret, session.state.anchor});
+    restored snapshot carries the selection that belonged to it. `forward` picks
+    the pair's direction so the two stacks can never be passed swapped. */
+void text_area_replay(text_area_session &session, bool forward) {
+    widget_state &state = session.state;
+    std::vector<text_edit_snapshot> &from = forward ? state.undo : state.redo;
+
+    std::vector<text_edit_snapshot> &to = forward ? state.redo : state.undo;
+
+    to.push_back({session.text, state.caret, state.anchor});
 
     if (to.size() > undo_limit) {
         to.erase(to.begin());
@@ -189,8 +193,8 @@ void text_area_replay(text_area_session &session,
     from.pop_back();
 
     session.text = std::move(snapshot.text);
-    session.state.caret = snapshot.caret;
-    session.state.anchor = snapshot.anchor;
+    state.caret = snapshot.caret;
+    state.anchor = snapshot.anchor;
     session.result.changed = true;
     session.moved = true;
 }
@@ -450,8 +454,8 @@ void draw_text_area_overlay(text_area_session &session,
     const rect &content = session.content;
 
     const caret_spot spot = caret_spot_of(
-        *frame.text, *layout, session.text, session.style, content,
-        state.scroll_shown, session.row_step, state.caret);
+        *frame.text, *layout, session.text, session.style,
+        {content.y - state.scroll_shown, session.row_step}, state.caret);
 
     if (!frame.composition.empty()) {
         frame.text->draw(
@@ -488,7 +492,7 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     session.state.click_timer =
         std::max(0.0f, session.state.click_timer - frame.dt);
 
-    clamp_text_offsets(text, session.state.caret, session.state.anchor);
+    clamp_text_offsets(text, session.state);
 
     prepare_text_area(session);
 

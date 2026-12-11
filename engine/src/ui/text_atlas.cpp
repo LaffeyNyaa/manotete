@@ -22,7 +22,12 @@ struct text_atlas::impl {
     gpu::renderer *gpu = nullptr;
     std::vector<atlas_page> pages;
 
-    explicit impl(gpu::renderer &target) : gpu(&target) { open_page(); }
+    explicit impl(gpu::renderer &target) : gpu(&target) {
+        if (!open_page()) {
+            throw std::runtime_error(
+                "failed to create the glyph atlas texture");
+        }
+    }
 
     ~impl() { release_pages(); }
 
@@ -36,7 +41,9 @@ struct text_atlas::impl {
         pages.clear();
     }
 
-    void open_page() {
+    /** Reports failure instead of throwing so `reserve` and `reset` can treat a
+        page that will not open as the degraded state the docs describe. */
+    bool open_page() {
         const std::vector<std::uint8_t> blank(
             static_cast<std::size_t>(text_atlas::page_size) *
                 static_cast<std::size_t>(text_atlas::page_size),
@@ -51,11 +58,12 @@ struct text_atlas::impl {
             static_cast<std::uint32_t>(text_atlas::page_size));
 
         if (page.texture == gpu::texture_none) {
-            throw std::runtime_error(
-                "failed to create the glyph atlas texture");
+            return false;
         }
 
         pages.push_back(page);
+
+        return true;
     }
 };
 
@@ -73,7 +81,7 @@ bool text_atlas::holds(int width, int height) {
            height + glyph_padding * 2 <= page_size;
 }
 
-bool text_atlas::reserve(int width, int height, int &page, int &x, int &y) {
+bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
     const int needed_width = width + glyph_padding * 2;
     const int needed_height = height + glyph_padding * 2;
 
@@ -91,14 +99,14 @@ bool text_atlas::reserve(int width, int height, int &page, int &x, int &y) {
         }
 
         if (candidate.cursor_y + needed_height <= page_size) {
-            x = candidate.cursor_x + glyph_padding;
-            y = candidate.cursor_y + glyph_padding;
+            slot.x = candidate.cursor_x + glyph_padding;
+            slot.y = candidate.cursor_y + glyph_padding;
             candidate.cursor_x += needed_width;
 
             candidate.shelf_height =
                 std::max(candidate.shelf_height, needed_height);
 
-            page = static_cast<int>(index);
+            slot.page = static_cast<int>(index);
 
             return true;
         }
@@ -108,34 +116,43 @@ bool text_atlas::reserve(int width, int height, int &page, int &x, int &y) {
         return false;
     }
 
+    // The vector operations in `open_page` may still report exhausted memory,
+    // and an atlas that cannot grow is the same "full" answer as a refused
+    // page.
+    bool opened = false;
+
     try {
-        impl_->open_page();
+        opened = impl_->open_page();
     } catch (const std::exception &) {
+        return false;
+    }
+
+    if (!opened) {
         return false;
     }
 
     atlas_page &created = impl_->pages.back();
 
-    x = glyph_padding;
-    y = glyph_padding;
+    slot.x = glyph_padding;
+    slot.y = glyph_padding;
     created.cursor_x = needed_width;
     created.shelf_height = needed_height;
-    page = static_cast<int>(impl_->pages.size()) - 1;
+    slot.page = static_cast<int>(impl_->pages.size()) - 1;
 
     return true;
 }
 
-void text_atlas::upload(int page, int x, int y, int width, int height,
+void text_atlas::upload(const atlas_slot &slot, int width, int height,
                         const std::uint8_t *texels) {
-    if (page < 0 || page >= static_cast<int>(impl_->pages.size()) ||
+    if (slot.page < 0 || slot.page >= static_cast<int>(impl_->pages.size()) ||
         texels == nullptr) {
         return;
     }
 
     impl_->gpu->texture_update_r8(
-        impl_->pages[static_cast<std::size_t>(page)].texture, x, y,
-        static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height),
-        texels);
+        impl_->pages[static_cast<std::size_t>(slot.page)].texture, slot.x,
+        slot.y, static_cast<std::uint32_t>(width),
+        static_cast<std::uint32_t>(height), texels);
 }
 
 gpu::texture_id text_atlas::texture(int page) const {
@@ -158,6 +175,9 @@ void text_atlas::reset() {
     try {
         impl_->open_page();
     } catch (const std::exception &) {
+        // An allocation that failed halfway must not leave a page behind whose
+        // texture the atlas has already lost track of.
+        impl_->release_pages();
     }
 }
 } // namespace manotete::engine::ui

@@ -10,7 +10,7 @@ inline constexpr std::uint32_t server_chat_cooldown_ms = 5000;
 /** Bytes one peer may hold queued in ENet before the room pauses its transfers
     for that frame: the window bounds data in flight, not the queued commands a
     fast sender builds up behind it. */
-inline constexpr std::size_t server_send_window_bytes = 512 * 1024;
+inline constexpr std::size_t server_send_window_bytes = std::size_t{512} * 1024;
 
 /** How long a repeated ResourceNeed for a file the room just queued is ignored;
     the client repeats its request until the first chunk arrives, and a repeat
@@ -23,14 +23,16 @@ inline constexpr std::size_t server_recent_transfer_limit = 8;
 /** The most partial-upload bytes the room reserves across all providers at
     once; a request reserves a whole file up front, so one global budget
     replaces a per-file buffer that could grow to the peer count. */
-inline constexpr std::size_t server_upload_budget_bytes = 64 * 1024 * 1024;
+inline constexpr std::size_t server_upload_budget_bytes =
+    std::size_t{64} * 1024 * 1024;
 
 /** How often the room prunes resources nothing references any more. */
 inline constexpr std::uint64_t server_reclaim_interval_ms = 1000;
 
 /** How often the room logs its memory figures; a long-running host is watched
     for growth without a per-frame record. */
-inline constexpr std::uint64_t server_memory_log_interval_ms = 5 * 60 * 1000;
+inline constexpr std::uint64_t server_memory_log_interval_ms =
+    std::uint64_t{5} * 60 * 1000;
 
 /** How many file reads the room runs at once, so the worker pool stays bounded
     while several peers sync at the same time. */

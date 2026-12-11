@@ -93,9 +93,8 @@ void net_driver::submit_bot_add(const net::playable_role &role) {
     }
 }
 
-void net_driver::request_bot_history(std::uint32_t player_id,
-                                     std::uint32_t ordinal) {
-    net::send_bot_history_request(*impl_->session, player_id, ordinal);
+void net_driver::request_bot_history(const bot_history_ref &request) {
+    net::send_bot_history_request(*impl_->session, request);
 }
 
 bool net_driver::history_voice_available(std::uint32_t utterance) const {

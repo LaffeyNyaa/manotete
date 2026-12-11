@@ -39,12 +39,20 @@ constexpr std::string_view mt_provider_ids[] = {dashscope_provider_id,
 constexpr std::string_view bots_provider_ids[] = {
     dashscope_provider_id, tokenhub_provider_id, deepseek_provider_id};
 
+/** Names the setting a bad provider id came from and the id it falls back to.
+    One struct because both are views: swapped, the log would blame the value it
+    is about to write. */
+struct provider_reset {
+    std::string_view field;
+    std::string_view fallback;
+};
+
 /** A stored provider id is only a hint: the chat endpoint throws on an unknown
     one, and that throw would escape from a computer player's turn, so an id
     nobody serves falls back to the default instead of propagating. */
 void reset_unknown_provider(std::string &provider,
                             std::span<const std::string_view> allowed,
-                            std::string_view field, std::string_view fallback) {
+                            provider_reset reset) {
     if (provider.empty() ||
         std::ranges::find(allowed, std::string_view{provider}) !=
 
@@ -52,11 +60,11 @@ void reset_unknown_provider(std::string &provider,
         return;
     }
 
-    const std::string detail = std::string(field) + ": " + provider;
+    const std::string detail = std::string(reset.field) + ": " + provider;
 
     log_warning(i18n::key::logUnexpectedError, detail.c_str());
 
-    provider.assign(fallback);
+    provider.assign(reset.fallback);
 }
 
 void fill_online_defaults(settings &target) {
@@ -319,14 +327,17 @@ bool load(settings &target, const std::string &path) {
         }
     }
 
-    reset_unknown_provider(target.online_tts_provider, tts_provider_ids,
-                           "online_tts_provider", dashscope_provider_id);
+    reset_unknown_provider(
+        target.online_tts_provider, tts_provider_ids,
+        {.field = "online_tts_provider", .fallback = dashscope_provider_id});
 
-    reset_unknown_provider(target.online_mt_provider, mt_provider_ids,
-                           "online_mt_provider", dashscope_provider_id);
+    reset_unknown_provider(
+        target.online_mt_provider, mt_provider_ids,
+        {.field = "online_mt_provider", .fallback = dashscope_provider_id});
 
-    reset_unknown_provider(target.bots_provider, bots_provider_ids,
-                           "bots_provider", dashscope_provider_id);
+    reset_unknown_provider(
+        target.bots_provider, bots_provider_ids,
+        {.field = "bots_provider", .fallback = dashscope_provider_id});
 
     fill_online_defaults(target);
 

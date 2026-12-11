@@ -46,8 +46,11 @@ int random_scene(const play::room &state, int exclude, bool require_player,
 }
 } // namespace
 
-int choose_scene(const play::room &state, int current, int speaking,
+int choose_scene(const play::room &state, const camera_scene_choice &choice,
                  std::mt19937 &random) {
+    const int current = choice.current;
+    const int speaking = choice.speaking;
+
     if (speaking >= 0 &&
         static_cast<std::size_t>(speaking) < state.map.scenes.size()) {
         return speaking;

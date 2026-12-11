@@ -140,28 +140,30 @@ texture_id renderer::create_texture(texture_format format,
     return id;
 }
 
-void renderer::update_texture(texture_format format, texture_id id, int x,
-                              int y, std::uint32_t width, std::uint32_t height,
+void renderer::update_texture(texture_format format, texture_id id,
+                              const texture_rect &region,
                               const std::uint8_t *pixels) {
     texture_slot *slot = impl_->frame_state.find_texture(id);
 
     // The backend derives the source row pitch from the format it is handed, so
     // an update in the wrong format would read past the source rows.
-    const bool fits = slot != nullptr && slot->format == format && x >= 0 &&
-                      y >= 0 &&
-                      static_cast<std::uint64_t>(x) + width <=
+    const bool fits = slot != nullptr && slot->format == format &&
+                      region.x >= 0 && region.y >= 0 &&
+                      static_cast<std::uint64_t>(region.x) + region.width <=
                           static_cast<std::uint64_t>(slot->width) &&
-                      static_cast<std::uint64_t>(y) + height <=
+                      static_cast<std::uint64_t>(region.y) + region.height <=
                           static_cast<std::uint64_t>(slot->height);
 
-    if (pixels == nullptr || width == 0 || height == 0 || !fits) {
-        core::log_error(i18n::key::logTextureUpdateFailed, width, height, x, y);
+    if (pixels == nullptr || region.width == 0 || region.height == 0 || !fits) {
+        core::log_error(i18n::key::logTextureUpdateFailed, region.width,
+                        region.height, region.x, region.y);
 
         return;
     }
 
     impl_->platform_backend->texture_update(
-        impl_->frame_state, slot->handle, format, x, y, width, height, pixels);
+        impl_->frame_state, slot->handle, format, region.x, region.y,
+        region.width, region.height, pixels);
 }
 
 texture_id renderer::texture_create_rgba8(const std::uint8_t *pixels,
@@ -179,7 +181,7 @@ texture_id renderer::texture_create_r8(const std::uint8_t *pixels,
 void renderer::texture_update_r8(texture_id id, int x, int y,
                                  std::uint32_t width, std::uint32_t height,
                                  const std::uint8_t *pixels) {
-    update_texture(texture_format::R8, id, x, y, width, height, pixels);
+    update_texture(texture_format::R8, id, {x, y, width, height}, pixels);
 }
 
 void renderer::texture_destroy(texture_id id) {
@@ -268,7 +270,7 @@ void renderer::draw_ui_text_mode(bool sdf) {
     impl_->platform_backend->set_text_mode(impl_->frame_state, sdf);
 }
 
-void renderer::draw_ui_texture(std::uint32_t slot, texture_id id) {
+void renderer::draw_ui_texture(texture_id id) {
     const texture_slot *entry = impl_->frame_state.find_texture(id);
 
     // A batch whose texture was destroyed or never resolved must not keep the
@@ -277,7 +279,7 @@ void renderer::draw_ui_texture(std::uint32_t slot, texture_id id) {
     const std::uintptr_t handle =
         entry != nullptr ? entry->handle : impl_->fallback_handle;
 
-    impl_->platform_backend->bind_texture(impl_->frame_state, slot, handle);
+    impl_->platform_backend->bind_texture(impl_->frame_state, 0, handle);
 }
 
 void renderer::draw_ui_triangles(std::size_t first_index, std::uint32_t count) {
@@ -312,9 +314,9 @@ bool renderer::shader_cache_advance() {
     return false;
 }
 
-void renderer::shader_cache_progress(std::uint32_t &step,
-                                     std::uint32_t &total) const {
-    total = impl_->platform_backend->warmup_steps(impl_->frame_state);
-    step = impl_->frame_state.warmup_step;
+shader_cache_status renderer::shader_cache_progress() const {
+    return shader_cache_status{
+        impl_->frame_state.warmup_step,
+        impl_->platform_backend->warmup_steps(impl_->frame_state)};
 }
 } // namespace manotete::engine::gpu

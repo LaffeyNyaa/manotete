@@ -27,7 +27,7 @@ std::uint64_t layout_key(std::string_view text,
     const std::uint64_t hash = core::fnv1a(text);
 
     return core::fnv1a_bytes(fields.data(),
-                             fields.size() * sizeof(std::int32_t), hash);
+                             fields.size() * sizeof(std::int32_t), {hash});
 }
 
 /** How many entries an overflowing cache samples before it drops the oldest of

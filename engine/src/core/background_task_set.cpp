@@ -7,6 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
+
 namespace manotete::engine::core {
 namespace {
 /** Publishes that a job returned, so a later reap can join its thread without
@@ -55,11 +58,15 @@ bool background_task_set::start(job work) {
 
     try {
         worker = std::thread([mark, work = std::move(work)] {
+            /* The job's own failure must not end the process, so it is reported
+               here and the completion below is still published; an unreported
+               throw would escape the thread and abort at once. */
             try {
                 work();
+            } catch (const std::exception &error) {
+                log_warning(i18n::key::logUnexpectedError, error.what());
             } catch (...) {
-                // A throwing job must still publish its completion, or the set
-                // would join it late and the failure would surface as a crash.
+                log_warning(i18n::key::logUnexpectedErrorUnknown);
             }
 
             mark->finished.store(true, std::memory_order_release);

@@ -44,8 +44,7 @@ rect text_content_box(const rect &box);
 /** Keeps a field's caret and anchor inside the text it now holds; a screen may
     replace the text while the field is focused, and a later erase must not
     trust a stale offset. */
-void clamp_text_offsets(std::string_view text, std::size_t &caret,
-                        std::size_t &anchor);
+void clamp_text_offsets(std::string_view text, widget_state &state);
 
 /** Drops the selection of a field that lost the focus, so the highlight never
     outlives the editing session and paints over an idle field. */
@@ -62,8 +61,7 @@ bool erase_selected_text(std::string &text, std::size_t &caret,
 /** Removes the code point before the caret and folds both carets onto it;
     reports whether there was one, so a caller reports a change only when the
     text really shrank. */
-bool erase_previous_codepoint(std::string &text, std::size_t &caret,
-                              std::size_t &anchor);
+bool erase_previous_codepoint(std::string &text, widget_state &state);
 
 /** Removes the code point after the caret and leaves both carets where they
     are; reports whether there was one to remove. */
@@ -83,7 +81,7 @@ std::optional<std::string> clipboard_text();
 std::string strip_carriage_returns(std::string_view text);
 
 /** Selects the whole text. */
-void select_all(std::string_view text, std::size_t &caret, std::size_t &anchor);
+void select_all(std::string_view text, widget_state &state);
 
 /** Gives a text field the focus and the press it just took, leaving the caller
     to resolve the offset the pointer landed on. */

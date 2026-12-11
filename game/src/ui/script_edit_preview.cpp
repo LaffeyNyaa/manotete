@@ -294,13 +294,13 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
     }
 }
 
-void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
+void start_stage_fade(script_state &state, const stage_fade_from &from,
                       const std::string &background) {
     state.stage_fade.phase = stage_fade_phase::In;
     state.stage_fade.frames = 0;
     state.stage_fade.alpha = 0.0f;
-    state.stage_fade.scene = scene;
-    state.stage_fade.line = line;
+    state.stage_fade.scene = from.scene;
+    state.stage_fade.line = from.line;
     state.stage_fade.background = background;
 }
 } // namespace manotete::game::ui::script_edit

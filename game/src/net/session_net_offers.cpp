@@ -32,7 +32,7 @@ void send_offer(session &session_data, const offer_job &job) {
     std::memcpy(offer.hash, job.hash.data(), hash_size);
     offer.size = job.size;
     offer.owner = job.owner;
-    offer.kind = job.kind;
+    offer.kind = static_cast<std::uint8_t>(job.kind);
     wire_copy(offer.rel, sizeof(offer.rel), job.rel);
     client_send(session_data, msg::UploadOffer, &offer, sizeof(offer));
     ++session_data.offers_sent;
@@ -43,26 +43,22 @@ void offer_character_data(session &session_data,
                           std::uint32_t owner) {
     queue_offer(session_data,
                 std::format("characters/{}/character.json", character_data.id),
-                static_cast<std::uint8_t>(resource_kind::CharacterJson), owner);
+                resource_kind::CharacterJson, owner);
 
     for (const data::expression &expression_data : character_data.expressions) {
         queue_offer(session_data, expression_data.sprite,
-                    static_cast<std::uint8_t>(resource_kind::CharacterSprite),
-                    owner);
+                    resource_kind::CharacterSprite, owner);
     }
 
     if (!character_data.voice.empty()) {
         queue_offer(session_data, character_data.voice,
-                    static_cast<std::uint8_t>(resource_kind::CharacterVoice),
-                    owner);
+                    resource_kind::CharacterVoice, owner);
     }
 
     for (const data::preset &preset_data : character_data.presets) {
         if (!preset_data.voice.empty()) {
-            queue_offer(
-                session_data, preset_data.voice,
-                static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice),
-                owner);
+            queue_offer(session_data, preset_data.voice,
+                        resource_kind::CharacterPresetVoice, owner);
         }
     }
 }
@@ -124,24 +120,23 @@ void offer_map(session &session_data) {
         session_data.game->data->maps()[session_data.map_index];
 
     queue_offer(session_data, std::format("maps/{}/map.json", map_data.id),
-                static_cast<std::uint8_t>(resource_kind::MapJson), 0);
+                resource_kind::MapJson, 0);
 
     if (!map_data.thumbnail.empty()) {
         queue_offer(session_data, map_data.thumbnail,
-                    static_cast<std::uint8_t>(resource_kind::MapThumbnail), 0);
+                    resource_kind::MapThumbnail, 0);
     }
 
     for (const data::scene &scene_data : map_data.scenes) {
         if (!scene_data.image.empty()) {
-            queue_offer(session_data, scene_data.image,
-                        static_cast<std::uint8_t>(resource_kind::MapScene), 0);
+            queue_offer(session_data, scene_data.image, resource_kind::MapScene,
+                        0);
         }
     }
 
     for (const data::music_track &music : map_data.musics) {
         if (!music.rel.empty()) {
-            queue_offer(session_data, music.rel,
-                        static_cast<std::uint8_t>(resource_kind::MapMusic), 0);
+            queue_offer(session_data, music.rel, resource_kind::MapMusic, 0);
         }
     }
 
@@ -150,7 +145,7 @@ void offer_map(session &session_data) {
 } // namespace
 
 void queue_offer(session &session_data, const std::string &rel,
-                 std::uint8_t kind, std::uint32_t owner) {
+                 resource_kind kind, std::uint32_t owner) {
     if (rel.empty() || session_data.self_id == 0) {
         return;
     }
@@ -316,9 +311,11 @@ void send_upload_chunks(session &session_data) {
             break;
         }
 
-        const resource_part_span span = frame_resource_part(
-            buffer, session_data.upload_hash.data(), session_data.upload_index,
-            session_data.upload_chunk_count, upload_size);
+        const resource_part_span span =
+            frame_resource_part(buffer, session_data.upload_hash.data(),
+
+                                {session_data.upload_index,
+                                 session_data.upload_chunk_count, upload_size});
 
         std::memcpy(buffer + sizeof(message_resource_part),
                     session_data.upload_data.data() + offset, span.bytes);

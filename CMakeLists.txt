@@ -7,6 +7,12 @@ project(
 
 add_compile_definitions(MANOTETE_PROJECT_VERSION="${PROJECT_VERSION}")
 
+# SDL's headers rewrite SDL_strcasecmp to POSIX spellings under clang-tidy's
+# predefined __clang_analyzer__, which the MSVC CRT does not declare; disable
+# that hack so the analysis database stays compilable (no effect on real
+# builds).
+add_compile_definitions(SDL_DISABLE_ANALYZE_MACROS)
+
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")

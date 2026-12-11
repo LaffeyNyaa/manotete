@@ -60,11 +60,13 @@ std::string sanitize_component(const std::string &value, const char *fallback) {
     return std::string(trimmed);
 }
 
-std::string pad_number(std::int64_t value, int width) {
+template <int Width> std::string pad_number(std::int64_t value) {
+    constexpr std::size_t width = static_cast<std::size_t>(Width);
+
     std::string text = std::to_string(value);
 
-    if (text.size() < static_cast<std::size_t>(width)) {
-        text.insert(0, static_cast<std::size_t>(width) - text.size(), '0');
+    if (text.size() < width) {
+        text.insert(0, width - text.size(), '0');
     }
 
     return text;
@@ -105,25 +107,27 @@ std::string recording_name(const std::string &room_label,
     name.push_back('-');
     name += map;
     name.push_back('-');
-    name += pad_number(date.year, year_width);
+    name += pad_number<year_width>(date.year);
     name.push_back('-');
-    name += pad_number(date.month, component_width);
+    name += pad_number<component_width>(date.month);
     name.push_back('-');
-    name += pad_number(date.day, component_width);
+    name += pad_number<component_width>(date.day);
     name.push_back('_');
-    name += pad_number(date.hour, component_width);
+    name += pad_number<component_width>(date.hour);
     name.push_back('-');
-    name += pad_number(date.minute, component_width);
+    name += pad_number<component_width>(date.minute);
     name.push_back('-');
-    name += pad_number(date.second, component_width);
+    name += pad_number<component_width>(date.second);
     name.push_back('-');
-    name += pad_number(millis, millisecond_width);
+    name += pad_number<millisecond_width>(millis);
 
     return name;
 }
 
 std::string unique_recording_name(const std::string &root,
-                                  const std::string &name) {
+                                  std::string_view name) {
+    const std::string base(name);
+
     const std::vector<std::string> directories = existing_directories(root);
 
     const auto taken = [&directories](const std::string &candidate) {
@@ -134,12 +138,12 @@ std::string unique_recording_name(const std::string &root,
                            });
     };
 
-    if (!taken(name)) {
-        return name;
+    if (!taken(base)) {
+        return base;
     }
 
     for (std::uint64_t index = 2;; ++index) {
-        std::string candidate = name;
+        std::string candidate = base;
         candidate += " (";
         candidate += std::to_string(index);
         candidate.push_back(')');

@@ -34,5 +34,5 @@ bool append_lines(const std::string &path,
                   const std::vector<std::string> &lines);
 
 /** Appends one encoded log line; `line` must be terminated by the caller. */
-bool append_line(const std::string &path, const std::string &line);
+bool append_line(const std::string &path, std::string_view line);
 } // namespace manotete::game::recording::recorder_detail

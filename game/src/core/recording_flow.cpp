@@ -350,7 +350,7 @@ void update_menu_background(state &game) {
 
     if (!menu_visible) {
         game.menu_cover = engine::core::approach(
-            game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
+            game.menu_cover, {0.0f, menu_cover_speed}, game.ui->frame().dt);
     }
 
     const bool library_busy =
@@ -367,7 +367,7 @@ void update_menu_background(state &game) {
             game.menu_background_directory = entry->directory;
         } else if (game.recordings != nullptr && menu_visible) {
             game.menu_cover = engine::core::approach(
-                game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
+                game.menu_cover, {0.0f, menu_cover_speed}, game.ui->frame().dt);
         }
     }
 
@@ -397,7 +397,7 @@ void update_menu_background(state &game) {
 
     if (game.menu_background->ready() && menu_visible) {
         game.menu_cover = engine::core::approach(
-            game.menu_cover, 0.0f, game.ui->frame().dt, menu_cover_speed);
+            game.menu_cover, {0.0f, menu_cover_speed}, game.ui->frame().dt);
     }
 
     if (!game.menu_background->ended()) {

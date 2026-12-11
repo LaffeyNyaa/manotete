@@ -44,14 +44,13 @@ rect text_content_box(const rect &box) {
                      text_box_padding_y);
 }
 
-void clamp_text_offsets(std::string_view text, std::size_t &caret,
-                        std::size_t &anchor) {
-    if (caret > text.size()) {
-        caret = text.size();
+void clamp_text_offsets(std::string_view text, widget_state &state) {
+    if (state.caret > text.size()) {
+        state.caret = text.size();
     }
 
-    if (anchor > text.size()) {
-        anchor = text.size();
+    if (state.anchor > text.size()) {
+        state.anchor = text.size();
     }
 }
 
@@ -94,17 +93,16 @@ bool copy_selection(std::string_view text, std::size_t caret,
     return true;
 }
 
-bool erase_previous_codepoint(std::string &text, std::size_t &caret,
-                              std::size_t &anchor) {
-    if (caret == 0) {
+bool erase_previous_codepoint(std::string &text, widget_state &state) {
+    if (state.caret == 0) {
         return false;
     }
 
-    const std::size_t begin = core::utf8_previous(text, caret);
+    const std::size_t begin = core::utf8_previous(text, state.caret);
 
-    text.erase(begin, caret - begin);
-    caret = begin;
-    anchor = begin;
+    text.erase(begin, state.caret - begin);
+    state.caret = begin;
+    state.anchor = begin;
 
     return true;
 }
@@ -144,10 +142,9 @@ std::string strip_carriage_returns(std::string_view text) {
     return stripped;
 }
 
-void select_all(std::string_view text, std::size_t &caret,
-                std::size_t &anchor) {
-    anchor = 0;
-    caret = text.size();
+void select_all(std::string_view text, widget_state &state) {
+    state.anchor = 0;
+    state.caret = text.size();
 }
 
 void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state) {
@@ -192,12 +189,12 @@ caret_paint caret_paint_of(frame_state &frame, widget_state &state,
 
 void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
                       bool focused, bool enabled, float alpha) {
-    frame.approach(state.focus, focused ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.focus, {focused ? 1.0f : 0.0f, hover_speed});
 
     frame.draw->fill_rounded(
         box,
         mix(theme::input, theme::input_focus, state.focus).scaled_alpha(alpha),
-        corners{theme::input_radius});
+        uniform_corners(theme::input_radius));
 
     const color stroke_color =
         mix(theme::border, theme::border_focus, state.focus);
@@ -205,7 +202,7 @@ void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
     frame.draw->stroke(
         box,
         (enabled ? stroke_color : theme::border_disabled).scaled_alpha(alpha),
-        corners{theme::input_radius}, theme::stroke);
+        uniform_corners(theme::input_radius), theme::stroke);
 }
 
 void publish_text_focus(frame_state &frame, widget_id id, const rect &box,

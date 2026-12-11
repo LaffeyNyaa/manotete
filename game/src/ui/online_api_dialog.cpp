@@ -20,16 +20,21 @@ constexpr float fade_speed = 8.0f;
 /** Advances the fade of one modal towards what its open and closing flags ask
     for. */
 void advance(frame_state &frame, online_config_modal &modal) {
-    frame.approach(modal.fade, modal.closing || !modal.open ? 0.0f : 1.0f,
-                   fade_speed);
+    frame.approach(modal.fade,
+
+                   engine::ui::glide{modal.closing || !modal.open ? 0.0f : 1.0f,
+                                     fade_speed});
 }
 
 void advance(frame_state &frame, online_voices_modal &modal) {
-    frame.approach(modal.fade, modal.closing || !modal.open ? 0.0f : 1.0f,
-                   fade_speed);
+    frame.approach(modal.fade,
 
-    frame.approach(modal.confirm_fade, modal.confirm_open ? 1.0f : 0.0f,
-                   fade_speed);
+                   engine::ui::glide{modal.closing || !modal.open ? 0.0f : 1.0f,
+                                     fade_speed});
+
+    frame.approach(
+        modal.confirm_fade,
+        engine::ui::glide{modal.confirm_open ? 1.0f : 0.0f, fade_speed});
 }
 
 /** Releases the state a configuration modal held once its fade out ended;

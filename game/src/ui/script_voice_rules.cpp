@@ -85,8 +85,10 @@ bool line_can_generate(const core::state &game, const data::script_line &line) {
         character != nullptr &&
             assets::voice_source_available(
                 game.settings.online_tts || !game.inference_available,
-                game.settings.online_tts_provider, character->voice,
-                character->fish_audio_voice),
+
+                {game.settings.online_tts_provider, character->voice,
+                 character->fish_audio_voice}),
+
         line.text);
 }
 
@@ -137,8 +139,10 @@ bool line_generatable(bool has_voice, bool speaker_has_sample,
                                [](char value) { return !blank(value); });
 }
 
-bool generatable(const core::state &game, std::size_t scene_index,
-                 std::size_t line_index) {
+bool generatable(const core::state &game, const script_line_target &target) {
+    const std::size_t scene_index = target.scene_index;
+    const std::size_t line_index = target.line_index;
+
     const data::script_document *script = active_script(game);
 
     if (script == nullptr || scene_index >= script->scenes.size()) {

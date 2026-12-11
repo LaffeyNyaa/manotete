@@ -10,6 +10,7 @@
 #include "manotete/engine/online/http.h"
 
 namespace {
+using manotete::engine::online::dashscope_speech;
 using manotete::engine::online::dashscope_tts_language_hints;
 using manotete::engine::online::dashscope_tts_request;
 using manotete::engine::online::http_request;
@@ -26,10 +27,16 @@ bool has_header(const http_request &request, std::string_view name,
 
 nlohmann::json request_input(const std::string &language_hint,
                              const std::string &instruction = {}) {
-    const std::string body =
-        dashscope_tts_request("test-key", "cosyvoice-v3.5-plus", "Hello",
-                              "voice-id", language_hint, instruction)
-            .body;
+    const dashscope_speech speech{
+        .api_key = "test-key",
+        .model = "cosyvoice-v3.5-plus",
+        .text = "Hello",
+        .voice = "voice-id",
+        .language_hint = language_hint,
+        .instruction = instruction,
+    };
+
+    const std::string body = dashscope_tts_request(speech).body;
 
     return nlohmann::json::parse(body)["input"];
 }
@@ -38,8 +45,14 @@ nlohmann::json request_input(const std::string &language_hint,
 TEST_CASE("the DashScope speech request keeps the native SSE PCM contract",
           "[dashscope]") {
     SECTION("request shape") {
-        const http_request request = dashscope_tts_request(
-            "test-key", "cosyvoice-v3.5-plus", "Hello", "voice-id", "en", {});
+        const http_request request = dashscope_tts_request({
+            .api_key = "test-key",
+            .model = "cosyvoice-v3.5-plus",
+            .text = "Hello",
+            .voice = "voice-id",
+            .language_hint = "en",
+            .instruction = {},
+        });
 
         REQUIRE(request.url ==
                 "https://maas.qianwenaiapi.com/api/v1/services/audio/tts/"

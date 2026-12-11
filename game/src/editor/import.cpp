@@ -34,12 +34,12 @@ void show_import_error(core::state &game, std::string_view reason) {
 }
 
 std::string import_target(const std::string &directory, const char *name,
-                          const char *prefix, const char *extension = "webp") {
+                          const file_name_parts &parts) {
     if (name != nullptr) {
         return engine::platform::file::join(directory, name);
     }
 
-    return unique_file(directory.c_str(), prefix, extension);
+    return unique_file(directory, parts);
 }
 
 /** What a finished job applies to: the data the conversion belongs to, plus the
@@ -461,7 +461,7 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         kind == core::dialog_kind::CharacterPresetVoice ? "mp3" : "webp";
 
     std::string target =
-        import_target(spec.directory, spec.name, spec.prefix, extension);
+        import_target(spec.directory, spec.name, {spec.prefix, extension});
 
     if (target.empty()) {
         show_import_error(game, engine::i18n::key::errSaveFailed);

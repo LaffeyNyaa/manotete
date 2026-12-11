@@ -32,8 +32,8 @@ constexpr float header_action_height = 38.0f;
 
 rect page_area(const frame_state &frame) {
     return rect{page_padding_x, page_padding_y,
-                frame.dp_width - page_padding_x * 2.0f,
-                frame.dp_height - page_padding_y * 2.0f};
+                static_cast<float>(frame.dp_width) - page_padding_x * 2.0f,
+                static_cast<float>(frame.dp_height) - page_padding_y * 2.0f};
 }
 
 rect page_body(const frame_state &frame, float gap) {
@@ -43,9 +43,10 @@ rect page_body(const frame_state &frame, float gap) {
             area.h - header_height - gap};
 }
 
-page_boxes page_panel_boxes(const frame_state &frame, float gap,
-                            float padding) {
-    const rect panel = page_body(frame, gap);
+page_boxes page_panel_boxes(const frame_state &frame,
+                            const page_insets &insets) {
+    const float padding = insets.padding;
+    const rect panel = page_body(frame, insets.gap);
     const rect scroll = panel.inset(engine::ui::theme::stroke);
 
     return {panel,
@@ -61,7 +62,8 @@ rect header_action_box(const frame_state &frame, float width) {
 }
 
 void page_panel(frame_state &frame, const rect &box) {
-    const engine::ui::corners radius{engine::ui::theme::panel_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
 
     frame.draw->fill_rounded(box, engine::ui::theme::panel, radius);
 
@@ -69,20 +71,21 @@ void page_panel(frame_state &frame, const rect &box) {
                        engine::ui::theme::stroke);
 }
 
-float button_width(const frame_state &frame, std::string_view text, int size,
-                   float padding) {
-    const engine::ui::text_style style = engine::ui::make_text_style(
-        size, engine::ui::theme::body_text, engine::ui::text_align::Left);
+float button_width(const frame_state &frame, std::string_view text,
+                   const button_metrics &metrics) {
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(metrics.size, engine::ui::theme::body_text,
+                                    engine::ui::text_align::Left);
 
     return frame.text->measure(text, style) +
-           (padding + engine::ui::theme::stroke) * 2.0f;
+           (metrics.padding + engine::ui::theme::stroke) * 2.0f;
 }
 
 rect button_box(const frame_state &frame, engine::ui::point at,
-                std::string_view text, int size, float height, float padding) {
-    const float width = button_width(frame, text, size, padding);
+                std::string_view text, const button_metrics &metrics) {
+    const float width = button_width(frame, text, metrics);
 
-    return rect{at.x, at.y, width, height};
+    return rect{at.x, at.y, width, metrics.height};
 }
 
 bool draw_header_action(frame_state &frame, widget_id id,

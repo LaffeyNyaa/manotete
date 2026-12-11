@@ -49,9 +49,16 @@ struct page_boxes {
     rect content;
 };
 
-/** Lays out the page body as one inset panel, with `gap` below the header and
-    `padding` between the content and the panel's stroke. */
-page_boxes page_panel_boxes(const frame_state &frame, float gap, float padding);
+/** Lays out the page body as one inset panel. The gap below the header and the
+    content padding travel as a struct, so the two distances cannot trade
+    places at a call site. */
+struct page_insets {
+    float gap = 0.0f;
+    float padding = 0.0f;
+};
+
+page_boxes page_panel_boxes(const frame_state &frame,
+                            const page_insets &insets);
 
 /** Draws a page panel's fill and border, shared by every list and edit page. */
 void page_panel(frame_state &frame, const rect &box);
@@ -60,14 +67,23 @@ void page_panel(frame_state &frame, const rect &box);
     rate readout in the corner. */
 rect header_action_box(const frame_state &frame, float width);
 
-/** The width a button needs for `label`, with `padding` between the text and
-    the border on each side; the script editor passes its narrower padding. */
+/** The font size, box height and text padding of a button. Bundled because the
+    three numbers are all plain scalars that a positional call could hand over
+    in the wrong slots; height is ignored when only a width is measured. */
+struct button_metrics {
+    int size = 18;
+    float padding = 12.0f;
+    float height = 36.0f;
+};
+
+/** The width a button needs for `label`, with the metrics' padding between the
+    text and the border on each side; the script editor passes its narrower
+    padding. */
 float button_width(const frame_state &frame, std::string_view label,
-                   int size = 18, float padding = 12.0f);
+                   const button_metrics &metrics = {});
 
 rect button_box(const frame_state &frame, engine::ui::point at,
-                std::string_view label, int size = 18, float height = 36.0f,
-                float padding = 12.0f);
+                std::string_view label, const button_metrics &metrics = {});
 
 /** Draws a right-aligned header action and reports whether it was pressed. */
 bool draw_header_action(frame_state &frame, widget_id id,

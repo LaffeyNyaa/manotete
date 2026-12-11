@@ -15,29 +15,38 @@ constexpr int sinc_phases = 512;
 
 std::uint32_t read_u32(const unsigned char *data) {
     return static_cast<std::uint32_t>(data[0]) |
-           (static_cast<std::uint32_t>(data[1]) << 8) |
-           (static_cast<std::uint32_t>(data[2]) << 16) |
-           (static_cast<std::uint32_t>(data[3]) << 24);
+           (static_cast<std::uint32_t>(data[1]) << 8u) |
+           (static_cast<std::uint32_t>(data[2]) << 16u) |
+           (static_cast<std::uint32_t>(data[3]) << 24u);
 }
 
 std::uint16_t read_u16(const unsigned char *data) {
     return static_cast<std::uint16_t>(
         static_cast<std::uint32_t>(data[0]) |
-        (static_cast<std::uint32_t>(data[1]) << 8));
+        (static_cast<std::uint32_t>(data[1]) << 8u));
 }
 
+/** One kernel tap's filter shape: the tap's position and the cutoff it filters
+    against. Both are plain doubles, so one bundled struct keeps a swapped pair
+    from silently reshaping the filter. */
+struct sinc_shape {
+    double t = 0.0;
+    double cutoff = 0.0;
+};
+
 /** t is measured in input samples from the output sample's center. */
-double sinc_kernel(double t, double cutoff, int width) {
-    if (std::fabs(t) >= static_cast<double>(width)) {
+double sinc_kernel(const sinc_shape &shape, int width) {
+    if (std::fabs(shape.t) >= static_cast<double>(width)) {
         return 0.0;
     }
 
-    const double argument = 2.0 * 3.14159265358979323846 * cutoff * t;
+    const double argument =
+        2.0 * 3.14159265358979323846 * shape.cutoff * shape.t;
 
     const double sinc =
         std::fabs(argument) < 1e-9 ? 1.0 : std::sin(argument) / argument;
 
-    const double x = t / static_cast<double>(width);
+    const double x = shape.t / static_cast<double>(width);
 
     const double window = 0.42 + 0.5 * std::cos(3.14159265358979323846 * x) +
                           0.08 * std::cos(2.0 * 3.14159265358979323846 * x);
@@ -45,12 +54,19 @@ double sinc_kernel(double t, double cutoff, int width) {
     return sinc * window;
 }
 
+/** The two sample rates a resample runs between. One bundled pair so an
+    in/out swap cannot quietly reverse the conversion. */
+struct rate_pair {
+    int in = 0;
+    int out = 0;
+};
+
 /** Phase-quantized polyphase sinc; decimation or linear interpolation would
     fold the source's upper band into the 24 kHz voice print. */
-void resample_signal(const std::int16_t *samples16, int raw_count, int in_rate,
-                     int out_rate, float *out, int out_count) {
+void resample_signal(const std::int16_t *samples16, int raw_count,
+                     const rate_pair &rates, float *out, int out_count) {
     const double step =
-        static_cast<double>(in_rate) / static_cast<double>(out_rate);
+        static_cast<double>(rates.in) / static_cast<double>(rates.out);
 
     const double cutoff = sinc_roll_off * 0.5 / step;
     const int width = static_cast<int>(std::ceil(sinc_half_width * step));
@@ -68,7 +84,7 @@ void resample_signal(const std::int16_t *samples16, int raw_count, int in_rate,
 
         for (int tap = 0; tap < taps; ++tap) {
             const double t = static_cast<double>(tap - width) - position;
-            kernel[tap] = static_cast<float>(sinc_kernel(t, cutoff, width));
+            kernel[tap] = static_cast<float>(sinc_kernel({t, cutoff}, width));
             sum += kernel[tap];
         }
 
@@ -188,8 +204,10 @@ int audio_load(const void *data, std::size_t size, float **out_samples,
     std::unique_ptr<float[]> samples = std::make_unique_for_overwrite<float[]>(
         static_cast<std::size_t>(resampled_count));
 
-    resample_signal(samples16, raw_count, static_cast<int>(sample_rate),
-                    pcm_sample_rate, samples.get(), resampled_count);
+    resample_signal(samples16, raw_count,
+                    {static_cast<int>(sample_rate), pcm_sample_rate},
+
+                    samples.get(), resampled_count);
 
     *out_samples = samples.release();
     *out_count = resampled_count;

@@ -12,6 +12,7 @@
 #include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/core/term.h"
 #include "manotete/engine/online/http.h"
+#include "manotete/engine/online/translation.h"
 
 namespace manotete::engine::online {
 /** One enrolled voice known to the voice customization service. */
@@ -19,6 +20,26 @@ struct dashscope_voice_entry {
     std::string voice_id;
     std::string target_model;
     std::string status;
+};
+
+/** One speech synthesis request: whose key, which model and voice, the text,
+    and the two optional overrides. All six are plain strings handed in this
+    order, so a swapped pair is a well-formed request that synthesizes the wrong
+    utterance or speaks another character's line. */
+struct dashscope_speech {
+    std::string api_key;
+    std::string model;
+    std::string text;
+    std::string voice;
+    std::string language_hint;
+    std::string instruction;
+};
+
+/** What an enrollment writes into the voice list: the model the voice will
+    speak with, and the prefix that groups a character's voices. */
+struct voice_enrollment {
+    std::string target_model;
+    std::string prefix;
 };
 
 using core::dashscope_mt_model_id;
@@ -63,18 +84,13 @@ inline constexpr std::array<std::string_view, 16> dashscope_tts_language_hints =
 std::string resolve_api_key(const std::string &provider,
                             const std::string &key);
 
-/** Builds the SSE speech request; `language_hint` becomes
+/** Builds the SSE speech request; `speech.language_hint` becomes
     `input.language_hints` only when it is a supported speech code, so an
     untranslated utterance lets the service detect the language itself.
-    `instruction` becomes `input.instruction`, the natural-language delivery
+    `speech.instruction` becomes `input.instruction`, the natural-language
     prompt every CosyVoice 3.5 and Qwen-Audio-TTS voice accepts; empty leaves
     the service's own delivery unchanged. */
-http_request dashscope_tts_request(const std::string &api_key,
-                                   const std::string &model,
-                                   const std::string &text,
-                                   const std::string &voice,
-                                   const std::string &language_hint,
-                                   const std::string &instruction);
+http_request dashscope_tts_request(const dashscope_speech &speech);
 
 /** Client for the online speech synthesis, translation and voice enrollment
     services. */
@@ -102,27 +118,26 @@ class dashscope_client {
 
     /** Translates text with optional glossary terms; returns false when
         cancelled or on failure; never throws. */
-    bool translate(const std::string &api_key, const std::string &model,
-                   const std::string &text, const std::string &target_language,
-                   const core::term *terms, std::size_t term_count,
+    bool translate(const translation_call &call, const core::term *terms,
+                   std::size_t term_count,
                    const std::function<bool()> &cancelled,
                    std::string &out_text) const;
 
     /** Enrolls a voice from WAV sample bytes and returns its id; throws
         std::runtime_error on failure. */
     std::string voice_create(const std::string &api_key,
-                             const std::string &target_model,
-                             const std::string &prefix,
+                             const voice_enrollment &enrollment,
                              std::string_view wav_bytes) const;
 
     /** Lists every enrolled voice matching the prefix; throws
-        std::runtime_error on failure. */
+        std::runtime_error on failure. The prefix is a view because the caller
+        owns the text it filters by. */
     std::vector<dashscope_voice_entry>
-    voice_list(const std::string &api_key, const std::string &prefix) const;
+    voice_list(const std::string &api_key, std::string_view prefix) const;
 
     /** Deletes an enrolled voice; throws std::runtime_error on failure. */
     void voice_delete(const std::string &api_key,
-                      const std::string &voice_id) const;
+                      std::string_view voice_id) const;
 
   private:
     struct impl;

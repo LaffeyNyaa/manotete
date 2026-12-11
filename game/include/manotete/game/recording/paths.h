@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace manotete::game::recording {
 /** The directory under the user data directory that holds every recording. */
@@ -57,5 +58,5 @@ std::string recording_name(const std::string &room_name,
 /** Makes `name` unique among the directories under `root`, appending a
     counter when needed. */
 std::string unique_recording_name(const std::string &root,
-                                  const std::string &name);
+                                  std::string_view name);
 } // namespace manotete::game::recording

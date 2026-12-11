@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "manotete/engine/gpu/renderer.h"
+
 struct ID3D11DepthStencilView;
 struct ID3D11Device;
 struct ID3D11DeviceContext;
@@ -28,10 +30,9 @@ struct capture_surface {
 };
 
 /** Allocates the offscreen RGBA8 color, stencil and readback resources for
-    `pixel_width` x `pixel_height`, replacing any previous ones. */
+    `size`, replacing any previous ones. */
 bool capture_surface_begin(ID3D11Device *device, ID3D11DeviceContext *context,
-                           capture_surface &surface, int pixel_width,
-                           int pixel_height);
+                           capture_surface &surface, const pixel_size &size);
 
 /** Releases the offscreen resources after unbinding them from `context`. */
 void capture_surface_end(ID3D11DeviceContext *context,
@@ -45,6 +46,5 @@ void capture_surface_release(capture_surface &surface);
     top-left RGBA8 rows; false when no frame was drawn. */
 bool capture_surface_read(ID3D11DeviceContext *context,
                           capture_surface &surface,
-                          std::vector<std::uint8_t> &pixels, int &width,
-                          int &height);
+                          std::vector<std::uint8_t> &pixels, pixel_size &size);
 } // namespace manotete::engine::gpu::d3d11_detail

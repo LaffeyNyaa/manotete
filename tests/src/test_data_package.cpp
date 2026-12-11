@@ -21,18 +21,27 @@ using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 
-std::string export_level(const std::string &directory, const std::string &name,
-                         const std::string &package) {
-    store source(directory);
-    map &level = source.map_create();
-    REQUIRE(map_rename(source, source.maps().size() - 1, name).empty());
-    level.thumbnail = "maps/" + name + "/thumbnail.webp";
-    level.scene_add("hall", 1.0f, 2.0f, 3.0f, 0.5f);
-    level.scenes[0].image = "maps/" + name + "/hall.webp";
+/** Which stored map the fixture exports: its store directory and display name.
+    Bundled because a store path and a map name are plain strings a call could
+    trade without any type error. */
+struct level_ref {
+    std::string directory;
+    std::string name;
+};
 
-    level.music_add(music_track{.id = "theme",
-                                .name = "Theme",
-                                .rel = "maps/" + name + "/music/theme.ogg"});
+std::string export_level(const level_ref &spec, const std::string &package) {
+    store source(spec.directory);
+    map &level = source.map_create();
+    REQUIRE(map_rename(source, source.maps().size() - 1, spec.name).empty());
+    level.thumbnail = "maps/" + spec.name + "/thumbnail.webp";
+    level.scene_add("hall", {{1.0f, 2.0f, 3.0f}, 0.5f});
+    level.scenes[0].image = "maps/" + spec.name + "/hall.webp";
+
+    level.music_add(
+
+        music_track{.id = "theme",
+                    .name = "Theme",
+                    .rel = "maps/" + spec.name + "/music/theme.ogg"});
 
     source.map_save(level);
     write_file(source.path(level.thumbnail), "thumbnail");
@@ -53,7 +62,7 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
         const std::string dir = source_temp.path();
 
         const std::string path =
-            export_level(dir, "Sunset Hall", dir + "/level.manotetemap");
+            export_level({dir, "Sunset Hall"}, dir + "/level.manotetemap");
 
         const auto probe = probe_package(path);
         REQUIRE(probe.info.kind == package_kind::Map);
@@ -65,7 +74,7 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
         REQUIRE_FALSE(import_character(target, path, false, imported).ok);
 
         const std::string chinese =
-            export_level(dir, "中文 地图", dir + "/chinese.manotetemap");
+            export_level({dir, "中文 地图"}, dir + "/chinese.manotetemap");
 
         REQUIRE(import_map(target, chinese, false, imported).ok);
         REQUIRE(imported == "中文 地图");
@@ -102,7 +111,7 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
         const std::string dir = source_temp.path();
 
         const std::string path =
-            export_level(dir, "New Hall", dir + "/new.manotetemap");
+            export_level({dir, "New Hall"}, dir + "/new.manotetemap");
 
         store target(target_temp.path());
         target.map_create();

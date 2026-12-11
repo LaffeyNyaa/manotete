@@ -21,17 +21,32 @@ std::uint32_t current_expression(const player &target);
 const std::string &expression_path(const player &target,
                                    std::uint32_t expression);
 
+/** Where a group of `members` standing sprites places its `slot`-th member.
+    A struct so a caller can never hand the slot count where the slot is
+    meant. */
+struct standing_layout {
+    std::size_t members = 0;
+    std::size_t slot = 0;
+};
+
+/** How a stored script position stands among `members` actors. A struct so
+    the member count and the stored position never trade places. */
+struct actor_placement {
+    std::size_t members = 0;
+    int position = 0;
+};
+
 /** Horizontal center of one standing sprite among `members`, whose slots run
     from left to right. A lone sprite stands centered, a pair takes the closer
     inner sides and a trio spreads wider. */
-float standing_x(std::size_t members, std::size_t slot);
+float standing_x(const standing_layout &group);
 
 /** The standing slot a script actor's stored position takes among `members`
     actors: the script stores a center as `0`, a left as `1` and a right as `2`,
     while a pair has no center slot, so a stored center reads as its left side.
     The editor preview and the playback both stand actors through this mapping,
     so a script plays with the picture it was written with. */
-std::size_t script_actor_slot(std::size_t members, int position);
+std::size_t script_actor_slot(const actor_placement &placement);
 
 /** Number of UTF-8 codepoints in a null-terminated string. */
 std::size_t utf8_count(const char *text);

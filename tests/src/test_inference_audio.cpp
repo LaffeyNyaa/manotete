@@ -11,13 +11,16 @@ using manotete::inference::tts::audio_free;
 using manotete::inference::tts::audio_load;
 
 void append_u16(std::vector<unsigned char> &bytes, std::uint16_t value) {
-    bytes.push_back(static_cast<unsigned char>(value & 0xFF));
-    bytes.push_back(static_cast<unsigned char>((value >> 8) & 0xFF));
+    // widen to unsigned first: uint16 promotes to signed int in bitwise ops
+    const unsigned raw = value;
+
+    bytes.push_back(static_cast<unsigned char>(raw & 0xFFU));
+    bytes.push_back(static_cast<unsigned char>((raw >> 8u) & 0xFFU));
 }
 
 void append_u32(std::vector<unsigned char> &bytes, std::uint32_t value) {
-    for (int shift = 0; shift < 32; shift += 8) {
-        bytes.push_back(static_cast<unsigned char>((value >> shift) & 0xFF));
+    for (unsigned shift = 0U; shift < 32U; shift += 8U) {
+        bytes.push_back(static_cast<unsigned char>((value >> shift) & 0xFFU));
     }
 }
 

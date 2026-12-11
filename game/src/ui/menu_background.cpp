@@ -96,8 +96,8 @@ struct menu_background::impl {
     /** The scene the camera should watch next; -1 keeps the camera where it is
         when the map has no other scene. */
     int choose_camera_scene(int current) {
-        return choose_scene(playback->room(), current,
-                            menu_subtitle_scene(subtitle), random);
+        return choose_scene(playback->room(),
+                            {current, menu_subtitle_scene(subtitle)}, random);
     }
 
     /** Starts three seconds before one randomly chosen utterance, so the menu

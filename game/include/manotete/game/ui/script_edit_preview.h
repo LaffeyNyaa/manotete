@@ -46,8 +46,15 @@ void start_preview_line(core::state &game, script_state &state,
                         const data::map *map, std::size_t scene,
                         const data::script_line *line);
 
+/** Which script position a stage cross-fade starts from. A struct so the scene
+    and line indices cannot trade places at the call site. */
+struct stage_fade_from {
+    std::size_t scene = 0;
+    std::size_t line = 0;
+};
+
 /** Cross-fades the stage to the next scene while keeping the old frame. */
-void start_stage_fade(script_state &state, std::size_t scene, std::size_t line,
+void start_stage_fade(script_state &state, const stage_fade_from &from,
                       const std::string &background);
 } // namespace script_edit
 } // namespace manotete::game::ui

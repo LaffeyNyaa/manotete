@@ -20,9 +20,10 @@ using engine::platform::file::file_failure;
 using engine::platform::file::file_operation;
 
 std::string format_path(std::string_view text, const std::string &path) {
+    const std::string format{text};
     std::string buffer(text.size() + path.size() + 1, '\0');
 
-    SDL_snprintf(buffer.data(), buffer.size(), text.data(), path.c_str());
+    SDL_snprintf(buffer.data(), buffer.size(), format.c_str(), path.c_str());
 
     return std::string(buffer.c_str());
 }

@@ -37,13 +37,22 @@ std::string create_temp_dir() {
 
 struct temp_dir::impl {
     std::string path;
+    bool cleanup_failed = false;
 };
 
 temp_dir::temp_dir() : impl_(std::make_unique<impl>()) {
     impl_->path = create_temp_dir();
 }
 
-temp_dir::~temp_dir() { remove_temp_dir(impl_->path); }
+temp_dir::~temp_dir() {
+    try {
+        remove_temp_dir(impl_->path);
+    } catch (const std::exception &) {
+        // A surviving temp directory only litters the OS temp folder; failing
+        // a test over cleanup would hide the result that already stands.
+        impl_->cleanup_failed = true;
+    }
+}
 
 const std::string &temp_dir::path() const { return impl_->path; }
 

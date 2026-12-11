@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 
@@ -93,8 +94,9 @@ void tune_peers(ENetHost *host) {
         return;
     }
 
-    std::ranges::for_each(std::views::counted(host->peers, host->peerCount),
-                          [](ENetPeer &peer) { tune_peer(&peer); });
+    const std::span<ENetPeer> peers(host->peers, host->peerCount);
+
+    std::ranges::for_each(peers, [](ENetPeer &peer) { tune_peer(&peer); });
 }
 } // namespace
 
@@ -116,17 +118,17 @@ host::~host() {
     library().release();
 }
 
-bool host::listen(std::uint16_t port, std::size_t max_clients) {
-    if (impl_->host != nullptr || max_clients == 0) {
+bool host::listen(listen_limits limits) {
+    if (impl_->host != nullptr || limits.max_clients == 0) {
         return false;
     }
 
     ENetAddress address;
     address.host = ENET_HOST_ANY;
-    address.port = port;
+    address.port = limits.port;
 
-    impl_->host =
-        enet_host_create(&address, max_clients + 2u, channel_count, 0, 0);
+    impl_->host = enet_host_create(&address, limits.max_clients + 2u,
+                                   channel_count, 0, 0);
 
     if (impl_->host == nullptr) {
         return false;
@@ -182,8 +184,7 @@ ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
         return nullptr;
     }
 
-    const auto peers =
-        std::views::counted(enet_host->peers, enet_host->peerCount);
+    const std::span<ENetPeer> peers(enet_host->peers, enet_host->peerCount);
 
     const auto live = [peer_id](const ENetPeer &peer) {
         if (peer.state == ENET_PEER_STATE_DISCONNECTED ||
@@ -344,16 +345,16 @@ void host::flush() {
     }
 }
 
-bool host::send(std::uint32_t peer, std::uint32_t type, const void *data,
-                std::size_t size, std::uint32_t channel) {
+bool host::send(message_target target, const void *data, std::size_t size,
+                std::uint32_t channel) {
     if (impl_->host == nullptr || size > max_packet_payload ||
         (size > 0 && data == nullptr) || channel >= channel_count) {
         return false;
     }
 
-    ENetPeer *target = find_peer(impl_->host, peer);
+    ENetPeer *peer = find_peer(impl_->host, target.peer);
 
-    if (target == nullptr) {
+    if (peer == nullptr) {
         return false;
     }
 
@@ -367,7 +368,7 @@ bool host::send(std::uint32_t peer, std::uint32_t type, const void *data,
     }
 
     message_header header;
-    header.type = type;
+    header.type = target.type;
     header.size = static_cast<std::uint32_t>(size);
     std::memcpy(packet->data, &header, sizeof(header));
 
@@ -376,7 +377,7 @@ bool host::send(std::uint32_t peer, std::uint32_t type, const void *data,
                     data, size);
     }
 
-    if (enet_peer_send(target, static_cast<enet_uint8>(channel), packet) != 0) {
+    if (enet_peer_send(peer, static_cast<enet_uint8>(channel), packet) != 0) {
         enet_packet_destroy(packet);
         return false;
     }
@@ -418,13 +419,13 @@ void host::disconnect_all() {
         return;
     }
 
-    std::ranges::for_each(
-        std::views::counted(impl_->host->peers, impl_->host->peerCount),
-        [](ENetPeer &peer) {
-            if (peer.state == ENET_PEER_STATE_CONNECTED) {
-                enet_peer_disconnect(&peer, 0);
-            }
-        });
+    const std::span<ENetPeer> peers(impl_->host->peers, impl_->host->peerCount);
+
+    std::ranges::for_each(peers, [](ENetPeer &peer) {
+        if (peer.state == ENET_PEER_STATE_CONNECTED) {
+            enet_peer_disconnect(&peer, 0);
+        }
+    });
 
     enet_host_flush(impl_->host);
 }

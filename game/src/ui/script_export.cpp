@@ -230,8 +230,9 @@ void start_export(core::state &game, video_export_session &session) {
     dialog's opacity, so a fading dialog dims it and ignores its input. */
 void draw_choice_row(frame_state &frame, panel_block &block,
                      const row_boxes &row, std::string_view label_text,
-                     const std::vector<std::string> &options, int &selected,
-                     bool &open, engine::ui::widget_id id, float opacity) {
+                     const std::vector<std::string> &options,
+                     engine::ui::widget_id id, dropdown_state &choice,
+                     float opacity) {
     field_label(frame, row.label, label_text, opacity);
 
     if (options.empty()) {
@@ -239,23 +240,24 @@ void draw_choice_row(frame_state &frame, panel_block &block,
     }
 
     const int shown =
-        std::clamp(selected, 0, static_cast<int>(options.size()) - 1);
+        std::clamp(choice.selected, 0, static_cast<int>(options.size()) - 1);
 
-    dropdown_state state{open, shown};
+    dropdown_state state{choice.open, shown};
 
     dropdown_field(
         frame, id, row.control, options, state,
-        [&selected](int picked) { selected = picked; }, true, opacity);
+        [&choice](int picked) { choice.selected = picked; }, true, opacity);
 
-    open = state.open;
-    block.cover(open, row.control, options.size());
+    choice.open = state.open;
+    block.cover(state.open, row.control, options.size());
 }
 
 void draw_path_row(frame_state &frame, core::state &game, const rect &control,
                    video_export_session &session, float opacity) {
     const std::string_view browse = engine::i18n::tr(key::videoExportBrowse);
 
-    const float browse_width = std::max(96.0f, button_width(frame, browse, 16));
+    const float browse_width =
+        std::max(96.0f, button_width(frame, browse, {16}));
 
     const rect browse_box{control.x + control.w - browse_width, control.y,
                           browse_width, control.h};
@@ -267,11 +269,11 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
 
     frame.draw->fill_rounded(path_box,
                              engine::ui::theme::input.scaled_alpha(opacity),
-                             engine::ui::corners{radius});
+                             engine::ui::uniform_corners(radius));
 
-    frame.draw->stroke(path_box,
-                       engine::ui::theme::border.scaled_alpha(opacity),
-                       engine::ui::corners{radius}, engine::ui::theme::stroke);
+    frame.draw->stroke(
+        path_box, engine::ui::theme::border.scaled_alpha(opacity),
+        engine::ui::uniform_corners(radius), engine::ui::theme::stroke);
 
     std::string shown;
 
@@ -307,21 +309,29 @@ void draw_setting_rows(frame_state &frame, core::state &game,
 
     const row_boxes resolution_row = split_row(content, top);
 
+    dropdown_state resolution{session.resolution_open, session.resolution};
+
     draw_choice_row(frame, block, resolution_row,
                     engine::i18n::tr(key::videoExportResolution),
-                    labels().resolutions, session.resolution,
-                    session.resolution_open,
-                    widget_key("video-export-resolution"), opacity);
+                    labels().resolutions, widget_key("video-export-resolution"),
+                    resolution, opacity);
+
+    session.resolution_open = resolution.open;
+    session.resolution = resolution.selected;
 
     top += engine::ui::row_height + row_gap;
 
     const row_boxes frame_rate_row = split_row(content, top);
 
+    dropdown_state frame_rate{session.frame_rate_open, session.frame_rate};
+
     draw_choice_row(frame, block, frame_rate_row,
                     engine::i18n::tr(key::videoExportFrameRate),
-                    labels().frame_rates, session.frame_rate,
-                    session.frame_rate_open, widget_key("video-export-fps"),
-                    opacity);
+                    labels().frame_rates, widget_key("video-export-fps"),
+                    frame_rate, opacity);
+
+    session.frame_rate_open = frame_rate.open;
+    session.frame_rate = frame_rate.selected;
 
     top += engine::ui::row_height + row_gap;
 
@@ -360,11 +370,16 @@ void draw_settings_footer(core::state &game, video_export_session &session,
                           engine::ui::theme::modal_footer_height,
                       content.w, engine::ui::theme::modal_footer_height};
 
-    const dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(key::videoExportStart),
-        engine::i18n::tr(key::commonCancel), true, !session.path.empty(),
-        opacity, widget_key("export-dialog-confirm"),
-        widget_key("export-dialog-cancel"));
+    const dialog_action action =
+        dialog_footer(frame, footer,
+
+                      {engine::i18n::tr(key::videoExportStart),
+                       engine::i18n::tr(key::commonCancel)},
+
+                      {true, !session.path.empty(), opacity},
+
+                      widget_key("export-dialog-confirm"),
+                      widget_key("export-dialog-cancel"));
 
     if (action == dialog_action::Confirm) {
         if (target_exists(session.path)) {

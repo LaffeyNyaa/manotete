@@ -48,15 +48,21 @@ struct voice_channel {
     the lock. */
 void mix_voices(audio_state &state, float *buffer, std::size_t frames);
 
-/** Appends one chunk to the newest utterance that `speaker` queued under
+/** Names one utterance of one speaker. The two ids share a type and always
+    arrive together, so one swapped pair would silently re-route a voice. */
+struct voice_identity {
+    std::uint32_t speaker = 0;
+    std::uint32_t utterance = 0;
+};
+
+/** Appends one chunk to the newest utterance that `identity` names under
     `owner`, or queues a new one; the caller must not hold the lock.
     `source_scene` is negative when the speaking player's scene is unknown. A
     channel belongs to one speaker and one owner, so stopping one owner never
     silences another owner's voice. */
-void append_voice(audio_state &state, std::uint32_t speaker,
-                  std::uint32_t utterance, const clip &chunk,
-                  const float source_position[3], bool last, int source_scene,
-                  bool source_indoor_echo, const void *owner);
+void append_voice(audio_state &state, const voice_identity &identity,
+                  const clip &chunk, const float source_position[3], bool last,
+                  int source_scene, bool source_indoor_echo, const void *owner);
 
 /** Queues one complete already-decoded clip centered from the listener under
     `owner`; the caller must not hold the lock. It bypasses distance, floor and
@@ -75,6 +81,6 @@ void set_voice_volume(audio_state &state, float volume);
 
 /** Sets the listener pose used by every following mix frame. A negative
     `listener_scene` disables scene-based reverberation. */
-void set_listener(audio_state &state, const float position[3], float yaw,
+void set_listener(audio_state &state, const voice_listener &listener,
                   int listener_scene = -1, bool listener_indoor_echo = false);
 } // namespace manotete::engine::media::audio_detail

@@ -22,7 +22,10 @@ state_guard lock_state(audio_state &state) {
     return state_guard{state.lock};
 }
 
+/** Signature is pinned by SDL_AudioStreamCallback: the adjacent int pair is
+    part of the C ABI, so bundling it would break the registration. */
 void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
+                       // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
                        int additional_amount, int total_amount) {
     static_cast<void>(total_amount);
 

@@ -4,11 +4,13 @@
 #include <exception>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/entity_paths.h"
@@ -31,7 +33,11 @@ read_document(const std::string &directory, const char *file_name) {
         if (!root.is_discarded()) {
             return root;
         }
-    } catch (const std::exception &) {
+    } catch (const std::exception &error) {
+        // An unreadable document reads as absent, so its reason must reach the
+        // log or a damaged entity file is invisible.
+        engine::core::log_warning(engine::i18n::key::logUnexpectedError,
+                                  error.what());
     }
 
     return std::nullopt;
@@ -41,9 +47,9 @@ read_document(const std::string &directory, const char *file_name) {
 namespace {
 using json = nlohmann::ordered_json;
 
-character reset_character(const std::string &id) {
+character reset_character(std::string_view id) {
     character character_data;
-    character_data.id = id;
+    character_data.id = std::string(id);
 
     character_data.name =
         std::string(engine::i18n::tr(engine::i18n::key::characterNew));
@@ -54,9 +60,9 @@ character reset_character(const std::string &id) {
     return character_data;
 }
 
-map reset_map(const std::string &id) {
+map reset_map(std::string_view id) {
     map map_data;
-    map_data.id = id;
+    map_data.id = std::string(id);
     map_data.name = std::string(engine::i18n::tr(engine::i18n::key::mapNew));
     map_data.spawn_scene = -1;
     return map_data;
@@ -64,7 +70,7 @@ map reset_map(const std::string &id) {
 
 /** The folder is the entity's id; a differing JSON id only marks paths that
     still carry the old prefix. */
-bool parse_character(const std::string &directory, const std::string &dir_id,
+bool parse_character(const std::string &directory, std::string_view dir_id,
                      character &out, bool &repaired) {
     const std::optional<json> document =
         storage_detail::read_document(directory, "character.json");
@@ -224,15 +230,17 @@ bool parse_character(const std::string &directory, const std::string &dir_id,
     }
 
     if (!stored_id.empty() && stored_id != dir_id) {
-        rewrite_character_paths(character_data, stored_id, dir_id);
+        rewrite_character_paths(character_data,
+                                {stored_id, std::string(dir_id)});
+
         repaired = true;
     }
 
     return true;
 }
 
-bool parse_map(const std::string &directory, const std::string &dir_id,
-               map &out, bool &repaired) {
+bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
+               bool &repaired) {
     const std::optional<json> document =
         storage_detail::read_document(directory, "map.json");
 
@@ -296,7 +304,7 @@ bool parse_map(const std::string &directory, const std::string &dir_id,
                     ? scene_name->get<std::string>()
                     : std::string(
                           engine::i18n::tr(engine::i18n::key::labelScene)),
-                0.0f, 0.0f, 0.0f, 0.0f);
+                {{0.0f, 0.0f, 0.0f}, 0.0f});
 
             if (scene_index < 0) {
                 continue;
@@ -415,7 +423,7 @@ bool parse_map(const std::string &directory, const std::string &dir_id,
     }
 
     if (!stored_id.empty() && stored_id != dir_id) {
-        rewrite_map_paths(map_data, stored_id, dir_id);
+        rewrite_map_paths(map_data, {stored_id, std::string(dir_id)});
         repaired = true;
     }
 

@@ -104,16 +104,31 @@ void request_probe(server_state &state, std::size_t map_index) {
     auto slot = std::make_shared<std::atomic<std::uint64_t>>(probe_open);
     probe.length_ms = slot;
 
+    /** The task pool copies and destroys a submitted closure on a worker where
+        nothing may throw, so a closure may only hold pointer-sized state: the
+        path travels as shared storage, never as a captured string. */
+    auto want_path = std::make_shared<std::string>(path);
+
     bool submitted = false;
 
     if (session_data.hashes != nullptr) {
-        submitted = session_data.hashes->submit([slot, path] {
-            const double seconds = engine::media::music_length_seconds(path);
+        submitted = session_data.hashes->submit([slot, want_path] {
+            /** The worker thread has no caller to unwind into, so nothing it
+                runs may escape here; a probe that failed to compute reads as
+                the zero length an unreadable file already yields. */
+            std::uint64_t milliseconds = 0;
 
-            const std::uint64_t milliseconds =
-                seconds > 0.0
-                    ? static_cast<std::uint64_t>(std::llround(seconds * 1000.0))
-                    : 0U;
+            try {
+                const double seconds =
+                    engine::media::music_length_seconds(*want_path);
+
+                if (seconds > 0.0) {
+                    milliseconds = static_cast<std::uint64_t>(
+                        std::llround(seconds * 1000.0));
+                }
+            } catch (const std::exception &) {
+                milliseconds = 0;
+            }
 
             slot->store(milliseconds, std::memory_order_release);
         });

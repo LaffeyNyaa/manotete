@@ -43,26 +43,22 @@ void offer_bot_character(session &session_data) {
 
     queue_offer(session_data,
                 std::format("characters/{}/character.json", found->id),
-                static_cast<std::uint8_t>(resource_kind::CharacterJson), owner);
+                resource_kind::CharacterJson, owner);
 
     for (const data::expression &entry : found->expressions) {
-        queue_offer(session_data, entry.sprite,
-                    static_cast<std::uint8_t>(resource_kind::CharacterSprite),
+        queue_offer(session_data, entry.sprite, resource_kind::CharacterSprite,
                     owner);
     }
 
     if (!found->voice.empty()) {
-        queue_offer(session_data, found->voice,
-                    static_cast<std::uint8_t>(resource_kind::CharacterVoice),
+        queue_offer(session_data, found->voice, resource_kind::CharacterVoice,
                     owner);
     }
 
     for (const data::preset &preset_data : found->presets) {
         if (!preset_data.voice.empty()) {
-            queue_offer(
-                session_data, preset_data.voice,
-                static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice),
-                owner);
+            queue_offer(session_data, preset_data.voice,
+                        resource_kind::CharacterPresetVoice, owner);
         }
     }
 
@@ -79,15 +75,15 @@ void send_bot_list_request(session &session_data) {
     client_send(session_data, msg::BotListRequest, &request, sizeof(request));
 }
 
-void send_bot_history_request(session &session_data, std::uint32_t player_id,
-                              std::uint32_t before_ordinal) {
-    message_bot_request request{};
-    request.player_id = player_id;
-    request.before_ordinal = before_ordinal;
-    request.count = bot_history_page;
+void send_bot_history_request(session &session_data,
+                              const play::bot_history_ref &request) {
+    message_bot_request message{};
+    message.player_id = request.player_id;
+    message.before_ordinal = request.ordinal;
+    message.count = bot_history_page;
 
-    client_send(session_data, msg::BotHistoryRequest, &request,
-                sizeof(request));
+    client_send(session_data, msg::BotHistoryRequest, &message,
+                sizeof(message));
 }
 
 void handle_bot_list(session &session_data, const message_bot_list &list) {

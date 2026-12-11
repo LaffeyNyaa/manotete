@@ -33,8 +33,11 @@ engine::core::background_task_set &voice_decoders(script_state &state) {
 }
 } // namespace
 
-/** One in-flight decode shared with its worker; `done` publishes the result. */
+/** One in-flight decode shared with its worker; `done` publishes the result.
+    The path travels inside the job so the worker closure captures only the
+    shared pointer, which the task pool can copy without a throwing move. */
 struct preview_voice_job {
+    std::string path;
     engine::media::clip clip;
     bool ok = false;
     std::atomic<bool> done{false};
@@ -76,11 +79,11 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
     }
 
     auto job = std::make_shared<preview_voice_job>();
-    const std::string path = game.data->path(relative);
+    job->path = game.data->path(relative);
 
-    const bool started = voice_decoders(state).start([job, path] {
+    const bool started = voice_decoders(state).start([job] {
         try {
-            job->clip = engine::media::decode(path);
+            job->clip = engine::media::decode(job->path);
             job->ok = job->clip.sample_rate > 0 && !job->clip.samples.empty();
         } catch (const std::exception &) {
             job->ok = false;
@@ -98,9 +101,9 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
 
     game.audio->stop_voices(&preview_voice_owner);
 
-    const float position[3] = {0.0f, 0.0f, 0.0f};
+    const engine::media::voice_listener listener;
 
-    game.audio->set_listener(position, 0.0f, scene.index, scene.indoor_echo);
+    game.audio->set_listener(listener, scene.index, scene.indoor_echo);
 
     state.voice_source_scene = scene.index;
 

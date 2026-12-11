@@ -170,7 +170,7 @@ void key_backspace(text_area_session &session) {
 
     text_area_record(session);
 
-    if (erase_previous_codepoint(session.text, state.caret, state.anchor)) {
+    if (erase_previous_codepoint(session.text, state)) {
         session.result.changed = true;
         session.moved = true;
     }
@@ -207,7 +207,7 @@ void insert_typed_text(text_area_session &session, std::string_view incoming) {
 }
 
 void key_select_all(text_area_session &session) {
-    select_all(session.text, session.state.caret, session.state.anchor);
+    select_all(session.text, session.state);
 
     session.moved = true;
 }
@@ -240,7 +240,7 @@ void key_undo(text_area_session &session) {
         return;
     }
 
-    text_area_replay(session, state.undo, state.redo);
+    text_area_replay(session, true);
 }
 
 void key_redo(text_area_session &session) {
@@ -250,7 +250,7 @@ void key_redo(text_area_session &session) {
         return;
     }
 
-    text_area_replay(session, state.redo, state.undo);
+    text_area_replay(session, false);
 }
 } // namespace
 

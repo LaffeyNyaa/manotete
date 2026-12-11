@@ -82,7 +82,7 @@ bool fail_text(std::string &error, const std::string &detail,
     holds every event and the partial manifest keeps whatever the session that
     crashed already wrote, including the versions the legacy voice pairing
     needs, so only a missing or zero version takes this build's value. */
-bool finalize_recording(const std::string &directory, const std::string &name,
+bool finalize_recording(const std::string &directory, std::string_view name,
                         const manifest *partial, manifest &out,
                         std::string &error) {
     std::vector<event> events;
@@ -103,7 +103,7 @@ bool finalize_recording(const std::string &directory, const std::string &name,
         repaired.protocol_version = static_cast<int>(net::protocol_version);
     }
 
-    repaired.name = name;
+    repaired.name = std::string(name);
     repaired.recovered = true;
 
     const std::uint64_t duration = events.empty() ? 0 : events.back().time_ms;
@@ -245,7 +245,7 @@ void prune_short_recordings(
 }
 
 void prune_recordings(const std::string &root,
-                      const std::string &keep_directory) {
+                      std::string_view keep_directory) {
     std::vector<recording_info> entries = scan_root(root);
     std::vector<prune_candidate> candidates;
 

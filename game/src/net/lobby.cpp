@@ -23,7 +23,9 @@
 namespace manotete::game::net {
 namespace {
 void show_message(core::lobby_state &lobby, std::string_view key) {
-    editor::set_message(lobby.message.data(), engine::i18n::tr(key).data());
+    const std::string message(engine::i18n::tr(key));
+
+    editor::set_message(lobby.message.data(), message.c_str());
 }
 
 void prepare_characters(core::state &game) {

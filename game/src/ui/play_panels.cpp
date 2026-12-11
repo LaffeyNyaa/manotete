@@ -222,7 +222,9 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
             continue;
         }
 
-        const corners radius{engine::ui::theme::card_radius};
+        const corners radius =
+            engine::ui::uniform_corners(engine::ui::theme::card_radius);
+
         const rect card{x, y, character_card_width, character_card_height};
 
         frame.draw->fill_rounded(
@@ -281,8 +283,8 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
                          nickname_body, nickname_style);
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
-                                opacity);
+    engine::ui::scroll_area_end(frame, scroll_id, body,
+                                {content_height, offset}, opacity);
 }
 } // namespace
 

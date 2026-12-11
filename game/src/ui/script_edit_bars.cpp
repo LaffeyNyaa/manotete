@@ -133,7 +133,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         enabled[5] = bool(line_count > 0 && index + 1 < line_count);
     }
 
-    const float nav_width = button_width(frame, "<", 18, 10.0f);
+    const float nav_width = button_width(frame, "<", {18, 10.0f});
 
     const text_style readout_style = make_text_style(
         18, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -145,7 +145,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
     std::ranges::transform(op_labels, op_widths.begin(),
                            [&frame](std::string_view label) {
-                               return button_width(frame, label, 15, 10.0f);
+                               return button_width(frame, label, {15, 10.0f});
                            });
 
     const float total = 6.0f + nav_width + 6.0f + readout_width + 12.0f + 6.0f +

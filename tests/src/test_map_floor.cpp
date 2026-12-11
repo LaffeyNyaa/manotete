@@ -27,9 +27,9 @@ TEST_CASE("map floors remember the editor storey and empty scene by scene",
 
     SECTION("a map can be emptied scene by scene") {
         map value;
-        value.scene_add("a", 0.0f, 0.0f, 0.0f, 0.0f);
-        value.scene_add("b", 0.0f, floor_height, 0.0f, 0.0f);
-        value.scene_add("c", 0.0f, floor_height, 0.0f, 0.0f);
+        value.scene_add("a", {{0.0f, 0.0f, 0.0f}, 0.0f});
+        value.scene_add("b", {{0.0f, floor_height, 0.0f}, 0.0f});
+        value.scene_add("c", {{0.0f, floor_height, 0.0f}, 0.0f});
         value.scene_add_adjacent(1, 2);
         value.spawn_scene = 2;
         value.scene_remove(0);

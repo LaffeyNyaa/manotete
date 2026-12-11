@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "manotete/game/net/protocol.h"
 
@@ -82,8 +83,7 @@ void update_recording(core::state &game);
 
 /** Prunes the recordings root to the count and size limits, always keeping the
     newest recording and never removing `keep_directory`. Runs on a worker. */
-void prune_recordings(const std::string &root,
-                      const std::string &keep_directory);
+void prune_recordings(const std::string &root, std::string_view keep_directory);
 
 /** Finalizes recordings left behind by a crashed session, before the library
     is first shown. Runs on a worker. */

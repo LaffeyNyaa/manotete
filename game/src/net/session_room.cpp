@@ -140,9 +140,9 @@ void serve_room(session &session_data) {
                                    session_data.resources->entries());
 
         if (index < 0) {
-            index =
-                session_data.resources->add(entry.hash.data(), entry.size,
-                                            entry.owner, entry.kind, entry.rel);
+            index = session_data.resources->add(
+                entry.hash.data(), entry.size,
+                static_cast<resource_kind>(entry.kind), entry.owner, entry.rel);
 
             if (index < 0) {
                 continue;

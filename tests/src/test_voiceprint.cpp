@@ -28,9 +28,16 @@ sha256_digest digest_of(const char *text) {
     return sha256(text, std::strlen(text));
 }
 
-std::vector<float> voice_print(std::size_t count, float value) {
-    std::vector<float> embedding(count);
-    std::iota(embedding.begin(), embedding.end(), value);
+/** Ramp fixture: `count` floats from `value`, stepping by one. Bundled so a
+    length can never land in the start's slot at a call. */
+struct ramp_shape {
+    std::size_t count = 0;
+    float value = 0.0f;
+};
+
+std::vector<float> voice_print(const ramp_shape &shape) {
+    std::vector<float> embedding(shape.count);
+    std::iota(embedding.begin(), embedding.end(), shape.value);
     return embedding;
 }
 
@@ -39,7 +46,7 @@ voiceprint_entry make_entry(std::uint32_t revision, const std::string &sample,
     return voiceprint_entry{.revision = revision,
                             .sample = digest_of(sample.c_str()),
                             .model = digest_of(model.c_str()),
-                            .embedding = voice_print(count, 0.25f)};
+                            .embedding = voice_print({count, 0.25f})};
 }
 } // namespace
 
@@ -52,9 +59,13 @@ TEST_CASE("a voiceprint survives its file format and the encoder cache",
         const std::vector<std::uint8_t> bytes = voiceprint_encode(source);
         const auto parsed = voiceprint_decode(bytes.data(), bytes.size());
         REQUIRE(parsed.has_value());
-        REQUIRE(parsed->sample == source.sample);
-        REQUIRE(parsed->model == source.model);
-        REQUIRE(parsed->embedding == source.embedding);
+
+        if (parsed) {
+            REQUIRE(parsed->sample == source.sample);
+            REQUIRE(parsed->model == source.model);
+            REQUIRE(parsed->embedding == source.embedding);
+        }
+
         REQUIRE_FALSE(voiceprint_decode(nullptr, 0).has_value());
 
         REQUIRE_FALSE(
@@ -71,7 +82,7 @@ TEST_CASE("a voiceprint survives its file format and the encoder cache",
         const std::string user_dir = manotete::tests::make_temp_dir();
         const sha256_digest sample = digest_of("the sample");
         const sha256_digest model = digest_of("the model");
-        const std::vector<float> embedding = voice_print(64, 1.5f);
+        const std::vector<float> embedding = voice_print({64, 1.5f});
 
         {
             voiceprint_cache cache(user_dir);
@@ -94,7 +105,7 @@ TEST_CASE("a voiceprint survives its file format and the encoder cache",
         const sha256_digest sample = digest_of("sample");
         const sha256_digest model = digest_of("model");
         voiceprint_cache cache(user_dir);
-        cache.store(sample, model, voice_print(16, 0.5f));
+        cache.store(sample, model, voice_print({16, 0.5f}));
 
         const std::string path =
             join(cache.directory(), voiceprint_file_name(sample));

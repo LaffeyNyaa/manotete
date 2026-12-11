@@ -83,10 +83,10 @@ TEST_CASE("fnv1a matches its reference vectors and chains", "[core]") {
 
 TEST_CASE("approach and ease converge without overshooting", "[core]") {
     SECTION("one step never passes the target") {
-        REQUIRE(approach(0.0f, 10.0f, 0.5f, 2.0f) == Catch::Approx(1.0f));
-        REQUIRE(approach(0.0f, 10.0f, 100.0f, 2.0f) == 10.0f);
-        REQUIRE(approach(10.0f, 0.0f, 100.0f, 2.0f) == 0.0f);
-        REQUIRE(approach(5.0f, 9.0f, 0.0f, 100.0f) == 5.0f);
+        REQUIRE(approach(0.0f, {10.0f, 2.0f}, 0.5f) == Catch::Approx(1.0f));
+        REQUIRE(approach(0.0f, {10.0f, 2.0f}, 100.0f) == 10.0f);
+        REQUIRE(approach(10.0f, {0.0f, 2.0f}, 100.0f) == 0.0f);
+        REQUIRE(approach(5.0f, {9.0f, 100.0f}, 0.0f) == 5.0f);
     }
 
     SECTION("approach lands on the target") {
@@ -94,7 +94,7 @@ TEST_CASE("approach and ease converge without overshooting", "[core]") {
         bool monotonic = true;
 
         for (int step = 0; step < 100 && value != 7.5f; ++step) {
-            const float next = approach(value, 7.5f, 0.016f, 60.0f);
+            const float next = approach(value, {7.5f, 60.0f}, 0.016f);
 
             monotonic = monotonic && next >= value && next <= 7.5f;
             value = next;

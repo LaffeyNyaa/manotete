@@ -61,12 +61,22 @@ std::string_view script_counts(play_state &state,
     return state.script_counts;
 }
 
+/** Where the detail lines start and how visible they are; a struct so the two
+    floats cannot trade places. */
+struct details_lines {
+    float top = 0.0f;
+    float opacity = 1.0f;
+};
+
 /** The name, the counts and the status of the selected script, each one row
     below the previous; returns the top of the next row. */
 float draw_script_details_lines(frame_state &frame, play_state &state,
                                 const play::script_entry *selected,
                                 std::string_view playing, const rect &details,
-                                float top, float opacity) {
+                                const details_lines &lines) {
+    const float top = lines.top;
+    const float opacity = lines.opacity;
+
     text_style name_style = engine::ui::make_text_style(
         theme::section_size,
         (selected != nullptr ? theme::body_text : theme::secondary)
@@ -158,8 +168,7 @@ void draw_script_teleport(frame_state &frame, play_state &state,
 
     const int teleport_picked = dropdown_animated(
         frame, widget_key("play-script-teleport"), teleport_control,
-        state.script_teleport_options, teleport_dropdown.selected,
-        teleport_dropdown.open, opacity);
+        state.script_teleport_options, teleport_dropdown, opacity);
 
     state.script_teleport_dropdown_open = teleport_dropdown.open;
 
@@ -241,7 +250,7 @@ void draw_script_details_pane(frame_state &frame, play_state &state,
                        action_box.y - script_pane_gap - pane_body.y};
 
     const float details_top = draw_script_details_lines(
-        frame, state, selected, playing, details, details.y, opacity);
+        frame, state, selected, playing, details, {details.y, opacity});
 
     draw_script_teleport(frame, state, details, details_top, ready, playing,
                          opacity);

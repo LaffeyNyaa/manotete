@@ -66,8 +66,10 @@ class capture_journal {
     void update(std::uint64_t now_ticks);
 
     /** Saves the journal tail, the final manifest and the done marker once
-        every queued job finished. */
-    void finish(std::int64_t end_ms, std::uint64_t fallback_duration_ms);
+        every queued job finished. The fallback duration is what the manifest
+        carries when the journal recorded nothing to measure against. */
+    void finish(std::int64_t end_ms,
+                std::chrono::milliseconds fallback_duration);
 
     bool finished() const;
 

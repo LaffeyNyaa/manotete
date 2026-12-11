@@ -79,9 +79,15 @@ struct central_record {
     std::string name;
 };
 
+/** What compressing one entry yields. The size stays wider than the ZIP field
+    so an oversized entry reads as a rejected length, never as a wrapped one. */
+struct compressed_entry {
+    std::uint32_t crc;
+    std::uint64_t compressed_size;
+};
+
 bool compress_entry(zip_writer &writer, const std::uint8_t *data,
-                    std::size_t size, std::uint32_t &crc,
-                    std::uint64_t &compressed_size) {
+                    std::size_t size, compressed_entry &outcome) {
     z_stream stream{};
 
     if (deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
@@ -90,8 +96,8 @@ bool compress_entry(zip_writer &writer, const std::uint8_t *data,
     }
 
     std::vector<std::uint8_t> output(chunk_size);
-    crc = crc32(0L, Z_NULL, 0);
-    compressed_size = 0;
+    outcome.crc = crc32(0L, Z_NULL, 0);
+    outcome.compressed_size = 0;
     bool ok = true;
 
     const auto emit = [&](std::size_t produced) {
@@ -99,8 +105,8 @@ bool compress_entry(zip_writer &writer, const std::uint8_t *data,
             return true;
         }
 
-        if (compressed_size + produced > max_u32) {
-            compressed_size = static_cast<std::uint64_t>(max_u32) + 1;
+        if (outcome.compressed_size + produced > max_u32) {
+            outcome.compressed_size = static_cast<std::uint64_t>(max_u32) + 1;
             return false;
         }
 
@@ -108,7 +114,7 @@ bool compress_entry(zip_writer &writer, const std::uint8_t *data,
             return false;
         }
 
-        compressed_size += produced;
+        outcome.compressed_size += produced;
         return true;
     };
 
@@ -122,7 +128,10 @@ bool compress_entry(zip_writer &writer, const std::uint8_t *data,
             const_cast<std::uint8_t *>(data + offset));
 
         stream.avail_in = static_cast<uInt>(take);
-        crc = crc32(crc, stream.next_in, static_cast<uInt>(take));
+
+        outcome.crc =
+            crc32(outcome.crc, stream.next_in, static_cast<uInt>(take));
+
         offset += take;
 
         do {
@@ -256,13 +265,12 @@ bool write_zip(const std::string &path, const std::vector<entry> &entries) {
             break;
         }
 
-        std::uint32_t crc = 0;
-        std::uint64_t compressed_size = 0;
+        compressed_entry outcome{.crc = 0, .compressed_size = 0};
 
-        if (!compress_entry(writer, item.bytes.data(), item.bytes.size(), crc,
-                            compressed_size)) {
+        if (!compress_entry(writer, item.bytes.data(), item.bytes.size(),
+                            outcome)) {
             failure =
-                compressed_size > max_u32
+                outcome.compressed_size > max_u32
                     ? "compressed entry exceeds 4 GiB, ZIP64 is unsupported: " +
                           item.name
                     : "compress entry: " + item.name;
@@ -272,10 +280,10 @@ bool write_zip(const std::string &path, const std::vector<entry> &entries) {
 
         std::array<std::uint8_t, 16> descriptor = {};
         core::put_u32_le(descriptor.data(), descriptor_signature);
-        core::put_u32_le(descriptor.data() + 4, crc);
+        core::put_u32_le(descriptor.data() + 4, outcome.crc);
 
         core::put_u32_le(descriptor.data() + 8,
-                         static_cast<std::uint32_t>(compressed_size));
+                         static_cast<std::uint32_t>(outcome.compressed_size));
 
         core::put_u32_le(descriptor.data() + 12,
                          static_cast<std::uint32_t>(item.bytes.size()));
@@ -285,10 +293,11 @@ bool write_zip(const std::string &path, const std::vector<entry> &entries) {
             break;
         }
 
-        records.push_back({crc, static_cast<std::uint32_t>(compressed_size),
-                           static_cast<std::uint32_t>(item.bytes.size()),
-                           static_cast<std::uint32_t>(local_offset),
-                           item.name});
+        records.push_back(
+
+            {outcome.crc, static_cast<std::uint32_t>(outcome.compressed_size),
+             static_cast<std::uint32_t>(item.bytes.size()),
+             static_cast<std::uint32_t>(local_offset), item.name});
     }
 
     if (failure.empty()) {

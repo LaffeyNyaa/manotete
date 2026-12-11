@@ -145,8 +145,9 @@ void log_wait(server_state &state, const accept_view &view, std::uint64_t now) {
 }
 } // namespace
 
-void send_cooldown(server_state &state, std::uint32_t peer_id,
-                   std::int32_t scene) {
+void send_cooldown(server_state &state, const server_peer &peer) {
+    const std::int32_t scene = peer.info.scene;
+
     message_cooldown cooldown{};
     cooldown.scene = scene;
 
@@ -162,7 +163,7 @@ void send_cooldown(server_state &state, std::uint32_t peer_id,
             std::min<std::uint64_t>(remaining, server_chat_cooldown_ms));
     }
 
-    state.send(peer_id, msg::Cooldown, &cooldown, sizeof(cooldown));
+    state.send(peer.id, msg::Cooldown, &cooldown, sizeof(cooldown));
 }
 
 bool accept_pending(const server_state &state) {
@@ -255,7 +256,7 @@ void try_accept(server_state &state) {
 
     for (server_peer &peer : state.peers) {
         if (peer.hello && peer.ingame) {
-            send_cooldown(state, peer.id, peer.info.scene);
+            send_cooldown(state, peer);
         }
     }
 

@@ -143,7 +143,7 @@ void clipboard_key(const key_event &key, std::string &text, widget_state &state,
 
     switch (key.keycode) {
     case SDLK_A:
-        select_all(text, state.caret, state.anchor);
+        select_all(text, state);
         return;
 
     case SDLK_V: {
@@ -310,7 +310,7 @@ bool begin_pointer(frame_state &frame, widget_id id, widget_state &state,
     the composition it is composing unless the password hides it, and the caret
     at `caret`. */
 void draw_field(frame_state &frame, widget_id id, const rect &box,
-                const rect &content, widget_state &state,
+                widget_state &state, const rect &content,
                 std::string_view shown, const text_style &style, bool password,
                 const std::string &text, float caret, const caret_paint &paint,
                 bool focused, float alpha) {
@@ -395,7 +395,7 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     // The screen can replace the text while the field is focused, so the
     // offsets have to be clamped before an erase relies on them.
-    clamp_text_offsets(text, state.caret, state.anchor);
+    clamp_text_offsets(text, state);
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
@@ -438,7 +438,7 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
 
     follow_caret(state, caret_x, content.w);
 
-    draw_field(frame, id, box, content, state, shown, style, password, text,
+    draw_field(frame, id, box, state, content, shown, style, password, text,
                caret_x - state.scroll, paint, focused, alpha);
 
     return result;

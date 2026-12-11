@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <span>
 #include <string>
 
 #include "manotete/engine/media/audio.h"
@@ -88,8 +89,8 @@ void handle_chat_message(session &session_data, std::uint32_t type,
         }
 
         retain_voice_chunk(session_data, message->utterance,
-                           static_cast<int>(message->sample_rate),
-                           clip.samples.data(), clip.samples.size(), last);
+                           std::span<const float>(clip.samples),
+                           static_cast<int>(message->sample_rate), last);
 
         /** A script's voice belongs to no player position: every listener hears
             it where it stands, although the host synthesizes it in its own

@@ -42,7 +42,7 @@ void draw_progress(frame_state &frame, const net::session &current) {
     const float height = title_height + track_gap + track_height + detail_gap +
                          detail_height + sync_detail_height + error_height;
 
-    const rect panel = lobby_panel_box(frame, height, loading_padding);
+    const rect panel = lobby_panel_box(frame, {height, loading_padding});
 
     draw_lobby_panel(frame, panel, 1.0f);
 

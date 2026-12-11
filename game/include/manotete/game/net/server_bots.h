@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/engine/online/chat.h"
@@ -30,12 +31,19 @@ struct bot_context_entry {
     std::uint32_t ordinal = 0;
 };
 
+/** The speaker and text of one entry as it is pushed; a struct so the two
+    views can never be handed over in each other's place. */
+struct bot_entry_speech {
+    std::string_view speaker;
+    std::string_view text;
+};
+
 /** The host-side byte budget of one bot's context. The provider transcript
     already holds everything folded, so the room only needs the unfolded tail
     the next fold still has to read plus a capped slice of the admin window's
     history, never the whole conversation; the budget counts the entry object
     plus its speaker and text bytes. */
-inline constexpr std::size_t bot_context_bytes = 512 * 1024;
+inline constexpr std::size_t bot_context_bytes = std::size_t{512} * 1024;
 
 /** The ceiling one unfolded tail may reach. The fold budget above sizes the
     host's copy, while a tail no call has folded yet becomes one promptable user
@@ -45,6 +53,13 @@ inline constexpr std::size_t bot_unfolded_bytes = bot_context_bytes / 4;
 /** How many utterances one bot can owe silence to at once: preset voices
     stream beside the synthesized queue, so more than one can play together. */
 inline constexpr std::size_t bot_voice_wait_limit = 4;
+
+/** Where a heard utterance came from: which presence spoke and in which
+    scene. A struct so the id and the scene can never be passed swapped. */
+struct chat_source {
+    std::uint32_t speaker_id = 0;
+    std::int32_t scene = -1;
+};
 
 /** One utterance whose audio must finish before a bot's next call may open;
     the scene is the one the audio plays in, because its cooldown also delays
@@ -212,7 +227,7 @@ void bot_announce(server_state &state, const server_bot &bot);
 /** Appends one entry to a bot's context and forwards it to the admin
     windows; notice texts carry a localization key. */
 void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
-                    std::string_view speaker, std::string_view text);
+                    const bot_entry_speech &speech);
 
 /** Sends the whole bot list to one admin window that just asked for it. */
 void bot_announce_list(server_state &state, std::uint32_t to_peer);
@@ -238,9 +253,9 @@ void bot_update(server_state &state);
     follows the old immediate path. The heartbeat reset in the brain update
     deliberately runs before the finish that reaches here, so that
     self-scheduling can only shorten the fresh heartbeat. */
-void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
-                   std::int32_t scene, const std::string &speaker_name,
-                   const std::string &text, std::uint32_t utterance);
+void bot_hear_chat(server_state &state, const chat_source &source,
+                   const std::string &speaker_name, const std::string &text,
+                   std::uint32_t utterance);
 
 /** Feeds one host-wide broadcast to every bot in the room the way a heard
     utterance is kept, and lets one bot per scene answer it; a broadcast has

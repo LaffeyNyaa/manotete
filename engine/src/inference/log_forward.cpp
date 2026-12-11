@@ -160,7 +160,7 @@ void forward_log(manotete_log_level level, manotete_log_stage stage,
         const std::uint64_t packed = static_cast<std::uint64_t>(third);
 
         const float peak =
-            std::bit_cast<float>(static_cast<std::uint32_t>(packed >> 32));
+            std::bit_cast<float>(static_cast<std::uint32_t>(packed >> 32U));
 
         const float rms =
             std::bit_cast<float>(static_cast<std::uint32_t>(packed));

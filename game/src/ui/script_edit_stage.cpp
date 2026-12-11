@@ -30,16 +30,23 @@ int pacing_frames(double seconds, int frame_rate) {
     return std::max(1, static_cast<int>(std::ceil(seconds * frame_rate)));
 }
 
+/** Where a flat preview index lands in the script; a struct so the two out
+    indices cannot be handed to each other's place. */
+struct flat_place {
+    std::size_t scene = 0;
+    std::size_t line = 0;
+};
+
 /** The flat preview index as a scene and line index, without flattening the
     whole script every frame. */
 bool flat_line_location(const data::script_document &script, std::size_t index,
-                        std::size_t &scene, std::size_t &line) {
+                        flat_place &place) {
     for (std::size_t current = 0; current < script.scenes.size(); ++current) {
         const std::size_t count = script.scenes[current].lines.size();
 
         if (index < count) {
-            scene = current;
-            line = index;
+            place.scene = current;
+            place.line = index;
 
             return true;
         }
@@ -89,13 +96,12 @@ void draw_script_edit_stage(core::state &game) {
     const data::script_line *target_line = nullptr;
 
     if (preview && state.preview_line < state.preview_end) {
-        std::size_t scene = 0;
-        std::size_t line = 0;
+        flat_place place;
 
-        if (flat_line_location(*script, state.preview_line, scene, line)) {
-            target_scene = scene;
-            target_line_index = line;
-            target_line = line_at(*script, scene, line);
+        if (flat_line_location(*script, state.preview_line, place)) {
+            target_scene = place.scene;
+            target_line_index = place.line;
+            target_line = line_at(*script, place.scene, place.line);
         }
     } else if (!preview) {
         target_line = line_at(*script, target_scene, target_line_index);
@@ -146,10 +152,12 @@ void draw_script_edit_stage(core::state &game) {
 
     if (scene_changed) {
         if (preview) {
-            start_stage_fade(state, state.preview_shown_scene,
-                             state.preview_shown_line, state.stage_background);
+            start_stage_fade(
+                state, {state.preview_shown_scene, state.preview_shown_line},
+
+                state.stage_background);
         } else {
-            start_stage_fade(state, state.stage_scene, state.stage_line,
+            start_stage_fade(state, {state.stage_scene, state.stage_line},
                              state.stage_background);
         }
     }

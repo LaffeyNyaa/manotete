@@ -14,7 +14,7 @@
 
 namespace manotete::engine::ui {
 namespace {
-constexpr std::size_t read_chunk_size = 64 * 1024;
+constexpr std::size_t read_chunk_size = static_cast<std::size_t>(64u) * 1024u;
 
 /** `required` marks the body font: losing it leaves the interface with no text
     at all, so that failure is an error rather than a degradation. */

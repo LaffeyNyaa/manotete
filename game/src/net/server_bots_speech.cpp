@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -61,9 +62,9 @@ void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
     voice for it. The oldest wait makes room when the table is full, because a
     bot speaking faster than four overlapping voices is already out of the
     room's pacing. */
-void bot_voice_wait_push(server_bot &bot, std::uint32_t utterance,
-                         std::int32_t scene, std::uint64_t cooldown_end) {
-    if (utterance == 0) {
+void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
+                         std::uint64_t cooldown_end) {
+    if (wait.utterance == 0) {
         const std::uint64_t now = SDL_GetTicks();
 
         const std::uint64_t remaining =
@@ -82,7 +83,7 @@ void bot_voice_wait_push(server_bot &bot, std::uint32_t utterance,
         --bot.voice_wait_count;
     }
 
-    bot.voice_waits[bot.voice_wait_count++] = bot_voice_wait{utterance, scene};
+    bot.voice_waits[bot.voice_wait_count++] = wait;
 }
 
 /** Resolves the audio waits one bot still holds: every stream that drained
@@ -90,8 +91,7 @@ void bot_voice_wait_push(server_bot &bot, std::uint32_t utterance,
     latest real audio end plus the answer jitter. A stream the tracker can no
     longer resolve at all counts as drained, so a lost stream never leaves a
     bot mute. */
-void bot_resolve_voice_waits(server_state &state, server_bot &bot,
-                             std::uint64_t now) {
+void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
     if (bot.voice_wait_count == 0) {
         return;
     }
@@ -101,10 +101,11 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot,
 
     for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
         const bot_voice_wait wait = bot.voice_waits[index];
-        std::uint64_t finished_at = 0;
 
-        if (!server_detail::voice_stream_finished_at(state, wait.utterance, now,
-                                                     finished_at)) {
+        const std::optional<std::uint64_t> finished_at =
+            server_detail::voice_stream_finished_at(state, wait.utterance);
+
+        if (!finished_at.has_value()) {
             bot.voice_waits[kept++] = wait;
 
             continue;
@@ -113,7 +114,7 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot,
         latest = std::max(
             latest, state.cooldown_until[static_cast<std::size_t>(wait.scene)]);
 
-        latest = std::max(latest, finished_at);
+        latest = std::max(latest, *finished_at);
     }
 
     bot.voice_wait_count = kept;
@@ -158,8 +159,13 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
 
     const data::scene &listener = map.scenes[static_cast<std::size_t>(to)];
 
-    const engine::media::voice_gains gains = engine::media::compute_voice_gains(
-        source.position, listener.position, 0.0f, 1.0f);
+    const engine::media::voice_listener at_listener = {
+        .position = listener.position,
+        .yaw = 0.0f,
+    };
+
+    const engine::media::voice_gains gains =
+        engine::media::compute_voice_gains(source.position, at_listener, 1.0f);
 
     return gains.left > 0.0f || gains.right > 0.0f;
 }
@@ -245,27 +251,28 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
            state.owner->voice != nullptr &&
            assets::voice_source_available(
                state.owner->voice_backend.tts_online,
-               state.owner->voice_backend.online.tts_provider,
-               bot.character.voice, bot.character.fish_audio_voice);
+
+               {state.owner->voice_backend.online.tts_provider,
+                bot.character.voice, bot.character.fish_audio_voice});
 }
 
-void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
-                   std::int32_t scene, const std::string &speaker_name,
-                   const std::string &text, std::uint32_t utterance) {
+void bot_hear_chat(server_state &state, const chat_source &source,
+                   const std::string &speaker_name, const std::string &text,
+                   std::uint32_t utterance) {
     const data::map *map_data = server_map(state);
 
-    if (map_data == nullptr || scene < 0 ||
-        scene >= static_cast<std::int32_t>(max_scenes)) {
+    if (map_data == nullptr || source.scene < 0 ||
+        source.scene >= static_cast<std::int32_t>(max_scenes)) {
         return;
     }
 
-    const std::uint64_t cooldown_end = state.cooldown_until[scene];
+    const std::uint64_t cooldown_end = state.cooldown_until[source.scene];
 
     server_bot *speaker = nullptr;
     server_bot *first_in_scene = nullptr;
 
     for (server_bot &bot : state.bots) {
-        if (bot.player_id == speaker_id) {
+        if (bot.player_id == source.speaker_id) {
             speaker = &bot;
             continue;
         }
@@ -274,17 +281,17 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
             continue;
         }
 
-        if (!bot_scenes_audible(*map_data, bot.info.scene, scene)) {
+        if (!bot_scenes_audible(*map_data, bot.info.scene, source.scene)) {
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Heard, speaker_name, text);
+        bot_push_entry(state, bot, bot_entry_kind::Heard, {speaker_name, text});
 
         if (bot.call_running) {
             continue;
         }
 
-        if (bot.info.scene == scene) {
+        if (bot.info.scene == source.scene) {
             if (first_in_scene == nullptr ||
                 bot.player_id < first_in_scene->player_id) {
                 first_in_scene = &bot;
@@ -293,11 +300,12 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
             continue;
         }
 
-        bot_voice_wait_push(bot, utterance, scene, cooldown_end);
+        bot_voice_wait_push(bot, {utterance, source.scene}, cooldown_end);
     }
 
     if (first_in_scene != nullptr) {
-        bot_voice_wait_push(*first_in_scene, utterance, scene, cooldown_end);
+        bot_voice_wait_push(*first_in_scene, {utterance, source.scene},
+                            cooldown_end);
     }
 
     /* The speaker's own delivered utterance pulls in its next round the way
@@ -305,7 +313,7 @@ void bot_hear_chat(server_state &state, std::uint32_t speaker_id,
         runs before the finish that reaches here, so this shortening survives.
      */
     if (speaker != nullptr && !speaker->call_running) {
-        bot_voice_wait_push(*speaker, utterance, scene, cooldown_end);
+        bot_voice_wait_push(*speaker, {utterance, source.scene}, cooldown_end);
     }
 }
 
@@ -337,8 +345,8 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
 
     if (!bot_utterance_perceived(map_data, bot.info.scene, listener_scenes,
                                  bot_speech_synthesized(state, bot))) {
-        bot_push_entry(state, bot, bot_entry_kind::Notice, std::string_view{},
-                       "botsNoticeNobody");
+        bot_push_entry(state, bot, bot_entry_kind::Notice,
+                       {std::string_view{}, "botsNoticeNobody"});
 
         return bot_speak_outcome::NotPerceived;
     }
@@ -357,7 +365,7 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
         return bot_speak_outcome::Blocked;
     }
 
-    bot_hear_chat(state, bot.player_id, bot.info.scene, bot.character_name,
+    bot_hear_chat(state, {bot.player_id, bot.info.scene}, bot.character_name,
                   text, utterance);
 
     if (published_utterance != nullptr) {
@@ -368,19 +376,18 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
 }
 
 void bot_speech_update(server_state &state, server_bot &bot) {
-    const std::uint64_t now = SDL_GetTicks();
-
-    bot_resolve_voice_waits(state, bot, now);
+    bot_resolve_voice_waits(state, bot);
 
     if (!bot.pending_move) {
         return;
     }
 
     if (bot.pending_move_utterance != 0) {
-        std::uint64_t finished_at = 0;
+        const std::optional<std::uint64_t> finished_at =
+            server_detail::voice_stream_finished_at(state,
+                                                    bot.pending_move_utterance);
 
-        if (!server_detail::voice_stream_finished_at(
-                state, bot.pending_move_utterance, now, finished_at)) {
+        if (!finished_at.has_value()) {
             return;
         }
     }
@@ -460,8 +467,8 @@ void bot_hear_broadcast(server_state &state, const std::string &text) {
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Observed, std::string_view{},
-                       heard);
+        bot_push_entry(state, bot, bot_entry_kind::Observed,
+                       {std::string_view{}, heard});
 
         if (bot.call_running || bot.info.scene < 0 ||
             bot.info.scene >= static_cast<std::int32_t>(max_scenes)) {
@@ -495,7 +502,7 @@ void bot_hear_script_line(server_state &state, std::string_view name,
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Heard, name, text);
+        bot_push_entry(state, bot, bot_entry_kind::Heard, {name, text});
     }
 }
 
@@ -525,8 +532,8 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Observed, mover_name,
-                       observed);
+        bot_push_entry(state, bot, bot_entry_kind::Observed,
+                       {mover_name, observed});
     }
 }
 
@@ -538,7 +545,7 @@ void bot_observe_join(server_state &state, const std::string &name,
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
             bot_push_entry(state, bot, bot_entry_kind::Observed,
-                           std::string_view{}, observed);
+                           {std::string_view{}, observed});
         }
     }
 }
@@ -551,7 +558,7 @@ void bot_observe_leave(server_state &state, const std::string &name,
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
             bot_push_entry(state, bot, bot_entry_kind::Observed,
-                           std::string_view{}, observed);
+                           {std::string_view{}, observed});
         }
     }
 }

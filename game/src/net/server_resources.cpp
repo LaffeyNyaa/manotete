@@ -216,8 +216,8 @@ bool register_local_offer(session &session_data, server_state &state,
     resource->path = path;
 
     if (owned) {
-        owned_add(session_data, digest.data(), rel.c_str(), path.c_str(),
-                  static_cast<std::uint8_t>(kind), 0);
+        owned_add(session_data, digest.data(), rel.c_str(), path.c_str(), kind,
+                  0);
     }
 
     message_catalog_entry message{};

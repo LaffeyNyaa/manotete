@@ -264,8 +264,8 @@ startup_renames migrate_store(store &data) {
         }
 
         if (item.id != character_plan.desired[index]) {
-            rewrite_character_paths(item, item.id,
-                                    character_plan.desired[index]);
+            rewrite_character_paths(item,
+                                    {item.id, character_plan.desired[index]});
 
             item.id = character_plan.desired[index];
         }
@@ -282,7 +282,7 @@ startup_renames migrate_store(store &data) {
         }
 
         if (item.id != map_plan.desired[index]) {
-            rewrite_map_paths(item, item.id, map_plan.desired[index]);
+            rewrite_map_paths(item, {item.id, map_plan.desired[index]});
             item.id = map_plan.desired[index];
         }
 
@@ -303,8 +303,8 @@ startup_renames migrate_store(store &data) {
         }
 
         if (item.id != script_plan.desired[index]) {
-            rewrite_script_voice_paths(item, item.id,
-                                       script_plan.desired[index]);
+            rewrite_script_voice_paths(item,
+                                       {item.id, script_plan.desired[index]});
 
             item.id = script_plan.desired[index];
         }

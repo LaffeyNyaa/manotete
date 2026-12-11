@@ -12,17 +12,17 @@
 namespace manotete::engine::ui {
 using namespace widget_detail;
 
-bool frame_state::approach(float &value, float target, float speed) {
-    if (value == target) {
+bool frame_state::approach(float &value, const glide &goal) {
+    if (value == goal.target) {
         return false;
     }
 
-    const float step = dt * speed;
+    const float step = dt * goal.speed;
 
-    if (value < target) {
-        value = std::min(target, value + step);
+    if (value < goal.target) {
+        value = std::min(goal.target, value + step);
     } else {
-        value = std::max(target, value - step);
+        value = std::max(goal.target, value - step);
     }
 
     return true;
@@ -51,7 +51,7 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
     if (!focused) {
         state.caret_focused = false;
         state.caret_phase = 0.0f;
-        frame.approach(state.caret_opacity, 0.0f, fade_speed);
+        frame.approach(state.caret_opacity, {0.0f, fade_speed});
 
         return state.caret_opacity;
     }
@@ -109,15 +109,15 @@ bool pressable(frame_state &frame, widget_id id, const rect &box,
         state.enabled_known = true;
     }
 
-    frame.approach(state.enabled, enabled ? 1.0f : 0.0f, 6.5f);
+    frame.approach(state.enabled, {enabled ? 1.0f : 0.0f, 6.5f});
 
     const bool hot = frame.hot(box) && enabled;
 
-    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.hover, {hot ? 1.0f : 0.0f, hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, held && enabled ? 1.0f : 0.0f, press_speed);
+    frame.approach(state.press, {held && enabled ? 1.0f : 0.0f, press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
@@ -178,7 +178,7 @@ bool button(frame_state &frame, widget_id id, const rect &box,
 
     const float alpha = std::clamp(style.alpha, 0.0f, 1.0f);
 
-    const corners radius{theme::control_radius};
+    const corners radius = uniform_corners(theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
@@ -197,7 +197,7 @@ bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
         checked = !checked;
     }
 
-    const corners radius{theme::control_radius};
+    const corners radius = uniform_corners(theme::control_radius);
 
     color face;
 
@@ -260,11 +260,11 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 
     const float thumb_x = track.x + fraction * track.w;
 
-    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.hover, {hot ? 1.0f : 0.0f, hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, held ? 1.0f : 0.0f, press_speed);
+    frame.approach(state.press, {held ? 1.0f : 0.0f, press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
@@ -296,14 +296,16 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         with_state(theme::accent, theme::accent_hover, theme::accent_press,
                    state.hover, state.press);
 
-    frame.draw->fill_rounded(track, track_color, corners{track_height * 0.5f});
+    frame.draw->fill_rounded(
+
+        track, track_color, uniform_corners(track_height * 0.5f));
 
     frame.draw->fill_rounded(
 
         {track.x, track.y, std::max(0.0f, thumb_x - track.x - 1.0f),
          track_height},
 
-        filled, corners{track_height * 0.5f});
+        filled, uniform_corners(track_height * 0.5f));
 
     frame.draw->fill_rounded(
 
@@ -312,7 +314,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 
         with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
                    state.press),
-        corners{thumb_size * 0.5f});
+        uniform_corners(thumb_size * 0.5f));
 
     return changed;
 }
@@ -321,7 +323,7 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
          std::string_view label, bool selected) {
     widget_state &state = frame.state(id);
     const bool activated = pressable(frame, id, box, state, true);
-    const corners radius{theme::control_radius};
+    const corners radius = uniform_corners(theme::control_radius);
 
     color face = theme::control;
 
@@ -349,7 +351,7 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
         frame.draw->fill_rounded(
             {box.x + 8.0f, box.bottom() - 3.0f, box.w - 16.0f, 3.0f},
 
-            theme::accent, corners{1.5f});
+            theme::accent, uniform_corners(1.5f));
     }
 
     return activated;

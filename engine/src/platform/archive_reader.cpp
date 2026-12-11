@@ -139,24 +139,31 @@ void require_chunk(std::vector<std::uint8_t> &buffer) {
     }
 }
 
-bool inflate_entry(zip_reader &reader, std::uint16_t method,
-                   std::uint32_t compressed_size,
-                   std::uint32_t uncompressed_size, unpack_scratch &scratch,
-                   std::vector<std::uint8_t> &bytes, std::uint32_t &crc) {
+/** The two sizes one central-directory entry declares. Kept together because
+    they are the same width and only their mismatch, never a swap, exposes that
+    the pair was read in the wrong order. */
+struct entry_sizes {
+    std::uint32_t compressed;
+    std::uint32_t uncompressed;
+};
+
+bool inflate_entry(zip_reader &reader, std::uint16_t method, entry_sizes sizes,
+                   unpack_scratch &scratch, std::vector<std::uint8_t> &bytes,
+                   std::uint32_t &crc) {
     bytes.clear();
 
     bytes.reserve(static_cast<std::size_t>(
-        std::min<std::uint64_t>(uncompressed_size, chunk_size)));
+        std::min<std::uint64_t>(sizes.uncompressed, chunk_size)));
 
     crc = crc32(0L, Z_NULL, 0);
 
     if (method == method_stored) {
-        if (compressed_size != uncompressed_size) {
+        if (sizes.compressed != sizes.uncompressed) {
             return false;
         }
 
         require_chunk(scratch.input);
-        std::uint32_t remaining = compressed_size;
+        std::uint32_t remaining = sizes.compressed;
 
         while (remaining > 0) {
             const std::size_t take = static_cast<std::size_t>(
@@ -169,7 +176,8 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
             crc = crc32(crc, scratch.input.data(), static_cast<uInt>(take));
 
             bytes.insert(bytes.end(), scratch.input.begin(),
-                         scratch.input.begin() + take);
+                         scratch.input.begin() +
+                             static_cast<std::ptrdiff_t>(take));
 
             remaining -= static_cast<std::uint32_t>(take);
         }
@@ -185,7 +193,7 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
 
     require_chunk(scratch.input);
     require_chunk(scratch.output);
-    std::uint32_t remaining = compressed_size;
+    std::uint32_t remaining = sizes.compressed;
     bool ok = true;
     bool finished = false;
 
@@ -216,7 +224,7 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
             const std::size_t produced =
                 scratch.output.size() - stream.avail_out;
 
-            if (bytes.size() + produced > uncompressed_size) {
+            if (bytes.size() + produced > sizes.uncompressed) {
                 ok = false;
                 break;
             }
@@ -225,7 +233,8 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method,
                 crc32(crc, scratch.output.data(), static_cast<uInt>(produced));
 
             bytes.insert(bytes.end(), scratch.output.begin(),
-                         scratch.output.begin() + produced);
+                         scratch.output.begin() +
+                             static_cast<std::ptrdiff_t>(produced));
 
             if (status == Z_STREAM_END) {
                 finished = true;
@@ -339,8 +348,10 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         const std::uint16_t flags = core::get_u16_le(central + 8);
         const std::uint16_t method = core::get_u16_le(central + 10);
         const std::uint32_t expected_crc = core::get_u32_le(central + 16);
-        const std::uint32_t compressed_size = core::get_u32_le(central + 20);
-        const std::uint32_t uncompressed_size = core::get_u32_le(central + 24);
+
+        const entry_sizes sizes{.compressed = core::get_u32_le(central + 20),
+                                .uncompressed = core::get_u32_le(central + 24)};
+
         const std::uint16_t name_length = core::get_u16_le(central + 28);
         const std::uint16_t extra_length = core::get_u16_le(central + 30);
         const std::uint16_t comment_length = core::get_u16_le(central + 32);
@@ -352,7 +363,7 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
             return false;
         }
 
-        total_uncompressed += uncompressed_size;
+        total_uncompressed += sizes.uncompressed;
 
         if (total_uncompressed > max_uncompressed_bytes) {
             return false;
@@ -404,7 +415,7 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
 
         if ((local_flags & flag_encrypted) != 0 || local_method != method ||
             local_name_length != name_length ||
-            data_offset + compressed_size > reader.size()) {
+            data_offset + sizes.compressed > reader.size()) {
             return false;
         }
 
@@ -422,9 +433,8 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         std::vector<std::uint8_t> bytes;
         std::uint32_t actual_crc = 0;
 
-        if (!inflate_entry(reader, method, compressed_size, uncompressed_size,
-                           scratch, bytes, actual_crc) ||
-            actual_crc != expected_crc || bytes.size() != uncompressed_size) {
+        if (!inflate_entry(reader, method, sizes, scratch, bytes, actual_crc) ||
+            actual_crc != expected_crc || bytes.size() != sizes.uncompressed) {
             return false;
         }
 

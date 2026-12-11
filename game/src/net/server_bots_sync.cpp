@@ -164,7 +164,8 @@ void bot_take_role(server_state &state, server_bot &bot, server_role &role) {
     }
 
     for (const server_history_line &line : role.history) {
-        bot_push_entry(state, bot, bot_entry_kind::Heard, line.name, line.text);
+        bot_push_entry(state, bot, bot_entry_kind::Heard,
+                       {line.name, line.text});
     }
 }
 

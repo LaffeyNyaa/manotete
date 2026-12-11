@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -321,9 +322,10 @@ void stage_line(server_state &state) {
                state.owner->voice_synthesis && state.owner->voice != nullptr &&
                assets::voice_source_available(
                    state.owner->voice_backend.tts_online,
-                   state.owner->voice_backend.online.tts_provider,
-                   playback.speakers[line.speaker].voice,
-                   playback.speakers[line.speaker].fish_audio_voice)) {
+
+                   {state.owner->voice_backend.online.tts_provider,
+                    playback.speakers[line.speaker].voice,
+                    playback.speakers[line.speaker].fish_audio_voice})) {
         const std::string &speech =
             line.speech.empty() ? line.text : line.speech;
 
@@ -335,6 +337,7 @@ void stage_line(server_state &state) {
         message.voiced = playback.utterance != 0 ? 1 : 0;
         message.preset_voiced = 0;
         message.utterance = playback.utterance;
+
     } else {
         message.voiced = 0;
         message.preset_voiced = 0;
@@ -345,16 +348,16 @@ void stage_line(server_state &state) {
     state.broadcast(msg::ScriptLine, &message, sizeof(message), true);
 
     if (playback.utterance != 0) {
+        const server_detail::voice_stream_id line_id{
+            playback.utterance, playback.voice_speaker,
+            static_cast<std::int32_t>(playback.voice_scene)};
+
         if (!line.voice.empty()) {
             server_detail::start_preset_voice(
-                state, playback.voice_speaker,
-                static_cast<std::int32_t>(playback.voice_scene),
-                playback.utterance, state.owner->game->data->path(line.voice));
+                state, line_id, state.owner->game->data->path(line.voice));
         }
 
-        server_detail::voice_stream_publish(
-            state, playback.utterance, playback.voice_speaker,
-            static_cast<std::int32_t>(playback.voice_scene), now);
+        server_detail::voice_stream_publish(state, line_id, now);
     } else {
         playback.next_line_ticks = now + script_line_duration_ms(line.text);
     }
@@ -524,12 +527,12 @@ void update_script_playback(server_state &state) {
     const std::uint64_t now = SDL_GetTicks();
 
     if (playback.utterance != 0) {
-        std::uint64_t finished_at = 0;
+        const std::optional<std::uint64_t> finished_at =
+            voice_stream_finished_at(state, playback.utterance);
 
-        if (voice_stream_finished_at(state, playback.utterance, now,
-                                     finished_at)) {
+        if (finished_at.has_value()) {
             playback.utterance = 0;
-            playback.next_line_ticks = finished_at + script_line_gap_ms;
+            playback.next_line_ticks = *finished_at + script_line_gap_ms;
         }
     }
 

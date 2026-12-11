@@ -19,8 +19,13 @@
 namespace manotete::game::video::export_detail {
 namespace {
 std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
-                                    int source_width, int source_height,
-                                    int width, int height) {
+                                    const engine::ui::pixel_extent &from,
+                                    const engine::ui::pixel_extent &to) {
+    const int source_width = from.width;
+    const int source_height = from.height;
+    const int width = to.width;
+    const int height = to.height;
+
     std::vector<std::uint8_t> target(static_cast<std::size_t>(width) *
                                      static_cast<std::size_t>(height) * 4u);
 
@@ -117,8 +122,8 @@ bool render_frame(export_job_state &state, core::state &game) {
             engine::ui::context &ui = *game.ui;
             const float delta = 1.0f / static_cast<float>(state.frame_rate);
 
-            ui.begin_frame(state.capture_width, state.capture_height,
-                           state.capture_width, state.capture_height, delta);
+            ui.begin_frame({state.capture_width, state.capture_height},
+                           {state.capture_width, state.capture_height}, delta);
 
             engine::ui::frame_state &frame = ui.frame();
             frame.interactive = false;
@@ -145,9 +150,10 @@ bool render_frame(export_job_state &state, core::state &game) {
 
         if (ok && (state.capture_width != state.output_width ||
                    state.capture_height != state.output_height)) {
-            state.captured = downscale(state.captured, state.capture_width,
-                                       state.capture_height, state.output_width,
-                                       state.output_height);
+            state.captured = downscale(
+                state.captured, {state.capture_width, state.capture_height},
+
+                {state.output_width, state.output_height});
         }
     } catch (const std::exception &) {
         ok = false;

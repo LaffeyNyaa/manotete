@@ -52,14 +52,14 @@ class d3d11_backend final : public backend {
                         const std::uint8_t *pixels) override {
         static_cast<void>(frame_state);
 
-        return states_.texture_update(handle, format, x, y, width, height,
+        return states_.texture_update(handle, format, {x, y, width, height},
                                       pixels);
     }
 
     void begin_frame(state &frame_state, int pixel_width,
                      int pixel_height) override {
         use_frame(frame_state, pixel_width, pixel_height);
-        output_.clear_frame(pixel_width, pixel_height);
+        output_.clear_frame({pixel_width, pixel_height});
     }
 
     void use_frame(state &frame_state, int pixel_width,
@@ -70,14 +70,13 @@ class d3d11_backend final : public backend {
             return;
         }
 
-        int target_width = pixel_width;
-        int target_height = pixel_height;
+        pixel_size target = {pixel_width, pixel_height};
 
-        output_.target_size(target_width, target_height);
+        output_.target_size(target);
 
         states_.apply_frame(output_.render_target(),
-                            output_.depth_stencil_view(), target_width,
-                            target_height);
+                            output_.depth_stencil_view(), target.width,
+                            target.height);
     }
 
     bool capture_begin(state &frame_state, int pixel_width,
@@ -92,12 +91,11 @@ class d3d11_backend final : public backend {
             return false;
         }
 
-        int target_width = 0;
-        int target_height = 0;
+        pixel_size target;
 
-        output_.target_size(target_width, target_height);
-        use_frame(frame_state, target_width, target_height);
-        output_.clear_frame(target_width, target_height);
+        output_.target_size(target);
+        use_frame(frame_state, target.width, target.height);
+        output_.clear_frame(target);
         return true;
     }
 
@@ -146,7 +144,7 @@ class d3d11_backend final : public backend {
     void bind_texture(state &frame_state, std::uint32_t slot,
                       std::uintptr_t handle) override {
         static_cast<void>(frame_state);
-        states_.bind_texture(slot, handle);
+        states_.bind_texture({slot, handle});
     }
 
     void draw(state &frame_state, std::size_t first_index,

@@ -178,8 +178,13 @@ http_result http_client::send(
             return result;
         }
 
-        headers.release();
-        headers.reset(appended);
+        /* `curl_slist_append` hands back the head of the list it extended, so a
+           non-empty list keeps its head and only the first node is new:
+           adopting with a reset in the other case would free the list being
+           adopted. */
+        if (appended != headers.get()) {
+            headers.reset(appended);
+        }
     }
 
     if (headers) {

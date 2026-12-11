@@ -88,7 +88,8 @@ void confirm_adjacent_dialog(core::state &game, scene_state &view) {
 void draw_adjacent_faces(frame_state &frame, const rect &name_box,
                          std::string_view name, const rect &remove_box,
                          const adjacent_face &face) {
-    const corners radius{engine::ui::theme::control_radius};
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
     color name_face = engine::ui::theme::control;
     color name_line = engine::ui::theme::border;
@@ -135,9 +136,18 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
           engine::ui::theme::on_accent, text_align::Center);
 }
 
+/** The column widths of one adjacency row; bundled because two adjacent floats
+    would pass silently in the wrong order. */
+struct adjacent_row_widths {
+    float name = 0.0f;
+    float remove = 0.0f;
+};
+
 adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
                                       std::string_view name, std::size_t index,
-                                      float name_width, float remove_width) {
+                                      const adjacent_row_widths &widths) {
+    const float name_width = widths.name;
+    const float remove_width = widths.remove;
     const rect name_box{row_box.x, row_box.y, name_width, row_box.h};
 
     const rect remove_box{row_box.x + name_width + remove_gap, row_box.y,
@@ -277,7 +287,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
             }
         }
 
-        drag_list_animate(view.adjacent, adjacent_count, frame.dt, cells);
+        drag_list_animate(view.adjacent, frame.dt, cells, adjacent_count);
     }
 
     std::size_t removed_index = SIZE_MAX;
@@ -292,15 +302,14 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
         const adjacent_row_result result = draw_adjacent_row(
             frame, row_box, adjacent_name(map_data, item.adjacent[index]),
-            index, name_width, remove_width);
+            index, {name_width, remove_width});
 
         if (frame.touch.long_pressed && !drag_list_active(view.adjacent) &&
             frame.hot({row_box.x, row_box.y, name_width, row_box.h})) {
             drag_list_begin_touch(view.adjacent, index, row_box);
 
         } else if (result.pressed && !frame.touch.finger_down) {
-            drag_list_begin(view.adjacent, index, frame.mouse.x, frame.mouse.y,
-                            row_box);
+            drag_list_begin(view.adjacent, index, frame.mouse, row_box);
         }
 
         if (result.removed && !drag_list_active(view.adjacent)) {
@@ -326,10 +335,9 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     }
 
     if (dragging && dragged < adjacent_count) {
-        const rect held_row =
-            drag_list_box(view.adjacent, {area.w, adjacent_height},
+        const rect held_row = drag_list_box(
+            view.adjacent, {area.w, adjacent_height}, frame.mouse);
 
-                          frame.mouse.x, frame.mouse.y);
         const rect held_name{held_row.x, held_row.y, name_width, held_row.h};
 
         const rect held_remove{held_row.x + name_width + remove_gap, held_row.y,
@@ -387,8 +395,9 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
-    const rect box{(frame.dp_width - dialog_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, dialog_width, height};
+    const rect box{(static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
+                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
+                   dialog_width, height};
 
     const rect content = dialog_panel(
         frame, box, tr(engine::i18n::key::sceneAddAdjacent), opacity);
@@ -440,8 +449,10 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
         {content.x, footer_top, content.w,
          engine::ui::theme::modal_footer_height},
 
-        tr(engine::i18n::key::commonOk), tr(engine::i18n::key::commonCancel),
-        true, editor.adjacent_add_index > 0, opacity,
+        {tr(engine::i18n::key::commonOk), tr(engine::i18n::key::commonCancel)},
+
+        {true, editor.adjacent_add_index > 0, opacity},
+
         widget_key("adjacent-dialog-confirm"),
         widget_key("adjacent-dialog-cancel"));
 

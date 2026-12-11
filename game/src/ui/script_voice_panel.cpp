@@ -57,9 +57,30 @@ struct button_fit {
     float width = 0.0f;
 };
 
-online_row_fit fit_online_row(frame_state &frame, std::string_view label,
-                              std::string_view caption, float width,
-                              float alpha) {
+/** What one online row measures: its name and caption against the row width at
+    the current alpha. Bundled so the two labels and the two numbers cannot
+    trade places. */
+struct online_row_inputs {
+    std::string_view label;
+    std::string_view caption;
+    float width = 0.0f;
+    float alpha = 0.0f;
+};
+
+/** The widget ids of one online row, bundled so the checkbox and the config
+    button of a row can never be handed over in each other's place. */
+struct online_row_ids {
+    widget_id check = 0;
+    widget_id config = 0;
+};
+
+online_row_fit fit_online_row(frame_state &frame,
+                              const online_row_inputs &inputs) {
+    const std::string_view label = inputs.label;
+    const std::string_view caption = inputs.caption;
+    const float width = inputs.width;
+    const float alpha = inputs.alpha;
+
     for (int size = 15; size >= 11; --size) {
         const int caption_size = std::max(11, size - 2);
 
@@ -101,26 +122,29 @@ online_row_fit fit_online_row(frame_state &frame, std::string_view label,
 button_fit fit_config_button(frame_state &frame, std::string_view label,
                              float width) {
     for (int size = 16; size > 11; --size) {
-        const float measured = button_width(frame, label, size, 8.0f);
+        const float measured = button_width(frame, label, {size, 8.0f});
 
         if (measured <= width) {
             return {size, measured};
         }
     }
 
-    return {11, std::min(width, button_width(frame, label, 11, 8.0f))};
+    return {11, std::min(width, button_width(frame, label, {11, 8.0f}))};
 }
 
 void draw_online_row(frame_state &frame, core::state &game, float alpha,
                      online_api_state &online, const rect &content, float top,
                      online_config_dialog dialog, std::string_view label,
-                     widget_id check_id, widget_id config_id,
-                     const button_fit &config, std::string_view config_label) {
+                     const online_row_ids &ids, const button_fit &config,
+                     std::string_view config_label) {
+    const widget_id check_id = ids.check;
+    const widget_id config_id = ids.config;
+
     const std::string_view caption =
         engine::i18n::tr(engine::i18n::key::scriptVoiceOnline);
 
     const online_row_fit fit =
-        fit_online_row(frame, label, caption, content.w, alpha);
+        fit_online_row(frame, {label, caption, content.w, alpha});
 
     const rect check_box{content.x, top, online_check_size, online_check_size};
 
@@ -167,18 +191,21 @@ void draw_online_rows(frame_state &frame, core::state &game, float alpha,
 
     const button_fit config = fit_config_button(frame, config_label, content.w);
 
-    draw_online_row(frame, game, alpha, state.online_api, content, top,
-                    online_config_dialog::Mt,
-                    engine::i18n::tr(engine::i18n::key::roomOnlineMtModel),
-                    widget_key("voice-online-mt"),
-                    widget_key("voice-config-online-mt"), config, config_label);
+    draw_online_row(
+        frame, game, alpha, state.online_api, content, top,
+        online_config_dialog::Mt,
+        engine::i18n::tr(engine::i18n::key::roomOnlineMtModel),
+        {widget_key("voice-online-mt"), widget_key("voice-config-online-mt")},
 
-    draw_online_row(frame, game, alpha, state.online_api, content,
-                    top + online_row_height, online_config_dialog::Tts,
-                    engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
-                    widget_key("voice-online-tts"),
-                    widget_key("voice-config-online-tts"), config,
-                    config_label);
+        config, config_label);
+
+    draw_online_row(
+        frame, game, alpha, state.online_api, content, top + online_row_height,
+        online_config_dialog::Tts,
+        engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
+        {widget_key("voice-online-tts"), widget_key("voice-config-online-tts")},
+
+        config, config_label);
 }
 
 /** The language the selected line's speaker synthesizes in, resolved through
@@ -210,7 +237,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
 
     const bool can_generate =
         has_line && !busy &&
-        script_voice::generatable(game, state.scene_index, state.line_index);
+        script_voice::generatable(game, {state.scene_index, state.line_index});
 
     if (chrome_button(frame, widget_key("voice-generate"),
                       {content.x, top, content.w, row_height},
@@ -218,7 +245,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
                       engine::i18n::tr(engine::i18n::key::scriptVoiceGenerate),
                       alpha, false, false, can_generate)) {
         if (line != nullptr) {
-            script_voice::generate(game, state.scene_index, state.line_index);
+            script_voice::generate(game, {state.scene_index, state.line_index});
         }
     }
 
@@ -259,7 +286,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
                       has_line && !busy && line->voice_ready &&
                           !line->voice.empty())) {
         if (line != nullptr) {
-            script_voice::remove(game, state.scene_index, state.line_index);
+            script_voice::remove(game, {state.scene_index, state.line_index});
         }
     }
 
@@ -310,7 +337,7 @@ cached_tone_options(script_state &view) {
 bool tone_supported(const core::state &game) {
     return assets::tts_supports_tone(
         game.settings.online_tts || !game.inference_available,
-        game.settings.online_tts_provider, game.settings.online_tts_model);
+        {game.settings.online_tts_provider, game.settings.online_tts_model});
 }
 
 void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
@@ -354,7 +381,7 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
             save_script(game);
         },
 
-        line != nullptr, true, 10.0f, 26.0f, tone_arrow_margin,
+        line != nullptr, true, {10.0f, 26.0f, tone_arrow_margin},
         &state.dropdown_area);
 
     if (!tone_was && state.tone_open) {
@@ -366,7 +393,9 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
 void draw_right_column(core::state &game, frame_state &frame,
                        script_state &state, float alpha) {
     const rect panel = editor_right_column(frame);
-    const corners radius{engine::ui::theme::panel_radius};
+
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
 
     frame.draw->fill_rounded(
         panel, engine::ui::theme::panel.with_alpha(0xF0).scaled_alpha(alpha),

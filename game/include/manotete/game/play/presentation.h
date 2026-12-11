@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,10 +34,17 @@ void presence_notice(room &target, const net::message_player &info,
 void speech_notice(room &target, const std::string &name,
                    const std::string &text);
 
+/** The two member lists a room snapshot differs across: who stood in the room
+    before, and who stands in it now. A struct so a caller cannot feed the new
+    list to the old and back. */
+struct room_member_lists {
+    std::span<const player> previous;
+    std::span<const player> updated;
+};
+
 /** Emits presence notices for the difference between two room snapshots.
     Observers are invisible to everyone and raise no notice. */
-void emit_room_notices(room &target, const std::vector<player> &previous,
-                       const std::vector<player> &updated,
+void emit_room_notices(room &target, const room_member_lists &members,
                        std::int32_t local_scene);
 
 /** Applies a room snapshot, preserving each kept player's loaded character and

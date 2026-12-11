@@ -24,16 +24,23 @@ character with_presets() {
 
 TEST_CASE("editor text input rejects malformed values", "[editor][input]") {
     SECTION("a scene number must be one whole finite value") {
-        REQUIRE(parse_finite_float("1.5").value() == Catch::Approx(1.5f));
-        REQUIRE(parse_finite_float(" -2e2 ").value() == Catch::Approx(-200.0f));
+        // value_or is the checked access the tidy guard analysis accepts; a
+        // Catch macro never proves the optional filled. The sentinel differs
+        // from every expected value, so a missing parse still fails.
+        REQUIRE(parse_finite_float("1.5").value_or(0.0f) ==
+                Catch::Approx(1.5f));
+
+        REQUIRE(parse_finite_float(" -2e2 ").value_or(0.0f) ==
+                Catch::Approx(-200.0f));
+
         REQUIRE_FALSE(parse_finite_float("").has_value());
         REQUIRE_FALSE(parse_finite_float("1e999").has_value());
         REQUIRE_FALSE(parse_finite_float("nan").has_value());
     }
 
     SECTION("a theme color channel stays a byte value") {
-        REQUIRE(parse_channel_value("255").value() == 255);
-        REQUIRE(parse_channel_value(" 0255 ").value() == 255);
+        REQUIRE(parse_channel_value("255").value_or(0) == 255);
+        REQUIRE(parse_channel_value(" 0255 ").value_or(0) == 255);
         REQUIRE_FALSE(parse_channel_value("").has_value());
         REQUIRE_FALSE(parse_channel_value("256").has_value());
         REQUIRE_FALSE(parse_channel_value("-1").has_value());

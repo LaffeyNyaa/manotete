@@ -6,6 +6,7 @@
 #include <map>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -270,7 +271,7 @@ void append_anchor(link_route &route, const link_anchor &point) {
 /** A card can cover the bend itself, so both legs must detour as one path. */
 std::optional<std::vector<link_anchor>>
 detour_corner(const link_anchor &start, const link_anchor &corner,
-              const link_anchor &finish, const std::vector<link_card> &hit,
+              const link_anchor &finish, std::span<const link_card> hit,
               const std::vector<link_card> &obstacles) {
     std::vector<float> xs{corner.x};
     std::vector<float> ys{corner.y};

@@ -1,4 +1,5 @@
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -94,7 +95,9 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         REQUIRE(result.ok);
         std::error_code error;
         const auto bytes = std::filesystem::file_size(plan.pcm_path, error);
-        REQUIRE(bytes == 150U * 1600U * 2U * sizeof(std::int16_t));
+
+        REQUIRE(bytes == static_cast<std::size_t>(150U) * 1600U * 2U *
+                             sizeof(std::int16_t));
     }
 
     SECTION("a cancelled render writes nothing") {

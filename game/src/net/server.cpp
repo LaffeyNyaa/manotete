@@ -50,8 +50,8 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
         return;
     }
 
-    server_detail::voice_stream_note_chunk(state, utterance, speaker, scene,
-                                           sample_rate, frame_count, last,
+    server_detail::voice_stream_note_chunk(state, {utterance, speaker, scene},
+                                           {sample_rate, frame_count, last},
                                            SDL_GetTicks());
 
     const std::size_t payload =
@@ -109,12 +109,12 @@ void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
 }
 } // namespace server_detail
 
-void broadcast_voice_status(server_state &state, std::uint32_t speaker,
-                            std::int32_t scene, voice_status_phase phase) {
+void broadcast_voice_status(server_state &state,
+                            const assets::voice_status_event &event) {
     message_voice_status message{};
-    message.speaker = speaker;
-    message.scene = scene;
-    message.phase = static_cast<std::uint32_t>(phase);
+    message.speaker = event.speaker;
+    message.scene = event.scene;
+    message.phase = static_cast<std::uint32_t>(wire_status_phase(event.status));
 
     state.broadcast(msg::VoiceStatus, &message, sizeof(message), true);
 }
@@ -149,12 +149,18 @@ server_state::server_state(manotete::game::net::session &session_in,
 
 void server_state::send(std::uint32_t peer, msg type, const void *data,
                         std::size_t size) {
-    owner->server->send(peer, static_cast<std::uint32_t>(type), data, size, 0);
+    owner->server->send(
+        {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
+
+        0);
 }
 
 void server_state::send_bulk(std::uint32_t peer, msg type, const void *data,
                              std::size_t size) {
-    owner->server->send(peer, static_cast<std::uint32_t>(type), data, size, 1);
+    owner->server->send(
+        {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
+
+        1);
 }
 
 void server_state::broadcast(msg type, const void *data, std::size_t size,
@@ -210,8 +216,7 @@ void update(server_state &state) {
         assets::voice_status_event status;
 
         while (session_data.voice->poll_status(status)) {
-            broadcast_voice_status(state, status.speaker, status.scene,
-                                   wire_status_phase(status.status));
+            broadcast_voice_status(state, status);
         }
     }
 
@@ -426,8 +431,9 @@ message_room_state room_snapshot(const session &session_data,
 
     const bool tone_online = assets::tts_supports_tone(
         session_data.voice_synthesis && session_data.voice_backend.tts_online,
-        session_data.voice_backend.online.tts_provider,
-        session_data.voice_backend.online.tts_model);
+
+        {session_data.voice_backend.online.tts_provider,
+         session_data.voice_backend.online.tts_model});
 
     room.voice_tone = tone_online ? 1 : 0;
 

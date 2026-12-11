@@ -77,9 +77,9 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
                 std::vector<std::size_t>{1, 4});
 
         REQUIRE(voices_at(source.events, 3200).empty());
-        REQUIRE(recording::seek_time_ms(-2.0, source.duration_ms) == 0);
-        REQUIRE(recording::seek_time_ms(1.25, source.duration_ms) == 1250);
-        REQUIRE(recording::seek_time_ms(42.0, source.duration_ms) == 2500);
+        REQUIRE(recording::seek_time_ms({-2.0, source.duration_ms}) == 0);
+        REQUIRE(recording::seek_time_ms({1.25, source.duration_ms}) == 1250);
+        REQUIRE(recording::seek_time_ms({42.0, source.duration_ms}) == 2500);
     }
 
     SECTION("recorded voice trimming and legacy pairing") {

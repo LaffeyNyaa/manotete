@@ -35,7 +35,7 @@ class context {
 
     /** Starts a frame: converts the pointer to dp, resets the per-frame input
         and prepares the draw list. */
-    void begin_frame(int width, int height, int pixel_width, int pixel_height,
+    void begin_frame(const dp_extent &logical, const pixel_extent &pixels,
                      float delta_time);
 
     /** Runs the queued popups and closes the frame. */

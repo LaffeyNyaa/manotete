@@ -190,7 +190,7 @@ void draw_character_edit(core::state &game) {
         view.tts_open = false;
     }
 
-    const page_boxes boxes = page_panel_boxes(frame, list_gap, list_padding);
+    const page_boxes boxes = page_panel_boxes(frame, {list_gap, list_padding});
 
     const edit_metrics metrics = measure_edit(
         frame, boxes, entry->expressions.size(), editor.message[0] != '\0');
@@ -271,8 +271,8 @@ void draw_character_edit(core::state &game) {
     }
 
     engine::ui::scroll_area_end(frame, widget_key("char-edit-scroll"),
-                                boxes.scroll, metrics.content_height,
-                                scroll_offset);
+                                boxes.scroll,
+                                {metrics.content_height, scroll_offset});
 
     guard.reset();
 

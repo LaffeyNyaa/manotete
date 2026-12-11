@@ -199,14 +199,14 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
     its recorded-voice preview button. */
 void draw_preset_detail(core::state &game, frame_state &frame,
                         data::character &entry, character_state &view,
-                        const rect &pane, float body_bottom, float alpha,
-                        bool ready) {
+                        const rect &pane, float body_bottom, bool ready,
+                        float alpha) {
     core::character_editor_state &editor = game.character_editor;
     data::preset &item = entry.presets[view.preset_index];
 
     const float label_share = detail_label_share(frame, pane);
 
-    const row_boxes name_row = split_row(pane, pane.y, label_share);
+    const row_boxes name_row = split_row(pane, pane.y, {label_share});
 
     field_label(frame, name_row.label,
                 engine::i18n::tr(engine::i18n::key::presetsName), alpha);
@@ -245,7 +245,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     const std::string_view voice_caption =
         engine::i18n::tr(engine::i18n::key::presetsVoice);
 
-    const row_boxes voice_row = split_row(pane, voice_top, label_share);
+    const row_boxes voice_row = split_row(pane, voice_top, {label_share});
     field_label(frame, voice_row.label, voice_caption, alpha);
 
     const preset_voice_boxes boxes =

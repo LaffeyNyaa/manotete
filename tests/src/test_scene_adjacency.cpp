@@ -15,9 +15,9 @@ using manotete::game::ui::scene_has_candidates;
 map three_scenes() {
     map result;
     result.id = "m";
-    result.scene_add("a", 0.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("b", 0.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("c", 0.0f, 0.0f, 0.0f, 0.0f);
+    result.scene_add("a", {{0.0f, 0.0f, 0.0f}, 0.0f});
+    result.scene_add("b", {{0.0f, 0.0f, 0.0f}, 0.0f});
+    result.scene_add("c", {{0.0f, 0.0f, 0.0f}, 0.0f});
     return result;
 }
 } // namespace
@@ -48,6 +48,6 @@ TEST_CASE("scene candidates and signatures track adjacency", "[ui][scene]") {
     REQUIRE(linked != initial);
     REQUIRE(candidates.size() == 1);
     REQUIRE(candidates.front() == 2);
-    map_data.scene_add("d", 0.0f, 0.0f, 0.0f, 0.0f);
+    map_data.scene_add("d", {{0.0f, 0.0f, 0.0f}, 0.0f});
     REQUIRE(scene_candidate_signature(map_data, 0) != linked);
 }

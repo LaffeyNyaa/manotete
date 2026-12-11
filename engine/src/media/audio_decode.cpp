@@ -102,12 +102,11 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
             float value = 0.0f;
 
             for (int channel = 0; channel < spec.channels; ++channel) {
-                value += (static_cast<float>(
-                             wav_data[frame * static_cast<std::size_t>(
-                                                  spec.channels) +
-                                      static_cast<std::size_t>(channel)] -
-                             128.0f)) /
-                         128.0f;
+                const float sample = static_cast<float>(
+                    wav_data[frame * static_cast<std::size_t>(spec.channels) +
+                             static_cast<std::size_t>(channel)]);
+
+                value += (sample - 128.0f) / 128.0f;
             }
 
             samples[frame] = value / static_cast<float>(spec.channels);

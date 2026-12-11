@@ -1,6 +1,8 @@
 #include "manotete/engine/ui/types.h"
 
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 
@@ -8,7 +10,8 @@
 
 namespace manotete::engine::ui {
 namespace {
-std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to, float t) {
+std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
+                          float t) noexcept {
     const float value = static_cast<float>(from) +
                         (static_cast<float>(to) - static_cast<float>(from)) * t;
 
@@ -20,17 +23,17 @@ std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to, float t) {
         return 255;
     }
 
-    return static_cast<std::uint8_t>(value + 0.5f);
+    return static_cast<std::uint8_t>(std::lround(value));
 }
 } // namespace
 
-color rgb(std::uint32_t value, std::uint8_t alpha) {
-    return {static_cast<std::uint8_t>((value >> 16) & 0xFFu),
-            static_cast<std::uint8_t>((value >> 8) & 0xFFu),
+color rgb(std::uint32_t value, std::uint8_t alpha) noexcept {
+    return {static_cast<std::uint8_t>((value >> 16u) & 0xFFu),
+            static_cast<std::uint8_t>((value >> 8u) & 0xFFu),
             static_cast<std::uint8_t>(value & 0xFFu), alpha};
 }
 
-color mix(const color &from, const color &to, float t) {
+color mix(const color &from, const color &to, float t) noexcept {
     const float amount = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
 
     return {
@@ -39,7 +42,7 @@ color mix(const color &from, const color &to, float t) {
 }
 
 text_style make_text_style(int size, const color &tint, text_align align,
-                           float line_height, font_face face) {
+                           float line_height, font_face face) noexcept {
     text_style style;
     style.size = size;
     style.tint = tint;
@@ -48,6 +51,10 @@ text_style make_text_style(int size, const color &tint, text_align align,
     style.face = face;
 
     return style;
+}
+
+corners uniform_corners(float value) noexcept {
+    return {value, value, value, value};
 }
 
 widget_id widget_key(std::string_view name) { return core::fnv1a(name); }

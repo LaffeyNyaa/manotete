@@ -64,15 +64,14 @@ double music_length_seconds(const std::string &path);
     to `sample_rate` when positive. Throws std::runtime_error on failure. */
 stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate);
 
-/** Encodes interleaved stereo samples to an OGG file at Vorbis VBR quality 4.
-    `frame_count` counts stereo frames, not floats. `serial` numbers the OGG
-    logical stream: libogg only requires a serial to be unique inside one
-    logical stream, so the caller passes a nonzero value and the engine keeps no
-    process-wide counter, which would make the written bytes depend on how many
-    files the process encoded before; a file that holds one stream passes `1`.
-    Throws std::runtime_error on failure. */
-void encode_ogg(const std::string &path, const float *samples,
-                std::size_t frame_count, int sample_rate, unsigned int serial);
+/** Encodes a decoded stereo clip to an OGG file at Vorbis VBR quality 4.
+    `serial` numbers the OGG logical stream: libogg only requires a serial to be
+    unique inside one logical stream, so the caller passes a nonzero value and
+    the engine keeps no process-wide counter, which would make the written bytes
+    depend on how many files the process encoded before; a file that holds one
+    stream passes `1`. Throws std::runtime_error on failure. */
+void encode_ogg(const std::string &path, const stereo_clip &source,
+                unsigned int serial);
 
 /** Reference RMS used for both music and voice loudness normalization. */
 inline constexpr float audio_reference_rms = 0.24f;
@@ -111,11 +110,18 @@ struct voice_gains {
     float right = 0.0f;
 };
 
+/** Where a listener stands and which way it faces. The two travel together to
+    every spatial gain computation, and bundling them keeps a yaw from ever
+    being passed where a position coordinate belongs. */
+struct voice_listener {
+    std::array<float, 3> position = {};
+    float yaw = 0.0f;
+};
+
 /** Computes stereo gains for a voice source in 3D space. A source and a
     listener separated by a floor return zero gains in both ears. */
 voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
-                                const std::array<float, 3> &listener_position,
-                                float listener_yaw, float volume);
+                                const voice_listener &listener, float volume);
 
 /** Mixes voice clips in 3D space and plays them through the default device. */
 class audio {
@@ -128,11 +134,10 @@ class audio {
     void set_music_volume(float volume);
     void set_voice_volume(float volume);
 
-    /** Sets the listener's 3D position, heading and scene for spatial
-        attenuation and voice reverberation. A negative `listener_scene` is an
-        unknown local scene and disables reverberation. */
-    void set_listener(const float position[3], float yaw,
-                      int listener_scene = -1,
+    /** Sets the listener pose used for voice attenuation and the scene that
+        decides voice reverberation. A negative `listener_scene` is an unknown
+        local scene and disables reverberation. */
+    void set_listener(const voice_listener &listener, int listener_scene = -1,
                       bool listener_indoor_echo = false);
 
     /** Queues one chunk of `utterance` for `speaker` under `owner`. Chunks play

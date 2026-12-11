@@ -61,35 +61,33 @@ int script_document::line_add(std::size_t scene_index, std::string text) {
     return static_cast<int>(scenes[scene_index].lines.size() - 1);
 }
 
-void script_document::line_remove(std::size_t scene_index,
-                                  std::size_t line_index) {
-    if (scene_index >= scenes.size()) {
+void script_document::line_remove(const line_ref &line) {
+    if (line.scene >= scenes.size()) {
         return;
     }
 
-    std::vector<script_line> &lines = scenes[scene_index].lines;
+    std::vector<script_line> &lines = scenes[line.scene].lines;
 
-    if (line_index >= lines.size()) {
+    if (line.line >= lines.size()) {
         return;
     }
 
-    lines.erase(lines.begin() + static_cast<long>(line_index));
+    lines.erase(lines.begin() + static_cast<long>(line.line));
 }
 
-void script_document::line_move(std::size_t scene_index, std::size_t from,
-                                std::size_t to) {
-    if (scene_index >= scenes.size()) {
+void script_document::line_move(const line_ref &from, std::size_t to) {
+    if (from.scene >= scenes.size()) {
         return;
     }
 
-    std::vector<script_line> &lines = scenes[scene_index].lines;
+    std::vector<script_line> &lines = scenes[from.scene].lines;
 
-    if (from >= lines.size() || to >= lines.size() || from == to) {
+    if (from.line >= lines.size() || to >= lines.size() || from.line == to) {
         return;
     }
 
-    script_line moved = std::move(lines[from]);
-    lines.erase(lines.begin() + static_cast<long>(from));
+    script_line moved = std::move(lines[from.line]);
+    lines.erase(lines.begin() + static_cast<long>(from.line));
     lines.insert(lines.begin() + static_cast<long>(to), std::move(moved));
 }
 

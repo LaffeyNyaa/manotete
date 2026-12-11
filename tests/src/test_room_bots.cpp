@@ -28,10 +28,10 @@ using manotete::game::net::server_peer;
 
 map four_scenes() {
     map result;
-    result.scene_add("ground-a", 0.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("ground-b", 3.0f, 0.0f, 0.0f, 0.0f);
-    result.scene_add("upper-a", 0.0f, 3.5f, 0.0f, 0.0f);
-    result.scene_add("upper-b", 3.0f, 3.5f, 0.0f, 0.0f);
+    result.scene_add("ground-a", {{0.0f, 0.0f, 0.0f}, 0.0f});
+    result.scene_add("ground-b", {{3.0f, 0.0f, 0.0f}, 0.0f});
+    result.scene_add("upper-a", {{0.0f, 3.5f, 0.0f}, 0.0f});
+    result.scene_add("upper-b", {{3.0f, 3.5f, 0.0f}, 0.0f});
     result.scene_add_adjacent(0, 1);
     result.scene_add_adjacent(2, 3);
     result.scene_add_adjacent(0, 2);

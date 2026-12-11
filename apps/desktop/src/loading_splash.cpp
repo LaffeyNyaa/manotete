@@ -27,13 +27,12 @@ float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
     float shader_fraction = 1.0f;
 
     if (gpu.shader_cache_pending()) {
-        std::uint32_t step = 0;
-        std::uint32_t total = 0;
-        gpu.shader_cache_progress(step, total);
+        const manotete::engine::gpu::shader_cache_status counts =
+            gpu.shader_cache_progress();
 
-        if (total > 0) {
-            shader_fraction =
-                static_cast<float>(step) / static_cast<float>(total);
+        if (counts.total > 0) {
+            shader_fraction = static_cast<float>(counts.step) /
+                              static_cast<float>(counts.total);
         }
     }
 

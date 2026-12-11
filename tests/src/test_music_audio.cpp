@@ -23,7 +23,14 @@ constexpr int rate = 48000;
 constexpr std::size_t frames = 4096;
 constexpr unsigned int serial = 3;
 
-std::vector<float> make_sine(double left_hz, double right_hz) {
+/** The two tones of the fixture clip, bundled so one channel's frequency
+    cannot land in the other's slot at a call. */
+struct stereo_hz {
+    double left = 0.0;
+    double right = 0.0;
+};
+
+std::vector<float> make_sine(const stereo_hz &hz) {
     std::vector<float> samples(frames * 2U);
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
@@ -31,10 +38,10 @@ std::vector<float> make_sine(double left_hz, double right_hz) {
             2.0 * std::numbers::pi * static_cast<double>(frame) / rate;
 
         samples[frame * 2U] =
-            static_cast<float>(0.5 * std::sin(phase * left_hz));
+            static_cast<float>(0.5 * std::sin(phase * hz.left));
 
         samples[frame * 2U + 1U] =
-            static_cast<float>(0.5 * std::sin(phase * right_hz));
+            static_cast<float>(0.5 * std::sin(phase * hz.right));
     }
 
     return samples;
@@ -78,12 +85,14 @@ TEST_CASE("the loudness helpers scale to the playback reference",
 TEST_CASE("an encoded round trip keeps the source and its loudness",
           "[music_audio]") {
     const std::string directory = manotete::tests::make_temp_dir();
-    const std::vector<float> source = make_sine(440.0, 660.0);
+    const std::vector<float> source = make_sine({440.0, 660.0});
     const std::string not_ogg = file::join(directory, "not_ogg.ogg");
 
     SECTION("ogg and mp3 round trips keep the source and its loudness") {
         const std::string ogg = file::join(directory, "roundtrip.ogg");
-        encode_ogg(ogg, source.data(), frames, rate, serial);
+        const stereo_clip clip{source, rate};
+
+        encode_ogg(ogg, clip, serial);
         const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
         REQUIRE(decoded.sample_rate == rate);
         REQUIRE(decoded.frame_count() >= frames - 4U);
@@ -108,7 +117,7 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
         REQUIRE_THROWS_AS(ogg_loudness_gain(not_ogg), std::runtime_error);
 
-        const std::vector<float> mono = make_sine(440.0, 440.0);
+        const std::vector<float> mono = make_sine({440.0, 440.0});
         const std::string mp3 = file::join(directory, "roundtrip.mp3");
         encode_mp3(mp3, mono.data(), frames, rate);
         const stereo_clip compressed = decode_mp3_stereo(mp3, 0);

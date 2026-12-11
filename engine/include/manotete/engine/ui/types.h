@@ -59,6 +59,20 @@ struct rect {
     }
 };
 
+/** A frame's logical extent in dp, the unit the toolkit lays out in; a pair of
+    bare ints would let width and height reach a resize in the wrong order. */
+struct dp_extent {
+    int width = 0;
+    int height = 0;
+};
+
+/** A frame's extent in back-buffer pixels; kept apart from dp so the two never
+    land in the same argument list by accident. */
+struct pixel_extent {
+    int width = 0;
+    int height = 0;
+};
+
 /** A straight alpha color; only straight colors are stored, uploads
  * premultiply. */
 struct color {
@@ -67,9 +81,13 @@ struct color {
     std::uint8_t b = 0;
     std::uint8_t a = 255;
 
-    color with_alpha(std::uint8_t alpha) const { return {r, g, b, alpha}; }
+    /** The arithmetic below cannot throw, which lets the theme's namespace
+        scope colour constants initialise without a throwing path. */
+    color with_alpha(std::uint8_t alpha) const noexcept {
+        return {r, g, b, alpha};
+    }
 
-    color scaled_alpha(float factor) const {
+    color scaled_alpha(float factor) const noexcept {
         const float value = static_cast<float>(a) * factor;
 
         const auto clamped =
@@ -79,10 +97,10 @@ struct color {
     }
 };
 
-color rgb(std::uint32_t value, std::uint8_t alpha = 255);
+color rgb(std::uint32_t value, std::uint8_t alpha = 255) noexcept;
 
 /** Interpolates two colors in straight alpha space. */
-color mix(const color &from, const color &to, float t);
+color mix(const color &from, const color &to, float t) noexcept;
 
 enum class text_align { Left, Center, Right };
 
@@ -114,23 +132,22 @@ struct text_style {
 text_style make_text_style(int size, const color &tint,
                            text_align align = text_align::Left,
                            float line_height = 0.0f,
-                           font_face face = font_face::Body);
+                           font_face face = font_face::Body) noexcept;
 
+/** An aggregate so every corner radius is spelled at the call site; the struct
+    keeps no converting constructor, and the uniform case comes from a factory
+    instead. */
 struct corners {
     float top_left = 0.0f;
     float top_right = 0.0f;
     float bottom_right = 0.0f;
     float bottom_left = 0.0f;
-
-    corners(float radius = 0.0f)
-        : top_left(radius), top_right(radius), bottom_right(radius),
-          bottom_left(radius) {}
-
-    corners(float top_left_value, float top_right_value,
-            float bottom_right_value, float bottom_left_value)
-        : top_left(top_left_value), top_right(top_right_value),
-          bottom_right(bottom_right_value), bottom_left(bottom_left_value) {}
 };
+
+/** The radius of a box rounded the same on all four corners; spelled out at
+    each call rather than through a one-argument constructor, which would let
+    any scalar convert into a radius by mistake. */
+corners uniform_corners(float value) noexcept;
 
 /** Texture sampling inside a box. */
 struct image_style {

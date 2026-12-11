@@ -33,14 +33,20 @@ void set_env_value(const char *name, const char *value) {
 void unset_env_value(const char *name) { unsetenv(name); }
 #endif
 
-std::uint32_t read_uint(const std::string &bytes, std::size_t offset,
-                        int width) {
+/** One little-endian integer field of the wav header: where it starts and how
+    wide it is. Bundled so an offset cannot land in the width's slot. */
+struct uint_field {
+    std::size_t offset = 0;
+    int width = 0;
+};
+
+std::uint32_t read_uint(const std::string &bytes, const uint_field &field) {
     std::uint32_t value = 0;
 
-    for (int index = 0; index < width; ++index) {
+    for (int index = 0; index < field.width; ++index) {
         value |= static_cast<std::uint32_t>(
-                     static_cast<std::uint8_t>(bytes[offset + index]))
-                 << (8 * index);
+                     static_cast<std::uint8_t>(bytes[field.offset + index]))
+                 << static_cast<unsigned>(8 * index);
     }
 
     return value;
@@ -50,24 +56,23 @@ std::uint32_t read_uint(const std::string &bytes, std::size_t offset,
 TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
     SECTION("the wav encoder writes a mono 16-bit pcm header and clamps") {
         const float samples[] = {0.0f, 0.5f, -0.5f};
-        const std::string bytes = encode_wav_pcm16(samples, 3, 16000, 1000);
+        const std::string bytes = encode_wav_pcm16(samples, {16000, 1000});
 
         REQUIRE(bytes.size() == 44 + 6);
         REQUIRE(bytes.substr(0, 4) == "RIFF");
-        REQUIRE(read_uint(bytes, 24, 4) == 16000);
-        REQUIRE(read_uint(bytes, 46, 2) == 16383);
+        REQUIRE(read_uint(bytes, {24, 4}) == 16000);
+        REQUIRE(read_uint(bytes, {46, 2}) == 16383);
 
         const float clipped[] = {1.5f, -2.0f};
-        const std::string clamp = encode_wav_pcm16(clipped, 2, 24000, 1000);
-        REQUIRE(read_uint(clamp, 44, 2) == 32767);
+        const std::string clamp = encode_wav_pcm16(clipped, {24000, 1000});
+        REQUIRE(read_uint(clamp, {44, 2}) == 32767);
 
         const std::vector<float> many(5000, 0.25f);
 
-        const std::string truncated =
-            encode_wav_pcm16(many.data(), many.size(), 16000, 1000);
+        const std::string truncated = encode_wav_pcm16(many, {16000, 1000});
 
-        REQUIRE(read_uint(truncated, 40, 4) == 2000);
-        REQUIRE(encode_wav_pcm16(nullptr, 0, 16000, 1000).size() == 44);
+        REQUIRE(read_uint(truncated, {40, 4}) == 2000);
+        REQUIRE(encode_wav_pcm16({}, {16000, 1000}).size() == 44);
     }
 
     SECTION("resolve_api_key falls back to the environment") {
@@ -102,17 +107,17 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
             set_env_value(name, saved.c_str());
         }
 
-        REQUIRE_FALSE(tts_supports_tone(false, {}, {}));
+        REQUIRE_FALSE(tts_supports_tone(false, {}));
 
         for (const std::string_view model : online::dashscope_tts_model_ids) {
-            REQUIRE(tts_supports_tone(true, {}, model));
+            REQUIRE(tts_supports_tone(true, {{}, model}));
         }
 
         for (const std::string_view model : online::fishaudio_tts_model_ids) {
-            REQUIRE(
-                tts_supports_tone(true, online::fishaudio_provider_id, model));
+            REQUIRE(tts_supports_tone(true,
+                                      {online::fishaudio_provider_id, model}));
         }
 
-        REQUIRE_FALSE(tts_supports_tone(true, {}, "qwen3-tts-0.6B-Base"));
+        REQUIRE_FALSE(tts_supports_tone(true, {{}, "qwen3-tts-0.6B-Base"}));
     }
 }

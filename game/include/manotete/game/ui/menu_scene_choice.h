@@ -7,12 +7,19 @@ struct room;
 }
 
 namespace manotete::game::ui {
+/** The camera's current scene and the scene of the on-screen line (-1 when
+    none); bundled because two loose ints at a call site can trade places. */
+struct camera_scene_choice {
+    int current = -1;
+    int speaking = -1;
+};
+
 /** The scene the camera should watch next. While a line is on screen it returns
     that line's scene, which is the watched one and so keeps the camera there,
    so two people talking never send the camera to an empty neighbour and
    straight back. Otherwise it returns a random scene where players stand, and
    only when nobody stands anywhere another scene. -1 stays on the current scene
    when the map has nothing better to offer. */
-int choose_scene(const play::room &state, int current, int speaking,
+int choose_scene(const play::room &state, const camera_scene_choice &choice,
                  std::mt19937 &random);
 } // namespace manotete::game::ui

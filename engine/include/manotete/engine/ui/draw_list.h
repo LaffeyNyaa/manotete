@@ -24,7 +24,7 @@ class draw_list {
     void begin(gpu::texture_id white);
 
     /** Records the dp viewport the frame is drawn into and its pixel size. */
-    void set_viewport(const rect &viewport, int pixel_width, int pixel_height);
+    void set_viewport(const rect &viewport, const pixel_extent &pixels);
 
     /** Shifts everything recorded since begin() up by this many dp at submit
         time, so the focused input can be lifted above the on-screen keyboard

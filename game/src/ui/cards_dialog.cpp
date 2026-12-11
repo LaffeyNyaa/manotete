@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -43,28 +44,37 @@ float dialog_panel_height(frame_state &frame, std::string_view text) {
            dialog_footer_gap + engine::ui::theme::modal_footer_height + inset;
 }
 
-card_dialog_action draw_dialog(frame_state &frame, float opacity,
-                               bool interactive, std::string_view title,
-                               std::string_view text, std::string_view confirm,
-                               bool cancel, bool confirm_primary) {
-    const float height = dialog_panel_height(frame, text);
+/** The dialog's three texts; bundled because swapping two of them at a call
+    site still compiles and silently shows the wrong word. */
+struct dialog_copy {
+    std::string_view title;
+    std::string_view text;
+    std::string_view confirm;
+};
 
-    const rect box{(frame.dp_width - dialog_panel_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, dialog_panel_width,
-                   height};
+card_dialog_action draw_dialog(frame_state &frame, float opacity,
+                               bool interactive, const dialog_copy &copy,
+                               bool cancel) {
+    const float height = dialog_panel_height(frame, copy.text);
+
+    const float dp_width = static_cast<float>(frame.dp_width);
+    const float dp_height = static_cast<float>(frame.dp_height);
+
+    const rect box{(dp_width - dialog_panel_width) * 0.5f,
+                   (dp_height - height) * 0.5f, dialog_panel_width, height};
 
     const engine::ui::modal_scope guard{frame, opacity, !interactive};
 
-    const rect content = dialog_panel(frame, box, title, opacity);
+    const rect content = dialog_panel(frame, box, copy.title, opacity);
     text_style style = dialog_text_style();
 
     style.tint = style.tint.scaled_alpha(opacity);
 
     const float text_height =
-        frame.text->measure_height(text, style, content.w);
+        frame.text->measure_height(copy.text, style, content.w);
 
     frame.text->draw(
-        *frame.draw, text,
+        *frame.draw, copy.text,
         {content.x, content.y + dialog_text_gap, content.w, text_height},
 
         style);
@@ -76,12 +86,11 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
 
     if (!cancel) {
         engine::ui::button_style primary;
-        primary.primary = confirm_primary;
         primary.alpha = opacity;
 
         const bool pressed =
             engine::ui::button(frame, widget_key("panel-dialog-confirm"),
-                               footer, confirm, primary);
+                               footer, copy.confirm, primary);
 
         if (interactive && enter_pressed(frame)) {
             return card_dialog_action::Confirm;
@@ -95,9 +104,10 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
     }
 
     const dialog_action action = dialog_footer(
-        frame, footer, confirm,
-        engine::i18n::tr(engine::i18n::key::commonCancel), confirm_primary,
-        true, opacity, widget_key("panel-dialog-confirm"),
+        frame, footer,
+        {copy.confirm, engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+        {true, true, opacity}, widget_key("panel-dialog-confirm"),
         widget_key("panel-dialog-cancel"));
 
     if (interactive && enter_pressed(frame)) {
@@ -124,38 +134,41 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
 card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
                                      bool interactive, std::string_view text) {
     return draw_dialog(frame, opacity, interactive,
-                       engine::i18n::tr(engine::i18n::key::dialogDeleteTitle),
-                       text, engine::i18n::tr(engine::i18n::key::commonDelete),
-                       true, true);
+
+                       {engine::i18n::tr(engine::i18n::key::dialogDeleteTitle),
+                        text,
+                        engine::i18n::tr(engine::i18n::key::commonDelete)},
+
+                       true);
 }
 
 card_dialog_action draw_package_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text,
                                       std::string_view confirm, bool cancel) {
-    return draw_dialog(frame, opacity, interactive, title, text, confirm,
-                       cancel, cancel);
+    return draw_dialog(frame, opacity, interactive, {title, text, confirm},
+                       cancel);
 }
 
 card_dialog_action draw_message_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text) {
-    return draw_dialog(frame, opacity, interactive, title, text,
-                       engine::i18n::tr(engine::i18n::key::commonOk), false,
-                       false);
+    return draw_dialog(
+        frame, opacity, interactive,
+        {title, text, engine::i18n::tr(engine::i18n::key::commonOk)}, false);
 }
 
 std::string delete_confirm_text(core::state &game) {
     const char *name = nullptr;
-    const char *format = nullptr;
+    std::optional<std::string> format;
 
     switch (game.delete_type) {
     case core::delete_kind::Character:
         if (game.delete_index < game.data->characters().size()) {
             name = game.data->characters()[game.delete_index].name.c_str();
 
-            format = engine::i18n::tr(engine::i18n::key::dialogDeleteCharacter)
-                         .data();
+            format = std::string{
+                engine::i18n::tr(engine::i18n::key::dialogDeleteCharacter)};
         }
 
         break;
@@ -163,8 +176,8 @@ std::string delete_confirm_text(core::state &game) {
         if (game.delete_index < game.data->maps().size()) {
             name = game.data->maps()[game.delete_index].name.c_str();
 
-            format =
-                engine::i18n::tr(engine::i18n::key::dialogDeleteMap).data();
+            format = std::string{
+                engine::i18n::tr(engine::i18n::key::dialogDeleteMap)};
         }
 
         break;
@@ -175,8 +188,8 @@ std::string delete_confirm_text(core::state &game) {
         if (entry != nullptr && game.delete_index < entry->expressions.size()) {
             name = entry->expressions[game.delete_index].name.c_str();
 
-            format = engine::i18n::tr(engine::i18n::key::dialogDeleteExpression)
-                         .data();
+            format = std::string{
+                engine::i18n::tr(engine::i18n::key::dialogDeleteExpression)};
         }
 
         break;
@@ -188,8 +201,8 @@ std::string delete_confirm_text(core::state &game) {
         if (entry != nullptr && game.delete_index < entry->scenes.size()) {
             name = entry->scenes[game.delete_index].name.c_str();
 
-            format =
-                engine::i18n::tr(engine::i18n::key::dialogDeleteScene).data();
+            format = std::string{
+                engine::i18n::tr(engine::i18n::key::dialogDeleteScene)};
         }
 
         break;
@@ -198,12 +211,12 @@ std::string delete_confirm_text(core::state &game) {
         break;
     }
 
-    if (name == nullptr || format == nullptr) {
+    if (name == nullptr || !format.has_value()) {
         return {};
     }
 
     char buffer[data::name_capacity + 128];
-    std::snprintf(buffer, sizeof(buffer), format, name);
+    std::snprintf(buffer, sizeof(buffer), format->c_str(), name);
 
     return buffer;
 }

@@ -66,7 +66,7 @@ void update_transition(core::state &game) {
 
     if (game.transition_pending) {
         game.transition_alpha = engine::core::approach(
-            game.transition_alpha, 1.0f, delta, transition_speed);
+            game.transition_alpha, {1.0f, transition_speed}, delta);
 
         if (game.transition_alpha >= 1.0f) {
             const screen from = game.current_screen;
@@ -122,7 +122,7 @@ void update_transition(core::state &game) {
         }
 
         game.transition_alpha = engine::core::approach(
-            game.transition_alpha, 0.0f, delta, transition_speed);
+            game.transition_alpha, {0.0f, transition_speed}, delta);
     }
 }
 
@@ -158,8 +158,9 @@ void set_screen(core::state &game, screen target) {
 }
 
 void apply_title(core::state &game) {
-    const auto title = engine::i18n::tr(engine::i18n::key::gameTitle);
-    SDL_SetWindowTitle(game.app->window(), title.data());
+    const std::string title(engine::i18n::tr(engine::i18n::key::gameTitle));
+
+    SDL_SetWindowTitle(game.app->window(), title.c_str());
 }
 
 void apply_display_mode(core::state &game, int display_mode) {

@@ -49,12 +49,11 @@ std::string format_subtitle(const std::string &name, const std::string &text) {
         return text;
     }
 
-    const std::string_view format =
-        engine::i18n::tr(key::menuBackgroundSubtitle);
+    const std::string format{engine::i18n::tr(key::menuBackgroundSubtitle)};
 
     std::string line(format.size() + name.size() + text.size() + 1, '\0');
 
-    std::snprintf(line.data(), line.size(), format.data(), name.c_str(),
+    std::snprintf(line.data(), line.size(), format.c_str(), name.c_str(),
                   text.c_str());
 
     line.resize(std::strlen(line.c_str()));
@@ -145,8 +144,9 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
 
     case menu_subtitle::phase::FadeIn:
         subtitle.alpha = engine::core::approach(
-            subtitle.alpha, 1.0f, static_cast<float>(delta),
-            1.0f / subtitle_fade_in_seconds);
+            subtitle.alpha, {1.0f, 1.0f / subtitle_fade_in_seconds},
+
+            static_cast<float>(delta));
 
         if (subtitle.alpha >= 1.0f) {
             subtitle.alpha = 1.0f;
@@ -171,8 +171,9 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
 
     case menu_subtitle::phase::FadeOut:
         subtitle.alpha = engine::core::approach(
-            subtitle.alpha, 0.0f, static_cast<float>(delta),
-            1.0f / subtitle_fade_out_seconds);
+            subtitle.alpha, {0.0f, 1.0f / subtitle_fade_out_seconds},
+
+            static_cast<float>(delta));
 
         if (subtitle.alpha <= 0.0f) {
             subtitle.alpha = 0.0f;

@@ -14,6 +14,14 @@
 namespace manotete::engine::inference {
 using term = core::term;
 
+/** One text-to-speech request: the words, the language to speak them in and
+    the voice sample of the reference speaker to clone. */
+struct speech_request {
+    std::string text;
+    std::string language;
+    std::string speaker_path;
+};
+
 /** Speech synthesis and translation backed by the shared inference library. */
 class bridge {
   public:
@@ -52,8 +60,7 @@ class bridge {
         as it is available, together with its frame count and sample rate.
         Chunks arrive in playback order and never overlap. Returns false when
         cancelled, on failure or when the result is incomplete. */
-    bool synthesize_stream(const std::string &text, const std::string &language,
-                           const std::string &speaker_path,
+    bool synthesize_stream(const speech_request &request,
                            const std::function<bool()> &cancelled,
                            const std::function<void(const float *, std::size_t,
                                                     std::int32_t)> &on_chunk);

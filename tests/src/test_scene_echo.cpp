@@ -29,8 +29,8 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
         {
             store user_store(temp.path());
             map &created = user_store.map_create();
-            created.scene_add("quiet", 0.0f, 0.0f, 0.0f, 0.0f);
-            created.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
+            created.scene_add("quiet", {{0.0f, 0.0f, 0.0f}, 0.0f});
+            created.scene_add("hall", {{0.0f, 0.0f, 0.0f}, 0.0f});
             created.scenes[0].indoor_echo = true;
             user_store.map_save(created);
         }
@@ -64,8 +64,8 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
         {
             store source(source_temp.path());
             map &level = source.map_create();
-            level.scene_add("quiet", 0.0f, 0.0f, 0.0f, 0.0f);
-            level.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
+            level.scene_add("quiet", {{0.0f, 0.0f, 0.0f}, 0.0f});
+            level.scene_add("hall", {{0.0f, 0.0f, 0.0f}, 0.0f});
             level.scenes[0].indoor_echo = true;
             source.map_save(level);
             REQUIRE(export_map(source, level, package_path).ok);

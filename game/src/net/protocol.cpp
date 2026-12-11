@@ -81,23 +81,21 @@ std::uint32_t chunk_count_of(std::uint64_t total_size) {
 
 resource_part_span frame_resource_part(std::uint8_t *buffer,
                                        const std::uint8_t hash[hash_size],
-                                       std::uint32_t chunk_index,
-                                       std::uint32_t chunk_count,
-                                       std::uint32_t total_size) {
+                                       const resource_chunk_header &part) {
     const std::uint32_t offset =
-        chunk_index * static_cast<std::uint32_t>(chunk_size);
+        part.chunk_index * static_cast<std::uint32_t>(chunk_size);
 
     const std::uint32_t bytes = std::min<std::uint32_t>(
-        static_cast<std::uint32_t>(chunk_size), total_size - offset);
+        static_cast<std::uint32_t>(chunk_size), part.total_size - offset);
 
-    auto *part = reinterpret_cast<message_resource_part *>(buffer);
+    auto *header = reinterpret_cast<message_resource_part *>(buffer);
 
-    std::memset(part, 0, sizeof(*part));
-    std::memcpy(part->hash, hash, hash_size);
-    part->chunk_index = chunk_index;
-    part->chunk_count = chunk_count;
-    part->total_size = total_size;
-    part->bytes = static_cast<std::uint16_t>(bytes);
+    std::memset(header, 0, sizeof(*header));
+    std::memcpy(header->hash, hash, hash_size);
+    header->chunk_index = part.chunk_index;
+    header->chunk_count = part.chunk_count;
+    header->total_size = part.total_size;
+    header->bytes = static_cast<std::uint16_t>(bytes);
 
     return resource_part_span{offset, bytes};
 }

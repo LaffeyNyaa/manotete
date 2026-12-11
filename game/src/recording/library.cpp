@@ -35,6 +35,7 @@ bool entries_differ(const std::vector<recording_info> &left,
 struct scan_job {
     std::atomic<bool> finished{false};
     bool ok = true;
+    std::string root;
     std::vector<recording_info> entries;
 };
 
@@ -123,16 +124,20 @@ struct library::impl {
         in_flight = true;
         scan_pending = true;
 
-        const std::string path = root;
+        job->root = root;
 
-        const bool submitted = submit_job(job, [job, path]() {
+        const bool submitted = submit_job(job, [job]() {
             try {
-                job->entries = scan_root(path);
+                job->entries = scan_root(job->root);
             } catch (const std::exception &error) {
                 job->ok = false;
 
                 engine::core::log_warning(keys::logRecordingFailed,
                                           error.what());
+            } catch (...) {
+                job->ok = false;
+
+                engine::core::log_warning(keys::logUnexpectedErrorUnknown);
             }
 
             job->finished.store(true, std::memory_order_release);
@@ -157,17 +162,21 @@ struct library::impl {
         active_mutation = job;
         in_flight = true;
 
-        const std::string path = root;
+        job->root = root;
 
-        const bool submitted = submit_job(job, [job, path]() {
+        const bool submitted = submit_job(job, [job]() {
             try {
-                run_mutation(path, *job);
+                run_mutation(job->root, *job);
             } catch (const std::exception &error) {
                 job->ok = false;
                 job->error = fallback_message(job->type);
 
                 engine::core::log_warning(keys::logRecordingFailed,
                                           error.what());
+            } catch (...) {
+                job->ok = false;
+
+                engine::core::log_warning(keys::logUnexpectedErrorUnknown);
             }
 
             job->finished.store(true, std::memory_order_release);

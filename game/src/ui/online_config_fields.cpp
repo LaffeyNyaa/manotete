@@ -42,6 +42,10 @@ struct voice_call {
     bool delete_all_operation = false;
     std::string_view screen;
     std::uint64_t session = 0;
+
+    /** Set when the worker died before posting its completion, so the dropped
+        job is at least recorded on the call that outlives it. */
+    bool dropped = false;
 };
 
 /** Result of one finished voice operation, handed back to the opening of the
@@ -127,7 +131,7 @@ void show_voice_error(core::state &game, std::string_view key) {
                std::string(i18n::tr(key)));
 }
 
-void run_voice_job(voice_call call) {
+void run_voice_job(const voice_call &call) {
     voice_completion completion;
 
     completion.screen = call.screen;
@@ -167,30 +171,49 @@ void run_voice_job(voice_call call) {
     post_completion(std::move(completion));
 }
 
-void submit_voice_job(core::state &game, voices value, const std::string &key,
-                      std::string voice_id, bool delete_operation,
-                      bool delete_all_operation, std::string_view failure_key) {
+void submit_voice_job(core::state &game, voices value, voice_call call,
+                      std::string_view failure_key) {
     auto job = std::make_unique<online_voice_job>();
 
-    job->api_key = key;
-    job->voice_id = std::move(voice_id);
-    job->delete_operation = delete_operation;
-    job->delete_all_operation = delete_all_operation;
+    job->api_key = std::move(call.api_key);
+    job->voice_id = std::move(call.voice_id);
+    job->delete_operation = call.delete_operation;
+    job->delete_all_operation = call.delete_all_operation;
     job->wanted = true;
 
     value.jobs.push_back(std::move(job));
 
-    const voice_call call{key,
-                          value.jobs.back()->voice_id,
-                          delete_operation,
-                          delete_all_operation,
-                          value.screen,
-                          value.session};
+    call.api_key = value.jobs.back()->api_key;
+    call.voice_id = value.jobs.back()->voice_id;
 
     engine::core::task_pool *pool = game.online_tasks.get();
 
-    if (pool != nullptr &&
-        pool->submit([call]() { run_voice_job(call); }, [] {})) {
+    // The worker carries the call inside a shared_ptr, because copying the
+    // strings of `call` into the task's std::function would be an allocation
+    // that no catch can cover once the task is queued.
+    const std::shared_ptr<voice_call> pending = std::make_shared<voice_call>();
+    pending->screen = call.screen;
+    pending->session = call.session;
+    pending->api_key = call.api_key;
+    pending->voice_id = call.voice_id;
+    pending->delete_operation = call.delete_operation;
+    pending->delete_all_operation = call.delete_all_operation;
+
+    if (pool != nullptr && pool->submit(
+                               [pending]() {
+                                   try {
+                                       run_voice_job(*pending);
+                                   } catch (const std::exception &) {
+                                       // The completion never reaches the
+                                       // screen, so the job is dropped instead
+                                       // of applying a half-built result; the
+                                       // catch body stays trivial so nothing
+                                       // throws from it.
+                                       pending->dropped = true;
+                                   }
+                               },
+
+                               [] {})) {
         return;
     }
 
@@ -199,16 +222,19 @@ void submit_voice_job(core::state &game, voices value, const std::string &key,
 }
 
 void queue_list(core::state &game, voices value) {
-    submit_voice_job(game, value, value.api_key, "", false, false,
-                     i18n::key::roomClonedVoiceListFailed);
+    submit_voice_job(
+        game, value,
+        {value.api_key, "", false, false, value.screen, value.session},
+
+        i18n::key::roomClonedVoiceListFailed);
 }
 
-rect model_box(const rect &content, float top, float model_trailing) {
+rect model_box(const rect &content, float top, trailing_space model_trailing) {
     const row_boxes row =
         split_row(content, top + row_gap + engine::ui::row_height);
 
     rect box = row.control;
-    box.w -= model_trailing;
+    box.w -= model_trailing.value;
 
     return box;
 }
@@ -302,7 +328,7 @@ void sync_labels(labels value) {
 
 form_draw draw_form(frame_state &frame, const labels &options, stage which,
                     form value, const rect &content, float top,
-                    float model_trailing, float opacity) {
+                    trailing_space model_trailing, float opacity) {
     const std::vector<std::string> &providers = providers_of(options, which);
 
     if (!providers.empty()) {
@@ -388,7 +414,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
 
 form_result draw_panels(frame_state &frame, const labels &options, stage which,
                         form value, const rect &content, float top,
-                        float model_trailing, float opacity) {
+                        trailing_space model_trailing, float opacity) {
     const std::vector<std::string> &providers = providers_of(options, which);
 
     const std::vector<std::string> models =
@@ -400,10 +426,14 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
     form_result result;
     const int previous_provider = value.provider_index;
 
+    dropdown_state provider{value.provider_open, value.provider_index};
+
     result.provider_picked =
         dropdown_animated(frame, provider_id(which), provider_row.control,
-                          providers, value.provider_index, value.provider_open,
-                          opacity) >= 0;
+                          providers, provider, opacity) >= 0;
+
+    value.provider_open = provider.open;
+    value.provider_index = provider.selected;
 
     if (result.provider_picked) {
         if (value.provider_index != previous_provider) {
@@ -415,9 +445,14 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
         return result;
     }
 
+    dropdown_state model{value.model_open, value.model_index};
+
     result.model_picked =
-        dropdown_animated(frame, model_id(which), model_control, models,
-                          value.model_index, value.model_open, opacity) >= 0;
+        dropdown_animated(frame, model_id(which), model_control, models, model,
+                          opacity) >= 0;
+
+    value.model_open = model.open;
+    value.model_index = model.selected;
 
     return result;
 }
@@ -456,7 +491,11 @@ void remove(core::state &game, voices value, std::size_t index) {
         return;
     }
 
-    submit_voice_job(game, value, value.api_key, value.ids[index], true, false,
+    submit_voice_job(game, value,
+
+                     {value.api_key, value.ids[index], true, false,
+                      value.screen, value.session},
+
                      i18n::key::roomClonedVoiceDeleteFailed);
 }
 
@@ -465,8 +504,11 @@ void remove_all(core::state &game, voices value) {
         return;
     }
 
-    submit_voice_job(game, value, value.api_key, "", true, true,
-                     i18n::key::roomClonedVoiceDeleteFailed);
+    submit_voice_job(
+        game, value,
+        {value.api_key, "", true, true, value.screen, value.session},
+
+        i18n::key::roomClonedVoiceDeleteFailed);
 }
 
 void cancel(voices value) {
@@ -524,12 +566,11 @@ void poll(core::state &game, voices value, bool active) {
 }
 
 void draw_voice_list(frame_state &frame, core::state &game, voices value,
-                     std::string_view scroll_name, std::string_view delete_name,
-                     const rect &box, float opacity) {
+                     voice_list_names names, const rect &box, float opacity) {
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
     const float rows_height = list_height(value.ids.size());
 
-    const engine::ui::widget_id scroll_id = widget_key(scroll_name);
+    const engine::ui::widget_id scroll_id = widget_key(names.scroll);
 
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, box, rows_height);
@@ -542,8 +583,8 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
                                  : i18n::key::roomClonedVoicesEmpty),
                     alpha);
 
-        engine::ui::scroll_area_end(frame, scroll_id, box, rows_height, offset,
-                                    alpha);
+        engine::ui::scroll_area_end(frame, scroll_id, box,
+                                    {rows_height, offset}, alpha);
 
         return;
     }
@@ -584,13 +625,13 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
                               row.y + (voice_row_height - 26.0f) * 0.5f,
                               delete_width, 26.0f};
 
-        if (engine::ui::button(frame, widget_key(delete_name, index),
+        if (engine::ui::button(frame, widget_key(names.remove, index),
                                delete_box, delete_text, style)) {
             removed = index;
         }
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, box, rows_height, offset,
+    engine::ui::scroll_area_end(frame, scroll_id, box, {rows_height, offset},
                                 alpha);
 
     if (removed != SIZE_MAX) {

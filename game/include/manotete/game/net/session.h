@@ -4,6 +4,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -108,7 +109,7 @@ struct owned_resource {
 struct offer_job {
     std::string rel;
     std::string path;
-    std::uint8_t kind = 0;
+    resource_kind kind = resource_kind::CharacterJson;
     std::uint32_t owner = 0;
     bool ok = false;
     std::array<std::uint8_t, hash_size> hash{};
@@ -495,9 +496,9 @@ void handle_chat(session &session, const message_chat &chat);
 
 /** Keeps one decoded voice chunk for later history playback; the terminal chunk
     marks the utterance complete and therefore playable. */
-void retain_voice_chunk(session &session, std::uint32_t utterance,
-                        int sample_rate, const float *samples,
-                        std::size_t count, bool last);
+void retain_voice_chunk(session &session_data, std::uint32_t utterance,
+                        std::span<const float> samples, int sample_rate,
+                        bool last);
 
 /** Adds one computer player from the admin window: the claim mirrors a
     joining player's claim, and for a room without its own role list the
@@ -509,8 +510,8 @@ void send_bot_list_request(session &session);
 
 /** Asks the room for `count` older conversation lines of one computer player;
     the newest loaded ordinal is the one the window has already read. */
-void send_bot_history_request(session &session, std::uint32_t player_id,
-                              std::uint32_t before_ordinal);
+void send_bot_history_request(session &session,
+                              const play::bot_history_ref &request);
 
 void handle_bot_list(session &session, const message_bot_list &list);
 
@@ -543,7 +544,7 @@ void refresh_role_previews(session &session);
 void pump_offers(session &session);
 
 owned_resource *owned_add(session &session, const std::uint8_t hash[hash_size],
-                          const char *rel, const char *path, std::uint8_t kind,
+                          const char *rel, const char *path, resource_kind kind,
                           std::uint32_t owner);
 
 /** Points every unresolved catalog entry at a manual import whose content

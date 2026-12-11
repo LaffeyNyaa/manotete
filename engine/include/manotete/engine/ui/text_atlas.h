@@ -21,6 +21,14 @@ struct text_glyph {
     bool visible = false;
 };
 
+/** Where a reserved glyph landed on an atlas page; packed so a caller cannot
+    mix the three plain integers up. */
+struct atlas_slot {
+    int page = -1;
+    int x = 0;
+    int y = 0;
+};
+
 /** Packs glyph distance fields into square pages of one single-channel texture,
     so a single glyph serves every dp size the interface draws. */
 class text_atlas {
@@ -43,9 +51,9 @@ class text_atlas {
 
     /** Reserves room for a glyph this many texels wide and tall, opening a new
         page when the current ones are full; false when the atlas is full. */
-    bool reserve(int width, int height, int &page, int &x, int &y);
+    bool reserve(int width, int height, atlas_slot &slot);
 
-    void upload(int page, int x, int y, int width, int height,
+    void upload(const atlas_slot &slot, int width, int height,
                 const std::uint8_t *texels);
 
     gpu::texture_id texture(int page) const;

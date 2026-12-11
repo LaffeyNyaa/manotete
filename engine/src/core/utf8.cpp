@@ -98,7 +98,7 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
             return {U'\uFFFD', 1};
         }
 
-        code = (code << 6) | (continuation & 0x3Fu);
+        code = (code << 6u) | (continuation & 0x3Fu);
     }
 
     const char32_t minimum =

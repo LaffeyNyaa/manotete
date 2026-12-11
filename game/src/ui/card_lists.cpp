@@ -269,7 +269,7 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
 
     card_list_state &view = *game.editor_view;
     frame_state &frame = game.ui->frame();
-    const page_boxes boxes = page_panel_boxes(frame, list_gap, list_padding);
+    const page_boxes boxes = page_panel_boxes(frame, {list_gap, list_padding});
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
@@ -347,7 +347,7 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
             }
 
             engine::ui::scroll_area_end(frame, spec.scroll_id, boxes.scroll,
-                                        layout.height, offset);
+                                        {layout.height, offset});
         }
     }
 

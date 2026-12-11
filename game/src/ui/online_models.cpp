@@ -134,15 +134,15 @@ std::string_view provider_id_at(stage which, int provider_index) {
     return bots_provider_ids[static_cast<std::size_t>(index)];
 }
 
-std::string model_id_at(stage which, int provider_index, int model_index) {
-    const std::vector<std::string> models = model_ids(which, provider_index);
+std::string model_id_at(stage which, model_choice choice) {
+    const std::vector<std::string> models = model_ids(which, choice.provider);
 
     if (models.empty()) {
         return {};
     }
 
     const int index =
-        std::clamp(model_index, 0, static_cast<int>(models.size()) - 1);
+        std::clamp(choice.model, 0, static_cast<int>(models.size()) - 1);
 
     return models[static_cast<std::size_t>(index)];
 }

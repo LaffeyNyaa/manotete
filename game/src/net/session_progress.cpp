@@ -50,10 +50,10 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
                 wire_text(player->info.nickname, name_capacity)};
 
             if (!name.empty()) {
-                SDL_snprintf(
-                    detail, capacity,
-                    engine::i18n::tr(engine::i18n::key::netWaitPlayer).data(),
-                    name.c_str());
+                const std::string text(
+                    engine::i18n::tr(engine::i18n::key::netWaitPlayer));
+
+                SDL_snprintf(detail, capacity, text.c_str(), name.c_str());
 
                 return;
             }
@@ -62,9 +62,11 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
 
     if (session_data.wait_reason == accept_wait::Resources &&
         session_data.wait_missing > 0) {
+        const std::string text(
+            engine::i18n::tr(engine::i18n::key::netWaitMissing));
+
         SDL_snprintf(
-            detail, capacity,
-            engine::i18n::tr(engine::i18n::key::netWaitMissing).data(),
+            detail, capacity, text.c_str(),
             static_cast<unsigned long long>(session_data.wait_missing));
     }
 }
@@ -80,13 +82,13 @@ void voice_progress_text(const session &session_data,
     title = online ? engine::i18n::key::loadingVoiceClone
                    : engine::i18n::key::loadingVoiceprint;
 
-    SDL_snprintf(
-        detail, capacity,
+    const std::string text(
         engine::i18n::tr(online ? engine::i18n::key::loadingVoiceCloneDetail
-                                : engine::i18n::key::netVoiceprintStats)
-            .data(),
-        static_cast<unsigned long long>(prep.done),
-        static_cast<unsigned long long>(prep.total));
+                                : engine::i18n::key::netVoiceprintStats));
+
+    SDL_snprintf(detail, capacity, text.c_str(),
+                 static_cast<unsigned long long>(prep.done),
+                 static_cast<unsigned long long>(prep.total));
 }
 
 /** Whether a resource transfer is still running, so the wait screen keeps
@@ -140,10 +142,11 @@ void format_sync_stats(const session &session_data, char *detail,
         total = session_data.upload_data.size();
     }
 
+    const std::string text(engine::i18n::tr(engine::i18n::key::netSyncStats));
+    const std::string label(engine::i18n::tr(sync_asset_label(session_data)));
+
     SDL_snprintf(
-        detail, capacity,
-        engine::i18n::tr(engine::i18n::key::netSyncStats).data(),
-        engine::i18n::tr(sync_asset_label(session_data)).data(),
+        detail, capacity, text.c_str(), label.c_str(),
         static_cast<double>(session_data.sync_speed),
         static_cast<double>(static_cast<float>(available) / 1048576.0f),
         static_cast<double>(static_cast<float>(total) / 1048576.0f));
@@ -172,9 +175,9 @@ void update_progress(session &session_data) {
 
         title = engine::i18n::key::loadingStartServer;
 
-        SDL_strlcpy(detail,
-                    engine::i18n::tr(boot_detail_key(session_data)).data(),
-                    sizeof(detail));
+        const std::string text(engine::i18n::tr(boot_detail_key(session_data)));
+
+        SDL_strlcpy(detail, text.c_str(), sizeof(detail));
 
         break;
     }
@@ -199,9 +202,10 @@ void update_progress(session &session_data) {
             session_data.resources->missing_count() == 0) {
             target = 0.75f;
 
-            SDL_strlcpy(detail,
-                        engine::i18n::tr(engine::i18n::key::netSyncDone).data(),
-                        sizeof(detail));
+            const std::string text(
+                engine::i18n::tr(engine::i18n::key::netSyncDone));
+
+            SDL_strlcpy(detail, text.c_str(), sizeof(detail));
         }
 
         break;
@@ -224,16 +228,13 @@ void update_progress(session &session_data) {
 
         title = engine::i18n::key::loadingLoadResources;
 
-        SDL_strlcpy(
-            detail,
-            pending > 0
-                ? engine::i18n::tr(engine::i18n::key::netUploadingTextures)
-                      .data()
+        const std::string text(engine::i18n::tr(
+            pending > 0 ? engine::i18n::key::netUploadingTextures
             : session_data.load_task == 0
-                ? engine::i18n::tr(engine::i18n::key::netReadingMaps).data()
-                : engine::i18n::tr(engine::i18n::key::netReadingCharacters)
-                      .data(),
-            sizeof(detail));
+                ? engine::i18n::key::netReadingMaps
+                : engine::i18n::key::netReadingCharacters));
+
+        SDL_strlcpy(detail, text.c_str(), sizeof(detail));
 
         break;
     }

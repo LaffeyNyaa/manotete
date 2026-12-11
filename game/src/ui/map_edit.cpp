@@ -333,7 +333,7 @@ void apply_pan(frame_state &frame, core::map_editor_state &editor,
  */
 void open_scene_menu(frame_state &frame, const map_state &view,
                      core::map_editor_state &editor, const map_layout &layout,
-                     float unit, float layout_mouse_x, float layout_mouse_y,
+                     float unit, const engine::ui::point &layout_mouse,
                      const canvas_hover &hover) {
     if (!hover.pointing || editor.context_menu_open || !frame.right_pressed) {
         return;
@@ -343,7 +343,7 @@ void open_scene_menu(frame_state &frame, const map_state &view,
     editor.context_menu_y = frame.mouse.y - layout.canvas_inner.y;
 
     editor.context_scene_index =
-        scene_at(view.places, layout_mouse_x, layout_mouse_y);
+        scene_at(view.places, layout_mouse.x, layout_mouse.y);
 
     editor.context_world_x = (editor.context_menu_x - editor.pan_x) / unit;
 
@@ -372,8 +372,8 @@ canvas_pointer apply_canvas_input(frame_state &frame, const map_state &view,
                                   editor.pan_y - editor::map_top) /
                                  ratio;
 
-    open_scene_menu(frame, view, editor, layout, unit, layout_mouse_x,
-                    layout_mouse_y, hover);
+    open_scene_menu(frame, view, editor, layout, unit,
+                    {layout_mouse_x, layout_mouse_y}, hover);
 
     return {layout_mouse_x, layout_mouse_y, ratio};
 }

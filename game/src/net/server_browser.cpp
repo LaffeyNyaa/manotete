@@ -81,8 +81,8 @@ struct server_browser::impl {
     void poll(probe_record &record, std::uint64_t now);
 
     void on_event(probe_record &record, engine::network::event_kind kind,
-                  std::uint32_t peer, std::uint32_t type, const void *data,
-                  std::size_t size, std::uint64_t now);
+                  std::uint32_t peer, msg type, std::uint64_t now,
+                  const void *data, std::size_t size);
 
     void on_reply(probe_record &record, const message_query_reply &reply,
                   std::uint64_t now);
@@ -150,19 +150,19 @@ void server_browser::impl::mark_offline(probe_record &record) {
 }
 
 void server_browser::impl::poll(probe_record &record, std::uint64_t now) {
-    record.client->poll(
-        [this, &record, now](engine::network::event_kind kind,
-                             std::uint32_t peer, std::uint32_t type,
-                             const void *data, std::size_t size) {
-            on_event(record, kind, peer, type, data, size, now);
-        });
+    record.client->poll([this, &record,
+                         now](engine::network::event_kind kind,
+                              std::uint32_t peer, std::uint32_t type,
+                              const void *data, std::size_t size) {
+        on_event(record, kind, peer, static_cast<msg>(type), now, data, size);
+    });
 }
 
 void server_browser::impl::on_event(probe_record &record,
                                     engine::network::event_kind kind,
-                                    std::uint32_t peer, std::uint32_t type,
-                                    const void *data, std::size_t size,
-                                    std::uint64_t now) {
+                                    std::uint32_t peer, msg type,
+                                    std::uint64_t now, const void *data,
+                                    std::size_t size) {
     switch (kind) {
     case engine::network::event_kind::Connected: {
         if (record.finished) {
@@ -177,9 +177,10 @@ void server_browser::impl::on_event(probe_record &record,
 
         query.token = record.token;
 
-        const bool sent =
-            record.client->send(peer, static_cast<std::uint32_t>(msg::Query),
-                                &query, sizeof(query), 0);
+        const bool sent = record.client->send(
+            {.peer = peer, .type = static_cast<std::uint32_t>(msg::Query)},
+
+            &query, sizeof(query), 0);
 
         if (!sent) {
             mark_offline(record);
@@ -196,8 +197,7 @@ void server_browser::impl::on_event(probe_record &record,
         break;
 
     case engine::network::event_kind::Receive: {
-        if (record.finished ||
-            type != static_cast<std::uint32_t>(msg::QueryReply) ||
+        if (record.finished || type != msg::QueryReply ||
             size < sizeof(message_query_reply)) {
             break;
         }
@@ -261,11 +261,12 @@ void server_browser::impl::update() {
         }
 
         if (!record.finished) {
-            if (!record.connected &&
-                now - record.started_ticks >= probe_connect_timeout_ms) {
-                mark_offline(record);
-            } else if (record.connected &&
-                       now - record.sent_ticks >= probe_reply_timeout_ms) {
+            const bool timed_out =
+                record.connected
+                    ? now - record.sent_ticks >= probe_reply_timeout_ms
+                    : now - record.started_ticks >= probe_connect_timeout_ms;
+
+            if (timed_out) {
                 mark_offline(record);
             }
         }

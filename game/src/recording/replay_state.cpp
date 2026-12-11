@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -193,7 +194,12 @@ bool load_replay_source(const std::string &directory, replay_source &out,
         }
 
         if (value.voice.utterance != 0) {
-            out.utterance_events.emplace(value.voice.utterance, index);
+            if (out.utterance_events == nullptr) {
+                out.utterance_events =
+                    std::make_unique<std::map<std::uint32_t, std::size_t>>();
+            }
+
+            out.utterance_events->emplace(value.voice.utterance, index);
         }
     }
 
@@ -347,10 +353,9 @@ void apply_events_up_to(play::room &target, const replay_source &source,
 }
 
 play::room derive_room(const replay_source &source, int camera_scene,
-                       bool voice_synthesis, std::uint64_t time_ms,
-                       std::uint64_t history_revision_seed,
+                       bool voice_synthesis, const replay_position &position,
                        replay_cursor &cursor) {
-    play::room target = base_room(source, history_revision_seed);
+    play::room target = base_room(source, position.history_revision_seed);
     cursor = replay_cursor{};
 
     if (camera_scene >= 0 &&
@@ -360,7 +365,7 @@ play::room derive_room(const replay_source &source, int camera_scene,
 
     target.voice_synthesis = voice_synthesis;
 
-    apply_events_up_to(target, source, time_ms, cursor);
+    apply_events_up_to(target, source, position.time_ms, cursor);
     target.notices.clear();
     return target;
 }
@@ -401,18 +406,18 @@ std::vector<std::size_t> voices_at(const std::vector<event> &events,
     return result;
 }
 
-std::uint64_t seek_time_ms(double seconds, std::uint64_t duration_ms) {
-    if (!(seconds > 0.0)) {
+std::uint64_t seek_time_ms(const seek_target &target) {
+    if (!(target.seconds > 0.0)) {
         return 0;
     }
 
-    const double duration = static_cast<double>(duration_ms) / 1000.0;
+    const double duration = static_cast<double>(target.duration_ms) / 1000.0;
 
-    if (seconds >= duration) {
-        return duration_ms;
+    if (target.seconds >= duration) {
+        return target.duration_ms;
     }
 
-    return static_cast<std::uint64_t>(seconds * 1000.0);
+    return static_cast<std::uint64_t>(target.seconds * 1000.0);
 }
 
 engine::media::clip trim_voice(const engine::media::clip &clip,

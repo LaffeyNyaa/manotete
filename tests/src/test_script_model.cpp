@@ -1,4 +1,5 @@
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -17,10 +18,10 @@ namespace file = manotete::engine::platform::file;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 
-const std::string clamps =
+constexpr std::string_view clamps =
     R"({"id":"s_1","name":"intro","map_id":"m_1","scenes":[{"name":"hall","map_scene":-4,"lines":[{"text":"hi","music_id":"bgm","voice_ready":true,"actors":[{"character_id":"c_1","expression":"smile","position":2},{"character_id":"c_1","expression":"smile"},{"character_id":"c_2","expression":"smile","position":9},{"character_id":"c_3","expression":"smile"}]},"bad"]},"bad"]})";
 
-const std::string tones =
+constexpr std::string_view tones =
     R"({"id":"s_1","name":"tones","scenes":[{"name":"hall","lines":[{"text":"missing"},{"text":"high","tone":99},{"text":"removed","tone":7},{"text":"negative","tone":-1},{"text":"text","tone":"loud"},{"text":"valid","tone":6}]}]})";
 } // namespace
 
@@ -36,7 +37,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         script.scene_move(0, 2);
         REQUIRE(script.scenes[0].name == "b");
         REQUIRE(script.scenes[2].name == "a");
-        script.line_move(2, 0, 2);
+        script.line_move({2, 0}, 2);
         REQUIRE(script.scenes[2].lines[0].text == "l2");
     }
 
@@ -46,7 +47,10 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         data::character &actor = user_store.character_create();
         actor.expression_add("smile", "sprites/smile.webp");
         data::map &bound_map = user_store.map_create();
-        const int hall = bound_map.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
+
+        const int hall =
+            bound_map.scene_add("hall", {{0.0f, 0.0f, 0.0f}, 0.0f});
+
         bound_map.scenes[hall].image = "scenes/hall.webp";
         bound_map.music_add(data::music_track{"bgm", "", "music/bgm.ogg"});
         data::script_document script;

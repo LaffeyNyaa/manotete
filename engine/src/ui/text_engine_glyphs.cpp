@@ -72,12 +72,9 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
         return glyphs.emplace(key, std::move(glyph)).first->second;
     }
 
-    int page = 0;
-    int x = 0;
-    int y = 0;
+    atlas_slot slot;
 
-    if (!state.atlas.reserve(baked.texel_width, baked.texel_height, page, x,
-                             y)) {
+    if (!state.atlas.reserve(baked.texel_width, baked.texel_height, slot)) {
         // Only a glyph that could fit a fresh page is worth retrying; one that
         // is larger than a page would fail the same way on every rebuild, and
         // must not clear a rebuild another glyph already asked for.
@@ -92,16 +89,16 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
         return glyphs.emplace(key, std::move(glyph)).first->second;
     }
 
-    state.atlas.upload(page, x, y, baked.texel_width, baked.texel_height,
+    state.atlas.upload(slot, baked.texel_width, baked.texel_height,
                        baked.texels.data());
 
     const float size = static_cast<float>(text_atlas::page_size);
 
-    glyph.page = page;
-    glyph.u0 = static_cast<float>(x) / size;
-    glyph.v0 = static_cast<float>(y) / size;
-    glyph.u1 = static_cast<float>(x + baked.texel_width) / size;
-    glyph.v1 = static_cast<float>(y + baked.texel_height) / size;
+    glyph.page = slot.page;
+    glyph.u0 = static_cast<float>(slot.x) / size;
+    glyph.v0 = static_cast<float>(slot.y) / size;
+    glyph.u1 = static_cast<float>(slot.x + baked.texel_width) / size;
+    glyph.v1 = static_cast<float>(slot.y + baked.texel_height) / size;
     glyph.width = baked.width;
     glyph.height = baked.height;
     glyph.bearing_x = baked.bearing_x;

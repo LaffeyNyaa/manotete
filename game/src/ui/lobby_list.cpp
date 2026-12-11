@@ -89,10 +89,22 @@ std::string latency_text(const net::server_probe_status &status) {
     }
 }
 
+/** The four texts of one server row; bundled because four adjacent string views
+    can silently be passed in the wrong slots. */
+struct server_row_labels {
+    std::string_view name;
+    std::string_view address;
+    std::string_view players;
+    std::string_view latency;
+};
+
 bool row_pressed(frame_state &frame, widget_id id, const rect &box,
-                 std::string_view name, std::string_view address,
-                 std::string_view players, std::string_view latency,
-                 bool selected, bool incompatible, float opacity) {
+                 const server_row_labels &labels, bool selected,
+                 bool incompatible, float opacity) {
+    const std::string_view name = labels.name;
+    const std::string_view address = labels.address;
+    const std::string_view players = labels.players;
+    const std::string_view latency = labels.latency;
     engine::ui::widget_state &state = frame.state(id);
     const bool pressed = engine::ui::pressable(frame, id, box, state, true);
 
@@ -112,7 +124,8 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
             ? theme::accent
             : engine::ui::mix(theme::border, theme::border_hover, state.hover);
 
-    const engine::ui::corners radius{theme::control_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
     frame.draw->stroke(box, line.scaled_alpha(opacity), radius, theme::stroke);
@@ -235,9 +248,11 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
     const float top = area.bottom() - toolbar_height;
     const bool empty = game.settings.lobby_servers.empty();
 
-    auto draw_action = [&](widget_id id, float x, std::string_view label,
-                           bool primary, bool danger, bool disabled) {
-        const float width = button_width(frame, label, theme::body_size);
+    float x = area.x;
+
+    auto draw_action = [&](widget_id id, std::string_view label, bool primary,
+                           bool danger, bool disabled) {
+        const float width = button_width(frame, label, {theme::body_size});
         const rect box{x, top, width, toolbar_height};
 
         engine::ui::button_style style;
@@ -246,34 +261,28 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
         style.disabled = disabled || !interactive;
         style.alpha = opacity;
 
-        return engine::ui::button(frame, id, box, label, style);
+        const bool pressed = engine::ui::button(frame, id, box, label, style);
+
+        x += width + action_gap;
+
+        return pressed;
     };
 
-    float x = area.x;
-
-    if (draw_action(widget_key("join-add"), x,
+    if (draw_action(widget_key("join-add"),
                     engine::i18n::tr(engine::i18n::key::commonAdd), false,
                     false, false)) {
         game.lobby.message[0] = '\0';
         open_add_dialog(view);
     }
 
-    x += button_width(frame, engine::i18n::tr(engine::i18n::key::commonAdd),
-                      theme::body_size) +
-         action_gap;
-
-    if (draw_action(widget_key("join-refresh"), x,
+    if (draw_action(widget_key("join-refresh"),
                     engine::i18n::tr(engine::i18n::key::commonRefresh), false,
                     false, empty)) {
         game.lobby.message[0] = '\0';
         net::refresh_saved_servers(game);
     }
 
-    x += button_width(frame, engine::i18n::tr(engine::i18n::key::commonRefresh),
-                      theme::body_size) +
-         action_gap;
-
-    if (draw_action(widget_key("join-delete"), x,
+    if (draw_action(widget_key("join-delete"),
                     engine::i18n::tr(engine::i18n::key::commonDelete), false,
                     true, empty)) {
         game.lobby.message[0] = '\0';
@@ -283,15 +292,18 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
     const std::string_view join_label =
         engine::i18n::tr(engine::i18n::key::serverJoin);
 
-    const float join_width = button_width(frame, join_label, theme::body_size);
+    const float join_width =
+        button_width(frame, join_label, {theme::body_size});
 
     const bool incompatible =
         !empty && net::probe_status(
                       game, game.settings.lobby_servers[view.selected].address)
                           .reach == net::server_reach::Incompatible;
 
-    if (draw_action(widget_key("join-connect"), area.right() - join_width,
-                    join_label, true, false, empty || incompatible)) {
+    x = area.right() - join_width;
+
+    if (draw_action(widget_key("join-connect"), join_label, true, false,
+                    empty || incompatible)) {
         join_selected(game, view);
     }
 }
@@ -307,7 +319,8 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
     rect panel = page_body(frame, panel_gap);
     panel.h -= toolbar_space;
 
-    const engine::ui::corners radius{theme::panel_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(theme::panel_radius);
 
     frame.draw->fill_rounded(panel, theme::panel.scaled_alpha(opacity), radius);
 
@@ -371,8 +384,10 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
             const bool pressed = row_pressed(
                 frame, widget_key("join-server", index), row,
-                entry_label(game, index, status), entry.address,
-                players_text(status), latency_text(status),
+
+                {entry_label(game, index, status), entry.address,
+                 players_text(status), latency_text(status)},
+
                 view.selected == index,
                 status.reach == net::server_reach::Incompatible, opacity);
 
@@ -391,7 +406,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
         }
 
         engine::ui::scroll_area_end(frame, widget_key("join-server-scroll"),
-                                    list_area, list_height, offset, opacity);
+                                    list_area, {list_height, offset}, opacity);
     }
 
     draw_toolbar(game, area, opacity, interactive);

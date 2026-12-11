@@ -229,8 +229,8 @@ void draw_bots_list(frame_state &frame, play_state &state,
         y += stride;
     }
 
-    engine::ui::scroll_area_end(frame, list_scroll, inner, list_content, offset,
-                                opacity);
+    engine::ui::scroll_area_end(frame, list_scroll, inner,
+                                {list_content, offset}, opacity);
 
     if (session_data.bots.empty()) {
         label(frame, inner, engine::i18n::tr(key::botsEmpty), theme::small_size,
@@ -298,7 +298,7 @@ void load_newest_page(play::driver *driver, play_state &state,
         view.newest_requested = true;
 
         if (driver != nullptr) {
-            driver->request_bot_history(state.bots_selected, bots_no_ordinal);
+            driver->request_bot_history({state.bots_selected, bots_no_ordinal});
         }
     }
 
@@ -314,8 +314,10 @@ void draw_bots_buttons(core::state &game, frame_state &frame, play_state &state,
                        net::bot_info *bot) {
     const std::string_view add_label = engine::i18n::tr(key::commonAdd);
 
-    const rect add_box = button_box(frame, {list_box.x, buttons_y}, add_label,
-                                    theme::body_size, engine::ui::row_height);
+    const rect add_box = button_box(
+        frame, {list_box.x, buttons_y}, add_label,
+
+        {.size = theme::body_size, .height = engine::ui::row_height});
 
     button_style add_style;
     add_style.alpha = opacity;
@@ -335,10 +337,10 @@ void draw_bots_buttons(core::state &game, frame_state &frame, play_state &state,
 
     const std::string_view kick_label = engine::i18n::tr(key::botsKick);
 
-    const rect kick_box =
-        button_box(frame, {add_box.right() + bots_row_gap, buttons_y},
+    const rect kick_box = button_box(
+        frame, {add_box.right() + bots_row_gap, buttons_y}, kick_label,
 
-                   kick_label, theme::body_size, engine::ui::row_height);
+        {.size = theme::body_size, .height = engine::ui::row_height});
 
     button_style kick_style;
     kick_style.alpha = opacity;
@@ -358,10 +360,10 @@ void draw_bots_footer(frame_state &frame, play_state &state,
                       float opacity, bool ready) {
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
-    const rect close_box =
-        button_box(frame, {footer.x, footer.y}, close_label, theme::body_size,
+    const rect close_box = button_box(
+        frame, {footer.x, footer.y}, close_label,
 
-                   theme::modal_footer_height);
+        {.size = theme::body_size, .height = theme::modal_footer_height});
 
     button_style close_style;
     close_style.alpha = opacity;

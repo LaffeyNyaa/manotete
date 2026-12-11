@@ -173,8 +173,9 @@ nlohmann::json customization_post(const http_client &http,
     std::string response;
 
     const http_result result = http.post(
-        request_detail::json_request(base_url, customization_path, api_key,
-                                     body),
+        request_detail::json_request(
+            {.base_url = base_url, .path = customization_path}, api_key, body),
+
         [] { return false; },
 
         [&response](std::string_view bytes) { response.append(bytes); });
@@ -208,34 +209,29 @@ nlohmann::json customization_post(const http_client &http,
 }
 } // namespace
 
-http_request dashscope_tts_request(const std::string &api_key,
-                                   const std::string &model,
-                                   const std::string &text,
-                                   const std::string &voice,
-                                   const std::string &language_hint,
-                                   const std::string &instruction) {
+http_request dashscope_tts_request(const dashscope_speech &speech) {
     nlohmann::json body;
-    body["model"] = model;
+    body["model"] = speech.model;
 
     nlohmann::json input;
-    input["text"] = text;
-    input["voice"] = voice;
+    input["text"] = speech.text;
+    input["voice"] = speech.voice;
     input["format"] = "pcm";
     input["sample_rate"] = tts_sample_rate;
     input["volume"] = tts_volume;
 
-    if (!instruction.empty()) {
-        input["instruction"] = instruction;
+    if (!speech.instruction.empty()) {
+        input["instruction"] = speech.instruction;
     }
 
-    if (supported_language_hint(language_hint)) {
-        input["language_hints"] = nlohmann::json::array({language_hint});
+    if (supported_language_hint(speech.language_hint)) {
+        input["language_hints"] = nlohmann::json::array({speech.language_hint});
     }
 
     body["input"] = std::move(input);
 
-    return request_detail::json_request(base_url, tts_path, api_key, body,
-                                        true);
+    return request_detail::json_request(
+        {.base_url = base_url, .path = tts_path}, speech.api_key, body, true);
 }
 
 struct dashscope_client::impl {
@@ -336,10 +332,16 @@ bool dashscope_client::tts_stream(
             return aborted;
         };
 
-        const http_result result =
-            impl_->http.post(dashscope_tts_request(api_key, model, text, voice,
-                                                   language_hint, instruction),
-                             check_cancelled, on_bytes);
+        const http_result result = impl_->http.post(
+
+            dashscope_tts_request({.api_key = api_key,
+                                   .model = model,
+                                   .text = text,
+                                   .voice = voice,
+                                   .language_hint = language_hint,
+                                   .instruction = instruction}),
+
+            check_cancelled, on_bytes);
 
         if (aborted || result.cancelled) {
             return false;
@@ -359,18 +361,18 @@ bool dashscope_client::tts_stream(
     }
 }
 
-bool dashscope_client::translate(
-    const std::string &api_key, const std::string &model,
-    const std::string &text, const std::string &target_language,
-    const core::term *terms, std::size_t term_count,
-    const std::function<bool()> &cancelled, std::string &out_text) const {
+bool dashscope_client::translate(const translation_call &call,
+                                 const core::term *terms,
+                                 std::size_t term_count,
+                                 const std::function<bool()> &cancelled,
+                                 std::string &out_text) const {
     try {
         nlohmann::json body;
-        body["model"] = model;
+        body["model"] = call.model;
 
         nlohmann::json message;
         message["role"] = "user";
-        message["content"] = text;
+        message["content"] = call.text;
 
         nlohmann::json input;
         input["messages"] = nlohmann::json::array({message});
@@ -378,7 +380,7 @@ bool dashscope_client::translate(
 
         nlohmann::json options;
         options["source_lang"] = "auto";
-        options["target_lang"] = target_language;
+        options["target_lang"] = call.target_language;
 
         if (terms != nullptr && term_count > 0) {
             nlohmann::json term_list = nlohmann::json::array();
@@ -401,8 +403,10 @@ bool dashscope_client::translate(
         const request_detail::json_exchange exchange =
             request_detail::exchange_json(
                 impl_->http,
-                request_detail::json_request(base_url, translation_path,
-                                             api_key, body),
+                request_detail::json_request(
+                    {.base_url = base_url, .path = translation_path},
+
+                    call.api_key, body),
                 cancelled);
 
         if (!exchange.completed) {
@@ -463,13 +467,12 @@ bool dashscope_client::translate(
 }
 
 std::string dashscope_client::voice_create(const std::string &api_key,
-                                           const std::string &target_model,
-                                           const std::string &prefix,
+                                           const voice_enrollment &enrollment,
                                            std::string_view wav_bytes) const {
     nlohmann::json input;
     input["action"] = "create_voice";
-    input["target_model"] = target_model;
-    input["prefix"] = prefix;
+    input["target_model"] = enrollment.target_model;
+    input["prefix"] = enrollment.prefix;
 
     input["audio"] =
         std::string("data:audio/wav;base64,") + base64_encode(wav_bytes);
@@ -488,14 +491,15 @@ std::string dashscope_client::voice_create(const std::string &api_key,
 
 std::vector<dashscope_voice_entry>
 dashscope_client::voice_list(const std::string &api_key,
-                             const std::string &prefix) const {
+                             std::string_view prefix) const {
     std::vector<dashscope_voice_entry> entries;
+    const std::string prefix_filter(prefix);
 
     for (std::size_t page_index = 0; page_index < voice_list_page_limit;
          ++page_index) {
         nlohmann::json input;
         input["action"] = "list_voice";
-        input["prefix"] = prefix;
+        input["prefix"] = prefix_filter;
         input["page_size"] = voice_list_page_size;
         input["page_index"] = page_index;
 
@@ -539,10 +543,10 @@ dashscope_client::voice_list(const std::string &api_key,
 }
 
 void dashscope_client::voice_delete(const std::string &api_key,
-                                    const std::string &voice_id) const {
+                                    std::string_view voice_id) const {
     nlohmann::json input;
     input["action"] = "delete_voice";
-    input["voice_id"] = voice_id;
+    input["voice_id"] = std::string(voice_id);
 
     customization_post(impl_->http, api_key, std::move(input));
 }

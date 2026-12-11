@@ -100,6 +100,14 @@ std::string chat_endpoint(const std::string &provider) {
     throw std::invalid_argument("Unknown chat provider: " + provider);
 }
 
+/** The two live sinks of one stream, as pointers because a caller that only
+    reads the finished result passes neither. Named, so the reasoning delta
+    never lands in the content sink and the other way round. */
+struct chat_sinks {
+    const std::function<void(std::string_view)> *reasoning = nullptr;
+    const std::function<void(std::string_view)> *content = nullptr;
+};
+
 /** One merge implementation for the pure accumulator and the live client,
     so the tested delta handling cannot drift from what the client runs. */
 struct chat_stream {
@@ -108,9 +116,7 @@ struct chat_stream {
     bool done = false;
     std::map<std::uint32_t, chat_tool_call> tool_slots;
 
-    void apply_data(const std::string &data,
-                    const std::function<void(std::string_view)> *on_reasoning,
-                    const std::function<void(std::string_view)> *on_content);
+    void apply_data(const std::string &data, const chat_sinks &sinks);
 
     void apply_usage(const nlohmann::json &usage);
 
@@ -121,10 +127,7 @@ struct chat_stream {
     void sync_tool_calls();
 };
 
-void chat_stream::apply_data(
-    const std::string &data,
-    const std::function<void(std::string_view)> *on_reasoning,
-    const std::function<void(std::string_view)> *on_content) {
+void chat_stream::apply_data(const std::string &data, const chat_sinks &sinks) {
     if (core::trim_ascii(data) == "[DONE]") {
         done = true;
         return;
@@ -177,8 +180,8 @@ void chat_stream::apply_data(
             if (!fragment.empty()) {
                 result.content += fragment;
 
-                if (on_content != nullptr && *on_content) {
-                    (*on_content)(fragment);
+                if (sinks.content != nullptr && *sinks.content) {
+                    (*sinks.content)(fragment);
                 }
             }
         }
@@ -196,8 +199,8 @@ void chat_stream::apply_data(
         if (!reasoning.empty()) {
             result.reasoning += reasoning;
 
-            if (on_reasoning != nullptr && *on_reasoning) {
-                (*on_reasoning)(reasoning);
+            if (sinks.reasoning != nullptr && *sinks.reasoning) {
+                (*sinks.reasoning)(reasoning);
             }
         }
 
@@ -400,7 +403,7 @@ void chat_accumulator::feed(std::string_view bytes) {
     sse_feed(impl_->decoder, bytes, impl_->events);
 
     for (const sse_event &event : impl_->events) {
-        impl_->stream.apply_data(event.data, nullptr, nullptr);
+        impl_->stream.apply_data(event.data, {});
 
         if (impl_->stream.done || !impl_->stream.error.empty()) {
             break;
@@ -470,7 +473,8 @@ chat_result chat_client::complete(
         sse_feed(decoder, bytes, events);
 
         for (const sse_event &event : events) {
-            stream.apply_data(event.data, &on_reasoning, &on_content);
+            stream.apply_data(event.data, {.reasoning = &on_reasoning,
+                                           .content = &on_content});
 
             if (stream.done) {
                 break;

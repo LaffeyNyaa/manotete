@@ -101,10 +101,11 @@ bool tone_available(core::state &game, const play::room &room) {
 
     return assets::voice_source_available(
         room.voice_online,
-        room.voice_fish ? engine::online::fishaudio_provider_id
-                        : std::string_view{},
 
-        sample, self->character.fish_audio_voice);
+        {room.voice_fish ? engine::online::fishaudio_provider_id
+                         : std::string_view{},
+
+         sample, self->character.fish_audio_voice});
 }
 
 /** Whether the local player can send a preset: the switch needs a played,
@@ -156,8 +157,10 @@ const std::string &send_label(core::state &game, play_state &state) {
 
     char cooldown[32] = {};
 
-    SDL_snprintf(cooldown, sizeof(cooldown),
-                 engine::i18n::tr(engine::i18n::key::playSpeakCooldown).data(),
+    const std::string format{
+        engine::i18n::tr(engine::i18n::key::playSpeakCooldown)};
+
+    SDL_snprintf(cooldown, sizeof(cooldown), format.c_str(),
                  static_cast<int>((remaining + 999) / 1000));
 
     label += cooldown;

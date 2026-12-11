@@ -33,7 +33,8 @@ std::string_view elided(frame_state &frame, std::string_view text, int size,
 }
 
 void draw_pane_face(frame_state &frame, const rect &pane, float opacity) {
-    const engine::ui::corners radius{engine::ui::theme::card_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::card_radius);
 
     frame.draw->fill_rounded(
         pane, engine::ui::theme::control.scaled_alpha(opacity), radius);
@@ -57,7 +58,8 @@ bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
     face =
         engine::ui::mix(face, engine::ui::theme::control_press, widget.press);
 
-    const engine::ui::corners radius{engine::ui::theme::control_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
 

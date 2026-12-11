@@ -102,8 +102,9 @@ replay_history::~replay_history() = default;
 void replay_history::attach(std::shared_ptr<const replay_source> source) {
     impl_->source = std::move(source);
 
-    impl_->events =
-        impl_->source != nullptr ? &impl_->source->utterance_events : nullptr;
+    impl_->events = impl_->source != nullptr
+                        ? impl_->source->utterance_events.get()
+                        : nullptr;
 }
 
 bool replay_history::available(std::uint32_t utterance) const {

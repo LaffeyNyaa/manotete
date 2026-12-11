@@ -47,13 +47,22 @@ struct replay_derive_sink {
 void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
                   std::string directory, std::uint64_t history_revision_seed);
 
+/** What one background derivation is asked to build: which request it answers,
+    what the camera showed, and where in the journal the room starts. The
+   scalars are plain counts, so they travel as one request instead of a run of
+   adjacent integers a caller could transpose without a warning. */
+struct derive_request {
+    std::uint64_t serial = 0;
+    int camera_scene = -1;
+    bool voice_synthesis = false;
+    replay_position position;
+};
+
 /** Re-derives the room of one recording at a target time and camera scene.
     Runs on a worker thread. */
 void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
                     const std::shared_ptr<const replay_source> &source,
-                    std::uint64_t serial, int camera_scene,
-                    bool voice_synthesis, std::uint64_t time_ms,
-                    std::uint64_t history_revision_seed);
+                    const derive_request &request);
 
 /** Formats before music events existed still need a background track, so they
     keep the old local sequence instead of a fixed journal index. */

@@ -34,7 +34,7 @@ std::unique_ptr<server_state> create(session &session,
 void client_connected(server_state &state, std::uint32_t peer);
 void client_disconnected(server_state &state, std::uint32_t peer);
 
-void receive(server_state &state, std::uint32_t peer, std::uint32_t type,
+void receive(server_state &state, std::uint32_t peer, msg type,
              const void *data, std::size_t size);
 
 void update(server_state &state);
@@ -67,8 +67,8 @@ void stop_room_music(server_state &state);
 void resume_room_music(server_state &state, std::uint32_t index);
 
 /** Reports one utterance's stage to the peers in the speaker's scene. */
-void broadcast_voice_status(server_state &state, std::uint32_t speaker,
-                            std::int32_t scene, voice_status_phase phase);
+void broadcast_voice_status(server_state &state,
+                            const assets::voice_status_event &event);
 
 /** Sends EnterAccepted to every peer whose wait reason is None, and reports
     the explicit reason to every peer that still waits. A client leaves the
@@ -79,8 +79,7 @@ void try_accept(server_state &state);
 bool accept_pending(const server_state &state);
 
 /** Reports a cooldown that applies to one peer's current scene. */
-void send_cooldown(server_state &state, std::uint32_t peer_id,
-                   std::int32_t scene);
+void send_cooldown(server_state &state, const server_peer &peer);
 
 /** Finds the peer with the given id, or nullptr when there is none. */
 server_peer *peer_find(server_state &state, std::uint32_t id);

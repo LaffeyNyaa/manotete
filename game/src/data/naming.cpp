@@ -67,7 +67,7 @@ bool name_usable(std::string_view name) {
     return plain && !reserved_device(name);
 }
 
-std::string name_repair(std::string_view raw, std::string_view fallback) {
+std::string name_repair(std::string_view raw, std::string fallback) {
     std::string value = name_trim(raw);
 
     std::ranges::transform(value, value.begin(), repair_char);
@@ -106,14 +106,15 @@ std::string name_fit(std::string_view base, std::size_t extra) {
     return value;
 }
 
-std::string rewrite_path_prefix(std::string_view value, std::string_view from,
-                                std::string_view to) {
-    if (from.empty() || !value.starts_with(from)) {
+std::string rewrite_path_prefix(std::string_view value,
+                                const path_prefix_pair &prefixes) {
+    if (prefixes.from.empty() || !value.starts_with(prefixes.from)) {
         return std::string(value);
     }
 
-    std::string result(to);
-    result.append(value.substr(from.size()));
+    std::string result(prefixes.to);
+    result.append(value.substr(prefixes.from.size()));
+
     return result;
 }
 

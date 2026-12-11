@@ -88,9 +88,21 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
     return true;
 }
 
+/** A pixel area's width and height; one POD because four bare ints in a row
+    let a caller hand width where height belongs. */
+struct image_extent {
+    int width = 0;
+    int height = 0;
+};
+
 std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
-                                        int source_width, int source_height,
-                                        int target_width, int target_height) {
+                                        const image_extent &source_extent,
+                                        const image_extent &target_extent) {
+    const int source_width = source_extent.width;
+    const int source_height = source_extent.height;
+    const int target_width = target_extent.width;
+    const int target_height = target_extent.height;
+
     std::vector<std::uint8_t> target(static_cast<std::size_t>(target_width) *
                                      static_cast<std::size_t>(target_height) *
                                      4);
@@ -178,7 +190,7 @@ bool resize(image &target, int width, int height) {
     }
 
     std::vector<std::uint8_t> resized = resize_pixels(
-        target.pixels, target.width, target.height, width, height);
+        target.pixels, {target.width, target.height}, {width, height});
 
     target.pixels = std::move(resized);
     target.width = width;
@@ -256,11 +268,9 @@ bool image::scale_to_fit(int max_long_edge) {
     const float scale =
         static_cast<float>(max_long_edge) / static_cast<float>(long_edge);
 
-    return resize(
-        *this,
-        SDL_max(1, static_cast<int>(static_cast<float>(width) * scale + 0.5f)),
-        SDL_max(1,
-                static_cast<int>(static_cast<float>(height) * scale + 0.5f)));
+    return resize(*this,
+                  SDL_max(1, static_cast<int>(std::lround(width * scale))),
+                  SDL_max(1, static_cast<int>(std::lround(height * scale))));
 }
 
 bool image::scale_to_square(int size) {

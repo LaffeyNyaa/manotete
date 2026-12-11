@@ -76,17 +76,19 @@ void apply_expression_modal(core::state &game) {
     }
 
     if (editor.expression_name[0] == '\0') {
-        editor::set_message(
-            editor.message.data(),
-            engine::i18n::tr(engine::i18n::key::errNameEmpty).data());
+        const std::string empty_text{
+            engine::i18n::tr(engine::i18n::key::errNameEmpty)};
+
+        editor::set_message(editor.message.data(), empty_text.c_str());
 
         return;
     }
 
     if (editor.expression_sprite[0] == '\0') {
-        editor::set_message(
-            editor.message.data(),
-            engine::i18n::tr(engine::i18n::key::hintImportSpriteFirst).data());
+        const std::string sprite_hint{
+            engine::i18n::tr(engine::i18n::key::hintImportSpriteFirst)};
+
+        editor::set_message(editor.message.data(), sprite_hint.c_str());
 
         return;
     }
@@ -127,9 +129,11 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
-    const rect box{(frame.dp_width - expression_panel_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, expression_panel_width,
-                   height};
+    const float dp_width = static_cast<float>(frame.dp_width);
+    const float dp_height = static_cast<float>(frame.dp_height);
+
+    const rect box{(dp_width - expression_panel_width) * 0.5f,
+                   (dp_height - height) * 0.5f, expression_panel_width, height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -206,16 +210,17 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         footer_top = message_box.bottom() + message_gap;
     }
 
-    const dialog_action action =
-        dialog_footer(frame,
+    const dialog_action action = dialog_footer(
+        frame,
 
-                      {content.x, footer_top, content.w,
-                       engine::ui::theme::modal_footer_height},
+        {content.x, footer_top, content.w,
+         engine::ui::theme::modal_footer_height},
 
-                      engine::i18n::tr(engine::i18n::key::commonOk),
-                      engine::i18n::tr(engine::i18n::key::commonCancel), false,
-                      true, alpha, widget_key("expressions-dialog-confirm"),
-                      widget_key("expressions-dialog-cancel"));
+        {engine::i18n::tr(engine::i18n::key::commonOk),
+         engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+        {false, true, alpha}, widget_key("expressions-dialog-confirm"),
+        widget_key("expressions-dialog-cancel"));
 
     if (!ready) {
         return;

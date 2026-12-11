@@ -25,7 +25,7 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
         open = !open;
     }
 
-    const corners radius{theme::control_radius};
+    const corners radius = uniform_corners(theme::control_radius);
 
     const float on = std::clamp(state.enabled, 0.0f, 1.0f);
 
@@ -75,8 +75,8 @@ constexpr float scroll_rate = 22.0f;
 
 constexpr float scroll_snap = 0.05f;
 
-rect dropdown_panel_rect(const frame_state &frame, const rect &value_box,
-                         std::size_t option_count, float shown) {
+rect dropdown_panel_rect(const frame_state &frame, float shown,
+                         const rect &value_box, std::size_t option_count) {
     const float top = value_box.y + 40.0f + (1.0f - shown) * 6.0f;
 
     const float available =
@@ -97,18 +97,26 @@ struct visible_rows {
     std::size_t end = 0;
 };
 
+/** How far a list is scrolled and how much of it shows; one value so a scroll
+    offset never shares an argument group with the option count. */
+struct scroll_window {
+    float offset = 0.0f;
+    float height = 0.0f;
+};
+
 /** The half-open row range a panel of `height` shows at `offset`, so a long
     list only paints what the clip can show. */
-visible_rows visible_row_range(std::size_t option_count, float offset,
-                               float height) {
+visible_rows visible_row_range(std::size_t option_count,
+                               const scroll_window &window) {
     visible_rows range;
 
-    const auto first = static_cast<std::size_t>(offset / dropdown_item_height);
+    const auto first =
+        static_cast<std::size_t>(window.offset / dropdown_item_height);
 
     range.begin = std::min(option_count, first);
 
     const auto end = static_cast<std::size_t>(
-        std::ceil((offset + height) / dropdown_item_height));
+        std::ceil((window.offset + window.height) / dropdown_item_height));
 
     range.end = std::min(option_count, end);
 
@@ -205,8 +213,8 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
 
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
                         std::size_t option_count, float reveal) {
-    return dropdown_panel_rect(frame, value_box, option_count,
-                               std::clamp(reveal, 0.0f, 1.0f));
+    return dropdown_panel_rect(frame, std::clamp(reveal, 0.0f, 1.0f), value_box,
+                               option_count);
 }
 
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
@@ -217,7 +225,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
     const float alpha = shown * tone;
 
     const rect panel =
-        dropdown_panel_rect(frame, value_box, options.size(), shown);
+        dropdown_panel_rect(frame, shown, value_box, options.size());
 
     const rect inner = panel.inset(theme::stroke);
 
@@ -234,7 +242,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     frame.popup_wheel_area = panel;
 
-    const corners radius{dropdown_radius};
+    const corners radius = uniform_corners(dropdown_radius);
 
     const auto fade = [alpha](const color &value) {
         return value.scaled_alpha(alpha);
@@ -248,7 +256,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
     frame.draw->push_clip(inner);
 
     const visible_rows rows =
-        visible_row_range(options.size(), offset, inner.h);
+        visible_row_range(options.size(), {offset, inner.h});
 
     for (std::size_t index = rows.begin; index < rows.end; ++index) {
         const rect row{inner.x,
@@ -265,7 +273,8 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
         const bool held =
             hot && frame.mouse_down && frame.pressed_id == item_id;
 
-        frame.approach(item_state.press, held ? 1.0f : 0.0f, card_press_speed);
+        frame.approach(item_state.press,
+                       {held ? 1.0f : 0.0f, card_press_speed});
 
         if (hot || item_state.press > 0.0f) {
             const float corner = dropdown_radius - theme::stroke;
@@ -290,7 +299,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     // scroll_area_end pops the clip this panel pushed before drawing the bar.
     if (maximum > 0.0f) {
-        scroll_area_end(frame, id, inner, content, offset, alpha);
+        scroll_area_end(frame, id, inner, {content, offset}, alpha);
     } else {
         frame.draw->pop_clip();
     }
@@ -303,7 +312,7 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
     }
 
     const rect panel =
-        dropdown_panel_rect(frame, value_box, option_count, 1.0f);
+        dropdown_panel_rect(frame, 1.0f, value_box, option_count);
 
     const rect inner = panel.inset(theme::stroke);
 
@@ -352,7 +361,7 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
 
 void progress_bar(frame_state &frame, const rect &box, float fraction) {
     progress_bar_style style;
-    style.radius = corners{box.h * 0.5f};
+    style.radius = uniform_corners(box.h * 0.5f);
     style.track = theme::input;
     style.border = theme::border;
     style.fill_top = theme::accent_gradient_top;
@@ -412,19 +421,20 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
     const bool hot = interactive && frame.hot(box);
 
-    frame.approach(state.hover, hot && !over_delete ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.hover,
+                   {hot && !over_delete ? 1.0f : 0.0f, hover_speed});
 
     const bool held = interactive && frame.mouse_down &&
                       frame.pressed_id == id && !over_delete;
 
-    frame.approach(state.press, held ? 1.0f : 0.0f, card_press_speed);
+    frame.approach(state.press, {held ? 1.0f : 0.0f, card_press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
         state.dragging = false;
     }
 
-    const corners radius{theme::card_radius};
+    const corners radius = uniform_corners(theme::card_radius);
     color line = theme::border;
 
     if (style.selected) {
@@ -444,7 +454,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
     if (style.image != gpu::texture_none) {
         image_style picture;
-        picture.radius = corners{theme::card_radius};
+        picture.radius = uniform_corners(theme::card_radius);
 
         picture.tint =
             (enabled ? color{255, 255, 255, 255} : color{255, 255, 255, 115})
@@ -462,7 +472,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
                   static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
                                             opacity)},
 
-            corners{theme::card_radius - theme::stroke});
+            uniform_corners(theme::card_radius - theme::stroke));
     }
 
     if (state.press > 0.0f) {
@@ -473,7 +483,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
                   static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
                                             opacity)},
 
-            corners{theme::card_radius - theme::stroke});
+            uniform_corners(theme::card_radius - theme::stroke));
     }
 
     if (!style.name.empty()) {
@@ -510,7 +520,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
     frame.draw->stroke(box, fade(line), radius, theme::stroke);
 
     if (style.deletable && enabled) {
-        const corners delete_radius{theme::control_radius};
+        const corners delete_radius = uniform_corners(theme::control_radius);
         color face = theme::accent_press;
         color cross = theme::body_text;
 
@@ -550,12 +560,12 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
 }
 
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
-                     float content_height, float offset, float opacity) {
+                     const scroll_view &view, float opacity) {
     frame.draw->pop_clip();
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
-    const scroll_metrics metrics = scroll_metrics_for(box, content_height);
+    const scroll_metrics metrics = scroll_metrics_for(box, view.content_height);
 
     if (metrics.maximum <= 0.0f) {
         return;
@@ -565,7 +575,7 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
 
     const rect track = metrics.track;
 
-    const rect bar{track.x, scroll_metrics_bar_y(metrics, offset),
+    const rect bar{track.x, scroll_metrics_bar_y(metrics, view.offset),
                    scrollbar_bar, std::min(metrics.bar_height, track.h)};
 
     const bool hot = frame.interactive && !frame.blocked &&
@@ -577,9 +587,9 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                                 : (hot ? theme::accent : theme::scroll_bar);
 
     frame.draw->fill_rounded(track, theme::scroll_track.scaled_alpha(alpha),
-                             corners{scrollbar_bar * 0.5f});
+                             uniform_corners(scrollbar_bar * 0.5f));
 
     frame.draw->fill_rounded(bar, bar_color.scaled_alpha(alpha),
-                             corners{scrollbar_bar * 0.5f});
+                             uniform_corners(scrollbar_bar * 0.5f));
 }
 } // namespace manotete::engine::ui

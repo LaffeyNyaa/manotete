@@ -191,8 +191,11 @@ void draw_role_modal(frame_state &frame, core::state &game,
         const engine::ui::modal_scope blocked{frame, opacity,
                                               !ready || state.role_add_open};
 
-        const rect panel{std::round((frame.dp_width - role_panel_width) * 0.5f),
-                         std::round((frame.dp_height - height) * 0.5f),
+        const float dp_width = static_cast<float>(frame.dp_width);
+        const float dp_height = static_cast<float>(frame.dp_height);
+
+        const rect panel{std::round((dp_width - role_panel_width) * 0.5f),
+                         std::round((dp_height - height) * 0.5f),
                          role_panel_width, height};
 
         const rect content = dialog_panel(
@@ -321,9 +324,11 @@ void draw_role_modal(frame_state &frame, core::state &game,
                           content.w, theme::modal_footer_height};
 
         const dialog_action action = dialog_footer(
-            frame, footer, i18n::tr(i18n::key::commonOk),
-            i18n::tr(i18n::key::commonCancel), false, true, opacity,
-            widget_key("role-confirm"), widget_key("role-cancel"));
+            frame, footer,
+            {i18n::tr(i18n::key::commonOk), i18n::tr(i18n::key::commonCancel)},
+
+            {false, true, opacity}, widget_key("role-confirm"),
+            widget_key("role-cancel"));
 
         if (removed != SIZE_MAX) {
             game.lobby.prepared_roles.erase(
@@ -385,9 +390,11 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
         const engine::ui::modal_scope blocked{frame, opacity, !ready};
 
-        const rect panel{(frame.dp_width - role_add_width) * 0.5f,
-                         (frame.dp_height - height) * 0.5f, role_add_width,
-                         height};
+        const float dp_width = static_cast<float>(frame.dp_width);
+        const float dp_height = static_cast<float>(frame.dp_height);
+
+        const rect panel{(dp_width - role_add_width) * 0.5f,
+                         (dp_height - height) * 0.5f, role_add_width, height};
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roleListAddTitle), opacity);
@@ -430,10 +437,11 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
                           content.w, theme::modal_footer_height};
 
         const dialog_action action = dialog_footer(
-            frame, footer, i18n::tr(i18n::key::commonAdd),
-            i18n::tr(i18n::key::commonCancel), false, state.role_add_index > 0,
-            opacity, widget_key("role-add-confirm"),
-            widget_key("role-add-cancel"));
+            frame, footer,
+            {i18n::tr(i18n::key::commonAdd), i18n::tr(i18n::key::commonCancel)},
+
+            {false, state.role_add_index > 0, opacity},
+            widget_key("role-add-confirm"), widget_key("role-add-cancel"));
 
         if (ready && action == dialog_action::Confirm &&
             state.role_add_index > 0) {
@@ -455,9 +463,14 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
         }
 
         if (ready) {
+            dropdown_state choice{state.role_add_dropdown_open,
+                                  state.role_add_index};
+
             dropdown_animated(frame, widget_key("role-add-choice"),
-                              boxes.control, labels, state.role_add_index,
-                              state.role_add_dropdown_open, opacity);
+                              boxes.control, labels, choice, opacity);
+
+            state.role_add_dropdown_open = choice.open;
+            state.role_add_index = choice.selected;
         }
     });
 }

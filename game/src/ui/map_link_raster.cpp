@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -64,7 +65,7 @@ std::vector<span> union_spans(std::vector<span> values) {
 }
 
 /** Removes every covered part of cut from the sorted disjoint base spans. */
-std::vector<span> subtract_spans(const std::vector<span> &base,
+std::vector<span> subtract_spans(std::span<const span> base,
                                  const std::vector<span> &cut) {
     std::vector<span> result;
 

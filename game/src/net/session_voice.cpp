@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -17,7 +18,8 @@ constexpr std::size_t retained_voice_limit = 128;
 
 /** Cap on retained PCM, 32 MiB, so a long talkative session cannot grow without
     bound. */
-constexpr std::size_t retained_voice_bytes_limit = 32 * 1024 * 1024;
+constexpr std::size_t retained_voice_bytes_limit =
+    std::size_t{32} * 1024 * 1024;
 
 bool history_mentions(const play::room &target, std::uint32_t utterance) {
     return std::ranges::any_of(
@@ -71,8 +73,8 @@ bool start_history_clip(session &session_data) {
 } // namespace
 
 void retain_voice_chunk(session &session_data, std::uint32_t utterance,
-                        int sample_rate, const float *samples,
-                        std::size_t count, bool last) {
+                        std::span<const float> samples, int sample_rate,
+                        bool last) {
     if (utterance == 0) {
         return;
     }
@@ -89,7 +91,7 @@ void retain_voice_chunk(session &session_data, std::uint32_t utterance,
     if (entry == nullptr) {
         /** A chunk larger than the whole cap can never be kept; dropping it
             before the eviction below leaves the cache intact. */
-        if (count * sizeof(float) > retained_voice_bytes_limit) {
+        if (samples.size() * sizeof(float) > retained_voice_bytes_limit) {
             return;
         }
 
@@ -99,10 +101,11 @@ void retain_voice_chunk(session &session_data, std::uint32_t utterance,
             return;
         }
 
-        while (!session_data.retained_voices.empty() &&
-               (session_data.retained_voices.size() >= retained_voice_limit ||
-                session_data.retained_voice_size + count * sizeof(float) >
-                    retained_voice_bytes_limit)) {
+        while (
+            !session_data.retained_voices.empty() &&
+            (session_data.retained_voices.size() >= retained_voice_limit ||
+             session_data.retained_voice_size + samples.size() * sizeof(float) >
+                 retained_voice_bytes_limit)) {
             session_data.retained_voice_size -=
                 session_data.retained_voices.front().samples.size() *
                 sizeof(float);
@@ -122,10 +125,11 @@ void retain_voice_chunk(session &session_data, std::uint32_t utterance,
         entry->sample_rate = sample_rate;
     }
 
-    if (count > 0) {
-        entry->samples.insert(entry->samples.end(), samples, samples + count);
+    if (!samples.empty()) {
+        entry->samples.insert(entry->samples.end(), samples.begin(),
+                              samples.end());
 
-        session_data.retained_voice_size += count * sizeof(float);
+        session_data.retained_voice_size += samples.size() * sizeof(float);
     }
 
     if (last) {

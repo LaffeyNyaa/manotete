@@ -1,12 +1,15 @@
 #include "manotete/game/data/entity_paths.h"
 
 #include <algorithm>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "manotete/game/data/naming.h"
 
 namespace manotete::game::data {
 namespace {
-std::string folder_prefix(std::string_view category, std::string_view id) {
+std::string folder_prefix(const char *category, std::string_view id) {
     std::string prefix(category);
     prefix += '/';
     prefix += id;
@@ -25,49 +28,49 @@ std::string mapped_id(std::string_view current,
 }
 } // namespace
 
-void rewrite_character_paths(character &target, std::string_view old_id,
-                             std::string_view new_id) {
-    const std::string from = folder_prefix("characters", old_id);
-    const std::string to = folder_prefix("characters", new_id);
+void rewrite_character_paths(character &target, const id_pair &rename) {
+    const std::string from = folder_prefix("characters", rename.first);
+    const std::string to = folder_prefix("characters", rename.second);
+    const path_prefix_pair prefixes{from, to};
 
-    target.voice = rewrite_path_prefix(target.voice, from, to);
+    target.voice = rewrite_path_prefix(target.voice, prefixes);
 
-    std::ranges::for_each(target.expressions, [&from, &to](expression &item) {
-        item.sprite = rewrite_path_prefix(item.sprite, from, to);
+    std::ranges::for_each(target.expressions, [&prefixes](expression &item) {
+        item.sprite = rewrite_path_prefix(item.sprite, prefixes);
     });
 
-    std::ranges::for_each(target.presets, [&from, &to](preset &item) {
-        item.voice = rewrite_path_prefix(item.voice, from, to);
+    std::ranges::for_each(target.presets, [&prefixes](preset &item) {
+        item.voice = rewrite_path_prefix(item.voice, prefixes);
     });
 }
 
-void rewrite_map_paths(map &target, std::string_view old_id,
-                       std::string_view new_id) {
-    const std::string from = folder_prefix("maps", old_id);
-    const std::string to = folder_prefix("maps", new_id);
+void rewrite_map_paths(map &target, const id_pair &rename) {
+    const std::string from = folder_prefix("maps", rename.first);
+    const std::string to = folder_prefix("maps", rename.second);
+    const path_prefix_pair prefixes{from, to};
 
-    target.thumbnail = rewrite_path_prefix(target.thumbnail, from, to);
+    target.thumbnail = rewrite_path_prefix(target.thumbnail, prefixes);
 
-    std::ranges::for_each(target.scenes, [&from, &to](scene &item) {
-        item.image = rewrite_path_prefix(item.image, from, to);
+    std::ranges::for_each(target.scenes, [&prefixes](scene &item) {
+        item.image = rewrite_path_prefix(item.image, prefixes);
     });
 
-    std::ranges::for_each(target.musics, [&from, &to](music_track &item) {
-        item.rel = rewrite_path_prefix(item.rel, from, to);
+    std::ranges::for_each(target.musics, [&prefixes](music_track &item) {
+        item.rel = rewrite_path_prefix(item.rel, prefixes);
     });
 }
 
 void rewrite_script_voice_paths(script_document &target,
-                                std::string_view old_id,
-                                std::string_view new_id) {
-    const std::string from = folder_prefix("scripts", old_id);
-    const std::string to = folder_prefix("scripts", new_id);
+                                const id_pair &rename) {
+    const std::string from = folder_prefix("scripts", rename.first);
+    const std::string to = folder_prefix("scripts", rename.second);
+    const path_prefix_pair prefixes{from, to};
 
     std::ranges::for_each(
-        target.scenes, [&from, &to](script_scene_entry &scene_entry) {
+        target.scenes, [&prefixes](script_scene_entry &scene_entry) {
             std::ranges::for_each(
-                scene_entry.lines, [&from, &to](script_line &line) {
-                    line.voice = rewrite_path_prefix(line.voice, from, to);
+                scene_entry.lines, [&prefixes](script_line &line) {
+                    line.voice = rewrite_path_prefix(line.voice, prefixes);
                 });
         });
 }

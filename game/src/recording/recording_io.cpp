@@ -53,7 +53,9 @@ bool append_lines(const std::string &path,
     const std::optional<std::size_t> before = file::size(path);
 
     std::ofstream stream(file::native_path(path),
-                         std::ios::binary | std::ios::app);
+                         static_cast<std::ios_base::openmode>(
+                             static_cast<std::uint64_t>(std::ios::binary) |
+                             static_cast<std::uint64_t>(std::ios::app)));
 
     if (!stream.is_open()) {
         return false;
@@ -91,9 +93,9 @@ bool append_lines(const std::string &path,
     return ok;
 }
 
-bool append_line(const std::string &path, const std::string &line) {
-    std::vector<std::string> lines;
-    lines.push_back(line);
+bool append_line(const std::string &path, std::string_view line) {
+    const std::vector<std::string> lines{std::string(line)};
+
     return append_lines(path, lines);
 }
 } // namespace manotete::game::recording::recorder_detail

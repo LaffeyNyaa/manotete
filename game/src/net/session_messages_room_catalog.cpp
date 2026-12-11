@@ -36,8 +36,8 @@ void resolve_catalog_entry(session &session_data,
     }
 
     const int index = session_data.resources->add(
-        entry.hash, entry.size, entry.owner, entry.kind,
-        wire_text(entry.rel, rel_capacity));
+        entry.hash, entry.size, static_cast<resource_kind>(entry.kind),
+        entry.owner, wire_text(entry.rel, rel_capacity));
 
     if (index < 0) {
         return;
@@ -228,7 +228,8 @@ void apply_resource_part(session &session_data,
     bool completed = false;
 
     const bool accepted = session_data.resources->receive_chunk(
-        index, part.chunk_index, part.chunk_count, part.total_size,
+        index, {part.chunk_index, part.chunk_count, part.total_size},
+
         part.chunk_index * static_cast<std::uint32_t>(chunk_size), body,
         static_cast<std::uint32_t>(body_size), &completed);
 

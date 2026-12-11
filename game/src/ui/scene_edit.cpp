@@ -197,9 +197,10 @@ std::string music_id(const data::map &map_data, int picked) {
 void draw_preview(core::state &game, frame_state &frame, scene_state &view,
                   const rect &box, const data::scene &item) {
     frame.draw->fill_rounded(box, engine::ui::theme::surface,
-                             corners{preview_radius});
+                             engine::ui::uniform_corners(preview_radius));
 
-    frame.draw->stroke(box, engine::ui::theme::border, corners{preview_radius},
+    frame.draw->stroke(box, engine::ui::theme::border,
+                       engine::ui::uniform_corners(preview_radius),
                        engine::ui::theme::stroke);
 
     const rect inner = box.inset(engine::ui::theme::stroke);
@@ -227,11 +228,14 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
     const float aspect =
         static_cast<float>(image_width) / static_cast<float>(image_height);
 
-    const float scale = std::min(preview_fit_width / image_width,
-                                 preview_fit_height / image_height);
+    const float fit_width = static_cast<float>(image_width);
+    const float fit_height = static_cast<float>(image_height);
 
-    const float image_w = std::max(1.0f, std::round(image_width * scale));
-    const float image_h = std::max(1.0f, std::round(image_height * scale));
+    const float scale = std::min(preview_fit_width / fit_width,
+                                 preview_fit_height / fit_height);
+
+    const float image_w = std::max(1.0f, std::round(fit_width * scale));
+    const float image_h = std::max(1.0f, std::round(fit_height * scale));
 
     const rect target{inner.x + std::round((inner.w - image_w) * 0.5f),
                       inner.y + std::round((inner.h - image_h) * 0.5f), image_w,
@@ -397,13 +401,15 @@ void draw_scene_edit(core::state &game) {
         core::set_screen(game, core::screen::MapEdit);
     }
 
-    frame.draw->fill_rounded(layout.panel, engine::ui::theme::panel,
-                             corners{engine::ui::theme::panel_radius});
+    frame.draw->fill_rounded(
+        layout.panel, engine::ui::theme::panel,
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius));
 
-    frame.draw->stroke(layout.panel, engine::ui::theme::border,
-                       corners{engine::ui::theme::panel_radius},
+    frame.draw->stroke(
+        layout.panel, engine::ui::theme::border,
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius),
 
-                       engine::ui::theme::stroke);
+        engine::ui::theme::stroke);
 
     std::optional<input_block> outside;
 
@@ -578,7 +584,7 @@ void draw_scene_edit(core::state &game) {
     }
 
     engine::ui::scroll_area_end(frame, widget_key("scene-scroll"),
-                                layout.scroll, content_height, offset);
+                                layout.scroll, {content_height, offset});
 
     outside.reset();
     guard.reset();

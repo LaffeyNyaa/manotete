@@ -135,7 +135,7 @@ void draw_role_rows(frame_state &frame, play_state &state,
             engine::ui::color{role.color[0], role.color[1], role.color[2], 255}
 
                 .scaled_alpha(opacity),
-            corners{theme::control_radius});
+            engine::ui::uniform_corners(theme::control_radius));
 
         text_style name_style = engine::ui::make_text_style(
             theme::body_size,
@@ -158,8 +158,8 @@ void draw_role_rows(frame_state &frame, play_state &state,
         y += stride;
     }
 
-    engine::ui::scroll_area_end(frame, list_scroll, inner, list_content, offset,
-                                opacity);
+    engine::ui::scroll_area_end(frame, list_scroll, inner,
+                                {list_content, offset}, opacity);
 }
 
 /** The Close button of the add window, so its footer reads like the one the
@@ -168,10 +168,10 @@ void draw_add_footer(frame_state &frame, play_state &state, const rect &footer,
                      float opacity, bool ready) {
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
-    const rect close_box =
-        button_box(frame, {footer.x, footer.y}, close_label, theme::body_size,
+    const rect close_box = button_box(
+        frame, {footer.x, footer.y}, close_label,
 
-                   theme::modal_footer_height);
+        {.size = theme::body_size, .height = theme::modal_footer_height});
 
     button_style close_style;
     close_style.alpha = opacity;

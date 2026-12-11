@@ -40,16 +40,23 @@ struct resource_part_span {
     std::uint32_t bytes;
 };
 
-/** Frames the chunk at `chunk_index` of a `total_size` byte file inside
-    `buffer` and reports where its payload lies. The serving room streams a
-    cached file and a client streams its upload through this same framing, so
-    both directions put identical bytes on the wire; the caller writes the
-    payload right after the header. */
+/** Which chunk of a file a frame carries: its ordinal, the file's chunk count
+    and its total size. A struct so an ordinal can never land in the size's
+    slot on the wire. */
+struct resource_chunk_header {
+    std::uint32_t chunk_index = 0;
+    std::uint32_t chunk_count = 0;
+    std::uint32_t total_size = 0;
+};
+
+/** Frames one chunk of a `total_size` byte file inside `buffer` and reports
+    where its payload lies. The serving room streams a cached file and a client
+    streams its upload through this same framing, so both directions put
+    identical bytes on the wire; the caller writes the payload right after the
+    header. */
 resource_part_span frame_resource_part(std::uint8_t *buffer,
                                        const std::uint8_t hash[hash_size],
-                                       std::uint32_t chunk_index,
-                                       std::uint32_t chunk_count,
-                                       std::uint32_t total_size);
+                                       const resource_chunk_header &part);
 
 inline constexpr std::size_t max_scenes = 128;
 

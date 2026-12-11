@@ -49,14 +49,14 @@ std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
                                            std::strlen(shader_cache_format));
 
     hash = core::fnv1a_bytes(shaders::ui_vert, std::strlen(shaders::ui_vert),
-                             hash);
+                             {hash});
 
     hash = core::fnv1a_bytes(shaders::ui_frag, std::strlen(shaders::ui_frag),
-                             hash);
+                             {hash});
 
-    hash = core::fnv1a_bytes(version, std::strlen(version), hash);
+    hash = core::fnv1a_bytes(version, std::strlen(version), {hash});
 
-    hash = core::fnv1a_bytes(renderer_info, std::strlen(renderer_info), hash);
+    hash = core::fnv1a_bytes(renderer_info, std::strlen(renderer_info), {hash});
 
     return hash;
 }

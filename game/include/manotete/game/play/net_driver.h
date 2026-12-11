@@ -48,8 +48,7 @@ class net_driver : public driver {
     void request_bot_list() override;
     void submit_bot_add(const net::playable_role &role) override;
 
-    void request_bot_history(std::uint32_t player_id,
-                             std::uint32_t ordinal) override;
+    void request_bot_history(const bot_history_ref &request) override;
 
     bool history_voice_available(std::uint32_t utterance) const override;
     void play_history_voice(std::uint32_t utterance) override;

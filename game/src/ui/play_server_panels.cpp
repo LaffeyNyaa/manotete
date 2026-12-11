@@ -62,8 +62,9 @@ constexpr float broadcast_modal_width = 460.0f;
 constexpr float broadcast_modal_height = 184.0f;
 
 std::string_view ping_text(std::uint32_t ping, std::array<char, 32> &buffer) {
-    SDL_snprintf(buffer.data(), buffer.size(),
-                 engine::i18n::tr(engine::i18n::key::pingValue).data(),
+    const std::string format{engine::i18n::tr(engine::i18n::key::pingValue)};
+
+    SDL_snprintf(buffer.data(), buffer.size(), format.c_str(),
                  static_cast<int>(ping));
 
     return buffer.data();
@@ -72,7 +73,9 @@ std::string_view ping_text(std::uint32_t ping, std::array<char, 32> &buffer) {
 void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
                        float opacity) {
     const play::room &room = *core::active_play_room(game);
-    const corners radius{engine::ui::theme::card_radius};
+
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::card_radius);
 
     frame.draw->fill_rounded(
         box, engine::ui::theme::control.scaled_alpha(opacity), radius);
@@ -99,7 +102,10 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
     }
 
     engine::ui::image_style style;
-    style.radius = corners{engine::ui::theme::card_radius - 1.0f};
+
+    style.radius =
+        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0f);
+
     style.tint = engine::ui::color{255, 255, 255, 255}.scaled_alpha(opacity);
 
     frame.draw->image(texture, content, style, 0.0f);
@@ -155,21 +161,29 @@ void draw_server_summary(core::state &game, frame_state &frame,
     }
 }
 
+/** One table's columns and how many of them sit left-aligned; bundled because a
+    count next to the width span can silently trade places with it. */
+struct table_columns {
+    std::span<const std::string_view> labels;
+    std::span<const float> widths;
+    int left_count = 0;
+};
+
 void draw_table_head(frame_state &frame, const rect &row,
-                     std::span<const std::string_view> labels,
-                     std::span<const float> widths, int left_count,
-                     float opacity = 1.0f) {
+                     const table_columns &columns, float opacity = 1.0f) {
     float x = row.x;
 
-    for (std::size_t index = 0; index < labels.size(); ++index) {
-        const rect cell{x, row.y, widths[index], row.h};
-        const bool right = index >= static_cast<std::size_t>(left_count);
+    for (std::size_t index = 0; index < columns.labels.size(); ++index) {
+        const rect cell{x, row.y, columns.widths[index], row.h};
 
-        label(frame, cell, labels[index], table_head_size,
+        const bool right =
+            index >= static_cast<std::size_t>(columns.left_count);
+
+        label(frame, cell, columns.labels[index], table_head_size,
               engine::ui::theme::secondary.scaled_alpha(opacity),
               right ? text_align::Right : text_align::Left);
 
-        x += widths[index];
+        x += columns.widths[index];
     }
 }
 
@@ -191,7 +205,7 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
         engine::i18n::tr(engine::i18n::key::columnCharacter),
         engine::i18n::tr(engine::i18n::key::columnPing)};
 
-    draw_table_head(frame, head, labels, widths, 3, opacity);
+    draw_table_head(frame, head, {labels, widths, 3}, opacity);
 
     float y = top + table_row_height;
 
@@ -386,9 +400,12 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
         area.w, engine::ui::theme::modal_footer_height};
 
     const dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), false, true, opacity,
-        widget_key("server-dialog-confirm"),
+        frame, footer,
+
+        {engine::i18n::tr(engine::i18n::key::commonOk),
+         engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+        {false, true, opacity}, widget_key("server-dialog-confirm"),
         widget_key("server-dialog-cancel"));
 
     if (!ready) {
@@ -446,12 +463,16 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
         area.x, area.y + row_gap + engine::ui::row_height + modal_footer_gap,
         area.w, engine::ui::theme::modal_footer_height};
 
-    const dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonConfirm),
-        engine::i18n::tr(engine::i18n::key::commonCancel), false,
-        !state.broadcast_text.empty(), opacity,
-        widget_key("server-dialog-confirm"),
-        widget_key("server-dialog-cancel"));
+    const dialog_action action =
+        dialog_footer(frame, footer,
+
+                      {engine::i18n::tr(engine::i18n::key::commonConfirm),
+                       engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+                      {false, !state.broadcast_text.empty(), opacity},
+
+                      widget_key("server-dialog-confirm"),
+                      widget_key("server-dialog-cancel"));
 
     if (!ready) {
         return;
@@ -503,7 +524,8 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                                engine::ui::theme::modal_footer_height +
                                dialog_padding + engine::ui::theme::stroke;
 
-    const float max_height = frame.dp_height - page_padding_y * 2.0f;
+    const float max_height =
+        static_cast<float>(frame.dp_height) - page_padding_y * 2.0f;
 
     const float list_height =
         std::min(rows_height, std::max(0.0f, max_height - fixed_height));
@@ -540,7 +562,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         engine::i18n::tr(engine::i18n::key::columnCharacter),
         engine::i18n::tr(engine::i18n::key::columnPing), std::string_view{}};
 
-    draw_table_head(frame, head, labels, widths, 3, opacity);
+    draw_table_head(frame, head, {labels, widths, 3}, opacity);
 
     text_style style = engine::ui::make_text_style(
         table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
@@ -621,7 +643,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     if (listed > 0) {
         engine::ui::scroll_area_end(frame, widget_key("play-kick-scroll"),
-                                    list_box, rows_height, offset);
+                                    list_box, {rows_height, offset});
     }
 
     const rect footer{area.x, list_box.bottom() + modal_footer_gap, area.w,

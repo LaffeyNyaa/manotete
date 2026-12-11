@@ -1,12 +1,30 @@
 #pragma once
 
 namespace manotete::engine::core {
-/** Moves a value toward a target at a constant speed without overshooting. */
-float approach(float current, float target, float delta_time, float speed);
+/** The destination and the rate of one constant-speed move, handed to
+    `approach` as a single value so a speed can never land in a target's
+    slot. */
+struct glide {
+    float target = 0.0f;
+    float speed = 0.0f;
+};
+
+/** Moves a value toward a target at a constant speed without overshooting. The
+    frame step sits after the goal so the two loose floats never sit side by
+    side. */
+float approach(float current, const glide &goal, float delta_time);
 
 /** Eases a value toward a target with a frame-rate-independent exponential
     curve, so motion slows down smoothly as it settles. */
 float ease(float current, float target, float delta_time, float rate);
+
+/** The frame step of one spring: the elapsed seconds and the undamped angular
+    frequency. Bundled because both are floats, so a swapped pair would
+    silently retune the curve instead of failing to compile. */
+struct spring_timing {
+    float delta_time = 0.0f;
+    float omega = 0.0f;
+};
 
 /** Advances a critically damped spring one frame and returns the new value.
     `omega` is the undamped angular frequency: one step follows the same curve
@@ -14,6 +32,6 @@ float ease(float current, float target, float delta_time, float rate);
     it is indistinguishable from rest. The state stays in the caller's own
     fields rather than in a struct here, because the callers keep the animated
     position and velocity as part of their existing data. */
-float spring_step(float &value, float &velocity, float target, float delta_time,
-                  float omega);
+float spring_step(float &value, float &velocity, float target,
+                  const spring_timing &timing);
 } // namespace manotete::engine::core

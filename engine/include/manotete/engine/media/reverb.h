@@ -21,6 +21,13 @@ enum class reverb_send {
     Indoor,
 };
 
+/** The two channels of one voice frame the reverb adds its wet output to;
+    bundled because two adjacent float references invite swapping. */
+struct stereo_frame {
+    float &left;
+    float &right;
+};
+
 /** The voice reverberation shared by the live mix and the offline export: a
     dark tail for voices heard through a wall, and an indoor unit that adds
     separated, decaying reflections so its echo stays audible. Both units
@@ -43,9 +50,9 @@ class voice_reverb {
     float send(float sample, reverb_send mode, wall_filter &filter,
                float wet_gain = 1.0f);
 
-    /** Advances both units by one frame and adds their wet returns to the
-        stereo frame; call once per output frame, after every `send`. */
-    void frame(float &left, float &right);
+    /** Advances both units by one frame and adds their wet returns to
+        `stereo`; call once per output frame, after every `send`. */
+    void frame(const stereo_frame &stereo);
 
   private:
     struct impl;

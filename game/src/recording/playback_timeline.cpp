@@ -32,6 +32,14 @@ std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
 
     return std::min(time_ms - voice.start_ms, voice.duration_ms);
 }
+
+/** Which voice to start and from what playhead time: both are plain counts, so
+    they travel as one request instead of an adjacent pair a caller could
+    transpose. */
+struct voice_start {
+    std::size_t event = 0;
+    std::uint64_t time_ms = 0;
+};
 } // namespace
 
 struct replay_timeline::impl {
@@ -67,8 +75,7 @@ struct replay_timeline::impl {
 
     void preload(const play::room &room, std::size_t event);
 
-    void start_voice(const play::room &room, std::size_t event,
-                     std::uint64_t time_ms);
+    void start_voice(const play::room &room, const voice_start &start);
 
     void start_clip(const play::room &room, std::size_t event_index,
                     const engine::media::clip &clip, std::uint64_t offset_ms);
@@ -185,8 +192,10 @@ void replay_timeline::impl::preload(const play::room &room,
 }
 
 void replay_timeline::impl::start_voice(const play::room &room,
-                                        std::size_t event_index,
-                                        std::uint64_t time_ms) {
+                                        const voice_start &start) {
+    const std::size_t event_index = start.event;
+    const std::uint64_t time_ms = start.time_ms;
+
     const voice_event &voice = source->events[event_index].voice;
 
     if (!play::audible(room, voice.scene, room.current_scene())) {
@@ -221,10 +230,11 @@ void replay_timeline::impl::start_voice(const play::room &room,
         return;
     }
 
+    // A decode already queued still delivers the clip, so the utterance is due
+    // whether this call queued it or an earlier one did.
     if (std::find(pending.begin(), pending.end(), event_index) !=
-        pending.end()) {
-        due[event_index] = true;
-    } else if (submit(event_index, path, false, 0)) {
+            pending.end() ||
+        submit(event_index, path, false, 0)) {
         due[event_index] = true;
     }
 }
@@ -304,7 +314,9 @@ void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
 
     while (impl_->start_cursor < impl_->schedule.size() &&
            impl_->start_of(impl_->schedule[impl_->start_cursor]) <= time_ms) {
-        impl_->start_voice(room, impl_->schedule[impl_->start_cursor], time_ms);
+        impl_->start_voice(room,
+                           {impl_->schedule[impl_->start_cursor], time_ms});
+
         ++impl_->start_cursor;
     }
 

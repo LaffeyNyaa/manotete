@@ -62,14 +62,25 @@ struct allpass_filter {
     std::size_t cursor = 0;
 };
 
-float process_comb(comb_filter &comb, float input, float feedback,
-                   float damping) {
+/** The two gains one comb pass mixes its delayed tap with; bundled because two
+    adjacent floats invite passing feedback as damping. */
+struct comb_tuning {
+    float feedback = 0.0f;
+    float damping = 0.0f;
+};
+
+constexpr comb_tuning wall_tuning{wall_comb_feedback, wall_comb_damping};
+
+constexpr comb_tuning indoor_tuning{indoor_comb_feedback, indoor_comb_damping};
+
+float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
     const float delayed = comb.buffer[comb.cursor];
 
-    comb.damped =
-        flush_denormal(comb.damped * damping + delayed * (1.0f - damping));
+    comb.damped = flush_denormal(comb.damped * tuning.damping +
+                                 delayed * (1.0f - tuning.damping));
 
-    comb.buffer[comb.cursor] = flush_denormal(input + comb.damped * feedback);
+    comb.buffer[comb.cursor] =
+        flush_denormal(input + comb.damped * tuning.feedback);
 
     comb.cursor =
         comb.cursor + 1U == comb.buffer.size() ? 0U : comb.cursor + 1U;
@@ -146,8 +157,7 @@ struct voice_reverb::impl {
         float wet = 0.0f;
 
         for (comb_filter &comb : wall_combs) {
-            wet += process_comb(comb, input, wall_comb_feedback,
-                                wall_comb_damping);
+            wet += process_comb(comb, input, wall_tuning);
         }
 
         wet /= static_cast<float>(wall_comb_count);
@@ -184,8 +194,7 @@ struct voice_reverb::impl {
         float wet = 0.0f;
 
         for (comb_filter &comb : indoor_combs) {
-            wet += process_comb(comb, input, indoor_comb_feedback,
-                                indoor_comb_damping);
+            wet += process_comb(comb, input, indoor_tuning);
         }
 
         wet /= static_cast<float>(indoor_comb_count);
@@ -242,10 +251,10 @@ float voice_reverb::send(float sample, reverb_send mode, wall_filter &filter,
     return sample;
 }
 
-void voice_reverb::frame(float &left, float &right) {
+void voice_reverb::frame(const stereo_frame &stereo) {
     const float wet = impl_->process_wall() + impl_->process_indoor();
 
-    left += wet;
-    right += wet;
+    stereo.left += wet;
+    stereo.right += wet;
 }
 } // namespace manotete::engine::media

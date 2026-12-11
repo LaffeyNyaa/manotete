@@ -33,7 +33,7 @@ namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
 constexpr std::size_t max_pending_events = 256;
-constexpr std::size_t max_pending_bytes = 64u * 1024u;
+constexpr std::size_t max_pending_bytes = std::size_t{64} * 1024u;
 
 /** How often one character batch is rewritten before the recording gives up on
     it, so a permanently failing disk cannot keep the worker retrying forever.
@@ -81,7 +81,17 @@ struct capture_journal::impl {
         impl *owner = nullptr;
         std::shared_ptr<job_ticket> ticket;
 
-        ~settle_guard() { owner->settle(ticket); }
+        /** Settling may write the journal tail and the manifest, and this runs
+           on a pool thread whose unwind has nothing to propagate into. Nothing
+           here may allocate: the only way settle still throws is an exhausted
+           heap, so the warning is recorded and the main thread writes it. */
+        ~settle_guard() {
+            try {
+                owner->settle(ticket);
+            } catch (...) {
+                owner->settle_failed.store(true, std::memory_order_release);
+            }
+        }
     };
 
     bool submit(std::function<void()> work) {
@@ -250,6 +260,8 @@ struct capture_journal::impl {
     }
 
     void update(std::uint64_t now_ticks) {
+        flush_settle_warning();
+
         while (workers->poll()) {
         }
 
@@ -269,13 +281,17 @@ struct capture_journal::impl {
         }
     }
 
-    void finish(std::int64_t end_ms, std::uint64_t fallback_duration_ms) {
+    void finish(std::int64_t end_ms,
+                std::chrono::milliseconds fallback_duration) {
         if (finish_started.exchange(true, std::memory_order_acq_rel)) {
             return;
         }
 
         final_end_ms = end_ms;
-        final_fallback_duration = fallback_duration_ms;
+
+        final_fallback_duration =
+            static_cast<std::uint64_t>(fallback_duration.count());
+
         final_lines = std::move(pending);
         pending.clear();
         pending_bytes = 0;
@@ -496,6 +512,19 @@ struct capture_journal::impl {
     std::atomic<bool> finish_requested{false};
     std::atomic<bool> finalize_started{false};
     std::atomic<bool> finished_flag{false};
+
+    /** Set by a settling worker whose own failure report could not be made;
+        mutable because the main thread clears it while the journal is observed
+        through a const wait. */
+    mutable std::atomic<bool> settle_failed{false};
+
+    void flush_settle_warning() const {
+        if (settle_failed.exchange(false, std::memory_order_acq_rel)) {
+            engine::core::log_message(engine::core::log_level::Warning,
+                                      keys::logUnexpectedErrorUnknown);
+        }
+    }
+
     mutable std::mutex wait_mutex;
     mutable std::condition_variable wait_condition;
 
@@ -532,13 +561,20 @@ void capture_journal::update(std::uint64_t now_ticks) {
 }
 
 void capture_journal::finish(std::int64_t end_ms,
-                             std::uint64_t fallback_duration_ms) {
-    impl_->finish(end_ms, fallback_duration_ms);
+                             std::chrono::milliseconds fallback_duration) {
+    impl_->finish(end_ms, fallback_duration);
 }
 
 bool capture_journal::finished() const { return impl_->finished(); }
 
 bool capture_journal::wait_finished(std::chrono::milliseconds timeout) const {
-    return impl_->wait_finished(timeout);
+    const bool waited = impl_->wait_finished(timeout);
+
+    // The failing settle ran on a worker that could not allocate its log line,
+    // so this last main-thread pass writes it before the recorder drops the
+    // journal.
+    impl_->flush_settle_warning();
+
+    return waited;
 }
 } // namespace manotete::game::recording::recorder_detail

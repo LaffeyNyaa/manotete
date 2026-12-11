@@ -28,7 +28,9 @@ void append_text(const std::string &path, std::string_view text) {
     tests::ensure_parent(path);
 
     std::ofstream stream(file::native_path(path),
-                         std::ios::binary | std::ios::app);
+                         static_cast<std::ios::openmode>(
+                             static_cast<unsigned>(std::ios::binary) |
+                             static_cast<unsigned>(std::ios::app)));
 
     REQUIRE(stream.is_open());
     stream << text;

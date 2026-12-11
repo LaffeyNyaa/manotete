@@ -28,7 +28,7 @@ chat_tool_call tool_call(std::string name, std::string arguments) {
 map test_map() {
     map level;
     for (const char *name : {"a", "b", "c", "d"}) {
-        level.scene_add(name, 0.0f, 0.0f, 0.0f, 0.0f);
+        level.scene_add(name, {{0.0f, 0.0f, 0.0f}, 0.0f});
     }
     level.scene_add_adjacent(0, 1);
     level.scene_add_adjacent(1, 2);

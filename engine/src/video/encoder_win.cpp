@@ -104,17 +104,24 @@ bool com_ready() {
     return apartment.usable();
 }
 
-void fill_video_type(IMFMediaType *type, const GUID &subtype, int width,
-                     int height, int frame_rate) {
+/** The frame geometry and rate an encoder negotiates into a media type. */
+struct video_mode {
+    int width = 0;
+    int height = 0;
+    int frame_rate = 0;
+};
+
+void fill_video_type(IMFMediaType *type, const GUID &subtype,
+                     const video_mode &mode) {
     type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
     type->SetGUID(MF_MT_SUBTYPE, subtype);
     type->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
 
-    MFSetAttributeSize(type, MF_MT_FRAME_SIZE, static_cast<UINT32>(width),
-                       static_cast<UINT32>(height));
+    MFSetAttributeSize(type, MF_MT_FRAME_SIZE, static_cast<UINT32>(mode.width),
+                       static_cast<UINT32>(mode.height));
 
-    MFSetAttributeRatio(type, MF_MT_FRAME_RATE, static_cast<UINT32>(frame_rate),
-                        1);
+    MFSetAttributeRatio(type, MF_MT_FRAME_RATE,
+                        static_cast<UINT32>(mode.frame_rate), 1);
 
     MFSetAttributeRatio(type, MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
 }
@@ -422,8 +429,8 @@ bool windows_encoder::create_video_stream() {
         return fail(encoder_error::OpenFailed);
     }
 
-    fill_video_type(output.get(), MFVideoFormat_H264, width_, height_,
-                    frame_rate_);
+    fill_video_type(output.get(), MFVideoFormat_H264,
+                    {width_, height_, frame_rate_});
 
     output->SetUINT32(MF_MT_AVG_BITRATE,
                       video_bitrate(width_, height_, frame_rate_));
@@ -438,8 +445,8 @@ bool windows_encoder::create_video_stream() {
         return fail(encoder_error::OpenFailed);
     }
 
-    fill_video_type(input.get(), MFVideoFormat_RGB32, width_, height_,
-                    frame_rate_);
+    fill_video_type(input.get(), MFVideoFormat_RGB32,
+                    {width_, height_, frame_rate_});
 
     input->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(width_) * 4u);
 

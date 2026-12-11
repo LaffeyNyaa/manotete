@@ -102,7 +102,7 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         target.humanoid = character->humanoid;
 
         target.center = play::standing_x(
-            members, play::script_actor_slot(members, actor.position));
+            {members, play::script_actor_slot({members, actor.position})});
 
         const texture_id texture = resolve(game, expression->sprite);
 
@@ -227,8 +227,8 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
                 std::max(actor.target_alpha, actor.alpha - alpha_step);
         }
 
-        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x, dt,
-                              play::stage_motion::sprite_slide_omega);
+        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x,
+                              {dt, play::stage_motion::sprite_slide_omega});
 
         if (actor.previous_valid) {
             actor.expression_fade +=
@@ -247,20 +247,18 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
     });
 }
 
+float sprite_aspect(int width, int height) {
+    return height <= 0 ? 1.0f
+                       : static_cast<float>(width) / static_cast<float>(height);
+}
+
 void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
-                       int texture_width, int texture_height, float center,
-                       float opacity, bool humanoid) {
-    if (texture_width <= 0 || texture_height <= 0) {
-        return;
-    }
-
-    const float aspect =
-        static_cast<float>(texture_width) / static_cast<float>(texture_height);
-
-    const rect box = stage_sprite_box(frame.viewport, center, aspect, humanoid);
+                       const sprite_fit &fit, const sprite_paint &paint,
+                       bool humanoid) {
+    const rect box = stage_sprite_box(frame.viewport, fit, humanoid);
 
     image_style style;
-    style.tint = sprite_tint.scaled_alpha(opacity);
+    style.tint = sprite_tint.scaled_alpha(paint.opacity);
     style.cover = false;
 
     frame.draw->image(texture, box, style, 0.0f);
@@ -361,16 +359,22 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
 
             if (previous_ready &&
                 previous_opacity > play::stage_motion::sprite_minimum_opacity) {
-                draw_stage_sprite(frame, actor.previous_texture,
-                                  actor.previous_width, actor.previous_height,
-                                  actor.x, previous_opacity,
-                                  actor.previous_humanoid);
+                draw_stage_sprite(
+                    frame, actor.previous_texture,
+
+                    {actor.x, sprite_aspect(actor.previous_width,
+                                            actor.previous_height)},
+
+                    {actor.x, previous_opacity}, actor.previous_humanoid);
             }
         }
 
         if (show_current) {
-            draw_stage_sprite(frame, actor.texture, actor.width, actor.height,
-                              actor.x, current_opacity, actor.humanoid);
+            draw_stage_sprite(
+                frame, actor.texture,
+                {actor.x, sprite_aspect(actor.width, actor.height)},
+
+                {actor.x, current_opacity}, actor.humanoid);
         }
     }
 }

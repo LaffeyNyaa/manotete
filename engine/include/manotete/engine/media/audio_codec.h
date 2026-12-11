@@ -14,5 +14,5 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
 /** Fills `stream` from `path` on the calling thread until the track ends,
     loops, or another thread cancels it. */
 void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
-                      std::string path);
+                      const std::string &path);
 } // namespace manotete::engine::media::audio_detail

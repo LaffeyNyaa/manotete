@@ -141,7 +141,14 @@ int model_index_of(stage which, int provider_index, std::string_view model_id);
 std::string_view provider_id_at(stage which, int provider_index);
 
 /** The model id at a model dropdown position of `which` and its provider. */
-std::string model_id_at(stage which, int provider_index, int model_index);
+/** Indexes of the chosen provider and model, bundled so a call cannot trade
+    the two dropdown positions by mistake. */
+struct model_choice {
+    int provider = 0;
+    int model = 0;
+};
+
+std::string model_id_at(stage which, model_choice choice);
 
 /** The option and key state one form edits; every member binds to the state of
     the screen drawing it, so neither screen keeps a second copy. */
@@ -163,6 +170,12 @@ struct form_result {
     bool key_changed = false;
 };
 
+/** Width the model row keeps free for a screen specific button; its own type so
+    a call cannot trade it for the row's top coordinate or fade. */
+struct trailing_space {
+    float value = 0.0f;
+};
+
 /** Where the form stopped, the two value boxes its panels open from and what it
     changed; the boxes let the caller block input under an open panel. */
 struct form_draw {
@@ -182,7 +195,8 @@ engine::ui::widget_id key_id(stage which);
     panel behind. */
 form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
                     stage which, form value, const engine::ui::rect &content,
-                    float top, float model_trailing = 0.0f,
+                    float top, trailing_space model_trailing = {},
+
                     float opacity = 1.0f);
 
 /** Draws the dropdown option panels of one form and returns the picked
@@ -190,7 +204,9 @@ form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
 form_result draw_panels(engine::ui::frame_state &frame, const labels &options,
                         stage which, form value,
                         const engine::ui::rect &content, float top,
-                        float model_trailing = 0.0f, float opacity = 1.0f);
+                        trailing_space model_trailing = {},
+
+                        float opacity = 1.0f);
 
 /** The cloned voice list of the account and the operations still in flight;
     `screen` tags the operations of one screen and `session` of one opening of
@@ -238,10 +254,16 @@ void cancel(voices value);
     its finished operations keep meeting their opening. */
 void poll(core::state &game, voices value, bool active);
 
+/** The widget name pair of one cloned voice list; bundled because swapping two
+    adjacent names silently gives two lists one scroll id. */
+struct voice_list_names {
+    std::string_view scroll;
+    std::string_view remove;
+};
+
 /** Draws the cloned voice rows scrolled inside `box`; both widget names must be
     unique per screen because the two screens share the same widget registry. */
 void draw_voice_list(engine::ui::frame_state &frame, core::state &game,
-                     voices value, std::string_view scroll_name,
-                     std::string_view delete_name, const engine::ui::rect &box,
-                     float opacity = 1.0f);
+                     voices value, voice_list_names names,
+                     const engine::ui::rect &box, float opacity = 1.0f);
 } // namespace manotete::game::ui::online_config_fields

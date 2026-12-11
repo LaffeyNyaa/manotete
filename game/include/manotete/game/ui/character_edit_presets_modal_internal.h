@@ -22,14 +22,14 @@ inline constexpr float voice_gap = 14.0f;
 std::optional<std::size_t>
 draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                   character_state &view, const rect &content, float body_bottom,
-                  float alpha, bool ready);
+                  bool ready, float alpha);
 
 /** Lays out the right detail pane of the preset the list selected, including
     its recorded-voice preview button. */
 void draw_preset_detail(core::state &game, frame_state &frame,
                         data::character &entry, character_state &view,
-                        const rect &pane, float body_bottom, float alpha,
-                        bool ready);
+                        const rect &pane, float body_bottom, bool ready,
+                        float alpha);
 
 /** Stops the preview once the modal stops being interactive or the list moved
     the selection to another preset. */

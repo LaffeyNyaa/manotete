@@ -34,6 +34,7 @@ using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::rgb;
 using engine::ui::text_align;
+using engine::ui::uniform_corners;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
@@ -71,25 +72,36 @@ const color delete_line = rgb(0x7A1018);
     the music director's own background music survives the editor's teardown. */
 constexpr char music_preview_owner = 0;
 
+/** The face and line color steps of one button, so the resting, hover and press
+    variants travel together instead of trading places in a long parameter list.
+ */
+struct button_scheme {
+    color face;
+    color hover_face;
+    color press_face;
+    color line;
+    color hover_line;
+    color press_line;
+    color tint;
+};
+
 /** Draws a button whose three color steps are given instead of coming from the
     theme, which only offers the neutral and the primary scheme. */
 bool color_button(frame_state &frame, widget_id id, const rect &box,
-                  std::string_view text, const color &face,
-                  const color &hover_face, const color &press_face,
-                  const color &line, const color &hover_line,
-                  const color &press_line, const color &tint, float opacity) {
+                  std::string_view text, const button_scheme &scheme,
+                  float opacity) {
     widget_state &state = frame.state(id);
     const bool activated = engine::ui::pressable(frame, id, box, state, true);
-    const corners radius{engine::ui::theme::control_radius};
+    const corners radius = uniform_corners(engine::ui::theme::control_radius);
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
-    const color mixed_face =
-        engine::ui::mix(engine::ui::mix(face, hover_face, state.hover),
-                        press_face, state.press);
+    const color mixed_face = engine::ui::mix(
+        engine::ui::mix(scheme.face, scheme.hover_face, state.hover),
+        scheme.press_face, state.press);
 
-    const color mixed_line =
-        engine::ui::mix(engine::ui::mix(line, hover_line, state.hover),
-                        press_line, state.press);
+    const color mixed_line = engine::ui::mix(
+        engine::ui::mix(scheme.line, scheme.hover_line, state.hover),
+        scheme.press_line, state.press);
 
     frame.draw->fill_rounded(box, mixed_face.scaled_alpha(alpha), radius);
 
@@ -99,7 +111,7 @@ bool color_button(frame_state &frame, widget_id id, const rect &box,
     label(frame,
           box.inset(engine::ui::theme::stroke, 0.0f, engine::ui::theme::stroke,
                     0.0f),
-          text, body_size, tint.scaled_alpha(alpha), text_align::Center);
+          text, body_size, scheme.tint.scaled_alpha(alpha), text_align::Center);
 
     return activated;
 }
@@ -185,7 +197,8 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
     widget_state &row_state = frame.state(row_id);
     const bool hot = frame.hot(row);
 
-    frame.approach(row_state.hover, hot ? 1.0f : 0.0f, hover_speed);
+    frame.approach(row_state.hover,
+                   engine::ui::glide{hot ? 1.0f : 0.0f, hover_speed});
 
     if (row_state.hover > 0.0f) {
         const float alpha = row_state.hover * std::clamp(opacity, 0.0f, 1.0f);
@@ -219,31 +232,42 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
                            preview_width, button_height};
 
     if (previewing) {
+        const button_scheme stop_scheme{delete_face,
+                                        engine::ui::theme::accent,
+                                        delete_face,
+                                        delete_line,
+                                        engine::ui::theme::accent,
+                                        delete_line,
+                                        engine::ui::theme::on_accent};
+
         if (color_button(frame, widget_key("music-preview", index), preview_box,
                          engine::i18n::tr(engine::i18n::key::musicStopPreview),
-                         delete_face, engine::ui::theme::accent, delete_face,
-                         delete_line, engine::ui::theme::accent, delete_line,
-                         engine::ui::theme::on_accent, opacity)) {
+                         stop_scheme, opacity)) {
             stop_music_preview(game);
         }
-    } else if (color_button(
-                   frame, widget_key("music-preview", index), preview_box,
-                   engine::i18n::tr(engine::i18n::key::musicPreview),
+    } else if (const button_scheme preview_scheme{
                    engine::ui::theme::control, engine::ui::theme::control_hover,
                    engine::ui::theme::control_press, engine::ui::theme::border,
                    engine::ui::theme::border_hover,
                    engine::ui::theme::border_press,
-                   engine::ui::theme::body_text, opacity)) {
+                   engine::ui::theme::body_text};
+
+               color_button(frame, widget_key("music-preview", index),
+                            preview_box,
+                            engine::i18n::tr(engine::i18n::key::musicPreview),
+                            preview_scheme, opacity)) {
         toggle_music_preview(game, index);
     }
 
     const rect delete_box{delete_x, row.y + (row_height - button_height) * 0.5f,
                           delete_width, button_height};
 
-    if (color_button(frame, widget_key("music-delete", index), delete_box, "×",
-                     delete_face, delete_hover_face, delete_press_face,
-                     delete_line, delete_hover_face, delete_press_face,
-                     engine::ui::theme::on_accent, opacity)) {
+    if (const button_scheme delete_scheme{
+            delete_face, delete_hover_face, delete_press_face, delete_line,
+            delete_hover_face, delete_press_face, engine::ui::theme::on_accent};
+
+        color_button(frame, widget_key("music-delete", index), delete_box, "×",
+                     delete_scheme, opacity)) {
         delete_music_track(game, index);
     }
 }
@@ -288,8 +312,9 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const float height = content_title_height + content_height;
 
-    const rect box{(frame.dp_width - panel_width) * 0.5f,
-                   (frame.dp_height - height) * 0.5f, panel_width, height};
+    const rect box{(static_cast<float>(frame.dp_width) - panel_width) * 0.5f,
+                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
+                   panel_width, height};
 
     const float opacity = engine::ui::modal_alpha(view.music_modal.current);
 
@@ -352,7 +377,7 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     if (count != 0) {
         engine::ui::scroll_area_end(frame, widget_key("music-scroll"), list_box,
-                                    rows_height, offset, opacity);
+                                    {rows_height, offset}, opacity);
     }
 
     if (count == 0) {

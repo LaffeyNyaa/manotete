@@ -11,8 +11,8 @@ using namespace manotete::game::data;
 
 map two_scene_map() {
     map value;
-    value.scene_add("a", 0.0f, 0.0f, 0.0f, 0.0f);
-    value.scene_add("b", 0.0f, 0.0f, 0.0f, 0.0f);
+    value.scene_add("a", {{0.0f, 0.0f, 0.0f}, 0.0f});
+    value.scene_add("b", {{0.0f, 0.0f, 0.0f}, 0.0f});
     return value;
 }
 } // namespace

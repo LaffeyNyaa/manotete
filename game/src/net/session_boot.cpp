@@ -250,7 +250,8 @@ void bind_server(session &session_data) {
     const std::size_t max_clients =
         static_cast<std::size_t>(session_data.capacity) + lobby_viewer_slots;
 
-    if (!session_data.server->listen(session_data.listen_port, max_clients)) {
+    if (!session_data.server->listen(
+            {.port = session_data.listen_port, .max_clients = max_clients})) {
         set_error(session_data, engine::i18n::key::errPortInvalid);
         return;
     }

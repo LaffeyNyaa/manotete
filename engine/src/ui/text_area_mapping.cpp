@@ -14,13 +14,12 @@ using core::utf8_codepoint;
 using core::utf8_decode;
 using core::utf8_previous;
 
-std::size_t row_at_y(const text_layout &layout, float first_top, float row_step,
-                     float y) {
+std::size_t row_at_y(const text_layout &layout, const row_grid &grid, float y) {
     std::size_t row = 0;
-    float top = first_top;
+    float top = grid.first_top;
 
-    while (row + 1 < layout.lines.size() && y >= top + row_step) {
-        top += row_step;
+    while (row + 1 < layout.lines.size() && y >= top + grid.row_step) {
+        top += grid.row_step;
         ++row;
     }
 
@@ -33,7 +32,7 @@ text_row_position pointer_position(text_engine &engine,
                                    float scroll_shown, float row_step,
                                    const point &at) {
     const std::size_t row =
-        row_at_y(layout, content.y - scroll_shown, row_step, at.y);
+        row_at_y(layout, {content.y - scroll_shown, row_step}, at.y);
 
     return {row,
             engine.caret_index(layout.lines[row], style, at.x - content.x)};
@@ -122,15 +121,14 @@ std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
 
 caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
                          std::string_view run, const text_style &style,
-                         const rect &content, float scroll_shown,
-                         float row_step, std::size_t offset) {
+                         const row_grid &grid, std::size_t offset) {
     const text_row_position position = text_row_at(layout, run, offset);
 
     const float x =
         engine.caret_offset(layout.lines[position.row], style, position.column);
 
     const float top =
-        content.y - scroll_shown + static_cast<float>(position.row) * row_step;
+        grid.first_top + static_cast<float>(position.row) * grid.row_step;
 
     return {position.row, position.column, x, top};
 }

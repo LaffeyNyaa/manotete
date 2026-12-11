@@ -123,7 +123,9 @@ std::vector<std::string> entries(const std::string &directory,
                                  const char *pattern, entry_filter filter) {
     int count = 0;
 
-    const auto release = [](char **list) { SDL_free(list); };
+    const auto release = [](char **list) {
+        SDL_free(static_cast<void *>(list));
+    };
 
     std::unique_ptr<char *, decltype(release)> found(
         SDL_GlobDirectory(directory.c_str(), pattern, 0, &count), release);
@@ -419,22 +421,21 @@ bool has_extension(const std::string &path, std::string_view extension) {
         return false;
     }
 
-    const std::size_t length = extension.size();
-
     if (extension.front() == '.') {
-        return path.size() >= length &&
-               SDL_strncasecmp(path.c_str() + path.size() - length,
-                               extension.data(), length) == 0;
+        return path.size() >= extension.size() &&
+               SDL_strncasecmp(path.c_str() + path.size() - extension.size(),
+                               extension.data(), extension.size()) == 0;
     }
 
-    if (path.size() <= length) {
+    if (path.size() <= extension.size()) {
         return false;
     }
 
-    const std::size_t start = path.size() - length;
+    const std::size_t start = path.size() - extension.size();
 
     return path[start - 1U] == '.' &&
-           SDL_strncasecmp(path.c_str() + start, extension.data(), length) == 0;
+           SDL_strncasecmp(path.c_str() + start, extension.data(),
+                           extension.size()) == 0;
 }
 
 std::string stem(const std::string &path) {
@@ -478,7 +479,7 @@ bool copy_stream(const std::string &source, const std::string &destination) {
         return false;
     }
 
-    std::vector<std::uint8_t> buffer(64u * 1024u);
+    std::vector<std::uint8_t> buffer(std::size_t{64} * 1024);
     std::string failed_path;
     std::string detail;
     bool ok = true;

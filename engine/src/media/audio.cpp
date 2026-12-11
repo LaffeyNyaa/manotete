@@ -117,9 +117,9 @@ void audio::set_voice_volume(float volume) {
     audio_detail::set_voice_volume(impl_->state, volume);
 }
 
-void audio::set_listener(const float position[3], float yaw, int listener_scene,
+void audio::set_listener(const voice_listener &listener, int listener_scene,
                          bool listener_indoor_echo) {
-    audio_detail::set_listener(impl_->state, position, yaw, listener_scene,
+    audio_detail::set_listener(impl_->state, listener, listener_scene,
                                listener_indoor_echo);
 }
 
@@ -127,7 +127,8 @@ void audio::append_voice(std::uint32_t speaker, std::uint32_t utterance,
                          const clip &chunk, const float source_position[3],
                          bool last, int source_scene, bool source_indoor_echo,
                          const void *owner) {
-    audio_detail::append_voice(impl_->state, speaker, utterance, chunk,
+    audio_detail::append_voice(impl_->state, {speaker, utterance}, chunk,
+
                                source_position, last, source_scene,
                                source_indoor_echo, owner);
 }

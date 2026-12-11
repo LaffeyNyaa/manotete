@@ -397,8 +397,10 @@ bool android_encoder::queue_video_frame(const std::uint8_t *rgba,
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(input_deadline_ms);
 
-    const std::size_t needed = yuv420_layout_bytes(
-        width_, height_, video_stride_, video_slice_height_, semi_planar_);
+    const yuv420_layout layout{width_, height_, video_stride_,
+                               video_slice_height_};
+
+    const std::size_t needed = yuv420_layout_bytes(layout, semi_planar_);
 
     for (;;) {
         if (std::chrono::steady_clock::now() >= deadline) {
@@ -422,8 +424,7 @@ bool android_encoder::queue_video_frame(const std::uint8_t *rgba,
                 return fail(encoder_error::VideoFailed);
             }
 
-            convert_rgba_to_yuv420(buffer, rgba, width_, height_, video_stride_,
-                                   video_slice_height_, semi_planar_);
+            convert_rgba_to_yuv420(buffer, rgba, layout, semi_planar_);
 
             if (AMediaCodec_queueInputBuffer(
                     video_codec_, static_cast<std::size_t>(index), 0, needed,

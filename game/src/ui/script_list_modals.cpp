@@ -242,9 +242,12 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
                       content.w, theme::modal_footer_height};
 
     dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), true, !maps.empty(),
-        alpha, widget_key("map-dialog-confirm"),
+        frame, footer,
+
+        {engine::i18n::tr(engine::i18n::key::commonOk),
+         engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+        {true, !maps.empty(), alpha}, widget_key("map-dialog-confirm"),
         widget_key("map-dialog-cancel"));
 
     if (!ready) {
@@ -372,11 +375,14 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
     const rect footer{content.x, content.bottom() - theme::modal_footer_height,
                       content.w, theme::modal_footer_height};
 
-    dialog_action action = dialog_footer(
-        frame, footer, engine::i18n::tr(engine::i18n::key::commonOk),
-        engine::i18n::tr(engine::i18n::key::commonCancel), true, true, alpha,
-        widget_key("script-dialog-confirm"),
-        widget_key("script-dialog-cancel"));
+    dialog_action action =
+        dialog_footer(frame, footer,
+
+                      {engine::i18n::tr(engine::i18n::key::commonOk),
+                       engine::i18n::tr(engine::i18n::key::commonCancel)},
+
+                      {true, true, alpha}, widget_key("script-dialog-confirm"),
+                      widget_key("script-dialog-cancel"));
 
     if (!ready) {
         return;

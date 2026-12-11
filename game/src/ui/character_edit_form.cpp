@@ -265,9 +265,9 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     tint_input_text(
         frame, name_id, name_row.control, view.name.data(),
-        engine::ui::rgb((static_cast<std::uint32_t>(entry.color[0]) << 16) |
-                        (static_cast<std::uint32_t>(entry.color[1]) << 8) |
-                        entry.color[2]));
+        engine::ui::rgb((static_cast<std::uint32_t>(entry.color[0]) << 16u) |
+                        (static_cast<std::uint32_t>(entry.color[1]) << 8u) |
+                        static_cast<std::uint32_t>(entry.color[2])));
 
     if (name_result.submitted || !name_result.focused) {
         commit_character_name(game, view, entry);
@@ -335,23 +335,32 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     if (dropdown_visible(frame, gender_id, view.gender_open)) {
         const std::vector<std::string> options = gender_options();
 
+        dropdown_state gender{view.gender_open, view.gender_index};
+
         if (dropdown_animated(frame, gender_id, gender_row.control, options,
-                              view.gender_index, view.gender_open) >= 0) {
-            entry.gender = static_cast<data::gender_kind>(view.gender_index);
+                              gender) >= 0) {
+            entry.gender = static_cast<data::gender_kind>(gender.selected);
             game.data->character_save(entry);
         }
+
+        view.gender_open = gender.open;
+        view.gender_index = gender.selected;
     }
 
     if (dropdown_visible(frame, tts_id, view.tts_open)) {
         const std::vector<std::string> options = tts_options();
 
-        if (dropdown_animated(frame, tts_id, tts_box, options, view.tts_index,
-                              view.tts_open) >= 0) {
+        dropdown_state tts{view.tts_open, view.tts_index};
+
+        if (dropdown_animated(frame, tts_id, tts_box, options, tts) >= 0) {
             entry.speech_language =
-                static_cast<data::tts_language>(view.tts_index);
+                static_cast<data::tts_language>(tts.selected);
 
             game.data->character_save(entry);
         }
+
+        view.tts_open = tts.open;
+        view.tts_index = tts.selected;
     }
 }
 } // namespace manotete::game::ui

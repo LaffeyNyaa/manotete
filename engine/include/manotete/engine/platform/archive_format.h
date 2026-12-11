@@ -10,7 +10,7 @@
 namespace manotete::engine::platform::archive::detail {
 /** Incremental read and deflate sizes; the archive is streamed, never loaded
     whole, so one chunk bounds the temporary buffers of both directions. */
-inline constexpr unsigned chunk_size = 1u << 20;
+inline constexpr unsigned chunk_size = 1u << 20u;
 
 inline constexpr std::uint16_t flag_encrypted = 0x0001;
 inline constexpr std::uint16_t method_stored = 0;

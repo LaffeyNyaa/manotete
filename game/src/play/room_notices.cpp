@@ -1,9 +1,9 @@
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol.h"
@@ -43,7 +43,7 @@ std::string scene_name(const room &target, std::int32_t index) {
 
 /** The earlier entry of one member, or none when it just appeared: a member
     the previous state never held is a connection, not a move. */
-const player *previous_member(const std::vector<player> &previous,
+const player *previous_member(std::span<const player> previous,
                               std::uint32_t id) {
     for (const player &candidate : previous) {
         if (candidate.info.id == id) {
@@ -54,7 +54,7 @@ const player *previous_member(const std::vector<player> &previous,
     return nullptr;
 }
 
-bool present_in(const std::vector<player> &members, std::uint32_t id) {
+bool present_in(std::span<const player> members, std::uint32_t id) {
     for (const player &member : members) {
         if (member.info.id == id) {
             return true;
@@ -67,7 +67,7 @@ bool present_in(const std::vector<player> &members, std::uint32_t id) {
 /** One member the room still lists: either it just connected, or it crossed
     into or out of the local scene, or nothing happened worth a notice. */
 void update_member_notice(room &target, const player &member,
-                          const std::vector<player> &previous,
+                          std::span<const player> previous,
                           std::int32_t local_scene) {
     const player *old = previous_member(previous, member.info.id);
 
@@ -120,7 +120,7 @@ void push_notice(room &target, std::string text) {
     target.notices.push_back(std::move(event));
 
     if (target.notices.size() > notice_queue_limit) {
-        target.notices.pop_front();
+        target.notices.erase(target.notices.begin());
     }
 }
 
@@ -138,31 +138,30 @@ void speech_notice(room &target, const std::string &name,
                                      name.c_str(), text.c_str()));
 }
 
-void emit_room_notices(room &target, const std::vector<player> &previous,
-                       const std::vector<player> &updated,
+void emit_room_notices(room &target, const room_member_lists &members,
                        std::int32_t local_scene) {
     /** The first state of a playback has no earlier one to compare against, so
         every recorded member would otherwise look like a fresh join. */
-    if (previous.empty()) {
+    if (members.previous.empty()) {
         return;
     }
 
-    for (const player &member : updated) {
+    for (const player &member : members.updated) {
         if (member.info.id == target.self_id || member.info.virtual_role != 0 ||
             member.info.observer != 0) {
             continue;
         }
 
-        update_member_notice(target, member, previous, local_scene);
+        update_member_notice(target, member, members.previous, local_scene);
     }
 
-    for (const player &old : previous) {
+    for (const player &old : members.previous) {
         if (old.info.id == target.self_id || old.info.virtual_role != 0 ||
             old.info.observer != 0) {
             continue;
         }
 
-        if (present_in(updated, old.info.id)) {
+        if (present_in(members.updated, old.info.id)) {
             continue;
         }
 

@@ -235,7 +235,7 @@ std::string detect() {
         result = embedded::languages[located(*found)].code;
     }
 
-    SDL_free(locales);
+    SDL_free(static_cast<void *>(locales));
     return result;
 }
 

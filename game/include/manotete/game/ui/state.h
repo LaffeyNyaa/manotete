@@ -61,12 +61,6 @@ bool error_dialog_idle(bool open, const fade &error);
     released without shrinking a panel that is still visible. */
 bool dialog_released(const fade &value);
 
-/** Captures the kind the busy dialog reports on the frame it opens: the panel
-    outlives its job while it fades out, and by then a job of the other kind may
-    already be running behind it. */
-void latch_busy_kind(bool busy, bool exporting, bool &latched,
-                     bool &latched_exporting);
-
 /** The fps hud and the import dialogs drawn over every screen. */
 struct overlay_state {
     fade busy{0.0f, 0.0f, 9.0f};
@@ -88,6 +82,11 @@ struct overlay_state {
     /** Errors that arrived while the previous one was still fading out. */
     std::vector<queued_error> error_queue;
 };
+
+/** Captures the kind the busy dialog reports on the frame it opens, storing the
+    latched flags in `state`: the panel outlives its job while it fades out, and
+    by then a job of the other kind may already be running behind it. */
+void latch_busy_kind(overlay_state &state, bool busy, bool exporting);
 
 /** Clears the transient dialogs the screen a transition just left owned: its
     confirmations and finished package messages must not leak into the next

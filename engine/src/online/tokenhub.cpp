@@ -110,18 +110,15 @@ tokenhub_client::tokenhub_client() : impl_(std::make_unique<impl>()) {}
 
 tokenhub_client::~tokenhub_client() = default;
 
-bool tokenhub_client::translate(const std::string &api_key,
-                                const std::string &model,
-                                const std::string &text,
-                                const std::string &target_language,
+bool tokenhub_client::translate(const translation_call &call,
                                 const core::term *terms, std::size_t term_count,
                                 const std::function<bool()> &cancelled,
                                 std::string &out_text) const {
     try {
         nlohmann::json body;
-        body["model"] = model;
-        body["text"] = text;
-        body["target"] = target_code(target_language);
+        body["model"] = call.model;
+        body["text"] = call.text;
+        body["target"] = target_code(call.target_language);
 
         if (terms != nullptr && term_count > 0) {
             nlohmann::json references = nlohmann::json::array();
@@ -142,8 +139,10 @@ bool tokenhub_client::translate(const std::string &api_key,
         const request_detail::json_exchange exchange =
             request_detail::exchange_json(
                 impl_->http,
-                request_detail::json_request(base_url, translation_path,
-                                             api_key, body),
+                request_detail::json_request(
+                    {.base_url = base_url, .path = translation_path},
+
+                    call.api_key, body),
                 cancelled);
 
         if (!exchange.completed || service_error(exchange.body)) {

@@ -48,6 +48,13 @@ struct script_scene_entry {
     std::vector<script_line> lines;
 };
 
+/** One line addressed through its scene. A struct because two indices in a
+    row compile even when the caller swaps them. */
+struct line_ref {
+    std::size_t scene = 0;
+    std::size_t line = 0;
+};
+
 /** A self-contained script made of ordered scenes and their lines. */
 struct script_document {
     std::string id;
@@ -66,9 +73,9 @@ struct script_document {
      */
     int line_add(std::size_t scene_index, std::string text);
 
-    void line_remove(std::size_t scene_index, std::size_t line_index);
+    void line_remove(const line_ref &line);
 
-    void line_move(std::size_t scene_index, std::size_t from, std::size_t to);
+    void line_move(const line_ref &from, std::size_t to);
 };
 
 /** Stable voice file name for one line of one scene. */

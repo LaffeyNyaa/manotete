@@ -269,8 +269,8 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
         std::copy_n(source, width, target);
     }
 
-    distance_field field = build_distance_field(coverage.data(), padded_width,
-                                                padded_height, spread_texels);
+    distance_field field = build_distance_field(
+        coverage.data(), {padded_width, padded_height}, spread_texels);
 
     out.texel_width = padded_width;
     out.texel_height = padded_height;

@@ -243,13 +243,15 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
                      thumb_size + engine::ui::theme::stroke * 2.0f,
                      thumb_size + engine::ui::theme::stroke * 2.0f};
 
-    frame.draw->fill_rounded(thumb, engine::ui::theme::surface,
-                             corners{engine::ui::theme::card_radius});
+    frame.draw->fill_rounded(
+        thumb, engine::ui::theme::surface,
+        engine::ui::uniform_corners(engine::ui::theme::card_radius));
 
-    frame.draw->stroke(thumb, engine::ui::theme::border,
-                       corners{engine::ui::theme::card_radius},
+    frame.draw->stroke(
+        thumb, engine::ui::theme::border,
+        engine::ui::uniform_corners(engine::ui::theme::card_radius),
 
-                       engine::ui::theme::stroke);
+        engine::ui::theme::stroke);
 
     if (!assets_ready) {
         label(frame, thumb.inset(engine::ui::theme::stroke),
@@ -261,7 +263,10 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
 
     engine::ui::image_style photo;
     photo.tint = rgb(0xFFFFFF).scaled_alpha(view.canvas_fade.current);
-    photo.radius = corners{static_cast<float>(thumb_image_radius)};
+
+    photo.radius =
+        engine::ui::uniform_corners(static_cast<float>(thumb_image_radius));
+
     photo.cover = true;
 
     draw_image(frame, load_image(game, map_data.thumbnail),
@@ -331,8 +336,12 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
 
     covered.cover(view.spawn_open, spawn_row.control, options.size());
 
-    const int picked = dropdown_animated(frame, spawn_id, spawn_row.control,
-                                         options, selected, view.spawn_open);
+    dropdown_state spawn{view.spawn_open, selected};
+
+    const int picked =
+        dropdown_animated(frame, spawn_id, spawn_row.control, options, spawn);
+
+    view.spawn_open = spawn.open;
 
     if (picked >= 0) {
         map_data.spawn_scene = picked;
@@ -405,13 +414,15 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     const meta_heights heights =
         measure_meta(frame, map_data, message, area, muted_height);
 
-    frame.draw->fill_rounded(layout.meta, canvas_face,
-                             corners{engine::ui::theme::panel_radius});
+    frame.draw->fill_rounded(
+        layout.meta, canvas_face,
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius));
 
-    frame.draw->stroke(layout.meta, engine::ui::theme::border,
-                       corners{engine::ui::theme::panel_radius},
+    frame.draw->stroke(
+        layout.meta, engine::ui::theme::border,
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius),
 
-                       engine::ui::theme::stroke);
+        engine::ui::theme::stroke);
 
     const float offset =
         engine::ui::scroll_area(frame, widget_key("map-meta"),
@@ -448,7 +459,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     }
 
     engine::ui::scroll_area_end(frame, widget_key("map-meta"),
-                                layout.meta_scroll, heights.content_height,
-                                offset);
+                                layout.meta_scroll,
+                                {heights.content_height, offset});
 }
 } // namespace manotete::game::ui

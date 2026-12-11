@@ -14,11 +14,11 @@
 namespace manotete::engine::online::request_detail {
 bool status_failed(long status) { return status < 200 || status >= 300; }
 
-http_request json_request(const std::string &base_url, const std::string &path,
-                          const std::string &api_key,
+http_request json_request(provider_target target, const std::string &api_key,
                           const nlohmann::json &body, bool sse) {
     http_request request;
-    request.url = base_url + path;
+    request.url = std::string(target.base_url);
+    request.url.append(target.path);
     request.body = body.dump();
 
     request.headers = {{"Authorization", "Bearer " + api_key},

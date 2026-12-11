@@ -2,6 +2,7 @@
 #include <exception>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,15 +20,16 @@ namespace manotete::game::data {
 namespace {
 template <typename entity>
 bool name_taken(const std::vector<entity> &items, std::string_view name,
-                std::string_view except_id) {
+                const std::optional<std::string_view> &except_id) {
     const std::string candidate = name_folded(name);
+    const std::string_view skip = except_id.value_or(std::string_view{});
 
     if (candidate.empty()) {
         return false;
     }
 
     return std::ranges::any_of(items, [&](const entity &item) {
-        return (except_id.empty() || item.id != except_id) &&
+        return (skip.empty() || item.id != skip) &&
                name_folded(item.name) == candidate;
     });
 }
@@ -323,26 +325,26 @@ bool store::map_delete(std::size_t index) {
     return true;
 }
 
-bool store::map_scene_remove(std::size_t map_index, std::size_t scene_index) {
+bool store::map_scene_remove(const map_scene_ref &ref) {
     std::vector<map> &items = impl_->maps;
 
-    if (map_index >= items.size()) {
+    if (ref.map >= items.size()) {
         return false;
     }
 
-    map &target = items[map_index];
+    map &target = items[ref.map];
 
-    if (scene_index >= target.scenes.size()) {
+    if (ref.scene >= target.scenes.size()) {
         return false;
     }
 
     const map original = target;
     const std::string map_id = target.id;
     const std::vector<script_document> scripts = impl_->scripts;
-    const int removed = static_cast<int>(scene_index);
+    const int removed = static_cast<int>(ref.scene);
     std::vector<std::size_t> affected;
 
-    target.scene_remove(scene_index);
+    target.scene_remove(ref.scene);
 
     for (std::size_t script_index = 0; script_index < impl_->scripts.size();
          ++script_index) {
@@ -379,7 +381,7 @@ bool store::map_scene_remove(std::size_t map_index, std::size_t scene_index) {
         return true;
     }
 
-    items[map_index] = original;
+    items[ref.map] = original;
     map_save(original);
     impl_->scripts = scripts;
 

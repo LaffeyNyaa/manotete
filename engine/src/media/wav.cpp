@@ -1,9 +1,9 @@
 #include "manotete/engine/media/wav.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <vector>
 
 #include "manotete/engine/core/bytes.h"
@@ -12,6 +12,16 @@ namespace manotete::engine::media {
 namespace {
 constexpr std::size_t wav_header_size = 44;
 constexpr float wav_peak = 32767.0f;
+
+/** The RIFF chunk tags as byte tables: writing them with a range copy keeps
+    string literals out of the header entirely. */
+constexpr std::array<std::uint8_t, 4> riff_tag = {'R', 'I', 'F', 'F'};
+
+constexpr std::array<std::uint8_t, 4> wave_tag = {'W', 'A', 'V', 'E'};
+
+constexpr std::array<std::uint8_t, 4> fmt_tag = {'f', 'm', 't', ' '};
+
+constexpr std::array<std::uint8_t, 4> data_tag = {'d', 'a', 't', 'a'};
 
 std::uint16_t encode_mono16(float sample) {
     const float value = std::clamp(sample, -1.0f, 1.0f);
@@ -31,10 +41,10 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
     std::vector<std::uint8_t> wave(wav_header_size + padded_size, 0);
     std::uint8_t *header = wave.data();
 
-    std::memcpy(header, "RIFF", 4);
+    std::ranges::copy(riff_tag, header);
     core::put_u32_le(header + 4, 36U + padded_size);
-    std::memcpy(header + 8, "WAVE", 4);
-    std::memcpy(header + 12, "fmt ", 4);
+    std::ranges::copy(wave_tag, header + 8);
+    std::ranges::copy(fmt_tag, header + 12);
     core::put_u32_le(header + 16, 16U);
     core::put_u16_le(header + 20, 1U);
     core::put_u16_le(header + 22, 1U);
@@ -44,7 +54,7 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
     core::put_u32_le(header + 28, rate * 2U);
     core::put_u16_le(header + 32, 2U);
     core::put_u16_le(header + 34, 16U);
-    std::memcpy(header + 36, "data", 4);
+    std::ranges::copy(data_tag, header + 36);
     core::put_u32_le(header + 40, data_size);
 
     for (std::size_t index = 0; index < samples.size(); ++index) {

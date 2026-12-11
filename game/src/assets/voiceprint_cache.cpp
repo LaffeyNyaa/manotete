@@ -28,7 +28,7 @@ constexpr std::size_t float_size = sizeof(float);
 constexpr std::size_t record_size =
     magic_size + revision_size + digest_size * 2 + count_size;
 
-constexpr std::size_t max_embedding_floats = 1u << 16;
+constexpr std::size_t max_embedding_floats = std::size_t{1} << 16u;
 
 std::size_t voiceprint_size(std::size_t floats) {
     return record_size + floats * float_size;

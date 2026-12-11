@@ -85,9 +85,9 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
 
     SECTION("only Fish may skip the reference sample") {
         const char *const beijing = "dashscope-cn-beijing";
-        REQUIRE(voice_source_available(true, "fish-audio", "", "voice-id"));
-        REQUIRE_FALSE(voice_source_available(true, beijing, "", "id"));
-        REQUIRE_FALSE(voice_source_available(true, "fish-audio", "", ""));
+        REQUIRE(voice_source_available(true, {"fish-audio", "", "voice-id"}));
+        REQUIRE_FALSE(voice_source_available(true, {beijing, "", "id"}));
+        REQUIRE_FALSE(voice_source_available(true, {"fish-audio", "", ""}));
         const on::dashscope_client client;
         voice_online_config config;
         config.tts_provider = "fish-audio";

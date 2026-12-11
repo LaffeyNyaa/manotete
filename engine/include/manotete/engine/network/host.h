@@ -19,6 +19,22 @@ using event_fn =
     std::function<void(event_kind kind, std::uint32_t peer, std::uint32_t type,
                        const void *data, std::size_t size)>;
 
+/** What a server binds. Both halves are bare integers, so handed over
+    separately a swap would silently cap the room at the port number rather than
+    refuse to start. */
+struct listen_limits {
+    std::uint16_t port;
+    std::size_t max_clients;
+};
+
+/** Whom a message addresses and which message it is. Peer ids and message types
+    share one width, and a swapped pair is still a well-formed packet that no
+    peer ever recognizes. */
+struct message_target {
+    std::uint32_t peer;
+    std::uint32_t type;
+};
+
 /** Reliable UDP networking between the lobby server and clients. Peers are
     tuned for the room's bulk resource sync: ENet's window is raised and its
     RTT-driven throttle frozen, and the socket buffers are enlarged, because
@@ -34,7 +50,7 @@ class host {
     host &operator=(const host &) = delete;
 
     /** Starts a server; returns false on failure. */
-    bool listen(std::uint16_t listen_port, std::size_t max_clients);
+    bool listen(listen_limits limits);
 
     /** Starts connecting to a server; returns false on failure. */
     bool connect(const std::string &remote_address, std::uint16_t port);
@@ -47,8 +63,8 @@ class host {
 
     /** Sends a message on a channel; false when the peer is unknown, the
         payload is too large, or the channel does not exist. */
-    bool send(std::uint32_t peer, std::uint32_t type, const void *data,
-              std::size_t size, std::uint32_t channel);
+    bool send(message_target target, const void *data, std::size_t size,
+              std::uint32_t channel);
 
     /** Bytes this peer still holds in its outgoing queues, including reliable
         data already sent but not yet acknowledged. A bulk sender uses it to

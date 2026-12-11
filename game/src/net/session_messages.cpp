@@ -73,8 +73,10 @@ void client_send_on(session &session_data, msg type, const void *data,
         return;
     }
 
-    session_data.client->send(1, static_cast<std::uint32_t>(type), data, size,
-                              channel);
+    session_data.client->send(
+        {.peer = 1, .type = static_cast<std::uint32_t>(type)}, data, size,
+
+        channel);
 }
 
 void client_send(session &session_data, msg type, const void *data,
@@ -132,7 +134,8 @@ void pump_upload_request(session &session_data) {
                               job->rel.c_str());
 
     owned_add(session_data, job->digest.data(), job->rel.c_str(),
-              job->path.c_str(), job->kind, job->owner);
+              job->path.c_str(), static_cast<resource_kind>(job->kind),
+              job->owner);
 
     message_upload_offer offer{};
     std::memcpy(offer.hash, job->digest.data(), hash_size);
@@ -169,7 +172,9 @@ void handle_net_event(session &session_data, bool from_server,
             client_disconnected(*session_data.server_state, peer);
             break;
         case engine::network::event_kind::Receive:
-            receive(*session_data.server_state, peer, type, data, size);
+            receive(*session_data.server_state, peer, static_cast<msg>(type),
+                    data, size);
+
             break;
         }
 

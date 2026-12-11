@@ -146,7 +146,7 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
             ? theme::accent
             : engine::ui::mix(theme::border, theme::border_hover, widget.hover);
 
-    const corners radius{theme::control_radius};
+    const corners radius = engine::ui::uniform_corners(theme::control_radius);
 
     frame.draw->fill_rounded(box, face, radius);
     frame.draw->stroke(box, line, radius, theme::stroke);
@@ -312,8 +312,8 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
         frame.text->draw(*frame.draw, text, text_box, style);
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("about-text"), box, height,
-                                state.text_scroll, alpha);
+    engine::ui::scroll_area_end(frame, widget_key("about-text"), box,
+                                {height, state.text_scroll}, alpha);
 }
 } // namespace
 
@@ -386,7 +386,7 @@ void draw_about(core::state &game) {
     }
 
     engine::ui::scroll_area_end(frame, widget_key("about-list"), list_region,
-                                list_height, state.list_scroll);
+                                {list_height, state.list_scroll});
 
     draw_version(frame, version_box, game.version);
 

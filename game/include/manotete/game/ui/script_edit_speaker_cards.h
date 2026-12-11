@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -46,6 +47,15 @@ float add_actor_band_height();
 void draw_actors(core::state &game, frame_state &frame, script_state &state,
                  float alpha, const rect &content, float &y);
 
+/** Where the add-speaker button sits in the column footer: the band's left
+   edge, its width and the column bottom it rests on. A struct so the three
+    distances cannot trade places at the call site. */
+struct add_actor_place {
+    float x = 0.0f;
+    float width = 0.0f;
+    float bottom = 0.0f;
+};
+
 void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
-                    float alpha, float x, float width, float bottom);
+                    float alpha, const add_actor_place &place);
 } // namespace manotete::game::ui::script_edit

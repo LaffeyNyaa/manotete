@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -68,11 +67,9 @@ struct speaker_entry {
 
 template <typename Fn>
 Fn load_function(SDL_SharedObject *module, const char *name) {
-    SDL_FunctionPointer address = SDL_LoadFunction(module, name);
-    Fn fn = nullptr;
-    static_assert(sizeof(fn) == sizeof(address));
-    std::memcpy(&fn, &address, sizeof(fn));
-    return fn;
+    const SDL_FunctionPointer address = SDL_LoadFunction(module, name);
+
+    return reinterpret_cast<Fn>(address);
 }
 } // namespace
 
@@ -372,23 +369,23 @@ bool bridge::load_translation(const std::function<bool()> &cancelled) {
 bool bridge::translation_ready() const { return impl_->translation_loaded; }
 
 bool bridge::synthesize_stream(
-    const std::string &text, const std::string &language,
-    const std::string &speaker_path, const std::function<bool()> &cancelled,
+    const speech_request &request, const std::function<bool()> &cancelled,
     const std::function<void(const float *, std::size_t, std::int32_t)>
         &on_chunk) {
     impl &api = *impl_;
 
     if (api.handle == nullptr || api.synthesize_stream == nullptr ||
-        speaker_path.empty()) {
+        request.speaker_path.empty()) {
         return false;
     }
 
     return api.with_waveform(
-        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
+        request.speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
             return api.synthesize_stream(
-                api.handle, text.c_str(), language.c_str(), waveform.data(),
-                waveform.size(), cancel_trampoline, cancel_userdata(cancelled),
-                chunk_trampoline, chunk_userdata(on_chunk));
+                api.handle, request.text.c_str(), request.language.c_str(),
+                waveform.data(), waveform.size(), cancel_trampoline,
+                cancel_userdata(cancelled), chunk_trampoline,
+                chunk_userdata(on_chunk));
         });
 }
 

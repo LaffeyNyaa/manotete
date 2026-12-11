@@ -79,8 +79,9 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
                     game.settings.lobby_room_name.c_str(),
                     game.lobby.room_name.size());
     } else {
-        SDL_strlcpy(game.lobby.room_name.data(),
-                    engine::i18n::tr(engine::i18n::key::labelRoom).data(),
+        const std::string room(engine::i18n::tr(engine::i18n::key::labelRoom));
+
+        SDL_strlcpy(game.lobby.room_name.data(), room.c_str(),
                     game.lobby.room_name.size());
     }
 
@@ -148,9 +149,13 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     game.recordings =
         std::make_unique<recording::library>(recordings_root, *game.tasks);
 
-    game.tasks->submit([recordings_root]() {
-        recording::recover_recordings(recordings_root);
-    });
+    /** The worker outlives this frame, so its path travels in a shared pointer:
+        copying a captured string would allocate inside the pool's noexcept task
+        wrapper. */
+    const auto recover_root = std::make_shared<std::string>(recordings_root);
+
+    game.tasks->submit(
+        [recover_root]() { recording::recover_recordings(*recover_root); });
 
     game.audio->set_music_volume(game.settings.music_volume);
     game.audio->set_voice_volume(game.settings.voice_volume);
@@ -230,7 +235,7 @@ void controller::update(int width, int height, int pixel_width,
                     game.session->map
                         .scenes[static_cast<std::size_t>(self->info.scene)];
 
-                game.audio->set_listener(scene.position.data(), scene.yaw,
+                game.audio->set_listener({scene.position, scene.yaw},
                                          self->info.scene, scene.indoor_echo);
             }
 
@@ -284,7 +289,7 @@ void controller::update(int width, int height, int pixel_width,
 
     game.last_frame_ns = frame_ns;
 
-    game.ui->begin_frame(width, height, pixel_width, pixel_height, delta);
+    game.ui->begin_frame({width, height}, {pixel_width, pixel_height}, delta);
     core::update_recording_flow(game);
     update_transition(game);
     release_pending_assets(game);

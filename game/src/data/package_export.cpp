@@ -39,9 +39,17 @@ package_result success() {
     return result;
 }
 
+/** What a package says about itself in its manifest: kind, entity id and
+   display name. Bundled because three plain strings in a row are one
+   transposition away from a package that imports as something else. */
+struct package_identity {
+    std::string kind_text;
+    std::string id;
+    std::string name;
+};
+
 package_result write_package(const std::string &output_path,
-                             const std::string &kind_text,
-                             const std::string &id, const std::string &name,
+                             const package_identity &identity,
                              const std::vector<std::string> &asset_paths,
                              const store &data) {
     std::vector<archive_entry> entries;
@@ -64,9 +72,9 @@ package_result write_package(const std::string &output_path,
 
     json manifest;
     manifest["version"] = package_detail::version;
-    manifest["kind"] = kind_text;
-    manifest["id"] = id;
-    manifest["name"] = name;
+    manifest["kind"] = identity.kind_text;
+    manifest["id"] = identity.id;
+    manifest["name"] = identity.name;
     manifest["assets"] = std::move(listed);
 
     entries.insert(entries.begin(), {std::string(package_detail::manifest_name),
@@ -124,7 +132,7 @@ package_result export_entity(const store &data, const std::string &root,
         add_asset(asset_paths, relative);
     }
 
-    return write_package(output_path, kind_text, id, name, asset_paths, data);
+    return write_package(output_path, {kind_text, id, name}, asset_paths, data);
 }
 } // namespace
 

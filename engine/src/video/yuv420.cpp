@@ -14,59 +14,74 @@ int yuv420_aligned_dimension(int value) {
     return (value + yuv420_alignment - 1) / yuv420_alignment * yuv420_alignment;
 }
 
-std::size_t yuv420_layout_bytes(int width, int height, int stride,
-                                int slice_height, bool semi_planar) {
-    const std::size_t row_stride = static_cast<std::size_t>(stride);
+std::size_t yuv420_layout_bytes(const yuv420_layout &layout, bool semi_planar) {
+    const std::size_t row_stride = static_cast<std::size_t>(layout.stride);
+    const std::size_t frame_width = static_cast<std::size_t>(layout.width);
+    const std::size_t frame_height = static_cast<std::size_t>(layout.height);
 
-    const std::size_t luma =
-        row_stride * static_cast<std::size_t>(slice_height);
+    const std::size_t slice_height =
+        static_cast<std::size_t>(layout.slice_height);
 
-    const std::size_t chroma_width = static_cast<std::size_t>(width) / 2;
-    const std::size_t chroma_height = static_cast<std::size_t>(height) / 2;
+    const std::size_t luma = row_stride * slice_height;
+    const std::size_t chroma_width = frame_width / 2;
+    const std::size_t chroma_height = frame_height / 2;
     const std::size_t chroma_stride = semi_planar ? row_stride : row_stride / 2;
 
     std::size_t end = luma + (chroma_height - 1) * chroma_stride +
                       chroma_width * (semi_planar ? 2 : 1);
 
     if (!semi_planar) {
-        end += chroma_stride * (static_cast<std::size_t>(slice_height) / 2);
+        end += chroma_stride * (slice_height / 2);
     }
 
     return end;
 }
 
 void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
-                            int width, int height, int stride, int slice_height,
-                            bool semi_planar) {
+                            const yuv420_layout &layout, bool semi_planar) {
     const auto luma = [](std::uint8_t red, std::uint8_t green,
                          std::uint8_t blue) {
-        const int value =
-            ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16;
+        // The unsigned shift matches the original signed one because this
+        // sum can never go negative.
+        const std::uint32_t scaled = static_cast<std::uint32_t>(
+            66 * red + 129 * green + 25 * blue + 128);
+
+        const int value = static_cast<int>(scaled >> 8U) + 16;
 
         return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
     };
 
     const auto chroma_u = [](std::uint8_t red, std::uint8_t green,
                              std::uint8_t blue) {
-        const int value =
-            ((-38 * red - 74 * green + 112 * blue + 128) >> 8) + 128;
+        // The 112 * 256 bias keeps the sum non-negative, so the unsigned
+        // shift still floors like the original signed one did; folding
+        // -112 + 128 leaves the + 16.
+        const std::uint32_t biased = static_cast<std::uint32_t>(
+            -38 * red - 74 * green + 112 * blue + 28800);
+
+        const int value = static_cast<int>(biased >> 8U) + 16;
 
         return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
     };
 
     const auto chroma_v = [](std::uint8_t red, std::uint8_t green,
                              std::uint8_t blue) {
-        const int value =
-            ((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128;
+        const std::uint32_t biased = static_cast<std::uint32_t>(
+            112 * red - 94 * green - 18 * blue + 28800);
+
+        const int value = static_cast<int>(biased >> 8U) + 16;
 
         return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
     };
 
-    const std::size_t row_stride = static_cast<std::size_t>(stride);
-    const std::size_t frame_width = static_cast<std::size_t>(width);
-    const std::size_t frame_height = static_cast<std::size_t>(height);
+    const std::size_t row_stride = static_cast<std::size_t>(layout.stride);
+    const std::size_t frame_width = static_cast<std::size_t>(layout.width);
+    const std::size_t frame_height = static_cast<std::size_t>(layout.height);
     const std::size_t half_width = frame_width / 2;
     const std::size_t half_height = frame_height / 2;
+
+    const std::size_t slice_height =
+        static_cast<std::size_t>(layout.slice_height);
 
     for (std::size_t row = 0; row < frame_height; ++row) {
         const std::uint8_t *source = rgba + row * frame_width * 4;
@@ -78,13 +93,10 @@ void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
         }
     }
 
-    std::uint8_t *chroma =
-        destination + row_stride * static_cast<std::size_t>(slice_height);
+    std::uint8_t *chroma = destination + row_stride * slice_height;
 
     const std::size_t chroma_stride = semi_planar ? row_stride : row_stride / 2;
-
-    const std::size_t chroma_plane =
-        chroma_stride * (static_cast<std::size_t>(slice_height) / 2);
+    const std::size_t chroma_plane = chroma_stride * (slice_height / 2);
 
     for (std::size_t row = 0; row < half_height; ++row) {
         const std::uint8_t *top = rgba + row * 2 * frame_width * 4;

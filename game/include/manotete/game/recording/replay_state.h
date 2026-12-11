@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -32,8 +33,11 @@ struct replay_source {
     std::vector<std::size_t> voice_schedule;
 
     /** The recorded voice event of each utterance, built while the recording
-        loads so a history button never scans the journal. */
-    std::map<std::uint32_t, std::size_t> utterance_events;
+        loads so a history button never scans the journal. It lives behind a
+        pointer so moving a replay_source cannot throw: the debug STL map move
+        allocates its sentinel and proxy, and the loading worker hands the
+        source over through noexcept moves. */
+    std::unique_ptr<std::map<std::uint32_t, std::size_t>> utterance_events;
 
     /** Utterances whose recorded voice file exists, sorted: the history panel
         enables its play button only for these, and the check ran on the loading
@@ -53,6 +57,18 @@ struct replay_cursor {
     /** Recording time of the last utterance that changed the dialog; zero while
         nothing was heard. */
     std::uint64_t dialog_time_ms = 0;
+};
+
+/** Where one derivation reads the journal and how the room it builds numbers
+   its history. Both are plain counts, so a transposed pair would still compile
+   and would replay the wrong stretch under the wrong revisions. */
+struct replay_position {
+    /** Recording time the derivation replays up to. */
+    std::uint64_t time_ms = 0;
+
+    /** Revision the derived room's first history mutation takes; zero means
+        nothing was carried over and the room seeds itself. */
+    std::uint64_t history_revision_seed = 0;
 };
 
 /** Reads the map, the character definitions and the journal of one recording
@@ -91,14 +107,12 @@ void apply_event(play::room &target, const event &value,
 void apply_events_up_to(play::room &target, const replay_source &source,
                         std::uint64_t time_ms, replay_cursor &cursor);
 
-/** The room a recording shows at `time_ms` with the given camera scene, music
+/** The room a recording shows at `position` with the given camera scene, music
     index included, so a room derived at the very start already carries what the
     host published. Stale notices are dropped because a jump must not replay
-    them, and `history_revision_seed` starts the derived room's revision count
-    past everything the caller already showed. */
+    them. */
 play::room derive_room(const replay_source &source, int camera_scene,
-                       bool voice_synthesis, std::uint64_t time_ms,
-                       std::uint64_t history_revision_seed,
+                       bool voice_synthesis, const replay_position &position,
                        replay_cursor &cursor);
 
 /** The last music ordinal recorded at or before `time_ms`, used to seed a
@@ -112,8 +126,16 @@ std::uint32_t music_index_at(const replay_source &source,
 std::vector<std::size_t> voices_at(const std::vector<event> &events,
                                    std::uint64_t time_ms);
 
-/** The journal time a seek to `seconds` lands on, clamped to the recording. */
-std::uint64_t seek_time_ms(double seconds, std::uint64_t duration_ms);
+/** Where a seek asked to land, in seconds, together with the recording length
+    in milliseconds it is clamped to. One struct because seconds and
+    milliseconds are plain numbers that compile even swapped. */
+struct seek_target {
+    double seconds = 0.0;
+    std::uint64_t duration_ms = 0;
+};
+
+/** The journal time a seek lands on, clamped to the recording. */
+std::uint64_t seek_time_ms(const seek_target &target);
 
 /** `clip` without everything before `from_ms`, so a seek into the middle of an
     utterance starts it at the right sample. */

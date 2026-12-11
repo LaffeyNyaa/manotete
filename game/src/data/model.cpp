@@ -133,12 +133,12 @@ bool scene::is_adjacent(std::size_t other) const {
     return std::ranges::find(adjacent, value) != adjacent.end();
 }
 
-int map::scene_add(const std::string &scene_name, float x, float y, float z,
-                   float yaw) {
+int map::scene_add(const std::string &scene_name,
+                   const scene_placement &placement) {
     scene scene_data;
     scene_data.name = scene_name;
-    scene_data.position = {x, y, z};
-    scene_data.yaw = yaw;
+    scene_data.position = placement.position;
+    scene_data.yaw = placement.yaw;
     scenes.push_back(std::move(scene_data));
     return static_cast<int>(scenes.size() - 1);
 }

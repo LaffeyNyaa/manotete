@@ -42,7 +42,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             source.character_save(actor);
             map &bound_map = source.map_create();
             REQUIRE(map_rename(source, 0, "Campus").empty());
-            bound_map.scene_add("hall", 0.0f, 0.0f, 0.0f, 0.0f);
+            bound_map.scene_add("hall", {{0.0f, 0.0f, 0.0f}, 0.0f});
             bound_map.scenes[0].image = "maps/Campus/hall.webp";
             music_track track;
             track.id = "bgm";

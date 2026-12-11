@@ -42,7 +42,9 @@ mix_status mix_soundtrack(const export_plan &plan,
         static_cast<std::size_t>(timeline.frame_count) * frames_per_video_frame;
 
     const engine::media::voice_gains gains = engine::media::compute_voice_gains(
-        {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, 0.0f, plan.voice_volume);
+        {0.0f, 0.0f, 0.0f}, {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f},
+
+        plan.voice_volume);
 
     engine::media::voice_reverb reverb;
 
@@ -131,7 +133,9 @@ mix_status mix_soundtrack(const export_plan &plan,
 
         const std::size_t block_samples = block_frames * 2U;
 
-        std::fill(mix.begin(), mix.begin() + block_samples, 0.0f);
+        std::fill(mix.begin(),
+                  mix.begin() + static_cast<std::ptrdiff_t>(block_samples),
+                  0.0f);
 
         for (std::size_t offset = 0; offset < block_frames; ++offset) {
             const std::size_t index = sample + offset;
@@ -192,7 +196,7 @@ mix_status mix_soundtrack(const export_plan &plan,
                 }
             }
 
-            reverb.frame(left, right);
+            reverb.frame({left, right});
 
             mix[offset * 2U] = left;
             mix[offset * 2U + 1U] = right;
@@ -304,7 +308,9 @@ void render_export_audio(const export_plan &plan, audio_result &result,
         result.timeline = timeline;
 
         std::ofstream output(engine::platform::file::native_path(plan.pcm_path),
-                             std::ios::binary | std::ios::trunc);
+                             static_cast<std::ios_base::openmode>(
+                                 static_cast<std::uint64_t>(std::ios::binary) |
+                                 static_cast<std::uint64_t>(std::ios::trunc)));
 
         if (!output) {
             result.write_failed = true;

@@ -40,8 +40,7 @@ bool write_bytes(const std::string &path,
 /** Points every stored asset path of an entity document at the destination
     folder and stamps the document's id and name with the display name. */
 bool rewrite_entity_document(json &document, package_kind kind,
-                             const std::string &from_prefix,
-                             const std::string &to_prefix,
+                             const path_prefix_pair &prefixes,
                              const std::string &destination) {
     if (!document.is_object()) {
         return false;
@@ -53,8 +52,7 @@ bool rewrite_entity_document(json &document, package_kind kind,
     if (kind == package_kind::Character) {
         if (const auto voice = document.find("voice");
             voice != document.end() && voice->is_string()) {
-            *voice = rewrite_path_prefix(voice->get<std::string>(), from_prefix,
-                                         to_prefix);
+            *voice = rewrite_path_prefix(voice->get<std::string>(), prefixes);
         }
 
         if (const auto list = document.find("expressions");
@@ -68,7 +66,7 @@ bool rewrite_entity_document(json &document, package_kind kind,
 
                 if (sprite != item.end() && sprite->is_string()) {
                     *sprite = rewrite_path_prefix(sprite->get<std::string>(),
-                                                  from_prefix, to_prefix);
+                                                  prefixes);
                 }
             }
         }
@@ -84,7 +82,7 @@ bool rewrite_entity_document(json &document, package_kind kind,
 
                 if (voice != item.end() && voice->is_string()) {
                     *voice = rewrite_path_prefix(voice->get<std::string>(),
-                                                 from_prefix, to_prefix);
+                                                 prefixes);
                 }
             }
         }
@@ -94,8 +92,8 @@ bool rewrite_entity_document(json &document, package_kind kind,
 
     if (const auto thumbnail = document.find("thumbnail");
         thumbnail != document.end() && thumbnail->is_string()) {
-        *thumbnail = rewrite_path_prefix(thumbnail->get<std::string>(),
-                                         from_prefix, to_prefix);
+        *thumbnail =
+            rewrite_path_prefix(thumbnail->get<std::string>(), prefixes);
     }
 
     if (const auto scenes = document.find("scenes");
@@ -108,8 +106,8 @@ bool rewrite_entity_document(json &document, package_kind kind,
             const auto image = item.find("image");
 
             if (image != item.end() && image->is_string()) {
-                *image = rewrite_path_prefix(image->get<std::string>(),
-                                             from_prefix, to_prefix);
+                *image =
+                    rewrite_path_prefix(image->get<std::string>(), prefixes);
             }
         }
     }
@@ -124,8 +122,7 @@ bool rewrite_entity_document(json &document, package_kind kind,
             const auto rel = item.find("rel");
 
             if (rel != item.end() && rel->is_string()) {
-                *rel = rewrite_path_prefix(rel->get<std::string>(), from_prefix,
-                                           to_prefix);
+                *rel = rewrite_path_prefix(rel->get<std::string>(), prefixes);
             }
         }
     }
@@ -155,10 +152,17 @@ bool entity_present(const store &data, package_kind kind,
            data.characters().end();
 }
 
+/** Where one entity kind lives in the library: its category folder and the
+    document inside it. Bundled because two adjacent C strings transpose into an
+    import that stages the document under the other kind's folder. */
+struct entity_slot {
+    const char *category;
+    const char *entity_file;
+};
+
 package_result import_entity(const store &data, const std::string &package_path,
                              bool overwrite, std::string &imported_id,
-                             package_kind expected, const char *category,
-                             const char *entity_file) {
+                             package_kind expected, const entity_slot &slot) {
     std::vector<archive_entry> entries;
     json manifest;
     package_info info;
@@ -177,12 +181,13 @@ package_result import_entity(const store &data, const std::string &package_path,
     }
 
     const std::string from_root =
-        std::string(category) + "/" + info.source_id + "/";
+        std::string(slot.category) + "/" + info.source_id + "/";
 
-    const std::string to_root = std::string(category) + "/" + info.id + "/";
+    const std::string to_root =
+        std::string(slot.category) + "/" + info.id + "/";
 
-    const std::string entity_relative = from_root + entity_file;
-    const std::string staged_entity = to_root + entity_file;
+    const std::string entity_relative = from_root + slot.entity_file;
+    const std::string staged_entity = to_root + slot.entity_file;
 
     const json &assets_json = manifest.at("assets");
 
@@ -260,8 +265,8 @@ package_result import_entity(const store &data, const std::string &package_path,
                     engine::i18n::key::packageErrorFormat);
             }
 
-            if (!rewrite_entity_document(document, expected, from_root, to_root,
-                                         info.id)) {
+            if (!rewrite_entity_document(document, expected,
+                                         {from_root, to_root}, info.id)) {
                 return package_detail::fail(
                     engine::i18n::key::packageErrorFormat);
             }
@@ -297,7 +302,8 @@ package_result import_entity(const store &data, const std::string &package_path,
     const std::string backup_dir = engine::platform::file::join(
         data.user_dir(), ".manotetebackup_" + token);
 
-    const std::string destination_root = std::string(category) + "/" + info.id;
+    const std::string destination_root =
+        std::string(slot.category) + "/" + info.id;
 
     const std::string staged_dir =
         engine::platform::file::join(temporary_root, destination_root);
@@ -332,7 +338,7 @@ package_result import_entity(const store &data, const std::string &package_path,
     }
 
     const std::string category_dir =
-        engine::platform::file::join(data.user_dir(), category);
+        engine::platform::file::join(data.user_dir(), slot.category);
 
     const bool prepared = engine::platform::file::is_directory(category_dir) ||
                           engine::platform::file::make_dir(category_dir);
@@ -366,14 +372,14 @@ package_result import_entity(const store &data, const std::string &package_path,
 package_result import_map(const store &data, const std::string &package_path,
                           bool overwrite, std::string &imported_id) {
     return import_entity(data, package_path, overwrite, imported_id,
-                         package_kind::Map, "maps", "map.json");
+                         package_kind::Map, {"maps", "map.json"});
 }
 
 package_result import_character(const store &data,
                                 const std::string &package_path, bool overwrite,
                                 std::string &imported_id) {
     return import_entity(data, package_path, overwrite, imported_id,
-                         package_kind::Character, "characters",
-                         "character.json");
+                         package_kind::Character,
+                         {"characters", "character.json"});
 }
 } // namespace manotete::game::data

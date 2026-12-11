@@ -50,8 +50,8 @@ template <typename Animate>
 void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                           std::string_view shown, std::size_t count, bool empty,
                           bool &open, float alpha, bool enabled, bool centered,
-                          float pad_left, float pad_right, float arrow_right,
-                          rect *panel_area, Animate &&animate,
+                          const dropdown_insets &insets, rect *panel_area,
+                          Animate &&animate,
                           const std::function<void(int)> &on_pick) {
     const bool usable = enabled && !empty;
 
@@ -91,7 +91,8 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
     const color arrow = engine::ui::mix(engine::ui::theme::disabled_text,
                                         engine::ui::theme::secondary, on);
 
-    const corners radius{engine::ui::theme::control_radius};
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
 
@@ -101,8 +102,9 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
     const rect label_box = box.inset(engine::ui::theme::stroke, 0.0f,
                                      engine::ui::theme::stroke, 0.0f);
 
-    const rect text_box =
-        centered ? label_box.inset(pad_left, 0.0f, pad_right, 0.0f) : label_box;
+    const rect text_box = centered ? label_box.inset(insets.pad_left, 0.0f,
+                                                     insets.pad_right, 0.0f)
+                                   : label_box;
 
     const text_align align = centered ? text_align::Center : text_align::Left;
 
@@ -110,12 +112,13 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                      engine::ui::make_text_style(18, text.scaled_alpha(alpha),
                                                  align, text_box.h));
 
-    frame.text->draw(
-        *frame.draw, "\xE2\x96\xBC",
-        {box.right() - arrow_right - arrow_width, box.y, arrow_width, box.h},
+    frame.text->draw(*frame.draw, "\xE2\x96\xBC",
 
-        engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
-                                    text_align::Center, box.h));
+                     {box.right() - insets.arrow_right - arrow_width, box.y,
+                      arrow_width, box.h},
+
+                     engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
+                                                 text_align::Center, box.h));
 
     const int picked = animate();
 
@@ -138,8 +141,8 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      const std::vector<std::string> &options, int selected,
                      bool &open, float alpha, std::function<void(int)> on_pick,
-                     bool enabled, bool centered, float pad_left,
-                     float pad_right, float arrow_right, rect *panel_area) {
+                     bool enabled, bool centered, const dropdown_insets &insets,
+                     rect *panel_area) {
     if (selected < 0 || static_cast<std::size_t>(selected) >= options.size()) {
         selected = 0;
     }
@@ -151,10 +154,16 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
     chrome_dropdown_body(
         frame, id, box, shown, options.size(), options.empty(), open, alpha,
-        enabled, centered, pad_left, pad_right, arrow_right, panel_area,
+        enabled, centered, insets, panel_area,
         [&] {
-            return dropdown_animated(frame, id, box, options, selected, open,
-                                     alpha);
+            dropdown_state choice{open, selected};
+
+            const int picked =
+                dropdown_animated(frame, id, box, options, choice, alpha);
+
+            open = choice.open;
+
+            return picked;
         },
 
         on_pick);
@@ -164,8 +173,8 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      std::shared_ptr<const std::vector<std::string>> options,
                      int selected, bool &open, float alpha,
                      std::function<void(int)> on_pick, bool enabled,
-                     bool centered, float pad_left, float pad_right,
-                     float arrow_right, rect *panel_area) {
+                     bool centered, const dropdown_insets &insets,
+                     rect *panel_area) {
     const std::size_t count = options == nullptr ? 0 : options->size();
 
     if (selected < 0 || static_cast<std::size_t>(selected) >= count) {
@@ -179,11 +188,16 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
     chrome_dropdown_body(
         frame, id, box, shown, count, options == nullptr || options->empty(),
-        open, alpha, enabled, centered, pad_left, pad_right, arrow_right,
-        panel_area,
+        open, alpha, enabled, centered, insets, panel_area,
         [&] {
-            return dropdown_animated(frame, id, box, options, selected, open,
-                                     alpha);
+            dropdown_state choice{open, selected};
+
+            const int picked =
+                dropdown_animated(frame, id, box, options, choice, alpha);
+
+            open = choice.open;
+
+            return picked;
         },
 
         on_pick);

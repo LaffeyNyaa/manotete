@@ -15,10 +15,21 @@ struct edit_scratch {
     std::vector<float> bounds;
 };
 
+/** One strided line of the plane: where it starts, how far its neighbours sit
+    apart, and how many values it takes in; one value so the three offsets are
+    never handed over in the wrong order. */
+struct line_stride {
+    std::size_t from = 0;
+    std::size_t step = 0;
+    std::size_t count = 0;
+};
+
 /** Transforms one line of squared distances in place with the two-pass
     Euclidean distance transform. */
-void transform_line(std::vector<float> &values, std::size_t from,
-                    std::size_t step, std::size_t count, edit_scratch &state) {
+void transform_line(std::vector<float> &values, const line_stride &line,
+                    edit_scratch &state) {
+    const std::size_t count = line.count;
+
     if (count == 0) {
         return;
     }
@@ -28,7 +39,7 @@ void transform_line(std::vector<float> &values, std::size_t from,
     state.bounds.resize(count + 1);
 
     for (std::size_t index = 0; index < count; ++index) {
-        state.line[index] = values[from + index * step];
+        state.line[index] = values[line.from + index * line.step];
     }
 
     int last = 0;
@@ -74,7 +85,7 @@ void transform_line(std::vector<float> &values, std::size_t from,
 
         const float delta = position - static_cast<float>(state.hull[last]);
 
-        values[from + cursor * step] =
+        values[line.from + cursor * line.step] =
             delta * delta + state.line[state.hull[last]];
     }
 }
@@ -83,22 +94,32 @@ void transform_plane(std::vector<float> &values, int width, int height) {
     edit_scratch state;
 
     for (int row = 0; row < height; ++row) {
-        transform_line(values,
-                       static_cast<std::size_t>(row) *
-                           static_cast<std::size_t>(width),
-                       1, static_cast<std::size_t>(width), state);
+        transform_line(
+            values,
+
+            {static_cast<std::size_t>(row) * static_cast<std::size_t>(width),
+             1u, static_cast<std::size_t>(width)},
+
+            state);
     }
 
     for (int column = 0; column < width; ++column) {
-        transform_line(values, static_cast<std::size_t>(column),
-                       static_cast<std::size_t>(width),
-                       static_cast<std::size_t>(height), state);
+        transform_line(values,
+
+                       {static_cast<std::size_t>(column),
+                        static_cast<std::size_t>(width),
+                        static_cast<std::size_t>(height)},
+
+                       state);
     }
 }
 } // namespace
 
-distance_field build_distance_field(const std::uint8_t *coverage, int width,
-                                    int height, int spread) {
+distance_field build_distance_field(const std::uint8_t *coverage,
+                                    const pixel_extent &texels, int spread) {
+    const int width = texels.width;
+    const int height = texels.height;
+
     distance_field field;
     field.width = width;
     field.height = height;

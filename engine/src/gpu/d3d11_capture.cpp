@@ -13,11 +13,11 @@
 
 namespace manotete::engine::gpu::d3d11_detail {
 namespace {
-D3D11_TEXTURE2D_DESC capture_texture_description(int pixel_width,
-                                                 int pixel_height) {
+D3D11_TEXTURE2D_DESC
+capture_texture_description(const capture_surface &surface) {
     D3D11_TEXTURE2D_DESC texture{};
-    texture.Width = static_cast<UINT>(pixel_width);
-    texture.Height = static_cast<UINT>(pixel_height);
+    texture.Width = static_cast<UINT>(surface.width);
+    texture.Height = static_cast<UINT>(surface.height);
     texture.MipLevels = 1;
     texture.ArraySize = 1;
     texture.SampleDesc.Count = 1;
@@ -25,8 +25,7 @@ D3D11_TEXTURE2D_DESC capture_texture_description(int pixel_width,
 }
 
 bool create_capture_color(ID3D11Device *device, capture_surface &surface) {
-    D3D11_TEXTURE2D_DESC texture =
-        capture_texture_description(surface.width, surface.height);
+    D3D11_TEXTURE2D_DESC texture = capture_texture_description(surface);
 
     texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     texture.Usage = D3D11_USAGE_DEFAULT;
@@ -55,8 +54,7 @@ bool create_capture_color(ID3D11Device *device, capture_surface &surface) {
 
 bool create_capture_depth_stencil(ID3D11Device *device,
                                   capture_surface &surface) {
-    D3D11_TEXTURE2D_DESC texture =
-        capture_texture_description(surface.width, surface.height);
+    D3D11_TEXTURE2D_DESC texture = capture_texture_description(surface);
 
     texture.Format = DXGI_FORMAT_R24G8_TYPELESS;
     texture.Usage = D3D11_USAGE_DEFAULT;
@@ -85,8 +83,7 @@ bool create_capture_depth_stencil(ID3D11Device *device,
 }
 
 bool create_capture_staging(ID3D11Device *device, capture_surface &surface) {
-    D3D11_TEXTURE2D_DESC texture =
-        capture_texture_description(surface.width, surface.height);
+    D3D11_TEXTURE2D_DESC texture = capture_texture_description(surface);
 
     texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     texture.Usage = D3D11_USAGE_STAGING;
@@ -118,15 +115,14 @@ void capture_surface_release(capture_surface &surface) {
 }
 
 bool capture_surface_begin(ID3D11Device *device, ID3D11DeviceContext *context,
-                           capture_surface &surface, int pixel_width,
-                           int pixel_height) {
+                           capture_surface &surface, const pixel_size &size) {
     if (surface.active && context != nullptr) {
         context->OMSetRenderTargets(0, nullptr, nullptr);
     }
 
     capture_surface_release(surface);
-    surface.width = pixel_width;
-    surface.height = pixel_height;
+    surface.width = size.width;
+    surface.height = size.height;
 
     if (!create_capture_color(device, surface) ||
         !create_capture_depth_stencil(device, surface) ||
@@ -154,8 +150,7 @@ void capture_surface_end(ID3D11DeviceContext *context,
 
 bool capture_surface_read(ID3D11DeviceContext *context,
                           capture_surface &surface,
-                          std::vector<std::uint8_t> &pixels, int &width,
-                          int &height) {
+                          std::vector<std::uint8_t> &pixels, pixel_size &size) {
     if (!surface.active || !surface.drawn || context == nullptr ||
         surface.color == nullptr || surface.staging == nullptr) {
         return false;
@@ -193,8 +188,8 @@ bool capture_surface_read(ID3D11DeviceContext *context,
 
     context->Unmap(surface.staging, 0);
 
-    width = surface.width;
-    height = surface.height;
+    size.width = surface.width;
+    size.height = surface.height;
     return true;
 }
 } // namespace manotete::engine::gpu::d3d11_detail

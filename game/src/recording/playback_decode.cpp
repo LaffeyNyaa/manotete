@@ -74,10 +74,9 @@ void push_result(const std::shared_ptr<voice_decode_sink> &sink,
 /** Decodes one recorded voice; a seek result keeps only the part from the
     target on. Runs on a worker thread. */
 void run_voice_job(const std::shared_ptr<voice_decode_sink> &sink,
-                   std::size_t event, std::uint64_t epoch,
-                   const std::string &path, bool for_seek,
-                   std::uint64_t offset_ms, bool history,
-                   std::uint32_t utterance) {
+                   std::size_t event, const std::string &path,
+                   std::uint64_t epoch, bool for_seek, std::uint64_t offset_ms,
+                   bool history, std::uint32_t utterance) {
     auto result = std::make_shared<voice_decode_result>();
     result->event = event;
     result->epoch = epoch;
@@ -126,9 +125,9 @@ bool submit_voice_decode(engine::core::task_pool &workers,
                          std::string path, bool for_seek,
                          std::uint64_t offset_ms, bool history,
                          std::uint32_t utterance) {
-    return workers.submit([sink, event, epoch, path = std::move(path), for_seek,
+    return workers.submit([sink, event, path = std::move(path), epoch, for_seek,
                            offset_ms, history, utterance] {
-        run_voice_job(sink, event, epoch, path, for_seek, offset_ms, history,
+        run_voice_job(sink, event, path, epoch, for_seek, offset_ms, history,
                       utterance);
     });
 }

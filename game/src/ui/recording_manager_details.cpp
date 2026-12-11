@@ -32,7 +32,7 @@ namespace theme = engine::ui::theme;
 
 void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
                     const std::string &path, float opacity) {
-    const corners radius{theme::card_radius};
+    const corners radius = engine::ui::uniform_corners(theme::card_radius);
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
     frame.draw->fill_rounded(box, theme::control.scaled_alpha(alpha), radius);
@@ -114,7 +114,8 @@ void draw_details(frame_state &frame, const rect &area,
 void draw_details_column(core::state &game, frame_state &frame,
                          recording_manager_state &state,
                          const column_boxes &boxes) {
-    const corners panel_radius{theme::panel_radius};
+    const corners panel_radius =
+        engine::ui::uniform_corners(theme::panel_radius);
 
     frame.draw->fill_rounded(boxes.right_panel, theme::panel, panel_radius);
 

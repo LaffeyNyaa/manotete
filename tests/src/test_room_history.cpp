@@ -33,11 +33,18 @@ player make_player(std::uint32_t id, std::string_view character_name,
     return member;
 }
 
-message_history_line make_line(std::string_view name, std::string_view text,
-                               bool bot, bool voiced = false) {
+/** Who spoke one wire history line and what they said. Bundled because a name
+    and its text are both string_views a call could trade silently. */
+struct line_words {
+    std::string_view name;
+    std::string_view text;
+};
+
+message_history_line make_line(const line_words &words, bool bot,
+                               bool voiced = false) {
     message_history_line line{};
-    wire_copy(line.name, sizeof(line.name), name);
-    wire_copy(line.text, sizeof(line.text), text);
+    wire_copy(line.name, sizeof(line.name), words.name);
+    wire_copy(line.text, sizeof(line.text), words.text);
     line.bot = bot ? 1 : 0;
     line.voiced = voiced ? 1 : 0;
     return line;
@@ -63,8 +70,8 @@ room chat_room() {
 TEST_CASE("room history merges a run and splits it on a marker change",
           "[play]") {
     SECTION("restored lines sharing a name and marker merge") {
-        const std::array lines{make_line("Hiro", "one", true),
-                               make_line("Hiro", "two", true)};
+        const std::array lines{make_line({"Hiro", "one"}, true),
+                               make_line({"Hiro", "two"}, true)};
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 1);
@@ -73,8 +80,8 @@ TEST_CASE("room history merges a run and splits it on a marker change",
     }
 
     SECTION("a different marker or voice state splits the run") {
-        const std::array lines{make_line("Hiro", "one", false),
-                               make_line("Hiro", "two", true, true)};
+        const std::array lines{make_line({"Hiro", "one"}, false),
+                               make_line({"Hiro", "two"}, true, true)};
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 2);

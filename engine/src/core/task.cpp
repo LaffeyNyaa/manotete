@@ -19,8 +19,15 @@ struct task_node {
     task_pool::job discard;
 };
 
-void run_guarded(std::string_view stage_key, std::string_view unknown_key,
-                 const task_pool::job &job) {
+/** One job's two failure lines: the key that carries the exception text and
+    the key kept for anything that is not an exception. Bundled so the pair can
+    never be handed over in the wrong order. */
+struct guard_keys {
+    std::string_view failed;
+    std::string_view unknown;
+};
+
+void run_guarded(guard_keys keys, const task_pool::job &job) {
     if (!job) {
         return;
     }
@@ -28,9 +35,9 @@ void run_guarded(std::string_view stage_key, std::string_view unknown_key,
     try {
         job();
     } catch (const std::exception &error) {
-        log_error(stage_key, error.what());
+        log_error(keys.failed, error.what());
     } catch (...) {
-        log_error(unknown_key);
+        log_error(keys.unknown);
     }
 }
 } // namespace
@@ -88,8 +95,10 @@ struct task_pool::impl {
 
             SDL_UnlockMutex(state->mutex);
 
-            run_guarded(i18n::key::logQueuedTaskFailed,
-                        i18n::key::logQueuedTaskFailedUnknown, node.work);
+            run_guarded({.failed = i18n::key::logQueuedTaskFailed,
+                         .unknown = i18n::key::logQueuedTaskFailedUnknown},
+
+                        node.work);
 
             SDL_LockMutex(state->mutex);
 
@@ -106,8 +115,10 @@ struct task_pool::impl {
 namespace {
 void drain(std::deque<task_node> &nodes, std::size_t *count) {
     for (task_node &node : nodes) {
-        run_guarded(i18n::key::logDiscardedTaskFailed,
-                    i18n::key::logDiscardedTaskFailedUnknown, node.discard);
+        run_guarded({.failed = i18n::key::logDiscardedTaskFailed,
+                     .unknown = i18n::key::logDiscardedTaskFailedUnknown},
+
+                    node.discard);
     }
 
     nodes.clear();

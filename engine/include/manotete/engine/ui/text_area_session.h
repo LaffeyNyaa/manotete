@@ -48,9 +48,7 @@ bool text_area_insert(text_area_session &session, std::string_view incoming);
 
 bool text_area_erase_selection(text_area_session &session);
 
-void text_area_replay(text_area_session &session,
-                      std::vector<text_edit_snapshot> &from,
-                      std::vector<text_edit_snapshot> &to);
+void text_area_replay(text_area_session &session, bool forward);
 
 bool text_area_history_synced(text_area_session &session);
 

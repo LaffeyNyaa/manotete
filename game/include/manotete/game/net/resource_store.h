@@ -47,7 +47,7 @@ class resource_store {
     resource_store &operator=(const resource_store &) = delete;
 
     int add(const std::uint8_t hash[hash_size], std::uint32_t size,
-            std::uint32_t owner, std::uint8_t kind, std::string_view rel);
+            resource_kind kind, std::uint32_t owner, std::string_view rel);
 
     int find(std::uint32_t owner, std::string_view rel) const;
     int find_hash(const std::uint8_t hash[hash_size]) const;
@@ -131,8 +131,7 @@ class resource_store {
     bool begin_download(int index, std::uint32_t chunk_count,
                         std::uint32_t total_size);
 
-    bool receive_chunk(int index, std::uint32_t chunk_index,
-                       std::uint32_t chunk_count, std::uint32_t total_size,
+    bool receive_chunk(int index, const resource_chunk_header &chunk,
                        std::uint32_t offset, const std::uint8_t *data,
                        std::uint32_t size, bool *out_completed);
 

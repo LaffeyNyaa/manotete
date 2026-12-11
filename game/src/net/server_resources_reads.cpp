@@ -135,19 +135,24 @@ bool submit_resource_read(server_state &state, server_peer &peer,
     job->path = resource.path;
 
     server_state *state_ptr = &state;
-    const std::string path = resource.path;
 
-    const bool submitted =
-        state.owner->hashes->submit([state_ptr, job, path]() {
+    /** The task pool copies and destroys a submitted closure on a worker where
+        nothing may throw, so the job carries the path the worker reads: a
+        captured string would put heap teardown inside that closure. */
+    const bool submitted = state.owner->hashes->submit([state_ptr, job]() {
+        /** The worker thread has no caller to unwind into, so nothing it
+            runs may escape here; a dropped job leaves the read unmatched,
+            and the peer's repeat need simply asks again. */
+        try {
             try {
                 const std::optional<std::size_t> size =
-                    engine::platform::file::size(path);
+                    engine::platform::file::size(job->path);
 
                 if (size.has_value() && *size <= max_offer_bytes) {
                     job->size = static_cast<std::uint32_t>(*size);
 
                     const engine::core::sha256_digest digest =
-                        engine::core::sha256_file(path);
+                        engine::core::sha256_file(job->path);
 
                     std::memcpy(job->actual.data(), digest.data(), hash_size);
 
@@ -160,8 +165,17 @@ bool submit_resource_read(server_state &state, server_peer &peer,
             }
 
             const std::lock_guard<std::mutex> lock(state_ptr->reads_mutex);
+
             state_ptr->reads_done.push_back(job);
-        });
+        } catch (...) {
+            /** A log call could itself throw on this worker, so the job
+                records the drop: an unmatched read simply invites the
+                peer's repeat need to ask again. */
+            job->size = 0;
+
+            job->matched = false;
+        }
+    });
 
     if (!submitted) {
         return false;

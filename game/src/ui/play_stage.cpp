@@ -94,13 +94,13 @@ void draw_background(core::state &game, frame_state &frame, play_state &state,
                       state.background.width / state.background.height);
 }
 
-void draw_sprite(frame_state &frame, const stage_image &image, float x,
-                 float opacity, bool humanoid) {
-    const rect box = stage_sprite_box(frame.viewport, x,
-                                      image.width / image.height, humanoid);
+void draw_sprite(frame_state &frame, const stage_image &image,
+                 const sprite_paint &paint, bool humanoid) {
+    const rect box = stage_sprite_box(
+        frame.viewport, {paint.center_x, image.width / image.height}, humanoid);
 
     image_style style;
-    style.tint = sprite_tint.scaled_alpha(opacity);
+    style.tint = sprite_tint.scaled_alpha(paint.opacity);
     style.cover = false;
 
     frame.draw->image(image.texture, box, style, 0.0f);
@@ -135,24 +135,23 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
             opacity;
 
         if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-            draw_sprite(frame, images[1], player.x, previous_opacity,
+            draw_sprite(frame, images[1], {player.x, previous_opacity},
                         player.character.humanoid);
         }
     }
 
     if (show_current) {
-        draw_sprite(frame, images[0], player.x, current_opacity,
+        draw_sprite(frame, images[0], {player.x, current_opacity},
                     player.character.humanoid);
     }
 }
 
 /** Freezes the stage exactly as drawn, with the live scene and the fade opacity
     of that frame, so the next scene change fades out what the player saw. */
-void capture_stage(play_state &state, const play::room &room, int scene,
-                   float opacity) {
+void capture_stage(play_state &state, const play::room &room, float opacity) {
     play_stage_snapshot &snapshot = state.stage_snapshot;
 
-    snapshot.scene = scene;
+    snapshot.scene = play::current_scene(room);
     snapshot.background = state.background_src;
 
     std::size_t used = 0;
@@ -223,8 +222,9 @@ void stage_script_actors(core::state &game, play_state &state,
         /** The script stores each actor's side, so the playback stands it where
             the editor previewed it instead of following the card order. */
         actor.target_x = play::standing_x(
-            members, play::script_actor_slot(
-                         members, static_cast<int>(staged.position)));
+
+            {members, play::script_actor_slot(
+                          {members, static_cast<int>(staged.position)})});
 
         /** An actor that was still invisible snaps to its place, so a newcomer
             fades in where the line stages it instead of sliding there. */
@@ -255,8 +255,8 @@ void advance_script_actors(play_state &state, float dt) {
             actor.alpha = std::max(actor.target_alpha, actor.alpha - fade_step);
         }
 
-        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x, dt,
-                              play::stage_motion::sprite_slide_omega);
+        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x,
+                              {dt, play::stage_motion::sprite_slide_omega});
 
         if (actor.previous_valid) {
             actor.expression_fade +=
@@ -303,13 +303,13 @@ void draw_script_actors(frame_state &frame, play_state &state) {
                 (show_current ? 1.0f - actor.expression_fade : 1.0f);
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, actor.previous, actor.x, previous_opacity,
+                draw_sprite(frame, actor.previous, {actor.x, previous_opacity},
                             actor.previous_humanoid);
             }
         }
 
         if (show_current) {
-            draw_sprite(frame, actor.image, actor.x, current_opacity,
+            draw_sprite(frame, actor.image, {actor.x, current_opacity},
                         actor.humanoid);
         }
     }
@@ -374,7 +374,7 @@ void draw_snapshot(core::state &game, frame_state &frame,
         stage_image image;
 
         if (resolve_stage_image(game, sprite.path, image)) {
-            draw_sprite(frame, image, sprite.x, sprite.alpha * opacity,
+            draw_sprite(frame, image, {sprite.x, sprite.alpha * opacity},
                         sprite.humanoid);
         }
     }
@@ -445,7 +445,7 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
             }
         }
 
-        capture_stage(state, room, scene, opacity);
+        capture_stage(state, room, opacity);
 
         if (state.transition.phase == play_scene_fade::Out) {
             state.transition.alpha -= frame.dt / scene_fade_seconds;

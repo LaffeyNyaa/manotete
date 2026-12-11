@@ -78,11 +78,11 @@ std::int32_t local_scene_of(const std::vector<player> &members,
 
 /** The members the room no longer lists, moved out so the caller can fade them
     without copying their sprite state. */
-std::vector<player> removed_players(const std::vector<player> &old_players,
+std::vector<player> removed_players(const room &target,
                                     const std::vector<player> &updated) {
     std::vector<player> removed;
 
-    for (const player &old : old_players) {
+    for (const player &old : target.players) {
         const auto kept =
             std::ranges::find(updated, old.info.id, [](const player &member) {
                 return member.info.id;
@@ -217,8 +217,13 @@ bool audible(const room &target, std::int32_t source_scene,
     const scene &listener =
         target.map.scenes[static_cast<std::size_t>(listener_scene)];
 
-    const engine::media::voice_gains gains = engine::media::compute_voice_gains(
-        source.position, listener.position, 0.0f, 1.0f);
+    const engine::media::voice_listener at_listener = {
+        .position = listener.position,
+        .yaw = 0.0f,
+    };
+
+    const engine::media::voice_gains gains =
+        engine::media::compute_voice_gains(source.position, at_listener, 1.0f);
 
     return gains.left > 0.0f || gains.right > 0.0f;
 }
@@ -285,10 +290,10 @@ std::vector<player> apply_room_state(room &target,
         const std::int32_t local_scene =
             local_scene_of(updated, target.self_id);
 
-        emit_room_notices(target, target.players, updated, local_scene);
+        emit_room_notices(target, {target.players, updated}, local_scene);
     }
 
-    std::vector<player> removed = removed_players(target.players, updated);
+    std::vector<player> removed = removed_players(target, updated);
 
     target.players = std::move(updated);
     return removed;
@@ -390,7 +395,7 @@ void update_sprite_targets(room &target) {
             continue;
         }
 
-        const float position = standing_x(members, slot);
+        const float position = standing_x({members, slot});
 
         if (member.alpha <= 0.05f) {
             member.x = position;
@@ -415,9 +420,9 @@ void update_animations(room &target, float delta) {
                 SDL_max(member.target_alpha, member.alpha - alpha_step);
         }
 
-        member.x = engine::core::spring_step(member.x, member.x_velocity,
-                                             member.target_x, delta,
-                                             stage_motion::sprite_slide_omega);
+        member.x = engine::core::spring_step(
+            member.x, member.x_velocity, member.target_x,
+            {delta, stage_motion::sprite_slide_omega});
 
         if (member.previous_valid) {
             member.expression_fade +=

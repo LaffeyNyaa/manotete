@@ -17,10 +17,16 @@ rect lobby_center_area(const frame_state &frame);
 /** The area inside a lobby panel border and its padding. */
 rect lobby_panel_content(const rect &panel, float padding);
 
-/** Centers a lobby panel whose content takes `content_height` and whose padding
-    is `padding` in the page. */
-rect lobby_panel_box(const frame_state &frame, float content_height,
-                     float padding);
+/** A lobby panel's content height and its padding; bundled because both are
+    floats and swapping one for the other just resizes the panel wrongly. */
+struct panel_measure {
+    float content_height = 0.0f;
+    float padding = 0.0f;
+};
+
+/** Centers a lobby panel whose content takes `measure.content_height` and whose
+    padding is `measure.padding` in the page. */
+rect lobby_panel_box(const frame_state &frame, const panel_measure &measure);
 
 void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity);
 } // namespace manotete::game::ui

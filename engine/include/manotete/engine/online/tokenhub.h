@@ -9,6 +9,7 @@
 
 #include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/core/term.h"
+#include "manotete/engine/online/translation.h"
 
 namespace manotete::engine::online {
 using core::tokenhub_mt_model_id;
@@ -36,9 +37,8 @@ class tokenhub_client {
 
     /** Translates text with optional glossary terms; returns false when
         cancelled or on failure; never throws. */
-    bool translate(const std::string &api_key, const std::string &model,
-                   const std::string &text, const std::string &target_language,
-                   const core::term *terms, std::size_t term_count,
+    bool translate(const translation_call &call, const core::term *terms,
+                   std::size_t term_count,
                    const std::function<bool()> &cancelled,
                    std::string &out_text) const;
 

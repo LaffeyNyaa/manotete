@@ -28,6 +28,12 @@ enum class operation_kind { Scan, Rename, Remove, Import, Export, PruneShort };
 struct mutation_job {
     operation_kind type = operation_kind::Rename;
     std::atomic<bool> finished{false};
+
+    /** The library root travels with the job so the worker never reads the
+        manager's live state, and so the closure that runs the job stays
+       copyable without allocating. */
+    std::string root;
+
     std::string directory;
     std::string name;
     std::string target;

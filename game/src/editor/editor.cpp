@@ -214,7 +214,7 @@ void execute_delete(core::state &game) {
         const bool referenced = same_image > 1;
 
         const bool removed =
-            game.data->map_scene_remove(game.map_editor.map_index, index);
+            game.data->map_scene_remove({game.map_editor.map_index, index});
 
         if (!removed) {
             break;
@@ -242,17 +242,17 @@ void execute_delete(core::state &game) {
     }
 }
 
-std::string unique_file(const char *directory, const char *prefix,
-                        const char *extension) {
-    if (directory == nullptr) {
+std::string unique_file(const std::string &directory,
+                        const file_name_parts &parts) {
+    if (directory.empty()) {
         return {};
     }
 
     for (std::size_t index = 1; index < 100000; ++index) {
         char name[96];
 
-        SDL_snprintf(name, sizeof(name), "%s_%03zu.%s", prefix, index,
-                     extension);
+        SDL_snprintf(name, sizeof(name), "%s_%03zu.%s", parts.prefix, index,
+                     parts.extension);
 
         const std::string path = engine::platform::file::join(directory, name);
 

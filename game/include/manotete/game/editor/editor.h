@@ -62,9 +62,18 @@ std::optional<int> parse_channel_value(std::string_view text);
 std::size_t preset_index_by_name(const data::character &character,
                                  std::string_view name);
 
-/** Finds an unused file path with the given prefix and extension. */
-std::string unique_file(const char *directory, const char *prefix,
-                        const char *extension);
+/** The two fixed parts of a generated asset name,
+   `<prefix>_<number>.<extension>`. Bundled because two adjacent C strings
+   transpose into a file name nobody can predict from the call site. */
+struct file_name_parts {
+    const char *prefix = nullptr;
+    const char *extension = nullptr;
+};
+
+/** Finds an unused file path in `directory` with the given prefix and
+   extension; empty when the directory is empty or no name came free. */
+std::string unique_file(const std::string &directory,
+                        const file_name_parts &parts);
 
 /** Builds the relative asset path for an imported file. */
 std::string relative_path(const char *category, const char *id,

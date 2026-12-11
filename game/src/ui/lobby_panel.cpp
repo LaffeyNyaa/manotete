@@ -21,18 +21,19 @@ rect lobby_panel_content(const rect &panel, float padding) {
             panel.h - inset * 2.0f};
 }
 
-rect lobby_panel_box(const frame_state &frame, float content_height,
-                     float padding) {
+rect lobby_panel_box(const frame_state &frame, const panel_measure &measure) {
     const rect center = lobby_center_area(frame);
-    const float inset = padding + engine::ui::theme::stroke;
-    const float height = content_height + inset * 2.0f;
+    const float inset = measure.padding + engine::ui::theme::stroke;
+    const float height = measure.content_height + inset * 2.0f;
 
     return {center.x + (center.w - lobby_panel_width) * 0.5f,
             center.y + (center.h - height) * 0.5f, lobby_panel_width, height};
 }
 
 void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity) {
-    const engine::ui::corners radius{engine::ui::theme::panel_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
+
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
     frame.draw->fill_rounded(

@@ -68,9 +68,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         guard.emplace(frame, opacity, !settled(voices) || confirm_active);
 
-        const rect panel{(frame.dp_width - fields::voice_panel_width) * 0.5f,
-                         (frame.dp_height - height) * 0.5f,
-                         fields::voice_panel_width, height};
+        const float dp_width = static_cast<float>(frame.dp_width);
+        const float dp_height = static_cast<float>(frame.dp_height);
+
+        const rect panel{(dp_width - fields::voice_panel_width) * 0.5f,
+                         (dp_height - height) * 0.5f, fields::voice_panel_width,
+                         height};
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
@@ -113,9 +116,11 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         fields::draw_voice_list(
             frame, game, voice_fields,
-            new_game ? "new-voice-rows" : "script-voice-rows",
-            new_game ? "new-voice-delete" : "script-voice-delete", list_box,
-            opacity);
+
+            {new_game ? "new-voice-rows" : "script-voice-rows",
+             new_game ? "new-voice-delete" : "script-voice-delete"},
+
+            list_box, opacity);
 
         const rect footer{content.x, list_box.bottom() + fields::footer_gap,
                           content.w, theme::modal_footer_height};

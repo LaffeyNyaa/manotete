@@ -8,11 +8,18 @@ namespace manotete::engine::core {
 inline constexpr std::uint64_t fnv1a_offset = 14695981039346656037ULL;
 inline constexpr std::uint64_t fnv1a_prime = 1099511628211ULL;
 
-/** FNV-1a over a byte range; pass a previous result as `offset` to chain a
-    hash over several buffers. Kept apart from `fnv1a` so a `const char *` and a
+/** A running FNV-1a value threaded through several buffers. Bundled into a
+    struct so a byte count and a running hash, both 64-bit, can never land in
+    each other's slot at a call site. */
+struct fnv_seed {
+    std::uint64_t value = fnv1a_offset;
+};
+
+/** FNV-1a over a byte range; pass a previous result as `seed` to chain a hash
+    over several buffers. Kept apart from `fnv1a` so a `const char *` and a
     running hash can never bind as pointer and size by mistake. */
 std::uint64_t fnv1a_bytes(const void *data, std::size_t size,
-                          std::uint64_t offset = fnv1a_offset);
+                          fnv_seed seed = {});
 
 std::uint64_t fnv1a(std::string_view text, std::uint64_t offset = fnv1a_offset);
 } // namespace manotete::engine::core

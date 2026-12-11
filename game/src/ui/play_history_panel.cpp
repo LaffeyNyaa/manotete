@@ -76,7 +76,7 @@ std::uint64_t history_source_hash(const play::history_line &entry) {
     if (!entry.utterances.empty()) {
         hash = engine::core::fnv1a_bytes(
             entry.utterances.data(),
-            entry.utterances.size() * sizeof(std::uint32_t), hash);
+            entry.utterances.size() * sizeof(std::uint32_t), {hash});
     }
 
     return hash;
@@ -87,6 +87,14 @@ std::uint64_t history_source_hash(const play::history_line &entry) {
 float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity);
 
+/** The localized AI annotations appended to a measured history line, bundled
+    so the three views can never be handed over in the wrong order. */
+struct history_notices {
+    std::string_view text;
+    std::string_view voice;
+    std::string_view text_voice;
+};
+
 /** The measured list survives between frames: the room's history revision says
     whether any line changed, its source hash decides which one, and a language,
     width or scale change re-measures the whole list because it moves the wrap
@@ -95,9 +103,11 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
                             history_layout_view &layout,
                             const text_style &body_style, float text_width,
                             std::string_view language,
-                            std::string_view text_notice,
-                            std::string_view voice_notice,
-                            std::string_view text_voice_notice) {
+                            const history_notices &notices) {
+    const std::string_view text_notice = notices.text;
+    const std::string_view voice_notice = notices.voice;
+    const std::string_view text_voice_notice = notices.text_voice;
+
     if (layout.width != text_width || layout.scale != frame.scale ||
         std::string_view(layout.language) != language) {
         layout.entries.clear();
@@ -263,10 +273,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         engine::i18n::tr(engine::i18n::key::playHistoryStop);
 
     const float play_width =
-        button_width(frame, play_label, history_voice_button_size);
+        button_width(frame, play_label, {history_voice_button_size});
 
     const float stop_width =
-        button_width(frame, stop_label, history_voice_button_size);
+        button_width(frame, stop_label, {history_voice_button_size});
 
     const float column_width = std::max(play_width, stop_width);
 
@@ -283,8 +293,8 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     const std::string_view language = engine::i18n::language();
 
     refresh_history_layout(room, frame, layout, body_style, text_width,
-                           language, text_notice, voice_notice,
-                           text_voice_notice);
+                           language,
+                           {text_notice, voice_notice, text_voice_notice});
 
     const float content_height =
         std::accumulate(layout.entries.begin(), layout.entries.end(), 0.0f,
@@ -366,7 +376,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                         playing ? stop_label : play_label;
 
                     const float label_width =
-                        button_width(frame, label, history_voice_button_size);
+                        button_width(frame, label, {history_voice_button_size});
 
                     const float x = body.x + text_width +
                                     history_voice_column_gap +
@@ -423,7 +433,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         y += entry_height;
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, body, content_height, offset,
-                                opacity);
+    engine::ui::scroll_area_end(frame, scroll_id, body,
+                                {content_height, offset}, opacity);
 }
 } // namespace manotete::game::ui

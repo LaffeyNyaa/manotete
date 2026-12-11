@@ -39,7 +39,7 @@ void handle_query(server_state &state, server_peer &peer,
               MANOTETE_PROJECT_VERSION);
 
     if (state.owner != nullptr) {
-        const int capacity = state.owner->capacity;
+        const int capacity = static_cast<int>(state.owner->capacity);
 
         reply.capacity =
             capacity > 0 ? static_cast<std::uint32_t>(capacity) : 0;
@@ -68,7 +68,7 @@ void reject_peer(server_state &state, server_peer &peer,
 }
 } // namespace server_detail
 
-void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
+void receive(server_state &state, std::uint32_t peer_id, msg type,
              const void *data, std::size_t size) {
     server_peer *peer = peer_find(state, peer_id);
 
@@ -76,7 +76,7 @@ void receive(server_state &state, std::uint32_t peer_id, std::uint32_t type,
         return;
     }
 
-    const auto kind = static_cast<msg>(type);
+    const msg kind = type;
 
     if (kind == msg::Hello && size < sizeof(message_hello)) {
         if (peer->disconnect_at == 0 && size >= sizeof(legacy_hello_version)) {

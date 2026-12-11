@@ -113,8 +113,11 @@ void draw_config_window(frame_state &frame, core::state &game,
         const fields::stage which = stage_of(dialog);
         const float opacity = engine::ui::modal_alpha(modal.fade);
 
-        const rect panel{(frame.dp_width - fields::panel_width) * 0.5f,
-                         (frame.dp_height - height) * 0.5f, fields::panel_width,
+        const float dp_width = static_cast<float>(frame.dp_width);
+        const float dp_height = static_cast<float>(frame.dp_height);
+
+        const rect panel{(dp_width - fields::panel_width) * 0.5f,
+                         (dp_height - height) * 0.5f, fields::panel_width,
                          height};
 
         const engine::ui::modal_scope guard{
@@ -148,7 +151,7 @@ void draw_config_window(frame_state &frame, core::state &game,
 
         const fields::form_draw drawn =
             fields::draw_form(frame, options, which, value, content, top,
-                              model_trailing, opacity);
+                              fields::trailing_space{model_trailing}, opacity);
 
         // The dropdown panels an expanded row draws last can reach over the
         // cloned voice button and the footer, so those controls must not see
@@ -207,9 +210,13 @@ void draw_config_window(frame_state &frame, core::state &game,
                 cancel_id = widget_key("online-bots-cancel");
             }
 
-            action = dialog_footer(frame, footer, i18n::tr(i18n::key::commonOk),
-                                   i18n::tr(i18n::key::commonCancel), false,
-                                   true, opacity, confirm_id, cancel_id);
+            action =
+                dialog_footer(frame, footer,
+
+                              {i18n::tr(i18n::key::commonOk),
+                               i18n::tr(i18n::key::commonCancel)},
+
+                              {false, true, opacity}, confirm_id, cancel_id);
         }
 
         const bool confirmed =
@@ -225,8 +232,8 @@ void draw_config_window(frame_state &frame, core::state &game,
                                                        modal.provider_index));
 
                 game.settings.online_tts_model = fields::model_id_at(
-                    fields::stage::Tts, modal.provider_index,
-                    modal.model_index);
+                    fields::stage::Tts,
+                    {modal.provider_index, modal.model_index});
 
                 game.settings.online_tts_key = modal.key;
             } else if (dialog == online_config_dialog::Mt) {
@@ -235,7 +242,8 @@ void draw_config_window(frame_state &frame, core::state &game,
                                                        modal.provider_index));
 
                 game.settings.online_mt_model = fields::model_id_at(
-                    fields::stage::Mt, modal.provider_index, modal.model_index);
+                    fields::stage::Mt,
+                    {modal.provider_index, modal.model_index});
 
                 game.settings.online_mt_key = modal.key;
             } else {
@@ -244,8 +252,8 @@ void draw_config_window(frame_state &frame, core::state &game,
                                                        modal.provider_index));
 
                 game.settings.bots_model = fields::model_id_at(
-                    fields::stage::Bots, modal.provider_index,
-                    modal.model_index);
+                    fields::stage::Bots,
+                    {modal.provider_index, modal.model_index});
 
                 game.settings.bots_key = modal.key;
             }
@@ -265,7 +273,9 @@ void draw_config_window(frame_state &frame, core::state &game,
 
         if (!state.voices.open) {
             fields::draw_panels(frame, options, which, value, content, top,
-                                model_trailing, opacity);
+                                fields::trailing_space{model_trailing},
+
+                                opacity);
         }
     });
 }

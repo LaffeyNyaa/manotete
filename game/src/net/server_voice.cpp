@@ -6,6 +6,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -107,19 +108,28 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
     }
 
     return session_data.voice->enqueue(
-        speaker, scene, text, character_data.voice, std::string{language},
 
-        std::string{target_language}, terms.data(), terms.size(),
-        character_data.fish_audio_voice, tone);
+        {.speaker = speaker,
+         .scene = scene,
+         .text = text,
+         .speaker_path = character_data.voice,
+         .language = std::string{language},
+
+         .target_language = std::string{target_language},
+
+         .reference_id = character_data.fish_audio_voice,
+         .terms = terms,
+         .tone = tone});
 }
 
-void start_preset_voice(server_state &state, std::uint32_t speaker,
-                        std::int32_t scene, std::uint32_t utterance,
+void start_preset_voice(server_state &state, const voice_stream_id &line,
                         const std::string &path) {
     auto voice = std::make_shared<preset_voice>();
-    voice->speaker = speaker;
-    voice->scene = scene;
-    voice->utterance = utterance;
+    voice->speaker = line.speaker;
+    voice->scene = line.scene;
+    voice->utterance = line.utterance;
+
+    const std::uint32_t speaker = line.speaker;
 
     {
         const std::lock_guard<std::mutex> lock(state.preset_mutex);
@@ -144,52 +154,68 @@ void start_preset_voice(server_state &state, std::uint32_t speaker,
 
     server_state *room = &state;
 
-    const bool submitted = state.owner->hashes->submit([room, voice, path]() {
-        {
+    /** The task pool copies and destroys a submitted closure on a worker where
+        nothing may throw, so the path travels as shared storage. */
+    auto want_path = std::make_shared<std::string>(path);
+
+    const bool submitted = state.owner->hashes->submit([room, voice,
+                                                        want_path]() {
+        /** The worker thread has no caller to unwind into, so nothing it
+            runs may escape here; a dropped job leaves the preset
+            unpublished, the way a decode failure already does. */
+        try {
+            {
+                const std::lock_guard<std::mutex> lock(room->preset_mutex);
+
+                const auto live = std::find(room->preset_pending.begin(),
+                                            room->preset_pending.end(), voice);
+
+                if (live == room->preset_pending.end()) {
+                    return;
+                }
+            }
+
+            try {
+                const engine::media::clip clip =
+                    engine::media::decode(*want_path);
+
+                std::vector<std::int16_t> samples =
+                    engine::media::to_pcm16(clip);
+
+                if (clip.sample_rate > 0) {
+                    voice->sample_rate =
+                        static_cast<std::uint32_t>(clip.sample_rate);
+                }
+
+                voice->samples = std::move(samples);
+            } catch (const std::exception &) {
+                voice->failed = true;
+            }
+
+            if (voice->samples.empty() || voice->sample_rate == 0) {
+                voice->failed = true;
+            }
+
             const std::lock_guard<std::mutex> lock(room->preset_mutex);
 
-            const auto live = std::find(room->preset_pending.begin(),
-                                        room->preset_pending.end(), voice);
+            const std::size_t pending = room->preset_pending.size();
 
-            if (live == room->preset_pending.end()) {
+            std::erase_if(room->preset_pending,
+                          [&voice](const std::shared_ptr<preset_voice> &entry) {
+                              return entry.get() == voice.get();
+                          });
+
+            if (room->preset_pending.size() == pending || voice->failed ||
+                voice->cancelled) {
                 return;
             }
-        }
 
-        try {
-            const engine::media::clip clip = engine::media::decode(path);
-
-            std::vector<std::int16_t> samples = engine::media::to_pcm16(clip);
-
-            if (clip.sample_rate > 0) {
-                voice->sample_rate =
-                    static_cast<std::uint32_t>(clip.sample_rate);
-            }
-
-            voice->samples = std::move(samples);
-        } catch (const std::exception &) {
+            room->preset_done.push_back(voice);
+        } catch (...) {
+            /** A log call could itself throw on this worker, so the voice
+                records the drop instead. */
             voice->failed = true;
         }
-
-        if (voice->samples.empty() || voice->sample_rate == 0) {
-            voice->failed = true;
-        }
-
-        const std::lock_guard<std::mutex> lock(room->preset_mutex);
-
-        const std::size_t pending = room->preset_pending.size();
-
-        std::erase_if(room->preset_pending,
-                      [&voice](const std::shared_ptr<preset_voice> &entry) {
-                          return entry.get() == voice.get();
-                      });
-
-        if (room->preset_pending.size() == pending || voice->failed ||
-            voice->cancelled) {
-            return;
-        }
-
-        room->preset_done.push_back(voice);
     });
 
     if (!submitted) {
@@ -317,25 +343,24 @@ void update_preset_voices(server_state &state) {
     }
 }
 
-void voice_stream_publish(server_state &state, std::uint32_t utterance,
-                          std::uint32_t speaker, std::int32_t scene,
+void voice_stream_publish(server_state &state, const voice_stream_id &line,
                           std::uint64_t now) {
-    if (utterance == 0) {
+    if (line.utterance == 0) {
         return;
     }
 
     /** The room stops a speaker's previous utterance the way the dialog does,
         so a wait on that one must resolve the moment this one publishes. */
     std::erase_if(state.voice_streams,
-                  [speaker](const server_voice_stream &stream) {
+                  [speaker = line.speaker](const server_voice_stream &stream) {
                       return stream.speaker == speaker;
                   });
 
     server_voice_stream record;
 
-    record.utterance = utterance;
-    record.speaker = speaker;
-    record.scene = scene;
+    record.utterance = line.utterance;
+    record.speaker = line.speaker;
+    record.scene = line.scene;
     record.started_ticks = now;
     record.last_chunk_ticks = now;
     record.projected_end_ticks = now;
@@ -343,42 +368,41 @@ void voice_stream_publish(server_state &state, std::uint32_t utterance,
     voice_stream_store(state, record);
 }
 
-void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
-                             std::uint32_t speaker, std::int32_t scene,
-                             std::uint32_t sample_rate,
-                             std::uint32_t frame_count, bool last,
+void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
+                             const voice_chunk_shape &chunk,
                              std::uint64_t now) {
-    if (utterance == 0) {
+    if (line.utterance == 0) {
         return;
     }
 
-    server_voice_stream *stream = voice_stream_find(state, utterance);
+    server_voice_stream *stream = voice_stream_find(state, line.utterance);
 
     /** A chunk that arrives without a publish still starts a record: a stream
         the bot knows about must resolve even if the publish raced it away. */
     if (stream == nullptr) {
         server_voice_stream record;
 
-        record.utterance = utterance;
-        record.speaker = speaker;
-        record.scene = scene;
+        record.utterance = line.utterance;
+        record.speaker = line.speaker;
+        record.scene = line.scene;
         record.started_ticks = now;
         record.last_chunk_ticks = now;
         record.projected_end_ticks = now;
 
         voice_stream_store(state, record);
 
-        stream = voice_stream_find(state, utterance);
+        stream = voice_stream_find(state, line.utterance);
     }
 
     /** Rounded up, because a fraction of a millisecond lost per chunk would
         accumulate into a projected end that drifts ahead of the real audio and
         lets the bot speak over its last words. */
     const std::uint64_t duration =
-        sample_rate != 0 ? (static_cast<std::uint64_t>(frame_count) * 1000u +
-                            sample_rate - 1u) /
-                               sample_rate
-                         : 0u;
+        chunk.sample_rate != 0
+            ? (static_cast<std::uint64_t>(chunk.frame_count) * 1000u +
+               chunk.sample_rate - 1u) /
+                  chunk.sample_rate
+            : 0u;
 
     /** The client queues a speaker's chunks in arrival order, so a chunk that
         arrives ahead of the projected end extends it by its own duration and
@@ -387,26 +411,26 @@ void voice_stream_note_chunk(server_state &state, std::uint32_t utterance,
         std::max(stream->projected_end_ticks, now) + duration;
 
     stream->last_chunk_ticks = now;
-    stream->chunk_seen = stream->chunk_seen || frame_count != 0;
-    stream->terminal_seen = stream->terminal_seen || last;
+    stream->chunk_seen = stream->chunk_seen || chunk.frame_count != 0;
+    stream->terminal_seen = stream->terminal_seen || chunk.last;
 }
 
-bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
-                              std::uint64_t now, std::uint64_t &finished_at) {
+std::optional<std::uint64_t> voice_stream_finished_at(server_state &state,
+                                                      std::uint32_t utterance) {
+    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+
     server_voice_stream *stream = voice_stream_find(state, utterance);
 
     /** A stream the table no longer holds has no audio left to play, so the
         bot may speak immediately. */
     if (stream == nullptr) {
-        finished_at = now;
-
-        return true;
+        return now;
     }
 
     if (stream->finished_ticks == 0) {
         if (stream->terminal_seen) {
             if (now < stream->projected_end_ticks) {
-                return false;
+                return std::nullopt;
             }
 
             stream->finished_ticks = stream->projected_end_ticks;
@@ -417,7 +441,7 @@ bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
                 publishing mid-utterance therefore still finishes. */
             if (now < stream->projected_end_ticks ||
                 now - stream->last_chunk_ticks < server_voice_stall_ms) {
-                return false;
+                return std::nullopt;
             }
 
             stream->finished_ticks = now;
@@ -426,7 +450,7 @@ bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
                 streamed, so no chunk at all can only be a lost stream, and a
                 wait on it must not hang forever. */
             if (now - stream->started_ticks < server_voice_start_timeout_ms) {
-                return false;
+                return std::nullopt;
             }
 
             /** A script line whose recorded voice never started silently
@@ -443,9 +467,7 @@ bool voice_stream_finished_at(server_state &state, std::uint32_t utterance,
         }
     }
 
-    finished_at = stream->finished_ticks + server_voice_tail_margin_ms;
-
-    return true;
+    return stream->finished_ticks + server_voice_tail_margin_ms;
 }
 
 void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker) {

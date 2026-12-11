@@ -37,29 +37,29 @@ constexpr std::uint32_t initial[8] = {
     0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u,
 };
 
-std::uint32_t rotr(std::uint32_t value, int count) {
-    return (value >> count) | (value << (32 - count));
+std::uint32_t rotr(std::uint32_t value, unsigned count) {
+    return (value >> count) | (value << (32u - count));
 }
 
 void transform(sha256_state &state, const std::uint8_t block[64]) {
     std::uint32_t words[64];
 
-    for (int index = 0; index < 16; ++index) {
+    for (std::size_t index = 0; index < 16; ++index) {
         words[index] =
-            (static_cast<std::uint32_t>(block[index * 4]) << 24) |
-            (static_cast<std::uint32_t>(block[index * 4 + 1]) << 16) |
-            (static_cast<std::uint32_t>(block[index * 4 + 2]) << 8) |
+            (static_cast<std::uint32_t>(block[index * 4]) << 24u) |
+            (static_cast<std::uint32_t>(block[index * 4 + 1]) << 16u) |
+            (static_cast<std::uint32_t>(block[index * 4 + 2]) << 8u) |
             static_cast<std::uint32_t>(block[index * 4 + 3]);
     }
 
-    for (int index = 16; index < 64; ++index) {
+    for (std::size_t index = 16; index < 64; ++index) {
         const std::uint32_t s0 = rotr(words[index - 15], 7) ^
                                  rotr(words[index - 15], 18) ^
-                                 (words[index - 15] >> 3);
+                                 (words[index - 15] >> 3u);
 
         const std::uint32_t s1 = rotr(words[index - 2], 17) ^
                                  rotr(words[index - 2], 19) ^
-                                 (words[index - 2] >> 10);
+                                 (words[index - 2] >> 10u);
 
         words[index] = words[index - 16] + s0 + words[index - 7] + s1;
     }
@@ -143,20 +143,22 @@ void final(sha256_state &state, sha256_digest &out) {
 
     std::uint8_t length_bytes[8];
 
-    for (int index = 0; index < 8; ++index) {
+    for (std::size_t index = 0; index < 8; ++index) {
         length_bytes[index] =
-            static_cast<std::uint8_t>(bit_count >> (56 - index * 8));
+            static_cast<std::uint8_t>(bit_count >> (56u - index * 8u));
     }
 
     update(state, length_bytes, sizeof(length_bytes));
 
-    for (int index = 0; index < 8; ++index) {
-        out[index * 4] = static_cast<std::uint8_t>(state.state[index] >> 24);
+    for (std::size_t index = 0; index < 8; ++index) {
+        out[index * 4] = static_cast<std::uint8_t>(state.state[index] >> 24u);
 
         out[index * 4 + 1] =
-            static_cast<std::uint8_t>(state.state[index] >> 16);
+            static_cast<std::uint8_t>(state.state[index] >> 16u);
 
-        out[index * 4 + 2] = static_cast<std::uint8_t>(state.state[index] >> 8);
+        out[index * 4 + 2] =
+            static_cast<std::uint8_t>(state.state[index] >> 8u);
+
         out[index * 4 + 3] = static_cast<std::uint8_t>(state.state[index]);
     }
 }
@@ -237,8 +239,10 @@ std::string sha256_hex(const sha256_digest &hash) {
     out.reserve(hash.size() * 2);
 
     for (std::uint8_t byte : hash) {
-        out.push_back(digits[byte >> 4]);
-        out.push_back(digits[byte & 0x0f]);
+        const std::uint32_t value = byte;
+
+        out.push_back(digits[value >> 4u]);
+        out.push_back(digits[value & 0x0fu]);
     }
 
     return out;
@@ -259,7 +263,10 @@ std::optional<sha256_digest> sha256_from_hex(std::string_view hex) {
             return std::nullopt;
         }
 
-        out[index] = static_cast<std::uint8_t>((high << 4) | low);
+        const std::uint32_t byte = (static_cast<std::uint32_t>(high) << 4u) |
+                                   static_cast<std::uint32_t>(low);
+
+        out[index] = static_cast<std::uint8_t>(byte);
     }
 
     return out;

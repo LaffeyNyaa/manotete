@@ -227,7 +227,8 @@ bool synthesize_local(job_manager &state, voice_job &job,
     set_phase(state, phase::Synthesize);
 
     const bool ok = bridge.synthesize_stream(
-        speech, job.language, job.voice_sample, cancelled,
+        {speech, job.language, job.voice_sample}, cancelled,
+
         [&pcm, &sample_rate, &cancelled](
             const float *samples, std::size_t frames, std::int32_t rate) {
             if (cancelled() || samples == nullptr || frames == 0 || rate <= 0) {

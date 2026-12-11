@@ -261,7 +261,7 @@ void draw_music_row(core::state &game, frame_state &frame, script_state &state,
             play_line_music(game, state, map, current);
         },
 
-        true, true, 10.0f, 26.0f, arrow_margin_tight, &state.dropdown_area);
+        true, true, {10.0f, 26.0f, arrow_margin_tight}, &state.dropdown_area);
 
     if (!was && state.music_open) {
         close_dropdowns(state, &state.music_open);
@@ -299,7 +299,7 @@ void draw_scene_row(core::state &game, frame_state &frame, script_state &state,
             save_script(game);
         },
 
-        scene_pickable, true, 10.0f, 26.0f, arrow_margin_tight,
+        scene_pickable, true, {10.0f, 26.0f, arrow_margin_tight},
         &state.dropdown_area);
 
     if (!was && state.scene_open) {
@@ -342,7 +342,7 @@ void draw_speaker_row(core::state &game, frame_state &frame,
             save_script(game);
         },
 
-        true, true, 10.0f, 26.0f, arrow_margin_tight, &state.dropdown_area);
+        true, true, {10.0f, 26.0f, arrow_margin_tight}, &state.dropdown_area);
 
     if (!was && state.speaker_open) {
         close_dropdowns(state, &state.speaker_open);
@@ -403,7 +403,9 @@ void draw_props(core::state &game, frame_state &frame, script_state &state,
 void draw_left_column(core::state &game, frame_state &frame,
                       script_state &state, float alpha) {
     const rect panel = editor_left_column(frame);
-    const corners radius{engine::ui::theme::panel_radius};
+
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
 
     frame.draw->fill_rounded(
         panel, engine::ui::theme::panel.with_alpha(0xF0).scaled_alpha(alpha),
@@ -435,9 +437,9 @@ void draw_left_column(core::state &game, frame_state &frame,
     draw_actors(game, frame, state, alpha, content, y);
 
     scroll_area_end(frame, widget_key("script-left-scroll"), scroll_view,
-                    height, offset);
+                    {height, offset});
 
-    draw_add_actor(game, frame, state, alpha, content.x, content.w,
-                   view.bottom());
+    draw_add_actor(game, frame, state, alpha,
+                   {content.x, content.w, view.bottom()});
 }
 } // namespace manotete::game::ui::script_edit

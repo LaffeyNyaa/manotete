@@ -324,25 +324,22 @@ voice_phase voice::phase() const {
     return impl_->runtime.phase;
 }
 
-std::uint32_t
-voice::enqueue(std::uint32_t speaker, std::int32_t scene,
-               const std::string &text, const std::string &speaker_path,
-               const std::string &language, const std::string &target_language,
-               const data::term *terms, std::size_t term_count,
-               const std::string &reference_id, data::tts_tone tone) {
-    if (text.empty()) {
+std::uint32_t voice::enqueue(const voice_submission &submission) {
+    if (submission.text.empty()) {
         return 0;
     }
 
-    const bool translate = !target_language.empty();
+    const bool translate = !submission.target_language.empty();
 
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
     std::lock_guard<std::mutex> lock(runtime.mutex);
 
     if (!voice_source_available(runtime.tts_online,
-                                runtime.online_config.tts_provider,
-                                speaker_path, reference_id)) {
+
+                                {runtime.online_config.tts_provider,
+                                 submission.speaker_path,
+                                 submission.reference_id})) {
         return 0;
     }
 
@@ -352,29 +349,29 @@ voice::enqueue(std::uint32_t speaker, std::int32_t scene,
     }
 
     voice_detail::voice_request request;
-    request.speaker = speaker;
-    request.scene = scene;
+    request.speaker = submission.speaker;
+    request.scene = submission.scene;
     request.utterance = runtime.next_utterance++;
-    request.text = text;
-    request.speaker_path = speaker_path;
-    request.tone = tone;
+    request.text = submission.text;
+    request.speaker_path = submission.speaker_path;
+    request.tone = submission.tone;
 
     if (runtime.tts_online && runtime.online_config.tts_provider ==
                                   engine::online::fishaudio_provider_id) {
-        request.reference_id = reference_id;
+        request.reference_id = submission.reference_id;
     }
 
-    request.language = language;
+    request.language = submission.language;
 
     if (translate) {
-        request.target_language = target_language;
+        request.target_language = submission.target_language;
 
-        if (terms != nullptr && term_count > 0) {
-            request.terms.reserve(term_count);
+        if (!submission.terms.empty()) {
+            request.terms.reserve(submission.terms.size());
 
-            for (std::size_t i = 0; i < term_count; ++i) {
+            for (const data::term &entry : submission.terms) {
                 request.terms.push_back(
-                    engine::inference::term{terms[i].source, terms[i].target});
+                    engine::inference::term{entry.source, entry.target});
             }
         }
     }

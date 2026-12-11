@@ -12,8 +12,9 @@ constexpr float settle_distance = 0.0005f;
 constexpr float settle_velocity = 0.005f;
 } // namespace
 
-float approach(float current, float target, float delta_time, float speed) {
-    const float step = delta_time * speed;
+float approach(float current, const glide &goal, float delta_time) {
+    const float step = delta_time * goal.speed;
+    const float target = goal.target;
 
     if (current < target) {
         current += step;
@@ -39,8 +40,10 @@ float ease(float current, float target, float delta_time, float rate) {
     return std::fabs(next - target) < 0.0001f ? target : next;
 }
 
-float spring_step(float &value, float &velocity, float target, float delta_time,
-                  float omega) {
+float spring_step(float &value, float &velocity, float target,
+                  const spring_timing &timing) {
+    const float delta_time = timing.delta_time;
+    const float omega = timing.omega;
     const float offset = value - target;
     const float decay = std::exp(-omega * delta_time);
 

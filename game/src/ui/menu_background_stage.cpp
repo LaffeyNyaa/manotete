@@ -90,12 +90,12 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
 }
 
 void draw_sprite(engine::ui::frame_state &frame, const stage_image &image,
-                 float x, float opacity, bool humanoid) {
-    const rect box = stage_sprite_box(frame.viewport, x,
-                                      image.width / image.height, humanoid);
+                 const sprite_paint &paint, bool humanoid) {
+    const rect box = stage_sprite_box(
+        frame.viewport, {paint.center_x, image.width / image.height}, humanoid);
 
     image_style style;
-    style.tint = sprite_tint.scaled_alpha(opacity);
+    style.tint = sprite_tint.scaled_alpha(paint.opacity);
     style.cover = false;
 
     frame.draw->image(image.texture, box, style, 0.0f);
@@ -137,13 +137,13 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             const float previous_opacity = member.alpha;
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, slots[1], member.x, previous_opacity,
+                draw_sprite(frame, slots[1], {member.x, previous_opacity},
                             member.character.humanoid);
             }
         }
 
         if (show_current) {
-            draw_sprite(frame, slots[0], member.x, current_opacity,
+            draw_sprite(frame, slots[0], {member.x, current_opacity},
                         member.character.humanoid);
         }
     }

@@ -96,7 +96,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
             data::script_scene_entry *scene = script_edit::selected_scene(game);
 
             if (scene != nullptr && state.line_index < scene->lines.size()) {
-                script->line_remove(state.scene_index, state.line_index);
+                script->line_remove({state.scene_index, state.line_index});
 
                 state.line_index = std::min(
                     state.line_index,

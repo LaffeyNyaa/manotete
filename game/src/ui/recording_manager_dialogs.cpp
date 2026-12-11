@@ -82,11 +82,12 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
     const rect footer{content.x, content.bottom() - theme::modal_footer_height,
                       content.w, theme::modal_footer_height};
 
-    const dialog_action action =
-        dialog_footer(frame, footer, engine::i18n::tr(key::commonOk),
-                      engine::i18n::tr(key::commonCancel), true, !name.empty(),
-                      alpha, widget_key("recording-rename-confirm"),
-                      widget_key("recording-rename-cancel"));
+    const dialog_action action = dialog_footer(
+        frame, footer,
+        {engine::i18n::tr(key::commonOk), engine::i18n::tr(key::commonCancel)},
+
+        {true, !name.empty(), alpha}, widget_key("recording-rename-confirm"),
+        widget_key("recording-rename-cancel"));
 
     if (!ready) {
         return;

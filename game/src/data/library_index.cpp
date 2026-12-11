@@ -12,7 +12,9 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/digest_memo.h"
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::game::data {
@@ -32,10 +34,11 @@ struct walk_state {
     std::vector<std::string> pending;
 };
 
-SDL_EnumerationResult SDLCALL walk_entry(void *userdata, const char *directory,
+/** SDL's callback gives the directory being walked, but the path is rebuilt
+   from the game-form directory the state carries instead, so the callback
+   leaves that argument unnamed. */
+SDL_EnumerationResult SDLCALL walk_entry(void *userdata, const char *,
                                          const char *name) {
-    static_cast<void>(directory);
-
     auto &state = *static_cast<walk_state *>(userdata);
 
     const std::string path =
@@ -163,7 +166,11 @@ void library_index::start() {
 
                 const std::lock_guard<std::mutex> lock(sink->mutex);
                 sink->done.push_back({engine::core::sha256_hex(digest), path});
-            } catch (const std::exception &) {
+            } catch (const std::exception &error) {
+                // A file that will not hash stays out of the index so the next
+                // launch tries it again; its reason carries the path.
+                engine::core::log_warning(engine::i18n::key::logUnexpectedError,
+                                          error.what());
             }
         }
 

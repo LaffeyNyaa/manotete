@@ -97,8 +97,8 @@ void draw_image(frame_state &frame, const rect &content, const card_view &card,
 
     image_style style;
 
-    style.radius =
-        corners{engine::ui::theme::card_radius - engine::ui::theme::stroke};
+    style.radius = engine::ui::uniform_corners(engine::ui::theme::card_radius -
+                                               engine::ui::theme::stroke);
 
     style.tint =
         color{255, 255, 255, static_cast<std::uint8_t>(opacity * 255.0f)};
@@ -152,12 +152,15 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
 
     const bool hot = enabled && frame.hot(box);
 
-    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.hover,
+                   engine::ui::glide{hot ? 1.0f : 0.0f, hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, held && enabled ? 1.0f : 0.0f,
-                   engine::ui::card_press_speed);
+    frame.approach(state.press,
+
+                   engine::ui::glide{held && enabled ? 1.0f : 0.0f,
+                                     engine::ui::card_press_speed});
 
     const color face =
         with_state(engine::ui::theme::accent_press, engine::ui::theme::accent,
@@ -167,7 +170,8 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
         with_state(engine::ui::theme::body_text, engine::ui::theme::on_accent,
                    engine::ui::theme::on_accent, state.hover, state.press);
 
-    const corners radius{engine::ui::theme::control_radius};
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
 
@@ -183,9 +187,13 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
 
 void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
                      widget_state &state, float opacity, bool plus) {
-    const corners radius{engine::ui::theme::card_radius};
+    const corners radius =
+        engine::ui::uniform_corners(engine::ui::theme::card_radius);
+
     const rect content = box.inset(engine::ui::theme::stroke);
-    const corners inner{engine::ui::theme::card_radius - 1.0f};
+
+    const corners inner =
+        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0f);
 
     color line = engine::ui::theme::border;
 
@@ -276,7 +284,7 @@ void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
     }
 
     if (reorder != nullptr) {
-        drag_list_animate(*reorder, cards.size(), frame.dt, cells);
+        drag_list_animate(*reorder, frame.dt, cells, cards.size());
     }
 }
 
@@ -327,19 +335,21 @@ void draw_grid_card(frame_state &frame, std::string_view family,
 
     handle_delete_press(frame, delete_id, over_delete, dragging, index, result);
 
-    frame.approach(body.hover, hot && !over_delete ? 1.0f : 0.0f, hover_speed);
+    frame.approach(
+        body.hover,
+        engine::ui::glide{hot && !over_delete ? 1.0f : 0.0f, hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == body_id;
 
-    frame.approach(body.press, held ? 1.0f : 0.0f,
-                   engine::ui::card_press_speed);
+    frame.approach(body.press, engine::ui::glide{held ? 1.0f : 0.0f,
+                                                 engine::ui::card_press_speed});
 
     if (hot && !over_delete && frame.mouse_pressed && frame.pressed_id == 0 &&
         !dragging) {
         frame.pressed_id = body_id;
 
         if (reorder != nullptr && !frame.touch.finger_down) {
-            drag_list_begin(*reorder, index, frame.mouse.x, frame.mouse.y, box);
+            drag_list_begin(*reorder, index, frame.mouse, box);
         }
     }
 
@@ -382,12 +392,14 @@ void draw_plus_card(frame_state &frame, std::string_view family,
     widget_state &state = frame.state(id);
     const bool hot = frame.hot(box);
 
-    frame.approach(state.hover, hot ? 1.0f : 0.0f, hover_speed);
+    frame.approach(state.hover,
+                   engine::ui::glide{hot ? 1.0f : 0.0f, hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, held ? 1.0f : 0.0f,
-                   engine::ui::card_press_speed);
+    frame.approach(
+        state.press,
+        engine::ui::glide{held ? 1.0f : 0.0f, engine::ui::card_press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0 && !dragging) {
         frame.pressed_id = id;
@@ -413,10 +425,8 @@ void draw_dragged_card(frame_state &frame, std::string_view family,
 
     widget_state &state = frame.state(body_id);
 
-    const rect box =
-        drag_list_box(reorder, {0.0f, 0.0f, style.width, style.height},
-
-                      frame.mouse.x, frame.mouse.y);
+    const rect box = drag_list_box(
+        reorder, {0.0f, 0.0f, style.width, style.height}, frame.mouse);
 
     draw_card_frame(frame, box, card, state, opacity, false);
 

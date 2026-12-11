@@ -96,9 +96,9 @@ struct context::impl {
 
     ~impl() { gpu->texture_destroy(white); }
 
-    void resize(int width, int height, int pixels_wide, int pixels_tall) {
-        pixel_width = pixels_wide > 0 ? pixels_wide : width;
-        pixel_height = pixels_tall > 0 ? pixels_tall : height;
+    void resize(const dp_extent &logical, const pixel_extent &pixels) {
+        pixel_width = pixels.width > 0 ? pixels.width : logical.width;
+        pixel_height = pixels.height > 0 ? pixels.height : logical.height;
 
         scale = target_ui_scale(pixel_width, pixel_height);
 
@@ -258,11 +258,11 @@ void context::handle_event(const SDL_Event &event) {
     }
 }
 
-void context::begin_frame(int width, int height, int pixel_width,
-                          int pixel_height, float delta_time) {
+void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
+                          float delta_time) {
     impl &state = *impl_;
     state.delta_time = clamp_delta(delta_time);
-    state.resize(width, height, pixel_width, pixel_height);
+    state.resize(logical, pixels);
     state.text.begin_frame();
     state.update_pan();
 
@@ -338,8 +338,8 @@ void context::begin_frame(int width, int height, int pixel_width,
 
     state.draw.begin(state.white);
 
-    state.draw.set_viewport(frame.viewport, state.pixel_width,
-                            state.pixel_height);
+    state.draw.set_viewport(frame.viewport,
+                            {state.pixel_width, state.pixel_height});
 }
 
 void context::end_frame() {
@@ -557,7 +557,7 @@ bool context::splash_frame(int width, int height, int pixel_width,
         state.loading_started = now;
     }
 
-    begin_frame(width, height, pixel_width, pixel_height, delta_time);
+    begin_frame({width, height}, {pixel_width, pixel_height}, delta_time);
 
     const float shown_time =
         static_cast<float>(now - state.loading_started) / 1000.0f;

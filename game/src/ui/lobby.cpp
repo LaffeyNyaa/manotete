@@ -173,7 +173,9 @@ image preview_thumbnail(core::state &game, const net::session &current) {
 void draw_thumbnail(core::state &game, const net::session &current,
                     const rect &box, float opacity) {
     frame_state &frame = game.ui->frame();
-    const engine::ui::corners radius{thumbnail_radius};
+
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(thumbnail_radius);
 
     frame.draw->fill_rounded(box, theme::control.scaled_alpha(opacity), radius);
 
@@ -350,7 +352,7 @@ void draw_join(core::state &game) {
             const net::session *current = game.session.get();
 
             const rect panel =
-                lobby_panel_box(frame, variant_height(shown), panel_padding);
+                lobby_panel_box(frame, {variant_height(shown), panel_padding});
 
             draw_lobby_panel(frame, panel, opacity);
 

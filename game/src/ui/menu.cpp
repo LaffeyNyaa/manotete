@@ -45,6 +45,25 @@ void enter_about(core::state &game) {
     core::set_screen(game, core::screen::About);
 }
 
+void enter_new_game(core::state &game) { net::lobby_enter_new(game); }
+
+void enter_join_game(core::state &game) { net::lobby_enter_join(game); }
+
+void quit_game(core::state &game) { game.app->stop(); }
+
+void enter_character_editor(core::state &game) {
+    editor::enter_character_list(game);
+}
+
+void enter_map_editor(core::state &game) { editor::enter_map_list(game); }
+
+void enter_script_editor(core::state &game) { script_flow::enter_list(game); }
+
+void enter_recordings(core::state &game) {
+    enter_recording_manager(game);
+    core::set_screen(game, core::screen::RecordingManager);
+}
+
 struct menu_entry {
     const char *id;
     std::string_view key;
@@ -52,35 +71,27 @@ struct menu_entry {
 };
 
 const menu_entry left_rows[] = {
-    {"menu-new", engine::i18n::key::menuNewGame,
-     [](core::state &game) { net::lobby_enter_new(game); }},
+    {"menu-new", engine::i18n::key::menuNewGame, enter_new_game},
 
-    {"menu-join", engine::i18n::key::menuJoinGame,
-     [](core::state &game) { net::lobby_enter_join(game); }},
+    {"menu-join", engine::i18n::key::menuJoinGame, enter_join_game},
 
     {"menu-settings", engine::i18n::key::menuSettings, enter_settings},
 
     {"menu-about", engine::i18n::key::menuAbout, enter_about},
 
-    {"menu-exit", engine::i18n::key::menuQuit,
-     [](core::state &game) { game.app->stop(); }},
+    {"menu-exit", engine::i18n::key::menuQuit, quit_game},
 };
 
 const menu_entry right_rows[] = {
     {"menu-characters", engine::i18n::key::menuCharacterEditor,
-     [](core::state &game) { editor::enter_character_list(game); }},
+     enter_character_editor},
 
-    {"menu-maps", engine::i18n::key::menuMapEditor,
-     [](core::state &game) { editor::enter_map_list(game); }},
+    {"menu-maps", engine::i18n::key::menuMapEditor, enter_map_editor},
 
-    {"menu-script", engine::i18n::key::menuScriptEditor,
-     [](core::state &game) { script_flow::enter_list(game); }},
+    {"menu-script", engine::i18n::key::menuScriptEditor, enter_script_editor},
 
     {"menu-recordings", engine::i18n::key::menuRecordingManager,
-     [](core::state &game) {
-         enter_recording_manager(game);
-         core::set_screen(game, core::screen::RecordingManager);
-     }},
+     enter_recordings},
 };
 
 float column_top(std::size_t count) {
@@ -109,8 +120,7 @@ void draw_column(core::state &game, float x, float top, const menu_entry *rows,
 constexpr float icon_size = 20.0f;
 constexpr float icon_gap = 8.0f;
 
-constexpr std::string_view repository_url =
-    "https://github.com/LaffeyNyaa/manotete";
+constexpr char repository_url[] = "https://github.com/LaffeyNyaa/manotete";
 
 engine::gpu::texture_id repository_icon(core::state &game) {
     if (game.github_icon != engine::gpu::texture_none || game.gpu == nullptr) {
@@ -162,7 +172,7 @@ void draw_repository_link(core::state &game, std::string_view version,
         frame.draw->image(texture, box, icon_style, 1.0f);
     }
 
-    if (pressed && !SDL_OpenURL(repository_url.data())) {
+    if (pressed && !SDL_OpenURL(repository_url)) {
         engine::core::log_warning(engine::i18n::key::logOpenUrlFailed,
                                   SDL_GetError());
     }

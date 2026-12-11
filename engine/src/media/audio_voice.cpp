@@ -42,18 +42,17 @@ bool voice_floor_blocked(const std::array<float, 3> &source_position,
 }
 
 voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
-                                const std::array<float, 3> &listener_position,
-                                float listener_yaw, float volume) {
-    if (voice_floor_blocked(source_position, listener_position)) {
+                                const voice_listener &listener, float volume) {
+    if (voice_floor_blocked(source_position, listener.position)) {
         return voice_gains{};
     }
 
-    const float dx = source_position[0] - listener_position[0];
-    const float dy = source_position[1] - listener_position[1];
-    const float dz = source_position[2] - listener_position[2];
+    const float dx = source_position[0] - listener.position[0];
+    const float dy = source_position[1] - listener.position[1];
+    const float dz = source_position[2] - listener.position[2];
 
-    const float sine = std::sin(listener_yaw);
-    const float cosine = std::cos(listener_yaw);
+    const float sine = std::sin(listener.yaw);
+    const float cosine = std::cos(listener.yaw);
     const float right = dx * cosine - dz * sine;
 
     const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -92,18 +91,14 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
         static_cast<float>(sum_squares / static_cast<double>(count)));
 }
 
-void apply_loudness_gain(std::int16_t *samples, std::size_t count, float gain) {
-    if (samples == nullptr) {
-        return;
-    }
-
+void apply_loudness_gain(std::span<std::int16_t> samples, float gain) {
     const float scale = 32767.0f;
 
-    for (std::size_t index = 0; index < count; ++index) {
-        const float value = limit_voice_sample(
-            static_cast<float>(samples[index]) / scale * gain);
+    for (std::int16_t &sample : samples) {
+        const float value =
+            limit_voice_sample(static_cast<float>(sample) / scale * gain);
 
-        samples[index] = static_cast<std::int16_t>(value * scale);
+        sample = static_cast<std::int16_t>(value * scale);
     }
 }
 
@@ -115,7 +110,7 @@ float normalize_voice_clip(std::int16_t *samples, std::size_t count) {
     }
 
     const float gain = voice_loudness_gain(rms);
-    apply_loudness_gain(samples, count, gain);
+    apply_loudness_gain({samples, count}, gain);
     return gain;
 }
 
@@ -253,20 +248,20 @@ void set_voice_volume(audio_state &state, float volume) {
     state.voice_volume = SDL_clamp(volume, 0.0f, 1.0f);
 }
 
-void set_listener(audio_state &state, const float position[3], float yaw,
+void set_listener(audio_state &state, const voice_listener &listener,
                   int listener_scene, bool listener_indoor_echo) {
     const state_guard guard = lock_state(state);
 
-    state.listener_position = {position[0], position[1], position[2]};
-    state.listener_yaw = yaw;
+    state.listener_position = listener.position;
+    state.listener_yaw = listener.yaw;
     state.listener_scene = listener_scene;
     state.listener_indoor_echo = listener_indoor_echo;
 }
 
-void append_voice(audio_state &state, std::uint32_t speaker,
-                  std::uint32_t utterance, const clip &chunk,
-                  const float source_position[3], bool last, int source_scene,
-                  bool source_indoor_echo, const void *owner) {
+void append_voice(audio_state &state, const voice_identity &identity,
+                  const clip &chunk, const float source_position[3], bool last,
+                  int source_scene, bool source_indoor_echo,
+                  const void *owner) {
     if (state.stream == nullptr ||
         (!chunk.samples.empty() && chunk.sample_rate <= 0) ||
         (chunk.samples.empty() && !last)) {
@@ -276,8 +271,9 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     const state_guard guard = lock_state(state);
 
     const auto found = std::ranges::find_if(
-        state.channels, [speaker, owner](const voice_channel &candidate) {
-            return candidate.speaker == speaker && candidate.owner == owner;
+        state.channels, [identity, owner](const voice_channel &candidate) {
+            return candidate.speaker == identity.speaker &&
+                   candidate.owner == owner;
         });
 
     voice_channel *channel = found != state.channels.end() ? &*found : nullptr;
@@ -285,7 +281,7 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     if (chunk.samples.empty()) {
         if (channel != nullptr) {
             for (voice_utterance &queued : channel->utterances) {
-                if (queued.id == utterance) {
+                if (queued.id == identity.utterance) {
                     queued.ended = true;
                 }
             }
@@ -295,14 +291,17 @@ void append_voice(audio_state &state, std::uint32_t speaker,
     }
 
     if (channel == nullptr) {
-        state.channels.push_back({speaker, owner, {}});
+        state.channels.emplace_back();
         channel = &state.channels.back();
+        channel->speaker = identity.speaker;
+        channel->owner = owner;
     }
 
     voice_utterance *newest =
         channel->utterances.empty() ? nullptr : &channel->utterances.back();
 
-    if (newest != nullptr && newest->id == utterance && !newest->ended) {
+    if (newest != nullptr && newest->id == identity.utterance &&
+        !newest->ended) {
         newest->samples.insert(newest->samples.end(), chunk.samples.begin(),
                                chunk.samples.end());
 
@@ -315,7 +314,7 @@ void append_voice(audio_state &state, std::uint32_t speaker,
         }
 
         voice_utterance created;
-        created.id = utterance;
+        created.id = identity.utterance;
         created.samples = chunk.samples;
         created.sample_rate = chunk.sample_rate;
         created.source_scene = source_scene;
@@ -325,8 +324,10 @@ void append_voice(audio_state &state, std::uint32_t speaker,
                                    source_position[2]};
 
         created.target = compute_voice_gains(
-            created.source_position, state.listener_position,
-            state.listener_yaw, state.voice_volume);
+            created.source_position,
+            voice_listener{state.listener_position, state.listener_yaw},
+
+            state.voice_volume);
 
         created.ended = last;
         channel->utterances.push_back(std::move(created));
@@ -366,8 +367,9 @@ void append_dry_voice(audio_state &state, const clip &chunk,
     voice_channel *channel = found != state.channels.end() ? &*found : nullptr;
 
     if (channel == nullptr) {
-        state.channels.push_back({0, owner, {}});
+        state.channels.emplace_back();
         channel = &state.channels.back();
+        channel->owner = owner;
     }
 
     channel->utterances.push_back(std::move(created));
@@ -402,8 +404,10 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
             }
 
             utterance.target = compute_voice_gains(
-                utterance.source_position, state.listener_position,
-                state.listener_yaw, state.voice_volume);
+                utterance.source_position,
+                voice_listener{state.listener_position, state.listener_yaw},
+
+                state.voice_volume);
         }
     }
 
@@ -415,7 +419,7 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
             render_voice_frame(state, channel, destination);
         }
 
-        state.reverb.frame(destination[0], destination[1]);
+        state.reverb.frame({destination[0], destination[1]});
     }
 }
 } // namespace audio_detail

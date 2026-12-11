@@ -8,14 +8,15 @@ constexpr float slot_follow_speed = 18.0f;
 constexpr float slot_snap_distance = 0.5f;
 } // namespace
 
-void drag_list_begin(reorder_list_view &view, std::size_t index, float x,
-                     float y, const engine::ui::rect &slot) {
+void drag_list_begin(reorder_list_view &view, std::size_t index,
+                     const engine::ui::point &at,
+                     const engine::ui::rect &slot) {
     view.dragging = true;
     view.moved = false;
     view.dragged = index;
     view.drop = index;
-    view.press_x = x - slot.x;
-    view.press_y = y - slot.y;
+    view.press_x = at.x - slot.x;
+    view.press_y = at.y - slot.y;
     view.touch_drag = false;
     view.slots.clear();
 }
@@ -39,8 +40,9 @@ std::size_t drag_list_dragged(const reorder_list_view &view) {
 }
 
 engine::ui::rect drag_list_box(const reorder_list_view &view,
-                               const engine::ui::rect &size, float x, float y) {
-    return {x - view.press_x, y - view.press_y, size.w, size.h};
+                               const engine::ui::rect &size,
+                               const engine::ui::point &at) {
+    return {at.x - view.press_x, at.y - view.press_y, size.w, size.h};
 }
 
 void drag_list_hover(reorder_list_view &view, std::size_t slot) {
@@ -71,15 +73,17 @@ std::size_t drag_list_slot(const reorder_list_view &view, std::size_t index) {
     return index >= to && index < from ? index + 1 : index;
 }
 
-void drag_list_animate(reorder_list_view &view, std::size_t count, float delta,
-                       const std::vector<engine::ui::rect> &cells) {
+void drag_list_animate(reorder_list_view &view, float delta,
+                       const std::vector<engine::ui::rect> &cells,
+                       std::size_t count) {
     if (!view.dragging || count == 0 || cells.size() < count) {
         view.slots.clear();
         return;
     }
 
     if (view.slots.size() != count) {
-        view.slots.assign(cells.begin(), cells.begin() + count);
+        view.slots.assign(cells.begin(),
+                          cells.begin() + static_cast<std::ptrdiff_t>(count));
     }
 
     const float amount = 1.0f - std::exp(-slot_follow_speed * delta);

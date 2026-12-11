@@ -20,17 +20,26 @@ using manotete::game::play::room;
 using manotete::tests::message_named;
 
 namespace {
-player make_player(std::uint32_t id, std::string_view nickname,
-                   std::string_view character, std::int32_t scene) {
+/** Wire identities of one fixture player: its nickname and the character it
+    picked. Bundled because both are string_views a call could swap silently. */
+struct member_names {
+    std::string_view nickname;
+    std::string_view character;
+};
+
+player make_player(std::uint32_t id, const member_names &names,
+                   std::int32_t scene) {
     player member;
     member.info.id = id;
     member.info.joined = 1;
     member.info.in_game = scene >= 0 ? 1 : 0;
     member.info.scene = scene;
-    wire_copy(member.info.nickname, sizeof(member.info.nickname), nickname);
+
+    wire_copy(member.info.nickname, sizeof(member.info.nickname),
+              names.nickname);
 
     wire_copy(member.info.character_name, sizeof(member.info.character_name),
-              character);
+              names.character);
 
     return member;
 }
@@ -44,7 +53,7 @@ room notice_board() {
 
 std::string only_notice(room &board, const std::vector<player> &previous,
                         const std::vector<player> &updated) {
-    emit_room_notices(board, previous, updated, 0);
+    emit_room_notices(board, {previous, updated}, 0);
     REQUIRE(board.notices.size() == 1);
 
     return board.notices.front().text;
@@ -53,20 +62,21 @@ std::string only_notice(room &board, const std::vector<player> &previous,
 
 TEST_CASE("room notices name the right entity and voices follow the floors",
           "[play]") {
-    const std::vector<player> self{make_player(1, "me", "self", 0)};
+    const std::vector<player> self{make_player(1, {"me", "self"}, 0)};
     room board = notice_board();
     const player me = self.front();
 
-    const std::vector<player> joined{me, make_player(2, "understudy", "", -1)};
+    const std::vector<player> joined{me,
+                                     make_player(2, {"understudy", ""}, -1)};
 
-    const std::vector<player> arrived{me,
-                                      make_player(2, "understudy", "Hiro", 0)};
+    const std::vector<player> arrived{
+        me, make_player(2, {"understudy", "Hiro"}, 0)};
 
-    const std::vector<player> upstairs{me,
-                                       make_player(2, "understudy", "Hiro", 1)};
+    const std::vector<player> upstairs{
+        me, make_player(2, {"understudy", "Hiro"}, 1)};
 
     const std::vector<player> elsewhere{
-        me, make_player(2, "understudy", "Hiro", 4)};
+        me, make_player(2, {"understudy", "Hiro"}, 4)};
 
     SECTION("a joining player is announced by its nickname") {
         REQUIRE(only_notice(board, self, joined) ==
@@ -84,9 +94,9 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
     }
 
     SECTION("nothing is announced for a first snapshot or another scene") {
-        emit_room_notices(board, {}, arrived, 0);
+        emit_room_notices(board, {{}, arrived}, 0);
         REQUIRE(board.notices.empty());
-        emit_room_notices(board, joined, elsewhere, 0);
+        emit_room_notices(board, {joined, elsewhere}, 0);
         REQUIRE(board.notices.empty());
     }
 

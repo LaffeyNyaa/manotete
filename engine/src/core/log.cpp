@@ -99,7 +99,9 @@ std::string log_file_name(const calendar &stamp) {
 void prune_logs(const std::string &directory, const std::string &current) {
     int count = 0;
 
-    const auto release = [](char **list) { SDL_free(list); };
+    const auto release = [](char **list) {
+        SDL_free(static_cast<void *>(list));
+    };
 
     std::unique_ptr<char *, decltype(release)> found(
         SDL_GlobDirectory(directory.c_str(), "*.log", 0, &count), release);
@@ -221,8 +223,11 @@ class log_state {
                     append_line(stream_, line);
                 });
             }
-        } catch (const std::exception &) {
         } catch (...) {
+            /* A record must never escape through the logger, and the logger
+               cannot report its own failure, so the file sink is abandoned and
+               every later line stays console-only. */
+            open_ = false;
         }
     }
 
@@ -238,8 +243,12 @@ class log_state {
             }
 
             open_ = false;
-        } catch (const std::exception &) {
         } catch (...) {
+            /* The lock itself is the only thing here that can throw, so the
+               stream stays open; marking the log closed still stops every
+               later write from reaching it. */
+            closed_ = true;
+            open_ = false;
         }
     }
 
@@ -277,10 +286,9 @@ class log_state {
         warned_ = true;
 
         char text[512];
+        const std::string unavailable(i18n::tr(i18n::key::logFileUnavailable));
 
-        SDL_snprintf(text, sizeof(text),
-                     i18n::tr(i18n::key::logFileUnavailable).data(),
-                     SDL_GetError());
+        SDL_snprintf(text, sizeof(text), unavailable.c_str(), SDL_GetError());
 
         print_console(log_level::Warning,
                       log_format_lines(log_level::Warning, text));
@@ -356,7 +364,8 @@ void log_write(log_level level, const char *text) {
 }
 
 void log_message(log_level level, std::string_view key) {
-    log_write(level, i18n::tr(key).data());
+    const std::string text(i18n::tr(key));
+    log_write(level, text.c_str());
 }
 
 void log_close() { state().close(); }

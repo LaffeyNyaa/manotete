@@ -111,8 +111,8 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
         map_data->scenes[static_cast<std::size_t>(bot.info.scene)].name,
         present_names, nearby_listeners);
 
-    bot_push_entry(state, bot, bot_entry_kind::Situational, std::string_view{},
-                   situational);
+    bot_push_entry(state, bot, bot_entry_kind::Situational,
+                   {std::string_view{}, situational});
 
     bot_fold_entries(bot);
 
@@ -130,8 +130,9 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
         tone_available = assets::tts_supports_tone(
             state.owner->voice_synthesis &&
                 state.owner->voice_backend.tts_online,
-            state.owner->voice_backend.online.tts_provider,
-            state.owner->voice_backend.online.tts_model);
+
+            {state.owner->voice_backend.online.tts_provider,
+             state.owner->voice_backend.online.tts_model});
     }
 
     std::vector<std::string> adjacent_scenes;
@@ -379,8 +380,8 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
 
         bot.messages.push_back(std::move(tool_message));
 
-        bot_push_entry(state, bot, bot_entry_kind::ToolCall, std::string_view{},
-                       bot_call_display_text(call));
+        bot_push_entry(state, bot, bot_entry_kind::ToolCall,
+                       {std::string_view{}, bot_call_display_text(call)});
     }
 
     for (std::size_t index = 0; index < action.results.size(); ++index) {
@@ -389,12 +390,12 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
                                      : action.results[index];
 
         bot_push_entry(state, bot, bot_entry_kind::ToolResult,
-                       std::string_view{}, text);
+                       {std::string_view{}, text});
     }
 
     if (!result.result.content.empty()) {
-        bot_push_entry(state, bot, bot_entry_kind::Reply, bot.character_name,
-                       result.result.content);
+        bot_push_entry(state, bot, bot_entry_kind::Reply,
+                       {bot.character_name, result.result.content});
     }
 }
 
@@ -509,8 +510,8 @@ void bot_finish_compression(server_state &state, server_bot &bot,
     std::ranges::move(old.begin() + static_cast<std::ptrdiff_t>(first),
                       old.end(), std::back_inserter(bot.messages));
 
-    bot_push_entry(state, bot, bot_entry_kind::Notice, std::string_view{},
-                   "botsNoticeCompressed");
+    bot_push_entry(state, bot, bot_entry_kind::Notice,
+                   {std::string_view{}, "botsNoticeCompressed"});
 
     /* The compression notice stays admin-window-only: the fold skips notices
         other than the undelivered ones, so it never reaches the provider

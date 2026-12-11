@@ -33,24 +33,45 @@ UINT texel_bytes(texture_format format) {
     return format == texture_format::R8 ? 1u : 4u;
 }
 
-vertex warmup_vertex(float x, float y, float u, float v) {
-    vertex result{};
+const vertex warmup_vertices[4] = {{0.0f,
+                                    0.0f,
+                                    0.0f,
+                                    0.0f,
+                                    {255, 255, 255, 0},
 
-    result.x = x;
-    result.y = y;
-    result.u = u;
-    result.v = v;
-    result.rgba[0] = 255;
-    result.rgba[1] = 255;
-    result.rgba[2] = 255;
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    0.0f},
 
-    return result;
-}
+                                   {800.0f,
+                                    0.0f,
+                                    1.0f,
+                                    0.0f,
+                                    {255, 255, 255, 0},
 
-const vertex warmup_vertices[4] = {warmup_vertex(0.0f, 0.0f, 0.0f, 0.0f),
-                                   warmup_vertex(800.0f, 0.0f, 1.0f, 0.0f),
-                                   warmup_vertex(800.0f, 600.0f, 1.0f, 1.0f),
-                                   warmup_vertex(0.0f, 600.0f, 0.0f, 1.0f)};
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    0.0f},
+
+                                   {800.0f,
+                                    600.0f,
+                                    1.0f,
+                                    1.0f,
+                                    {255, 255, 255, 0},
+
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    0.0f},
+
+                                   {0.0f,
+                                    600.0f,
+                                    0.0f,
+                                    1.0f,
+                                    {255, 255, 255, 0},
+
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    {0.0f, 0.0f, 0.0f, 0.0f},
+                                    0.0f}};
 
 constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
 } // namespace
@@ -103,10 +124,23 @@ struct d3d11_states::impl {
 };
 
 ID3D11DepthStencilState *d3d11_states::impl::create_depth_state() {
-    D3D11_DEPTH_STENCIL_DESC description{};
-    description.DepthEnable = FALSE;
-    description.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
-    description.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    D3D11_DEPTH_STENCIL_DESC description{
+        .DepthEnable = FALSE,
+        .DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO,
+        .DepthFunc = D3D11_COMPARISON_ALWAYS,
+        .StencilEnable = FALSE,
+        .StencilReadMask = 0,
+        .StencilWriteMask = 0,
+
+        .FrontFace = {.StencilFailOp = D3D11_STENCIL_OP_KEEP,
+                      .StencilDepthFailOp = D3D11_STENCIL_OP_KEEP,
+                      .StencilPassOp = D3D11_STENCIL_OP_KEEP,
+                      .StencilFunc = D3D11_COMPARISON_NEVER},
+
+        .BackFace = {.StencilFailOp = D3D11_STENCIL_OP_KEEP,
+                     .StencilDepthFailOp = D3D11_STENCIL_OP_KEEP,
+                     .StencilPassOp = D3D11_STENCIL_OP_KEEP,
+                     .StencilFunc = D3D11_COMPARISON_NEVER}};
 
     ID3D11DepthStencilState *created = nullptr;
 
@@ -156,16 +190,22 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     impl_->device = device;
     impl_->context = context;
 
-    D3D11_BLEND_DESC blend{};
-    blend.RenderTarget[0].BlendEnable = TRUE;
-    blend.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
-    blend.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
-    blend.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
-    blend.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
-    blend.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
-    blend.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    const D3D11_RENDER_TARGET_BLEND_DESC ui_target{
+        .BlendEnable = TRUE,
+        .SrcBlend = D3D11_BLEND_ONE,
+        .DestBlend = D3D11_BLEND_INV_SRC_ALPHA,
+        .BlendOp = D3D11_BLEND_OP_ADD,
+        .SrcBlendAlpha = D3D11_BLEND_ONE,
+        .DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA,
+        .BlendOpAlpha = D3D11_BLEND_OP_ADD,
+        .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL};
 
-    blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    D3D11_BLEND_DESC blend{.AlphaToCoverageEnable = FALSE,
+                           .IndependentBlendEnable = FALSE,
+
+                           .RenderTarget = {ui_target, ui_target, ui_target,
+                                            ui_target, ui_target, ui_target,
+                                            ui_target, ui_target}};
 
     if (FAILED(impl_->device->CreateBlendState(&blend, &impl_->blend))) {
         core::log_error(i18n::key::logD3dBlendStateFailed);
@@ -179,10 +219,16 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
-    D3D11_RASTERIZER_DESC rasterizer{};
-    rasterizer.FillMode = D3D11_FILL_SOLID;
-    rasterizer.CullMode = D3D11_CULL_NONE;
-    rasterizer.DepthClipEnable = TRUE;
+    D3D11_RASTERIZER_DESC rasterizer{.FillMode = D3D11_FILL_SOLID,
+                                     .CullMode = D3D11_CULL_NONE,
+                                     .FrontCounterClockwise = FALSE,
+                                     .DepthBias = 0,
+                                     .DepthBiasClamp = 0.0f,
+                                     .SlopeScaledDepthBias = 0.0f,
+                                     .DepthClipEnable = TRUE,
+                                     .ScissorEnable = FALSE,
+                                     .MultisampleEnable = FALSE,
+                                     .AntialiasedLineEnable = FALSE};
 
     if (FAILED(impl_->device->CreateRasterizerState(&rasterizer,
                                                     &impl_->rasterizer))) {
@@ -191,13 +237,17 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
-    D3D11_SAMPLER_DESC sampler{};
-    sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
-    sampler.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sampler.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    sampler.MaxLOD = D3D11_FLOAT32_MAX;
+    D3D11_SAMPLER_DESC sampler{.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT,
+                               .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
+                               .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
+                               .AddressW = D3D11_TEXTURE_ADDRESS_CLAMP,
+                               .MipLODBias = 0.0f,
+                               .MaxAnisotropy = 0,
+                               .ComparisonFunc = D3D11_COMPARISON_NEVER,
+                               .BorderColor = {0.0f, 0.0f, 0.0f, 0.0f},
+
+                               .MinLOD = 0.0f,
+                               .MaxLOD = D3D11_FLOAT32_MAX};
 
     if (FAILED(impl_->device->CreateSamplerState(&sampler, &impl_->sampler))) {
         core::log_error(i18n::key::logD3dSamplerStateFailed);
@@ -372,8 +422,7 @@ void d3d11_states::texture_destroy(std::uintptr_t handle) {
 }
 
 bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
-                                  int x, int y, std::uint32_t width,
-                                  std::uint32_t height,
+                                  const texture_rect &region,
                                   const std::uint8_t *pixels) {
     auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
 
@@ -394,21 +443,22 @@ bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
     }
 
     if (texture == nullptr) {
-        core::log_error(i18n::key::logD3dTextureUpdateFailed, width, height);
+        core::log_error(i18n::key::logD3dTextureUpdateFailed, region.width,
+                        region.height);
 
         return false;
     }
 
     D3D11_BOX box{};
-    box.left = static_cast<UINT>(x);
-    box.top = static_cast<UINT>(y);
+    box.left = static_cast<UINT>(region.x);
+    box.top = static_cast<UINT>(region.y);
     box.front = 0;
-    box.right = static_cast<UINT>(x) + width;
-    box.bottom = static_cast<UINT>(y) + height;
+    box.right = static_cast<UINT>(region.x) + region.width;
+    box.bottom = static_cast<UINT>(region.y) + region.height;
     box.back = 1;
 
     impl_->context->UpdateSubresource(texture, 0, &box, pixels,
-                                      width * texel_bytes(format), 0);
+                                      region.width * texel_bytes(format), 0);
 
     texture->Release();
     return true;
@@ -523,9 +573,9 @@ void d3d11_states::set_text_mode(bool sdf) {
     impl_->upload_fragment_uniforms();
 }
 
-void d3d11_states::bind_texture(std::uint32_t slot, std::uintptr_t handle) {
-    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
-    impl_->context->PSSetShaderResources(slot, 1, &view);
+void d3d11_states::bind_texture(const texture_binding &binding) {
+    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(binding.handle);
+    impl_->context->PSSetShaderResources(binding.slot, 1, &view);
 }
 
 void d3d11_states::draw(state &frame_state, std::size_t first_index,

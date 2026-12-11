@@ -67,6 +67,15 @@ bool rounded(const corners &radius) {
     return radius.top_left >= 0.5f || radius.top_right >= 0.5f ||
            radius.bottom_right >= 0.5f || radius.bottom_left >= 0.5f;
 }
+
+/** A quad's texture rectangle; one value keeps the four coordinates out of the
+    same argument group as a texture handle or a scalar. */
+struct uvs {
+    float u0 = 0.0f;
+    float v0 = 0.0f;
+    float u1 = 0.0f;
+    float v1 = 0.0f;
+};
 } // namespace
 
 struct draw_list::impl {
@@ -158,21 +167,20 @@ struct draw_list::impl {
     }
 
     void quad(const rect &area, const color &tint, gpu::texture_id texture,
-              float u0, float v0, float u1, float v1, bool text = false) {
+              const uvs &uv, bool text = false) {
         const std::size_t first = indices.size();
-        const auto a = vertex(area.x, area.y, u0, v0, tint);
-        const auto b = vertex(area.right(), area.y, u1, v0, tint);
-        const auto c = vertex(area.right(), area.bottom(), u1, v1, tint);
-        const auto d = vertex(area.x, area.bottom(), u0, v1, tint);
+        const auto a = vertex(area.x, area.y, uv.u0, uv.v0, tint);
+        const auto b = vertex(area.right(), area.y, uv.u1, uv.v0, tint);
+        const auto c = vertex(area.right(), area.bottom(), uv.u1, uv.v1, tint);
+        const auto d = vertex(area.x, area.bottom(), uv.u0, uv.v1, tint);
         triangle(a, b, c);
         triangle(a, c, d);
         record(texture, first, text);
     }
 
     void shape_quad(const rect &area, const color &top, const color &bottom,
-                    const corners &radius, float stroke,
-                    gpu::texture_id texture, float u0, float v0, float u1,
-                    float v1) {
+                    const corners &radius, gpu::texture_id texture,
+                    const uvs &uv, float stroke) {
         const corners clamped = clamp_corners(area, radius);
 
         const rect box{area.x - shape_margin, area.y - shape_margin,
@@ -182,13 +190,13 @@ struct draw_list::impl {
         auto u_at = [&](float x) {
             const float width = area.w > 0.0f ? area.w : 1.0f;
 
-            return (x - area.x) / width * (u1 - u0) + u0;
+            return (x - area.x) / width * (uv.u1 - uv.u0) + uv.u0;
         };
 
         auto v_at = [&](float y) {
             const float height = area.h > 0.0f ? area.h : 1.0f;
 
-            return (y - area.y) / height * (v1 - v0) + v0;
+            return (y - area.y) / height * (uv.v1 - uv.v0) + uv.v0;
         };
 
         const std::size_t first = indices.size();
@@ -227,11 +235,10 @@ void draw_list::begin(gpu::texture_id white) {
     impl_->vertical_pan = 0.0f;
 }
 
-void draw_list::set_viewport(const rect &viewport, int pixel_width,
-                             int pixel_height) {
+void draw_list::set_viewport(const rect &viewport, const pixel_extent &pixels) {
     impl_->viewport = viewport;
-    impl_->pixel_width = pixel_width;
-    impl_->pixel_height = pixel_height;
+    impl_->pixel_width = pixels.width;
+    impl_->pixel_height = pixels.height;
 }
 
 void draw_list::set_vertical_pan(float offset) {
@@ -255,7 +262,7 @@ void draw_list::fill(const rect &area, const color &tint) {
         return;
     }
 
-    impl_->quad(area, tint, impl_->white, 0.0f, 0.0f, 0.0f, 0.0f);
+    impl_->quad(area, tint, impl_->white, {});
 }
 
 void draw_list::fill_rounded(const rect &area, const color &tint,
@@ -264,8 +271,7 @@ void draw_list::fill_rounded(const rect &area, const color &tint,
         return;
     }
 
-    impl_->shape_quad(area, tint, tint, radius, 0.0f, impl_->white, 0.0f, 0.0f,
-                      0.0f, 0.0f);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, {}, 0.0f);
 }
 
 void draw_list::fill_gradient(const rect &area, const color &top,
@@ -274,8 +280,7 @@ void draw_list::fill_gradient(const rect &area, const color &top,
         return;
     }
 
-    impl_->shape_quad(area, top, bottom, radius, 0.0f, impl_->white, 0.0f, 0.0f,
-                      0.0f, 0.0f);
+    impl_->shape_quad(area, top, bottom, radius, impl_->white, {}, 0.0f);
 }
 
 void draw_list::stroke(const rect &area, const color &tint,
@@ -284,8 +289,7 @@ void draw_list::stroke(const rect &area, const color &tint,
         return;
     }
 
-    impl_->shape_quad(area, tint, tint, radius, thickness, impl_->white, 0.0f,
-                      0.0f, 0.0f, 0.0f);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, {}, thickness);
 }
 
 void draw_list::image(gpu::texture_id texture, const rect &area,
@@ -314,12 +318,12 @@ void draw_list::image(gpu::texture_id texture, const rect &area,
     }
 
     if (!rounded(style.radius)) {
-        impl_->quad(area, style.tint, texture, u0, v0, u1, v1);
+        impl_->quad(area, style.tint, texture, {u0, v0, u1, v1});
         return;
     }
 
-    impl_->shape_quad(area, style.tint, style.tint, style.radius, 0.0f, texture,
-                      u0, v0, u1, v1);
+    impl_->shape_quad(area, style.tint, style.tint, style.radius, texture,
+                      {u0, v0, u1, v1}, 0.0f);
 }
 
 void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
@@ -328,7 +332,7 @@ void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
         return;
     }
 
-    impl_->quad(area, tint, texture, u0, v0, u1, v1, true);
+    impl_->quad(area, tint, texture, {u0, v0, u1, v1}, true);
 }
 
 bool draw_list::empty() const { return impl_->batches.empty(); }
@@ -495,7 +499,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
                 gpu.draw_ui_clip(clip);
 
                 if (batch.texture != gpu::texture_none) {
-                    gpu.draw_ui_texture(0, batch.texture);
+                    gpu.draw_ui_texture(batch.texture);
                 }
 
                 gpu.draw_ui_triangles(offset,

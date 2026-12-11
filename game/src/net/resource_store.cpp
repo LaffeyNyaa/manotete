@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <memory>
 #include <mutex>
 #include <numeric>
 #include <optional>
@@ -14,8 +15,10 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/core/task.h"
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::game::net {
@@ -191,27 +194,28 @@ const resource_entry *resource_store::find_rel(std::uint32_t owner,
 }
 
 int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
-                        std::uint32_t owner, std::uint8_t kind,
+                        resource_kind kind, std::uint32_t owner,
                         std::string_view rel) {
     if (hash == nullptr || !is_safe_rel(rel) ||
         static_cast<std::uint64_t>(size) > max_resource_bytes) {
         return -1;
     }
 
+    const std::uint8_t wire_kind = static_cast<std::uint8_t>(kind);
     const int existing = find(owner, rel);
 
     if (existing >= 0) {
         resource_entry &entry =
             impl_->entries[static_cast<std::size_t>(existing)];
 
-        if (entry.size == size && entry.kind == kind &&
+        if (entry.size == size && entry.kind == wire_kind &&
             hash_equals(entry.hash.data(), hash)) {
             return existing;
         }
 
         std::copy(hash, hash + hash_size, entry.hash.begin());
         entry.size = size;
-        entry.kind = kind;
+        entry.kind = wire_kind;
         entry.available = false;
         entry.fetchable = false;
         entry.incoming.clear();
@@ -232,7 +236,7 @@ int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
     std::copy(hash, hash + hash_size, entry.hash.begin());
     entry.size = size;
     entry.owner = owner;
-    entry.kind = kind;
+    entry.kind = wire_kind;
     entry.rel = std::string(rel);
 
     if (cache_hit(hash, rel, size)) {
@@ -291,28 +295,40 @@ bool resource_store::cache_hit(const std::uint8_t hash[hash_size],
 
     auto sink = api.sink;
 
-    const bool submitted = api.workers->submit([sink, path, digest]() {
+    /** The task pool copies and destroys a submitted closure on a worker
+        where nothing may throw, so the path travels as shared storage. */
+    auto want_path = std::make_shared<std::string>(path);
+
+    const bool submitted = api.workers->submit([sink, want_path, digest]() {
+        /** The worker thread has no caller to unwind into, so nothing it runs
+            may escape here; a lost verdict only leaves the path unchecked,
+            and the next need re-verifies or downloads the file. */
         cache_check check;
-        check.path = path;
 
-        /** A digest taken now is the only proof the file still carries the
-            announced bytes; the length alone proves nothing. */
         try {
-            const std::vector<std::uint8_t> bytes =
-                engine::platform::file::read(path);
+            check.path = *want_path;
 
-            check.size = bytes.size();
+            /** A digest taken now is the only proof the file still carries the
+                announced bytes; the length alone proves nothing. */
+            try {
+                const std::vector<std::uint8_t> bytes =
+                    engine::platform::file::read(*want_path);
 
-            const engine::core::sha256_digest actual =
-                engine::core::sha256(bytes.data(), bytes.size());
+                check.size = bytes.size();
 
-            check.valid = actual == digest;
-        } catch (const std::exception &) {
+                const engine::core::sha256_digest actual =
+                    engine::core::sha256(bytes.data(), bytes.size());
+
+                check.valid = actual == digest;
+            } catch (const std::exception &) {
+                check.valid = false;
+            }
+
+            const std::lock_guard<std::mutex> lock(sink->mutex);
+            sink->done.push_back(std::move(check));
+        } catch (...) {
             check.valid = false;
         }
-
-        const std::lock_guard<std::mutex> lock(sink->mutex);
-        sink->done.push_back(std::move(check));
     });
 
     if (submitted) {
@@ -553,9 +569,8 @@ bool resource_store::begin_download(int index, std::uint32_t chunk_count,
     return true;
 }
 
-bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
-                                   std::uint32_t chunk_count,
-                                   std::uint32_t total_size,
+bool resource_store::receive_chunk(int index,
+                                   const resource_chunk_header &chunk,
                                    std::uint32_t offset,
                                    const std::uint8_t *data, std::uint32_t size,
                                    bool *out_completed) {
@@ -574,7 +589,7 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
     }
 
     if (entry->incoming.empty()) {
-        if (!begin_download(index, chunk_count, total_size)) {
+        if (!begin_download(index, chunk.chunk_count, chunk.total_size)) {
             return false;
         }
 
@@ -582,12 +597,12 @@ bool resource_store::receive_chunk(int index, std::uint32_t chunk_index,
     }
 
     const std::uint64_t begin =
-        static_cast<std::uint64_t>(chunk_index) * chunk_size;
+        static_cast<std::uint64_t>(chunk.chunk_index) * chunk_size;
 
     const std::uint64_t end = begin + size;
 
-    if (entry == nullptr || chunk_index >= chunk_count ||
-        chunk_count != entry->incoming_chunk_count ||
+    if (entry == nullptr || chunk.chunk_index >= chunk.chunk_count ||
+        chunk.chunk_count != entry->incoming_chunk_count ||
         static_cast<std::uint64_t>(offset) != begin ||
         end > entry->incoming.size()) {
         return false;

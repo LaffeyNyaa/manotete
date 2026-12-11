@@ -53,13 +53,22 @@ constexpr float control_gap = 8.0f;
 constexpr int online_label_size = 14;
 constexpr int minimum_fitted_size = 11;
 
-int fitted_font_size(frame_state &frame, std::string_view text, float width,
-                     int preferred, float padding) {
-    for (int size = preferred; size > minimum_fitted_size; --size) {
+/** How a label is fitted into its box: the available width, the preferred size
+    and the horizontal padding, bundled so the floats cannot trade places. */
+struct font_fit {
+    float width = 0.0f;
+    int preferred = 0;
+    float padding = 0.0f;
+};
+
+int fitted_font_size(frame_state &frame, std::string_view text,
+                     const font_fit &fit) {
+    for (int size = fit.preferred; size > minimum_fitted_size; --size) {
         text_style style;
         style.size = size;
 
-        if (frame.text->measure(text, style) + padding * 2.0f <= width) {
+        if (frame.text->measure(text, style) + fit.padding * 2.0f <=
+            fit.width) {
             return size;
         }
     }
@@ -68,7 +77,8 @@ int fitted_font_size(frame_state &frame, std::string_view text, float width,
 }
 
 void draw_panel(frame_state &frame, const rect &box, const color &fill) {
-    const engine::ui::corners radius{theme::panel_radius};
+    const engine::ui::corners radius =
+        engine::ui::uniform_corners(theme::panel_radius);
 
     frame.draw->fill_rounded(box, fill, radius);
     frame.draw->stroke(box, theme::border, radius, theme::stroke);
@@ -115,23 +125,38 @@ void draw_text_row(frame_state &frame, const rect &area, float top,
     }
 }
 
+/** The three texts of one voice row, kept together so a call site cannot mix a
+    row's label with its button captions. */
+struct voice_row_texts {
+    std::string_view label;
+    std::string_view online;
+    std::string_view config;
+};
+
+/** The widget ids of one voice row, bundled for the same reason as its texts.
+ */
+struct voice_row_widgets {
+    widget_id main_id;
+    widget_id online_id;
+    widget_id config_id;
+};
+
 void draw_voice_row(frame_state &frame, core::state &game,
                     new_game_state &state, online_config_dialog dialog,
                     bool checked, bool online_checked, bool online_enabled,
                     bool config_enabled, bool primary_enabled, float main_x,
-                    std::string_view label_text, std::string_view online_text,
-                    std::string_view config_text, widget_id main_id,
-                    widget_id online_id, widget_id config_id, const rect &area,
+                    const voice_row_texts &texts,
+                    const voice_row_widgets &widgets, const rect &area,
                     float top) {
     const float label_width = area.w * wide_label_share;
 
     field_label(frame, {area.x, top, label_width, engine::ui::row_height},
-                label_text);
+                texts.label);
 
     const rect main_box{area.x + main_x, top + checkbox_inset, checkbox_size,
                         checkbox_size};
 
-    if (engine::ui::checkbox(frame, main_id, main_box, checked,
+    if (engine::ui::checkbox(frame, widgets.main_id, main_box, checked,
                              primary_enabled) != checked) {
         toggle_voice_row(game, dialog);
     }
@@ -144,7 +169,7 @@ void draw_voice_row(frame_state &frame, core::state &game,
         engine::ui::row_height};
 
     if (online_label.w > 0.0f) {
-        frame.text->draw(*frame.draw, online_text, online_label,
+        frame.text->draw(*frame.draw, texts.online, online_label,
                          engine::ui::make_text_style(
                              online_label_size, theme::secondary,
                              text_align::Right, engine::ui::row_height));
@@ -153,7 +178,8 @@ void draw_voice_row(frame_state &frame, core::state &game,
     const rect online_box{area.x + label_width, top + checkbox_inset,
                           checkbox_size, checkbox_size};
 
-    if (engine::ui::checkbox(frame, online_id, online_box, online_checked,
+    if (engine::ui::checkbox(frame, widgets.online_id, online_box,
+                             online_checked,
                              online_enabled) != online_checked) {
         toggle_voice_online(game, dialog);
     }
@@ -162,9 +188,9 @@ void draw_voice_row(frame_state &frame, core::state &game,
     const float config_available = std::max(0.0f, area.right() - config_x);
     const float config_padding_total = (config_padding + theme::stroke) * 2.0f;
 
-    const int config_size =
-        fitted_font_size(frame, config_text, config_available,
-                         theme::small_size, config_padding + theme::stroke);
+    const int config_size = fitted_font_size(
+        frame, texts.config,
+        {config_available, theme::small_size, config_padding + theme::stroke});
 
     const text_style config_style =
         engine::ui::make_text_style(config_size, theme::body_text,
@@ -172,18 +198,18 @@ void draw_voice_row(frame_state &frame, core::state &game,
 
     const float config_width = std::min(
         config_available,
-        frame.text->measure(config_text, config_style) + config_padding_total);
+        frame.text->measure(texts.config, config_style) + config_padding_total);
 
     button_style style;
     style.disabled = !config_enabled;
     style.font_size = config_size;
 
-    if (engine::ui::button(frame, config_id,
+    if (engine::ui::button(frame, widgets.config_id,
 
                            {config_x, top, std::max(1.0f, config_width),
                             engine::ui::row_height},
 
-                           config_text, style)) {
+                           texts.config, style)) {
         open_online_config(game, state, dialog);
     }
 }
@@ -250,14 +276,18 @@ void draw_host_form(frame_state &frame, core::state &game,
 
         control_gap;
 
-    draw_voice_row(frame, game, state, online_config_dialog::Tts,
-                   rows.tts_checked, rows.tts_online_checked,
-                   rows.tts_online_enabled, rows.tts_config_enabled, true,
-                   voice_main_x, i18n::tr(i18n::key::roomTts),
-                   i18n::tr(i18n::key::roomUseOnlineApi),
-                   i18n::tr(i18n::key::roomConfigureOnlineApi),
-                   widget_key("new-voice"), widget_key("new-voice-online"),
-                   widget_key("new-voice-config"), inner, top);
+    draw_voice_row(
+        frame, game, state, online_config_dialog::Tts, rows.tts_checked,
+        rows.tts_online_checked, rows.tts_online_enabled,
+        rows.tts_config_enabled, true, voice_main_x,
+
+        {i18n::tr(i18n::key::roomTts), i18n::tr(i18n::key::roomUseOnlineApi),
+         i18n::tr(i18n::key::roomConfigureOnlineApi)},
+
+        {widget_key("new-voice"), widget_key("new-voice-online"),
+         widget_key("new-voice-config")},
+
+        inner, top);
 
     top += engine::ui::row_height + row_gap;
 
@@ -265,22 +295,30 @@ void draw_host_form(frame_state &frame, core::state &game,
         frame, game, state, online_config_dialog::Mt, rows.mt_checked,
         rows.mt_online_checked, rows.mt_online_enabled, rows.mt_config_enabled,
         rows.mt_enabled, voice_main_x,
-        i18n::tr(i18n::key::roomTtsAutoTranslate),
-        i18n::tr(i18n::key::roomUseOnlineApi),
-        i18n::tr(i18n::key::roomConfigureOnlineApi),
-        widget_key("new-translation"), widget_key("new-translation-online"),
-        widget_key("new-translation-config"), inner, top);
+
+        {i18n::tr(i18n::key::roomTtsAutoTranslate),
+         i18n::tr(i18n::key::roomUseOnlineApi),
+         i18n::tr(i18n::key::roomConfigureOnlineApi)},
+
+        {widget_key("new-translation"), widget_key("new-translation-online"),
+         widget_key("new-translation-config")},
+
+        inner, top);
 
     top += engine::ui::row_height + row_gap;
 
-    draw_voice_row(frame, game, state, online_config_dialog::Bots,
-                   rows.bots_checked, rows.bots_online_checked,
-                   rows.bots_online_enabled, rows.bots_config_enabled, true,
-                   voice_main_x, i18n::tr(i18n::key::roomBots),
-                   i18n::tr(i18n::key::roomUseOnlineApi),
-                   i18n::tr(i18n::key::roomConfigureOnlineApi),
-                   widget_key("new-bots"), widget_key("new-bots-online"),
-                   widget_key("new-bots-config"), inner, top);
+    draw_voice_row(
+        frame, game, state, online_config_dialog::Bots, rows.bots_checked,
+        rows.bots_online_checked, rows.bots_online_enabled,
+        rows.bots_config_enabled, true, voice_main_x,
+
+        {i18n::tr(i18n::key::roomBots), i18n::tr(i18n::key::roomUseOnlineApi),
+         i18n::tr(i18n::key::roomConfigureOnlineApi)},
+
+        {widget_key("new-bots"), widget_key("new-bots-online"),
+         widget_key("new-bots-config")},
+
+        inner, top);
 
     top += engine::ui::row_height + row_gap;
 
@@ -317,7 +355,7 @@ void draw_host_form(frame_state &frame, core::state &game,
     }
 
     engine::ui::scroll_area_end(frame, widget_key("new-form"), interior,
-                                scroll_height, offset);
+                                {scroll_height, offset});
 }
 
 void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
@@ -391,7 +429,7 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
     }
 
     engine::ui::scroll_area_end(frame, widget_key("new-maps"), interior,
-                                content_height, offset);
+                                {content_height, offset});
 }
 
 void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,

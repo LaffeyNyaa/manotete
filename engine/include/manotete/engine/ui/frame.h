@@ -97,6 +97,13 @@ struct widget_state {
     std::size_t anchor = 0;
 };
 
+/** The destination and the rate of one eased animation, handed to `approach`
+    as a single value so a speed can never land in a target's slot. */
+struct glide {
+    float target = 0.0f;
+    float speed = 0.0f;
+};
+
 /** Touch gestures recognized for the current frame, in dp. */
 struct touch_gesture {
     point pan_delta{};
@@ -197,7 +204,7 @@ struct frame_state {
 
     /** Advances a hover or press animation toward its target; reports whether
         the value still changes. */
-    bool approach(float &value, float target, float speed);
+    bool approach(float &value, const glide &goal);
 
     /** Consumes the first non-repeated press of one key. */
     bool consume_key(std::uint32_t keycode);

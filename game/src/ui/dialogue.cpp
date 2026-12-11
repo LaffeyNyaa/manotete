@@ -52,10 +52,10 @@ engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
 
         frame.draw->fill_rounded(box.inset(stroke),
                                  style.fill.scaled_alpha(opacity),
-                                 engine::ui::corners{inner_radius});
+                                 engine::ui::uniform_corners(inner_radius));
 
         frame.draw->stroke(box, style.border.scaled_alpha(opacity),
-                           engine::ui::corners{style.radius}, stroke);
+                           engine::ui::uniform_corners(style.radius), stroke);
     }
 
     return {box.x + style.padding_x + stroke,
@@ -128,6 +128,6 @@ void dialogue_body(engine::ui::frame_state &frame,
         frame.text->draw(*frame.draw, text, text_box, body_style);
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, body, text_height, offset);
+    engine::ui::scroll_area_end(frame, scroll_id, body, {text_height, offset});
 }
 } // namespace manotete::game::ui

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -17,9 +18,9 @@ namespace manotete::game::data {
 namespace {
 using json = nlohmann::ordered_json;
 
-script_document reset_script(const std::string &id) {
+script_document reset_script(std::string_view id) {
     script_document script_data;
-    script_data.id = id;
+    script_data.id = std::string(id);
 
     script_data.name =
         std::string(engine::i18n::tr(engine::i18n::key::scriptNew));
@@ -28,7 +29,7 @@ script_document reset_script(const std::string &id) {
 }
 
 bool parse_script(store &data, const std::string &directory,
-                  const std::string &dir_id) {
+                  std::string_view dir_id) {
     const std::optional<json> document =
         storage_detail::read_document(directory, "script.json");
 
@@ -191,7 +192,9 @@ bool parse_script(store &data, const std::string &directory,
     }
 
     if (!stored_id.empty() && stored_id != dir_id) {
-        rewrite_script_voice_paths(script_data, stored_id, dir_id);
+        rewrite_script_voice_paths(script_data,
+                                   {stored_id, std::string(dir_id)});
+
         data.script_save(script_data);
     }
 

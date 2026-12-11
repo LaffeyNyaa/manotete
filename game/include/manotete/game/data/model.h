@@ -138,6 +138,13 @@ struct scene {
     bool is_adjacent(std::size_t other) const;
 };
 
+/** Where a new scene stands. A struct because four floats in a row compile in
+    any order. */
+struct scene_placement {
+    std::array<float, 3> position{};
+    float yaw = 0.0f;
+};
+
 struct map {
     std::string id;
     std::string name;
@@ -151,8 +158,7 @@ struct map {
     std::vector<scene> scenes;
     std::vector<music_track> musics;
 
-    int scene_add(const std::string &name, float x, float y, float z,
-                  float yaw);
+    int scene_add(const std::string &name, const scene_placement &placement);
 
     /** Removes a scene of the bare map only; `store::map_scene_remove` also
         keeps the scripts that bind their scenes to it in step. */
@@ -211,6 +217,13 @@ struct startup_renames {
     std::vector<std::pair<std::string, std::string>> characters;
 };
 
+/** One scene addressed through the store: which map, and which scene of it. A
+    struct because two indices in a row compile even when swapped. */
+struct map_scene_ref {
+    std::size_t map = 0;
+    std::size_t scene = 0;
+};
+
 /** Owns the characters, maps and scripts stored under the user directory. */
 class store {
   public:
@@ -262,7 +275,7 @@ class store {
     /** Removes a map scene and follows through to the scripts bound to that
         map: an entry pointing at the removed scene loses its binding and later
         scenes shift down. false when the map or a script cannot be written. */
-    bool map_scene_remove(std::size_t map_index, std::size_t scene_index);
+    bool map_scene_remove(const map_scene_ref &target);
 
     /** Whether another character already carries this name; `except_id` names
         the character itself, which never counts against its own name. */

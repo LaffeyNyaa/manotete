@@ -46,7 +46,7 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
             ? theme::accent
             : engine::ui::mix(theme::border, theme::border_hover, widget.hover);
 
-    const corners radius{theme::control_radius};
+    const corners radius = engine::ui::uniform_corners(theme::control_radius);
 
     frame.draw->fill_rounded(box, face, radius);
     frame.draw->stroke(box, line, radius, theme::stroke);
@@ -188,7 +188,8 @@ void draw_actions(core::state &game, frame_state &frame,
 void draw_list_column(core::state &game, frame_state &frame,
                       recording_manager_state &state,
                       const column_boxes &boxes) {
-    const corners panel_radius{theme::panel_radius};
+    const corners panel_radius =
+        engine::ui::uniform_corners(theme::panel_radius);
 
     frame.draw->fill_rounded(boxes.left_panel, theme::panel, panel_radius);
 
@@ -240,7 +241,7 @@ void draw_list_column(core::state &game, frame_state &frame,
         }
 
         engine::ui::scroll_area_end(frame, widget_key("recording-list"),
-                                    boxes.list, content_height, offset);
+                                    boxes.list, {content_height, offset});
     }
 
     draw_actions(game, frame, state, boxes.left_content, boxes.actions_top);

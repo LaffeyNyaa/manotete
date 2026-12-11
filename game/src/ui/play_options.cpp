@@ -221,10 +221,11 @@ void build_teleport_rows(const play::room &room,
 
         char label[net::name_capacity * 2] = {};
 
-        SDL_snprintf(
-            label, sizeof(label),
-            engine::i18n::tr(engine::i18n::key::playTeleportTarget).data(),
-            character.c_str(), std::string(player_label).c_str());
+        const std::string format{
+            engine::i18n::tr(engine::i18n::key::playTeleportTarget)};
+
+        SDL_snprintf(label, sizeof(label), format.c_str(), character.c_str(),
+                     std::string(player_label).c_str());
 
         rows.push_back(
 
@@ -442,8 +443,8 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         y += option_pitch;
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, container, content_height,
-                                offset, opacity);
+    engine::ui::scroll_area_end(frame, scroll_id, container,
+                                {content_height, offset}, opacity);
 }
 } // namespace
 

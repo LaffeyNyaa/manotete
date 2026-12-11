@@ -32,8 +32,15 @@ void save_script(core::state &game);
 /** Shows the saved readout without touching the disk. */
 void mark_script_saved(core::state &game);
 
+/** Which actor slot and which of its dropdowns a change targets. A struct so
+    the two indices cannot trade places. */
+struct speaker_field {
+    std::size_t row = 0;
+    std::size_t field = 0;
+};
+
 /** Points one actor slot at the option at `index` of its dropdown. */
-void apply_actor_change(core::state &game, std::size_t row, std::size_t field,
+void apply_actor_change(core::state &game, const speaker_field &target,
                         int index);
 
 /** Runs a scene or line operation on the selected one. */

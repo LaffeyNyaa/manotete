@@ -115,7 +115,7 @@ const std::vector<std::string> &actor_position_options(script_state &view,
                                                        std::size_t actors) {
     std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
-    key = engine::core::fnv1a_bytes(&actors, sizeof(actors), key);
+    key = engine::core::fnv1a_bytes(&actors, sizeof(actors), {key});
 
     script_actor_options &lists = view.actor_options;
 
@@ -197,13 +197,24 @@ actor_expression_options(script_state &view, const data::character *character) {
     return lists.expressions[replaced].second;
 }
 
+/** Which dropdown of a speaker card is drawn: the field index and how many
+    actors stand on the line, which together decide its options. A struct so the
+    two counts cannot trade places. */
+struct actor_field_place {
+    std::size_t field = 0;
+    std::size_t actors = 0;
+};
+
 /** The selected option of one card field; a field that shows a character's
     expressions hands its list back through `expressions` because the dropdown
     borrows it as its labels. */
 int actor_field_selected(core::state &game, script_state &state,
-                         const data::script_actor &actor, std::size_t field,
-                         std::size_t actors,
+                         const data::script_actor &actor,
+                         const actor_field_place &place,
                          const std::vector<std::string> *&expressions) {
+    const std::size_t field = place.field;
+    const std::size_t actors = place.actors;
+
     expressions = nullptr;
 
     if (field == 0) {
@@ -258,9 +269,12 @@ struct speaker_card_style {
     `apply_actor_change`, which saves the script. */
 void draw_speaker_field(core::state &game, frame_state &frame,
                         script_state &state, data::script_line &line,
-                        std::size_t row, std::size_t field, std::size_t actors,
+                        std::size_t row, const actor_field_place &place,
                         const rect &inner, float field_y,
                         const speaker_card_style &style) {
+    const std::size_t field = place.field;
+    const std::size_t actors = place.actors;
+
     const rect field_box{inner.x, field_y, inner.w, card_field_height};
 
     const float field_label_width = style.field_label_widths[field];
@@ -281,7 +295,7 @@ void draw_speaker_field(core::state &game, frame_state &frame,
     const std::vector<std::string> *expressions = nullptr;
 
     const int selected =
-        actor_field_selected(game, state, actor, field, actors, expressions);
+        actor_field_selected(game, state, actor, place, expressions);
 
     const std::vector<std::string> &options =
         field == 0   ? *style.character_options
@@ -297,10 +311,10 @@ void draw_speaker_field(core::state &game, frame_state &frame,
         frame, widget_key("script-actor", row * actor_fields + field), box,
         options, selected, open, style.alpha,
         [&game, row, field](int index) {
-            apply_actor_change(game, row, field, index);
+            apply_actor_change(game, {row, field}, index);
         },
 
-        !position_field || actors > 1, true, 10.0f, 26.0f, arrow_margin_tight,
+        !position_field || actors > 1, true, {10.0f, 26.0f, arrow_margin_tight},
         &state.dropdown_area);
 
     if (!was && open) {
@@ -316,7 +330,7 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
                        const speaker_card_style &style, const rect &content,
                        float y) {
     const rect card{content.x, y, content.w, actor_card_height()};
-    const corners card_radius{10.0f};
+    const corners card_radius = engine::ui::uniform_corners(10.0f);
 
     frame.draw->fill_rounded(
         card, engine::ui::theme::surface.scaled_alpha(style.alpha),
@@ -366,8 +380,8 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
     float field_y = inner.y + card_header_height + card_header_gap;
 
     for (std::size_t field = 0; field < actor_fields; ++field) {
-        draw_speaker_field(game, frame, state, line, row, field, actors, inner,
-                           field_y, style);
+        draw_speaker_field(game, frame, state, line, row, {field, actors},
+                           inner, field_y, style);
 
         field_y += card_field_height + card_field_gap;
     }
@@ -458,7 +472,8 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
                         text_align::Left, card_header_height,
                         engine::ui::font_face::Title),
         remove_label,
-        button_width(frame, remove_label, 18, 10.0f),
+        button_width(frame, remove_label, {18, 10.0f}),
+
         alpha};
 
     if (actors > 0) {
@@ -468,7 +483,11 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
 }
 
 void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
-                    float alpha, float x, float width, float bottom) {
+                    float alpha, const add_actor_place &place) {
+    const float x = place.x;
+    const float width = place.width;
+    const float bottom = place.bottom;
+
     data::script_line *line = selected_line(game);
 
     if (line == nullptr || line->actors.size() >= data::script_actor_limit) {
@@ -478,7 +497,8 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
     const std::string_view label =
         engine::i18n::tr(engine::i18n::key::scriptSpeakerAdd);
 
-    const float add_width = button_width(frame, label, 18, add_button_padding);
+    const float add_width =
+        button_width(frame, label, {18, add_button_padding});
 
     const rect box{x, bottom - left_padding_bottom - add_button_height,
                    std::min(add_width, width), add_button_height};

@@ -75,12 +75,12 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
                               engine::i18n::tr(
                                   replay ? engine::i18n::key::commonBack
                                          : engine::i18n::key::commonBackToMenu),
-                              hud_size));
+                              {hud_size}));
 
     state.hud.admin = std::max(
         hud_top_minimum,
         button_width(frame, engine::i18n::tr(engine::i18n::key::adminPanel),
-                     hud_size));
+                     {hud_size}));
 
     const std::array<std::string_view, 5> actions{
         engine::i18n::tr(engine::i18n::key::playButtonServer),
@@ -94,20 +94,20 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
     std::ranges::transform(
         actions, state.hud.actions.begin(), [&frame](std::string_view label) {
             return std::max(hud_action_minimum,
-                            button_width(frame, label, hud_size));
+                            button_width(frame, label, {hud_size}));
         });
 
     state.hud.pause[0] = std::max(
         hud_height * 2.0f,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonPause),
-                     hud_size));
+                     {hud_size}));
 
     state.hud.pause[1] = std::max(
         hud_height * 2.0f,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonResume),
-                     hud_size));
+                     {hud_size}));
 
     state.hud_measured = true;
 }
@@ -267,13 +267,13 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     const widget_id timeline_id = widget_key("play-timeline");
 
     frame.draw->fill_rounded(bar, engine::ui::theme::control,
-                             engine::ui::corners{4.0f});
+                             engine::ui::uniform_corners(4.0f));
 
     if (fraction > 0.0f) {
         frame.draw->fill_rounded(
             {bar.x, bar.y, std::max(2.0f, bar.w * fraction), bar.h},
 
-            engine::ui::theme::accent, engine::ui::corners{4.0f});
+            engine::ui::theme::accent, engine::ui::uniform_corners(4.0f));
     }
 
     const bool hot = frame.hot(bar);
@@ -295,7 +295,7 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         frame.draw->fill_rounded(
             {bar.x, bar.y, std::max(2.0f, bar.w * pointer_fraction), bar.h},
 
-            engine::ui::theme::accent_hover, engine::ui::corners{4.0f});
+            engine::ui::theme::accent_hover, engine::ui::uniform_corners(4.0f));
 
         core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
                                             duration);
@@ -310,9 +310,9 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     }
 
     char time_text[64] = {};
+    const std::string format{engine::i18n::tr(engine::i18n::key::playTimeline)};
 
-    SDL_snprintf(time_text, sizeof(time_text),
-                 engine::i18n::tr(engine::i18n::key::playTimeline).data(),
+    SDL_snprintf(time_text, sizeof(time_text), format.c_str(),
                  static_cast<int>(game.play_position),
                  static_cast<int>(duration));
 

@@ -4,6 +4,21 @@
 #include "manotete/game/play/stage_motion.h"
 
 namespace manotete::game::ui {
+/** Where one sprite box is centred horizontally and the width/height ratio it
+    is sized by; bundled because both are floats and swapping one for the other
+    silently warps the sprite. */
+struct sprite_fit {
+    float center_x = 0.0f;
+    float aspect = 1.0f;
+};
+
+/** Where one sprite is painted and how faded; bundled because a column and a
+    fade are both floats and swapping them just dims a wrong sprite. */
+struct sprite_paint {
+    float center_x = 0.0f;
+    float opacity = 1.0f;
+};
+
 /** One standing sprite's box for a viewport: the width follows the image's
     width/height ratio, never its pixel dimensions, so two images with the same
     ratio always show at the same size. A character marked humanoid keeps the
@@ -12,5 +27,5 @@ namespace manotete::game::ui {
     never fills the screen.
  */
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
-                                  float center_x, float aspect, bool humanoid);
+                                  const sprite_fit &fit, bool humanoid);
 } // namespace manotete::game::ui

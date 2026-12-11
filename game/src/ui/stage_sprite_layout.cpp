@@ -5,7 +5,9 @@
 
 namespace manotete::game::ui {
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
-                                  float center_x, float aspect, bool humanoid) {
+                                  const sprite_fit &fit, bool humanoid) {
+    float aspect = fit.aspect;
+
     if (aspect <= 0.0f) {
         aspect = 1.0f;
     }
@@ -29,6 +31,6 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
         top = (viewport.h - height) * 0.5f;
     }
 
-    return {viewport.w * center_x - width * 0.5f, top, width, height};
+    return {viewport.w * fit.center_x - width * 0.5f, top, width, height};
 }
 } // namespace manotete::game::ui

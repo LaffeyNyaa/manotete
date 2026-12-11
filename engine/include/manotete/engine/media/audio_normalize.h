@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "manotete/engine/media/audio.h"
 
@@ -34,7 +35,7 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count);
 
 /** Scales `samples` by `gain` in place and soft-clips the part above
     voice_clip_knee, so normalization cannot push a peak past full scale. */
-void apply_loudness_gain(std::int16_t *samples, std::size_t count, float gain);
+void apply_loudness_gain(std::span<std::int16_t> samples, float gain);
 
 /** Applies the gain the live AGC settles at to a whole voice clip, so a voice
     file saved to disk reaches the loudness players hear from live playback.

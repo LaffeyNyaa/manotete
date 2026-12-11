@@ -76,21 +76,29 @@ const std::string &progress_detail(const video::export_job::settings &chosen) {
     return instance.text(chosen);
 }
 
+/** How far the export has filled the bar and how visible the bar is; one struct
+    so the two floats cannot trade places. */
+struct bar_fade {
+    float fraction = 0.0f;
+    float opacity = 0.0f;
+};
+
 /** The bar of the progress dialog with its fade; the engine bar owns the track,
     fill and label, so this binds the dialog's look to it and hands over the
     localized percentage the export dialog shows. */
-void faded_progress_bar(frame_state &frame, const rect &box, float fraction,
-                        float opacity) {
-    const float amount = std::clamp(fraction, 0.0f, 1.0f);
+void faded_progress_bar(frame_state &frame, const rect &box,
+                        const bar_fade &fade) {
+    const float amount = std::clamp(fade.fraction, 0.0f, 1.0f);
+
+    const std::string format{engine::i18n::tr(key::videoExportPercent)};
 
     char percent[16] = {};
 
-    SDL_snprintf(percent, sizeof(percent),
-                 engine::i18n::tr(key::videoExportPercent).data(),
+    SDL_snprintf(percent, sizeof(percent), format.c_str(),
                  static_cast<int>(std::lround(amount * 100.0f)));
 
     engine::ui::widget_detail::progress_bar_style style;
-    style.radius = engine::ui::corners{box.h * 0.5f};
+    style.radius = engine::ui::uniform_corners(box.h * 0.5f);
     style.track = engine::ui::theme::input;
     style.border = engine::ui::theme::border;
     style.fill_top = engine::ui::theme::accent_gradient_top;
@@ -98,7 +106,7 @@ void faded_progress_bar(frame_state &frame, const rect &box, float fraction,
     style.text = engine::ui::theme::body_text;
     style.label_inset = engine::ui::theme::stroke;
     style.fill_floor = style.radius.top_left;
-    style.opacity = opacity;
+    style.opacity = fade.opacity;
     style.percent_text = percent;
 
     engine::ui::widget_detail::draw_progress_bar(*frame.draw, *frame.text, box,
@@ -267,7 +275,7 @@ void draw_progress(core::state &game) {
     const rect progress_box{content.x, detail_box.bottom() + row_gap, content.w,
                             engine::ui::row_height};
 
-    faded_progress_bar(frame, progress_box, session.shown, opacity);
+    faded_progress_bar(frame, progress_box, {session.shown, opacity});
 
     const rect footer{content.x,
                       content.y + content.h -

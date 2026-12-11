@@ -148,10 +148,9 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
                            static_cast<int>(library_options.size()) - 1))],
             dropdown.open, ready, opacity);
 
-        const int picked =
-            dropdown_animated(frame, widget_key("play-script-library"),
-                              dropdown_row, state.script_library_options,
-                              dropdown.selected, dropdown.open, opacity);
+        const int picked = dropdown_animated(
+            frame, widget_key("play-script-library"), dropdown_row,
+            state.script_library_options, dropdown, opacity);
 
         if (picked >= 0) {
             state.script_add_choice =
@@ -176,11 +175,14 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
     const bool addable =
         !state.script_add_choice.empty() && !library_options.empty();
 
-    const dialog_action action =
-        dialog_footer(frame, footer, engine::i18n::tr(key::commonConfirm),
-                      engine::i18n::tr(key::commonCancel), true, addable,
-                      opacity, widget_key("play-script-add-confirm"),
-                      widget_key("play-script-add-cancel"));
+    const dialog_action action = dialog_footer(
+        frame, footer,
+
+        {engine::i18n::tr(key::commonConfirm),
+         engine::i18n::tr(key::commonCancel)},
+
+        {true, addable, opacity}, widget_key("play-script-add-confirm"),
+        widget_key("play-script-add-cancel"));
 
     const bool confirmed =
         dialog_confirmed(frame, action == dialog_action::Confirm);
@@ -251,11 +253,14 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
 
     const bool removable = !state.script_selected.empty();
 
-    const dialog_action action =
-        dialog_footer(frame, footer, engine::i18n::tr(key::commonDelete),
-                      engine::i18n::tr(key::commonCancel), false, removable,
-                      opacity, widget_key("play-script-delete-confirm"),
-                      widget_key("play-script-delete-cancel"));
+    const dialog_action action = dialog_footer(
+        frame, footer,
+
+        {engine::i18n::tr(key::commonDelete),
+         engine::i18n::tr(key::commonCancel)},
+
+        {false, removable, opacity}, widget_key("play-script-delete-confirm"),
+        widget_key("play-script-delete-cancel"));
 
     const bool cancelled =
         dialog_cancelled(frame, action == dialog_action::Cancel);

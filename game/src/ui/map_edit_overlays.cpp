@@ -76,20 +76,23 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     color face = floor_face;
     color line = engine::ui::theme::border_strong;
 
-    if (state.hover) {
+    if (state.hover > 0.0f) {
         face = engine::ui::theme::control_hover;
         line = engine::ui::theme::border_hover;
     }
 
-    if (state.press) {
+    if (state.press > 0.0f) {
         face = floor_face_press;
     }
 
-    frame.draw->fill_rounded(box, face,
-                             corners{engine::ui::theme::control_radius});
+    frame.draw->fill_rounded(
+        box, face,
+        engine::ui::uniform_corners(engine::ui::theme::control_radius));
 
-    frame.draw->stroke(box, line, corners{engine::ui::theme::control_radius},
-                       engine::ui::theme::stroke);
+    frame.draw->stroke(
+        box, line,
+        engine::ui::uniform_corners(engine::ui::theme::control_radius),
+        engine::ui::theme::stroke);
 
     int selected = 0;
 
@@ -135,8 +138,11 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         floors, std::back_inserter(options),
         [](float value) { return data::floor_label(value); });
 
-    const int picked =
-        dropdown_animated(frame, id, box, options, selected, view.floor_open);
+    dropdown_state floor_choice{view.floor_open, selected};
+
+    const int picked = dropdown_animated(frame, id, box, options, floor_choice);
+
+    view.floor_open = floor_choice.open;
 
     if (picked >= 0 && static_cast<std::size_t>(picked) < floors.size()) {
         editor.floor_y = floors[static_cast<std::size_t>(picked)];
@@ -151,10 +157,12 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
         return;
     }
 
-    char text[96];
+    char text[96] = {};
+
+    const std::string format{tr(engine::i18n::key::mapCoordinates)};
 
     std::snprintf(
-        text, sizeof(text), tr(engine::i18n::key::mapCoordinates).data(),
+        text, sizeof(text), format.c_str(),
         static_cast<double>(
             (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) / unit),
         static_cast<double>(-(frame.mouse.y - layout.canvas_inner.y -
@@ -229,11 +237,11 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
         frame.draw->fill_rounded(
             box, engine::ui::theme::dialog.scaled_alpha(opacity),
-            corners{engine::ui::theme::control_radius});
+            engine::ui::uniform_corners(engine::ui::theme::control_radius));
 
         frame.draw->stroke(
             box, engine::ui::theme::border_strong.scaled_alpha(opacity),
-            corners{engine::ui::theme::control_radius},
+            engine::ui::uniform_corners(engine::ui::theme::control_radius),
 
             engine::ui::theme::stroke);
 
@@ -248,23 +256,25 @@ void draw_context_menu(core::state &game, frame_state &frame,
             color line = engine::ui::theme::border.scaled_alpha(opacity);
             color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
 
-            if (state.hover) {
+            if (state.hover > 0.0f) {
                 face = engine::ui::theme::control_hover.scaled_alpha(opacity);
                 line = engine::ui::theme::border_hover.scaled_alpha(opacity);
             }
 
-            if (state.press) {
+            if (state.press > 0.0f) {
                 face = engine::ui::theme::control_press.scaled_alpha(opacity);
                 line = engine::ui::theme::border_press.scaled_alpha(opacity);
             }
 
             frame.draw->fill_rounded(
-                area, face, corners{engine::ui::theme::control_radius});
+                area, face,
+                engine::ui::uniform_corners(engine::ui::theme::control_radius));
 
-            frame.draw->stroke(area, line,
-                               corners{engine::ui::theme::control_radius},
+            frame.draw->stroke(
+                area, line,
+                engine::ui::uniform_corners(engine::ui::theme::control_radius),
 
-                               engine::ui::theme::stroke);
+                engine::ui::theme::stroke);
 
             frame.text->draw(
                 *frame.draw, text, area,
@@ -276,9 +286,13 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
         if (item(widget_key("menu-new-scene"), new_item,
                  tr(engine::i18n::key::mapNewScene))) {
-            const int index = target->scene_add(
-                tr(engine::i18n::key::sceneNew).data(), editor.context_world_x,
-                editor.floor_y, editor.context_world_z, 0.0f);
+            const int index =
+                target->scene_add(std::string{tr(engine::i18n::key::sceneNew)},
+
+                                  {{editor.context_world_x, editor.floor_y,
+                                    editor.context_world_z},
+
+                                   0.0f});
 
             if (index >= 0) {
                 game.data->map_save(*target);

@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <string>
 #include <vector>
 
@@ -251,7 +250,11 @@ struct room {
         itself from the clock. */
     std::uint64_t next_history_revision = 0;
 
-    std::deque<notice> notices;
+    /** The play screen drains these in order and the queue stays tiny, so it
+        is a vector, not a deque: a deque allocates its debug proxies when
+        moved, which would make the room's implicit move throw. */
+    std::vector<notice> notices;
+
     std::uint64_t notice_generation = 0;
 
     std::string dialog_speaker_name;

@@ -19,18 +19,18 @@ bool overlaps(const link_segment &a, const link_segment &b) {
 
 map linked_level() {
     map level;
-    level.scene_add("a", 0.0f, floor_height, 0.0f, 0.0f);
-    level.scene_add("b", 0.0f, 0.0f, 0.0f, 0.0f);
+    level.scene_add("a", {{0.0f, floor_height, 0.0f}, 0.0f});
+    level.scene_add("b", {{0.0f, 0.0f, 0.0f}, 0.0f});
     level.scenes[0].add_adjacent(1);
     return level;
 }
-
-const std::vector<link_card> linked_cards{
-    {100.0f, 100.0f, 160.0f, 96.0f, true, true},
-    {400.0f, 100.0f, 160.0f, 96.0f, true, false}};
 } // namespace
 
 TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
+    const std::vector<link_card> linked_cards{
+        {100.0f, 100.0f, 160.0f, 96.0f, true, true},
+        {400.0f, 100.0f, 160.0f, 96.0f, true, false}};
+
     map level = linked_level();
     const auto requests = link_requests(level, 0.0f, linked_cards);
     REQUIRE(requests.size() == 1);

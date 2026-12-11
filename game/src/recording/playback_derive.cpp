@@ -100,7 +100,12 @@ bool read_source_for_load(const std::string &directory, const manifest &loaded,
         source.duration_ms = loaded.duration_ms;
     }
 
-    auto owned = std::make_shared<replay_source>(std::move(source));
+    /** Filled after allocation because a constructor run inside `make_shared`
+        counts as part of the allocation, which a type holding strings and maps
+        cannot promise not to throw. */
+    auto owned = std::make_shared<replay_source>();
+
+    *owned = std::move(source);
 
     shared = owned;
 
@@ -126,8 +131,8 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
 
             replay_cursor cursor;
 
-            result->room = derive_room(*shared, camera, voice_synthesis, 0,
-                                       history_revision_seed, cursor);
+            result->room = derive_room(*shared, camera, voice_synthesis,
+                                       {0, history_revision_seed}, cursor);
 
             result->cursor = cursor;
             result->voices = voices_at(shared->events, 0);
@@ -158,21 +163,20 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
 
 void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
                     const std::shared_ptr<const replay_source> &source,
-                    std::uint64_t serial, int camera_scene,
-                    bool voice_synthesis, std::uint64_t time_ms,
-                    std::uint64_t history_revision_seed) {
+                    const derive_request &request) {
     auto result = std::make_shared<replay_derive_result>();
-    result->serial = serial;
-    result->time_ms = time_ms;
+    result->serial = request.serial;
+    result->time_ms = request.position.time_ms;
 
     try {
         replay_cursor cursor;
 
-        result->room = derive_room(*source, camera_scene, voice_synthesis,
-                                   time_ms, history_revision_seed, cursor);
+        result->room =
+            derive_room(*source, request.camera_scene, request.voice_synthesis,
+                        request.position, cursor);
 
         result->cursor = cursor;
-        result->voices = voices_at(source->events, time_ms);
+        result->voices = voices_at(source->events, request.position.time_ms);
         result->ok = true;
     } catch (const std::exception &failure) {
         result->ok = false;

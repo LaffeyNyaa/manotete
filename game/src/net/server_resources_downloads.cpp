@@ -17,9 +17,9 @@ namespace {
     finished. */
 bool send_transfer_chunk(server_state &state, server_peer &peer,
                          server_transfer &transfer, std::uint8_t *buffer) {
-    const resource_part_span span =
-        frame_resource_part(buffer, transfer.hash.data(), transfer.index,
-                            transfer.chunk_count, transfer.size);
+    const resource_part_span span = frame_resource_part(
+        buffer, transfer.hash.data(),
+        {transfer.index, transfer.chunk_count, transfer.size});
 
     if (!state.stream_handles.contains(transfer.path)) {
         state.stream_handles.emplace(

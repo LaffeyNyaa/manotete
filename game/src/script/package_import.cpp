@@ -10,6 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
@@ -29,9 +30,11 @@ void rollback_writes(std::vector<pending_write> &writes) {
             try {
                 engine::platform::file::write_atomic(
                     it->path, it->original.data(), it->original.size());
-            } catch (const std::exception &) {
+            } catch (const std::exception &error) {
                 // The engine already reported this restore, and the remaining
                 // files still need theirs, so the rollback keeps going.
+                engine::core::log_warning(engine::i18n::key::logFileWriteFailed,
+                                          it->path.c_str(), error.what());
             }
         } else {
             engine::platform::file::remove(it->path);
@@ -39,12 +42,21 @@ void rollback_writes(std::vector<pending_write> &writes) {
     }
 }
 
+/** The three sub-objects a script package manifest is built from. They travel
+   as one value because three output `json &` in a row assign a map document
+   into the script slot without any type error. */
+struct manifest_parts {
+    json script;
+    json map;
+    json assets;
+};
+
 /** Reads the archive and validates the manifest shape every import relies on,
     handing the three sub-objects out so the caller never re-checks a field. */
 bool read_package_manifest(
     const std::string &package_path,
-    std::vector<engine::platform::archive::entry> &entries, json &script_root,
-    json &map_root, json &assets_root) {
+    std::vector<engine::platform::archive::entry> &entries,
+    manifest_parts &parts) {
     if (!engine::platform::archive::read(package_path, entries)) {
         return false;
     }
@@ -81,9 +93,9 @@ bool read_package_manifest(
         return false;
     }
 
-    script_root = *script_json;
-    map_root = *map_json;
-    assets_root = *assets_json;
+    parts.script = *script_json;
+    parts.map = *map_json;
+    parts.assets = *assets_json;
 
     return true;
 }
@@ -114,17 +126,25 @@ validate_import_name(const data::store &data, const std::string &destination) {
 
 /** The map id the script was packaged with, and the map name the package wants
     the import to move it to; both stay empty when the manifest omits them. */
-void read_map_ids(const json &map_root, std::string &old_map_id,
-                  std::string &new_map_id) {
+struct imported_map_ids {
+    std::string old_id;
+    std::string new_id;
+};
+
+imported_map_ids read_map_ids(const json &map_root) {
+    imported_map_ids ids;
+
     if (const auto field = map_root.find("id");
         field != map_root.end() && field->is_string()) {
-        old_map_id = field->get<std::string>();
+        ids.old_id = field->get<std::string>();
     }
 
     if (const auto field = map_root.find("name");
         field != map_root.end() && field->is_string()) {
-        new_map_id = data::name_trim(field->get<std::string>());
+        ids.new_id = data::name_trim(field->get<std::string>());
     }
+
+    return ids;
 }
 
 /** Collects every asset the manifest names, keeping each relative path unique
@@ -179,23 +199,27 @@ void rewrite_imported_paths(data::script_document &imported,
                             const std::string &destination,
                             const std::string &old_map_id,
                             const std::string &new_map_id) {
+    const std::string script_from = "scripts/" + old_id + "/";
+    const std::string script_to = "scripts/" + destination + "/";
+    const data::path_prefix_pair script_prefixes{script_from, script_to};
+
     for (data::script_scene_entry &scene : imported.scenes) {
         for (data::script_line &line : scene.lines) {
-            line.voice =
-                data::rewrite_path_prefix(line.voice, "scripts/" + old_id + "/",
-                                          "scripts/" + destination + "/");
+            line.voice = data::rewrite_path_prefix(line.voice, script_prefixes);
         }
     }
 
     for (auto &payload : payloads) {
         payload.first =
-            data::rewrite_path_prefix(payload.first, "scripts/" + old_id + "/",
-                                      "scripts/" + destination + "/");
+            data::rewrite_path_prefix(payload.first, script_prefixes);
 
         if (!old_map_id.empty() && !new_map_id.empty()) {
-            payload.first = data::rewrite_path_prefix(
-                payload.first, "maps/" + old_map_id + "/",
-                "maps/" + new_map_id + "/");
+            const std::string map_from = "maps/" + old_map_id + "/";
+            const std::string map_to = "maps/" + new_map_id + "/";
+            const data::path_prefix_pair map_prefixes{map_from, map_to};
+
+            payload.first =
+                data::rewrite_path_prefix(payload.first, map_prefixes);
         }
     }
 }
@@ -312,18 +336,15 @@ package_result stage_script_import(const data::store &data,
                                    data::script_document &document,
                                    std::string &imported_id) {
     std::vector<engine::platform::archive::entry> entries;
-    json script_root;
-    json map_root;
-    json assets_root;
+    manifest_parts manifest;
 
-    if (!read_package_manifest(package_path, entries, script_root, map_root,
-                               assets_root)) {
+    if (!read_package_manifest(package_path, entries, manifest)) {
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 
     data::script_document imported;
 
-    if (!script_from_json(script_root, imported)) {
+    if (!script_from_json(manifest.script, imported)) {
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 
@@ -334,22 +355,20 @@ package_result stage_script_import(const data::store &data,
         return std::move(*invalid);
     }
 
-    std::string old_map_id;
-    std::string new_map_id;
+    const imported_map_ids map_ids = read_map_ids(manifest.map);
 
-    read_map_ids(map_root, old_map_id, new_map_id);
-
-    if (!new_map_id.empty() && !data::name_usable(new_map_id)) {
-        return fail_named(engine::i18n::key::packageErrorName, new_map_id);
+    if (!map_ids.new_id.empty() && !data::name_usable(map_ids.new_id)) {
+        return fail_named(engine::i18n::key::packageErrorName, map_ids.new_id);
     }
 
     std::vector<package_payload> payloads;
 
-    if (!collect_import_assets(assets_root, entries, payloads)) {
+    if (!collect_import_assets(manifest.assets, entries, payloads)) {
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 
-    adopt_import_names(imported, payloads, destination, old_map_id, new_map_id);
+    adopt_import_names(imported, payloads, destination, map_ids.old_id,
+                       map_ids.new_id);
 
     const std::string temporary_dir = engine::platform::file::join(
         data.user_dir(),

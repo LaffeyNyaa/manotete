@@ -6,6 +6,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/gpu/renderer.h"
+
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct ID3D11DepthStencilView;
@@ -29,7 +31,7 @@ class d3d11_output {
 
     /** Clears the framebuffers for a new frame, or the capture target while a
         capture frame is bound. */
-    void clear_frame(int pixel_width, int pixel_height);
+    void clear_frame(const pixel_size &size);
 
     void present();
 
@@ -70,7 +72,7 @@ class d3d11_output {
 
     /** Pixel size of the current render target: the capture target while a
         capture frame is bound, otherwise the swap chain back buffer. */
-    void target_size(int &pixel_width, int &pixel_height) const;
+    void target_size(pixel_size &size) const;
 
     /** Loads the shader cache from disk; false when none is usable. */
     bool cache_load();

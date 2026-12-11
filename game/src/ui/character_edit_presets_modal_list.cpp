@@ -38,7 +38,7 @@ constexpr float list_padding = 6.0f;
 rect draw_preset_list_buttons(core::state &game, frame_state &frame,
                               data::character &entry, character_state &view,
                               const rect &content, float body_bottom,
-                              float alpha, bool ready) {
+                              bool ready, float alpha) {
     core::character_editor_state &editor = game.character_editor;
     const std::size_t count = entry.presets.size();
     const bool at_capacity = count >= data::max_presets;
@@ -113,7 +113,9 @@ void block_presses_outside_list(frame_state &frame, const rect &content,
 bool draw_preset_row(frame_state &frame, const rect &list_box, const rect &row,
                      std::size_t index, std::string_view name, bool selected,
                      float alpha, bool ready) {
-    const engine::ui::corners row_radius{engine::ui::theme::control_radius};
+    const engine::ui::corners row_radius =
+        engine::ui::uniform_corners(engine::ui::theme::control_radius);
+
     frame.draw->push_clip(list_box);
 
     if (selected) {
@@ -155,18 +157,19 @@ bool draw_preset_row(frame_state &frame, const rect &list_box, const rect &row,
 std::optional<std::size_t>
 draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                   character_state &view, const rect &content, float body_bottom,
-                  float alpha, bool ready) {
+                  bool ready, float alpha) {
     const std::size_t count = entry.presets.size();
 
     const rect delete_box = draw_preset_list_buttons(
-        game, frame, entry, view, content, body_bottom, alpha, ready);
+        game, frame, entry, view, content, body_bottom, ready, alpha);
 
     const float frame_top = content.y + engine::ui::row_height + list_gap;
 
     const rect frame_box{content.x, frame_top, content.w,
                          std::max(0.0f, delete_box.y - list_gap - frame_top)};
 
-    const engine::ui::corners frame_radius{engine::ui::theme::card_radius};
+    const engine::ui::corners frame_radius =
+        engine::ui::uniform_corners(engine::ui::theme::card_radius);
 
     frame.draw->fill_rounded(
         frame_box, engine::ui::theme::panel.scaled_alpha(alpha), frame_radius);
@@ -220,7 +223,7 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
     }
 
     engine::ui::scroll_area_end(frame, widget_key("presets-scroll"), list_box,
-                                rows_height, offset, alpha);
+                                {rows_height, offset}, alpha);
 
     return pressed;
 }

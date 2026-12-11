@@ -38,10 +38,10 @@ void log_message(log_level level, std::string_view key);
     printf-compatible with that text; sizes go to `unsigned long long`. */
 template <typename... Args>
 void log_message(log_level level, std::string_view key, const Args &...args) {
-    const std::string_view text = i18n::tr(key);
+    const std::string text(i18n::tr(key));
     char buffer[2048];
 
-    SDL_snprintf(buffer, sizeof(buffer), text.data(), args...);
+    SDL_snprintf(buffer, sizeof(buffer), text.c_str(), args...);
     log_write(level, buffer);
 }
 

@@ -49,15 +49,16 @@ void import_script_package(core::state &game, const std::string &path) {
 
     script_package_job *raw = job.get();
     data::store *store = game.data.get();
+    raw->path = path;
     game.script_package = std::move(job);
     game.package_busy = true;
 
     const bool submitted = game.tasks->submit(
-        [raw, store, path]() {
+        [raw, store]() {
             try {
                 const script::package_result result =
-                    script::stage_script_import(*store, path, raw->document,
-                                                raw->imported_id);
+                    script::stage_script_import(
+                        *store, raw->path, raw->document, raw->imported_id);
 
                 raw->ok = result.ok;
                 raw->error = result.error;
@@ -102,15 +103,16 @@ void export_script_package(core::state &game, const std::string &path) {
 
     script_package_job *raw = job.get();
     const data::store *store = game.data.get();
-    const data::script_document document = game.data->scripts()[index];
+    raw->path = path;
+    raw->document = game.data->scripts()[index];
     game.script_package = std::move(job);
     game.package_export_busy = true;
 
     const bool submitted = game.tasks->submit(
-        [raw, store, path, document]() {
+        [raw, store]() {
             try {
                 const script::package_result result =
-                    script::export_script(*store, document, path);
+                    script::export_script(*store, raw->document, raw->path);
 
                 raw->ok = result.ok;
                 raw->error = result.error;

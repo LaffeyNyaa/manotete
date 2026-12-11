@@ -3,6 +3,7 @@
 #include <exception>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include <nlohmann/json.hpp>
 
@@ -13,10 +14,18 @@ namespace manotete::engine::online::request_detail {
     success. */
 bool status_failed(long status);
 
-/** Builds a JSON POST to `base_url` + `path` carrying the bearer key; `sse`
-    asks DashScope to stream server-sent events. */
-http_request json_request(const std::string &base_url, const std::string &path,
-                          const std::string &api_key,
+/** Where a provider call goes: a path joined onto the provider's own base. The
+    two halves are plain text that used to sit next to each other in every
+    request builder, where one swap posts a bearer key to another site, so they
+    travel as one named value instead. */
+struct provider_target {
+    std::string_view base_url;
+    std::string_view path;
+};
+
+/** Builds a JSON POST to `target` carrying the bearer key; `sse` asks
+    DashScope to stream server-sent events. */
+http_request json_request(provider_target target, const std::string &api_key,
                           const nlohmann::json &body, bool sse = false);
 
 /** One JSON POST and its parsed body. `completed` is false for a cancelled

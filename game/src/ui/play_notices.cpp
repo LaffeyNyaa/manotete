@@ -75,8 +75,8 @@ bool notice_live(const play_notice &notice) {
 void advance_notice(play_notice &notice, float dt) {
     switch (notice.current_phase) {
     case notice_phase::FadeIn:
-        notice.alpha = engine::core::approach(notice.alpha, 1.0f, dt,
-                                              notice_fade_in_speed);
+        notice.alpha = engine::core::approach(notice.alpha,
+                                              {1.0f, notice_fade_in_speed}, dt);
 
         if (notice.alpha >= 1.0f) {
             notice.current_phase = notice_phase::Hold;
@@ -95,8 +95,8 @@ void advance_notice(play_notice &notice, float dt) {
         break;
 
     case notice_phase::FadeOut:
-        notice.alpha = engine::core::approach(notice.alpha, 0.0f, dt,
-                                              notice_fade_out_speed);
+        notice.alpha = engine::core::approach(
+            notice.alpha, {0.0f, notice_fade_out_speed}, dt);
 
         if (notice.alpha <= 0.0f) {
             notice.current_phase = notice_phase::Done;
@@ -167,11 +167,12 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     frame.draw->fill_rounded(
         box, engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92f),
-        engine::ui::theme::card_radius);
+        engine::ui::uniform_corners(engine::ui::theme::card_radius));
 
     frame.draw->stroke(
         box, engine::ui::theme::border.scaled_alpha(notice.alpha),
-        engine::ui::theme::card_radius, engine::ui::theme::stroke);
+        engine::ui::uniform_corners(engine::ui::theme::card_radius),
+        engine::ui::theme::stroke);
 
     const rect inner_box{box.x + notice_padding_x, box.y + notice_padding_y,
                          inner_width, text_height};

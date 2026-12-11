@@ -20,42 +20,42 @@ using manotete::game::ui::stage_sprite_box;
 
 TEST_CASE("standing_x widens with the group size", "[play]") {
     SECTION("a lone character stands centred wherever it sits") {
-        REQUIRE(standing_x(0, 0) == Approx(0.5f));
-        REQUIRE(standing_x(1, 0) == Approx(0.5f));
-        REQUIRE(standing_x(1, 2) == Approx(0.5f));
+        REQUIRE(standing_x({0, 0}) == Approx(0.5f));
+        REQUIRE(standing_x({1, 0}) == Approx(0.5f));
+        REQUIRE(standing_x({1, 2}) == Approx(0.5f));
     }
 
     SECTION("a pair stands at the quarter marks") {
-        REQUIRE(standing_x(2, 0) == Approx(0.25f));
-        REQUIRE(standing_x(2, 1) == Approx(0.75f));
+        REQUIRE(standing_x({2, 0}) == Approx(0.25f));
+        REQUIRE(standing_x({2, 1}) == Approx(0.75f));
     }
 
     SECTION("a trio stands left, centre and right") {
-        REQUIRE(standing_x(3, 0) == Approx(0.15f));
-        REQUIRE(standing_x(3, 1) == Approx(0.5f));
-        REQUIRE(standing_x(3, 2) == Approx(0.85f));
+        REQUIRE(standing_x({3, 0}) == Approx(0.15f));
+        REQUIRE(standing_x({3, 1}) == Approx(0.5f));
+        REQUIRE(standing_x({3, 2}) == Approx(0.85f));
     }
 }
 
 TEST_CASE("script_actor_slot names the side a script position stands on",
           "[play]") {
     SECTION("a trio maps left, centre and right onto its slots") {
-        REQUIRE(script_actor_slot(3, 0) == 1);
-        REQUIRE(script_actor_slot(3, 1) == 0);
-        REQUIRE(script_actor_slot(3, 2) == 2);
+        REQUIRE(script_actor_slot({3, 0}) == 1);
+        REQUIRE(script_actor_slot({3, 1}) == 0);
+        REQUIRE(script_actor_slot({3, 2}) == 2);
     }
 
     SECTION("a pair folds its positions onto the two slots") {
-        REQUIRE(script_actor_slot(2, 0) == 0);
-        REQUIRE(script_actor_slot(2, 1) == 0);
-        REQUIRE(script_actor_slot(2, 2) == 1);
+        REQUIRE(script_actor_slot({2, 0}) == 0);
+        REQUIRE(script_actor_slot({2, 1}) == 0);
+        REQUIRE(script_actor_slot({2, 2}) == 1);
     }
 
     SECTION("an out of range or empty group falls back to the centre slot") {
-        REQUIRE(script_actor_slot(3, -4) == 1);
-        REQUIRE(script_actor_slot(3, 9) == 2);
-        REQUIRE(script_actor_slot(1, 2) == 1);
-        REQUIRE(script_actor_slot(0, 0) == 0);
+        REQUIRE(script_actor_slot({3, -4}) == 1);
+        REQUIRE(script_actor_slot({3, 9}) == 2);
+        REQUIRE(script_actor_slot({1, 2}) == 1);
+        REQUIRE(script_actor_slot({0, 0}) == 0);
     }
 }
 
@@ -65,7 +65,7 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
         const rect viewport{0.0f, 0.0f, 1920.0f, 1080.0f};
 
         for (const float ratio : {0.5f, 2.0f}) {
-            const rect box = stage_sprite_box(viewport, 0.5f, ratio, true);
+            const rect box = stage_sprite_box(viewport, {0.5f, ratio}, true);
             REQUIRE(box.h == Approx(1080.0f * sprite_scale));
             REQUIRE(box.y == Approx(1080.0f * sprite_top_gap));
             REQUIRE(box.w == Approx(box.h * ratio));
@@ -75,7 +75,7 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
 
     SECTION("a narrow sprite is fitted instead of filling the stage") {
         const rect viewport{0.0f, 0.0f, 1920.0f, 1080.0f};
-        const rect narrow = stage_sprite_box(viewport, 0.5f, 0.4f, false);
+        const rect narrow = stage_sprite_box(viewport, {0.5f, 0.4f}, false);
         const float fitted = 1080.0f * sprite_non_humanoid_height;
         REQUIRE(narrow.h == Approx(fitted));
         REQUIRE(narrow.w == Approx(fitted * 0.4f));
@@ -85,7 +85,7 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
 
     SECTION("a wide sprite is bounded by the stage width") {
         const rect viewport{0.0f, 0.0f, 1920.0f, 1080.0f};
-        const rect wide = stage_sprite_box(viewport, 0.5f, 4.0f, false);
+        const rect wide = stage_sprite_box(viewport, {0.5f, 4.0f}, false);
         REQUIRE(wide.w == Approx(1920.0f * sprite_non_humanoid_width));
         REQUIRE(wide.h == Approx(wide.w / 4.0f));
         REQUIRE(wide.y == Approx((1080.0f - wide.h) * 0.5f));

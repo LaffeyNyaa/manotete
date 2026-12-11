@@ -101,8 +101,11 @@ void mark_script_saved(core::state &game) {
     game.script_view->saved_hold = 1.2f;
 }
 
-void apply_actor_change(core::state &game, std::size_t row, std::size_t field,
+void apply_actor_change(core::state &game, const speaker_field &target,
                         int index) {
+    const std::size_t row = target.row;
+    const std::size_t field = target.field;
+
     data::script_line *line = selected_line(game);
 
     if (line == nullptr || row >= line->actors.size()) {
@@ -261,14 +264,14 @@ void run_line_op(core::state &game, edit_op op) {
             result = from;
         } else {
             const std::size_t to = std::min(at + 1, scene->lines.size() - 1);
-            script->line_move(state.scene_index, from, to);
+            script->line_move({state.scene_index, from}, to);
             result = to;
         }
     } else if (op == edit_op::Up && at > 0) {
-        script->line_move(state.scene_index, at, at - 1);
+        script->line_move({state.scene_index, at}, at - 1);
         result = at - 1;
     } else if (op == edit_op::Down && at + 1 < count) {
-        script->line_move(state.scene_index, at, at + 1);
+        script->line_move({state.scene_index, at}, at + 1);
         result = at + 1;
     }
 

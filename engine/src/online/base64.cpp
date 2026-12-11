@@ -43,16 +43,16 @@ std::string base64_encode(std::string_view bytes) {
     while (offset + 3 <= bytes.size()) {
         const std::uint32_t group =
             static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes[offset]))
-                << 16 |
+                << 16u |
             static_cast<std::uint32_t>(
                 static_cast<std::uint8_t>(bytes[offset + 1]))
-                << 8 |
+                << 8u |
             static_cast<std::uint8_t>(bytes[offset + 2]);
 
-        out.push_back(alphabet[(group >> 18) & 0x3f]);
-        out.push_back(alphabet[(group >> 12) & 0x3f]);
-        out.push_back(alphabet[(group >> 6) & 0x3f]);
-        out.push_back(alphabet[group & 0x3f]);
+        out.push_back(alphabet[(group >> 18u) & 0x3fu]);
+        out.push_back(alphabet[(group >> 12u) & 0x3fu]);
+        out.push_back(alphabet[(group >> 6u) & 0x3fu]);
+        out.push_back(alphabet[group & 0x3fu]);
         offset += 3;
     }
 
@@ -61,23 +61,23 @@ std::string base64_encode(std::string_view bytes) {
     if (remaining == 1) {
         const std::uint32_t group =
             static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes[offset]))
-            << 16;
+            << 16u;
 
-        out.push_back(alphabet[(group >> 18) & 0x3f]);
-        out.push_back(alphabet[(group >> 12) & 0x3f]);
+        out.push_back(alphabet[(group >> 18u) & 0x3fu]);
+        out.push_back(alphabet[(group >> 12u) & 0x3fu]);
         out.push_back('=');
         out.push_back('=');
     } else if (remaining == 2) {
         const std::uint32_t group =
             static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes[offset]))
-                << 16 |
+                << 16u |
             static_cast<std::uint32_t>(
                 static_cast<std::uint8_t>(bytes[offset + 1]))
-                << 8;
+                << 8u;
 
-        out.push_back(alphabet[(group >> 18) & 0x3f]);
-        out.push_back(alphabet[(group >> 12) & 0x3f]);
-        out.push_back(alphabet[(group >> 6) & 0x3f]);
+        out.push_back(alphabet[(group >> 18u) & 0x3fu]);
+        out.push_back(alphabet[(group >> 12u) & 0x3fu]);
+        out.push_back(alphabet[(group >> 6u) & 0x3fu]);
         out.push_back('=');
     }
 
@@ -106,7 +106,7 @@ bool base64_decode(std::string_view text, std::string &out_bytes) {
             return false;
         }
 
-        group = (group << 6) | static_cast<std::uint32_t>(value);
+        group = (group << 6u) | static_cast<std::uint32_t>(value);
         bits += 6;
 
         if (bits >= 8) {

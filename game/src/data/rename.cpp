@@ -62,7 +62,7 @@ std::string_view character_rename(store &data, std::size_t index,
     }
 
     if (moved) {
-        rewrite_character_paths(target, old_id, value);
+        rewrite_character_paths(target, {old_id, value});
         target.id = value;
     }
 
@@ -138,7 +138,7 @@ std::string_view map_rename(store &data, std::size_t index,
     }
 
     if (moved) {
-        rewrite_map_paths(target, old_id, value);
+        rewrite_map_paths(target, {old_id, value});
         target.id = value;
     }
 
@@ -213,7 +213,7 @@ std::string_view script_rename(store &data, std::size_t index,
     }
 
     if (moved) {
-        rewrite_script_voice_paths(target, old_id, value);
+        rewrite_script_voice_paths(target, {old_id, value});
         target.id = value;
     }
 

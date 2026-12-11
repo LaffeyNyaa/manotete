@@ -39,8 +39,13 @@ TEST_CASE("digest memos survive their own file format", "[digest_memo]") {
         const auto bytes = digest_memo_encode(source);
         const auto parsed = digest_memo_decode(bytes.data(), bytes.size());
         REQUIRE(parsed.has_value());
-        REQUIRE(parsed->size == source.size);
-        REQUIRE(parsed->digest == source.digest);
+
+        // A real branch is what the tidy guard analysis understands; a Catch
+        // assertion macro alone never proves the optional filled.
+        if (parsed) {
+            REQUIRE(parsed->size == source.size);
+            REQUIRE(parsed->digest == source.digest);
+        }
     }
 
     SECTION("decoding rejects data it did not write") {

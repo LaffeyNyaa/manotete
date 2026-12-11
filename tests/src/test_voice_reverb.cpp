@@ -22,7 +22,7 @@ std::vector<float> render(voice_reverb &reverb, std::size_t frames) {
     std::ranges::generate(wet, [&reverb] {
         float left = 0.0f;
         float right = 0.0f;
-        reverb.frame(left, right);
+        reverb.frame({left, right});
         return left;
     });
 
@@ -31,8 +31,14 @@ std::vector<float> render(voice_reverb &reverb, std::size_t frames) {
 
 double energy(const std::vector<float> &wet, std::size_t begin,
               std::size_t end) {
+    // Explicit difference_type: size_t must not narrow silently into it.
+    const auto offset = [](std::size_t index) {
+        return static_cast<std::ptrdiff_t>(index);
+    };
+
     return std::transform_reduce(
-        wet.begin() + begin, wet.begin() + end, 0.0, std::plus{},
+        wet.begin() + offset(begin), wet.begin() + offset(end), 0.0,
+        std::plus{},
 
         [](float sample) { return static_cast<double>(sample) * sample; });
 }
