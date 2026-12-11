@@ -3,6 +3,7 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <vector>
 
@@ -25,8 +26,8 @@ struct audio_state {
     std::deque<voice_channel> channels;
     std::array<float, 3> listener_position{};
     float listener_yaw = 0.0f;
-    int listener_scene = -1;
-    bool listener_indoor_echo = false;
+    std::uint64_t listener_context = 0;
+    voice_rule rule;
     float music_volume = 0.05f;
     float voice_volume = 1.0f;
     voice_reverb reverb;

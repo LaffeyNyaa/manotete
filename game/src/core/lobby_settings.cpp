@@ -21,7 +21,7 @@ void store_lobby_settings(state &game) {
     std::ranges::transform(game.lobby.prepared_roles,
                            std::back_inserter(game.settings.lobby_roles),
                            [](const host_role &entry) {
-                               engine::core::lobby_role stored;
+                               core::lobby_role stored;
                                stored.character_id = entry.character_id;
                                stored.unique = entry.unique;
                                return stored;
@@ -58,7 +58,7 @@ bool remap_lobby_character(state &game, std::string_view old_id,
         changed = true;
     }
 
-    for (engine::core::lobby_role &role : game.settings.lobby_roles) {
+    for (core::lobby_role &role : game.settings.lobby_roles) {
         if (matches(role.character_id, old_id)) {
             role.character_id = std::string(new_id);
             changed = true;
@@ -76,6 +76,6 @@ bool remap_lobby_character(state &game, std::string_view old_id,
 
 void save_settings(state &game) {
     store_lobby_settings(game);
-    engine::core::save(game.settings, game.settings_path);
+    core::save(game.settings, game.settings_path);
 }
 } // namespace manotete::game::core

@@ -18,6 +18,7 @@
 #include "manotete/game/play/room_history_internal.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/play/voice_rules.h"
 
 namespace manotete::game::play {
 namespace {
@@ -223,7 +224,7 @@ bool audible(const room &target, std::int32_t source_scene,
     };
 
     const engine::media::voice_gains gains =
-        engine::media::compute_voice_gains(source.position, at_listener, 1.0f);
+        compute_voice_gains(source.position, at_listener, 1.0f);
 
     return gains.left > 0.0f || gains.right > 0.0f;
 }
@@ -251,8 +252,7 @@ bool floor_separated(const room &target, std::int32_t source_scene,
     const scene &listener =
         target.map.scenes[static_cast<std::size_t>(listener_scene)];
 
-    return engine::media::voice_floor_blocked(source.position,
-                                              listener.position);
+    return voice_floor_blocked(source.position, listener.position);
 }
 
 std::vector<player> apply_room_state(room &target,

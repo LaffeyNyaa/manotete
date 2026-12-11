@@ -8,6 +8,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/replay_state.h"
 
@@ -48,23 +49,26 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
         scene = std::max<std::int32_t>(room.current_scene(), 0);
     }
 
-    const float *origin = nullptr;
     const std::array<float, 3> silence{};
-    bool indoor_echo = false;
+    std::array<float, 3> position = silence;
+    play::voice_context context = {scene, false};
 
     if (scene >= 0 &&
         static_cast<std::size_t>(scene) < room.map.scenes.size()) {
         const play::scene &source_scene =
             room.map.scenes[static_cast<std::size_t>(scene)];
 
-        origin = source_scene.position.data();
-        indoor_echo = source_scene.indoor_echo;
-    } else {
-        origin = silence.data();
+        position = source_scene.position;
+        context = {scene, source_scene.indoor_echo};
     }
 
-    audio->append_voice(voice.speaker, voice.utterance, *chunk, origin, true,
-                        scene, indoor_echo, owner);
+    const engine::media::voice_pose source = {
+        .position = position,
+        .context = play::pack_voice_context(context),
+    };
+
+    audio->append_voice(voice.speaker, voice.utterance, *chunk, source, true,
+                        owner);
 }
 
 bool append_history_voice(engine::media::audio *audio,

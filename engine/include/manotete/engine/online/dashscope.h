@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/core/term.h"
 #include "manotete/engine/online/http.h"
+#include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/online/translation.h"
 
 namespace manotete::engine::online {
@@ -41,10 +41,6 @@ struct voice_enrollment {
     std::string target_model;
     std::string prefix;
 };
-
-using core::dashscope_mt_model_id;
-using core::dashscope_provider_id;
-using core::dashscope_tts_model_id;
 
 inline constexpr std::string_view dashscope_tts_flash_model_id =
     "cosyvoice-v3.5-flash";

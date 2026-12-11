@@ -1,4 +1,4 @@
-#include "manotete/engine/core/settings.h"
+#include "manotete/game/core/settings.h"
 
 #include <algorithm>
 #include <iterator>
@@ -12,18 +12,29 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/platform/file.h"
 
 #include "locales_embedded.h"
 
-namespace manotete::engine::core {
+namespace manotete::game::core {
 namespace {
 using json = nlohmann::ordered_json;
 
+using engine::online::dashscope_mt_model_id;
+using engine::online::dashscope_provider_id;
+using engine::online::dashscope_tts_model_id;
+using engine::online::deepseek_provider_id;
+using engine::online::fishaudio_provider_id;
+using engine::online::fishaudio_tts_model_id;
+using engine::online::tokenhub_mt_model_id;
+using engine::online::tokenhub_provider_id;
+
+namespace i18n = engine::i18n;
+
 /** The chat model each provider falls back to while none is stored. The
-    dropdown tables live in the game UI, so the engine pins only each
+    dropdown tables live in the game UI, so settings pin only each
     provider's first chat model. */
 constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
 
@@ -62,7 +73,7 @@ void reset_unknown_provider(std::string &provider,
 
     const std::string detail = std::string(reset.field) + ": " + provider;
 
-    log_warning(i18n::key::logUnexpectedError, detail.c_str());
+    engine::core::log_warning(i18n::key::logUnexpectedError, detail.c_str());
 
     provider.assign(reset.fallback);
 }
@@ -119,7 +130,7 @@ bool load(settings &target, const std::string &path) {
     std::string text;
 
     try {
-        text = platform::file::read_text(path);
+        text = engine::platform::file::read_text(path);
     } catch (const std::runtime_error &) {
         return false;
     }
@@ -397,7 +408,7 @@ bool save(const settings &source, const std::string &path) {
 
         root["lobby_servers"] = servers;
 
-        platform::file::write_atomic_text(path, root.dump(4));
+        engine::platform::file::write_atomic_text(path, root.dump(4));
         return true;
     } catch (const nlohmann::json::exception &) {
         return false;
@@ -405,4 +416,4 @@ bool save(const settings &source, const std::string &path) {
         return false;
     }
 }
-} // namespace manotete::engine::core
+} // namespace manotete::game::core

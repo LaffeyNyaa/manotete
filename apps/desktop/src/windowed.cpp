@@ -14,6 +14,7 @@
 #include "manotete/engine/platform/app.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/core/controller.h"
+#include "manotete/game/play/voice_rules.h"
 
 #ifdef _WIN32
 #include "manotete/apps/console_attach.h"
@@ -52,6 +53,8 @@ int run_windowed(const command_line &args) {
     }
 
     manotete::engine::media::audio audio;
+
+    audio.set_rule(manotete::game::play::make_voice_rule());
 
     manotete::game::core::controller::config game_config;
     game_config.app = app.get();

@@ -13,11 +13,11 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/settings.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/assets/voice.h"
 #include "manotete/game/core/headless.h"
+#include "manotete/game/core/settings.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/protocol.h"
@@ -103,7 +103,7 @@ void fill_room(state &game, std::size_t map_index) {
     lobby.host_roles = game.settings.lobby_host_roles;
     lobby.bots = game.settings.bots;
 
-    for (const engine::core::lobby_role &saved : game.settings.lobby_roles) {
+    for (const core::lobby_role &saved : game.settings.lobby_roles) {
         for (const data::character &character_data : game.data->characters()) {
             if (character_data.id != saved.character_id) {
                 continue;

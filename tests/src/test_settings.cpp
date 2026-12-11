@@ -3,33 +3,36 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "manotete/engine/core/settings.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/tokenhub.h"
+#include "manotete/game/core/settings.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-namespace core = manotete::engine::core;
 namespace online = manotete::engine::online;
 namespace tests = manotete::tests;
+using manotete::game::core::load;
+using manotete::game::core::lobby_server_limit;
+using manotete::game::core::save;
+using manotete::game::core::settings;
 } // namespace
 
 TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
     const tests::temp_dir temp;
     const auto path = temp.path() + "/settings.json";
-    core::settings loaded;
+    settings loaded;
 
     SECTION("defaults come from the default providers") {
-        const auto defaults = core::defaults();
+        const auto defaults = manotete::game::core::defaults();
         REQUIRE(defaults.online_tts_provider == online::dashscope_provider_id);
         REQUIRE(defaults.online_tts_model == online::dashscope_tts_model_id);
         REQUIRE(defaults.bots_model == "qwen3.8-flash");
     }
 
     SECTION("save and load keep the stored values") {
-        core::settings saved;
+        settings saved;
         saved.nickname = "小雪";
         saved.language = "en";
         saved.lobby_port = 23456;
@@ -37,9 +40,9 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         saved.lobby_servers = {
             {"b.example:2", "Second"}, {"", "NoAddress"}, {"a.example:1", ""}};
 
-        REQUIRE(core::save(saved, path));
+        REQUIRE(save(saved, path));
 
-        REQUIRE(core::load(loaded, path));
+        REQUIRE(load(loaded, path));
         REQUIRE(loaded.nickname == "小雪");
         REQUIRE(loaded.language == "en");
         REQUIRE(loaded.lobby_port == 23456);
@@ -52,21 +55,20 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         tests::write_file(path, "{\"lobby_port\": 4321}");
         loaded.nickname = "keep";
         loaded.lobby_port = 13131;
-        REQUIRE(core::load(loaded, path));
+        REQUIRE(load(loaded, path));
         REQUIRE(loaded.lobby_port == 4321);
         REQUIRE(loaded.nickname == "keep");
         tests::write_file(path, "not json at all");
-        REQUIRE_FALSE(core::load(loaded, path));
+        REQUIRE_FALSE(load(loaded, path));
         REQUIRE(loaded.lobby_port == 4321);
 
-        REQUIRE_FALSE(
-            core::load(loaded, temp.path() + "/missing/settings.json"));
+        REQUIRE_FALSE(load(loaded, temp.path() + "/missing/settings.json"));
 
         tests::write_file(path, "{\"display_mode\": \"fullscreen\","
                                 " \"lobby_port\": true,"
                                 " \"voice_synthesis\": 1}");
 
-        REQUIRE(core::load(loaded, path));
+        REQUIRE(load(loaded, path));
         REQUIRE(loaded.lobby_port == 4321);
         REQUIRE_FALSE(loaded.voice_synthesis);
     }
@@ -76,14 +78,14 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
             path,
             R"({"online_tts_provider":"fish-audio","online_tts_model":""})");
 
-        REQUIRE(core::load(loaded, path));
+        REQUIRE(load(loaded, path));
         REQUIRE(loaded.online_tts_provider == online::fishaudio_provider_id);
         REQUIRE(loaded.online_tts_model == online::fishaudio_tts_model_id);
 
         tests::write_file(path, R"({"bots_provider":"tokenhub-cn-guangzhou"})");
 
-        core::settings bots;
-        REQUIRE(core::load(bots, path));
+        settings bots;
+        REQUIRE(load(bots, path));
         REQUIRE(bots.bots_model == "hy4-flash");
     }
 
@@ -93,15 +95,14 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
                                 "\"name\":7},\"not an object\","
                                 "{\"address\":\"\"},{\"address\":\"ok:2\"}]}");
 
-        REQUIRE(core::load(loaded, path));
+        REQUIRE(load(loaded, path));
         REQUIRE(loaded.lobby_servers.size() == 2);
         REQUIRE(loaded.lobby_servers[0].address == "ok:1");
         REQUIRE(loaded.lobby_servers[1].address == "ok:2");
 
         std::string payload;
 
-        for (std::size_t index = 0; index < core::lobby_server_limit + 3;
-             ++index) {
+        for (std::size_t index = 0; index < lobby_server_limit + 3; ++index) {
             payload +=
                 (index == 0 ? "" : ",") +
                 ("{\"address\":\"host" + std::to_string(index) + ":1\"}");
@@ -109,11 +110,11 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
 
         tests::write_file(path, "{\"lobby_servers\":[" + payload + "]}");
 
-        core::settings capped;
-        REQUIRE(core::load(capped, path));
-        REQUIRE(capped.lobby_servers.size() == core::lobby_server_limit);
+        settings capped;
+        REQUIRE(load(capped, path));
+        REQUIRE(capped.lobby_servers.size() == lobby_server_limit);
 
         REQUIRE(capped.lobby_servers.back().address ==
-                "host" + std::to_string(core::lobby_server_limit - 1) + ":1");
+                "host" + std::to_string(lobby_server_limit - 1) + ":1");
     }
 }

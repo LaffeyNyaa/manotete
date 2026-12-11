@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include <SDL3/SDL.h>
 
@@ -117,20 +118,19 @@ void audio::set_voice_volume(float volume) {
     audio_detail::set_voice_volume(impl_->state, volume);
 }
 
-void audio::set_listener(const voice_listener &listener, int listener_scene,
-                         bool listener_indoor_echo) {
-    audio_detail::set_listener(impl_->state, listener, listener_scene,
-                               listener_indoor_echo);
+void audio::set_rule(voice_rule rule) {
+    audio_detail::set_rule(impl_->state, std::move(rule));
+}
+
+void audio::set_listener(const voice_listener &listener) {
+    audio_detail::set_listener(impl_->state, listener);
 }
 
 void audio::append_voice(std::uint32_t speaker, std::uint32_t utterance,
-                         const clip &chunk, const float source_position[3],
-                         bool last, int source_scene, bool source_indoor_echo,
+                         const clip &chunk, const voice_pose &source, bool last,
                          const void *owner) {
     audio_detail::append_voice(impl_->state, {speaker, utterance}, chunk,
-
-                               source_position, last, source_scene,
-                               source_indoor_echo, owner);
+                               source, last, owner);
 }
 
 void audio::append_dry_voice(const clip &chunk, const void *owner) {

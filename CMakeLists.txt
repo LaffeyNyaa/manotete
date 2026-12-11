@@ -224,7 +224,6 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/core/digest_memo.cpp
     engine/src/core/hash.cpp
     engine/src/core/log.cpp
-    engine/src/core/settings.cpp
     engine/src/core/sha256.cpp
     engine/src/core/task.cpp
     engine/src/core/utf8.cpp
@@ -374,6 +373,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/core/recording_flow.cpp
     game/src/core/screen_flow.cpp
     game/src/core/script_package_flow.cpp
+    game/src/core/settings.cpp
     game/src/core/state.cpp
     game/src/data/entity_paths.cpp
     game/src/data/library_index.cpp
@@ -474,6 +474,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/recording/playback_output.cpp
     game/src/recording/playback_timeline.cpp
     game/src/play/rules.cpp
+    game/src/play/voice_rules.cpp
     game/src/script/package.cpp
     game/src/script/package_import.cpp
     game/src/script/package_json.cpp

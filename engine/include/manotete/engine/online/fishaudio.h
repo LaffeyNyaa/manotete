@@ -8,13 +8,10 @@
 #include <string>
 #include <string_view>
 
-#include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/online/http.h"
+#include "manotete/engine/online/online_providers.h"
 
 namespace manotete::engine::online {
-using core::fishaudio_provider_id;
-using core::fishaudio_tts_model_id;
-
 inline constexpr std::array<std::string_view, 5> fishaudio_tts_model_ids = {
     fishaudio_tts_model_id, "s2.1-pro", "s2.1-pro-free", "s2-pro", "drama-3"};
 

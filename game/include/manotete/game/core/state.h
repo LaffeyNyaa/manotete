@@ -14,13 +14,13 @@
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/core/settings.h"
 #include "manotete/engine/core/task.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/app.h"
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/core/controller.h"
+#include "manotete/game/core/settings.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/ui/about.h"
@@ -334,7 +334,7 @@ struct state {
     std::unique_ptr<manotete::game::assets::cache> assets;
     engine::media::audio *audio = nullptr;
     std::unique_ptr<manotete::game::data::store> data;
-    engine::core::settings settings;
+    struct settings settings;
     std::array<char, net::name_capacity> nickname_buffer{};
     std::string settings_path;
     bool translation_available = false;

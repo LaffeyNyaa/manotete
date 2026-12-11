@@ -9,20 +9,26 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_state.h"
 #include "manotete/engine/media/audio_voice.h"
+#include "manotete/game/play/voice_rules.h"
 
 namespace {
 using manotete::engine::media::clip;
-using manotete::engine::media::compute_voice_gains;
-using manotete::engine::media::voice_floor_blocked;
+using manotete::engine::media::reverb_send;
 using manotete::engine::media::voice_gains;
+using manotete::engine::media::voice_pose;
 using manotete::engine::media::audio_detail::append_voice;
 using manotete::engine::media::audio_detail::audio_state;
+using manotete::engine::media::audio_detail::voice_utterance;
+using manotete::game::play::compute_voice_gains;
+using manotete::game::play::make_voice_rule;
+using manotete::game::play::pack_voice_context;
+using manotete::game::play::voice_floor_blocked;
 using position = std::array<float, 3>;
 const float centre = std::sqrt(0.5f);
 position make_position(float x, float y, float z) { return {x, y, z}; }
 } // namespace
 
-TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
+TEST_CASE("the voice rule mixes volume, distance, floor and pan",
           "[voice_gains]") {
     const position listener = make_position(0.0f, 0.0f, 0.0f);
 
@@ -99,20 +105,55 @@ TEST_CASE("compute_voice_gains mixes volume, distance, floor and pan",
         audio_state s;
         s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
         const void *owner = &s;
-        const position &origin = listener;
+        const voice_pose origin = {.position = listener};
         clip chunk;
         chunk.sample_rate = 0;
         chunk.samples = {0.5f};
-        append_voice(s, {1, 7}, chunk, origin.data(), true, -1, false, owner);
+        append_voice(s, {1, 7}, chunk, origin, true, owner);
         REQUIRE(s.channels.empty());
         chunk.sample_rate = 48000;
-        append_voice(s, {1, 7}, chunk, origin.data(), false, -1, false, owner);
+        append_voice(s, {1, 7}, chunk, origin, false, owner);
         REQUIRE(s.channels.size() == 1);
         REQUIRE(s.channels.front().utterances.size() == 1);
         REQUIRE_FALSE(s.channels.front().utterances.front().ended);
         clip closing;
         closing.sample_rate = 0;
-        append_voice(s, {1, 7}, closing, origin.data(), true, -1, false, owner);
+        append_voice(s, {1, 7}, closing, origin, true, owner);
         REQUIRE(s.channels.front().utterances.front().ended);
+    }
+
+    SECTION("a mixer with no rule installed sounds centered and dry") {
+        audio_state s;
+        s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
+        s.voice_volume = 0.5f;
+        clip chunk;
+        chunk.sample_rate = 48000;
+        chunk.samples = {0.5f};
+        append_voice(s, {1, 7}, chunk, {.position = listener}, false, &s);
+        const voice_utterance &u = s.channels.front().utterances.front();
+        REQUIRE(u.target.left == Catch::Approx(0.5f * centre).margin(1e-6f));
+        REQUIRE(u.target.right == Catch::Approx(u.target.left).margin(1e-6f));
+        REQUIRE(u.send == reverb_send::Dry);
+    }
+
+    SECTION("the installed rule answers once for gains and send") {
+        audio_state s;
+        s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
+        s.rule = manotete::game::play::make_voice_rule();
+
+        const voice_pose upstairs = {
+            .position = make_position(0.0f, 1.6f, 0.0f),
+            .context = pack_voice_context({1, false}),
+        };
+
+        s.listener_context = pack_voice_context({0, false});
+        clip chunk;
+        chunk.sample_rate = 48000;
+        chunk.samples = {0.5f};
+        append_voice(s, {1, 7}, chunk, upstairs, false, &s);
+        const voice_utterance &u = s.channels.front().utterances.front();
+        REQUIRE(u.target.left == 0.0f);
+        REQUIRE(u.target.right == 0.0f);
+        REQUIRE(u.send == reverb_send::Wall);
     }
 }

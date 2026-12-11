@@ -25,6 +25,7 @@
 #include "manotete/game/play/music.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/playback_audio.h"
@@ -323,14 +324,28 @@ void playback::impl::apply_listener() {
         const play::scene &entry =
             room.map.scenes[static_cast<std::size_t>(camera_scene)];
 
-        game->audio->set_listener({entry.position, entry.yaw}, camera_scene,
-                                  entry.indoor_echo);
+        const std::uint64_t context =
+            play::pack_voice_context({camera_scene, entry.indoor_echo});
+
+        const engine::media::voice_listener listener = {
+            .position = entry.position,
+            .yaw = entry.yaw,
+            .context = context,
+        };
+
+        game->audio->set_listener(listener);
 
         return;
     }
 
     const std::array<float, 3> origin{};
-    game->audio->set_listener({origin, 0.0f}, -1, false);
+
+    const engine::media::voice_listener listener = {
+        .position = origin,
+        .context = play::pack_voice_context({-1, false}),
+    };
+
+    game->audio->set_listener(listener);
 }
 
 /** Reconciles the audible track with the recording. A `forced` call skips the

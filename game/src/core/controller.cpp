@@ -9,7 +9,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/core/settings.h"
 #include "manotete/engine/core/task.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/inference/bridge.h"
@@ -17,11 +16,13 @@
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/file_dialogs.h"
 #include "manotete/game/core/screen_flow.h"
+#include "manotete/game/core/settings.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/music.h"
+#include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
@@ -59,8 +60,8 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     engine::platform::paths paths;
     game.settings_path = paths.user_join("settings.json");
-    game.settings = engine::core::defaults();
-    engine::core::load(game.settings, game.settings_path);
+    game.settings = core::defaults();
+    core::load(game.settings, game.settings_path);
     engine::i18n::set_language(game.settings.language);
     game.settings.language = std::string(engine::i18n::language());
 
@@ -74,7 +75,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     // machine without the local translation model never reverts to it.
     if (!game.translation_available && !game.settings.online_mt) {
         game.settings.online_mt = true;
-        engine::core::save(game.settings, game.settings_path);
+        core::save(game.settings, game.settings_path);
     }
 
     apply_title(game);
@@ -125,7 +126,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     game.lobby.host_roles = game.settings.lobby_host_roles;
     game.lobby.bots = game.settings.bots;
 
-    for (const engine::core::lobby_role &saved : game.settings.lobby_roles) {
+    for (const core::lobby_role &saved : game.settings.lobby_roles) {
         for (const data::character &character_data : game.data->characters()) {
             if (character_data.id != saved.character_id) {
                 continue;
@@ -240,8 +241,10 @@ void controller::update(int width, int height, int pixel_width,
                     game.session->map
                         .scenes[static_cast<std::size_t>(self->info.scene)];
 
-                game.audio->set_listener({scene.position, scene.yaw},
-                                         self->info.scene, scene.indoor_echo);
+                const std::uint64_t context = play::pack_voice_context(
+                    {self->info.scene, scene.indoor_echo});
+
+                game.audio->set_listener({scene.position, scene.yaw, context});
             }
 
             if (game.audio != nullptr && game.music != nullptr) {

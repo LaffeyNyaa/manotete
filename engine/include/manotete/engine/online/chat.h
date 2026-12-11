@@ -4,11 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "manotete/engine/core/online_providers.h"
+#include "manotete/engine/online/online_providers.h"
 
 namespace manotete::engine::online {
-using core::deepseek_provider_id;
-
 /** One tool the model may call; `parameters_json` holds the JSON schema
     object text sent with the request. */
 struct chat_tool {

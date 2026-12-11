@@ -11,6 +11,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/play/voice_rules.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/state.h"
 
@@ -101,9 +102,12 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
 
     game.audio->stop_voices(&preview_voice_owner);
 
-    const engine::media::voice_listener listener;
+    const std::uint64_t context =
+        play::pack_voice_context({scene.index, scene.indoor_echo});
 
-    game.audio->set_listener(listener, scene.index, scene.indoor_echo);
+    const engine::media::voice_listener listener = {.context = context};
+
+    game.audio->set_listener(listener);
 
     state.voice_source_scene = scene.index;
 
@@ -149,12 +153,16 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
         state.voice_pending = false;
 
         if (job->ok && game.audio != nullptr) {
-            const float position[3] = {0.0f, 0.0f, 0.0f};
+            const std::uint64_t source_context =
+                play::pack_voice_context({state.voice_source_scene, false});
+
+            const engine::media::voice_pose source = {
+                .context = source_context,
+            };
 
             game.audio->append_voice(
                 preview_speaker, static_cast<std::uint32_t>(state.voice_token),
-                job->clip, position, true, state.voice_source_scene, false,
-                &preview_voice_owner);
+                job->clip, source, true, &preview_voice_owner);
 
             state.voice_remaining =
                 static_cast<float>(job->clip.frame_count()) /

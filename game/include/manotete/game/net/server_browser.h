@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/engine/core/settings.h"
+#include "manotete/game/core/settings.h"
 
 namespace manotete::game::core {
 struct state;
@@ -16,8 +16,7 @@ struct state;
 namespace manotete::game::net {
 /** No more servers than this may be saved; the settings file and the join list
     share the bound so a hand-edited file cannot grow it without limit. */
-inline constexpr std::size_t max_saved_servers =
-    engine::core::lobby_server_limit;
+inline constexpr std::size_t max_saved_servers = core::lobby_server_limit;
 
 /** The outcome of editing the saved-server list. */
 enum class server_edit { Ok = 0, Invalid, Duplicate, Full };

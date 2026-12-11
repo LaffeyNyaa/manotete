@@ -197,14 +197,14 @@ void open_add_dialog(join_state &view) {
 }
 
 void open_delete_dialog(core::state &game, join_state &view) {
-    const std::vector<engine::core::lobby_server> &servers =
+    const std::vector<core::lobby_server> &servers =
         game.settings.lobby_servers;
 
     if (view.selected >= servers.size()) {
         return;
     }
 
-    const engine::core::lobby_server &entry = servers[view.selected];
+    const core::lobby_server &entry = servers[view.selected];
 
     const std::string label = entry_label(
         game, view.selected, net::probe_status(game, entry.address));
@@ -218,14 +218,14 @@ void open_delete_dialog(core::state &game, join_state &view) {
 }
 
 void join_selected(core::state &game, join_state &view) {
-    const std::vector<engine::core::lobby_server> &servers =
+    const std::vector<core::lobby_server> &servers =
         game.settings.lobby_servers;
 
     if (view.selected >= servers.size()) {
         return;
     }
 
-    const engine::core::lobby_server &entry = servers[view.selected];
+    const core::lobby_server &entry = servers[view.selected];
 
     if (net::probe_status(game, entry.address).reach ==
         net::server_reach::Incompatible) {
@@ -329,7 +329,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
     const rect content = panel.inset(panel_padding);
 
-    const std::vector<engine::core::lobby_server> &servers =
+    const std::vector<core::lobby_server> &servers =
         game.settings.lobby_servers;
 
     rect list_area = content;
@@ -377,7 +377,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
                 continue;
             }
 
-            const engine::core::lobby_server &entry = servers[index];
+            const core::lobby_server &entry = servers[index];
 
             const net::server_probe_status &status =
                 net::probe_status(game, entry.address);

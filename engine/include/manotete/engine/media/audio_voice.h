@@ -15,7 +15,7 @@ struct audio_state;
 inline constexpr float voice_gain_smoothing = 0.25f;
 
 /** One utterance of one speaker, filled chunk by chunk while it streams. The
-    first chunk fixes its source scene so every following chunk of the same
+    first chunk fixes its source pose so every following chunk of the same
     utterance keeps sounding from where it started. */
 struct voice_utterance {
     std::uint32_t id = 0;
@@ -23,16 +23,22 @@ struct voice_utterance {
     int sample_rate = 0;
     double position = 0.0;
     std::array<float, 3> source_position{};
-    int source_scene = -1;
-    bool source_indoor_echo = false;
+    std::uint64_t source_context = 0;
     wall_filter filter;
     voice_gains target;
+
+    /** The send the rule chose for this mix frame. It travels beside the target
+        gains because one rule call answers both, and the reverb needs it once
+        per sample while the gains only need smoothing once per frame. */
+    reverb_send send = reverb_send::Dry;
+
     float gain_left = 0.0f;
     float gain_right = 0.0f;
     bool ended = false;
 
-    /** Centered, non-spatial history playback: it skips the distance gains and
-        the scene echo the room's own voices keep. */
+    /** Centered, non-spatial history playback: it skips the rule's gains and
+        send, so a stored utterance sounds the same wherever the listener
+        stands. */
     bool dry = false;
 };
 
@@ -56,18 +62,18 @@ struct voice_identity {
 };
 
 /** Appends one chunk to the newest utterance that `identity` names under
-    `owner`, or queues a new one; the caller must not hold the lock.
-    `source_scene` is negative when the speaking player's scene is unknown. A
-    channel belongs to one speaker and one owner, so stopping one owner never
-    silences another owner's voice. */
+    `owner`, or queues a new one; the caller must not hold the lock. The first
+    chunk of an utterance pins `source`, whose context is opaque here and only
+    reaches the rule. A channel belongs to one speaker and one owner, so
+    stopping one owner never silences another owner's voice. */
 void append_voice(audio_state &state, const voice_identity &identity,
-                  const clip &chunk, const float source_position[3], bool last,
-                  int source_scene, bool source_indoor_echo, const void *owner);
+                  const clip &chunk, const voice_pose &source, bool last,
+                  const void *owner);
 
 /** Queues one complete already-decoded clip centered from the listener under
-    `owner`; the caller must not hold the lock. It bypasses distance, floor and
-    scene echo, so history playback sounds the same wherever the listener
-    stands, and one owner can stop it without touching a room voice. */
+    `owner`; the caller must not hold the lock. It bypasses the voice rule, so
+    history playback sounds the same wherever the listener stands, and one owner
+    can stop it without touching a room voice. */
 void append_dry_voice(audio_state &state, const clip &chunk, const void *owner);
 
 /** Erases the channels queued under `owner`, or every channel for a null
@@ -79,8 +85,11 @@ void stop_voices(audio_state &state, const void *owner);
 /** Takes the mixer lock, because the callback reads the volume while mixing. */
 void set_voice_volume(audio_state &state, float volume);
 
-/** Sets the listener pose used by every following mix frame. A negative
-    `listener_scene` disables scene-based reverberation. */
-void set_listener(audio_state &state, const voice_listener &listener,
-                  int listener_scene = -1, bool listener_indoor_echo = false);
+/** Takes the mixer lock for the same reason: a rule swapped mid-mix must never
+    be read half-written by the callback. */
+void set_rule(audio_state &state, voice_rule rule);
+
+/** Stores the listener pose, including its opaque context, used by every
+    following mix frame. */
+void set_listener(audio_state &state, const voice_listener &listener);
 } // namespace manotete::engine::media::audio_detail

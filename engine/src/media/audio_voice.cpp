@@ -35,37 +35,6 @@ float limit_voice_sample(float value) {
 }
 } // namespace
 
-bool voice_floor_blocked(const std::array<float, 3> &source_position,
-                         const std::array<float, 3> &listener_position) {
-    return std::lroundf(source_position[1] / voice_floor_height) !=
-           std::lroundf(listener_position[1] / voice_floor_height);
-}
-
-voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
-                                const voice_listener &listener, float volume) {
-    if (voice_floor_blocked(source_position, listener.position)) {
-        return voice_gains{};
-    }
-
-    const float dx = source_position[0] - listener.position[0];
-    const float dy = source_position[1] - listener.position[1];
-    const float dz = source_position[2] - listener.position[2];
-
-    const float sine = std::sin(listener.yaw);
-    const float cosine = std::cos(listener.yaw);
-    const float right = dx * cosine - dz * sine;
-
-    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-
-    const float attenuation =
-        SDL_clamp(1.0f - distance / voice_max_distance, 0.0f, 1.0f);
-
-    const float pan = SDL_clamp(right / (std::fabs(right) + 1.5f), -1.0f, 1.0f);
-
-    return voice_gains{std::sqrt((1.0f - pan) * 0.5f) * attenuation * volume,
-                       std::sqrt((1.0f + pan) * 0.5f) * attenuation * volume};
-}
-
 float voice_loudness_gain(float rms) {
     const double mean = static_cast<double>(rms) * static_cast<double>(rms);
 
@@ -141,21 +110,32 @@ void normalize_voice_clip(float *samples, std::size_t count) {
 
 namespace audio_detail {
 namespace {
-reverb_send select_reverb(const audio_state &state,
-                          const voice_utterance &utterance) {
-    if (utterance.source_scene >= 0 && state.listener_scene >= 0 &&
-        utterance.source_scene != state.listener_scene) {
-        return utterance.source_indoor_echo ? reverb_send::WallIndoor
-                                            : reverb_send::Wall;
+/** The listener the rule is asked about, taken from what the game last set. */
+voice_listener current_listener(const audio_state &state) {
+    return voice_listener{state.listener_position, state.listener_yaw,
+                          state.listener_context};
+}
+
+/** What one utterance should sound like this mix frame. The rule answers with
+    gains at unit volume, so the mixer applies its own Voice volume here and a
+    volume change never reruns the rule. With no rule installed the mixer cannot
+    know where anything is, so a voice still sounds centered at the listener and
+    dry rather than falling silent. */
+voice_acoustics acoustic_for(const audio_state &state, const voice_pose &source,
+                             const voice_listener &listener) {
+    voice_acoustics acoustics;
+
+    if (state.rule != nullptr) {
+        acoustics = state.rule(source, listener);
+    } else {
+        const float centre = std::sqrt(0.5f);
+        acoustics = voice_acoustics{{centre, centre}, reverb_send::Dry};
     }
 
-    if (utterance.source_scene >= 0 &&
-        utterance.source_scene == state.listener_scene &&
-        state.listener_indoor_echo) {
-        return reverb_send::Indoor;
-    }
+    acoustics.gains.left *= state.voice_volume;
+    acoustics.gains.right *= state.voice_volume;
 
-    return reverb_send::Dry;
+    return acoustics;
 }
 
 bool render_voice_frame(audio_state &state, voice_channel &channel,
@@ -220,7 +200,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
         utterance.position += ratio;
 
         const reverb_send mode =
-            utterance.dry ? reverb_send::Dry : select_reverb(state, utterance);
+            utterance.dry ? reverb_send::Dry : utterance.send;
 
         const float mono_gain =
             0.5f * (utterance.gain_left + utterance.gain_right);
@@ -248,19 +228,22 @@ void set_voice_volume(audio_state &state, float volume) {
     state.voice_volume = SDL_clamp(volume, 0.0f, 1.0f);
 }
 
-void set_listener(audio_state &state, const voice_listener &listener,
-                  int listener_scene, bool listener_indoor_echo) {
+void set_rule(audio_state &state, voice_rule rule) {
+    const state_guard guard = lock_state(state);
+
+    state.rule = std::move(rule);
+}
+
+void set_listener(audio_state &state, const voice_listener &listener) {
     const state_guard guard = lock_state(state);
 
     state.listener_position = listener.position;
     state.listener_yaw = listener.yaw;
-    state.listener_scene = listener_scene;
-    state.listener_indoor_echo = listener_indoor_echo;
+    state.listener_context = listener.context;
 }
 
 void append_voice(audio_state &state, const voice_identity &identity,
-                  const clip &chunk, const float source_position[3], bool last,
-                  int source_scene, bool source_indoor_echo,
+                  const clip &chunk, const voice_pose &source, bool last,
                   const void *owner) {
     if (state.stream == nullptr ||
         (!chunk.samples.empty() && chunk.sample_rate <= 0) ||
@@ -317,18 +300,14 @@ void append_voice(audio_state &state, const voice_identity &identity,
         created.id = identity.utterance;
         created.samples = chunk.samples;
         created.sample_rate = chunk.sample_rate;
-        created.source_scene = source_scene;
-        created.source_indoor_echo = source_indoor_echo;
+        created.source_position = source.position;
+        created.source_context = source.context;
 
-        created.source_position = {source_position[0], source_position[1],
-                                   source_position[2]};
+        const voice_acoustics acoustics =
+            acoustic_for(state, source, current_listener(state));
 
-        created.target = compute_voice_gains(
-            created.source_position,
-            voice_listener{state.listener_position, state.listener_yaw},
-
-            state.voice_volume);
-
+        created.target = acoustics.gains;
+        created.send = acoustics.send;
         created.ended = last;
         channel->utterances.push_back(std::move(created));
     }
@@ -395,6 +374,8 @@ void stop_voices(audio_state &state, const void *owner) {
 }
 
 void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
+    const voice_listener listener = current_listener(state);
+
     for (voice_channel &channel : state.channels) {
         for (voice_utterance &utterance : channel.utterances) {
             if (utterance.dry) {
@@ -403,11 +384,14 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
                 continue;
             }
 
-            utterance.target = compute_voice_gains(
-                utterance.source_position,
-                voice_listener{state.listener_position, state.listener_yaw},
+            const voice_pose source = {utterance.source_position,
+                                       utterance.source_context};
 
-                state.voice_volume);
+            const voice_acoustics acoustics =
+                acoustic_for(state, source, listener);
+
+            utterance.target = acoustics.gains;
+            utterance.send = acoustics.send;
         }
     }
 

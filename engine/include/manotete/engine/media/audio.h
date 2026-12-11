@@ -3,25 +3,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "manotete/engine/media/reverb.h"
+
 namespace manotete::engine::media {
-/** Maximum distance in metres at which a player's voice is audible. */
-inline constexpr float voice_max_distance = 5.0f;
-
-/** Vertical distance in metres between the scenes' floors. It matches the
-    game's scene floor spacing so the engine can sort a voice and its listener
-    into floors on its own; a ceiling blocks speech completely. */
-inline constexpr float voice_floor_height = 3.0f;
-
-/** Whether a ceiling separates the two positions, which makes the voice
-    inaudible for that listener. The engine keeps its own copy of the rule
-    because it cannot include the game's headers. */
-bool voice_floor_blocked(const std::array<float, 3> &source_position,
-                         const std::array<float, 3> &listener_position);
-
 /** A decoded mono audio clip; samples run at sample_rate. */
 struct clip {
     std::vector<float> samples;
@@ -112,18 +101,43 @@ struct voice_gains {
 
 /** Where a listener stands and which way it faces. The two travel together to
     every spatial gain computation, and bundling them keeps a yaw from ever
-    being passed where a position coordinate belongs. */
+    being passed where a position coordinate belongs. `context` is an opaque
+    token: the mixer never reads it, it only hands it back to the voice rule, so
+    a caller can carry whatever extra facts its own rule needs without the mixer
+    naming them. */
 struct voice_listener {
     std::array<float, 3> position = {};
     float yaw = 0.0f;
+    std::uint64_t context = 0;
 };
 
-/** Computes stereo gains for a voice source in 3D space. A source and a
-    listener separated by a floor return zero gains in both ears. */
-voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
-                                const voice_listener &listener, float volume);
+/** Where one voice source stands, beside the same opaque token a listener
+    carries, so source and listener reach the rule with equal footing. */
+struct voice_pose {
+    std::array<float, 3> position = {};
+    std::uint64_t context = 0;
+};
 
-/** Mixes voice clips in 3D space and plays them through the default device. */
+/** What one voice should sound like to one listener: its stereo gains and the
+    reverberation unit it is sent to. */
+struct voice_acoustics {
+    voice_gains gains;
+    reverb_send send = reverb_send::Dry;
+};
+
+/** The audible rule of one utterance, asked once per mix frame for every voice
+    the mixer holds. Gains are the rule's at unit voice volume; the mixer scales
+    them by its own Voice volume, so a volume change never reruns the rule.
+
+    Runs on the mix thread with the mixer lock held, so it must be a pure
+    function of its two arguments: it may not read game or global state, take
+    the mixer again, allocate slowly or block. */
+using voice_rule = std::function<voice_acoustics(
+    const voice_pose &source, const voice_listener &listener)>;
+
+/** Mixes voice clips in 3D space and plays them through the default device.
+    The mixer itself knows no game rule: which voice reaches which listener, how
+    far it carries and what it echoes through all come from `set_rule`. */
 class audio {
   public:
     audio();
@@ -134,26 +148,30 @@ class audio {
     void set_music_volume(float volume);
     void set_voice_volume(float volume);
 
-    /** Sets the listener pose used for voice attenuation and the scene that
-        decides voice reverberation. A negative `listener_scene` is an unknown
-        local scene and disables reverberation. */
-    void set_listener(const voice_listener &listener, int listener_scene = -1,
-                      bool listener_indoor_echo = false);
+    /** Installs the rule that turns each queued voice into gains and a reverb
+        send, replacing any previous one. Takes the mixer lock, so a rule may be
+        swapped while voices sound. An empty rule falls back to a centered voice
+        at the listener sent dry, which keeps a caller that installs no rule
+        audible instead of silent. */
+    void set_rule(voice_rule rule);
+
+    /** Sets the listener pose, including the opaque context the rule reads,
+        used for every following mix frame. */
+    void set_listener(const voice_listener &listener);
 
     /** Queues one chunk of `utterance` for `speaker` under `owner`. Chunks play
         in arrival order, a speaker's utterances play one after another while
         different speakers mix, and `last` or an empty chunk closes the
-        utterance. A voice from another scene is heard through a wall;
-        `source_indoor_echo` keeps that muffle and adds the source scene's
-        indoor reverb. Only the token that queued a voice may stop it, so a
-        teardown never silences another owner's voice. */
+        utterance. The first chunk of an utterance pins `source`, so every later
+        chunk of it keeps sounding from where it started even if the speaker has
+        moved on. Only the token that queued a voice may stop it, so a teardown
+        never silences another owner's voice. */
     void append_voice(std::uint32_t speaker, std::uint32_t utterance,
-                      const clip &chunk, const float source_position[3],
-                      bool last, int source_scene, bool source_indoor_echo,
+                      const clip &chunk, const voice_pose &source, bool last,
                       const void *owner);
 
     /** Plays one already-decoded clip centered from the listener at the Voice
-        volume, without distance, floor or indoor echo. The history panel uses
+        volume, bypassing the installed rule entirely. The history panel uses
         it so a stored utterance sounds the same wherever the listener stands;
         `owner` keeps the clip apart from the room's spatial voices, so stopping
         it never silences them. */

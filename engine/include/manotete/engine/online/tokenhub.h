@@ -7,14 +7,11 @@
 #include <string>
 #include <string_view>
 
-#include "manotete/engine/core/online_providers.h"
 #include "manotete/engine/core/term.h"
+#include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/online/translation.h"
 
 namespace manotete::engine::online {
-using core::tokenhub_mt_model_id;
-using core::tokenhub_provider_id;
-
 /** Balanced translation model of the TokenHub service. */
 inline constexpr std::string_view tokenhub_mt_plus_model_id = "hy-mt3-plus";
 

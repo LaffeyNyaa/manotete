@@ -1,11 +1,11 @@
 #include <memory>
 #include <string>
 
-#include "manotete/engine/core/settings.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/paths.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/headless.h"
+#include "manotete/game/core/settings.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
@@ -28,8 +28,8 @@ void load_user_data(state &game) {
 
     game.data = std::make_unique<data::store>(paths.user());
     game.settings_path = paths.user_join(settings_file_name);
-    game.settings = engine::core::defaults();
-    engine::core::load(game.settings, game.settings_path);
+    game.settings = core::defaults();
+    core::load(game.settings, game.settings_path);
 
     engine::i18n::set_language(game.settings.language);
     game.settings.language = std::string(engine::i18n::language());
@@ -41,7 +41,7 @@ void load_user_data(state &game) {
     }
 
     if (renamed) {
-        engine::core::save(game.settings, game.settings_path);
+        core::save(game.settings, game.settings_path);
     }
 }
 } // namespace manotete::game::core

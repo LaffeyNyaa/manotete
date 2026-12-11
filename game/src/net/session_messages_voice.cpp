@@ -11,6 +11,7 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_messages_internal.h"
 #include "manotete/game/play/presentation.h"
+#include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::net {
@@ -115,9 +116,14 @@ void handle_chat_message(session &session_data, std::uint32_t type,
         const session_scene &source =
             session_data.map.scenes[static_cast<std::size_t>(scene)];
 
+        const engine::media::voice_pose source_pose = {
+            .position = source.position,
+            .context = play::pack_voice_context({scene, source.indoor_echo}),
+        };
+
         session_data.game->audio->append_voice(
-            message->speaker, message->utterance, clip, source.position.data(),
-            last, scene, source.indoor_echo, session_data.game->session.get());
+            message->speaker, message->utterance, clip, source_pose, last,
+            session_data.game->session.get());
 
         break;
     }

@@ -11,6 +11,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/reverb.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/play/voice_rules.h"
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
@@ -41,7 +42,7 @@ mix_status mix_soundtrack(const export_plan &plan,
     const std::size_t total_frames =
         static_cast<std::size_t>(timeline.frame_count) * frames_per_video_frame;
 
-    const engine::media::voice_gains gains = engine::media::compute_voice_gains(
+    const engine::media::voice_gains gains = play::compute_voice_gains(
         {0.0f, 0.0f, 0.0f}, {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f},
 
         plan.voice_volume);

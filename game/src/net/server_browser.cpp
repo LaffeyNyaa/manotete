@@ -418,12 +418,12 @@ void refresh_saved_servers(core::state &game) {
 
     std::ranges::transform(
         game.settings.lobby_servers |
-            std::views::filter([](const engine::core::lobby_server &entry) {
+            std::views::filter([](const core::lobby_server &entry) {
                 return !entry.address.empty();
             }),
 
         std::back_inserter(addresses),
-        [](const engine::core::lobby_server &entry) { return entry.address; });
+        [](const core::lobby_server &entry) { return entry.address; });
 
     if (addresses.empty()) {
         if (game.server_browser != nullptr) {
@@ -455,7 +455,7 @@ void poll_server_browser(core::state &game) {
 
     bool learned = false;
 
-    for (engine::core::lobby_server &entry : game.settings.lobby_servers) {
+    for (core::lobby_server &entry : game.settings.lobby_servers) {
         const server_probe_status status = probe_status(game, entry.address);
 
         if (status.reach != server_reach::Online || status.name.empty() ||
@@ -502,8 +502,7 @@ std::string server_default_name(const core::state &game, std::size_t index) {
         return {};
     }
 
-    const engine::core::lobby_server &entry =
-        game.settings.lobby_servers[index];
+    const core::lobby_server &entry = game.settings.lobby_servers[index];
 
     if (!entry.name.empty()) {
         return entry.name;
@@ -523,7 +522,7 @@ server_edit add_saved_server(core::state &game, std::string_view address) {
 
     const bool duplicate = std::ranges::any_of(
         game.settings.lobby_servers,
-        [&canonical](const engine::core::lobby_server &entry) {
+        [&canonical](const core::lobby_server &entry) {
             return canonical_server_address(entry.address) == canonical;
         });
 

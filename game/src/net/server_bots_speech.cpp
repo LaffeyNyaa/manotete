@@ -18,6 +18,7 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
+#include "manotete/game/play/voice_rules.h"
 
 namespace manotete::game::net {
 namespace {
@@ -165,7 +166,7 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
     };
 
     const engine::media::voice_gains gains =
-        engine::media::compute_voice_gains(source.position, at_listener, 1.0f);
+        play::compute_voice_gains(source.position, at_listener, 1.0f);
 
     return gains.left > 0.0f || gains.right > 0.0f;
 }
