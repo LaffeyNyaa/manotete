@@ -1,1 +1,1 @@
-Checks: 'bugprone-*,cert-*'
+Checks: 'bugprone-*,cert-*,clang-analyzer-*'

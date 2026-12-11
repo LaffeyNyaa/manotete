@@ -161,16 +161,15 @@ void build_expression_rows(const play::room &room,
         });
 }
 
-/** The tone menu offers every tone the speech model accepts, with the tone the
-    player already picked marked like the active expression. */
+/** The tone menu lists the selectable tones in `data::tts_tone_values`, with
+    the tone the player already picked marked like the active expression. */
 void build_tone_rows(const play_state &state,
                      std::vector<menu_option_row> &rows) {
     std::ranges::transform(
-        std::views::iota(std::size_t{0},
+        std::views::iota(std::size_t{0}, data::tts_tone_values.size()),
 
-                         static_cast<std::size_t>(data::tts_tone::Count)),
         std::back_inserter(rows), [tone = state.tone](std::size_t index) {
-            const auto value = static_cast<data::tts_tone>(index);
+            const auto value = data::tts_tone_values[index];
 
             return menu_option_row{.label =
                                        std::string(data::tts_tone_label(value)),

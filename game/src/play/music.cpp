@@ -216,7 +216,6 @@ music_update_result music_director::update(const play::map &map, int scene,
                     !map.musics[candidate].path.empty() &&
                     map.musics[candidate].id != impl_->failed_id) {
                     desired = candidate;
-                    position = ordinal;
                     result.index = static_cast<std::uint32_t>(ordinal);
                     break;
                 }

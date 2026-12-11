@@ -204,6 +204,143 @@ struct history_layout_view {
 
 /** Which play panels and menus are open, and the view data they need. */
 struct play_state {
+    /** The generation of the newest net notice already consumed into
+        `notices`, so a later pass over the event queue shows nothing twice. */
+    std::uint64_t notice_cursor = 0;
+
+    /** The dropdown lists of the play-script window: they are shared with the
+        open option panel, which is painted after this frame's draw, so the
+        labels outlive the pass that queued it without being copied into it. */
+    std::shared_ptr<const std::vector<std::string>> script_library_options;
+
+    std::shared_ptr<const std::vector<std::string>> script_teleport_options;
+
+    /** The typewriter of the shown utterance and the utterance it belongs to,
+        so a new line restarts the reveal even when its text repeats. */
+    typewriter dialog_typer;
+
+    /** What the play-script window last read from its driver: the entry list,
+        the playing script's name and the details counts line keep their last
+        value and are read again only on a change or on the refresh interval,
+        so a window that stays open through a whole playback does not rebuild
+        them every frame. */
+    std::vector<play::script_entry> script_entries;
+
+    /** Rows captured once on open and held until the fade ends, so a scene
+        change cannot swap the options the player is still looking at. */
+    std::vector<menu_option_row> menu_rows;
+
+    std::vector<play_notice> notices;
+
+    /** The background image of the stage and the path it was resolved from. */
+    std::string background_src;
+
+    /** The play-script window: the script row selected on the left, the library
+        script chosen in the add dialog, and the scene everybody moves to once
+        the playback ends, -1 for none. */
+    std::string script_selected;
+
+    std::string script_add_choice;
+    std::string script_playing_name;
+    std::string script_counts;
+    std::string script_background_src;
+    std::string voice_status_text;
+    std::string voice_status_next;
+
+    /** The typed chat line, the typed admin password, the typed broadcast and
+        the notice text. */
+    std::string chat;
+
+    std::string admin_password;
+    std::string broadcast_text;
+    std::string moderation_notice_text;
+
+    /** The dialog and menu labels, rebuilt into reused buffers every frame. */
+    std::string expression_label;
+
+    std::string tone_label;
+    std::string send_label;
+    std::string elided_label;
+
+    /** Both standing expression images of each player, current first and
+        previous second, by player id. */
+    std::unordered_map<std::uint32_t, std::array<stage_image, 2>> sprites;
+
+    play_stage_snapshot stage_snapshot;
+
+    /** The character card images of the character panel, by player id. */
+    std::unordered_map<std::uint32_t, stage_image> portraits;
+
+    std::unordered_map<std::uint32_t, bot_window_view> bots_views;
+    play_scene_transition transition;
+
+    /** Entry blocks and heights of the history pass, measured once and reused
+        by the draw pass instead of measuring every entry twice or per frame. */
+    history_layout_view history_layout;
+
+    std::array<play_script_actor, net::max_script_actors> script_actors{};
+
+    /** The last live stage frame and the last scene it showed, so a scene
+        switch can fade the outgoing frame before revealing the new one. */
+    int stage_scene = -1;
+
+    int script_teleport = -1;
+    std::uint32_t script_counts_scenes = 0;
+    std::uint32_t script_counts_lines = 0;
+
+    /** Seconds left until the cached reads are taken again; a submitted action
+        sets it to zero so the next frame reflects the room at once. */
+    float script_refresh_delay = 0.0f;
+
+    /** The option menu kept on screen while its fade runs out, so closing a
+        menu fades its buttons instead of dropping them at once. */
+    menu_option_kind menus_kind = menu_option_kind::None;
+
+    /** Width of the widest row label, captured with the rows. */
+    float menu_rows_width = 0.0f;
+
+    /** The expressive delivery the local player's next line asks from the
+        online speech model, kept for the room like the typed text that
+        outlives one utterance. */
+    data::tts_tone tone = data::tts_tone::Default;
+
+    std::uint32_t dialog_generation = 0;
+
+    /** The history utterance this machine plays, so every utterance's button
+        reads Stop while its clip sounds; zero while no history voice plays. */
+    std::uint32_t history_voice_utterance = 0;
+
+    /** The bots window: the bot whose conversation is shown, whether an add
+        still waits for the room's answer, and the denial text still shown. */
+    std::uint32_t bots_selected = 0;
+
+    net::bot_add_reason bots_denial = net::bot_add_reason::None;
+    stage_image background;
+
+    /** The script's own stage image and cast. The background never fades, so a
+        line change cannot show the fill behind it, and the cast is carried
+        between frames so only an actor that really changed moves or fades. */
+    stage_image script_background;
+
+    fade history{0.0f, 0.0f, 5.0f};
+    fade characters{0.0f, 0.0f, 8.0f};
+    fade server{0.0f, 0.0f, 8.0f};
+    fade admin{0.0f, 0.0f, 8.0f};
+    fade admin_login{0.0f, 0.0f, 8.0f};
+    fade kick{0.0f, 0.0f, 8.0f};
+    fade bots{0.0f, 0.0f, 8.0f};
+    fade bots_add{0.0f, 0.0f, 8.0f};
+    fade broadcast{0.0f, 0.0f, 8.0f};
+    fade script{0.0f, 0.0f, 8.0f};
+    fade script_add{0.0f, 0.0f, 8.0f};
+    fade script_delete{0.0f, 0.0f, 8.0f};
+    fade menus{0.0f, 0.0f, menu_fade_speed};
+    fade voice_status{0.0f, 0.0f, 8.0f};
+    fade moderation_notice{0.0f, 0.0f, 6.0f};
+
+    /** The HUD button widths and whether they were measured yet. */
+    hud_metrics hud;
+
     bool history_open = false;
     bool characters_open = false;
     bool server_open = false;
@@ -230,170 +367,26 @@ struct play_state {
 
     bool timeline_was_paused = false;
 
-    /** The background image of the stage and the path it was resolved from. */
-    std::string background_src;
-
-    stage_image background;
-
-    /** Both standing expression images of each player, current first and
-        previous second, by player id. */
-    std::unordered_map<std::uint32_t, std::array<stage_image, 2>> sprites;
-
-    /** The last live stage frame and the last scene it showed, so a scene
-        switch can fade the outgoing frame before revealing the new one. */
-    int stage_scene = -1;
-
-    play_stage_snapshot stage_snapshot;
-    play_scene_transition transition;
-
-    /** The play-script window: the script row selected on the left, the library
-        script chosen in the add dialog, and the scene everybody moves to once
-        the playback ends, -1 for none. */
-    std::string script_selected;
-
-    std::string script_add_choice;
-
-    int script_teleport = -1;
-
-    /** What the play-script window last read from its driver: the entry list,
-        the playing script's name and the details counts line keep their last
-        value and are read again only on a change or on the refresh interval,
-        so a window that stays open through a whole playback does not rebuild
-        them every frame. */
-    std::vector<play::script_entry> script_entries;
-
-    std::string script_playing_name;
-
-    std::string script_counts;
-
-    std::uint32_t script_counts_scenes = 0;
-    std::uint32_t script_counts_lines = 0;
-
-    /** Seconds left until the cached reads are taken again; a submitted action
-        sets it to zero so the next frame reflects the room at once. */
-    float script_refresh_delay = 0.0f;
-
     /** Whether the cached entry list has been read at least once, so a window
         just opened does not draw empty for a frame. */
     bool script_entries_valid = false;
 
-    /** The dropdown lists of the play-script window: they are shared with the
-        open option panel, which is painted after this frame's draw, so the
-        labels outlive the pass that queued it without being copied into it. */
-    std::shared_ptr<const std::vector<std::string>> script_library_options;
-
-    std::shared_ptr<const std::vector<std::string>> script_teleport_options;
-
     /** Whether the teleport list was built for this opening of the window; the
         room map cannot change while the room exists. */
     bool script_teleport_built = false;
-
-    /** The script's own stage image and cast. The background never fades, so a
-        line change cannot show the fill behind it, and the cast is carried
-        between frames so only an actor that really changed moves or fades. */
-    stage_image script_background;
-
-    std::string script_background_src;
-
-    std::array<play_script_actor, net::max_script_actors> script_actors{};
 
     /** Whether the playback's stage is still on screen and has to be dropped
         before the room's own stage takes the frame again. */
     bool script_stage_live = false;
 
     bool script_was_active = false;
-
-    /** The character card images of the character panel, by player id. */
-    std::unordered_map<std::uint32_t, stage_image> portraits;
-
-    fade history{0.0f, 0.0f, 5.0f};
-    fade characters{0.0f, 0.0f, 8.0f};
-    fade server{0.0f, 0.0f, 8.0f};
-    fade admin{0.0f, 0.0f, 8.0f};
-    fade admin_login{0.0f, 0.0f, 8.0f};
-    fade kick{0.0f, 0.0f, 8.0f};
-    fade bots{0.0f, 0.0f, 8.0f};
-    fade bots_add{0.0f, 0.0f, 8.0f};
-    fade broadcast{0.0f, 0.0f, 8.0f};
-    fade script{0.0f, 0.0f, 8.0f};
-    fade script_add{0.0f, 0.0f, 8.0f};
-    fade script_delete{0.0f, 0.0f, 8.0f};
-    fade menus{0.0f, 0.0f, menu_fade_speed};
-
-    /** The option menu kept on screen while its fade runs out, so closing a
-        menu fades its buttons instead of dropping them at once. */
-    menu_option_kind menus_kind = menu_option_kind::None;
-
-    /** Rows captured once on open and held until the fade ends, so a scene
-        change cannot swap the options the player is still looking at. */
-    std::vector<menu_option_row> menu_rows;
-
-    /** Width of the widest row label, captured with the rows. */
-    float menu_rows_width = 0.0f;
-
-    fade voice_status{0.0f, 0.0f, 8.0f};
-    fade moderation_notice{0.0f, 0.0f, 6.0f};
-    std::string voice_status_text;
-    std::string voice_status_next;
     bool voice_status_swapping = false;
     bool login_was_open = false;
-
-    /** The expressive delivery the local player's next line asks from the
-        online speech model, kept for the room like the typed text that
-        outlives one utterance. */
-    data::tts_tone tone = data::tts_tone::Default;
-
-    /** The typed chat line, the typed admin password, the typed broadcast and
-        the notice text. */
-    std::string chat;
-
-    std::string admin_password;
-    std::string broadcast_text;
-    std::string moderation_notice_text;
-
-    /** The dialog and menu labels, rebuilt into reused buffers every frame. */
-    std::string expression_label;
-
-    std::string tone_label;
-
-    std::string send_label;
-    std::string elided_label;
-
-    /** The HUD button widths and whether they were measured yet. */
-    hud_metrics hud;
-
     bool hud_measured = false;
-
-    /** The typewriter of the shown utterance and the utterance it belongs to,
-        so a new line restarts the reveal even when its text repeats. */
-    typewriter dialog_typer;
-
-    std::uint32_t dialog_generation = 0;
-
-    /** The generation of the newest net notice already consumed into
-        `notices`, so a later pass over the event queue shows nothing twice. */
-    std::uint64_t notice_cursor = 0;
-
-    std::vector<play_notice> notices;
+    bool bots_add_pending = false;
 
     /** The formatted ping readout of the server table and the kick dialog,
         reused so no row formats its own string every frame. */
     std::array<char, 32> ping_text{};
-
-    /** Entry blocks and heights of the history pass, measured once and reused
-        by the draw pass instead of measuring every entry twice or per frame. */
-    history_layout_view history_layout;
-
-    /** The history utterance this machine plays, so every utterance's button
-        reads Stop while its clip sounds; zero while no history voice plays. */
-    std::uint32_t history_voice_utterance = 0;
-
-    /** The bots window: the bot whose conversation is shown, whether an add
-        still waits for the room's answer, and the denial text still shown. */
-    std::uint32_t bots_selected = 0;
-
-    bool bots_add_pending = false;
-    net::bot_add_reason bots_denial = net::bot_add_reason::None;
-    std::unordered_map<std::uint32_t, bot_window_view> bots_views;
 };
 } // namespace manotete::game::ui

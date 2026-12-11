@@ -97,7 +97,6 @@ presets_modal_metrics measure_presets_modal(frame_state &frame,
     if (height > max_height && speech_height > 0.0f) {
         const float extra = std::min(height - max_height, speech_height);
 
-        speech_height -= extra;
         height -= extra;
     }
 

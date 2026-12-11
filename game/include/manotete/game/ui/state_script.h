@@ -178,67 +178,14 @@ struct script_state {
     std::size_t synced_script = SIZE_MAX;
     std::size_t scene_index = 0;
     std::size_t line_index = 0;
-
-    /** Chrome opacity target: 1 over UI, 0 over the central stage. */
-    bool chrome_visible = true;
-
-    fade chrome{1.0f, 1.0f, 8.0f};
-    fade message_modal{0.0f, 0.0f, 8.0f};
-    fade delete_modal{0.0f, 0.0f, 8.0f};
-
-    /** The script list's creation dialog, map binding and edit buffer. */
-    fade create_modal{0.0f, 0.0f, 8.0f};
-
-    std::array<char, data::name_capacity> create_name{};
-    int create_map_index = 0;
-    bool create_map_open = false;
-    bool create_focus = false;
-    std::string create_error;
-
-    /** The script list's rename dialog and its edit buffer. */
-    fade rename_modal{0.0f, 0.0f, 8.0f};
-
     std::size_t rename_index = 0;
-    std::array<char, data::name_capacity> rename_name{};
-    bool rename_focus = false;
-    std::string rename_error;
-
-    bool preview_active = false;
-    bool preview_scene_only = false;
     std::size_t preview_line = 0;
 
     /** The exclusive end of the flat preview range; a scene preview stops at
         the end of that scene instead of the end of the script. */
     std::size_t preview_end = 0;
 
-    /** Set on the offscreen preview the exporter drives: live audio stays
-        silent and every line runs for its prepared timeline duration. */
-    bool export_mode = false;
-
     const std::vector<double> *export_voice_durations = nullptr;
-
-    /** Frame rate of the offscreen render, so export pacing counts frames
-        instead of accumulating a float delta that drifts off the timeline. */
-    int export_frame_rate = 30;
-
-    int preview_typer_frames = 0;
-    int preview_voice_frames = 0;
-    int preview_delay_frames = 0;
-
-    video_export_session video_export;
-
-    float preview_timer = 0.0f;
-
-    preview_black black;
-
-    /** The cache keys the mask keeps black until they settled, so a preview
-        never reveals a stage whose images are still decoding. */
-    std::vector<std::string> preview_assets;
-
-    /** The typewriter of the previewed line and the line it belongs to, so a
-        new line restarts the reveal. */
-    typewriter preview_typer;
-
     std::size_t preview_typer_line = SIZE_MAX;
 
     /** The line and background currently committed to the stage, so a scene
@@ -246,20 +193,28 @@ struct script_state {
     std::size_t preview_shown_scene = SIZE_MAX;
 
     std::size_t preview_shown_line = SIZE_MAX;
-    bool preview_shown_valid = false;
-
-    struct stage_fade stage_fade;
-
     std::size_t stage_scene = SIZE_MAX;
     std::size_t stage_line = SIZE_MAX;
-    std::string stage_background;
-    bool stage_initialized = false;
 
     /** The line whose dialogue scroll offset is held, so a new line starts at
         the top while editing a long line keeps its position. */
     std::size_t dialogue_scroll_scene = SIZE_MAX;
 
     std::size_t dialogue_scroll_line = SIZE_MAX;
+    std::uint64_t voice_token = 0;
+    std::size_t voice_total = 0;
+    std::size_t voice_done = 0;
+    std::uint64_t music_options_key = 0;
+    std::uint64_t scene_options_key = 0;
+    std::uint64_t speaker_options_key = 0;
+    std::uint64_t tone_options_key = 0;
+    std::size_t text_scene = SIZE_MAX;
+    std::size_t text_line = SIZE_MAX;
+    std::size_t played_token = SIZE_MAX;
+
+    /** The typewriter of the previewed line and the line it belongs to, so a
+        new line restarts the reveal. */
+    typewriter preview_typer;
 
     /** Background decoding of the current preview or audition voice. */
     std::shared_ptr<script_edit::preview_voice_job> voice_job;
@@ -269,44 +224,6 @@ struct script_state {
         on the first preview and shared by copies of this state. */
     std::shared_ptr<engine::core::background_task_set> voice_decoders;
 
-    /** The script scene the preview voice is treated as spoken in, so its
-        reverberation matches the played stage. */
-    int voice_source_scene = -1;
-
-    std::uint64_t voice_token = 0;
-    voice_preview_mode voice_mode = voice_preview_mode::None;
-    bool voice_pending = false;
-    bool voice_finished = false;
-    float voice_remaining = 0.0f;
-
-    std::string background_src;
-    engine::gpu::texture_id background_texture = engine::gpu::texture_none;
-    int background_width = 0;
-    int background_height = 0;
-
-    /** The stage sprites of the shown line, animated like the played stage. */
-    std::vector<script_stage_actor> stage_actors;
-
-    /** The decoded size of each preview sprite texture, so a sprite that did
-        not change is not measured again. */
-    std::unordered_map<engine::gpu::texture_id, std::pair<int, int>>
-        preview_sprite_sizes;
-
-    std::string message;
-
-    /** The online API dialogs opened from the voice panel. */
-    online_api_state online_api;
-
-    bool voice_busy = false;
-    std::size_t voice_total = 0;
-    std::size_t voice_done = 0;
-    std::string voice_status;
-
-    bool music_open = false;
-
-    /** The voice panel's tone dropdown, hidden when the backend has no tone. */
-    bool tone_open = false;
-
     /** The script editor's dropdown labels, shared with their option panels
         while open; each key folds the data and language they were built from,
         so an edit elsewhere rebuilds only the affected list. */
@@ -315,42 +232,114 @@ struct script_state {
     std::shared_ptr<const std::vector<std::string>> scene_options;
     std::shared_ptr<const std::vector<std::string>> speaker_options;
     std::shared_ptr<const std::vector<std::string>> tone_options;
-    std::uint64_t music_options_key = 0;
-    std::uint64_t scene_options_key = 0;
-    std::uint64_t speaker_options_key = 0;
-    std::uint64_t tone_options_key = 0;
 
-    bool scene_open = false;
-    bool speaker_open = false;
-    std::array<std::array<bool, 3>, 4> actor_open{};
+    /** The cache keys the mask keeps black until they settled, so a preview
+        never reveals a stage whose images are still decoding. */
+    std::vector<std::string> preview_assets;
 
-    /** The speaker cards' dropdown labels; see `script_actor_options`. */
-    script_actor_options actor_options;
+    /** The stage sprites of the shown line, animated like the played stage. */
+    std::vector<script_stage_actor> stage_actors;
 
-    /** The option panel box drawn last frame, so a press on an option does not
-        reach the control behind it; cleared every frame by the panel pass. */
-    engine::ui::rect dropdown_area{};
+    std::string create_error;
+    std::string rename_error;
+    std::string stage_background;
+    std::string background_src;
+    std::string message;
+    std::string voice_status;
 
     /** The edited text of the selected line, kept while the keyboard types. */
     std::string line_text;
 
-    std::size_t text_scene = SIZE_MAX;
-    std::size_t text_line = SIZE_MAX;
+    std::string preview_music_path;
+    struct stage_fade stage_fade;
 
-    /** The "saved" readout and the pending delete confirmation. */
-    fade saved{0.0f, 0.0f, 6.0f};
+    /** The decoded size of each preview sprite texture, so a sprite that did
+        not change is not measured again. */
+    std::unordered_map<engine::gpu::texture_id, std::pair<int, int>>
+        preview_sprite_sizes;
 
+    /** The speaker cards' dropdown labels; see `script_actor_options`. */
+    script_actor_options actor_options;
+
+    video_export_session video_export;
+
+    /** The online API dialogs opened from the voice panel. */
+    online_api_state online_api;
+
+    int create_map_index = 0;
+
+    /** Frame rate of the offscreen render, so export pacing counts frames
+        instead of accumulating a float delta that drifts off the timeline. */
+    int export_frame_rate = 30;
+
+    int preview_typer_frames = 0;
+    int preview_voice_frames = 0;
+    int preview_delay_frames = 0;
+    float preview_timer = 0.0f;
+
+    /** The script scene the preview voice is treated as spoken in, so its
+        reverberation matches the played stage. */
+    int voice_source_scene = -1;
+
+    voice_preview_mode voice_mode = voice_preview_mode::None;
+    float voice_remaining = 0.0f;
+    engine::gpu::texture_id background_texture = engine::gpu::texture_none;
+    int background_width = 0;
+    int background_height = 0;
     float saved_hold = 0.0f;
     int delete_target = 0;
-
-    std::size_t played_token = SIZE_MAX;
-
-    std::string preview_music_path;
-    bool chrome_was_visible = true;
 
     /** The pointer position that last changed the chrome visibility. */
     float chrome_mouse_x = 0.0f;
 
     float chrome_mouse_y = 0.0f;
+    fade chrome{1.0f, 1.0f, 8.0f};
+    fade message_modal{0.0f, 0.0f, 8.0f};
+    fade delete_modal{0.0f, 0.0f, 8.0f};
+
+    /** The script list's creation dialog, map binding and edit buffer. */
+    fade create_modal{0.0f, 0.0f, 8.0f};
+
+    /** The script list's rename dialog and its edit buffer. */
+    fade rename_modal{0.0f, 0.0f, 8.0f};
+
+    /** The "saved" readout and the pending delete confirmation. */
+    fade saved{0.0f, 0.0f, 6.0f};
+
+    preview_black black;
+
+    /** The option panel box drawn last frame, so a press on an option does not
+        reach the control behind it; cleared every frame by the panel pass. */
+    engine::ui::rect dropdown_area{};
+
+    /** Chrome opacity target: 1 over UI, 0 over the central stage. */
+    bool chrome_visible = true;
+
+    bool create_map_open = false;
+    bool create_focus = false;
+    bool rename_focus = false;
+    bool preview_active = false;
+    bool preview_scene_only = false;
+
+    /** Set on the offscreen preview the exporter drives: live audio stays
+        silent and every line runs for its prepared timeline duration. */
+    bool export_mode = false;
+
+    bool preview_shown_valid = false;
+    bool stage_initialized = false;
+    bool voice_pending = false;
+    bool voice_finished = false;
+    bool voice_busy = false;
+    bool music_open = false;
+
+    /** The voice panel's tone dropdown, hidden when the backend has no tone. */
+    bool tone_open = false;
+
+    bool scene_open = false;
+    bool speaker_open = false;
+    bool chrome_was_visible = true;
+    std::array<std::array<bool, 3>, 4> actor_open{};
+    std::array<char, data::name_capacity> create_name{};
+    std::array<char, data::name_capacity> rename_name{};
 };
 } // namespace manotete::game::ui

@@ -1,21 +1,19 @@
 #include "manotete/engine/ui/font_set.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 #include "manotete/engine/ui/font.h"
 
 namespace manotete::engine::ui {
 namespace {
-constexpr std::size_t read_chunk_size = static_cast<std::size_t>(64u) * 1024u;
-
 /** `required` marks the body font: losing it leaves the interface with no text
     at all, so that failure is an error rather than a degradation. */
 void report_unreadable(const std::string &path, bool required) {
@@ -32,27 +30,17 @@ std::shared_ptr<const font_blob> read_blob(const std::string &path,
         return nullptr;
     }
 
-    FILE *file = std::fopen(path.c_str(), "rb");
+    std::vector<std::uint8_t> bytes;
 
-    if (file == nullptr) {
+    try {
+        bytes = platform::file::read(path);
+    } catch (const std::runtime_error &) {
         report_unreadable(path, required);
 
         return nullptr;
     }
 
-    std::vector<std::uint8_t> bytes;
-    std::uint8_t chunk[read_chunk_size] = {};
-    std::size_t read = 0;
-
-    while ((read = std::fread(chunk, 1, sizeof(chunk), file)) > 0) {
-        bytes.insert(bytes.end(), chunk, chunk + read);
-    }
-
-    const bool failed = std::ferror(file) != 0;
-
-    (void)std::fclose(file);
-
-    if (failed || bytes.empty()) {
+    if (bytes.empty()) {
         report_unreadable(path, required);
 
         return nullptr;

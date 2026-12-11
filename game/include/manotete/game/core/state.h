@@ -296,19 +296,6 @@ struct state {
     std::unique_ptr<ui::play_state> play_view;
     std::unique_ptr<ui::overlay_state> overlays;
 
-    /** The editable text of fixed-length field buffers, keyed by widget id and
-        held between frames so drawing a field never rebuilds its string; the
-        buffers stay authoritative, so a value arriving from the network reaches
-        the field on the next frame it draws. Each game instance owns its own,
-        so no test's fields leak into another. */
-    std::unordered_map<engine::ui::widget_id, std::string> field_texts;
-
-    /** The About page keeps its view state by value, so entering it needs no
-        per-screen allocation. */
-    ui::about_state about;
-
-    engine::gpu::texture_id github_icon = engine::gpu::texture_none;
-
     /** The room the play screen draws and the actions it sends, pointing at
         the live session or the recording playback; refreshed every frame. */
     play::room *active_room = nullptr;
@@ -319,51 +306,11 @@ struct state {
         stops audio goes through it so an owner change never cuts a track. */
     std::unique_ptr<play::music_director> music;
 
-    /** The replay timeline readout the play screen draws, refreshed from the
-        playback engine every frame. */
-    bool play_loading = false;
-
-    bool play_failed = false;
-    bool play_paused = false;
-    bool play_seeking = false;
     double play_position = 0.0;
     double play_duration = 0.0;
-    bool return_menu_confirm_open = false;
-    float return_menu_confirm_alpha = 0.0f;
-    bool language_changed = false;
     std::unique_ptr<manotete::game::assets::cache> assets;
     engine::media::audio *audio = nullptr;
     std::unique_ptr<manotete::game::data::store> data;
-    struct settings settings;
-    std::array<char, net::name_capacity> nickname_buffer{};
-    std::string settings_path;
-    bool translation_available = false;
-    std::string version;
-
-    screen current_screen = screen::Menu;
-    screen pending_screen = screen::Menu;
-    float transition_alpha = 0.0f;
-    bool transition_pending = false;
-
-    /** Cache keys the transition keeps black for until they are in VRAM, so a
-        screen never fades in over images that are still decoding. */
-    std::vector<std::string> transition_assets;
-
-    /** Set when the transition has just revealed the recording manager: that
-        screen also stays black while the library finishes the deletions it
-        queued earlier, so a recording about to be pruned never shows up. */
-    bool transition_library_hold = false;
-
-    /** Set when a teardown must release the whole texture cache, and cleared
-        by the controller once the screen is fully covered: dropping textures
-        while the outgoing screen still draws them paints the fallback colour
-        over the frame, which reads as a white flash instead of a fade. */
-    bool assets_release_pending = false;
-
-    character_editor_state character_editor;
-    map_editor_state map_editor;
-    script_editor_state script_editor;
-    lobby_state lobby;
     std::unique_ptr<manotete::game::net::session> session;
 
     /** Probes the saved servers for the join screen; idle outside that screen.
@@ -374,51 +321,21 @@ struct state {
         network message; rebuilt whenever the room is replaced. */
     std::unique_ptr<play::net_driver> session_driver;
 
-    bool fullscreen = false;
-
-    bool delete_confirm_open = false;
-    delete_kind delete_type = delete_kind::None;
     std::size_t delete_index = 0;
-
-    float fps = 0.0f;
     std::uint64_t fps_window_start_ns = 0;
     std::uint64_t last_frame_ns = 0;
-    std::uint32_t fps_frame_count = 0;
-
     SDL_Mutex *dialog_mutex = nullptr;
-    std::string dialog_path;
-    dialog_kind dialog_type = dialog_kind::None;
-    std::string dialog_filter_name;
-    std::string dialog_filter_pattern;
-    SDL_DialogFileFilter dialog_filter{};
-
     std::unique_ptr<engine::core::task_pool> tasks;
     std::unique_ptr<engine::core::task_pool> online_tasks;
     std::unique_ptr<manotete::game::editor::import_job> import_job;
-
-    /** The script editor's background voice work and the inference session it
-        reuses, owned here so leaving the editor releases the bridge instead of
-        keeping it for the life of the process. */
-    std::shared_ptr<ui::script_voice::job_manager> script_voice_jobs;
 
     /** The preset modal's dry voice preview, owned here so closing the modal
         and destroying the state stop it through the same owner. */
     std::unique_ptr<ui::voice_preview> preset_voice_preview;
 
-    /** The shared error dialog; file and export failures both show through it
-        so the player never gets several overlapping popups. */
-    bool error_open = false;
-
-    float import_phase = 0.0f;
-
     std::unique_ptr<package_import_job> package_job;
-    bool package_busy = false;
     std::unique_ptr<package_export_job> package_export;
-    bool package_export_busy = false;
     std::unique_ptr<script_package_job> script_package;
-    package_modal package_modal_active = package_modal::None;
-    std::string package_message;
-    std::string package_overwrite_text;
     std::size_t package_revision = 0;
 
     /** The recording chosen for an export, captured when its save dialog
@@ -431,7 +348,20 @@ struct state {
     std::unique_ptr<ui::menu_background> menu_background;
 
     std::unique_ptr<ui::menu_background> menu_background_next;
-    std::string menu_background_directory;
+    std::unique_ptr<ui::recording_manager_state> recording_view;
+    std::unique_ptr<recording::library> recordings;
+    std::unique_ptr<recording::recorder> recorder;
+    std::unique_ptr<recording::playback> playback;
+    SDL_DialogFileFilter dialog_filter{};
+
+    /** The script editor's background voice work and the inference session it
+        reuses, owned here so leaving the editor releases the bridge instead of
+        keeping it for the life of the process. */
+    std::shared_ptr<ui::script_voice::job_manager> script_voice_jobs;
+
+    /** Cache keys the transition keeps black for until they are in VRAM, so a
+        screen never fades in over images that are still decoding. */
+    std::vector<std::string> transition_assets;
 
     /** Directories still to be played, drawn at random without repeats; the
         bag is refilled once it runs out so a short library never replays the
@@ -439,12 +369,79 @@ struct state {
     std::vector<std::string> menu_background_queue;
 
     std::vector<std::string> menu_background_failed;
+    std::string settings_path;
+    std::string version;
+    std::string dialog_path;
+    std::string dialog_filter_name;
+    std::string dialog_filter_pattern;
+    std::string package_message;
+    std::string package_overwrite_text;
+    std::string menu_background_directory;
 
-    std::unique_ptr<ui::recording_manager_state> recording_view;
-    std::unique_ptr<recording::library> recordings;
-    std::unique_ptr<recording::recorder> recorder;
-    std::unique_ptr<recording::playback> playback;
+    /** The editable text of fixed-length field buffers, keyed by widget id and
+        held between frames so drawing a field never rebuilds its string; the
+        buffers stay authoritative, so a value arriving from the network reaches
+        the field on the next frame it draws. Each game instance owns its own,
+        so no test's fields leak into another. */
+    std::unordered_map<engine::ui::widget_id, std::string> field_texts;
 
+    /** The About page keeps its view state by value, so entering it needs no
+        per-screen allocation. */
+    ui::about_state about;
+
+    script_editor_state script_editor;
+    map_editor_state map_editor;
+    lobby_state lobby;
+    struct settings settings;
+    character_editor_state character_editor;
+    engine::gpu::texture_id github_icon = engine::gpu::texture_none;
+    float return_menu_confirm_alpha = 0.0f;
+    screen current_screen = screen::Menu;
+    screen pending_screen = screen::Menu;
+    float transition_alpha = 0.0f;
+    delete_kind delete_type = delete_kind::None;
+    float fps = 0.0f;
+    std::uint32_t fps_frame_count = 0;
+    dialog_kind dialog_type = dialog_kind::None;
+    float import_phase = 0.0f;
+    package_modal package_modal_active = package_modal::None;
+
+    /** The controller applies this cover to every screen, so a menu-only
+        loading state must not darken a normal screen. */
+    float menu_cover = 0.0f;
+
+    /** The replay timeline readout the play screen draws, refreshed from the
+        playback engine every frame. */
+    bool play_loading = false;
+
+    bool play_failed = false;
+    bool play_paused = false;
+    bool play_seeking = false;
+    bool return_menu_confirm_open = false;
+    bool language_changed = false;
+    bool translation_available = false;
+    bool transition_pending = false;
+
+    /** Set when the transition has just revealed the recording manager: that
+        screen also stays black while the library finishes the deletions it
+        queued earlier, so a recording about to be pruned never shows up. */
+    bool transition_library_hold = false;
+
+    /** Set when a teardown must release the whole texture cache, and cleared
+        by the controller once the screen is fully covered: dropping textures
+        while the outgoing screen still draws them paints the fallback colour
+        over the frame, which reads as a white flash instead of a fade. */
+    bool assets_release_pending = false;
+
+    bool fullscreen = false;
+    bool delete_confirm_open = false;
+
+    /** The shared error dialog; file and export failures both show through it
+        so the player never gets several overlapping popups. */
+    bool error_open = false;
+
+    bool package_busy = false;
+    bool package_export_busy = false;
     bool menu_background_started = false;
 
     /** Set when the menu was entered while the session recording was still
@@ -452,9 +449,7 @@ struct state {
         recording that is about to be deleted is never listed or played. */
     bool menu_cleanup_pending = false;
 
-    /** The controller applies this cover to every screen, so a menu-only
-        loading state must not darken a normal screen. */
-    float menu_cover = 0.0f;
+    std::array<char, net::name_capacity> nickname_buffer{};
 };
 
 void set_screen(state &game, screen target);

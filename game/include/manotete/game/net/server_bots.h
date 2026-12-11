@@ -80,73 +80,14 @@ struct bot_character_data {
 /** One computer player the room hosts. It is a full member of the single
     player list: it holds a slot of the room capacity and speaks through the
     same moderation, cooldown and synthesis pipeline as everybody else, while
-    its brain runs on the host machine. */
+    its brain runs on the host machine. Members are ordered by alignment, not
+    by concern, so the ownership boundary stays a rule and not a position:
+    the brain loop state (the chat client, the call bookkeeping, the context
+    and the message transcript) is touched only by the brain sources. */
 struct server_bot {
-    std::uint32_t player_id = 0;
-    std::string character_id;
-    std::string character_name;
-    std::array<std::uint8_t, 3> color{};
-
-    /** The persona text of the character, read from its character.json once
-        the room holds the file; the brain embeds it in the system prompt. */
-    std::string persona;
-
-    /** The map's background setup, copied from the room's map when the bot
-        joins; the brain embeds it in the system prompt like the persona, and
-        keeping a copy here lets the compression rebuild stay identical. */
-    std::string background;
-
-    /** The peer whose machine provides the character's resources; zero when
-        the room provides them itself, which covers host roles and a host
-        added from its own library. */
-    std::uint32_t resource_peer = 0;
-
-    bot_status status = bot_status::WaitingSync;
-
-    /** The presence the room lists, mirroring what a joined peer's info
-        carries: the bot flag set, `joined` once entered, `in_game` while it
-        plays. */
-    message_player info{};
-
-    /** The character's expression names the room knows, so the brain can
-        offer switching and the room can validate an index. */
-    std::vector<std::string> expressions;
-
-    /** The character parsed from its character.json, carrying the voice data
-        the room's speech pipeline needs once the bot speaks. */
-    play::character character;
-
-    /** The parse kept while the bot waits for its resources, dropped once it
-        enters; a changed resource digest invalidates it. */
-    bot_character_data parsed;
-
-    std::array<std::uint8_t, hash_size> parsed_hash{};
-    bool parsed_valid = false;
-
-    /** The sticky delivery tone every later utterance is synthesized with,
-        changed only by the tone tool and surviving across calls. */
-    data::tts_tone tone = data::tts_tone::Default;
-
     /** The unique role this bot plays, or null for a shared role or a room
         without its own role list; the room's role history feeds the bot. */
     std::size_t role_index = SIZE_MAX;
-
-    // ---- Brain state; only the brain sources touch anything below. ----
-
-    /** The conversation entries the room keeps for the admin window and the
-        fold, ordered by `ordinal`; the situational prompts of past calls are
-        entries like the replies they produced. The brain drops the oldest
-        entries once they are folded into `messages`, so this is a retained
-        window, not an unbounded copy of the conversation. */
-    std::vector<bot_context_entry> context;
-
-    std::uint32_t next_ordinal = 1;
-
-    /** The last model call's reported context occupancy and prompt cache
-        share in thousandths; both stay zero until a call returns. */
-    std::uint32_t context_tokens = 0;
-
-    std::uint32_t cache_permille = 0;
 
     /** When the next call may fire; a speech trigger pulls it earlier than
         the heartbeat would, and a round whose tool calls include `do_nothing`
@@ -154,13 +95,11 @@ struct server_bot {
     std::uint64_t next_call_ticks = 0;
 
     std::uint64_t call_started_ticks = 0;
-    bool call_running = false;
+    std::size_t voice_wait_count = 0;
 
-    /** The exact conversation the brain feeds the online model: the system
-        prompt, the lines the bot heard, the situational prompts, the assistant
-        replies and the tool results, kept in provider order so the provider
-        can cache the prefix across calls. */
-    std::vector<engine::online::chat_message> messages;
+    /** The latest tick the resolved waits themselves put off, without the
+        answer jitter: the last resolution schedules the next call from here. */
+    std::uint64_t voice_wait_after_ticks = 0;
 
     /** The chat client the brain calls the model through; held by shared_ptr
         so a worker job can keep it alive past the bot leaving the room. */
@@ -171,31 +110,94 @@ struct server_bot {
         torn down under a late write stays safe. */
     std::shared_ptr<bot_call_result> pending;
 
+    /** The character's expression names the room knows, so the brain can
+        offer switching and the room can validate an index. */
+    std::vector<std::string> expressions;
+
+    /** The conversation entries the room keeps for the admin window and the
+        fold, ordered by `ordinal`; the situational prompts of past calls are
+        entries like the replies they produced. The brain drops the oldest
+        entries once they are folded into `messages`, so this is a retained
+        window, not an unbounded copy of the conversation. */
+    std::vector<bot_context_entry> context;
+
+    /** The exact conversation the brain feeds the online model: the system
+        prompt, the lines the bot heard, the situational prompts, the assistant
+        replies and the tool results, kept in provider order so the provider
+        can cache the prefix across calls. */
+    std::vector<engine::online::chat_message> messages;
+
+    std::string character_id;
+    std::string character_name;
+
+    /** The persona text of the character, read from its character.json once
+        the room holds the file; the brain embeds it in the system prompt. */
+    std::string persona;
+
+    /** The map's background setup, copied from the room's map when the bot
+        joins; the brain embeds it in the system prompt like the persona, and
+        keeping a copy here lets the compression rebuild stay identical. */
+    std::string background;
+
+    /** The character parsed from its character.json, carrying the voice data
+        the room's speech pipeline needs once the bot speaks. */
+    play::character character;
+
+    /** The parse kept while the bot waits for its resources, dropped once it
+        enters; a changed resource digest invalidates it. */
+    bot_character_data parsed;
+
+    std::uint32_t player_id = 0;
+
+    /** The peer whose machine provides the character's resources; zero when
+        the room provides them itself, which covers host roles and a host
+        added from its own library. */
+    std::uint32_t resource_peer = 0;
+
+    bot_status status = bot_status::WaitingSync;
+
+    /** The sticky delivery tone every later utterance is synthesized with,
+        changed only by the tone tool and surviving across calls. */
+    data::tts_tone tone = data::tts_tone::Default;
+
+    std::uint32_t next_ordinal = 1;
+
+    /** The last model call's reported context occupancy and prompt cache
+        share in thousandths; both stay zero until a call returns. */
+    std::uint32_t context_tokens = 0;
+
+    std::uint32_t cache_permille = 0;
+
     /** The smallest context ordinal not yet copied into `messages`, so a line
         the bot heard enters the model's transcript exactly once. */
     std::uint32_t folded_ordinal = 0;
-
-    /** The utterances whose audio the bot still owes silence to before its
-        next call opens; the real stream tracker resolves each one once its
-        client-side playback drained, so a reply never talks over a voice. */
-    std::array<bot_voice_wait, bot_voice_wait_limit> voice_waits{};
-
-    std::size_t voice_wait_count = 0;
-
-    /** The latest tick the resolved waits themselves put off, without the
-        answer jitter: the last resolution schedules the next call from here. */
-    std::uint64_t voice_wait_after_ticks = 0;
-
-    /** The move the last reply asked for while its utterance was still
-        speaking; the speech update applies it once that utterance's audio has
-        really finished, so a move never cuts the reply off. */
-    bool pending_move = false;
 
     std::int32_t pending_move_scene = 0;
 
     /** The utterance the deferred move waits on, or zero when the reply
         published nothing and the move applies at once. */
     std::uint32_t pending_move_utterance = 0;
+
+    /** The utterances whose audio the bot still owes silence to before its
+        next call opens; the real stream tracker resolves each one once its
+        client-side playback drained, so a reply never talks over a voice. */
+    std::array<bot_voice_wait, bot_voice_wait_limit> voice_waits{};
+
+    /** The presence the room lists, mirroring what a joined peer's info
+        carries: the bot flag set, `joined` once entered, `in_game` while it
+        plays. */
+    message_player info{};
+
+    bool parsed_valid = false;
+    bool call_running = false;
+
+    /** The move the last reply asked for while its utterance was still
+        speaking; the speech update applies it once that utterance's audio has
+        really finished, so a move never cuts the reply off. */
+    bool pending_move = false;
+
+    std::array<std::uint8_t, 3> color{};
+    std::array<std::uint8_t, hash_size> parsed_hash{};
 };
 
 // ---- Membership, owned by the bot membership sources. ----

@@ -24,39 +24,40 @@ inline constexpr std::size_t lobby_server_limit = 64;
 
 /** Persisted game options. */
 struct settings {
-    int display_mode = 1;
-    float music_volume = 0.05f;
-    float voice_volume = 1.0f;
-    std::string nickname;
-    bool show_fps = false;
-    std::string language;
-    bool voice_synthesis = false;
-    bool voice_translation = false;
-    std::string lobby_room_name;
-    int lobby_capacity = 13;
-    std::string lobby_admin_password;
-    int lobby_port = 13131;
-    std::string lobby_character_id;
-    bool lobby_host_roles = false;
     std::vector<lobby_role> lobby_roles;
 
     /** The servers the join screen lists, in the order they were added. */
     std::vector<lobby_server> lobby_servers;
 
-    bool online_mt = false;
+    std::string nickname;
+    std::string language;
+    std::string lobby_room_name;
+    std::string lobby_admin_password;
+    std::string lobby_character_id;
     std::string online_tts_provider;
     std::string online_tts_model;
     std::string online_tts_key;
     std::string online_mt_provider;
     std::string online_mt_model;
     std::string online_mt_key;
-
-    /** Computer players: enabled at new game and their online chat model. */
-    bool bots = false;
-
     std::string bots_provider;
     std::string bots_model;
     std::string bots_key;
+
+    int display_mode = 1;
+    float music_volume = 0.05f;
+    float voice_volume = 1.0f;
+    int lobby_capacity = 13;
+    int lobby_port = 13131;
+
+    bool show_fps = false;
+    bool voice_synthesis = false;
+    bool voice_translation = false;
+    bool lobby_host_roles = false;
+    bool online_mt = false;
+
+    /** Computer players: enabled at new game and their online chat model. */
+    bool bots = false;
 };
 
 /** Locale-aware default settings. */

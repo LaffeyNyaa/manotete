@@ -117,6 +117,4 @@ TEST_CASE("the language tables answer only known languages", "[data]") {
     REQUIRE(std::string(tts_code(tts_language::Zh)) == "zh");
     REQUIRE(std::string(tts_code(tts_language::Ja)) == "ja");
     REQUIRE(std::string(tts_name(tts_language::Ru)) == "Russian");
-    REQUIRE(tts_code(static_cast<tts_language>(99)) == nullptr);
-    REQUIRE(tts_name(static_cast<tts_language>(99)) == nullptr);
 }

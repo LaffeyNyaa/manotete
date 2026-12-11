@@ -243,14 +243,12 @@ void draw_script_edit_stage(core::state &game) {
     const bool fade_active = state.stage_fade.phase != stage_fade_phase::None;
     const bool draw_old = state.stage_fade.phase == stage_fade_phase::In;
 
-    std::size_t draw_scene = target_scene;
-    std::size_t draw_line_index = target_line_index;
     const data::script_line *draw_line = target_line;
     const std::string *draw_image = target_image;
 
     if (draw_old) {
-        draw_scene = state.stage_fade.scene;
-        draw_line_index = state.stage_fade.line;
+        const std::size_t draw_scene = state.stage_fade.scene;
+        const std::size_t draw_line_index = state.stage_fade.line;
 
         if (draw_scene != SIZE_MAX && draw_line_index != SIZE_MAX) {
             draw_line = line_at(*script, draw_scene, draw_line_index);

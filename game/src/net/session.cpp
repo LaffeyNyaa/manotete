@@ -292,7 +292,7 @@ session::session(core::state &game_state, const session_config &config)
 }
 
 session::~session() {
-    stop_history_voice();
+    session::stop_history_voice();
 
     if (server) {
         server->disconnect_all();
