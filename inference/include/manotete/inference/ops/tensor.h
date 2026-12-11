@@ -41,13 +41,17 @@ class arena {
 /** dst must not overlap src. */
 void copy(const float *src, int count, float *dst);
 
-void fill(float *dst, float value, int count);
+/** Packed so a fill's value and count can never be swapped at a call. */
+struct fill_request {
+    float value;
+    int count;
+};
+
+void fill(float *dst, const fill_request &request);
 
 void add(const float *a, const float *b, int count, float *out);
 
 void mul(const float *a, const float *b, int count, float *out);
-
-void scale(const float *x, float factor, int count, float *out);
 
 void silu(const float *x, int count, float *out);
 
@@ -55,28 +59,59 @@ void sigmoid(const float *x, int count, float *out);
 
 void tanh(const float *x, int count, float *out);
 
+/** Packed so a swiglu call can never exchange the gate row with the up row. */
+struct swiglu_inputs {
+    const float *gate;
+    const float *up;
+};
+
 /** out = silu(gate) * up. */
-void swiglu(const float *gate, const float *up, int count, float *out);
+void swiglu(const swiglu_inputs &inputs, int count, float *out);
 
 /** Numerically stable in place softmax over the first count elements of x. */
 void softmax(float *x, int count);
 
-/** out must not alias x; weight holds dim elements. */
-void rms_norm(const float *x, const float *weight, int rows, int dim, float eps,
+/** Bundled so a norm cannot mix extents with epsilon; both norms share it. */
+struct norm_shape {
+    int rows;
+    int dim;
+    float eps;
+};
+
+/** Bundled so x and weight can never be exchanged at a call. */
+struct rms_norm_inputs {
+    const float *x;
+    const float *weight;
+};
+
+/** out must not alias inputs.x; inputs.weight holds shape.dim elements. */
+void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
               float *out);
 
-/** A null weight or bias skips the respective term; out must not alias x. */
-void layer_norm(const float *x, const float *weight, const float *bias,
-                int rows, int dim, float eps, float *out);
+/** Bundled so x, weight and bias can never be exchanged at a call. */
+struct layer_norm_inputs {
+    const float *x;
+    const float *weight;
+    const float *bias;
+};
+
+/** Null weight or bias skips that term; out must not alias inputs.x. */
+void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
+                float *out);
 
 void embedding_gather(const float *table, int hidden,
                       const std::int32_t *tokens, int seq, float *out);
 
+/** Bundled so extents cannot be traded; split and merge share one layout. */
+struct head_layout {
+    int seq;
+    int n_head;
+    int head_dim;
+};
+
 /** Regroups [seq, n_head * head_dim] into [n_head, seq, head_dim]. */
-void split_heads(const float *src, int seq, int n_head, int head_dim,
-                 float *dst);
+void split_heads(const float *src, const head_layout &layout, float *dst);
 
 /** Regroups [n_head, seq, head_dim] into [seq, n_head * head_dim]. */
-void merge_heads(const float *src, int seq, int n_head, int head_dim,
-                 float *dst);
+void merge_heads(const float *src, const head_layout &layout, float *dst);
 } // namespace manotete::inference::ops

@@ -51,7 +51,9 @@ void push_weight(gpu::device *device, const packed_weight &weight,
                  std::uint64_t rows, std::uint64_t row_elems,
                  gpu::buffer_id *slot, ops::weight_type *type,
                  std::size_t *total) {
-    const std::size_t bytes = weight_row_offset(weight.type, row_elems, rows);
+    const std::size_t bytes = weight_row_offset(
+        weight.type,
+        ops::weight_row_span{.row_elems = row_elems, .row_offset = rows});
 
     if (bytes == 0) {
         throw std::runtime_error("invalid waveform decoder weight");

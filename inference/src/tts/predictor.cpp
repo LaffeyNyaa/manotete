@@ -13,17 +13,26 @@ using model::transformer_block;
 namespace {
 std::uint32_t predictor_next_random(std::uint32_t &state) {
     std::uint32_t x = state;
-    x ^= x >> 12;
-    x ^= x << 25;
-    x ^= x >> 27;
+    x ^= x >> 12u;
+    x ^= x << 25u;
+    x ^= x >> 27u;
     state = x;
     return x * 0x2545F491U;
 }
 
-std::int32_t predictor_sample(const float *logits, int n_vocab, int top_k,
+/** Vocabulary width and beam cap of one sampler pass. */
+struct sample_shape {
+    int n_vocab;
+    int top_k;
+};
+
+std::int32_t predictor_sample(const float *logits, sample_shape shape,
                               std::uint32_t &rng_state) {
-    std::array<int, codebooks * 32> indices{};
-    std::array<float, codebooks * 32> values{};
+    const int n_vocab = shape.n_vocab;
+    int top_k = shape.top_k;
+
+    std::array<int, static_cast<std::size_t>(codebooks) * 32> indices{};
+    std::array<float, static_cast<std::size_t>(codebooks) * 32> values{};
 
     if (top_k > codebooks * 32) {
         top_k = codebooks * 32;
@@ -91,9 +100,17 @@ std::int32_t predictor_sample(const float *logits, int n_vocab, int top_k,
     return indices[top_k - 1];
 }
 
+/** Where one layer runs: its row position and its index in the model. */
+struct layer_step {
+    int position;
+    int layer_id;
+};
+
 int predictor_layer_forward(predictor &pred, ops::arena &memory,
                             const transformer_block &layer, float *x,
-                            int position, int layer_id, float *out) {
+                            layer_step step, float *out) {
+    const int position = step.position;
+    const int layer_id = step.layer_id;
     const int n_embd = pred.n_embd;
     const int n_head = pred.n_head;
     const int n_head_kv = pred.n_head_kv;
@@ -135,15 +152,21 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
     auto *ffn = static_cast<float *>(
         memory.alloc(static_cast<std::size_t>(pred.n_ff) * sizeof(float)));
 
-    ops::rms_norm(x, static_cast<const float *>(layer.attn_norm.data), 1,
-                  n_embd, pred.eps, h);
+    ops::rms_norm(
+        ops::rms_norm_inputs{
+            .x = x, .weight = static_cast<const float *>(layer.attn_norm.data)},
+
+        ops::norm_shape{.rows = 1, .dim = n_embd, .eps = pred.eps}, h);
 
     if (ops::linear(h, layer.attn_q.data, layer.attn_q.type, 1, n_embd,
                     n_head * head_dim, q, memory) != 0) {
         return -1;
     }
 
-    ops::rms_norm(q, layer.attn_q_norm.get(), n_head, head_dim, pred.eps, q);
+    ops::rms_norm(
+        ops::rms_norm_inputs{.x = q, .weight = layer.attn_q_norm.get()},
+
+        ops::norm_shape{.rows = n_head, .dim = head_dim, .eps = pred.eps}, q);
 
     if (ops::rope_1d(q, positions, n_head, 1, head_dim, pred.rope_base,
                      memory) != 0) {
@@ -155,7 +178,11 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
         return -1;
     }
 
-    ops::rms_norm(k, layer.attn_k_norm.get(), n_head_kv, head_dim, pred.eps, k);
+    ops::rms_norm(
+        ops::rms_norm_inputs{.x = k, .weight = layer.attn_k_norm.get()},
+
+        ops::norm_shape{.rows = n_head_kv, .dim = head_dim, .eps = pred.eps},
+        k);
 
     if (ops::rope_1d(k, positions, n_head_kv, 1, head_dim, pred.rope_base,
                      memory) != 0) {
@@ -176,7 +203,11 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
         return -1;
     }
 
-    ops::merge_heads(attn, 1, n_head, head_dim, merged);
+    ops::merge_heads(
+        attn,
+        ops::head_layout{.seq = 1, .n_head = n_head, .head_dim = head_dim},
+
+        merged);
 
     if (ops::linear(merged, layer.attn_output.data, layer.attn_output.type, 1,
                     n_head * head_dim, n_embd, proj, memory) != 0) {
@@ -185,8 +216,11 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
 
     ops::add(x, proj, n_embd, x);
 
-    ops::rms_norm(x, static_cast<const float *>(layer.ffn_norm.data), 1, n_embd,
-                  pred.eps, h);
+    ops::rms_norm(
+        ops::rms_norm_inputs{
+            .x = x, .weight = static_cast<const float *>(layer.ffn_norm.data)},
+
+        ops::norm_shape{.rows = 1, .dim = n_embd, .eps = pred.eps}, h);
 
     if (ops::linear(h, layer.ffn_gate.data, layer.ffn_gate.type, 1, n_embd,
                     pred.n_ff, gate, memory) != 0) {
@@ -198,7 +232,7 @@ int predictor_layer_forward(predictor &pred, ops::arena &memory,
         return -1;
     }
 
-    ops::swiglu(gate, up, pred.n_ff, ffn);
+    ops::swiglu(ops::swiglu_inputs{.gate = gate, .up = up}, pred.n_ff, ffn);
 
     if (ops::linear(ffn, layer.ffn_down.data, layer.ffn_down.type, 1, pred.n_ff,
                     n_embd, proj, memory) != 0) {
@@ -221,7 +255,9 @@ int predictor_forward_steps(predictor &pred, runtime &execution, float *x,
         memory.reset();
 
         if (predictor_layer_forward(pred, memory, pred.layers[l], x,
-                                    start_position, l, out) != 0) {
+                                    {.position = start_position, .layer_id = l},
+
+                                    out) != 0) {
             return -1;
         }
 
@@ -239,18 +275,28 @@ void head_cpu(predictor &pred, ops::arena &memory, const float *state,
               int step_index, float *logits) {
     const void *weights =
         static_cast<const char *>(pred.head.data) +
-        weight_row_offset(pred.head.type,
-                          static_cast<std::uint64_t>(pred.n_code_vocab) *
-                              static_cast<std::uint64_t>(pred.n_embd),
-                          static_cast<std::uint64_t>(step_index));
+        weight_row_offset(
+            pred.head.type,
+            ops::weight_row_span{
+                .row_elems = static_cast<std::uint64_t>(pred.n_code_vocab) *
+                             static_cast<std::uint64_t>(pred.n_embd),
+                .row_offset = static_cast<std::uint64_t>(step_index)});
 
     ops::linear(state, weights, pred.head.type, 1, pred.n_embd,
                 pred.n_code_vocab, logits, memory);
 }
 
+/** Row position in the kv stream and acoustic step index of one code pass. */
+struct codes_step {
+    int position;
+    int step_index;
+};
+
 int predictor_codes(predictor &pred, runtime &execution, ops::arena &memory,
-                    float *x, int position, int step_index, float *logits,
-                    float *state) {
+                    float *x, codes_step cursor, float *logits, float *state) {
+    const int position = cursor.position;
+    const int step_index = cursor.step_index;
+
     if (execution.gpu != nullptr) {
         if (gpu_predictor_row(pred, *execution.gpu, x, position, nullptr) !=
             0) {
@@ -264,8 +310,12 @@ int predictor_codes(predictor &pred, runtime &execution, ops::arena &memory,
         return -1;
     }
 
-    ops::rms_norm(state, static_cast<const float *>(pred.code_norm.data), 1,
-                  pred.n_embd, pred.eps, state);
+    ops::rms_norm(
+        ops::rms_norm_inputs{
+            .x = state,
+            .weight = static_cast<const float *>(pred.code_norm.data)},
+
+        ops::norm_shape{.rows = 1, .dim = pred.n_embd, .eps = pred.eps}, state);
 
     head_cpu(pred, memory, state, step_index, logits);
     return 0;
@@ -310,8 +360,9 @@ void predictor_reset(predictor &pred, runtime &execution) {
 }
 
 int predictor_step(predictor &pred, runtime &execution, const float *h_state,
-                   int code0, std::uint32_t seed, std::int32_t *codes,
-                   float *feedback) {
+                   predictor_seed start, std::int32_t *codes, float *feedback) {
+    const int code0 = start.code0;
+    const std::uint32_t seed = start.seed;
     const int n_embd = pred.n_embd;
     ops::arena &memory = *execution.scratch;
     predictor_reset(pred, execution);
@@ -347,11 +398,13 @@ int predictor_step(predictor &pred, runtime &execution, const float *h_state,
                 static_cast<std::size_t>(n_embd) * sizeof(float));
 
     if (predictor_project_in(pred, memory, x) != 0 ||
-        predictor_codes(pred, execution, memory, x, 1, 0, logits, out) != 0) {
+        predictor_codes(pred, execution, memory, x,
+                        {.position = 1, .step_index = 0}, logits, out) != 0) {
         return -1;
     }
 
-    codes[1] = predictor_sample(logits, pred.n_code_vocab, 50, rng_state);
+    codes[1] = predictor_sample(
+        logits, {.n_vocab = pred.n_code_vocab, .top_k = 50}, rng_state);
 
     for (int step = 1; step < n_acoustic; ++step) {
         weight_row(pred.embd, static_cast<std::uint64_t>(n_embd),
@@ -361,13 +414,15 @@ int predictor_step(predictor &pred, runtime &execution, const float *h_state,
                    x);
 
         if (predictor_project_in(pred, memory, x) != 0 ||
-            predictor_codes(pred, execution, memory, x, step + 1, step, logits,
+            predictor_codes(pred, execution, memory, x,
+                            {.position = step + 1, .step_index = step}, logits,
+
                             out) != 0) {
             return -1;
         }
 
-        codes[step + 1] =
-            predictor_sample(logits, pred.n_code_vocab, 50, rng_state);
+        codes[step + 1] = predictor_sample(
+            logits, {.n_vocab = pred.n_code_vocab, .top_k = 50}, rng_state);
     }
 
     std::memcpy(feedback, code0_embd,

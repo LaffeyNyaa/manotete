@@ -39,43 +39,155 @@ bool predictor_block_forward(const predictor &pred, pipeline &tg,
     const gpu::buffer_id up = alloc(tg, n_ff);
     const gpu::buffer_id ffn = alloc(tg, n_ff);
 
-    if (!rms_norm(tg, tg.x[*current], blk.attn_norm, h, 1, n_embd, pred.eps,
-                  0) ||
-        !matmul(tg, h, blk.attn_q, blk.attn_q_type, 1, n_embd, hidden, 0, q) ||
-        !rms_norm(tg, q, blk.attn_q_norm, qn, n_head, head_dim, pred.eps, 0) ||
-        !rope(tg, qn, 1, head_dim, n_head, tg.predictor_rope_scale)) {
+    if (!rms_norm(tg, rms_norm_extent{.x = tg.x[*current],
+                                      .weight = blk.attn_norm,
+                                      .out = h,
+                                      .rows = 1,
+                                      .dim = n_embd,
+                                      .eps = pred.eps,
+                                      .src_off = 0}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.attn_q,
+                                  .wt = blk.attn_q_type,
+                                  .rows = 1,
+                                  .in_dim = n_embd,
+                                  .out_dim = hidden,
+                                  .row_offset = 0,
+                                  .out = q}) ||
+
+        !rms_norm(tg, rms_norm_extent{.x = q,
+                                      .weight = blk.attn_q_norm,
+                                      .out = qn,
+                                      .rows = n_head,
+                                      .dim = head_dim,
+                                      .eps = pred.eps,
+                                      .src_off = 0}) ||
+
+        !rope(tg, rope_extent{.x = qn,
+                              .rows = 1,
+                              .head_dim = head_dim,
+                              .heads = n_head,
+                              .theta_scale = tg.predictor_rope_scale})) {
         return false;
     }
 
-    if (!matmul(tg, h, blk.attn_k, blk.attn_k_type, 1, n_embd, kv_dim, 0, k) ||
-        !rms_norm(tg, k, blk.attn_k_norm, kn, n_head_kv, head_dim, pred.eps,
-                  0) ||
-        !rope(tg, kn, 1, head_dim, n_head_kv, tg.predictor_rope_scale) ||
-        !matmul(tg, h, blk.attn_v, blk.attn_v_type, 1, n_embd, kv_dim, 0, v) ||
-        !kv_append(tg, kn, v, blk.k_cache, blk.v_cache, 1, head_dim, n_head_kv,
-                   appending, max_seq)) {
+    if (!matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.attn_k,
+                                  .wt = blk.attn_k_type,
+                                  .rows = 1,
+                                  .in_dim = n_embd,
+                                  .out_dim = kv_dim,
+                                  .row_offset = 0,
+                                  .out = k}) ||
+
+        !rms_norm(tg, rms_norm_extent{.x = k,
+                                      .weight = blk.attn_k_norm,
+                                      .out = kn,
+                                      .rows = n_head_kv,
+                                      .dim = head_dim,
+                                      .eps = pred.eps,
+                                      .src_off = 0}) ||
+
+        !rope(tg, rope_extent{.x = kn,
+                              .rows = 1,
+                              .head_dim = head_dim,
+                              .heads = n_head_kv,
+                              .theta_scale = tg.predictor_rope_scale}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.attn_v,
+                                  .wt = blk.attn_v_type,
+                                  .rows = 1,
+                                  .in_dim = n_embd,
+                                  .out_dim = kv_dim,
+                                  .row_offset = 0,
+                                  .out = v}) ||
+
+        !kv_append(tg, kv_append_extent{.k = kn,
+                                        .v = v,
+                                        .k_cache = blk.k_cache,
+                                        .v_cache = blk.v_cache,
+                                        .seq = 1,
+                                        .head_dim = head_dim,
+                                        .kv_heads = n_head_kv,
+                                        .n_kv = appending,
+                                        .max_seq = max_seq})) {
         return false;
     }
 
-    if (!attention(tg, qn, blk.k_cache, blk.v_cache, attn, 1, head_dim, n_head,
-                   n_head_kv, appending + 1u, max_seq) ||
-        !matmul(tg, attn, blk.attn_output, blk.attn_output_type, 1, hidden,
-                n_embd, 0, proj) ||
-        !add(tg, tg.x[*current], proj, tg.x[1u - *current], n_embd)) {
+    if (!attention(tg, attention_extent{.q = qn,
+                                        .k_cache = blk.k_cache,
+                                        .v_cache = blk.v_cache,
+                                        .out = attn,
+                                        .seq = 1,
+                                        .head_dim = head_dim,
+                                        .heads = n_head,
+                                        .kv_heads = n_head_kv,
+                                        .n_kv = appending + 1u,
+                                        .max_seq = max_seq}) ||
+
+        !matmul(tg, matmul_extent{.x = attn,
+                                  .weights = blk.attn_output,
+                                  .wt = blk.attn_output_type,
+                                  .rows = 1,
+                                  .in_dim = hidden,
+                                  .out_dim = n_embd,
+                                  .row_offset = 0,
+                                  .out = proj}) ||
+
+        !add(tg, add_extent{.a = tg.x[*current],
+                            .b = proj,
+                            .out = tg.x[1u - *current],
+                            .count = n_embd})) {
         return false;
     }
 
     *current = 1u - *current;
 
-    if (!rms_norm(tg, tg.x[*current], blk.ffn_norm, h, 1, n_embd, pred.eps,
-                  0) ||
-        !matmul(tg, h, blk.ffn_gate, blk.ffn_gate_type, 1, n_embd, n_ff, 0,
-                gate) ||
-        !matmul(tg, h, blk.ffn_up, blk.ffn_up_type, 1, n_embd, n_ff, 0, up) ||
-        !swiglu(tg, gate, up, ffn, n_ff) ||
-        !matmul(tg, ffn, blk.ffn_down, blk.ffn_down_type, 1, n_ff, n_embd, 0,
-                proj) ||
-        !add(tg, tg.x[*current], proj, tg.x[1u - *current], n_embd)) {
+    if (!rms_norm(tg, rms_norm_extent{.x = tg.x[*current],
+                                      .weight = blk.ffn_norm,
+                                      .out = h,
+                                      .rows = 1,
+                                      .dim = n_embd,
+                                      .eps = pred.eps,
+                                      .src_off = 0}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.ffn_gate,
+                                  .wt = blk.ffn_gate_type,
+                                  .rows = 1,
+                                  .in_dim = n_embd,
+                                  .out_dim = n_ff,
+                                  .row_offset = 0,
+                                  .out = gate}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.ffn_up,
+                                  .wt = blk.ffn_up_type,
+                                  .rows = 1,
+                                  .in_dim = n_embd,
+                                  .out_dim = n_ff,
+                                  .row_offset = 0,
+                                  .out = up}) ||
+
+        !swiglu(
+            tg,
+            swiglu_extent{.gate = gate, .up = up, .out = ffn, .count = n_ff}) ||
+
+        !matmul(tg, matmul_extent{.x = ffn,
+                                  .weights = blk.ffn_down,
+                                  .wt = blk.ffn_down_type,
+                                  .rows = 1,
+                                  .in_dim = n_ff,
+                                  .out_dim = n_embd,
+                                  .row_offset = 0,
+                                  .out = proj}) ||
+
+        !add(tg, add_extent{.a = tg.x[*current],
+                            .b = proj,
+                            .out = tg.x[1u - *current],
+                            .count = n_embd})) {
         return false;
     }
 
@@ -165,11 +277,25 @@ int gpu_predictor_head(const predictor &pred, pipeline &tg, int step_index,
         const gpu::buffer_id out = alloc(tg, vocab);
 
         const bool ok =
-            rms_norm(tg, tg.predictor_state, tg.predictor_code_norm, normed, 1u,
-                     n_embd, pred.eps, 0) &&
-            matmul(tg, normed, tg.predictor_head, tg.predictor_head_type, 1u,
-                   n_embd, vocab,
-                   static_cast<std::uint32_t>(step_index) * vocab, out);
+
+            rms_norm(tg, rms_norm_extent{.x = tg.predictor_state,
+                                         .weight = tg.predictor_code_norm,
+                                         .out = normed,
+                                         .rows = 1u,
+                                         .dim = n_embd,
+                                         .eps = pred.eps,
+                                         .src_off = 0}) &&
+
+            matmul(tg, matmul_extent{
+                           .x = normed,
+                           .weights = tg.predictor_head,
+                           .wt = tg.predictor_head_type,
+                           .rows = 1u,
+                           .in_dim = n_embd,
+                           .out_dim = vocab,
+                           .row_offset =
+                               static_cast<std::uint32_t>(step_index) * vocab,
+                           .out = out});
 
         if (ok) {
             device.buffer_download(

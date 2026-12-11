@@ -27,18 +27,30 @@ struct q6_k_block {
 static_assert(sizeof(q4_k_block) == q4_k_block_bytes, "wrong q4_K block size");
 static_assert(sizeof(q6_k_block) == q6_k_block_bytes, "wrong q6_K block size");
 
+/** Bundled so a Q4_K scale can never land in the min slot. */
+struct k4_scale_pair {
+    std::uint8_t *scale;
+    std::uint8_t *min;
+};
+
 /**
  * Unpacks the 6-bit scale and min values of Q4_K sub-block index from the
  * packed 12-byte scale array.
  */
 void quant_scale_min_k4(int index, const std::uint8_t *scales,
-                        std::uint8_t *scale, std::uint8_t *min);
+                        const k4_scale_pair &out);
+
+/** Bundled so a dequant's first row and row count cannot be exchanged. */
+struct row_window {
+    std::uint64_t row_begin;
+    std::uint64_t row_count;
+};
 
 /**
- * Dequantizes row_count consecutive rows of row_elems elements each, starting
- * at flat row index row_begin, from packed weights into dst.
+ * Dequantizes rows.row_count consecutive rows of row_elems elements each,
+ * starting at the flat row index rows.row_begin, from packed weights into dst.
  */
 int weight_dequant_rows(const void *weights, weight_type type,
-                        std::uint64_t row_elems, std::uint64_t row_begin,
-                        std::uint64_t row_count, float *dst);
+                        std::uint64_t row_elems, const row_window &rows,
+                        float *dst);
 } // namespace manotete::inference::ops

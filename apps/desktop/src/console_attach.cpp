@@ -107,7 +107,7 @@ void bind_to_console(DWORD index, const char *device, const char *mode) {
 void discard_stream(DWORD index, const char *mode) {
     FILE *reopened = nullptr;
 
-    freopen_s(&reopened, "NUL", mode, stream_of(index));
+    (void)freopen_s(&reopened, "NUL", mode, stream_of(index));
 }
 
 void bind_stream(DWORD index, bool has_console) {

@@ -128,20 +128,19 @@ struct message {
     std::string_view content;
 };
 
-std::string apply_chat_template(std::string_view content, std::string_view role,
-                                bool first) {
+std::string apply_chat_template(const message &entry, bool first) {
     std::string prompt;
 
-    if (first && role == "system") {
-        prompt.append(content);
+    if (first && entry.role == "system") {
+        prompt.append(entry.content);
         prompt.append(holder3_marker);
-    } else if (role == "assistant") {
+    } else if (entry.role == "assistant") {
         prompt.append(assistant_marker);
-        prompt.append(content);
+        prompt.append(entry.content);
         prompt.append(holder2_marker);
-    } else if (role == "user") {
+    } else if (entry.role == "user") {
         prompt.append(user_marker);
-        prompt.append(content);
+        prompt.append(entry.content);
         prompt.append(assistant_marker);
     }
 
@@ -162,8 +161,7 @@ std::string chat_template(std::string_view template_text,
     std::string prompt;
 
     for (std::size_t index = 0; index < messages.size(); ++index) {
-        prompt += apply_chat_template(messages[index].content,
-                                      messages[index].role, index == 0);
+        prompt += apply_chat_template(messages[index], index == 0);
     }
 
     return prompt;
@@ -174,10 +172,9 @@ std::string generate(translator &model, text::tokenizer &tok,
                      std::string_view text, std::string_view target_language,
                      std::span<const term_view> terms,
                      const ops::sampler_params &params,
-                     std::uint32_t vocab_size, std::uint32_t context_size,
-                     const float *logits,
+                     const model_limits &limits, const float *logits,
                      const std::function<bool()> &cancelled) {
-    if (tok.vocab_size() != vocab_size) {
+    if (tok.vocab_size() != limits.vocab_size) {
         throw std::invalid_argument("tokenizer vocab size mismatch");
     }
 
@@ -201,12 +198,12 @@ std::string generate(translator &model, text::tokenizer &tok,
 
     std::vector<std::uint32_t> prompt_tokens = tok.encode(encoded, true, true);
 
-    if (prompt_tokens.empty() || prompt_tokens.size() >= context_size) {
+    if (prompt_tokens.empty() || prompt_tokens.size() >= limits.context_size) {
         throw std::out_of_range("translation prompt exceeds the context");
     }
 
     const std::uint32_t room =
-        context_size - static_cast<std::uint32_t>(prompt_tokens.size());
+        limits.context_size - static_cast<std::uint32_t>(prompt_tokens.size());
 
     if (room <= output_margin_tokens) {
         throw std::out_of_range("translation prompt leaves no output room");

@@ -90,8 +90,11 @@ std::int32_t merge_table_find(const vocab_state &state, const char *left,
 } // namespace
 
 void vocab_encode_word(const vocab_state &state, const char *text,
-                       std::uint64_t offset, std::uint64_t length,
+                       const text_window &word,
                        std::vector<std::uint32_t> &out) {
+    const std::uint64_t offset = word.offset;
+    const std::uint64_t length = word.length;
+
     thread_local std::vector<char> encoded;
     thread_local std::vector<std::uint64_t> symbol_offsets;
     thread_local std::vector<symbol> symbols;

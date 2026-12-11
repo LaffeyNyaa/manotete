@@ -75,14 +75,14 @@ void block_load(model::gguf &ctx, const char *const *parts,
     std::array<char, 96> buffer{};
 
     for (std::size_t p = 0; p < block_weight_count; ++p) {
-        std::snprintf(buffer.data(), buffer.size(), parts[p], index);
+        (void)std::snprintf(buffer.data(), buffer.size(), parts[p], index);
         weight_load(ctx, buffer.data(), *weights[p]);
     }
 
-    std::snprintf(buffer.data(), buffer.size(), q_norm_part, index);
+    (void)std::snprintf(buffer.data(), buffer.size(), q_norm_part, index);
     layer.attn_q_norm = float_load(ctx, buffer.data());
 
-    std::snprintf(buffer.data(), buffer.size(), k_norm_part, index);
+    (void)std::snprintf(buffer.data(), buffer.size(), k_norm_part, index);
     layer.attn_k_norm = float_load(ctx, buffer.data());
 }
 

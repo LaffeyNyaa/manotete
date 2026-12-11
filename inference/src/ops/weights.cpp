@@ -23,15 +23,16 @@ std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems) {
     return 0;
 }
 
-std::size_t weight_row_offset(weight_type type, std::uint64_t row_elems,
-                              std::uint64_t row_offset) {
-    const std::size_t bytes = weight_row_bytes(type, row_elems);
-    return bytes * static_cast<std::size_t>(row_offset);
+std::size_t weight_row_offset(weight_type type, const weight_row_span &span) {
+    const std::size_t bytes = weight_row_bytes(type, span.row_elems);
+    return bytes * static_cast<std::size_t>(span.row_offset);
 }
 
 std::size_t weight_bytes(const packed_weight &weight, std::uint64_t row_elems,
                          std::uint64_t rows) {
-    return weight_row_offset(weight.type, row_elems, rows);
+    const weight_row_span span{.row_elems = row_elems, .row_offset = rows};
+
+    return weight_row_offset(weight.type, span);
 }
 
 void weight_row(const packed_weight &weight, std::uint64_t row_elems,
@@ -50,6 +51,8 @@ void weight_row(const packed_weight &weight, std::uint64_t row_elems,
         return;
     }
 
-    weight_dequant_rows(base, weight.type, row_elems, row, 1, dst);
+    const row_window window{.row_begin = row, .row_count = 1};
+
+    weight_dequant_rows(base, weight.type, row_elems, window, dst);
 }
 } // namespace manotete::inference::ops

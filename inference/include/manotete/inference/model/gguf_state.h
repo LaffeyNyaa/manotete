@@ -1,9 +1,5 @@
 #pragma once
 
-#ifndef _CRT_SECURE_NO_WARNINGS
-#define _CRT_SECURE_NO_WARNINGS
-#endif
-
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -24,13 +20,28 @@ struct kv_entry {
 
 /** The parsed container behind one gguf handle. */
 struct gguf_state {
+    /** The handle is always opened read-only, so a failed close loses no data
+        and the stream is already released; the state also dies while an
+        exception unwinds, where nothing can act on a diagnostic. */
     struct file_closer {
-        void operator()(std::FILE *handle) const {
+        void operator()(std::FILE *handle) const noexcept {
             if (handle != nullptr) {
-                fclose(handle);
+                (void)fclose(handle);
             }
         }
     };
+
+    gguf_state() = default;
+
+    /** The state owns one open handle and the indices built for it, and the
+        loader fills it where it lives: relocating it would run the index maps'
+        potentially-throwing move on a path that cannot recover, so a state
+       never leaves its own storage. */
+    gguf_state(const gguf_state &) = delete;
+
+    gguf_state(gguf_state &&) = delete;
+    gguf_state &operator=(const gguf_state &) = delete;
+    gguf_state &operator=(gguf_state &&) = delete;
 
     std::unique_ptr<std::FILE, file_closer> file;
     std::uint64_t file_size = 0;
@@ -43,7 +54,9 @@ struct gguf_state {
     std::unordered_map<std::string, std::size_t> tensor_index;
 };
 
-gguf_state gguf_open(const std::string &path);
+/** Parses the whole container into `state`, which only the thrower's own
+    destructor may touch again when this reports failure. */
+void gguf_open(gguf_state &state, const std::string &path);
 
 const gguf_value *gguf_find_value(const gguf_state &state,
                                   std::string_view key);

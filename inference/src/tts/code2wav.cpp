@@ -34,7 +34,7 @@ std::int64_t pack_levels(float peak, float rms) {
     const std::uint64_t rms_bits =
         static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(rms));
 
-    return static_cast<std::int64_t>((peak_bits << 32) | rms_bits);
+    return static_cast<std::int64_t>((peak_bits << 32u) | rms_bits);
 }
 
 /** Logs the code and PCM digests that pin waveform parity; gated by
@@ -140,10 +140,11 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
         return -1;
     }
 
-    ops::add(hidden, ac,
-             static_cast<std::size_t>(frames) *
-                 static_cast<std::size_t>(weights.transformer_n_embd),
-             hidden);
+    ops::add(
+        hidden, ac,
+        static_cast<int>(static_cast<std::size_t>(frames) *
+                         static_cast<std::size_t>(weights.transformer_n_embd)),
+        hidden);
 
     if (conv_causal(memory, weights.pre_conv_w, weights.pre_conv_b,
                     state.pre_conv.get(), 2, hidden, frames,
@@ -170,8 +171,8 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
     const float base = state.transformer_pos;
 
     for (int l = 0; l < weights.transformer_n_layer; ++l) {
-        if (transformer_layer_forward(weights, state, memory, l, cur, frames,
-                                      base) != 0) {
+        if (transformer_layer_forward(weights, state, memory, l, cur,
+                                      {.frames = frames, .base = base}) != 0) {
             return -1;
         }
     }
@@ -179,8 +180,16 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
     state.transformer_pos = base + static_cast<float>(frames);
 
     ops::rms_norm(
-        cur, static_cast<const float *>(weights.transformer_output_norm_w.data),
-        frames, weights.transformer_n_embd, weights.transformer_eps, cur);
+
+        ops::rms_norm_inputs{.x = cur,
+                             .weight = static_cast<const float *>(
+                                 weights.transformer_output_norm_w.data)},
+
+        ops::norm_shape{.rows = frames,
+                        .dim = weights.transformer_n_embd,
+                        .eps = weights.transformer_eps},
+
+        cur);
 
     if (ops::linear(cur, weights.transformer_out_proj_w.data,
                     weights.transformer_out_proj_w.type, frames,
@@ -208,9 +217,18 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
             float *up =
                 alloc(memory, static_cast<std::size_t>(out_frames) * channels);
 
-            if (conv_transpose(memory, weights.up[i].conv_w,
-                               weights.up[i].conv_b, nullptr, 0, src,
-                               cur_frames, channels, channels, 2, 2, up) != 0) {
+            if (conv_transpose(
+                    memory,
+                    {.w = weights.up[i].conv_w, .b = weights.up[i].conv_b},
+
+                    nullptr, 0, src, cur_frames,
+
+                    {.in_channels = channels,
+                     .out_channels = channels,
+                     .kernel = 2,
+                     .stride = 2},
+
+                    up) != 0) {
                 return -1;
             }
 
@@ -245,9 +263,12 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                 alloc(memory, static_cast<std::size_t>(cur_frames) *
                                   static_cast<std::size_t>(block_channels));
 
-            snake(src, static_cast<const float *>(blk.act_alpha.data),
-                  static_cast<const float *>(blk.act_beta.data), cur_frames,
-                  block_channels, act);
+            snake(src,
+
+                  {.alpha = static_cast<const float *>(blk.act_alpha.data),
+                   .beta = static_cast<const float *>(blk.act_beta.data)},
+
+                  {.frames = cur_frames, .channel_count = block_channels}, act);
 
             const int out_frames = cur_frames * stride;
 
@@ -255,9 +276,15 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                 alloc(memory, static_cast<std::size_t>(out_frames) *
                                   static_cast<std::size_t>(out_channels));
 
-            if (conv_transpose(memory, blk.conv_w, blk.conv_b,
+            if (conv_transpose(memory, {.w = blk.conv_w, .b = blk.conv_b},
+
                                state.dac_tail[i].get(), stride, act, cur_frames,
-                               block_channels, out_channels, kernel, stride,
+
+                               {.in_channels = block_channels,
+                                .out_channels = out_channels,
+                                .kernel = kernel,
+                                .stride = stride},
+
                                tr) != 0) {
                 return -1;
             }
@@ -287,9 +314,13 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                     alloc(memory, static_cast<std::size_t>(cur_frames) *
                                       static_cast<std::size_t>(block_channels));
 
-                snake(src, static_cast<const float *>(res.act1_alpha.data),
-                      static_cast<const float *>(res.act1_beta.data),
-                      cur_frames, block_channels, act1);
+                snake(src,
+
+                      {.alpha = static_cast<const float *>(res.act1_alpha.data),
+                       .beta = static_cast<const float *>(res.act1_beta.data)},
+
+                      {.frames = cur_frames, .channel_count = block_channels},
+                      act1);
 
                 if (conv_causal(memory, res.conv1_w, res.conv1_b,
                                 state.dac_res[i][r].get(),
@@ -299,9 +330,13 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                     return -1;
                 }
 
-                snake(conv1, static_cast<const float *>(res.act2_alpha.data),
-                      static_cast<const float *>(res.act2_beta.data),
-                      cur_frames, block_channels, act2);
+                snake(conv1,
+
+                      {.alpha = static_cast<const float *>(res.act2_alpha.data),
+                       .beta = static_cast<const float *>(res.act2_beta.data)},
+
+                      {.frames = cur_frames, .channel_count = block_channels},
+                      act2);
 
                 if (conv_causal(memory, res.conv2_w, res.conv2_b, nullptr, 0,
                                 act2, cur_frames, block_channels,
@@ -309,10 +344,11 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
                     return -1;
                 }
 
-                ops::add(src, conv2,
-                         static_cast<std::size_t>(cur_frames) *
-                             static_cast<std::size_t>(block_channels),
-                         src);
+                ops::add(
+                    src, conv2,
+                    static_cast<int>(static_cast<std::size_t>(cur_frames) *
+                                     static_cast<std::size_t>(block_channels)),
+                    src);
 
                 memory.rewind(rmark);
             }
@@ -324,9 +360,13 @@ int batch(decoder &weights, persistence &state, ops::arena &memory,
 
         float *out = alloc(memory, static_cast<std::size_t>(cur_frames));
 
-        snake(src, static_cast<const float *>(weights.post_snake_alpha.data),
-              static_cast<const float *>(weights.post_snake_beta.data),
-              cur_frames, block_channels, post);
+        snake(
+            src,
+
+            {.alpha = static_cast<const float *>(weights.post_snake_alpha.data),
+             .beta = static_cast<const float *>(weights.post_snake_beta.data)},
+
+            {.frames = cur_frames, .channel_count = block_channels}, post);
 
         if (conv_causal(memory, weights.post_conv_w, weights.post_conv_b,
                         state.post_conv.get(), 6, post, cur_frames,
@@ -379,10 +419,11 @@ void code2wav_reset(decoder &weights, persistence &state, runtime &execution) {
                 2U * static_cast<std::size_t>(weights.transformer_n_embd));
 
     for (int i = 0; i < weights.up_n_block; ++i) {
-        state_alloc(state.up_dwconv[i], 6U * channels);
+        state_alloc(state.up_dwconv[i],
+                    6U * static_cast<std::size_t>(channels));
     }
 
-    state_alloc(state.dac_entry, 6U * channels);
+    state_alloc(state.dac_entry, 6U * static_cast<std::size_t>(channels));
 
     for (int i = 0; i < weights.dac_n_block; ++i) {
         state_alloc(state.dac_tail[i],

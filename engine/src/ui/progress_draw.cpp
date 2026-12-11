@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <string>
 #include <string_view>
 
 #include "manotete/engine/ui/draw_list.h"
@@ -30,16 +30,16 @@ void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
             style.fill_bottom.scaled_alpha(opacity), style.radius);
     }
 
-    char percent[16] = {};
+    std::string percent;
     std::string_view caption = style.percent_text;
 
     if (caption.empty()) {
         const float scaled = amount * 100.0f;
 
-        std::snprintf(percent, sizeof(percent), "%d%%",
-                      style.round_percent
-                          ? static_cast<int>(std::lround(scaled))
-                          : static_cast<int>(scaled));
+        percent = std::to_string(style.round_percent
+                                     ? static_cast<int>(std::lround(scaled))
+                                     : static_cast<int>(scaled)) +
+                  '%';
 
         caption = percent;
     }

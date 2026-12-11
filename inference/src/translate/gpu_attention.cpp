@@ -26,8 +26,9 @@ attention_projection attention_project(gpu::device &device,
     const gpu::buffer_id normed =
         device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
 
-    norm(device, pass.x[pass.x_current], gpu_layer.attn_norm, normed, seq,
-         n_embd, model.rms_eps, 0u);
+    norm(device, pass.x[pass.x_current], gpu_layer.attn_norm, normed,
+         norm_launch{
+             .rows = seq, .dim = n_embd, .eps = model.rms_eps, .src_off = 0u});
 
     const gpu::buffer_id q_raw = device.arena_alloc(
         static_cast<std::size_t>(rows) * hidden * sizeof(float),
@@ -41,14 +42,18 @@ attention_projection attention_project(gpu::device &device,
         static_cast<std::size_t>(rows) * kv_dim * sizeof(float),
         gpu::buffer_owner::Translation);
 
-    matmul(device, normed, gpu_layer.attn_q, gpu_layer.attn_q_type, seq, n_embd,
-           hidden, q_raw);
+    matmul(device, normed, gpu_layer.attn_q, gpu_layer.attn_q_type,
+           matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = hidden},
 
-    matmul(device, normed, gpu_layer.attn_k, gpu_layer.attn_k_type, seq, n_embd,
-           kv_dim, raw);
+           q_raw);
 
-    matmul(device, normed, gpu_layer.attn_v, gpu_layer.attn_v_type, seq, n_embd,
-           kv_dim, v_raw);
+    matmul(device, normed, gpu_layer.attn_k, gpu_layer.attn_k_type,
+           matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = kv_dim}, raw);
+
+    matmul(device, normed, gpu_layer.attn_v, gpu_layer.attn_v_type,
+           matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = kv_dim},
+
+           v_raw);
 
     const gpu::buffer_id q = device.arena_alloc(static_cast<std::size_t>(rows) *
                                                     hidden * sizeof(float),
@@ -70,21 +75,35 @@ attention_projection attention_project(gpu::device &device,
                                                     kv_dim * sizeof(float),
                                                 gpu::buffer_owner::Translation);
 
-    split_heads(device, q_raw, q, seq, head_dim, n_head);
-    split_heads(device, raw, k, seq, head_dim, n_kv_head);
-    split_heads(device, v_raw, v, seq, head_dim, n_kv_head);
+    const head_geometry q_geometry{
+        .rows = seq, .head_dim = head_dim, .heads = n_head};
+
+    const head_geometry kv_geometry{
+        .rows = seq, .head_dim = head_dim, .heads = n_kv_head};
+
+    split_heads(device, q_raw, q, q_geometry);
+    split_heads(device, raw, k, kv_geometry);
+    split_heads(device, v_raw, v, kv_geometry);
 
     const float theta_scale =
         std::pow(model.rope_freq_base, -2.0f / static_cast<float>(head_dim));
 
-    rope(device, q, pass.positions, seq, head_dim, n_head, theta_scale);
-    rope(device, k, pass.positions, seq, head_dim, n_kv_head, theta_scale);
+    rope(device, q, pass.positions, q_geometry, theta_scale);
+    rope(device, k, pass.positions, kv_geometry, theta_scale);
 
-    norm(device, q, gpu_layer.attn_q_norm, qn, seq * n_head, head_dim,
-         model.rms_eps, 0u);
+    norm(device, q, gpu_layer.attn_q_norm, qn,
 
-    norm(device, k, gpu_layer.attn_k_norm, kn, seq * n_kv_head, head_dim,
-         model.rms_eps, 0u);
+         norm_launch{.rows = seq * n_head,
+                     .dim = head_dim,
+                     .eps = model.rms_eps,
+                     .src_off = 0u});
+
+    norm(device, k, gpu_layer.attn_k_norm, kn,
+
+         norm_launch{.rows = seq * n_kv_head,
+                     .dim = head_dim,
+                     .eps = model.rms_eps,
+                     .src_off = 0u});
 
     return {qn, kn, v};
 }
@@ -93,8 +112,11 @@ attention_projection attention_project(gpu::device &device,
     delta lands on the carried state. */
 void attention_mix(gpu::device &device, const model_view &model,
                    pass_state &pass, const layer_state &gpu_layer,
-                   std::uint32_t index, std::uint32_t rows,
+                   const mix_launch &location,
                    const attention_projection &projected) {
+    const std::uint32_t index = location.index;
+    const std::uint32_t rows = location.rows;
+
     const gpu::buffer_id qn = projected.qn;
     const gpu::buffer_id kn = projected.kn;
     const gpu::buffer_id v = projected.v;
@@ -160,20 +182,25 @@ void attention_mix(gpu::device &device, const model_view &model,
     const gpu::buffer_id merged =
         device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
 
-    merge_heads(device, attended, merged, seq, head_dim, n_head);
+    merge_heads(
+        device, attended, merged,
+        head_geometry{.rows = seq, .head_dim = head_dim, .heads = n_head});
 
     const gpu::buffer_id attn_delta =
         device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
 
     matmul(device, merged, gpu_layer.attn_output, gpu_layer.attn_output_type,
-           seq, n_embd, n_embd, attn_delta);
+           matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = n_embd},
+
+           attn_delta);
 
     {
         const std::uint32_t next = 1u - pass.x_current;
 
         const gpu::buffer_id x_next = x_slot(device, pass, next, rows, n_embd);
 
-        add(device, pass.x[pass.x_current], attn_delta, x_next, rows * n_embd);
+        add(device, pass.x[pass.x_current], attn_delta,
+            elementwise_write{.out = x_next, .count = rows * n_embd});
 
         pass.x_current = next;
     }

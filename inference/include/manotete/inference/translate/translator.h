@@ -25,6 +25,13 @@ struct term_view {
     std::string_view target;
 };
 
+/** Packed so a request can never feed the utterance to a language slot. */
+struct translation_request {
+    std::string_view text;
+    std::string_view source_language;
+    std::string_view target_language;
+};
+
 /** The hunyuan-dense translation model; construction throws std::runtime_error
     when loading fails. */
 class translator {
@@ -54,9 +61,8 @@ class translator {
 
     /** Replicates the prompt format, sampling chain and postprocessing of the
         historical llama.cpp translator, so output stays comparable with it. */
-    std::string translate(text::tokenizer &tok, std::string_view text,
-                          std::string_view source_language,
-                          std::string_view target_language,
+    std::string translate(text::tokenizer &tok,
+                          const translation_request &request,
                           std::span<const term_view> terms,
                           const ops::sampler_params *params,
                           const std::function<bool()> &cancelled);

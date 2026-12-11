@@ -46,12 +46,19 @@ struct generated_frames {
 /** Clears the predictor and waveform caches so an utterance starts at zero. */
 void reset_generation(synthesizer_state &state, runtime &run);
 
+/** The rng seed and frame cap of one generation; two same-typed uint32s
+    bundled so a swapped call cannot compile. */
+struct generation_limits {
+    std::uint32_t seed;
+    std::uint32_t frame_limit;
+};
+
 /** Generates the acoustic frames of one utterance, reporting every frame to
     `on_frame` right after it is produced when the callback is set. */
 generated_frames
 generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
                 std::string_view language, std::span<const float> speaker,
-                std::uint32_t seed, std::uint32_t frame_limit,
+                generation_limits limits,
                 const std::function<bool()> &cancelled,
                 const std::function<void(const std::int32_t *)> &on_frame);
 

@@ -48,9 +48,13 @@ calendar now_calendar() {
     std::tm broken{};
 
 #ifdef _WIN32
-    localtime_s(&broken, &seconds);
+    if (localtime_s(&broken, &seconds) != 0) {
+        (void)gmtime_s(&broken, &seconds);
+    }
 #else
-    localtime_r(&seconds, &broken);
+    if (localtime_r(&seconds, &broken) == nullptr) {
+        gmtime_r(&seconds, &broken);
+    }
 #endif
 
     calendar result;
@@ -147,8 +151,8 @@ void prune_logs(const std::string &directory, const std::string &current) {
 void console_write(log_level level, const std::string &line) {
     std::FILE *out = level == log_level::Info ? stdout : stderr;
 
-    std::fprintf(out, "%s\n", line.c_str());
-    std::fflush(out);
+    (void)std::fprintf(out, "%s\n", line.c_str());
+    (void)std::fflush(out);
 }
 
 void print_console(log_level level, const std::vector<std::string> &lines) {

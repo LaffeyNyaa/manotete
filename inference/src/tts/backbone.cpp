@@ -75,8 +75,9 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
                      int seq, const std::int32_t *positions, float *out_state,
                      float *logits) {
     if (execution.gpu != nullptr) {
-        return gpu_backbone_forward(bb, *execution.gpu, rows, seq, positions,
-                                    out_state, logits);
+        return gpu_backbone_forward(
+            bb, *execution.gpu, rows, seq, positions,
+            forward_outputs{.out_state = out_state, .logits = logits});
     }
 
     const int n_embd = bb.n_embd;
@@ -154,9 +155,12 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
             memory.alloc(static_cast<std::size_t>(seq) *
                          static_cast<std::size_t>(bb.n_ff) * sizeof(float)));
 
-        ops::rms_norm(x.data(),
-                      static_cast<const float *>(layer.attn_norm.data), seq,
-                      n_embd, bb.eps, h);
+        ops::rms_norm(
+            ops::rms_norm_inputs{
+                .x = x.data(),
+                .weight = static_cast<const float *>(layer.attn_norm.data)},
+
+            ops::norm_shape{.rows = seq, .dim = n_embd, .eps = bb.eps}, h);
 
         if (backbone_linear(execution, h, layer.attn_q, seq, n_embd,
                             n_head * head_dim, q) != 0) {
@@ -164,10 +168,21 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
             break;
         }
 
-        ops::split_heads(q, seq, n_head, head_dim, qh);
+        ops::split_heads(q,
 
-        ops::rms_norm(qh, layer.attn_q_norm.get(), n_head * seq, head_dim,
-                      bb.eps, qh);
+                         ops::head_layout{.seq = seq,
+                                          .n_head = n_head,
+                                          .head_dim = head_dim},
+
+                         qh);
+
+        ops::rms_norm(
+            ops::rms_norm_inputs{.x = qh, .weight = layer.attn_q_norm.get()},
+
+            ops::norm_shape{
+                .rows = n_head * seq, .dim = head_dim, .eps = bb.eps},
+
+            qh);
 
         if (ops::rope_1d(qh, positions, n_head, seq, head_dim, bb.rope_base,
                          memory) != 0) {
@@ -181,10 +196,21 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
             break;
         }
 
-        ops::split_heads(k, seq, n_head_kv, head_dim, kh);
+        ops::split_heads(k,
 
-        ops::rms_norm(kh, layer.attn_k_norm.get(), n_head_kv * seq, head_dim,
-                      bb.eps, kh);
+                         ops::head_layout{.seq = seq,
+                                          .n_head = n_head_kv,
+                                          .head_dim = head_dim},
+
+                         kh);
+
+        ops::rms_norm(
+            ops::rms_norm_inputs{.x = kh, .weight = layer.attn_k_norm.get()},
+
+            ops::norm_shape{
+                .rows = n_head_kv * seq, .dim = head_dim, .eps = bb.eps},
+
+            kh);
 
         if (ops::rope_1d(kh, positions, n_head_kv, seq, head_dim, bb.rope_base,
                          memory) != 0) {
@@ -198,7 +224,13 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
             break;
         }
 
-        ops::split_heads(v, seq, n_head_kv, head_dim, vh);
+        ops::split_heads(v,
+
+                         ops::head_layout{.seq = seq,
+                                          .n_head = n_head_kv,
+                                          .head_dim = head_dim},
+
+                         vh);
 
         if (bb.kv[l].append(kh, vh, seq) != 0) {
             result = -1;
@@ -211,7 +243,13 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
             break;
         }
 
-        ops::merge_heads(attn, seq, n_head, head_dim, merged);
+        ops::merge_heads(attn,
+
+                         ops::head_layout{.seq = seq,
+                                          .n_head = n_head,
+                                          .head_dim = head_dim},
+
+                         merged);
 
         if (backbone_linear(execution, merged, layer.attn_output, seq,
                             n_head * head_dim, n_embd, proj) != 0) {
@@ -221,8 +259,12 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
 
         ops::add(x.data(), proj, seq * n_embd, x.data());
 
-        ops::rms_norm(x.data(), static_cast<const float *>(layer.ffn_norm.data),
-                      seq, n_embd, bb.eps, h);
+        ops::rms_norm(
+            ops::rms_norm_inputs{
+                .x = x.data(),
+                .weight = static_cast<const float *>(layer.ffn_norm.data)},
+
+            ops::norm_shape{.rows = seq, .dim = n_embd, .eps = bb.eps}, h);
 
         if (backbone_linear(execution, h, layer.ffn_gate, seq, n_embd, bb.n_ff,
                             gate) != 0) {
@@ -236,7 +278,8 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
             break;
         }
 
-        ops::swiglu(gate, up, seq * bb.n_ff, ffn);
+        ops::swiglu(ops::swiglu_inputs{.gate = gate, .up = up}, seq * bb.n_ff,
+                    ffn);
 
         if (backbone_linear(execution, ffn, layer.ffn_down, seq, bb.n_ff,
                             n_embd, proj) != 0) {
@@ -248,10 +291,14 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
     }
 
     if (result == 0) {
-        ops::rms_norm(x.data() + static_cast<std::size_t>(seq - 1) *
-                                     static_cast<std::size_t>(n_embd),
-                      static_cast<const float *>(bb.output_norm.data), 1,
-                      n_embd, bb.eps, out_state);
+        ops::rms_norm(
+            ops::rms_norm_inputs{
+                .x = x.data() + static_cast<std::size_t>(seq - 1) *
+                                    static_cast<std::size_t>(n_embd),
+                .weight = static_cast<const float *>(bb.output_norm.data)},
+
+            ops::norm_shape{.rows = 1, .dim = n_embd, .eps = bb.eps},
+            out_state);
 
         if (logits != nullptr) {
             const int n_logits = bb.vocab - bb.logits_base;
@@ -263,7 +310,8 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
                                 n_logits, head) != 0) {
                 result = -1;
             } else {
-                ops::fill(logits, -INFINITY, bb.vocab);
+                ops::fill(logits, ops::fill_request{.value = -INFINITY,
+                                                    .count = bb.vocab});
 
                 std::memcpy(logits + bb.logits_base, head,
                             static_cast<std::size_t>(n_logits) * sizeof(float));
@@ -277,16 +325,17 @@ int backbone_forward(backbone &bb, runtime &execution, const float *rows,
 } // namespace
 
 int backbone_build_prompt(const backbone &bb, const token_map &tokens,
-                          const char *text, const char *language,
-                          const float *speaker_embd, float **out_rows) {
+                          const prompt_text &script, const float *speaker_embd,
+                          float **out_rows) {
     const int n_embd = bb.n_embd;
-    const std::int32_t lang_token = language_token(tokens, language);
+    const std::int32_t lang_token = language_token(tokens, script.language);
 
     if (lang_token <= 0) {
         return -1;
     }
 
-    const std::string full = std::string(prompt_prefix) + text + prompt_suffix;
+    const std::string full =
+        std::string(prompt_prefix) + script.text + prompt_suffix;
 
     const std::vector<std::uint32_t> ids =
         bb.tokenizer->encode(full, true, false);
@@ -383,7 +432,8 @@ int backbone_logits(backbone &bb, runtime &execution, const float *h_state,
 
     if (ops::linear(h_state, bb.output.data, bb.output.type, 1, bb.n_embd,
                     n_logits, head, memory) == 0) {
-        ops::fill(logits, -INFINITY, bb.vocab);
+        ops::fill(logits,
+                  ops::fill_request{.value = -INFINITY, .count = bb.vocab});
 
         std::memcpy(logits + bb.logits_base, head,
                     static_cast<std::size_t>(n_logits) * sizeof(float));
@@ -457,8 +507,10 @@ int backbone_prompt_logits(backbone &bb, runtime &execution,
                            float *logits) {
     float *raw_rows = nullptr;
 
-    const int row_count = backbone_build_prompt(bb, tokens, text, language,
-                                                speaker_embd, &raw_rows);
+    const int row_count = backbone_build_prompt(
+        bb, tokens, prompt_text{.text = text, .language = language},
+
+        speaker_embd, &raw_rows);
 
     if (row_count < 0) {
         return -1;

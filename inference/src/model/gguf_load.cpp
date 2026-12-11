@@ -32,16 +32,15 @@ std::uint64_t file_length(std::FILE *handle) {
 }
 } // namespace
 
-gguf_state gguf_open(const std::string &path) {
-    gguf_state ctx;
-    ctx.file.reset(fopen(path.c_str(), "rb"));
+void gguf_open(gguf_state &state, const std::string &path) {
+    state.file.reset(fopen(path.c_str(), "rb"));
 
-    if (ctx.file == nullptr) {
+    if (state.file == nullptr) {
         throw std::runtime_error("gguf: cannot open file " + path);
     }
 
-    ctx.file_size = file_length(ctx.file.get());
-    reader rd{ctx.file.get(), ctx.file_size};
+    state.file_size = file_length(state.file.get());
+    reader rd{state.file.get(), state.file_size};
 
     std::uint8_t header_magic[4];
     gguf_read_exact(rd, header_magic, sizeof(header_magic));
@@ -60,33 +59,33 @@ gguf_state gguf_open(const std::string &path) {
         throw std::runtime_error("gguf: unsupported version");
     }
 
-    ctx.version = version;
+    state.version = version;
 
     const std::uint64_t tensor_count = gguf_read_u64(rd);
     const std::uint64_t kv_count = gguf_read_u64(rd);
 
-    gguf_kv_read(ctx, rd, kv_count);
+    gguf_kv_read(state, rd, kv_count);
 
-    ctx.alignment = default_alignment;
-    const gguf_value *alignment_value = gguf_find_value(ctx, alignment_key);
+    state.alignment = default_alignment;
+    const gguf_value *alignment_value = gguf_find_value(state, alignment_key);
 
     if (alignment_value != nullptr) {
         if (alignment_value->type != gguf_type::Uint32) {
             throw std::runtime_error("gguf: invalid alignment");
         }
 
-        ctx.alignment = alignment_value->scalar.u32;
+        state.alignment = alignment_value->scalar.u32;
     }
 
-    if (ctx.alignment == 0 || (ctx.alignment & (ctx.alignment - 1)) != 0) {
+    if (state.alignment == 0 ||
+        (state.alignment & (state.alignment - 1)) != 0) {
         throw std::runtime_error("gguf: invalid alignment");
     }
 
-    gguf_tensors_read(ctx, rd, tensor_count);
+    gguf_tensors_read(state, rd, tensor_count);
     log_record(manotete_log_level::Info, manotete_log_stage::GgufParsed, path);
 
-    const std::uint64_t directory_end = ctx.file_size - rd.remaining;
-    ctx.data_offset = gguf_pad_u64(directory_end, ctx.alignment);
-    return ctx;
+    const std::uint64_t directory_end = state.file_size - rd.remaining;
+    state.data_offset = gguf_pad_u64(directory_end, state.alignment);
 }
 } // namespace manotete::inference::model

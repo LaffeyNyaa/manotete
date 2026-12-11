@@ -16,11 +16,32 @@ gpu::buffer_id alloc(pipeline &tg, std::uint32_t elements) {
                                   gpu::buffer_owner::Speech);
 }
 
+/** How many rows one block scans and the KV position its cache already holds,
+    so a continued prompt reads the prefix and only appends the new rows. */
+struct layer_extent {
+    std::uint32_t seq;
+    std::uint32_t appending;
+};
+
+/** Which KV side of the prompt cache a transfer touches and in which
+    direction, so a restore cannot be written as a save with swapped rows. */
+struct prefix_window {
+    int prefix_rows;
+    int side;
+    bool restore;
+};
+
+/** A slice of the prompt to run in one batch: `seq` rows whose positions
+    continue from `offset`. */
+struct prompt_span {
+    int seq;
+    int offset;
+};
+
 /** Runs one layer over `rows`; `appending` is the KV position the cache already
     holds, so a continued prompt reads the prefix and only appends new rows. */
 bool layer_forward(const backbone &bb, pipeline &tg, const layer &blk,
-                   std::uint32_t *current, std::uint32_t seq,
-                   std::uint32_t appending) {
+                   std::uint32_t *current, const layer_extent &extent) {
     const std::uint32_t n_embd = static_cast<std::uint32_t>(bb.n_embd);
     const std::uint32_t n_head = static_cast<std::uint32_t>(bb.n_head);
     const std::uint32_t n_head_kv = static_cast<std::uint32_t>(bb.n_head_kv);
@@ -32,7 +53,7 @@ bool layer_forward(const backbone &bb, pipeline &tg, const layer &blk,
     const std::uint32_t max_seq =
         static_cast<std::uint32_t>(bb.kv[0].max_seq());
 
-    const std::uint32_t rows = seq;
+    const std::uint32_t rows = extent.seq;
     const bool flat = rows == 1u;
 
     const gpu::buffer_id h = alloc(tg, rows * n_embd);
@@ -51,52 +72,180 @@ bool layer_forward(const backbone &bb, pipeline &tg, const layer &blk,
     const gpu::buffer_id up = alloc(tg, rows * n_ff);
     const gpu::buffer_id ffn = alloc(tg, rows * n_ff);
 
-    if (!rms_norm(tg, tg.x[*current], blk.attn_norm, h, rows, n_embd, bb.eps,
-                  0) ||
-        !matmul(tg, h, blk.attn_q, blk.attn_q_type, rows, n_embd, hidden, 0,
-                q) ||
-        !(flat || split_heads(tg, q, qh, rows, head_dim, n_head)) ||
-        !rms_norm(tg, qh, blk.attn_q_norm, qhn, rows * n_head, head_dim, bb.eps,
-                  0) ||
-        !rope(tg, qhn, rows, head_dim, n_head, tg.backbone_rope_scale)) {
+    if (!rms_norm(tg, rms_norm_extent{.x = tg.x[*current],
+                                      .weight = blk.attn_norm,
+                                      .out = h,
+                                      .rows = rows,
+                                      .dim = n_embd,
+                                      .eps = bb.eps,
+                                      .src_off = 0}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.attn_q,
+                                  .wt = blk.attn_q_type,
+                                  .rows = rows,
+                                  .in_dim = n_embd,
+                                  .out_dim = hidden,
+                                  .row_offset = 0,
+                                  .out = q}) ||
+
+        !(flat || split_heads(tg, head_repack_extent{.src = q,
+                                                     .dst = qh,
+                                                     .seq = rows,
+                                                     .head_dim = head_dim,
+                                                     .heads = n_head})) ||
+
+        !rms_norm(tg, rms_norm_extent{.x = qh,
+                                      .weight = blk.attn_q_norm,
+                                      .out = qhn,
+                                      .rows = rows * n_head,
+                                      .dim = head_dim,
+                                      .eps = bb.eps,
+                                      .src_off = 0}) ||
+
+        !rope(tg, rope_extent{.x = qhn,
+                              .rows = rows,
+                              .head_dim = head_dim,
+                              .heads = n_head,
+                              .theta_scale = tg.backbone_rope_scale})) {
         return false;
     }
 
-    if (!matmul(tg, h, blk.attn_k, blk.attn_k_type, rows, n_embd, kv_dim, 0,
-                k) ||
-        !(flat || split_heads(tg, k, kh, rows, head_dim, n_head_kv)) ||
-        !rms_norm(tg, kh, blk.attn_k_norm, khn, rows * n_head_kv, head_dim,
-                  bb.eps, 0) ||
-        !rope(tg, khn, rows, head_dim, n_head_kv, tg.backbone_rope_scale) ||
-        !matmul(tg, h, blk.attn_v, blk.attn_v_type, rows, n_embd, kv_dim, 0,
-                v) ||
-        !(flat || split_heads(tg, v, vh, rows, head_dim, n_head_kv)) ||
-        !kv_append(tg, khn, vh, blk.k_cache, blk.v_cache, rows, head_dim,
-                   n_head_kv, appending, max_seq)) {
+    if (!matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.attn_k,
+                                  .wt = blk.attn_k_type,
+                                  .rows = rows,
+                                  .in_dim = n_embd,
+                                  .out_dim = kv_dim,
+                                  .row_offset = 0,
+                                  .out = k}) ||
+
+        !(flat || split_heads(tg, head_repack_extent{.src = k,
+                                                     .dst = kh,
+                                                     .seq = rows,
+                                                     .head_dim = head_dim,
+                                                     .heads = n_head_kv})) ||
+
+        !rms_norm(tg, rms_norm_extent{.x = kh,
+                                      .weight = blk.attn_k_norm,
+                                      .out = khn,
+                                      .rows = rows * n_head_kv,
+                                      .dim = head_dim,
+                                      .eps = bb.eps,
+                                      .src_off = 0}) ||
+
+        !rope(tg, rope_extent{.x = khn,
+                              .rows = rows,
+                              .head_dim = head_dim,
+                              .heads = n_head_kv,
+                              .theta_scale = tg.backbone_rope_scale}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.attn_v,
+                                  .wt = blk.attn_v_type,
+                                  .rows = rows,
+                                  .in_dim = n_embd,
+                                  .out_dim = kv_dim,
+                                  .row_offset = 0,
+                                  .out = v}) ||
+
+        !(flat || split_heads(tg, head_repack_extent{.src = v,
+                                                     .dst = vh,
+                                                     .seq = rows,
+                                                     .head_dim = head_dim,
+                                                     .heads = n_head_kv})) ||
+
+        !kv_append(tg, kv_append_extent{.k = khn,
+                                        .v = vh,
+                                        .k_cache = blk.k_cache,
+                                        .v_cache = blk.v_cache,
+                                        .seq = rows,
+                                        .head_dim = head_dim,
+                                        .kv_heads = n_head_kv,
+                                        .n_kv = extent.appending,
+                                        .max_seq = max_seq})) {
         return false;
     }
 
-    if (!attention(tg, qhn, blk.k_cache, blk.v_cache, attn, rows, head_dim,
-                   n_head, n_head_kv, appending + rows, max_seq) ||
-        !(flat || merge_heads(tg, attn, merged, rows, head_dim, n_head)) ||
-        !matmul(tg, merged, blk.attn_output, blk.attn_output_type, rows, hidden,
-                n_embd, 0, proj) ||
-        !add(tg, tg.x[*current], proj, tg.x[1u - *current], rows * n_embd)) {
+    if (!attention(tg, attention_extent{.q = qhn,
+                                        .k_cache = blk.k_cache,
+                                        .v_cache = blk.v_cache,
+                                        .out = attn,
+                                        .seq = rows,
+                                        .head_dim = head_dim,
+                                        .heads = n_head,
+                                        .kv_heads = n_head_kv,
+                                        .n_kv = extent.appending + rows,
+                                        .max_seq = max_seq}) ||
+
+        !(flat || merge_heads(tg, head_repack_extent{.src = attn,
+                                                     .dst = merged,
+                                                     .seq = rows,
+                                                     .head_dim = head_dim,
+                                                     .heads = n_head})) ||
+
+        !matmul(tg, matmul_extent{.x = merged,
+                                  .weights = blk.attn_output,
+                                  .wt = blk.attn_output_type,
+                                  .rows = rows,
+                                  .in_dim = hidden,
+                                  .out_dim = n_embd,
+                                  .row_offset = 0,
+                                  .out = proj}) ||
+
+        !add(tg, add_extent{.a = tg.x[*current],
+                            .b = proj,
+                            .out = tg.x[1u - *current],
+                            .count = rows * n_embd})) {
         return false;
     }
 
     *current = 1u - *current;
 
-    if (!rms_norm(tg, tg.x[*current], blk.ffn_norm, h, rows, n_embd, bb.eps,
-                  0) ||
-        !matmul(tg, h, blk.ffn_gate, blk.ffn_gate_type, rows, n_embd, n_ff, 0,
-                gate) ||
-        !matmul(tg, h, blk.ffn_up, blk.ffn_up_type, rows, n_embd, n_ff, 0,
-                up) ||
-        !swiglu(tg, gate, up, ffn, rows * n_ff) ||
-        !matmul(tg, ffn, blk.ffn_down, blk.ffn_down_type, rows, n_ff, n_embd, 0,
-                proj) ||
-        !add(tg, tg.x[*current], proj, tg.x[1u - *current], rows * n_embd)) {
+    if (!rms_norm(tg, rms_norm_extent{.x = tg.x[*current],
+                                      .weight = blk.ffn_norm,
+                                      .out = h,
+                                      .rows = rows,
+                                      .dim = n_embd,
+                                      .eps = bb.eps,
+                                      .src_off = 0}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.ffn_gate,
+                                  .wt = blk.ffn_gate_type,
+                                  .rows = rows,
+                                  .in_dim = n_embd,
+                                  .out_dim = n_ff,
+                                  .row_offset = 0,
+                                  .out = gate}) ||
+
+        !matmul(tg, matmul_extent{.x = h,
+                                  .weights = blk.ffn_up,
+                                  .wt = blk.ffn_up_type,
+                                  .rows = rows,
+                                  .in_dim = n_embd,
+                                  .out_dim = n_ff,
+                                  .row_offset = 0,
+                                  .out = up}) ||
+
+        !swiglu(tg, swiglu_extent{.gate = gate,
+                                  .up = up,
+                                  .out = ffn,
+                                  .count = rows * n_ff}) ||
+
+        !matmul(tg, matmul_extent{.x = ffn,
+                                  .weights = blk.ffn_down,
+                                  .wt = blk.ffn_down_type,
+                                  .rows = rows,
+                                  .in_dim = n_ff,
+                                  .out_dim = n_embd,
+                                  .row_offset = 0,
+                                  .out = proj}) ||
+
+        !add(tg, add_extent{.a = tg.x[*current],
+                            .b = proj,
+                            .out = tg.x[1u - *current],
+                            .count = rows * n_embd})) {
         return false;
     }
 
@@ -118,9 +267,9 @@ std::size_t prefix_elements(const backbone &bb, int prefix_rows) {
 /** Moves the whole cached prefix through one compact buffer, so a reuse costs
     two transfers per side instead of one per layer. */
 bool prefix_transfer(pipeline &tg, const backbone &bb, gpu::buffer_id compact,
-                     int prefix_rows, int side, bool restore) {
+                     const prefix_window &window) {
     const std::uint32_t heads = static_cast<std::uint32_t>(bb.n_head_kv);
-    const std::uint32_t stride = prefix_stride(bb, prefix_rows);
+    const std::uint32_t stride = prefix_stride(bb, window.prefix_rows);
 
     const std::uint32_t cache_stride =
         static_cast<std::uint32_t>(bb.kv[0].max_seq()) *
@@ -129,15 +278,31 @@ bool prefix_transfer(pipeline &tg, const backbone &bb, gpu::buffer_id compact,
     for (int l = 0; l < bb.n_layer; ++l) {
         const layer &blk = tg.backbone_blocks[static_cast<std::size_t>(l)];
 
-        const gpu::buffer_id cache = side == 0 ? blk.k_cache : blk.v_cache;
+        const gpu::buffer_id cache =
+            window.side == 0 ? blk.k_cache : blk.v_cache;
 
         const std::uint32_t off =
             static_cast<std::uint32_t>(l) * heads * stride;
 
-        const bool ok = restore ? copy(tg, compact, cache, heads, stride, off,
-                                       0, stride, cache_stride)
-                                : copy(tg, cache, compact, heads, stride, 0,
-                                       off, cache_stride, stride);
+        const bool ok = window.restore
+
+                            ? copy(tg, copy_extent{.src = compact,
+                                                   .dst = cache,
+                                                   .rows = heads,
+                                                   .row_elems = stride,
+                                                   .src_off = off,
+                                                   .dst_off = 0,
+                                                   .src_stride = stride,
+                                                   .dst_stride = cache_stride})
+
+                            : copy(tg, copy_extent{.src = cache,
+                                                   .dst = compact,
+                                                   .rows = heads,
+                                                   .row_elems = stride,
+                                                   .src_off = 0,
+                                                   .dst_off = off,
+                                                   .src_stride = cache_stride,
+                                                   .dst_stride = stride});
 
         if (!ok) {
             return false;
@@ -173,16 +338,15 @@ prefix_slot &prefix_acquire(prompt_cache &cache) {
 }
 
 /** Runs `seq` prompt rows whose positions continue from `offset`. */
-int prefix_batch(backbone &bb, pipeline &tg, const float *rows, int seq,
-                 int offset, float *out_state, float *logits) {
+int prefix_batch(backbone &bb, pipeline &tg, const float *rows,
+                 const prompt_span &span, const forward_outputs &out) {
     std::array<std::int32_t, prompt_batch> positions{};
 
-    for (int i = 0; i < seq; ++i) {
-        positions[static_cast<std::size_t>(i)] = offset + i;
+    for (int i = 0; i < span.seq; ++i) {
+        positions[static_cast<std::size_t>(i)] = span.offset + i;
     }
 
-    return gpu_backbone_forward(bb, tg, rows, seq, positions.data(), out_state,
-                                logits);
+    return gpu_backbone_forward(bb, tg, rows, span.seq, positions.data(), out);
 }
 } // namespace
 
@@ -217,13 +381,21 @@ int gpu_backbone_prefill(backbone &bb, pipeline &tg, prompt_cache &cache,
 
                 device.buffer_upload(compact, slot->keys.data(), bytes, 0);
 
-                if (!prefix_transfer(tg, bb, compact, prefix_rows, 0, true)) {
+                if (!prefix_transfer(tg, bb, compact,
+
+                                     prefix_window{.prefix_rows = prefix_rows,
+                                                   .side = 0,
+                                                   .restore = true})) {
                     return -1;
                 }
 
                 device.buffer_upload(compact, slot->values.data(), bytes, 0);
 
-                if (!prefix_transfer(tg, bb, compact, prefix_rows, 1, true)) {
+                if (!prefix_transfer(tg, bb, compact,
+
+                                     prefix_window{.prefix_rows = prefix_rows,
+                                                   .side = 1,
+                                                   .restore = true})) {
                     return -1;
                 }
 
@@ -231,8 +403,11 @@ int gpu_backbone_prefill(backbone &bb, pipeline &tg, prompt_cache &cache,
                 tg.backbone_n_kv = prefix_rows;
                 slot->used = ++cache.clock;
             } else {
-                if (prefix_batch(bb, tg, rows, prefix_rows, 0, out_state,
-                                 nullptr) != 0) {
+                if (prefix_batch(bb, tg, rows,
+                                 prompt_span{.seq = prefix_rows, .offset = 0},
+
+                                 forward_outputs{.out_state = out_state,
+                                                 .logits = nullptr}) != 0) {
                     return -1;
                 }
 
@@ -245,13 +420,21 @@ int gpu_backbone_prefill(backbone &bb, pipeline &tg, prompt_cache &cache,
                 fresh.keys.resize(elements);
                 fresh.values.resize(elements);
 
-                if (!prefix_transfer(tg, bb, compact, prefix_rows, 0, false)) {
+                if (!prefix_transfer(tg, bb, compact,
+
+                                     prefix_window{.prefix_rows = prefix_rows,
+                                                   .side = 0,
+                                                   .restore = false})) {
                     return -1;
                 }
 
                 device.buffer_download(compact, fresh.keys.data(), bytes, 0);
 
-                if (!prefix_transfer(tg, bb, compact, prefix_rows, 1, false)) {
+                if (!prefix_transfer(tg, bb, compact,
+
+                                     prefix_window{.prefix_rows = prefix_rows,
+                                                   .side = 1,
+                                                   .restore = false})) {
                     return -1;
                 }
 
@@ -273,8 +456,11 @@ int gpu_backbone_prefill(backbone &bb, pipeline &tg, prompt_cache &cache,
             const bool last = offset + seq == row_count;
 
             result = prefix_batch(
-                bb, tg, rows + static_cast<std::size_t>(offset) * n_embd, seq,
-                offset, out_state, last ? logits : nullptr);
+                bb, tg, rows + static_cast<std::size_t>(offset) * n_embd,
+                prompt_span{.seq = seq, .offset = offset},
+
+                forward_outputs{.out_state = out_state,
+                                .logits = last ? logits : nullptr});
 
             offset += seq;
         }
@@ -287,8 +473,8 @@ int gpu_backbone_prefill(backbone &bb, pipeline &tg, prompt_cache &cache,
 
 int gpu_backbone_forward(const backbone &bb, pipeline &tg, const float *rows,
                          int seq, const std::int32_t *positions,
-                         float *out_state, float *logits) {
-    if (rows == nullptr || positions == nullptr || out_state == nullptr ||
+                         const forward_outputs &out) {
+    if (rows == nullptr || positions == nullptr || out.out_state == nullptr ||
         seq <= 0 || seq > prompt_batch) {
         return -1;
     }
@@ -320,34 +506,49 @@ int gpu_backbone_forward(const backbone &bb, pipeline &tg, const float *rows,
         for (int l = 0; l < bb.n_layer && ok; ++l) {
             device.arena_reset(gpu::buffer_owner::Speech);
 
-            ok = layer_forward(bb, tg,
-                               tg.backbone_blocks[static_cast<std::size_t>(l)],
-                               &current, seq_count, appending);
+            ok = layer_forward(
+                bb, tg, tg.backbone_blocks[static_cast<std::size_t>(l)],
+                &current,
+                layer_extent{.seq = seq_count, .appending = appending});
         }
 
         if (ok) {
             const gpu::buffer_id last = alloc(tg, n_embd);
 
-            ok = rms_norm(tg, tg.x[current], tg.output_norm, last, 1, n_embd,
-                          bb.eps, (seq_count - 1u) * n_embd);
+            ok = rms_norm(
+
+                tg, rms_norm_extent{.x = tg.x[current],
+                                    .weight = tg.output_norm,
+                                    .out = last,
+                                    .rows = 1,
+                                    .dim = n_embd,
+                                    .eps = bb.eps,
+                                    .src_off = (seq_count - 1u) * n_embd});
 
             if (ok) {
                 device.buffer_download(
-                    last, out_state,
+                    last, out.out_state,
                     static_cast<std::size_t>(n_embd) * sizeof(float), 0);
             }
 
-            if (ok && logits != nullptr) {
+            if (ok && out.logits != nullptr) {
                 const gpu::buffer_id head = alloc(tg, n_logits);
 
-                ok = matmul(tg, last, tg.output, tg.output_type, 1, n_embd,
-                            n_logits, 0, head);
+                ok = matmul(tg, matmul_extent{.x = last,
+                                              .weights = tg.output,
+                                              .wt = tg.output_type,
+                                              .rows = 1,
+                                              .in_dim = n_embd,
+                                              .out_dim = n_logits,
+                                              .row_offset = 0,
+                                              .out = head});
 
                 if (ok) {
-                    ops::fill(logits, -INFINITY, bb.vocab);
+                    ops::fill(out.logits, ops::fill_request{.value = -INFINITY,
+                                                            .count = bb.vocab});
 
                     device.buffer_download(
-                        head, logits + bb.logits_base,
+                        head, out.logits + bb.logits_base,
                         static_cast<std::size_t>(n_logits) * sizeof(float), 0);
                 }
             }
@@ -386,9 +587,16 @@ int gpu_backbone_logits(const backbone &bb, pipeline &tg, const float *h_state,
 
         int result = -1;
 
-        if (matmul(tg, h, tg.output, tg.output_type, 1, n_embd, n_logits, 0,
-                   head)) {
-            ops::fill(logits, -INFINITY, bb.vocab);
+        if (matmul(tg, matmul_extent{.x = h,
+                                     .weights = tg.output,
+                                     .wt = tg.output_type,
+                                     .rows = 1,
+                                     .in_dim = n_embd,
+                                     .out_dim = n_logits,
+                                     .row_offset = 0,
+                                     .out = head})) {
+            ops::fill(logits,
+                      ops::fill_request{.value = -INFINITY, .count = bb.vocab});
 
             device.buffer_download(
                 head, logits + bb.logits_base,

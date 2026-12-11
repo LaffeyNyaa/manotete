@@ -259,7 +259,8 @@ synthesis synthesizer::synthesize(std::string_view text,
     const arena_guard owned_arena(impl_->arena);
 
     const generated_frames generated = generate_frames(
-        *impl_, run, text, language, speaker, seed, frame_limit, cancelled, {});
+        *impl_, run, text, language, speaker,
+        {.seed = seed, .frame_limit = frame_limit}, cancelled, {});
 
     return decode_utterance(*impl_, run, generated);
 }

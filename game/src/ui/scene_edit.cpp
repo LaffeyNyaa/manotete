@@ -2,7 +2,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <iterator>
 #include <memory>
 #include <numbers>
@@ -88,17 +87,17 @@ void sync_fields(scene_state &view, const data::scene &item) {
     engine::core::utf8_prefix(item.name.c_str(), data::name_capacity,
                               view.name.data(), view.name.size());
 
-    std::snprintf(view.x.data(), view.x.size(), "%.2f",
-                  static_cast<double>(item.position[0]));
+    store_formatted(view.x.data(), view.x.size(), "%.2f",
+                    static_cast<double>(item.position[0]));
 
-    std::snprintf(view.y.data(), view.y.size(), "%.2f",
-                  static_cast<double>(item.position[1]));
+    store_formatted(view.y.data(), view.y.size(), "%.2f",
+                    static_cast<double>(item.position[1]));
 
-    std::snprintf(view.z.data(), view.z.size(), "%.2f",
-                  static_cast<double>(item.position[2]));
+    store_formatted(view.z.data(), view.z.size(), "%.2f",
+                    static_cast<double>(item.position[2]));
 
-    std::snprintf(view.yaw.data(), view.yaw.size(), "%.1f",
-                  static_cast<double>(item.yaw * 180.0f / pi));
+    store_formatted(view.yaw.data(), view.yaw.size(), "%.1f",
+                    static_cast<double>(item.yaw * 180.0f / pi));
 }
 
 void apply_position(core::state &game, data::map &map_data, data::scene &item,

@@ -1,12 +1,13 @@
 #include "manotete/engine/ui/font.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <string>
 
 #include <SDL3/SDL.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+
+#include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::ui {
 namespace {
@@ -37,17 +38,6 @@ constexpr const char *title_files[] = {
     "DroidSansFallbackFull.ttf",
     "DroidSansFallback.ttf",
 };
-
-bool file_exists(const char *path) {
-    FILE *file = std::fopen(path, "rb");
-
-    if (file == nullptr) {
-        return false;
-    }
-
-    std::fclose(file);
-    return true;
-}
 
 const char *font_directory(std::size_t index,
                            [[maybe_unused]] std::string &scratch) {
@@ -117,7 +107,7 @@ const char *pick_known_file(const char *const *files, std::size_t file_count,
             const std::string candidate =
                 std::string(directory) + "/" + files[file_index];
 
-            if (file_exists(candidate.c_str())) {
+            if (platform::file::exists(candidate)) {
                 out = candidate;
                 return out.c_str();
             }

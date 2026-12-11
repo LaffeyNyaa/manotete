@@ -37,7 +37,7 @@ constexpr D3D_FEATURE_LEVEL feature_levels[] = {
     D3D_FEATURE_LEVEL_11_1,
 };
 
-constexpr std::size_t staging_granularity = 1u << 16;
+constexpr std::size_t staging_granularity = 1u << 16u;
 
 template <typename T> void release(T *&pointer) {
     if (pointer != nullptr) {
@@ -107,7 +107,7 @@ bool pick_adapter(IDXGIFactory1 *factory, IDXGIAdapter1 **out_adapter) {
         DXGI_ADAPTER_DESC1 desc;
 
         if (SUCCEEDED(adapter->GetDesc1(&desc)) &&
-            (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 &&
+            (desc.Flags & static_cast<UINT>(DXGI_ADAPTER_FLAG_SOFTWARE)) == 0 &&
             desc.DedicatedVideoMemory > best_memory) {
             if (best != nullptr) {
                 best->Release();
@@ -520,20 +520,20 @@ std::size_t adapter_total_bytes(const backend_state *state) {
 void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
     const auto *d3d = static_cast<const d3d11 *>(state->platform);
 
-    *out_hash = hash(d3d->adapter_description,
-                     std::strlen(d3d->adapter_description), *out_hash);
+    *out_hash = hash({d3d->adapter_description,
+                      std::strlen(d3d->adapter_description), *out_hash});
 
     *out_hash =
-        hash(&d3d->adapter_vendor, sizeof(d3d->adapter_vendor), *out_hash);
+        hash({&d3d->adapter_vendor, sizeof(d3d->adapter_vendor), *out_hash});
 
     *out_hash =
-        hash(&d3d->adapter_device, sizeof(d3d->adapter_device), *out_hash);
+        hash({&d3d->adapter_device, sizeof(d3d->adapter_device), *out_hash});
+
+    *out_hash = hash(
+        {&d3d->adapter_revision, sizeof(d3d->adapter_revision), *out_hash});
 
     *out_hash =
-        hash(&d3d->adapter_revision, sizeof(d3d->adapter_revision), *out_hash);
-
-    *out_hash =
-        hash(&d3d->adapter_memory, sizeof(d3d->adapter_memory), *out_hash);
+        hash({&d3d->adapter_memory, sizeof(d3d->adapter_memory), *out_hash});
 }
 } // namespace
 

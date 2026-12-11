@@ -1,7 +1,7 @@
 #include "manotete/game/data/script.h"
 
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
@@ -112,12 +112,7 @@ bool script_name_available(const store &data, std::string_view name,
 }
 
 std::string script_voice_name(std::size_t scene_index, std::size_t line_index) {
-    char buffer[64];
-
-    std::snprintf(buffer, sizeof(buffer), "s%03zu_l%03zu.mp3", scene_index + 1,
-                  line_index + 1);
-
-    return buffer;
+    return std::format("s{:03}_l{:03}.mp3", scene_index + 1, line_index + 1);
 }
 
 std::string script_scene_name(const script_document &script) {

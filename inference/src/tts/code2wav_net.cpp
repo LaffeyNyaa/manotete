@@ -12,15 +12,22 @@ namespace manotete::inference::tts {
 using ops::packed_weight;
 
 namespace {
-int linear_t(const float *x, const packed_weight &w, int frames, int in_dim,
-             int out_dim, float *out, ops::arena &memory) {
-    if (w.type == ops::weight_type::F16) {
-        auto *xr = static_cast<float *>(
-            memory.alloc(static_cast<std::size_t>(frames) *
-                         static_cast<std::size_t>(in_dim) * sizeof(float)));
+/** Input and output widths of one linear pass, bundled so a swapped call
+    cannot compile. */
+struct linear_dims {
+    int in_dim;
+    int out_dim;
+};
 
-        const std::size_t count =
-            static_cast<std::size_t>(frames) * static_cast<std::size_t>(in_dim);
+int linear_t(const float *x, const packed_weight &w, int frames,
+             linear_dims dims, float *out, ops::arena &memory) {
+    if (w.type == ops::weight_type::F16) {
+        auto *xr = static_cast<float *>(memory.alloc(
+            static_cast<std::size_t>(frames) *
+            static_cast<std::size_t>(dims.in_dim) * sizeof(float)));
+
+        const std::size_t count = static_cast<std::size_t>(frames) *
+                                  static_cast<std::size_t>(dims.in_dim);
 
         for (std::size_t i = 0; i < count; ++i) {
             xr[i] = ops::fp16_to_fp32(ops::fp32_to_fp16(x[i]));
@@ -31,9 +38,9 @@ int linear_t(const float *x, const packed_weight &w, int frames, int in_dim,
 
     std::memset(out, 0,
                 static_cast<std::size_t>(frames) *
-                    static_cast<std::size_t>(out_dim) * sizeof(float));
+                    static_cast<std::size_t>(dims.out_dim) * sizeof(float));
 
-    int rows = gemm_block_floats / out_dim;
+    int rows = gemm_block_floats / dims.out_dim;
 
     if (rows < 1) {
         rows = 1;
@@ -41,32 +48,36 @@ int linear_t(const float *x, const packed_weight &w, int frames, int in_dim,
 
     auto *ws = static_cast<float *>(
         memory.alloc(static_cast<std::size_t>(rows) *
-                     static_cast<std::size_t>(out_dim) * sizeof(float)));
+                     static_cast<std::size_t>(dims.out_dim) * sizeof(float)));
 
-    for (int i0 = 0; i0 < in_dim; i0 += rows) {
-        const int rc = rows < in_dim - i0 ? rows : in_dim - i0;
+    for (int i0 = 0; i0 < dims.in_dim; i0 += rows) {
+        const int rc = rows < dims.in_dim - i0 ? rows : dims.in_dim - i0;
 
-        if (ops::weight_dequant_rows(w.data, w.type,
-                                     static_cast<std::uint64_t>(out_dim),
-                                     static_cast<std::uint64_t>(i0),
-                                     static_cast<std::uint64_t>(rc), ws) != 0) {
+        if (ops::weight_dequant_rows(
+                w.data, w.type, static_cast<std::uint64_t>(dims.out_dim),
+
+                ops::row_window{.row_begin = static_cast<std::uint64_t>(i0),
+                                .row_count = static_cast<std::uint64_t>(rc)},
+
+                ws) != 0) {
             return -1;
         }
 
         for (int j = 0; j < frames; ++j) {
             const float *xt = x + static_cast<std::size_t>(j) *
-                                      static_cast<std::size_t>(in_dim);
+                                      static_cast<std::size_t>(dims.in_dim);
 
             float *ot = out + static_cast<std::size_t>(j) *
-                                  static_cast<std::size_t>(out_dim);
+                                  static_cast<std::size_t>(dims.out_dim);
 
             for (int r = 0; r < rc; ++r) {
                 const float xv = xt[i0 + r];
 
-                const float *wr = ws + static_cast<std::size_t>(r) *
-                                           static_cast<std::size_t>(out_dim);
+                const float *wr =
+                    ws + static_cast<std::size_t>(r) *
+                             static_cast<std::size_t>(dims.out_dim);
 
-                for (int o = 0; o < out_dim; ++o) {
+                for (int o = 0; o < dims.out_dim; ++o) {
                     ot[o] += xv * wr[o];
                 }
             }
@@ -131,10 +142,16 @@ int conv_causal(ops::arena &memory, const packed_weight &w,
     return 0;
 }
 
-int conv_transpose(ops::arena &memory, const packed_weight &w,
-                   const packed_weight &b, float *state, int trim,
-                   const float *x, int frames, int in_channels,
-                   int out_channels, int kernel, int stride, float *out) {
+int conv_transpose(ops::arena &memory, const conv_affine &affine, float *state,
+                   int trim, const float *x, int frames,
+                   const conv_transpose_shape &shape, float *out) {
+    const packed_weight &w = affine.w;
+    const packed_weight &b = affine.b;
+    const int in_channels = shape.in_channels;
+    const int out_channels = shape.out_channels;
+    const int kernel = shape.kernel;
+    const int stride = shape.stride;
+
     const std::size_t mark = memory.used();
     const int emit = frames * stride;
 
@@ -147,7 +164,9 @@ int conv_transpose(ops::arena &memory, const packed_weight &w,
     float *y = alloc(memory, rows * oc);
     std::memset(y, 0, rows * oc * sizeof(float));
 
-    if (linear_t(x, w, frames, in_channels, static_cast<int>(kc), col,
+    if (linear_t(x, w, frames,
+                 {.in_dim = in_channels, .out_dim = static_cast<int>(kc)}, col,
+
                  memory) != 0) {
         return -1;
     }
@@ -192,8 +211,13 @@ int conv_transpose(ops::arena &memory, const packed_weight &w,
     return 0;
 }
 
-void snake(const float *x, const float *alpha, const float *beta, int frames,
-           int channel_count, float *out) {
+void snake(const float *x, const snake_gains &gains, const snake_shape &shape,
+           float *out) {
+    const float *alpha = gains.alpha;
+    const float *beta = gains.beta;
+    const int frames = shape.frames;
+    const int channel_count = shape.channel_count;
+
     for (int i = 0; i < frames; ++i) {
         for (int c = 0; c < channel_count; ++c) {
             const float v = x[i * channel_count + c];
@@ -221,9 +245,16 @@ int convnext(decoder &weights, persistence &state, ops::arena &memory,
         return -1;
     }
 
-    ops::layer_norm(dw, static_cast<const float *>(blk.norm_w.data),
-                    static_cast<const float *>(blk.norm_b.data), frames,
-                    channel_count, convnext_eps, dw);
+    ops::layer_norm(
+        ops::layer_norm_inputs{
+            .x = dw,
+            .weight = static_cast<const float *>(blk.norm_w.data),
+            .bias = static_cast<const float *>(blk.norm_b.data)},
+
+        ops::norm_shape{
+            .rows = frames, .dim = channel_count, .eps = convnext_eps},
+
+        dw);
 
     if (ops::linear(dw, blk.pw1_w.data, blk.pw1_w.type, frames, channel_count,
                     up_pw, p1, memory) != 0) {
@@ -264,8 +295,8 @@ int convnext(decoder &weights, persistence &state, ops::arena &memory,
     }
 
     ops::add(x, p2,
-             static_cast<std::size_t>(frames) *
-                 static_cast<std::size_t>(channel_count),
+             static_cast<int>(static_cast<std::size_t>(frames) *
+                              static_cast<std::size_t>(channel_count)),
              x);
 
     return 0;
@@ -273,7 +304,10 @@ int convnext(decoder &weights, persistence &state, ops::arena &memory,
 
 int transformer_layer_forward(decoder &weights, persistence &state,
                               ops::arena &memory, int layer, float *cur,
-                              int frames, float base) {
+                              transformer_window window) {
+    const int frames = window.frames;
+    const float base = window.base;
+
     const transformer_layer &blk = weights.transformer_layers[layer];
     const std::size_t mark = memory.used();
     const int n_embd = weights.transformer_n_embd;
@@ -340,8 +374,14 @@ int transformer_layer_forward(decoder &weights, persistence &state,
 
     float *scores = alloc(memory, static_cast<std::size_t>(total_kv));
 
-    ops::rms_norm(cur, static_cast<const float *>(blk.ln1_w.data), frames,
-                  n_embd, weights.transformer_eps, h);
+    ops::rms_norm(
+        ops::rms_norm_inputs{
+            .x = cur, .weight = static_cast<const float *>(blk.ln1_w.data)},
+
+        ops::norm_shape{
+            .rows = frames, .dim = n_embd, .eps = weights.transformer_eps},
+
+        h);
 
     if (ops::linear(h, blk.attn_q_w.data, blk.attn_q_w.type, frames, n_embd,
                     n_head * head_dim, q, memory) != 0 ||
@@ -352,9 +392,27 @@ int transformer_layer_forward(decoder &weights, persistence &state,
         return -1;
     }
 
-    ops::split_heads(q, frames, n_head, head_dim, qh);
-    ops::split_heads(k, frames, weights.transformer_n_head_kv, head_dim, kh);
-    ops::split_heads(v, frames, weights.transformer_n_head_kv, head_dim, vh);
+    ops::split_heads(
+        q,
+        ops::head_layout{.seq = frames, .n_head = n_head, .head_dim = head_dim},
+
+        qh);
+
+    ops::split_heads(k,
+
+                     ops::head_layout{.seq = frames,
+                                      .n_head = weights.transformer_n_head_kv,
+                                      .head_dim = head_dim},
+
+                     kh);
+
+    ops::split_heads(v,
+
+                     ops::head_layout{.seq = frames,
+                                      .n_head = weights.transformer_n_head_kv,
+                                      .head_dim = head_dim},
+
+                     vh);
 
     if (ops::rope_1d(qh, positions.data(), n_head, frames, head_dim,
                      weights.transformer_rope_base, memory) != 0 ||
@@ -486,7 +544,11 @@ int transformer_layer_forward(decoder &weights, persistence &state,
             static_cast<std::size_t>(prefix) * head_dim * sizeof(float));
     }
 
-    ops::merge_heads(attn, frames, n_head, head_dim, merged);
+    ops::merge_heads(
+        attn,
+        ops::head_layout{.seq = frames, .n_head = n_head, .head_dim = head_dim},
+
+        merged);
 
     if (ops::linear(merged, blk.attn_out_w.data, blk.attn_out_w.type, frames,
                     n_head * head_dim, n_embd, proj, memory) != 0) {
@@ -502,12 +564,18 @@ int transformer_layer_forward(decoder &weights, persistence &state,
     }
 
     ops::add(cur, proj,
-             static_cast<std::size_t>(frames) *
-                 static_cast<std::size_t>(n_embd),
+             static_cast<int>(static_cast<std::size_t>(frames) *
+                              static_cast<std::size_t>(n_embd)),
              cur);
 
-    ops::rms_norm(cur, static_cast<const float *>(blk.ln2_w.data), frames,
-                  n_embd, weights.transformer_eps, h);
+    ops::rms_norm(
+        ops::rms_norm_inputs{
+            .x = cur, .weight = static_cast<const float *>(blk.ln2_w.data)},
+
+        ops::norm_shape{
+            .rows = frames, .dim = n_embd, .eps = weights.transformer_eps},
+
+        h);
 
     if (ops::linear(h, blk.ffn_gate_w.data, blk.ffn_gate_w.type, frames, n_embd,
                     weights.transformer_ffn, gate, memory) != 0 ||
@@ -516,7 +584,8 @@ int transformer_layer_forward(decoder &weights, persistence &state,
         return -1;
     }
 
-    ops::swiglu(gate, up, frames * weights.transformer_ffn, gate);
+    ops::swiglu(ops::swiglu_inputs{.gate = gate, .up = up},
+                frames * weights.transformer_ffn, gate);
 
     if (ops::linear(gate, blk.ffn_down_w.data, blk.ffn_down_w.type, frames,
                     weights.transformer_ffn, n_embd, down, memory) != 0) {
@@ -532,8 +601,8 @@ int transformer_layer_forward(decoder &weights, persistence &state,
     }
 
     ops::add(cur, down,
-             static_cast<std::size_t>(frames) *
-                 static_cast<std::size_t>(n_embd),
+             static_cast<int>(static_cast<std::size_t>(frames) *
+                              static_cast<std::size_t>(n_embd)),
              cur);
 
     memory.rewind(mark);

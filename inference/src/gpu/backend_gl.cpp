@@ -429,13 +429,14 @@ std::size_t gl_adapter_total_bytes(const backend_state *state) {
 void gl_fingerprint(const backend_state *state, std::uint64_t *out_hash) {
     const auto *gl = static_cast<const gpu_gl *>(state->platform);
 
+    *out_hash = hash(
+        {gl->adapter_version, std::strlen(gl->adapter_version), *out_hash});
+
+    *out_hash = hash(
+        {gl->adapter_renderer, std::strlen(gl->adapter_renderer), *out_hash});
+
     *out_hash =
-        hash(gl->adapter_version, std::strlen(gl->adapter_version), *out_hash);
-
-    *out_hash = hash(gl->adapter_renderer, std::strlen(gl->adapter_renderer),
-                     *out_hash);
-
-    *out_hash = hash(&gl->adapter_total, sizeof(gl->adapter_total), *out_hash);
+        hash({&gl->adapter_total, sizeof(gl->adapter_total), *out_hash});
 }
 
 constexpr backend backend_ops = {

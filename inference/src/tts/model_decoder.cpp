@@ -26,7 +26,7 @@ void load_convnext(model::gguf &ctx, const char *prefix,
 
     for (std::size_t p = 0; p < sizeof(parts) / sizeof(parts[0]); ++p) {
         std::array<char, 128> name{};
-        std::snprintf(name.data(), name.size(), "%s%s", prefix, parts[p]);
+        (void)std::snprintf(name.data(), name.size(), "%s%s", prefix, parts[p]);
         weight_load(ctx, name.data(), *weights[p]);
     }
 }
@@ -60,13 +60,13 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
         transformer_layer &layer = weights.transformer_layers[i];
         std::array<char, 128> name{};
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.tfm.blk.%d.ln1.weight", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.tfm.blk.%d.ln1.weight", i);
 
         weight_load(ctx, name.data(), layer.ln1_w);
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.tfm.blk.%d.ln2.weight", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.tfm.blk.%d.ln2.weight", i);
 
         weight_load(ctx, name.data(), layer.ln2_w);
 
@@ -83,8 +83,8 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
         };
 
         for (std::size_t p = 0; p < sizeof(parts) / sizeof(parts[0]); ++p) {
-            std::snprintf(name.data(), name.size(), "a.gen.wav.tfm.blk.%d%s", i,
-                          parts[p]);
+            (void)std::snprintf(name.data(), name.size(),
+                                "a.gen.wav.tfm.blk.%d%s", i, parts[p]);
 
             weight_load(ctx, name.data(), *layer_weights[p]);
         }
@@ -104,16 +104,16 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
 
         std::array<char, 128> name{};
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.up.blk.%d.conv.weight", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.up.blk.%d.conv.weight", i);
 
         weight_load(ctx, name.data(), weights.up[i].conv_w);
 
-        std::snprintf(name.data(), name.size(), "a.gen.wav.up.blk.%d.conv.bias",
-                      i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.up.blk.%d.conv.bias", i);
 
         weight_load(ctx, name.data(), weights.up[i].conv_b);
-        std::snprintf(name.data(), name.size(), "a.gen.wav.up.blk.%d", i);
+        (void)std::snprintf(name.data(), name.size(), "a.gen.wav.up.blk.%d", i);
         load_convnext(ctx, name.data(), weights.up[i].convnext);
     }
 
@@ -126,23 +126,23 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
         dac_block &block = weights.dac[i];
         std::array<char, 128> name{};
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.dac.blk.%d.snake.alpha", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.dac.blk.%d.snake.alpha", i);
 
         weight_load(ctx, name.data(), block.act_alpha);
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.dac.blk.%d.snake.beta", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.dac.blk.%d.snake.beta", i);
 
         weight_load(ctx, name.data(), block.act_beta);
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.dac.blk.%d.conv.weight", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.dac.blk.%d.conv.weight", i);
 
         weight_load(ctx, name.data(), block.conv_w);
 
-        std::snprintf(name.data(), name.size(),
-                      "a.gen.wav.dac.blk.%d.conv.bias", i);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.gen.wav.dac.blk.%d.conv.bias", i);
 
         weight_load(ctx, name.data(), block.conv_b);
 
@@ -160,8 +160,9 @@ void decoder_load(decoder &weights, model::gguf &ctx) {
             };
 
             for (std::size_t p = 0; p < sizeof(parts) / sizeof(parts[0]); ++p) {
-                std::snprintf(name.data(), name.size(),
-                              "a.gen.wav.dac.blk.%d.res.%d%s", i, r, parts[p]);
+                (void)std::snprintf(name.data(), name.size(),
+                                    "a.gen.wav.dac.blk.%d.res.%d%s", i, r,
+                                    parts[p]);
 
                 weight_load(ctx, name.data(), *res_weights[p]);
             }

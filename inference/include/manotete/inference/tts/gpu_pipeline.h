@@ -38,6 +38,16 @@ struct layer {
 struct code2wav_decoder;
 
 /**
+ * Host buffers one backbone forward writes into. Bundled because both are plain
+ * `float *` rows of the same width, and a batch that only needs the hidden
+ * state keeps `logits` null.
+ */
+struct forward_outputs {
+    float *out_state;
+    float *logits;
+};
+
+/**
  * Device residency of the speech pipeline. The device is borrowed and must
  * outlive this object.
  */
@@ -72,7 +82,7 @@ struct pipeline {
 
 int gpu_backbone_forward(const backbone &bb, pipeline &tg, const float *rows,
                          int seq, const std::int32_t *positions,
-                         float *out_state, float *logits);
+                         const forward_outputs &out);
 
 /**
  * Runs prefill over the prompt rows, reusing the cached key value prefix when
@@ -99,48 +109,126 @@ int gpu_predictor_row(const predictor &pred, pipeline &tg, const float *x,
 int gpu_predictor_head(const predictor &pred, pipeline &tg, int step_index,
                        float *logits);
 
-bool copy(pipeline &tg, gpu::buffer_id src, gpu::buffer_id dst,
-          std::uint32_t rows, std::uint32_t row_elems, std::uint32_t src_off,
-          std::uint32_t dst_off, std::uint32_t src_stride,
-          std::uint32_t dst_stride);
+/**
+ * One strided 2D device transfer. Every dispatch argument here is a plain
+ * 32 bit count or buffer handle, so the shape is bundled into named fields: a
+ * mis-ordered copy of rows against offsets stops being expressible.
+ */
+struct copy_extent {
+    gpu::buffer_id src;
+    gpu::buffer_id dst;
+    std::uint32_t rows;
+    std::uint32_t row_elems;
+    std::uint32_t src_off;
+    std::uint32_t dst_off;
+    std::uint32_t src_stride;
+    std::uint32_t dst_stride;
+};
 
-bool rms_norm(pipeline &tg, gpu::buffer_id x, gpu::buffer_id weight,
-              gpu::buffer_id out, std::uint32_t rows, std::uint32_t dim,
-              float eps, std::uint32_t src_off);
+/** Source, scale vector and destination of one RMS norm pass. */
+struct rms_norm_extent {
+    gpu::buffer_id x;
+    gpu::buffer_id weight;
+    gpu::buffer_id out;
+    std::uint32_t rows;
+    std::uint32_t dim;
+    float eps;
+    std::uint32_t src_off;
+};
 
-bool matmul(pipeline &tg, gpu::buffer_id x, gpu::buffer_id weights,
-            ops::weight_type wt, std::uint32_t rows, std::uint32_t in_dim,
-            std::uint32_t out_dim, std::uint32_t row_offset,
-            gpu::buffer_id out);
+/** One row block of `x` multiplied by one packed weight matrix. */
+struct matmul_extent {
+    gpu::buffer_id x;
+    gpu::buffer_id weights;
+    ops::weight_type wt;
+    std::uint32_t rows;
+    std::uint32_t in_dim;
+    std::uint32_t out_dim;
+    std::uint32_t row_offset;
+    gpu::buffer_id out;
+};
 
-bool split_heads(pipeline &tg, gpu::buffer_id src, gpu::buffer_id dst,
-                 std::uint32_t seq, std::uint32_t head_dim,
-                 std::uint32_t heads);
+/** Shared layout of the two head repacks: split_heads forwards, merge_heads
+    runs the same geometry backwards, so both name the same five values. */
+struct head_repack_extent {
+    gpu::buffer_id src;
+    gpu::buffer_id dst;
+    std::uint32_t seq;
+    std::uint32_t head_dim;
+    std::uint32_t heads;
+};
 
-bool merge_heads(pipeline &tg, gpu::buffer_id src, gpu::buffer_id dst,
-                 std::uint32_t seq, std::uint32_t head_dim,
-                 std::uint32_t heads);
+/** Rows of heads rotated by the positions already uploaded. */
+struct rope_extent {
+    gpu::buffer_id x;
+    std::uint32_t rows;
+    std::uint32_t head_dim;
+    std::uint32_t heads;
+    float theta_scale;
+};
 
-bool rope(pipeline &tg, gpu::buffer_id x, std::uint32_t rows,
-          std::uint32_t head_dim, std::uint32_t heads, float theta_scale);
+/** New key/value rows plus the cache window they are appended into. */
+struct kv_append_extent {
+    gpu::buffer_id k;
+    gpu::buffer_id v;
+    gpu::buffer_id k_cache;
+    gpu::buffer_id v_cache;
+    std::uint32_t seq;
+    std::uint32_t head_dim;
+    std::uint32_t kv_heads;
+    std::uint32_t n_kv;
+    std::uint32_t max_seq;
+};
 
-bool kv_append(pipeline &tg, gpu::buffer_id k, gpu::buffer_id v,
-               gpu::buffer_id k_cache, gpu::buffer_id v_cache,
-               std::uint32_t seq, std::uint32_t head_dim,
-               std::uint32_t kv_heads, std::uint32_t n_kv,
-               std::uint32_t max_seq);
+/** One attention read over the shared cache window. */
+struct attention_extent {
+    gpu::buffer_id q;
+    gpu::buffer_id k_cache;
+    gpu::buffer_id v_cache;
+    gpu::buffer_id out;
+    std::uint32_t seq;
+    std::uint32_t head_dim;
+    std::uint32_t heads;
+    std::uint32_t kv_heads;
+    std::uint32_t n_kv;
+    std::uint32_t max_seq;
+};
 
-bool attention(pipeline &tg, gpu::buffer_id q, gpu::buffer_id k_cache,
-               gpu::buffer_id v_cache, gpu::buffer_id out, std::uint32_t seq,
-               std::uint32_t head_dim, std::uint32_t heads,
-               std::uint32_t kv_heads, std::uint32_t n_kv,
-               std::uint32_t max_seq);
+/** Elementwise sum of two equally long device slices. */
+struct add_extent {
+    gpu::buffer_id a;
+    gpu::buffer_id b;
+    gpu::buffer_id out;
+    std::uint32_t count;
+};
 
-bool add(pipeline &tg, gpu::buffer_id a, gpu::buffer_id b, gpu::buffer_id out,
-         std::uint32_t count);
+/** Elementwise SwiGLU of the two FFN halves. */
+struct swiglu_extent {
+    gpu::buffer_id gate;
+    gpu::buffer_id up;
+    gpu::buffer_id out;
+    std::uint32_t count;
+};
 
-bool swiglu(pipeline &tg, gpu::buffer_id gate, gpu::buffer_id up,
-            gpu::buffer_id out, std::uint32_t count);
+bool copy(pipeline &tg, const copy_extent &region);
+
+bool rms_norm(pipeline &tg, const rms_norm_extent &norm);
+
+bool matmul(pipeline &tg, const matmul_extent &product);
+
+bool split_heads(pipeline &tg, const head_repack_extent &repack);
+
+bool merge_heads(pipeline &tg, const head_repack_extent &repack);
+
+bool rope(pipeline &tg, const rope_extent &spec);
+
+bool kv_append(pipeline &tg, const kv_append_extent &append);
+
+bool attention(pipeline &tg, const attention_extent &attn);
+
+bool add(pipeline &tg, const add_extent &terms);
+
+bool swiglu(pipeline &tg, const swiglu_extent &terms);
 
 /** Device bytes needed by the backbone, predictor and waveform decoder. */
 std::size_t required_bytes(const backbone &bb, const predictor &pred,

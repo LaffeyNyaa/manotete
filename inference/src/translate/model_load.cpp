@@ -75,7 +75,8 @@ void model_release(model_state &state) {
 }
 
 void model_load(model_state &state, const std::string &path) {
-    const std::size_t arena_bytes = 48U * 1024U * 1024U;
+    const std::size_t arena_bytes =
+        static_cast<std::size_t>(48U) * 1024U * 1024U;
 
     try {
         model::gguf ctx(path);
@@ -193,19 +194,24 @@ void model_load(model_state &state, const std::string &path) {
             };
 
             for (const weight_entry &entry : entries) {
-                std::snprintf(name.data(), name.size(), entry.format,
-                              static_cast<unsigned>(i));
+                // The worst-case name is "blk." + 10 digits + a 19-byte
+                // suffix, always under this 64-byte buffer, so a short write
+                // is unreachable and snprintf's return carries no signal.
+                (void)std::snprintf(name.data(), name.size(), entry.format,
+                                    static_cast<unsigned>(i));
 
                 model::weight_load(ctx, name.data(), *entry.weight);
             }
 
-            std::snprintf(name.data(), name.size(), "blk.%u.attn_q_norm.weight",
-                          static_cast<unsigned>(i));
+            (void)std::snprintf(name.data(), name.size(),
+                                "blk.%u.attn_q_norm.weight",
+                                static_cast<unsigned>(i));
 
             layer.attn_q_norm = model::float_load(ctx, name.data());
 
-            std::snprintf(name.data(), name.size(), "blk.%u.attn_k_norm.weight",
-                          static_cast<unsigned>(i));
+            (void)std::snprintf(name.data(), name.size(),
+                                "blk.%u.attn_k_norm.weight",
+                                static_cast<unsigned>(i));
 
             layer.attn_k_norm = model::float_load(ctx, name.data());
         }

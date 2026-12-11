@@ -62,7 +62,8 @@ const std::vector<std::uint32_t> &bpe_vocab::specials() const {
 void bpe_vocab::encode_word(const char *text, std::uint64_t offset,
                             std::uint64_t length,
                             std::vector<std::uint32_t> &out) const {
-    vocab_encode_word(impl_->state, text, offset, length, out);
+    vocab_encode_word(impl_->state, text,
+                      text_window{.offset = offset, .length = length}, out);
 }
 
 void bpe_vocab::append_piece(std::uint32_t id, bool special,

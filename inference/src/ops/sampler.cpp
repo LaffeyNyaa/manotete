@@ -94,7 +94,9 @@ void sampler::reset() {
 double sampler::impl::uniform() {
     const std::uint64_t first = rng();
     const std::uint64_t second = rng();
-    const std::uint64_t combined = (second << 21) + (first >> 11);
+    const std::uint64_t high_part = second << std::uint64_t{21};
+    const std::uint64_t low_part = first >> std::uint64_t{11};
+    const std::uint64_t combined = high_part + low_part;
     return static_cast<double>(combined) * 0x1.0p-53;
 }
 

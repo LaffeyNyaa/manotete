@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <ctime>
+#include <format>
 #include <string>
 
 #include "manotete/engine/ui/frame.h"
@@ -93,18 +93,18 @@ std::string wall_clock(std::int64_t epoch_ms) {
     std::tm broken{};
 
 #ifdef _WIN32
-    localtime_s(&broken, &seconds);
+    if (localtime_s(&broken, &seconds) != 0) {
+        (void)gmtime_s(&broken, &seconds);
+    }
 #else
-    localtime_r(&seconds, &broken);
+    if (localtime_r(&seconds, &broken) == nullptr) {
+        gmtime_r(&seconds, &broken);
+    }
 #endif
 
-    char text[64] = {};
-
-    std::snprintf(text, sizeof(text), "%04d-%02d-%02d %02d:%02d",
-                  broken.tm_year + 1900, broken.tm_mon + 1, broken.tm_mday,
-                  broken.tm_hour, broken.tm_min);
-
-    return text;
+    return std::format("{:04}-{:02}-{:02} {:02}:{:02}", broken.tm_year + 1900,
+                       broken.tm_mon + 1, broken.tm_mday, broken.tm_hour,
+                       broken.tm_min);
 }
 
 std::string thumbnail_path(const recording::recording_info &entry) {

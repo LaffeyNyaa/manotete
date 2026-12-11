@@ -187,14 +187,27 @@ bool manotete_inference_load_translation(manotete_inference *inference,
 }
 
 void manotete_inference_unload_translation(manotete_inference *inference) {
-    try {
-        if (inference == nullptr) {
-            return;
-        }
+    if (inference == nullptr) {
+        return;
+    }
 
-        inference->translation.reset();
+    try {
+        // The tokenizer teardown cannot throw, so releasing it first keeps a
+        // translator failure from leaving the vocabulary tables alive for the
+        // rest of the session.
         inference->translation_tokenizer.reset();
+        inference->translation.reset();
     } catch (...) {
+        // Only memory exhaustion inside the translator's cache shrink reaches
+        // here, after reset() has already dropped ownership. The stranded
+        // Translation-tagged buffers are reclaimed when the session releases
+        // the device, which it declares first and releases last, so no
+        // resource outlives the session. The void C ABI cannot report a
+        // failure and the pinned enum carries no unload stage that would log
+        // a truthful sentence, which is why the record is dropped here.
+        const std::exception_ptr dropped = std::current_exception();
+
+        (void)dropped;
     }
 }
 
@@ -237,9 +250,14 @@ bool manotete_inference_translate(manotete_inference *inference,
         }
 
         const std::string result = inference->translation->translate(
-            *inference->translation_tokenizer, text, "",
-            target_language != nullptr ? target_language : "", term_views,
-            nullptr, [cancelled, cancelled_userdata] {
+            *inference->translation_tokenizer,
+            manotete::inference::translate::translation_request{
+                .text = text,
+                .source_language = "",
+                .target_language =
+                    target_language != nullptr ? target_language : ""},
+
+            term_views, nullptr, [cancelled, cancelled_userdata] {
                 return cancelled != nullptr && cancelled(cancelled_userdata);
             });
 

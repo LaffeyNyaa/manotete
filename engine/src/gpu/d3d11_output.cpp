@@ -9,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -565,13 +566,19 @@ void d3d11_output::cache_store() {
 
     char meta[64];
 
-    std::snprintf(meta, sizeof(meta), "%s %016llx\n", shader_cache_format,
-                  static_cast<unsigned long long>(impl_->fingerprint()));
+    const int written =
+        std::snprintf(meta, sizeof(meta), "%s %016llx\n", shader_cache_format,
+                      static_cast<unsigned long long>(impl_->fingerprint()));
+
+    if (written <= 0) {
+        return;
+    }
 
     const std::string meta_path =
         platform::file::join(impl_->cache_directory, "d3d11.meta");
 
-    platform::file::write_text(meta_path, meta);
+    platform::file::write_text(
+        meta_path, std::string_view{meta, static_cast<std::size_t>(written)});
 }
 
 ID3D11Device *d3d11_output::device() const { return impl_->device; }

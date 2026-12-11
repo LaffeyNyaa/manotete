@@ -46,7 +46,10 @@ void vocab_append_piece(const vocab_state &state, std::uint32_t id,
 
             for (std::uint64_t i = 0; i < utf8_length; i++) {
                 static constexpr char hex[] = "0123456789abcdef";
-                out.push_back(hex[static_cast<std::uint8_t>(utf8[i]) >> 4]);
+
+                out.push_back(hex[static_cast<std::uint32_t>(
+                                      static_cast<std::uint8_t>(utf8[i])) >>
+                                  4u]);
 
                 out.push_back(hex[static_cast<std::uint8_t>(utf8[i]) & 0x0Fu]);
             }

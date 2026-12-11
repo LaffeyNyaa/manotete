@@ -14,7 +14,7 @@ namespace manotete::inference::model {
 namespace {
 constexpr std::uint64_t max_dims = 4;
 constexpr std::uint64_t ggml_type_count = 43;
-constexpr std::uint64_t chunk_size = 1ULL << 20;
+constexpr std::uint64_t chunk_size = 1ULL << 20ULL;
 constexpr std::uint64_t tensor_cancel_stride = 64;
 constexpr std::uint64_t chunk_cancel_stride = 8;
 
@@ -39,14 +39,20 @@ type_entry type_table[static_cast<std::size_t>(ggml_type_count)] = {
 static_assert(static_cast<std::size_t>(ggml_type::Q2_0) < ggml_type_count,
               "ggml type table does not cover every declared type");
 
-std::uint64_t tensor_data_start(std::uint64_t data_offset,
-                                std::uint64_t file_size,
+/** The container window a tensor's data range is checked against, bundled so a
+    swapped offset and size cannot compile. */
+struct tensor_bounds {
+    std::uint64_t data_offset;
+    std::uint64_t file_size;
+};
+
+std::uint64_t tensor_data_start(const tensor_bounds &bounds,
                                 const gguf_tensor &tensor) {
     const std::uint64_t absolute_offset =
-        gguf_add_u64(data_offset, tensor.offset);
+        gguf_add_u64(bounds.data_offset, tensor.offset);
 
-    if (absolute_offset > file_size ||
-        tensor.byte_size > file_size - absolute_offset ||
+    if (absolute_offset > bounds.file_size ||
+        tensor.byte_size > bounds.file_size - absolute_offset ||
         absolute_offset > static_cast<std::uint64_t>(INT64_MAX)) {
         throw std::runtime_error("gguf: tensor data out of range");
     }
@@ -142,8 +148,9 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
         throw std::invalid_argument("gguf: null tensor buffer");
     }
 
-    const std::uint64_t absolute_offset =
-        tensor_data_start(state.data_offset, state.file_size, tensor);
+    const tensor_bounds bounds{state.data_offset, state.file_size};
+
+    const std::uint64_t absolute_offset = tensor_data_start(bounds, tensor);
 
     if (gguf_fseek(state.file.get(), static_cast<std::int64_t>(absolute_offset),
                    SEEK_SET) != 0) {
@@ -189,8 +196,9 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
     const std::uint64_t chunk_bytes =
         chunk_elements / info->block_elements * info->block_bytes;
 
-    const std::uint64_t absolute_offset =
-        tensor_data_start(state.data_offset, state.file_size, tensor);
+    const tensor_bounds bounds{state.data_offset, state.file_size};
+
+    const std::uint64_t absolute_offset = tensor_data_start(bounds, tensor);
 
     if (gguf_fseek(state.file.get(), static_cast<std::int64_t>(absolute_offset),
                    SEEK_SET) != 0) {

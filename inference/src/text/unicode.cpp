@@ -39,7 +39,7 @@ bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
             return false;
         }
 
-        value = (value << 6) |
+        value = (value << 6u) |
                 static_cast<std::uint32_t>(
                     static_cast<std::uint8_t>(text[*offset + i]) & 0x3Fu);
     }
@@ -74,21 +74,21 @@ std::uint64_t unicode_cpt_to_utf8(std::uint32_t cpt, char *out) {
     }
 
     if (cpt < 0x800u) {
-        out[0] = static_cast<char>(0xC0u | (cpt >> 6));
+        out[0] = static_cast<char>(0xC0u | (cpt >> 6u));
         out[1] = static_cast<char>(0x80u | (cpt & 0x3Fu));
         return 2;
     }
 
     if (cpt < 0x10000u) {
-        out[0] = static_cast<char>(0xE0u | (cpt >> 12));
-        out[1] = static_cast<char>(0x80u | ((cpt >> 6) & 0x3Fu));
+        out[0] = static_cast<char>(0xE0u | (cpt >> 12u));
+        out[1] = static_cast<char>(0x80u | ((cpt >> 6u) & 0x3Fu));
         out[2] = static_cast<char>(0x80u | (cpt & 0x3Fu));
         return 3;
     }
 
-    out[0] = static_cast<char>(0xF0u | (cpt >> 18));
-    out[1] = static_cast<char>(0x80u | ((cpt >> 12) & 0x3Fu));
-    out[2] = static_cast<char>(0x80u | ((cpt >> 6) & 0x3Fu));
+    out[0] = static_cast<char>(0xF0u | (cpt >> 18u));
+    out[1] = static_cast<char>(0x80u | ((cpt >> 12u) & 0x3Fu));
+    out[2] = static_cast<char>(0x80u | ((cpt >> 6u) & 0x3Fu));
     out[3] = static_cast<char>(0x80u | (cpt & 0x3Fu));
     return 4;
 }

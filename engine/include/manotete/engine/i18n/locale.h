@@ -52,7 +52,13 @@ std::string format(std::string_view key, Args... args) {
     }
 
     std::vector<char> buffer(static_cast<std::size_t>(needed) + 1, '\0');
-    std::snprintf(buffer.data(), buffer.size(), text.c_str(), args...);
+
+    const int written =
+        std::snprintf(buffer.data(), buffer.size(), text.c_str(), args...);
+
+    if (written != needed) {
+        return text;
+    }
 
     return std::string{buffer.data(), static_cast<std::size_t>(needed)};
 }

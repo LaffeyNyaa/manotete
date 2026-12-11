@@ -18,55 +18,55 @@ void speaker_encoder_load(speaker_encoder &spk, model::gguf &ctx) {
         speaker_encoder_block &block = spk.blocks[i];
         std::array<char, 96> name{};
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.conv_pw1.weight",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.blk.%d.conv_pw1.weight", i + 1);
 
         weight_load(ctx, name.data(), block.conv_pw1_w);
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.conv_pw1.bias",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(), "a.blk.%d.conv_pw1.bias",
+                            i + 1);
 
         weight_load(ctx, name.data(), block.conv_pw1_b);
 
         for (int r = 0; r < 7; ++r) {
-            std::snprintf(name.data(), name.size(), "a.blk.%d.res2.%d.weight",
-                          i + 1, r);
+            (void)std::snprintf(name.data(), name.size(),
+                                "a.blk.%d.res2.%d.weight", i + 1, r);
 
             weight_load(ctx, name.data(), block.res2_w[r]);
 
-            std::snprintf(name.data(), name.size(), "a.blk.%d.res2.%d.bias",
-                          i + 1, r);
+            (void)std::snprintf(name.data(), name.size(),
+                                "a.blk.%d.res2.%d.bias", i + 1, r);
 
             weight_load(ctx, name.data(), block.res2_b[r]);
         }
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.conv_pw2.weight",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.blk.%d.conv_pw2.weight", i + 1);
 
         weight_load(ctx, name.data(), block.conv_pw2_w);
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.conv_pw2.bias",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(), "a.blk.%d.conv_pw2.bias",
+                            i + 1);
 
         weight_load(ctx, name.data(), block.conv_pw2_b);
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.se_conv1.weight",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.blk.%d.se_conv1.weight", i + 1);
 
         weight_load(ctx, name.data(), block.se_conv1_w);
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.se_conv1.bias",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(), "a.blk.%d.se_conv1.bias",
+                            i + 1);
 
         weight_load(ctx, name.data(), block.se_conv1_b);
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.se_conv2.weight",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(),
+                            "a.blk.%d.se_conv2.weight", i + 1);
 
         weight_load(ctx, name.data(), block.se_conv2_w);
 
-        std::snprintf(name.data(), name.size(), "a.blk.%d.se_conv2.bias",
-                      i + 1);
+        (void)std::snprintf(name.data(), name.size(), "a.blk.%d.se_conv2.bias",
+                            i + 1);
 
         weight_load(ctx, name.data(), block.se_conv2_b);
     }

@@ -14,8 +14,13 @@ struct packed_weight {
 
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems);
 
-std::size_t weight_row_offset(weight_type type, std::uint64_t row_elems,
-                              std::uint64_t row_offset);
+/** Packed so a row span's element count and row count cannot be swapped. */
+struct weight_row_span {
+    std::uint64_t row_elems;
+    std::uint64_t row_offset;
+};
+
+std::size_t weight_row_offset(weight_type type, const weight_row_span &span);
 
 std::size_t weight_bytes(const packed_weight &weight, std::uint64_t row_elems,
                          std::uint64_t rows);

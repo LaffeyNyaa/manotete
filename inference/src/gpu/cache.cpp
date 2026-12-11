@@ -17,11 +17,11 @@
 #include "manotete/inference/gpu/backend.h"
 
 namespace manotete::inference::gpu {
-std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed) {
-    const auto *bytes = static_cast<const unsigned char *>(data);
-    std::uint64_t value = seed;
+std::uint64_t hash(const hash_input &input) {
+    const auto *bytes = static_cast<const unsigned char *>(input.data);
+    std::uint64_t value = input.seed;
 
-    for (std::size_t index = 0; index < size; ++index) {
+    for (std::size_t index = 0; index < input.size; ++index) {
         value ^= bytes[index];
         value *= 0x100000001b3ull;
     }

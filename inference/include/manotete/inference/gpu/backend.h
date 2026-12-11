@@ -77,8 +77,16 @@ struct backend {
 /** Defined by the compiled backend translation unit. */
 extern const backend backend_ops;
 
+/** The bytes and seed one FNV-1a pass consumes, kept together so a swapped
+    size and seed can never compile; the hashed byte sequence is unchanged. */
+struct hash_input {
+    const void *data;
+    std::size_t size;
+    std::uint64_t seed;
+};
+
 /** FNV-1a over the bytes, seeded so hashes chain. Held here because the
     backends fingerprint their adapter with it and the kernel cache keys off
     the combined result. */
-std::uint64_t hash(const void *data, std::size_t size, std::uint64_t seed);
+std::uint64_t hash(const hash_input &input);
 } // namespace manotete::inference::gpu

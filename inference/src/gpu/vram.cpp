@@ -38,8 +38,9 @@ bool vram_adapter(IDXGIAdapter1 **out_adapter) {
 
         DXGI_ADAPTER_DESC1 desc;
 
-        const bool usable = adapter->GetDesc1(&desc) == S_OK &&
-                            (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0;
+        const bool usable =
+            adapter->GetDesc1(&desc) == S_OK &&
+            (desc.Flags & static_cast<UINT>(DXGI_ADAPTER_FLAG_SOFTWARE)) == 0;
 
         if (usable && desc.DedicatedVideoMemory > best_memory) {
             if (best != nullptr) {

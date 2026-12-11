@@ -97,10 +97,16 @@ int backbone_logits(backbone &bb, runtime &execution, const float *h_state,
 void mmproj_load(const backbone &bb, predictor &pred, decoder &weights,
                  speaker_encoder &spk, token_map &tokens, const char *path);
 
+/** Bundled so a prompt's text and language tag cannot be exchanged. */
+struct prompt_text {
+    const char *text;
+    const char *language;
+};
+
 /** Builds the prompt embedding rows for one utterance. */
 int backbone_build_prompt(const backbone &bb, const token_map &tokens,
-                          const char *text, const char *language,
-                          const float *speaker_embd, float **out_rows);
+                          const prompt_text &script, const float *speaker_embd,
+                          float **out_rows);
 
 /** Runs the backbone over prompt_rows, writes last position logits and leaves
  * the generation position past the prompt. */
@@ -118,10 +124,16 @@ int backbone_prompt_logits(backbone &bb, runtime &execution,
                            const char *language, const float *speaker_embd,
                            float *logits);
 
+/** The seed code and rng seed of one frame; int and uint32 convert into
+    each other, so a swapped call must be caught at the signature. */
+struct predictor_seed {
+    int code0;
+    std::uint32_t seed;
+};
+
 /** Runs the code predictor for one frame; codes holds 16 entries. */
 int predictor_step(predictor &pred, runtime &execution, const float *h_state,
-                   int code0, std::uint32_t seed, std::int32_t *codes,
-                   float *feedback);
+                   predictor_seed start, std::int32_t *codes, float *feedback);
 
 void predictor_reset(predictor &pred, runtime &execution);
 

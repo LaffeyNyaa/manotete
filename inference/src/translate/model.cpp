@@ -102,16 +102,15 @@ std::uint32_t translator::gpu_attach(gpu::device &device,
 
 void translator::gpu_detach() { translate::gpu_detach(impl_->model.gpu); }
 
-std::string translator::translate(text::tokenizer &tok, std::string_view text,
-                                  std::string_view source_language,
-                                  std::string_view target_language,
+std::string translator::translate(text::tokenizer &tok,
+                                  const translation_request &request,
                                   std::span<const term_view> terms,
                                   const ops::sampler_params *params,
                                   const std::function<bool()> &cancelled) {
     // The chat template carries only the target language and the C API has no
-    // source language to pass, so the parameter stays unused until the ABI
-    // gains one.
-    (void)source_language;
+    // source language to pass, so the request's field stays unused until the
+    // ABI gains one.
+    (void)request.source_language;
 
     ops::sampler_params chain_params;
 
@@ -122,9 +121,11 @@ std::string translator::translate(text::tokenizer &tok, std::string_view text,
         chain_params = model_default_params(impl_->model);
     }
 
-    return generate(*this, tok, text, target_language, terms, chain_params,
-                    impl_->model.vocab_size, impl_->model.context_size,
-                    impl_->model.logits.get(), cancelled);
+    const model_limits limits{.vocab_size = impl_->model.vocab_size,
+                              .context_size = impl_->model.context_size};
+
+    return generate(*this, tok, request.text, request.target_language, terms,
+                    chain_params, limits, impl_->model.logits.get(), cancelled);
 }
 
 model_view model_device_view(const model_state &state) {

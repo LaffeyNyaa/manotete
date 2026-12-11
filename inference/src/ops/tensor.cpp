@@ -69,9 +69,9 @@ void copy(const float *src, int count, float *dst) {
     std::memcpy(dst, src, static_cast<std::size_t>(count) * sizeof(float));
 }
 
-void fill(float *dst, float value, int count) {
-    for (int i = 0; i < count; ++i) {
-        dst[i] = value;
+void fill(float *dst, const fill_request &request) {
+    for (int i = 0; i < request.count; ++i) {
+        dst[i] = request.value;
     }
 }
 
@@ -84,12 +84,6 @@ void add(const float *a, const float *b, int count, float *out) {
 void mul(const float *a, const float *b, int count, float *out) {
     for (int i = 0; i < count; ++i) {
         out[i] = a[i] * b[i];
-    }
-}
-
-void scale(const float *x, float factor, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        out[i] = x[i] * factor;
     }
 }
 
@@ -111,10 +105,10 @@ void tanh(const float *x, int count, float *out) {
     }
 }
 
-void swiglu(const float *gate, const float *up, int count, float *out) {
+void swiglu(const swiglu_inputs &inputs, int count, float *out) {
     for (int i = 0; i < count; ++i) {
-        const float g = gate[i];
-        out[i] = (g / (1.0f + std::exp(-g))) * up[i];
+        const float g = inputs.gate[i];
+        out[i] = (g / (1.0f + std::exp(-g))) * inputs.up[i];
     }
 }
 
@@ -145,58 +139,58 @@ void softmax(float *x, int count) {
     }
 }
 
-void rms_norm(const float *x, const float *weight, int rows, int dim, float eps,
+void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
               float *out) {
-    for (int r = 0; r < rows; ++r) {
-        const float *row = x + static_cast<std::size_t>(r) * dim;
+    for (int r = 0; r < shape.rows; ++r) {
+        const float *row = inputs.x + static_cast<std::size_t>(r) * shape.dim;
         double sum = 0.0;
 
-        for (int i = 0; i < dim; ++i) {
+        for (int i = 0; i < shape.dim; ++i) {
             sum += static_cast<double>(row[i] * row[i]);
         }
 
-        const float mean = static_cast<float>(sum / dim);
-        const float scale = 1.0f / std::sqrt(mean + eps);
-        float *dst = out + static_cast<std::size_t>(r) * dim;
+        const float mean = static_cast<float>(sum / shape.dim);
+        const float scale = 1.0f / std::sqrt(mean + shape.eps);
+        float *dst = out + static_cast<std::size_t>(r) * shape.dim;
 
-        for (int i = 0; i < dim; ++i) {
-            dst[i] = row[i] * scale * weight[i];
+        for (int i = 0; i < shape.dim; ++i) {
+            dst[i] = row[i] * scale * inputs.weight[i];
         }
     }
 }
 
-void layer_norm(const float *x, const float *weight, const float *bias,
-                int rows, int dim, float eps, float *out) {
-    for (int r = 0; r < rows; ++r) {
-        const float *row = x + static_cast<std::size_t>(r) * dim;
+void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
+                float *out) {
+    for (int r = 0; r < shape.rows; ++r) {
+        const float *row = inputs.x + static_cast<std::size_t>(r) * shape.dim;
         double sum = 0.0;
 
-        for (int i = 0; i < dim; ++i) {
+        for (int i = 0; i < shape.dim; ++i) {
             sum += static_cast<double>(row[i]);
         }
 
-        const float mean = static_cast<float>(sum / dim);
+        const float mean = static_cast<float>(sum / shape.dim);
         double sum_sq = 0.0;
 
-        for (int i = 0; i < dim; ++i) {
+        for (int i = 0; i < shape.dim; ++i) {
             const float v = row[i] - mean;
             sum_sq += static_cast<double>(v * v);
         }
 
-        const float variance = static_cast<float>(sum_sq / dim);
-        const float scale = 1.0f / std::sqrt(variance + eps);
-        float *dst = out + static_cast<std::size_t>(r) * dim;
+        const float variance = static_cast<float>(sum_sq / shape.dim);
+        const float scale = 1.0f / std::sqrt(variance + shape.eps);
+        float *dst = out + static_cast<std::size_t>(r) * shape.dim;
 
-        for (int i = 0; i < dim; ++i) {
+        for (int i = 0; i < shape.dim; ++i) {
             const float v = row[i] - mean;
             float y = v * scale;
 
-            if (weight != nullptr) {
-                y *= weight[i];
+            if (inputs.weight != nullptr) {
+                y *= inputs.weight[i];
             }
 
-            if (bias != nullptr) {
-                y += bias[i];
+            if (inputs.bias != nullptr) {
+                y += inputs.bias[i];
             }
 
             dst[i] = y;
@@ -213,32 +207,32 @@ void embedding_gather(const float *table, int hidden,
     }
 }
 
-void split_heads(const float *src, int seq, int n_head, int head_dim,
-                 float *dst) {
-    const int hidden = n_head * head_dim;
+void split_heads(const float *src, const head_layout &layout, float *dst) {
+    const int hidden = layout.n_head * layout.head_dim;
 
-    for (int h = 0; h < n_head; ++h) {
-        for (int t = 0; t < seq; ++t) {
-            std::memcpy(dst +
-                            (static_cast<std::size_t>(h) * seq + t) * head_dim,
+    for (int h = 0; h < layout.n_head; ++h) {
+        for (int t = 0; t < layout.seq; ++t) {
+            std::memcpy(dst + (static_cast<std::size_t>(h) * layout.seq + t) *
+                                  layout.head_dim,
                         src + static_cast<std::size_t>(t) * hidden +
-                            static_cast<std::size_t>(h) * head_dim,
-                        static_cast<std::size_t>(head_dim) * sizeof(float));
+                            static_cast<std::size_t>(h) * layout.head_dim,
+                        static_cast<std::size_t>(layout.head_dim) *
+                            sizeof(float));
         }
     }
 }
 
-void merge_heads(const float *src, int seq, int n_head, int head_dim,
-                 float *dst) {
-    const int hidden = n_head * head_dim;
+void merge_heads(const float *src, const head_layout &layout, float *dst) {
+    const int hidden = layout.n_head * layout.head_dim;
 
-    for (int h = 0; h < n_head; ++h) {
-        for (int t = 0; t < seq; ++t) {
+    for (int h = 0; h < layout.n_head; ++h) {
+        for (int t = 0; t < layout.seq; ++t) {
             std::memcpy(dst + static_cast<std::size_t>(t) * hidden +
-                            static_cast<std::size_t>(h) * head_dim,
-                        src +
-                            (static_cast<std::size_t>(h) * seq + t) * head_dim,
-                        static_cast<std::size_t>(head_dim) * sizeof(float));
+                            static_cast<std::size_t>(h) * layout.head_dim,
+                        src + (static_cast<std::size_t>(h) * layout.seq + t) *
+                                  layout.head_dim,
+                        static_cast<std::size_t>(layout.head_dim) *
+                            sizeof(float));
         }
     }
 }

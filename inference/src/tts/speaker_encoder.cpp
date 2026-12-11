@@ -1,5 +1,6 @@
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -12,51 +13,70 @@ using ops::packed_weight;
 
 namespace {
 constexpr double m_pi = 3.14159265358979323846;
-constexpr std::size_t conv_chunk_bytes = 4u << 20;
+constexpr std::size_t conv_chunk_bytes = 4u << 20u;
 constexpr int conv_min_frames = 16;
 constexpr int dilations[3] = {2, 3, 4};
 
-void fft_forward(float *re, float *im, int n) {
-    for (int i = 1, j = 0; i < n; ++i) {
-        int bit = n >> 1;
+/** Real and imaginary planes of one in-place FFT; two fields so a swapped call
+    cannot compile. */
+struct fft_plane {
+    float *re;
+    float *im;
+};
 
-        for (; (j & bit) != 0; bit >>= 1) {
+/** Frame count and channel count of a convolution input, bundled so a swapped
+    call cannot compile. */
+struct conv_input {
+    int t_in;
+    int in_channels;
+};
+
+/* Indices here only ever take non-negative power-of-two-derived values, so the
+   bit reversal runs on same-width unsigned to keep every mask and shift plain
+   unsigned arithmetic without changing any value. */
+void fft_forward(fft_plane plane, int n) {
+    const std::uint32_t size = static_cast<std::uint32_t>(n);
+
+    for (std::uint32_t i = 1, j = 0; i < size; ++i) {
+        std::uint32_t bit = size >> 1U;
+
+        for (; (j & bit) != 0U; bit >>= 1U) {
             j ^= bit;
         }
 
         j ^= bit;
 
         if (i < j) {
-            const float tr = re[i];
-            re[i] = re[j];
-            re[j] = tr;
-            const float ti = im[i];
-            im[i] = im[j];
-            im[j] = ti;
+            const float tr = plane.re[i];
+            plane.re[i] = plane.re[j];
+            plane.re[j] = tr;
+            const float ti = plane.im[i];
+            plane.im[i] = plane.im[j];
+            plane.im[j] = ti;
         }
     }
 
-    for (int len = 2; len <= n; len <<= 1) {
-        const int half = len >> 1;
+    for (std::uint32_t len = 2; len <= size; len <<= 1U) {
+        const std::uint32_t half = len >> 1U;
 
-        for (int i = 0; i < n; i += len) {
-            for (int k = 0; k < half; ++k) {
+        for (std::uint32_t i = 0; i < size; i += len) {
+            for (std::uint32_t k = 0; k < half; ++k) {
                 const float angle = -2.0F * static_cast<float>(m_pi) *
                                     static_cast<float>(k) /
                                     static_cast<float>(len);
 
                 const float wr = std::cos(angle);
                 const float wi = std::sin(angle);
-                const float xr = re[i + k + half];
-                const float xi = im[i + k + half];
+                const float xr = plane.re[i + k + half];
+                const float xi = plane.im[i + k + half];
                 const float vr = xr * wr - xi * wi;
                 const float vi = xr * wi + xi * wr;
-                const float ur = re[i + k];
-                const float ui = im[i + k];
-                re[i + k] = ur + vr;
-                im[i + k] = ui + vi;
-                re[i + k + half] = ur - vr;
-                im[i + k + half] = ui - vi;
+                const float ur = plane.re[i + k];
+                const float ui = plane.im[i + k];
+                plane.re[i + k] = ur + vr;
+                plane.im[i + k] = ui + vi;
+                plane.re[i + k + half] = ur - vr;
+                plane.im[i + k + half] = ui - vi;
             }
         }
     }
@@ -166,7 +186,7 @@ int mel_compute(const float *samples, int sample_count,
             fft_im[i] = 0.0F;
         }
 
-        fft_forward(fft_re.data(), fft_im.data(), n_fft);
+        fft_forward({.re = fft_re.data(), .im = fft_im.data()}, n_fft);
 
         for (int m = 0; m < n_mel; ++m) {
             double sum = 0.0;
@@ -199,14 +219,14 @@ int mel_compute(const float *samples, int sample_count,
 
 /** Same padded convolution chunked through the arena, so a whole voice sample
     is never staged at once; each chunk edge copies a reflected halo. */
-int conv1d_same(ops::arena &memory, const float *x, int t_in, int in_channels,
+int conv1d_same(ops::arena &memory, const float *x, conv_input shape,
                 const packed_weight &weights, int kernel, int out_channels,
                 int dilation, const packed_weight &bias, float *out) {
     const int pad = ((kernel - 1) * dilation) / 2;
     const float *bias_data = static_cast<const float *>(bias.data);
 
     const std::size_t row_bytes =
-        static_cast<std::size_t>(in_channels) * sizeof(float);
+        static_cast<std::size_t>(shape.in_channels) * sizeof(float);
 
     std::size_t chunk_frames = conv_chunk_bytes / row_bytes;
 
@@ -217,20 +237,21 @@ int conv1d_same(ops::arena &memory, const float *x, int t_in, int in_channels,
     const int frames = static_cast<int>(chunk_frames);
     const std::size_t mark = memory.used();
 
-    for (int t0 = 0; t0 < t_in; t0 += frames) {
+    for (int t0 = 0; t0 < shape.t_in; t0 += frames) {
         check_cancelled();
 
-        const int t1 = t0 + frames < t_in ? t0 + frames : t_in;
+        const int t1 = t0 + frames < shape.t_in ? t0 + frames : shape.t_in;
         const int block = t1 - t0;
 
         int rows = block;
-        const float *src = x + static_cast<std::size_t>(t0) * in_channels;
+        const float *src = x + static_cast<std::size_t>(t0) * shape.in_channels;
 
         if (pad > 0) {
             rows = block + 2 * pad;
 
-            if (t0 >= pad && t1 + pad <= t_in) {
-                src = x + static_cast<std::size_t>(t0 - pad) * in_channels;
+            if (t0 >= pad && t1 + pad <= shape.t_in) {
+                src =
+                    x + static_cast<std::size_t>(t0 - pad) * shape.in_channels;
             } else {
                 auto *buffer = static_cast<float *>(
                     memory.alloc(static_cast<std::size_t>(rows) * row_bytes));
@@ -240,20 +261,21 @@ int conv1d_same(ops::arena &memory, const float *x, int t_in, int in_channels,
 
                     if (reflected < 0) {
                         reflected = -reflected;
-                    } else if (reflected >= t_in) {
-                        reflected = 2 * t_in - 2 - reflected;
+                    } else if (reflected >= shape.t_in) {
+                        reflected = 2 * shape.t_in - 2 - reflected;
                     }
 
                     if (reflected < 0) {
                         reflected = 0;
-                    } else if (reflected >= t_in) {
-                        reflected = t_in - 1;
+                    } else if (reflected >= shape.t_in) {
+                        reflected = shape.t_in - 1;
                     }
 
-                    std::memcpy(
-                        buffer + static_cast<std::size_t>(r) * in_channels,
-                        x + static_cast<std::size_t>(reflected) * in_channels,
-                        row_bytes);
+                    std::memcpy(buffer + static_cast<std::size_t>(r) *
+                                             shape.in_channels,
+                                x + static_cast<std::size_t>(reflected) *
+                                        shape.in_channels,
+                                row_bytes);
                 }
 
                 src = buffer;
@@ -261,7 +283,7 @@ int conv1d_same(ops::arena &memory, const float *x, int t_in, int in_channels,
         }
 
         const int result = ops::conv1d(
-            src, weights.data, bias_data, weights.type, rows, in_channels,
+            src, weights.data, bias_data, weights.type, rows, shape.in_channels,
             out_channels, kernel, 1, dilation, 0, 1,
             out + static_cast<std::size_t>(t0) * out_channels, memory);
 
@@ -275,39 +297,39 @@ int conv1d_same(ops::arena &memory, const float *x, int t_in, int in_channels,
     return 0;
 }
 
-int res2net(ops::arena &memory, const float *x, int t_in, int channels,
+int res2net(ops::arena &memory, const float *x, conv_input shape,
             const speaker_encoder_block &block, int dilation, float *out) {
-    const int chunk_channels = channels / 8;
+    const int chunk_channels = shape.in_channels / 8;
 
     auto *chunk = static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(t_in) *
+        memory.alloc(static_cast<std::size_t>(shape.t_in) *
                      static_cast<std::size_t>(chunk_channels) * sizeof(float)));
 
     auto *prev = static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(t_in) *
+        memory.alloc(static_cast<std::size_t>(shape.t_in) *
                      static_cast<std::size_t>(chunk_channels) * sizeof(float)));
 
     for (int i = 0; i < 8; ++i) {
         const std::size_t offset = static_cast<std::size_t>(i) *
                                    static_cast<std::size_t>(chunk_channels);
 
-        for (int j = 0; j < t_in; ++j) {
+        for (int j = 0; j < shape.t_in; ++j) {
             std::memcpy(chunk + static_cast<std::size_t>(j) *
                                     static_cast<std::size_t>(chunk_channels),
                         x +
                             static_cast<std::size_t>(j) *
-                                static_cast<std::size_t>(channels) +
+                                static_cast<std::size_t>(shape.in_channels) +
                             offset,
                         static_cast<std::size_t>(chunk_channels) *
                             sizeof(float));
         }
 
         if (i == 0) {
-            for (int j = 0; j < t_in; ++j) {
+            for (int j = 0; j < shape.t_in; ++j) {
                 std::memcpy(
                     out +
                         static_cast<std::size_t>(j) *
-                            static_cast<std::size_t>(channels) +
+                            static_cast<std::size_t>(shape.in_channels) +
                         offset,
                     chunk + static_cast<std::size_t>(j) *
                                 static_cast<std::size_t>(chunk_channels),
@@ -318,25 +340,27 @@ int res2net(ops::arena &memory, const float *x, int t_in, int channels,
         }
 
         if (i >= 2) {
-            for (int j = 0; j < t_in * chunk_channels; ++j) {
+            for (int j = 0; j < shape.t_in * chunk_channels; ++j) {
                 chunk[j] += prev[j];
             }
         }
 
-        if (conv1d_same(memory, chunk, t_in, chunk_channels,
+        if (conv1d_same(memory, chunk,
+                        {.t_in = shape.t_in, .in_channels = chunk_channels},
+
                         block.res2_w[i - 1], 3, chunk_channels, dilation,
                         block.res2_b[i - 1], prev) != 0) {
             return -1;
         }
 
-        for (int j = 0; j < t_in * chunk_channels; ++j) {
+        for (int j = 0; j < shape.t_in * chunk_channels; ++j) {
             prev[j] = prev[j] > 0.0F ? prev[j] : 0.0F;
         }
 
-        for (int j = 0; j < t_in; ++j) {
+        for (int j = 0; j < shape.t_in; ++j) {
             std::memcpy(out +
                             static_cast<std::size_t>(j) *
-                                static_cast<std::size_t>(channels) +
+                                static_cast<std::size_t>(shape.in_channels) +
                             offset,
                         prev + static_cast<std::size_t>(j) *
                                    static_cast<std::size_t>(chunk_channels),
@@ -348,33 +372,35 @@ int res2net(ops::arena &memory, const float *x, int t_in, int channels,
     return 0;
 }
 
-int se_block(ops::arena &memory, float *x, int t_in, int channels,
+int se_block(ops::arena &memory, float *x, conv_input shape,
              const speaker_encoder_block &block) {
     const int hidden = 128;
 
-    auto *mean = static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(channels) * sizeof(float)));
+    auto *mean = static_cast<float *>(memory.alloc(
+        static_cast<std::size_t>(shape.in_channels) * sizeof(float)));
 
     auto *gate = static_cast<float *>(
         memory.alloc(static_cast<std::size_t>(hidden) * sizeof(float)));
 
-    auto *gated = static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(channels) * sizeof(float)));
+    auto *gated = static_cast<float *>(memory.alloc(
+        static_cast<std::size_t>(shape.in_channels) * sizeof(float)));
 
-    for (int c = 0; c < channels; ++c) {
+    for (int c = 0; c < shape.in_channels; ++c) {
         double sum = 0.0;
 
-        for (int i = 0; i < t_in; ++i) {
+        for (int i = 0; i < shape.t_in; ++i) {
             sum += x[static_cast<std::size_t>(i) *
-                         static_cast<std::size_t>(channels) +
+                         static_cast<std::size_t>(shape.in_channels) +
                      static_cast<std::size_t>(c)];
         }
 
-        mean[c] = static_cast<float>(sum / static_cast<double>(t_in));
+        mean[c] = static_cast<float>(sum / static_cast<double>(shape.t_in));
     }
 
-    if (conv1d_same(memory, mean, 1, channels, block.se_conv1_w, 1, hidden, 1,
-                    block.se_conv1_b, gate) != 0) {
+    if (conv1d_same(memory, mean, {.t_in = 1, .in_channels = shape.in_channels},
+
+                    block.se_conv1_w, 1, hidden, 1, block.se_conv1_b,
+                    gate) != 0) {
         return -1;
     }
 
@@ -382,62 +408,64 @@ int se_block(ops::arena &memory, float *x, int t_in, int channels,
         gate[c] = gate[c] > 0.0F ? gate[c] : 0.0F;
     }
 
-    if (conv1d_same(memory, gate, 1, hidden, block.se_conv2_w, 1, channels, 1,
-                    block.se_conv2_b, gated) != 0) {
+    if (conv1d_same(memory, gate, {.t_in = 1, .in_channels = hidden},
+
+                    block.se_conv2_w, 1, shape.in_channels, 1, block.se_conv2_b,
+                    gated) != 0) {
         return -1;
     }
 
-    ops::sigmoid(gated, channels, gated);
+    ops::sigmoid(gated, shape.in_channels, gated);
 
-    for (int i = 0; i < t_in; ++i) {
+    for (int i = 0; i < shape.t_in; ++i) {
         ops::mul(x + static_cast<std::size_t>(i) *
-                         static_cast<std::size_t>(channels),
-                 gated, channels,
+                         static_cast<std::size_t>(shape.in_channels),
+                 gated, shape.in_channels,
                  x + static_cast<std::size_t>(i) *
-                         static_cast<std::size_t>(channels));
+                         static_cast<std::size_t>(shape.in_channels));
     }
 
     return 0;
 }
 
-int se_res2net_block(ops::arena &memory, const float *x, int t_in, int channels,
+int se_res2net_block(ops::arena &memory, const float *x, conv_input shape,
                      const speaker_encoder_block &block, int dilation,
                      float *out) {
-    auto *h = static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(t_in) *
-                     static_cast<std::size_t>(channels) * sizeof(float)));
+    auto *h = static_cast<float *>(memory.alloc(
+        static_cast<std::size_t>(shape.t_in) *
+        static_cast<std::size_t>(shape.in_channels) * sizeof(float)));
 
-    auto *h2 = static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(t_in) *
-                     static_cast<std::size_t>(channels) * sizeof(float)));
+    auto *h2 = static_cast<float *>(memory.alloc(
+        static_cast<std::size_t>(shape.t_in) *
+        static_cast<std::size_t>(shape.in_channels) * sizeof(float)));
 
-    if (conv1d_same(memory, x, t_in, channels, block.conv_pw1_w, 1, channels, 1,
+    if (conv1d_same(memory, x, shape, block.conv_pw1_w, 1, shape.in_channels, 1,
                     block.conv_pw1_b, h) != 0) {
         return -1;
     }
 
-    for (int i = 0; i < t_in * channels; ++i) {
+    for (int i = 0; i < shape.t_in * shape.in_channels; ++i) {
         h[i] = h[i] > 0.0F ? h[i] : 0.0F;
     }
 
-    if (res2net(memory, h, t_in, channels, block, dilation, h) != 0) {
+    if (res2net(memory, h, shape, block, dilation, h) != 0) {
         return -1;
     }
 
-    if (conv1d_same(memory, h, t_in, channels, block.conv_pw2_w, 1, channels, 1,
+    if (conv1d_same(memory, h, shape, block.conv_pw2_w, 1, shape.in_channels, 1,
                     block.conv_pw2_b, h2) != 0) {
         return -1;
     }
 
-    for (int i = 0; i < t_in * channels; ++i) {
+    for (int i = 0; i < shape.t_in * shape.in_channels; ++i) {
         h2[i] = h2[i] > 0.0F ? h2[i] : 0.0F;
     }
 
-    if (se_block(memory, h2, t_in, channels, block) != 0) {
+    if (se_block(memory, h2, shape, block) != 0) {
         return -1;
     }
 
-    ops::add(h2, x, t_in * channels, out);
+    ops::add(h2, x, shape.t_in * shape.in_channels, out);
     return 0;
 }
 } // namespace
@@ -459,8 +487,9 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
     std::vector<float> next(static_cast<std::size_t>(t_len) * 1536);
     std::vector<float> blocks(static_cast<std::size_t>(t_len) * 1536);
 
-    if (conv1d_same(memory, mel_rows, t_len, n_mel, spk.conv1_w, 5, 512, 1,
-                    spk.conv1_b, cur.data()) != 0) {
+    if (conv1d_same(memory, mel_rows, {.t_in = t_len, .in_channels = n_mel},
+
+                    spk.conv1_w, 5, 512, 1, spk.conv1_b, cur.data()) != 0) {
         return -1;
     }
 
@@ -472,7 +501,9 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
         check_cancelled();
         memory.reset();
 
-        if (se_res2net_block(memory, cur.data(), t_len, 512, spk.blocks[b],
+        if (se_res2net_block(memory, cur.data(),
+                             {.t_in = t_len, .in_channels = 512}, spk.blocks[b],
+
                              dilations[b], next.data()) != 0) {
             return -1;
         }
@@ -495,8 +526,10 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
 
     memory.reset();
 
-    if (conv1d_same(memory, next.data(), t_len, 1536, spk.conv_out_w, 1, 1536,
-                    1, spk.conv_out_b, cur.data()) != 0) {
+    if (conv1d_same(memory, next.data(), {.t_in = t_len, .in_channels = 1536},
+
+                    spk.conv_out_w, 1, 1536, 1, spk.conv_out_b,
+                    cur.data()) != 0) {
         return -1;
     }
 
@@ -550,8 +583,10 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
         }
     }
 
-    if (conv1d_same(memory, attn_in.data(), t_len, 4608, spk.asp_tdnn_w, 1, 128,
-                    1, spk.asp_tdnn_b, attn.data()) != 0) {
+    if (conv1d_same(memory, attn_in.data(),
+                    {.t_in = t_len, .in_channels = 4608}, spk.asp_tdnn_w, 1,
+
+                    128, 1, spk.asp_tdnn_b, attn.data()) != 0) {
         return -1;
     }
 
@@ -563,8 +598,10 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
     std::vector<float> weights_t(static_cast<std::size_t>(t_len) * 1536);
     std::vector<float> col(static_cast<std::size_t>(t_len));
 
-    if (conv1d_same(memory, attn.data(), t_len, 128, spk.asp_attn_w, 1, 1536, 1,
-                    spk.asp_attn_b, weights_t.data()) != 0) {
+    if (conv1d_same(memory, attn.data(), {.t_in = t_len, .in_channels = 128},
+
+                    spk.asp_attn_w, 1, 1536, 1, spk.asp_attn_b,
+                    weights_t.data()) != 0) {
         return -1;
     }
 
@@ -613,8 +650,9 @@ int speaker_encoder_run(speaker_encoder &spk, ops::arena &scratch,
         stats[1536 + c] = static_cast<float>(std::sqrt(var + 1e-12));
     }
 
-    if (conv1d_same(memory, stats.data(), 1, 3072, spk.fc_w, 1, spk_dim, 1,
-                    spk.fc_b, out_embd) != 0) {
+    if (conv1d_same(memory, stats.data(), {.t_in = 1, .in_channels = 3072},
+
+                    spk.fc_w, 1, spk_dim, 1, spk.fc_b, out_embd) != 0) {
         return -1;
     }
 

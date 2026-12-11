@@ -108,7 +108,8 @@ int layer(gpu_state &state, const model_view &model, pass_state &pass,
         const attention_projection projected =
             attention_project(device, model, pass, gpu_layer, rows);
 
-        attention_mix(device, model, pass, gpu_layer, index, rows, projected);
+        attention_mix(device, model, pass, gpu_layer,
+                      mix_launch{.index = index, .rows = rows}, projected);
 
         ffn_stage(device, model, pass, gpu_layer, rows);
 
@@ -163,15 +164,22 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
             device.arena_alloc(static_cast<std::size_t>(n_embd) * sizeof(float),
                                gpu::buffer_owner::Translation);
 
-        norm(device, pass.x[pass.x_current], state.output_norm, normed, 1u,
-             n_embd, model.rms_eps, src_off);
+        norm(device, pass.x[pass.x_current], state.output_norm, normed,
+
+             norm_launch{.rows = 1u,
+                         .dim = n_embd,
+                         .eps = model.rms_eps,
+                         .src_off = src_off});
 
         const gpu::buffer_id logits = device.arena_alloc(
             static_cast<std::size_t>(model.vocab_size) * sizeof(float),
             gpu::buffer_owner::Translation);
 
-        matmul(device, normed, state.output, model.token_embd.type, 1u, n_embd,
-               model.vocab_size, logits);
+        matmul(device, normed, state.output, model.token_embd.type,
+               matmul_shape{
+                   .rows = 1u, .in_dim = n_embd, .out_dim = model.vocab_size},
+
+               logits);
 
         device.buffer_download(
             logits, model.logits,

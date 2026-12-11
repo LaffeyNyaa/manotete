@@ -39,173 +39,332 @@ void require(bool ok) {
     }
 }
 
-void add(pipeline &tg, gpu::buffer_id a, std::uint32_t a_off, gpu::buffer_id b,
-         std::uint32_t b_off, gpu::buffer_id out, std::uint32_t out_off,
-         std::uint32_t count) {
+/** The three slices of one elementwise add: two terms and their destination,
+    each with the element offset it reads or writes from. */
+struct add_request {
+    gpu::buffer_id a;
+    std::uint32_t a_off;
+    gpu::buffer_id b;
+    std::uint32_t b_off;
+    gpu::buffer_id out;
+    std::uint32_t out_off;
+    std::uint32_t count;
+};
+
+/** A broadcast bias add: the source rows, the bias row and the destination. */
+struct bias_request {
+    gpu::buffer_id x;
+    std::uint32_t x_off;
+    gpu::buffer_id bias;
+    std::uint32_t bias_off;
+    gpu::buffer_id out;
+    std::uint32_t out_off;
+    std::uint32_t rows;
+    std::uint32_t dim;
+};
+
+/** A per-channel gain multiplied into a `[rows, dim]` device tensor. */
+struct scale_request {
+    gpu::buffer_id x;
+    gpu::buffer_id weight;
+    gpu::buffer_id out;
+    std::uint32_t rows;
+    std::uint32_t dim;
+};
+
+/** One `[rows, dim]` tensor with the two per-channel Snake parameters. */
+struct snake_request {
+    gpu::buffer_id x;
+    gpu::buffer_id alpha;
+    gpu::buffer_id beta;
+    gpu::buffer_id out;
+    std::uint32_t rows;
+    std::uint32_t dim;
+};
+
+/** A layer norm over `[rows, dim]` with its gain and shift rows. */
+struct layer_norm_request {
+    gpu::buffer_id x;
+    gpu::buffer_id weight;
+    gpu::buffer_id bias;
+    std::uint32_t rows;
+    std::uint32_t dim;
+    float eps;
+};
+
+/** One in-place elementwise pass over `count` elements; shared by the two
+    single-buffer activations because the dispatch names the same two values. */
+struct inplace_extent {
+    gpu::buffer_id x;
+    std::uint32_t count;
+};
+
+/** The symmetric sample bounds of the final stage. */
+struct clamp_range {
+    float lo;
+    float hi;
+};
+
+/** The causal convolution's carried history and the frames it feeds. */
+struct conv_causal_request {
+    gpu::buffer_id state;
+    std::uint32_t state_frames;
+    gpu::buffer_id src;
+    std::uint32_t frames;
+    std::uint32_t in_channels;
+    std::uint32_t out_channels;
+    std::uint32_t kernel;
+    std::uint32_t dilation;
+    std::uint32_t group_count;
+    gpu::buffer_id out;
+};
+
+/** The transposed convolution's faces: input, the tail and stage scratch it may
+    read back, and where the biased result lands. */
+struct conv_transpose_request {
+    gpu::buffer_id src;
+    std::uint32_t frames;
+    std::uint32_t in_channels;
+    std::uint32_t out_channels;
+    std::uint32_t kernel;
+    std::uint32_t stride;
+    gpu::buffer_id tail;
+    gpu::buffer_id stage;
+    gpu::buffer_id out;
+};
+
+/** How many frames one transformer pass covers and the position it starts at.
+ */
+struct transformer_scan {
+    std::uint32_t frames;
+    float base;
+};
+
+void add(pipeline &tg, const add_request &terms) {
     gpu::param_block params{};
-    params.rows = count;
-    params.aux0 = a_off;
-    params.aux1 = b_off;
-    params.aux2 = out_off;
-    const gpu::binding bindings[3] = {{1, a}, {2, b}, {5, out}};
-    tg.device->dispatch("add", groups(count), 1u, 1u, params, bindings);
+    params.rows = terms.count;
+    params.aux0 = terms.a_off;
+    params.aux1 = terms.b_off;
+    params.aux2 = terms.out_off;
+
+    const gpu::binding bindings[3] = {
+        {1, terms.a}, {2, terms.b}, {5, terms.out}};
+
+    tg.device->dispatch("add", groups(terms.count), 1u, 1u, params, bindings);
 }
 
-void bias(pipeline &tg, gpu::buffer_id x, std::uint32_t x_off,
-          gpu::buffer_id bias, std::uint32_t bias_off, gpu::buffer_id out,
-          std::uint32_t out_off, std::uint32_t rows, std::uint32_t dim) {
+void bias(pipeline &tg, const bias_request &terms) {
     gpu::param_block params{};
-    params.rows = rows;
-    params.dim = dim;
-    params.aux0 = x_off;
-    params.aux1 = bias_off;
-    params.aux2 = out_off;
-    const gpu::binding bindings[3] = {{1, x}, {2, bias}, {5, out}};
+    params.rows = terms.rows;
+    params.dim = terms.dim;
+    params.aux0 = terms.x_off;
+    params.aux1 = terms.bias_off;
+    params.aux2 = terms.out_off;
 
-    tg.device->dispatch("bias_add", groups(rows * dim), 1u, 1u, params,
+    const gpu::binding bindings[3] = {
+        {1, terms.x}, {2, terms.bias}, {5, terms.out}};
+
+    tg.device->dispatch("bias_add", groups(terms.rows * terms.dim), 1u, 1u,
+                        params, bindings);
+}
+
+void scale(pipeline &tg, const scale_request &terms) {
+    gpu::param_block params{};
+    params.rows = terms.rows;
+    params.dim = terms.dim;
+
+    const gpu::binding bindings[3] = {
+        {1, terms.x}, {2, terms.weight}, {5, terms.out}};
+
+    tg.device->dispatch("mul_broadcast", groups(terms.rows * terms.dim), 1u, 1u,
+                        params, bindings);
+}
+
+void snake(pipeline &tg, const snake_request &terms) {
+    gpu::param_block params{};
+    params.rows = terms.rows;
+    params.dim = terms.dim;
+
+    const gpu::binding bindings[4] = {
+        {1, terms.x}, {2, terms.alpha}, {3, terms.beta}, {5, terms.out}};
+
+    tg.device->dispatch("snake", groups(terms.rows * terms.dim), 1u, 1u, params,
                         bindings);
 }
 
-void scale(pipeline &tg, gpu::buffer_id x, gpu::buffer_id weight,
-           gpu::buffer_id out, std::uint32_t rows, std::uint32_t dim) {
+void gelu(pipeline &tg, const inplace_extent &term) {
     gpu::param_block params{};
-    params.rows = rows;
-    params.dim = dim;
-    const gpu::binding bindings[3] = {{1, x}, {2, weight}, {5, out}};
+    params.rows = term.count;
+    const gpu::binding bindings[1] = {{1, term.x}};
 
-    tg.device->dispatch("mul_broadcast", groups(rows * dim), 1u, 1u, params,
-                        bindings);
+    tg.device->dispatch("gelu", groups(term.count), 1u, 1u, params, bindings);
 }
 
-void snake(pipeline &tg, gpu::buffer_id x, gpu::buffer_id alpha,
-           gpu::buffer_id beta, gpu::buffer_id out, std::uint32_t rows,
-           std::uint32_t dim) {
+void clamp(pipeline &tg, const inplace_extent &term,
+           const clamp_range &bounds) {
     gpu::param_block params{};
-    params.rows = rows;
-    params.dim = dim;
-    const gpu::binding bindings[4] = {{1, x}, {2, alpha}, {3, beta}, {5, out}};
-    tg.device->dispatch("snake", groups(rows * dim), 1u, 1u, params, bindings);
+    params.rows = term.count;
+    params.f0 = bounds.lo;
+    params.f1 = bounds.hi;
+    const gpu::binding bindings[1] = {{1, term.x}};
+
+    tg.device->dispatch("clamp", groups(term.count), 1u, 1u, params, bindings);
 }
 
-void gelu(pipeline &tg, gpu::buffer_id x, std::uint32_t count) {
+void layer_norm(pipeline &tg, const layer_norm_request &terms) {
     gpu::param_block params{};
-    params.rows = count;
-    const gpu::binding bindings[1] = {{1, x}};
-    tg.device->dispatch("gelu", groups(count), 1u, 1u, params, bindings);
-}
-
-void clamp(pipeline &tg, gpu::buffer_id x, std::uint32_t count, float lo,
-           float hi) {
-    gpu::param_block params{};
-    params.rows = count;
-    params.f0 = lo;
-    params.f1 = hi;
-    const gpu::binding bindings[1] = {{1, x}};
-    tg.device->dispatch("clamp", groups(count), 1u, 1u, params, bindings);
-}
-
-void layer_norm(pipeline &tg, gpu::buffer_id x, gpu::buffer_id weight,
-                gpu::buffer_id bias, std::uint32_t rows, std::uint32_t dim,
-                float eps) {
-    gpu::param_block params{};
-    params.rows = rows;
-    params.dim = dim;
-    params.eps = eps;
+    params.rows = terms.rows;
+    params.dim = terms.dim;
+    params.eps = terms.eps;
     params.flags = 3u;
-    const gpu::binding bindings[3] = {{1, x}, {2, weight}, {3, bias}};
-    tg.device->dispatch("layer_norm", rows, 1u, 1u, params, bindings);
+
+    const gpu::binding bindings[3] = {
+        {1, terms.x}, {2, terms.weight}, {3, terms.bias}};
+
+    tg.device->dispatch("layer_norm", terms.rows, 1u, 1u, params, bindings);
 }
 
-void conv_causal(pipeline &tg, const affine &af, gpu::buffer_id state,
-                 std::uint32_t state_frames, gpu::buffer_id src,
-                 std::uint32_t frames, std::uint32_t in_channels,
-                 std::uint32_t out_channels, std::uint32_t kernel,
-                 std::uint32_t dilation, std::uint32_t group_count,
-                 gpu::buffer_id out) {
+void conv_causal(pipeline &tg, const affine &af,
+                 const conv_causal_request &job) {
     gpu::device &device = *tg.device;
-    const std::uint32_t full_frames = state_frames + frames;
-    gpu::buffer_id full = src;
+    const std::uint32_t full_frames = job.state_frames + job.frames;
+    gpu::buffer_id full = job.src;
 
-    if (state_frames > 0) {
-        full = alloc(tg, full_frames * in_channels);
+    if (job.state_frames > 0) {
+        full = alloc(tg, full_frames * job.in_channels);
 
-        require(copy(tg, state, full, state_frames, in_channels, 0, 0,
-                     in_channels, in_channels));
+        require(copy(tg, copy_extent{.src = job.state,
+                                     .dst = full,
+                                     .rows = job.state_frames,
+                                     .row_elems = job.in_channels,
+                                     .src_off = 0,
+                                     .dst_off = 0,
+                                     .src_stride = job.in_channels,
+                                     .dst_stride = job.in_channels}));
 
-        require(copy(tg, src, full, frames, in_channels, 0,
-                     state_frames * in_channels, in_channels, in_channels));
+        require(
+
+            copy(tg, copy_extent{.src = job.src,
+                                 .dst = full,
+                                 .rows = job.frames,
+                                 .row_elems = job.in_channels,
+                                 .src_off = 0,
+                                 .dst_off = job.state_frames * job.in_channels,
+                                 .src_stride = job.in_channels,
+                                 .dst_stride = job.in_channels}));
     }
 
     gpu::param_block params{};
-    params.rows = frames;
-    params.dim = in_channels;
-    params.out = out_channels;
-    params.aux0 = kernel;
+    params.rows = job.frames;
+    params.dim = job.in_channels;
+    params.out = job.out_channels;
+    params.aux0 = job.kernel;
     params.aux1 = 1u;
-    params.aux2 = dilation;
+    params.aux2 = job.dilation;
     params.aux3 = 0u;
     params.aux4 = full_frames;
-    params.aux5 = group_count;
+    params.aux5 = job.group_count;
     params.flags = static_cast<std::uint32_t>(af.type) | 4u;
 
     const gpu::binding bindings[4] = {
-        {1, full}, {2, af.weight}, {3, af.bias}, {5, out}};
+        {1, full}, {2, af.weight}, {3, af.bias}, {5, job.out}};
 
-    device.dispatch("conv1d", conv1_frame_groups(frames),
-                    conv1_channel_groups(out_channels), 1u, params, bindings);
+    device.dispatch("conv1d", conv1_frame_groups(job.frames),
+                    conv1_channel_groups(job.out_channels), 1u, params,
+                    bindings);
 
-    if (state_frames > 0) {
-        require(copy(tg, full, state, state_frames, in_channels,
-                     frames * in_channels, 0, in_channels, in_channels));
+    if (job.state_frames > 0) {
+        require(copy(tg, copy_extent{.src = full,
+                                     .dst = job.state,
+                                     .rows = job.state_frames,
+                                     .row_elems = job.in_channels,
+                                     .src_off = job.frames * job.in_channels,
+                                     .dst_off = 0,
+                                     .src_stride = job.in_channels,
+                                     .dst_stride = job.in_channels}));
     }
 }
 
-void conv_transpose(pipeline &tg, const affine &af, gpu::buffer_id src,
-                    std::uint32_t frames, std::uint32_t in_channels,
-                    std::uint32_t out_channels, std::uint32_t kernel,
-                    std::uint32_t stride, gpu::buffer_id tail,
-                    gpu::buffer_id stage, gpu::buffer_id out) {
+void conv_transpose(pipeline &tg, const affine &af,
+                    const conv_transpose_request &job) {
     gpu::device &device = *tg.device;
-    const std::uint32_t emit = frames * stride;
-    const std::uint32_t trim = tail != 0 ? stride : 0u;
+    const std::uint32_t emit = job.frames * job.stride;
+    const std::uint32_t trim = job.tail != 0 ? job.stride : 0u;
     const std::uint32_t rows = emit + trim;
-    const gpu::buffer_id raw = alloc(tg, rows * out_channels);
+    const gpu::buffer_id raw = alloc(tg, rows * job.out_channels);
     gpu::param_block params{};
     params.rows = rows;
-    params.dim = in_channels;
-    params.out = out_channels;
-    params.aux0 = kernel;
-    params.aux1 = stride;
-    params.aux2 = frames;
+    params.dim = job.in_channels;
+    params.out = job.out_channels;
+    params.aux0 = job.kernel;
+    params.aux1 = job.stride;
+    params.aux2 = job.frames;
 
-    const bool tiled = stride <= kernel && kernel <= 2u * stride;
+    const bool tiled =
+        job.stride <= job.kernel && job.kernel <= 2u * job.stride;
+
     params.flags = static_cast<std::uint32_t>(af.type) | (tiled ? 8u : 0u);
 
-    const gpu::binding bindings[3] = {{1, src}, {2, af.weight}, {5, raw}};
+    const gpu::binding bindings[3] = {{1, job.src}, {2, af.weight}, {5, raw}};
 
     if (tiled) {
-        device.dispatch("conv_transpose_1d", conv_channel_groups(out_channels),
-                        (frames + 32u) / 32u, stride, params, bindings);
+        device.dispatch("conv_transpose_1d",
+                        conv_channel_groups(job.out_channels),
+                        (job.frames + 32u) / 32u, job.stride, params, bindings);
     } else {
-        device.dispatch("conv_transpose_1d", (out_channels + 31u) / 32u,
+        device.dispatch("conv_transpose_1d", (job.out_channels + 31u) / 32u,
                         (rows + 7u) / 8u, 1u, params, bindings);
     }
 
     if (trim == 0) {
-        bias(tg, raw, 0, af.bias, 0, out, 0, emit, out_channels);
+        bias(tg, bias_request{.x = raw,
+                              .x_off = 0,
+                              .bias = af.bias,
+                              .bias_off = 0,
+                              .out = job.out,
+                              .out_off = 0,
+                              .rows = emit,
+                              .dim = job.out_channels});
+
         return;
     }
 
-    const std::uint32_t trim_elems = trim * out_channels;
-    add(tg, raw, 0, tail, 0, stage, 0, trim_elems);
+    const std::uint32_t trim_elems = trim * job.out_channels;
 
-    require(copy(tg, raw, stage, emit - trim, out_channels, trim_elems,
-                 trim_elems, out_channels, out_channels));
+    add(tg, add_request{.a = raw,
+                        .a_off = 0,
+                        .b = job.tail,
+                        .b_off = 0,
+                        .out = job.stage,
+                        .out_off = 0,
+                        .count = trim_elems});
 
-    require(copy(tg, raw, tail, trim, out_channels, emit * out_channels, 0,
-                 out_channels, out_channels));
+    require(copy(tg, copy_extent{.src = raw,
+                                 .dst = job.stage,
+                                 .rows = emit - trim,
+                                 .row_elems = job.out_channels,
+                                 .src_off = trim_elems,
+                                 .dst_off = trim_elems,
+                                 .src_stride = job.out_channels,
+                                 .dst_stride = job.out_channels}));
 
-    bias(tg, stage, 0, af.bias, 0, out, 0, emit, out_channels);
+    require(copy(tg, copy_extent{.src = raw,
+                                 .dst = job.tail,
+                                 .rows = trim,
+                                 .row_elems = job.out_channels,
+                                 .src_off = emit * job.out_channels,
+                                 .dst_off = 0,
+                                 .src_stride = job.out_channels,
+                                 .dst_stride = job.out_channels}));
+
+    bias(tg, bias_request{.x = job.stage,
+                          .x_off = 0,
+                          .bias = af.bias,
+                          .bias_off = 0,
+                          .out = job.out,
+                          .out_off = 0,
+                          .rows = emit,
+                          .dim = job.out_channels});
 }
 
 void convnext(pipeline &tg, const code2wav_gpu_upsample &blk, gpu::buffer_id x,
@@ -218,30 +377,86 @@ void convnext(pipeline &tg, const code2wav_gpu_upsample &blk, gpu::buffer_id x,
     const gpu::buffer_id p2b = alloc(tg, frames * channels);
     const gpu::buffer_id p2g = alloc(tg, frames * channels);
 
-    conv_causal(tg, blk.dwconv, blk.dw_state, 6u, x, frames, channels, channels,
-                7u, 1u, channels, dw);
+    conv_causal(tg, blk.dwconv,
 
-    layer_norm(tg, dw, blk.norm_w, blk.norm_b, frames, channels, convnext_eps);
+                conv_causal_request{.state = blk.dw_state,
+                                    .state_frames = 6u,
+                                    .src = x,
+                                    .frames = frames,
+                                    .in_channels = channels,
+                                    .out_channels = channels,
+                                    .kernel = 7u,
+                                    .dilation = 1u,
+                                    .group_count = channels,
+                                    .out = dw});
 
-    require(matmul(tg, dw, blk.pw1.weight, blk.pw1.type, frames, channels, pw,
-                   0, p1));
+    layer_norm(tg, layer_norm_request{.x = dw,
+                                      .weight = blk.norm_w,
+                                      .bias = blk.norm_b,
+                                      .rows = frames,
+                                      .dim = channels,
+                                      .eps = convnext_eps});
 
-    bias(tg, p1, 0, blk.pw1.bias, 0, p1b, 0, frames, pw);
-    gelu(tg, p1b, frames * pw);
+    require(matmul(tg, matmul_extent{.x = dw,
+                                     .weights = blk.pw1.weight,
+                                     .wt = blk.pw1.type,
+                                     .rows = frames,
+                                     .in_dim = channels,
+                                     .out_dim = pw,
+                                     .row_offset = 0,
+                                     .out = p1}));
 
-    require(matmul(tg, p1b, blk.pw2.weight, blk.pw2.type, frames, pw, channels,
-                   0, p2));
+    bias(tg, bias_request{.x = p1,
+                          .x_off = 0,
+                          .bias = blk.pw1.bias,
+                          .bias_off = 0,
+                          .out = p1b,
+                          .out_off = 0,
+                          .rows = frames,
+                          .dim = pw});
 
-    bias(tg, p2, 0, blk.pw2.bias, 0, p2b, 0, frames, channels);
-    scale(tg, p2b, blk.gamma, p2g, frames, channels);
-    add(tg, x, 0, p2g, 0, out, 0, frames * channels);
+    gelu(tg, inplace_extent{.x = p1b, .count = frames * pw});
+
+    require(matmul(tg, matmul_extent{.x = p1b,
+                                     .weights = blk.pw2.weight,
+                                     .wt = blk.pw2.type,
+                                     .rows = frames,
+                                     .in_dim = pw,
+                                     .out_dim = channels,
+                                     .row_offset = 0,
+                                     .out = p2}));
+
+    bias(tg, bias_request{.x = p2,
+                          .x_off = 0,
+                          .bias = blk.pw2.bias,
+                          .bias_off = 0,
+                          .out = p2b,
+                          .out_off = 0,
+                          .rows = frames,
+                          .dim = channels});
+
+    scale(tg, scale_request{.x = p2b,
+                            .weight = blk.gamma,
+                            .out = p2g,
+                            .rows = frames,
+                            .dim = channels});
+
+    add(tg, add_request{.a = x,
+                        .a_off = 0,
+                        .b = p2g,
+                        .b_off = 0,
+                        .out = out,
+                        .out_off = 0,
+                        .count = frames * channels});
 }
 
 void transformer_forward(const decoder &cw, pipeline &tg, code2wav_decoder &dev,
                          const code2wav_gpu_transformer_layer &blk,
-                         std::uint32_t *current, std::uint32_t frames,
-                         float base) {
+                         std::uint32_t *current, const transformer_scan &scan) {
     gpu::device &device = *tg.device;
+
+    const std::uint32_t frames = scan.frames;
+    const float base = scan.base;
 
     const std::uint32_t n_embd =
         static_cast<std::uint32_t>(cw.transformer_n_embd);
@@ -282,42 +497,113 @@ void transformer_forward(const decoder &cw, pipeline &tg, code2wav_decoder &dev,
     const gpu::buffer_id down = alloc(tg, frames * n_embd);
     const gpu::buffer_id scores = alloc(tg, n_head * frames * total_kv);
 
-    require(rms_norm(tg, dev.x[*current], blk.ln1, h, frames, n_embd,
-                     cw.transformer_eps, 0));
+    require(rms_norm(tg, rms_norm_extent{.x = dev.x[*current],
+                                         .weight = blk.ln1,
+                                         .out = h,
+                                         .rows = frames,
+                                         .dim = n_embd,
+                                         .eps = cw.transformer_eps,
+                                         .src_off = 0}));
 
-    require(
-        matmul(tg, h, blk.q.weight, blk.q.type, frames, n_embd, hidden, 0, q));
+    require(matmul(tg, matmul_extent{.x = h,
+                                     .weights = blk.q.weight,
+                                     .wt = blk.q.type,
+                                     .rows = frames,
+                                     .in_dim = n_embd,
+                                     .out_dim = hidden,
+                                     .row_offset = 0,
+                                     .out = q}));
 
-    require(
-        matmul(tg, h, blk.k.weight, blk.k.type, frames, n_embd, kv_ch, 0, k));
+    require(matmul(tg, matmul_extent{.x = h,
+                                     .weights = blk.k.weight,
+                                     .wt = blk.k.type,
+                                     .rows = frames,
+                                     .in_dim = n_embd,
+                                     .out_dim = kv_ch,
+                                     .row_offset = 0,
+                                     .out = k}));
 
-    require(
-        matmul(tg, h, blk.v.weight, blk.v.type, frames, n_embd, kv_ch, 0, v));
+    require(matmul(tg, matmul_extent{.x = h,
+                                     .weights = blk.v.weight,
+                                     .wt = blk.v.type,
+                                     .rows = frames,
+                                     .in_dim = n_embd,
+                                     .out_dim = kv_ch,
+                                     .row_offset = 0,
+                                     .out = v}));
 
-    require(split_heads(tg, q, qh, frames, head_dim, n_head));
-    require(split_heads(tg, k, kh, frames, head_dim, n_head_kv));
-    require(split_heads(tg, v, vh, frames, head_dim, n_head_kv));
-    require(rope(tg, qh, frames, head_dim, n_head, dev.rope_scale));
-    require(rope(tg, kh, frames, head_dim, n_head_kv, dev.rope_scale));
+    require(split_heads(tg, head_repack_extent{.src = q,
+                                               .dst = qh,
+                                               .seq = frames,
+                                               .head_dim = head_dim,
+                                               .heads = n_head}));
+
+    require(split_heads(tg, head_repack_extent{.src = k,
+                                               .dst = kh,
+                                               .seq = frames,
+                                               .head_dim = head_dim,
+                                               .heads = n_head_kv}));
+
+    require(split_heads(tg, head_repack_extent{.src = v,
+                                               .dst = vh,
+                                               .seq = frames,
+                                               .head_dim = head_dim,
+                                               .heads = n_head_kv}));
+
+    require(rope(tg, rope_extent{.x = qh,
+                                 .rows = frames,
+                                 .head_dim = head_dim,
+                                 .heads = n_head,
+                                 .theta_scale = dev.rope_scale}));
+
+    require(rope(tg, rope_extent{.x = kh,
+                                 .rows = frames,
+                                 .head_dim = head_dim,
+                                 .heads = n_head_kv,
+                                 .theta_scale = dev.rope_scale}));
 
     for (std::uint32_t head = 0; head < n_head; ++head) {
         const std::uint32_t src_head = head / group;
 
-        require(copy(tg, blk.state, full, prefix, head_dim,
-                     src_head * prefix * head_dim, head * total_kv * head_dim,
-                     head_dim, head_dim));
+        require(copy(tg, copy_extent{.src = blk.state,
+                                     .dst = full,
+                                     .rows = prefix,
+                                     .row_elems = head_dim,
+                                     .src_off = src_head * prefix * head_dim,
+                                     .dst_off = head * total_kv * head_dim,
+                                     .src_stride = head_dim,
+                                     .dst_stride = head_dim}));
 
-        require(
-            copy(tg, kh, full, frames, head_dim, src_head * frames * head_dim,
-                 (head * total_kv + prefix) * head_dim, head_dim, head_dim));
+        require(copy(
 
-        require(copy(tg, blk.v_state, v_full, prefix, head_dim,
-                     src_head * prefix * head_dim, head * total_kv * head_dim,
-                     head_dim, head_dim));
+            tg, copy_extent{.src = kh,
+                            .dst = full,
+                            .rows = frames,
+                            .row_elems = head_dim,
+                            .src_off = src_head * frames * head_dim,
+                            .dst_off = (head * total_kv + prefix) * head_dim,
+                            .src_stride = head_dim,
+                            .dst_stride = head_dim}));
 
-        require(
-            copy(tg, vh, v_full, frames, head_dim, src_head * frames * head_dim,
-                 (head * total_kv + prefix) * head_dim, head_dim, head_dim));
+        require(copy(tg, copy_extent{.src = blk.v_state,
+                                     .dst = v_full,
+                                     .rows = prefix,
+                                     .row_elems = head_dim,
+                                     .src_off = src_head * prefix * head_dim,
+                                     .dst_off = head * total_kv * head_dim,
+                                     .src_stride = head_dim,
+                                     .dst_stride = head_dim}));
+
+        require(copy(
+
+            tg, copy_extent{.src = vh,
+                            .dst = v_full,
+                            .rows = frames,
+                            .row_elems = head_dim,
+                            .src_off = src_head * frames * head_dim,
+                            .dst_off = (head * total_kv + prefix) * head_dim,
+                            .src_stride = head_dim,
+                            .dst_stride = head_dim}));
     }
 
     /* The first window has no history yet, so early queries skip the empty part
@@ -341,45 +627,112 @@ void transformer_forward(const decoder &cw, pipeline &tg, code2wav_decoder &dev,
                     bindings);
 
     for (std::uint32_t head = 0; head < n_head_kv; ++head) {
-        require(copy(tg, full, blk.state, prefix, head_dim,
-                     (head * total_kv + frames) * head_dim,
-                     head * prefix * head_dim, head_dim, head_dim));
+        require(copy(
 
-        require(copy(tg, v_full, blk.v_state, prefix, head_dim,
-                     (head * total_kv + frames) * head_dim,
-                     head * prefix * head_dim, head_dim, head_dim));
+            tg, copy_extent{.src = full,
+                            .dst = blk.state,
+                            .rows = prefix,
+                            .row_elems = head_dim,
+                            .src_off = (head * total_kv + frames) * head_dim,
+                            .dst_off = head * prefix * head_dim,
+                            .src_stride = head_dim,
+                            .dst_stride = head_dim}));
+
+        require(copy(
+
+            tg, copy_extent{.src = v_full,
+                            .dst = blk.v_state,
+                            .rows = prefix,
+                            .row_elems = head_dim,
+                            .src_off = (head * total_kv + frames) * head_dim,
+                            .dst_off = head * prefix * head_dim,
+                            .src_stride = head_dim,
+                            .dst_stride = head_dim}));
     }
 
-    require(merge_heads(tg, attn, q, frames, head_dim, n_head));
+    require(merge_heads(tg, head_repack_extent{.src = attn,
+                                               .dst = q,
+                                               .seq = frames,
+                                               .head_dim = head_dim,
+                                               .heads = n_head}));
 
-    require(matmul(tg, q, blk.o.weight, blk.o.type, frames, hidden, n_embd, 0,
-                   proj));
+    require(matmul(tg, matmul_extent{.x = q,
+                                     .weights = blk.o.weight,
+                                     .wt = blk.o.type,
+                                     .rows = frames,
+                                     .in_dim = hidden,
+                                     .out_dim = n_embd,
+                                     .row_offset = 0,
+                                     .out = proj}));
 
-    scale(tg, proj, blk.ls1, scaled, frames, n_embd);
+    scale(tg, scale_request{.x = proj,
+                            .weight = blk.ls1,
+                            .out = scaled,
+                            .rows = frames,
+                            .dim = n_embd});
 
-    add(tg, dev.x[*current], 0, scaled, 0, dev.x[1u - *current], 0,
-        frames * n_embd);
+    add(tg, add_request{.a = dev.x[*current],
+                        .a_off = 0,
+                        .b = scaled,
+                        .b_off = 0,
+                        .out = dev.x[1u - *current],
+                        .out_off = 0,
+                        .count = frames * n_embd});
 
     *current = 1u - *current;
 
-    require(rms_norm(tg, dev.x[*current], blk.ln2, h, frames, n_embd,
-                     cw.transformer_eps, 0));
+    require(rms_norm(tg, rms_norm_extent{.x = dev.x[*current],
+                                         .weight = blk.ln2,
+                                         .out = h,
+                                         .rows = frames,
+                                         .dim = n_embd,
+                                         .eps = cw.transformer_eps,
+                                         .src_off = 0}));
 
-    require(matmul(tg, h, blk.gate.weight, blk.gate.type, frames, n_embd, n_ffn,
-                   0, gate));
+    require(matmul(tg, matmul_extent{.x = h,
+                                     .weights = blk.gate.weight,
+                                     .wt = blk.gate.type,
+                                     .rows = frames,
+                                     .in_dim = n_embd,
+                                     .out_dim = n_ffn,
+                                     .row_offset = 0,
+                                     .out = gate}));
 
-    require(matmul(tg, h, blk.up.weight, blk.up.type, frames, n_embd, n_ffn, 0,
-                   up));
+    require(matmul(tg, matmul_extent{.x = h,
+                                     .weights = blk.up.weight,
+                                     .wt = blk.up.type,
+                                     .rows = frames,
+                                     .in_dim = n_embd,
+                                     .out_dim = n_ffn,
+                                     .row_offset = 0,
+                                     .out = up}));
 
-    require(swiglu(tg, gate, up, ffn, frames * n_ffn));
+    require(swiglu(
+        tg, swiglu_extent{
+                .gate = gate, .up = up, .out = ffn, .count = frames * n_ffn}));
 
-    require(matmul(tg, ffn, blk.down.weight, blk.down.type, frames, n_ffn,
-                   n_embd, 0, down));
+    require(matmul(tg, matmul_extent{.x = ffn,
+                                     .weights = blk.down.weight,
+                                     .wt = blk.down.type,
+                                     .rows = frames,
+                                     .in_dim = n_ffn,
+                                     .out_dim = n_embd,
+                                     .row_offset = 0,
+                                     .out = down}));
 
-    scale(tg, down, blk.ls2, scaled, frames, n_embd);
+    scale(tg, scale_request{.x = down,
+                            .weight = blk.ls2,
+                            .out = scaled,
+                            .rows = frames,
+                            .dim = n_embd});
 
-    add(tg, dev.x[*current], 0, scaled, 0, dev.x[1u - *current], 0,
-        frames * n_embd);
+    add(tg, add_request{.a = dev.x[*current],
+                        .a_off = 0,
+                        .b = scaled,
+                        .b_off = 0,
+                        .out = dev.x[1u - *current],
+                        .out_off = 0,
+                        .count = frames * n_embd});
 
     *current = 1u - *current;
 }
@@ -456,21 +809,62 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
                          static_cast<std::size_t>(frames) * qd * sizeof(float),
                          0);
 
-    require(matmul(tg, sem_dev, dev.quant_first.weight, dev.quant_first.type,
-                   frames, qd, n_embd, 0, hidden));
+    require(matmul(tg, matmul_extent{.x = sem_dev,
+                                     .weights = dev.quant_first.weight,
+                                     .wt = dev.quant_first.type,
+                                     .rows = frames,
+                                     .in_dim = qd,
+                                     .out_dim = n_embd,
+                                     .row_offset = 0,
+                                     .out = hidden}));
 
-    require(matmul(tg, acc_dev, dev.quant_rest.weight, dev.quant_rest.type,
-                   frames, qd, n_embd, 0, ac));
+    require(matmul(tg, matmul_extent{.x = acc_dev,
+                                     .weights = dev.quant_rest.weight,
+                                     .wt = dev.quant_rest.type,
+                                     .rows = frames,
+                                     .in_dim = qd,
+                                     .out_dim = n_embd,
+                                     .row_offset = 0,
+                                     .out = ac}));
 
-    add(tg, hidden, 0, ac, 0, combined, 0, frames * n_embd);
+    add(tg, add_request{.a = hidden,
+                        .a_off = 0,
+                        .b = ac,
+                        .b_off = 0,
+                        .out = combined,
+                        .out_off = 0,
+                        .count = frames * n_embd});
 
-    conv_causal(tg, dev.pre_conv, dev.pre_conv_state, 2u, combined, frames,
-                n_embd, ch, 3u, 1u, 1u, x);
+    conv_causal(tg, dev.pre_conv,
 
-    require(matmul(tg, x, dev.transformer_in.weight, dev.transformer_in.type,
-                   frames, ch, n_embd, 0, cur));
+                conv_causal_request{.state = dev.pre_conv_state,
+                                    .state_frames = 2u,
+                                    .src = combined,
+                                    .frames = frames,
+                                    .in_channels = n_embd,
+                                    .out_channels = ch,
+                                    .kernel = 3u,
+                                    .dilation = 1u,
+                                    .group_count = 1u,
+                                    .out = x});
 
-    bias(tg, cur, 0, dev.transformer_in.bias, 0, dev.x[0], 0, frames, n_embd);
+    require(matmul(tg, matmul_extent{.x = x,
+                                     .weights = dev.transformer_in.weight,
+                                     .wt = dev.transformer_in.type,
+                                     .rows = frames,
+                                     .in_dim = ch,
+                                     .out_dim = n_embd,
+                                     .row_offset = 0,
+                                     .out = cur}));
+
+    bias(tg, bias_request{.x = cur,
+                          .x_off = 0,
+                          .bias = dev.transformer_in.bias,
+                          .bias_off = 0,
+                          .out = dev.x[0],
+                          .out_off = 0,
+                          .rows = frames,
+                          .dim = n_embd});
 
     drain();
 
@@ -492,8 +886,8 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
     for (int l = 0; l < cw.transformer_n_layer; ++l) {
         device.arena_reset(gpu::buffer_owner::Speech);
 
-        transformer_forward(cw, tg, dev, dev.transformer[l], &current, frames,
-                            base);
+        transformer_forward(cw, tg, dev, dev.transformer[l], &current,
+                            transformer_scan{.frames = frames, .base = base});
 
         drain();
     }
@@ -504,13 +898,31 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
     const gpu::buffer_id final = alloc(tg, frames * n_embd);
     const gpu::buffer_id dec_tmp = alloc(tg, frames * ch);
 
-    require(rms_norm(tg, dev.x[current], dev.output_norm, final, frames, n_embd,
-                     cw.transformer_eps, 0));
+    require(rms_norm(tg, rms_norm_extent{.x = dev.x[current],
+                                         .weight = dev.output_norm,
+                                         .out = final,
+                                         .rows = frames,
+                                         .dim = n_embd,
+                                         .eps = cw.transformer_eps,
+                                         .src_off = 0}));
 
-    require(matmul(tg, final, dev.transformer_out.weight,
-                   dev.transformer_out.type, frames, n_embd, ch, 0, dec_tmp));
+    require(matmul(tg, matmul_extent{.x = final,
+                                     .weights = dev.transformer_out.weight,
+                                     .wt = dev.transformer_out.type,
+                                     .rows = frames,
+                                     .in_dim = n_embd,
+                                     .out_dim = ch,
+                                     .row_offset = 0,
+                                     .out = dec_tmp}));
 
-    bias(tg, dec_tmp, 0, dev.transformer_out.bias, 0, dev.dec, 0, frames, ch);
+    bias(tg, bias_request{.x = dec_tmp,
+                          .x_off = 0,
+                          .bias = dev.transformer_out.bias,
+                          .bias_off = 0,
+                          .out = dev.dec,
+                          .out_off = 0,
+                          .rows = frames,
+                          .dim = ch});
 
     drain();
 
@@ -521,15 +933,31 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
         std::uint32_t cur_frames = std::min(chunk, sample_frames - off);
         gpu::buffer_id src = alloc(tg, cur_frames * ch);
 
-        require(copy(tg, dev.dec, src, cur_frames, ch, off * ch, 0, ch, ch));
+        require(copy(tg, copy_extent{.src = dev.dec,
+                                     .dst = src,
+                                     .rows = cur_frames,
+                                     .row_elems = ch,
+                                     .src_off = off * ch,
+                                     .dst_off = 0,
+                                     .src_stride = ch,
+                                     .dst_stride = ch}));
 
         for (int i = 0; i < cw.up_n_block; ++i) {
             const std::uint32_t out_frames = cur_frames * 2u;
             const gpu::buffer_id biased = alloc(tg, out_frames * ch);
             const gpu::buffer_id next = alloc(tg, out_frames * ch);
 
-            conv_transpose(tg, dev.up[i].conv, src, cur_frames, ch, ch, 2u, 2u,
-                           0, 0, biased);
+            conv_transpose(tg, dev.up[i].conv,
+
+                           conv_transpose_request{.src = src,
+                                                  .frames = cur_frames,
+                                                  .in_channels = ch,
+                                                  .out_channels = ch,
+                                                  .kernel = 2u,
+                                                  .stride = 2u,
+                                                  .tail = 0,
+                                                  .stage = 0,
+                                                  .out = biased});
 
             convnext(tg, dev.up[i], biased, out_frames, next);
             src = next;
@@ -541,8 +969,18 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
         std::uint32_t at = 0;
         std::uint32_t at_channels = entry_channels;
 
-        conv_causal(tg, dev.dac_entry, dev.dac_entry_state, 6u, src, cur_frames,
-                    ch, entry_channels, 7u, 1u, 1u, dev.stage[0]);
+        conv_causal(tg, dev.dac_entry,
+
+                    conv_causal_request{.state = dev.dac_entry_state,
+                                        .state_frames = 6u,
+                                        .src = src,
+                                        .frames = cur_frames,
+                                        .in_channels = ch,
+                                        .out_channels = entry_channels,
+                                        .kernel = 7u,
+                                        .dilation = 1u,
+                                        .group_count = 1u,
+                                        .out = dev.stage[0]});
 
         for (int i = 0; i < cw.dac_n_block; ++i) {
             dac &block = dev.dac[i];
@@ -562,12 +1000,24 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
 
             const std::uint32_t out_frames = cur_frames * stride;
 
-            snake(tg, dev.stage[at], block.act_alpha, block.act_beta, act,
-                  cur_frames, at_channels);
+            snake(tg, snake_request{.x = dev.stage[at],
+                                    .alpha = block.act_alpha,
+                                    .beta = block.act_beta,
+                                    .out = act,
+                                    .rows = cur_frames,
+                                    .dim = at_channels});
 
-            conv_transpose(tg, block.conv, act, cur_frames, at_channels,
-                           out_channels, kernel, stride, block.tail,
-                           dev.stage[1u - at], dev.stage[at]);
+            conv_transpose(tg, block.conv,
+
+                           conv_transpose_request{.src = act,
+                                                  .frames = cur_frames,
+                                                  .in_channels = at_channels,
+                                                  .out_channels = out_channels,
+                                                  .kernel = kernel,
+                                                  .stride = stride,
+                                                  .tail = block.tail,
+                                                  .stage = dev.stage[1u - at],
+                                                  .out = dev.stage[at]});
 
             drain();
 
@@ -585,21 +1035,53 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
 
                 const gpu::buffer_id t1 = alloc(tg, cur_frames * out_channels);
 
-                snake(tg, dev.stage[at], res.act1_alpha, res.act1_beta, t0,
-                      cur_frames, out_channels);
+                snake(tg, snake_request{.x = dev.stage[at],
+                                        .alpha = res.act1_alpha,
+                                        .beta = res.act1_beta,
+                                        .out = t0,
+                                        .rows = cur_frames,
+                                        .dim = out_channels});
 
-                conv_causal(tg, res.conv1, res.state, 6u * dilation, t0,
-                            cur_frames, out_channels, out_channels, 7u,
-                            dilation, 1u, t1);
+                conv_causal(tg, res.conv1,
 
-                snake(tg, t1, res.act2_alpha, res.act2_beta, t0, cur_frames,
-                      out_channels);
+                            conv_causal_request{.state = res.state,
+                                                .state_frames = 6u * dilation,
+                                                .src = t0,
+                                                .frames = cur_frames,
+                                                .in_channels = out_channels,
+                                                .out_channels = out_channels,
+                                                .kernel = 7u,
+                                                .dilation = dilation,
+                                                .group_count = 1u,
+                                                .out = t1});
 
-                conv_causal(tg, res.conv2, 0, 0u, t0, cur_frames, out_channels,
-                            out_channels, 1u, 1u, 1u, t1);
+                snake(tg, snake_request{.x = t1,
+                                        .alpha = res.act2_alpha,
+                                        .beta = res.act2_beta,
+                                        .out = t0,
+                                        .rows = cur_frames,
+                                        .dim = out_channels});
 
-                add(tg, dev.stage[at], 0, t1, 0, dev.stage[1u - at], 0,
-                    cur_frames * out_channels);
+                conv_causal(tg, res.conv2,
+
+                            conv_causal_request{.state = 0,
+                                                .state_frames = 0u,
+                                                .src = t0,
+                                                .frames = cur_frames,
+                                                .in_channels = out_channels,
+                                                .out_channels = out_channels,
+                                                .kernel = 1u,
+                                                .dilation = 1u,
+                                                .group_count = 1u,
+                                                .out = t1});
+
+                add(tg, add_request{.a = dev.stage[at],
+                                    .a_off = 0,
+                                    .b = t1,
+                                    .b_off = 0,
+                                    .out = dev.stage[1u - at],
+                                    .out_off = 0,
+                                    .count = cur_frames * out_channels});
 
                 at = 1u - at;
                 device.arena_reset(gpu::buffer_owner::Speech);
@@ -611,16 +1093,37 @@ void batch(const decoder &cw, pipeline &tg, const std::int32_t *codes,
         const gpu::buffer_id post = alloc(tg, cur_frames * at_channels);
         const gpu::buffer_id samples = alloc(tg, cur_frames);
 
-        snake(tg, dev.stage[at], dev.post_alpha, dev.post_beta, post,
-              cur_frames, at_channels);
+        snake(tg, snake_request{.x = dev.stage[at],
+                                .alpha = dev.post_alpha,
+                                .beta = dev.post_beta,
+                                .out = post,
+                                .rows = cur_frames,
+                                .dim = at_channels});
 
-        conv_causal(tg, dev.post_conv, dev.post_state, 6u, post, cur_frames,
-                    at_channels, 1u, 7u, 1u, 1u, samples);
+        conv_causal(tg, dev.post_conv,
 
-        clamp(tg, samples, cur_frames, -1.0f, 1.0f);
+                    conv_causal_request{.state = dev.post_state,
+                                        .state_frames = 6u,
+                                        .src = post,
+                                        .frames = cur_frames,
+                                        .in_channels = at_channels,
+                                        .out_channels = 1u,
+                                        .kernel = 7u,
+                                        .dilation = 1u,
+                                        .group_count = 1u,
+                                        .out = samples});
 
-        require(copy(tg, samples, dev.pcm, 1, cur_frames, 0,
-                     off * samples_per_frame, cur_frames, cur_frames));
+        clamp(tg, inplace_extent{.x = samples, .count = cur_frames},
+              clamp_range{.lo = -1.0f, .hi = 1.0f});
+
+        require(copy(tg, copy_extent{.src = samples,
+                                     .dst = dev.pcm,
+                                     .rows = 1,
+                                     .row_elems = cur_frames,
+                                     .src_off = 0,
+                                     .dst_off = off * samples_per_frame,
+                                     .src_stride = cur_frames,
+                                     .dst_stride = cur_frames}));
 
         drain();
     }

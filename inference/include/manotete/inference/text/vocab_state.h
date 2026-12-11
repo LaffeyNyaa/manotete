@@ -50,8 +50,14 @@ std::uint64_t vocab_hash_bytes(const char *data, std::uint64_t length);
 
 void vocab_load(vocab_state &state, const model::gguf &gguf);
 
+/** Packed so a word's byte offset and byte length cannot be exchanged. */
+struct text_window {
+    std::uint64_t offset;
+    std::uint64_t length;
+};
+
 void vocab_encode_word(const vocab_state &state, const char *text,
-                       std::uint64_t offset, std::uint64_t length,
+                       const text_window &word,
                        std::vector<std::uint32_t> &out);
 
 void vocab_append_piece(const vocab_state &state, std::uint32_t id,

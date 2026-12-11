@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <iterator>
 #include <optional>
 #include <ranges>
@@ -208,14 +207,14 @@ void sync_character(core::state &game, character_state &view,
 
     const auto [red, green, blue] = entry.color;
 
-    std::snprintf(view.red.data(), view.red.size(), "%u",
-                  static_cast<unsigned>(red));
+    store_formatted(view.red.data(), view.red.size(), "%u",
+                    static_cast<unsigned>(red));
 
-    std::snprintf(view.green.data(), view.green.size(), "%u",
-                  static_cast<unsigned>(green));
+    store_formatted(view.green.data(), view.green.size(), "%u",
+                    static_cast<unsigned>(green));
 
-    std::snprintf(view.blue.data(), view.blue.size(), "%u",
-                  static_cast<unsigned>(blue));
+    store_formatted(view.blue.data(), view.blue.size(), "%u",
+                    static_cast<unsigned>(blue));
 
     view.gender_index = std::clamp(static_cast<int>(entry.gender), 0,
                                    static_cast<int>(gender_keys.size()) - 1);

@@ -34,22 +34,55 @@ int conv_causal(ops::arena &memory, const ops::packed_weight &w,
                 int in_channels, int out_channels, int kernel, int dilation,
                 int groups, float *out);
 
+/** The weight and bias of one convolution, bundled so a swapped call cannot
+    compile. */
+struct conv_affine {
+    const ops::packed_weight &w;
+    const ops::packed_weight &b;
+};
+
+/** The channel and kernel extents a conv_transpose maps through. */
+struct conv_transpose_shape {
+    int in_channels;
+    int out_channels;
+    int kernel;
+    int stride;
+};
+
 /** Transposed convolution that carries a persistent tail across chunks. */
-int conv_transpose(ops::arena &memory, const ops::packed_weight &w,
-                   const ops::packed_weight &b, float *state, int trim,
-                   const float *x, int frames, int in_channels,
-                   int out_channels, int kernel, int stride, float *out);
+int conv_transpose(ops::arena &memory, const conv_affine &affine, float *state,
+                   int trim, const float *x, int frames,
+                   const conv_transpose_shape &shape, float *out);
+
+/** The two per-channel gain tables of one snake activation. */
+struct snake_gains {
+    const float *alpha;
+    const float *beta;
+};
+
+/** The time and channel extents one activation covers. */
+struct snake_shape {
+    int frames;
+    int channel_count;
+};
 
 /** Snake activation over a frame major buffer. */
-void snake(const float *x, const float *alpha, const float *beta, int frames,
-           int channel_count, float *out);
+void snake(const float *x, const snake_gains &gains, const snake_shape &shape,
+           float *out);
 
 /** One convnext upsample block with persistent depthwise state. */
 int convnext(decoder &weights, persistence &state, ops::arena &memory,
              int block, float *x, int frames, int channel_count);
 
+/** The window extent and its first rope position; int and float convert into
+    each other, so a swapped call must be caught at the signature. */
+struct transformer_window {
+    int frames;
+    float base;
+};
+
 /** One sliding window transformer layer with persistent key/value state. */
 int transformer_layer_forward(decoder &weights, persistence &state,
                               ops::arena &memory, int layer, float *cur,
-                              int frames, float base);
+                              transformer_window window);
 } // namespace manotete::inference::tts

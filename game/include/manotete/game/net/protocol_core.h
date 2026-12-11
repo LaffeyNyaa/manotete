@@ -115,8 +115,8 @@ enum class msg {
     Broadcast,
     ScriptState,
     ScriptLine,
-    Query = 51,
-    QueryReply = 52,
+    Query,
+    QueryReply,
 };
 
 /** One past the highest message value, so a table indexed by `msg` can be sized

@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -157,17 +156,13 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
         return;
     }
 
-    char text[96] = {};
-
-    const std::string format{tr(engine::i18n::key::mapCoordinates)};
-
-    std::snprintf(
-        text, sizeof(text), format.c_str(),
+    const std::string text{engine::i18n::format(
+        engine::i18n::key::mapCoordinates,
         static_cast<double>(
             (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) / unit),
         static_cast<double>(-(frame.mouse.y - layout.canvas_inner.y -
                               editor.pan_y - editor::map_top) /
-                            unit));
+                            unit))};
 
     frame.text->draw(
         *frame.draw, text,

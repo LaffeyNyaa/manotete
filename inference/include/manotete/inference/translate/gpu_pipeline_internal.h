@@ -28,31 +28,58 @@ gpu::buffer_id push_buffer(gpu::device &device, const void *data,
 void upload_block(gpu_state &state, const model_view &model,
                   std::uint32_t index);
 
+/** Packed so a norm launch cannot trade its row count or width for the
+    epsilon or the source offset feeding the same kernel. */
+struct norm_launch {
+    std::uint32_t rows;
+    std::uint32_t dim;
+    float eps;
+    std::uint32_t src_off;
+};
+
 void norm(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weight,
-          gpu::buffer_id out, std::uint32_t rows, std::uint32_t dim, float eps,
-          std::uint32_t src_off);
+          gpu::buffer_id out, const norm_launch &shape);
+
+/** Packed so the three extents of a GEMM stay in their own slots. */
+struct matmul_shape {
+    std::uint32_t rows;
+    std::uint32_t in_dim;
+    std::uint32_t out_dim;
+};
 
 void matmul(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weights,
-            ops::weight_type type, std::uint32_t rows, std::uint32_t in_dim,
-            std::uint32_t out_dim, gpu::buffer_id out);
+            ops::weight_type type, const matmul_shape &shape,
+            gpu::buffer_id out);
+
+/** Packed so a head kernel can never mistake the row count, the head width
+    or the head count for one another. */
+struct head_geometry {
+    std::uint32_t rows;
+    std::uint32_t head_dim;
+    std::uint32_t heads;
+};
 
 void split_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
-                 std::uint32_t rows, std::uint32_t head_dim,
-                 std::uint32_t heads);
+                 const head_geometry &geometry);
 
 void merge_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
-                 std::uint32_t rows, std::uint32_t head_dim,
-                 std::uint32_t heads);
+                 const head_geometry &geometry);
 
 void rope(gpu::device &device, gpu::buffer_id x, gpu::buffer_id positions,
-          std::uint32_t rows, std::uint32_t head_dim, std::uint32_t heads,
-          float theta_scale);
+          const head_geometry &geometry, float theta_scale);
+
+/** Packed so an elementwise kernel's write target and element count cannot be
+    exchanged with each other. */
+struct elementwise_write {
+    gpu::buffer_id out;
+    std::uint32_t count;
+};
 
 void add(gpu::device &device, gpu::buffer_id a, gpu::buffer_id b,
-         gpu::buffer_id out, std::uint32_t count);
+         const elementwise_write &target);
 
 void swiglu(gpu::device &device, gpu::buffer_id gate, gpu::buffer_id up,
-            gpu::buffer_id out, std::uint32_t count);
+            const elementwise_write &target);
 
 /** The carried state buffer of a ping-pong slot, allocated on first use. */
 gpu::buffer_id x_slot(gpu::device &device, pass_state &pass, std::uint32_t slot,
@@ -74,11 +101,18 @@ attention_projection attention_project(gpu::device &device,
                                        const layer_state &gpu_layer,
                                        std::uint32_t rows);
 
+/** Packed so the layer a mix stage touches cannot be taken for its row count.
+ */
+struct mix_launch {
+    std::uint32_t index;
+    std::uint32_t rows;
+};
+
 /** The cache append, attention and output projection that add the layer's
     attention delta onto the carried state. */
 void attention_mix(gpu::device &device, const model_view &model,
                    pass_state &pass, const layer_state &gpu_layer,
-                   std::uint32_t index, std::uint32_t rows,
+                   const mix_launch &location,
                    const attention_projection &projected);
 
 /** The feed-forward half of a layer, which adds its delta onto the carried

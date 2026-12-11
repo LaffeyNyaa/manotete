@@ -97,9 +97,17 @@ int conv1d(const float *x, const void *weights, const float *bias,
         for (int o0 = 0; o0 < out_g; o0 += rows) {
             const int rc = rows < out_g - o0 ? rows : out_g - o0;
 
-            if (weight_dequant_rows(weights, type, row_elems,
-                                    static_cast<std::uint64_t>(g * out_g + o0),
-                                    static_cast<std::uint64_t>(rc), ws) != 0) {
+            const std::uint64_t first_row =
+                static_cast<std::uint64_t>(g) *
+                    static_cast<std::uint64_t>(out_g) +
+                static_cast<std::uint64_t>(o0);
+
+            const row_window window{.row_begin = first_row,
+                                    .row_count =
+                                        static_cast<std::uint64_t>(rc)};
+
+            if (weight_dequant_rows(weights, type, row_elems, window, ws) !=
+                0) {
                 return -1;
             }
 

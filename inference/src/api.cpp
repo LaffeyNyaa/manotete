@@ -42,7 +42,7 @@ std::int32_t frame_budget(const char *text) {
                                (*cursor >= 'a' && *cursor <= 'z');
 
             latin_chars += static_cast<std::size_t>(alnum);
-        } else if ((*cursor & 0xC0) != 0x80) {
+        } else if ((*cursor & 0xC0u) != 0x80u) {
             wide_chars += 1;
         }
     }
@@ -497,6 +497,7 @@ bool manotete_inference_inject_speaker(manotete_inference *inference,
         manotete_log_stage::SpeakerInjectFailed, false);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool manotete_inference_query_vram(std::size_t *out_free,
                                    std::size_t *out_total) {
     try {

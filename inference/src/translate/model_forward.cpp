@@ -17,8 +17,14 @@ int final_cpu(model_state &state, const float *x, std::size_t rows) {
     float *final_normed = static_cast<float *>(state.arena.alloc(
         static_cast<std::size_t>(state.n_embd) * sizeof(float)));
 
-    ops::rms_norm(x + (rows - 1) * state.n_embd, state.output_norm.get(), 1,
-                  static_cast<int>(state.n_embd), state.rms_eps, final_normed);
+    ops::rms_norm(ops::rms_norm_inputs{.x = x + (rows - 1) * state.n_embd,
+                                       .weight = state.output_norm.get()},
+
+                  ops::norm_shape{.rows = 1,
+                                  .dim = static_cast<int>(state.n_embd),
+                                  .eps = state.rms_eps},
+
+                  final_normed);
 
     const ops::packed_weight &output_weights =
         state.output.data != nullptr ? state.output : state.token_embd;
@@ -130,7 +136,9 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
         for (std::size_t t = 0; t < seq; ++t) {
             if (ops::weight_dequant_rows(
                     state.token_embd.data, state.token_embd.type, state.n_embd,
-                    tokens[t], 1, x + t * state.n_embd) != 0) {
+                    ops::row_window{.row_begin = tokens[t], .row_count = 1},
+
+                    x + t * state.n_embd) != 0) {
                 return -3;
             }
         }
@@ -156,9 +164,15 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
 
         const model::transformer_block &layer = state.layers[l];
 
-        ops::rms_norm(x, static_cast<const float *>(layer.attn_norm.data),
-                      static_cast<int>(rows), static_cast<int>(state.n_embd),
-                      state.rms_eps, normed);
+        ops::rms_norm(ops::rms_norm_inputs{.x = x,
+                                           .weight = static_cast<const float *>(
+                                               layer.attn_norm.data)},
+
+                      ops::norm_shape{.rows = static_cast<int>(rows),
+                                      .dim = static_cast<int>(state.n_embd),
+                                      .eps = state.rms_eps},
+
+                      normed);
 
         if (ops::linear(normed, layer.attn_q.data, layer.attn_q.type,
                         static_cast<int>(rows), static_cast<int>(state.n_embd),
@@ -173,17 +187,32 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
             return -4;
         }
 
-        ops::split_heads(q_raw, static_cast<int>(rows),
-                         static_cast<int>(state.n_head),
-                         static_cast<int>(state.head_dim), q);
+        ops::split_heads(
+            q_raw,
 
-        ops::split_heads(k_raw, static_cast<int>(rows),
-                         static_cast<int>(state.n_kv_head),
-                         static_cast<int>(state.head_dim), k);
+            ops::head_layout{.seq = static_cast<int>(rows),
+                             .n_head = static_cast<int>(state.n_head),
+                             .head_dim = static_cast<int>(state.head_dim)},
 
-        ops::split_heads(v_raw, static_cast<int>(rows),
-                         static_cast<int>(state.n_kv_head),
-                         static_cast<int>(state.head_dim), v);
+            q);
+
+        ops::split_heads(
+            k_raw,
+
+            ops::head_layout{.seq = static_cast<int>(rows),
+                             .n_head = static_cast<int>(state.n_kv_head),
+                             .head_dim = static_cast<int>(state.head_dim)},
+
+            k);
+
+        ops::split_heads(
+            v_raw,
+
+            ops::head_layout{.seq = static_cast<int>(rows),
+                             .n_head = static_cast<int>(state.n_kv_head),
+                             .head_dim = static_cast<int>(state.head_dim)},
+
+            v);
 
         if (ops::rope_1d(q, positions.data(), static_cast<int>(state.n_head),
                          static_cast<int>(rows),
@@ -196,13 +225,23 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
             return -5;
         }
 
-        ops::rms_norm(q, layer.attn_q_norm.get(),
-                      static_cast<int>(rows * state.n_head),
-                      static_cast<int>(state.head_dim), state.rms_eps, qn);
+        ops::rms_norm(
+            ops::rms_norm_inputs{.x = q, .weight = layer.attn_q_norm.get()},
 
-        ops::rms_norm(k, layer.attn_k_norm.get(),
-                      static_cast<int>(rows * state.n_kv_head),
-                      static_cast<int>(state.head_dim), state.rms_eps, kn);
+            ops::norm_shape{.rows = static_cast<int>(rows * state.n_head),
+                            .dim = static_cast<int>(state.head_dim),
+                            .eps = state.rms_eps},
+
+            qn);
+
+        ops::rms_norm(
+            ops::rms_norm_inputs{.x = k, .weight = layer.attn_k_norm.get()},
+
+            ops::norm_shape{.rows = static_cast<int>(rows * state.n_kv_head),
+                            .dim = static_cast<int>(state.head_dim),
+                            .eps = state.rms_eps},
+
+            kn);
 
         if (state.caches[l].append(kn, v, static_cast<int>(rows)) != 0) {
             return -2;
@@ -214,9 +253,14 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
             return -4;
         }
 
-        ops::merge_heads(attended, static_cast<int>(rows),
-                         static_cast<int>(state.n_head),
-                         static_cast<int>(state.head_dim), merged);
+        ops::merge_heads(
+            attended,
+
+            ops::head_layout{.seq = static_cast<int>(rows),
+                             .n_head = static_cast<int>(state.n_head),
+                             .head_dim = static_cast<int>(state.head_dim)},
+
+            merged);
 
         if (ops::linear(merged, layer.attn_output.data, layer.attn_output.type,
                         static_cast<int>(rows), static_cast<int>(state.n_embd),
@@ -226,9 +270,15 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
 
         ops::add(x, delta, static_cast<int>(rows * state.n_embd), x);
 
-        ops::rms_norm(x, static_cast<const float *>(layer.ffn_norm.data),
-                      static_cast<int>(rows), static_cast<int>(state.n_embd),
-                      state.rms_eps, normed);
+        ops::rms_norm(ops::rms_norm_inputs{.x = x,
+                                           .weight = static_cast<const float *>(
+                                               layer.ffn_norm.data)},
+
+                      ops::norm_shape{.rows = static_cast<int>(rows),
+                                      .dim = static_cast<int>(state.n_embd),
+                                      .eps = state.rms_eps},
+
+                      normed);
 
         if (ops::linear(normed, layer.ffn_gate.data, layer.ffn_gate.type,
                         static_cast<int>(rows), static_cast<int>(state.n_embd),
@@ -239,7 +289,8 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
             return -4;
         }
 
-        ops::swiglu(gate, up, static_cast<int>(rows * state.n_ff), hidden);
+        ops::swiglu(ops::swiglu_inputs{.gate = gate, .up = up},
+                    static_cast<int>(rows * state.n_ff), hidden);
 
         if (ops::linear(hidden, layer.ffn_down.data, layer.ffn_down.type,
                         static_cast<int>(rows), static_cast<int>(state.n_ff),

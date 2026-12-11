@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <format>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -224,17 +224,11 @@ std::string floor_label(float y) {
     const char *prefix = level >= 0.0f ? "" : "B";
     const float rounded = std::round(surface);
 
-    char buffer[32];
-
     if (std::fabs(surface - rounded) < 0.05f) {
-        std::snprintf(buffer, sizeof(buffer), "%s%dF", prefix,
-                      static_cast<int>(rounded));
-    } else {
-        std::snprintf(buffer, sizeof(buffer), "%s%.1fF", prefix,
-                      static_cast<double>(surface));
+        return std::format("{}{}F", prefix, static_cast<int>(rounded));
     }
 
-    return buffer;
+    return std::format("{}{:.1f}F", prefix, surface);
 }
 
 std::string name_trim(std::string_view name) {

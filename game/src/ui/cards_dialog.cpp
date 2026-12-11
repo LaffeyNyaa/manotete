@@ -1,5 +1,4 @@
 #include <cstddef>
-#include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -160,15 +159,14 @@ card_dialog_action draw_message_modal(frame_state &frame, float opacity,
 
 std::string delete_confirm_text(core::state &game) {
     const char *name = nullptr;
-    std::optional<std::string> format;
+    std::optional<std::string_view> key;
 
     switch (game.delete_type) {
     case core::delete_kind::Character:
         if (game.delete_index < game.data->characters().size()) {
             name = game.data->characters()[game.delete_index].name.c_str();
 
-            format = std::string{
-                engine::i18n::tr(engine::i18n::key::dialogDeleteCharacter)};
+            key = engine::i18n::key::dialogDeleteCharacter;
         }
 
         break;
@@ -176,8 +174,7 @@ std::string delete_confirm_text(core::state &game) {
         if (game.delete_index < game.data->maps().size()) {
             name = game.data->maps()[game.delete_index].name.c_str();
 
-            format = std::string{
-                engine::i18n::tr(engine::i18n::key::dialogDeleteMap)};
+            key = engine::i18n::key::dialogDeleteMap;
         }
 
         break;
@@ -188,8 +185,7 @@ std::string delete_confirm_text(core::state &game) {
         if (entry != nullptr && game.delete_index < entry->expressions.size()) {
             name = entry->expressions[game.delete_index].name.c_str();
 
-            format = std::string{
-                engine::i18n::tr(engine::i18n::key::dialogDeleteExpression)};
+            key = engine::i18n::key::dialogDeleteExpression;
         }
 
         break;
@@ -201,8 +197,7 @@ std::string delete_confirm_text(core::state &game) {
         if (entry != nullptr && game.delete_index < entry->scenes.size()) {
             name = entry->scenes[game.delete_index].name.c_str();
 
-            format = std::string{
-                engine::i18n::tr(engine::i18n::key::dialogDeleteScene)};
+            key = engine::i18n::key::dialogDeleteScene;
         }
 
         break;
@@ -211,13 +206,10 @@ std::string delete_confirm_text(core::state &game) {
         break;
     }
 
-    if (name == nullptr || !format.has_value()) {
+    if (name == nullptr || !key.has_value()) {
         return {};
     }
 
-    char buffer[data::name_capacity + 128];
-    std::snprintf(buffer, sizeof(buffer), format->c_str(), name);
-
-    return buffer;
+    return engine::i18n::format(*key, name);
 }
 } // namespace manotete::game::ui

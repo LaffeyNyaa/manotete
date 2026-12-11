@@ -23,25 +23,51 @@ std::size_t pad(std::size_t bytes) {
     return bytes + ((16u - (bytes & 15u)) & 15u);
 }
 
-std::size_t
-block_bytes(const packed_weight *attn_norm, const packed_weight *attn_q,
-            const packed_weight *attn_k, const packed_weight *attn_v,
-            const packed_weight *attn_output, const packed_weight *ffn_norm,
-            const packed_weight *ffn_gate, const packed_weight *ffn_up,
-            const packed_weight *ffn_down, std::uint64_t n_embd,
-            std::uint64_t hidden, std::uint64_t kv_dim, std::uint64_t n_ff,
-            std::uint64_t head_dim) {
+/** The nine packed weight matrices one transformer block owns, in the order the
+    block reserves them; a POD so a `q` cannot be handed over as a `k`. */
+struct block_weights {
+    const packed_weight *attn_norm;
+    const packed_weight *attn_q;
+    const packed_weight *attn_k;
+    const packed_weight *attn_v;
+    const packed_weight *attn_output;
+    const packed_weight *ffn_norm;
+    const packed_weight *ffn_gate;
+    const packed_weight *ffn_up;
+    const packed_weight *ffn_down;
+};
+
+/** The two per-head norm vectors that ride beside a block's attention. */
+struct block_norms {
+    const float *attn_q_norm;
+    const float *attn_k_norm;
+};
+
+/** The element widths a block's matrices are sized from. */
+struct block_shape {
+    std::uint64_t n_embd;
+    std::uint64_t hidden;
+    std::uint64_t kv_dim;
+    std::uint64_t n_ff;
+    std::uint64_t head_dim;
+};
+
+std::size_t block_bytes(const block_weights &weights,
+                        const block_shape &shape) {
     std::size_t total = 0;
-    total += ops::weight_bytes(*attn_norm, n_embd, 1);
-    total += ops::weight_bytes(*attn_q, n_embd, hidden);
-    total += ops::weight_bytes(*attn_k, n_embd, kv_dim);
-    total += ops::weight_bytes(*attn_v, n_embd, kv_dim);
-    total += ops::weight_bytes(*attn_output, hidden, n_embd);
-    total += 2u * static_cast<std::size_t>(head_dim) * 4u;
-    total += ops::weight_bytes(*ffn_norm, n_embd, 1);
-    total += ops::weight_bytes(*ffn_gate, n_embd, n_ff);
-    total += ops::weight_bytes(*ffn_up, n_embd, n_ff);
-    total += ops::weight_bytes(*ffn_down, n_ff, n_embd);
+    total += ops::weight_bytes(*weights.attn_norm, shape.n_embd, 1);
+    total += ops::weight_bytes(*weights.attn_q, shape.n_embd, shape.hidden);
+    total += ops::weight_bytes(*weights.attn_k, shape.n_embd, shape.kv_dim);
+    total += ops::weight_bytes(*weights.attn_v, shape.n_embd, shape.kv_dim);
+
+    total +=
+        ops::weight_bytes(*weights.attn_output, shape.hidden, shape.n_embd);
+
+    total += 2u * static_cast<std::size_t>(shape.head_dim) * 4u;
+    total += ops::weight_bytes(*weights.ffn_norm, shape.n_embd, 1);
+    total += ops::weight_bytes(*weights.ffn_gate, shape.n_embd, shape.n_ff);
+    total += ops::weight_bytes(*weights.ffn_up, shape.n_embd, shape.n_ff);
+    total += ops::weight_bytes(*weights.ffn_down, shape.n_ff, shape.n_embd);
     return total;
 }
 
@@ -130,37 +156,37 @@ gpu::buffer_id push_cache(gpu::device &device, std::uint64_t kv_dim,
                                 gpu::buffer_owner::Speech);
 }
 
-bool push_layer(gpu::device &device, layer &dst, const packed_weight *attn_norm,
-                const packed_weight *attn_q, const packed_weight *attn_k,
-                const packed_weight *attn_v, const packed_weight *attn_output,
-                const float *attn_q_norm, const float *attn_k_norm,
-                const packed_weight *ffn_norm, const packed_weight *ffn_gate,
-                const packed_weight *ffn_up, const packed_weight *ffn_down,
-                std::uint64_t n_embd, std::uint64_t hidden,
-                std::uint64_t kv_dim, std::uint64_t n_ff,
-                std::uint64_t head_dim, std::uint64_t max_seq, const char *part,
-                int index) {
-    dst.attn_norm = push_norm(device, *attn_norm, n_embd);
-    dst.attn_q_norm = push_vector(device, attn_q_norm, head_dim);
-    dst.attn_k_norm = push_vector(device, attn_k_norm, head_dim);
-    dst.ffn_norm = push_norm(device, *ffn_norm, n_embd);
-    dst.attn_q = push_matrix(device, *attn_q, hidden, n_embd, &dst.attn_q_type);
-    dst.attn_k = push_matrix(device, *attn_k, kv_dim, n_embd, &dst.attn_k_type);
-    dst.attn_v = push_matrix(device, *attn_v, kv_dim, n_embd, &dst.attn_v_type);
+bool push_layer(gpu::device &device, layer &dst, const block_weights &weights,
+                const block_norms &norms, const block_shape &shape,
+                std::uint64_t max_seq, const char *part, int index) {
+    dst.attn_norm = push_norm(device, *weights.attn_norm, shape.n_embd);
+    dst.attn_q_norm = push_vector(device, norms.attn_q_norm, shape.head_dim);
+    dst.attn_k_norm = push_vector(device, norms.attn_k_norm, shape.head_dim);
+    dst.ffn_norm = push_norm(device, *weights.ffn_norm, shape.n_embd);
 
-    dst.attn_output = push_matrix(device, *attn_output, n_embd, hidden,
-                                  &dst.attn_output_type);
+    dst.attn_q = push_matrix(device, *weights.attn_q, shape.hidden,
+                             shape.n_embd, &dst.attn_q_type);
 
-    dst.ffn_gate =
-        push_matrix(device, *ffn_gate, n_ff, n_embd, &dst.ffn_gate_type);
+    dst.attn_k = push_matrix(device, *weights.attn_k, shape.kv_dim,
+                             shape.n_embd, &dst.attn_k_type);
 
-    dst.ffn_up = push_matrix(device, *ffn_up, n_ff, n_embd, &dst.ffn_up_type);
+    dst.attn_v = push_matrix(device, *weights.attn_v, shape.kv_dim,
+                             shape.n_embd, &dst.attn_v_type);
 
-    dst.ffn_down =
-        push_matrix(device, *ffn_down, n_embd, n_ff, &dst.ffn_down_type);
+    dst.attn_output = push_matrix(device, *weights.attn_output, shape.n_embd,
+                                  shape.hidden, &dst.attn_output_type);
 
-    dst.k_cache = push_cache(device, kv_dim, max_seq);
-    dst.v_cache = push_cache(device, kv_dim, max_seq);
+    dst.ffn_gate = push_matrix(device, *weights.ffn_gate, shape.n_ff,
+                               shape.n_embd, &dst.ffn_gate_type);
+
+    dst.ffn_up = push_matrix(device, *weights.ffn_up, shape.n_ff, shape.n_embd,
+                             &dst.ffn_up_type);
+
+    dst.ffn_down = push_matrix(device, *weights.ffn_down, shape.n_embd,
+                               shape.n_ff, &dst.ffn_down_type);
+
+    dst.k_cache = push_cache(device, shape.kv_dim, max_seq);
+    dst.v_cache = push_cache(device, shape.kv_dim, max_seq);
 
     const gpu::buffer_id ids[] = {
         dst.attn_norm, dst.attn_q_norm, dst.attn_k_norm, dst.ffn_norm,
@@ -227,13 +253,27 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
         const transformer_block &layer = bb.layers[l];
 
         if (!push_layer(device, tg.backbone_blocks[static_cast<std::size_t>(l)],
-                        &layer.attn_norm, &layer.attn_q, &layer.attn_k,
-                        &layer.attn_v, &layer.attn_output,
-                        layer.attn_q_norm.get(), layer.attn_k_norm.get(),
-                        &layer.ffn_norm, &layer.ffn_gate, &layer.ffn_up,
-                        &layer.ffn_down, n_embd, hidden, kv_dim,
-                        static_cast<std::uint64_t>(bb.n_ff), head_dim, max_seq,
-                        "backbone", l)) {
+
+                        block_weights{.attn_norm = &layer.attn_norm,
+                                      .attn_q = &layer.attn_q,
+                                      .attn_k = &layer.attn_k,
+                                      .attn_v = &layer.attn_v,
+                                      .attn_output = &layer.attn_output,
+                                      .ffn_norm = &layer.ffn_norm,
+                                      .ffn_gate = &layer.ffn_gate,
+                                      .ffn_up = &layer.ffn_up,
+                                      .ffn_down = &layer.ffn_down},
+
+                        block_norms{.attn_q_norm = layer.attn_q_norm.get(),
+                                    .attn_k_norm = layer.attn_k_norm.get()},
+
+                        block_shape{.n_embd = n_embd,
+                                    .hidden = hidden,
+                                    .kv_dim = kv_dim,
+                                    .n_ff = static_cast<std::uint64_t>(bb.n_ff),
+                                    .head_dim = head_dim},
+
+                        max_seq, "backbone", l)) {
             return false;
         }
 
@@ -260,12 +300,27 @@ bool reserve(pipeline &tg, const backbone &bb, const predictor &pred,
 
         if (!push_layer(
                 device, tg.predictor_blocks[static_cast<std::size_t>(l)],
-                &layer.attn_norm, &layer.attn_q, &layer.attn_k, &layer.attn_v,
-                &layer.attn_output, layer.attn_q_norm.get(),
-                layer.attn_k_norm.get(), &layer.ffn_norm, &layer.ffn_gate,
-                &layer.ffn_up, &layer.ffn_down, pred_embd, pred_hidden,
-                pred_kv_dim, static_cast<std::uint64_t>(pred.n_ff),
-                pred_head_dim, pred_max_seq, "predictor", l)) {
+
+                block_weights{.attn_norm = &layer.attn_norm,
+                              .attn_q = &layer.attn_q,
+                              .attn_k = &layer.attn_k,
+                              .attn_v = &layer.attn_v,
+                              .attn_output = &layer.attn_output,
+                              .ffn_norm = &layer.ffn_norm,
+                              .ffn_gate = &layer.ffn_gate,
+                              .ffn_up = &layer.ffn_up,
+                              .ffn_down = &layer.ffn_down},
+
+                block_norms{.attn_q_norm = layer.attn_q_norm.get(),
+                            .attn_k_norm = layer.attn_k_norm.get()},
+
+                block_shape{.n_embd = pred_embd,
+                            .hidden = pred_hidden,
+                            .kv_dim = pred_kv_dim,
+                            .n_ff = static_cast<std::uint64_t>(pred.n_ff),
+                            .head_dim = pred_head_dim},
+
+                pred_max_seq, "predictor", l)) {
             return false;
         }
 
@@ -361,10 +416,22 @@ std::size_t required_bytes(const backbone &bb, const predictor &pred,
             const transformer_block &layer = bb.layers[l];
 
             total += pad(block_bytes(
-                &layer.attn_norm, &layer.attn_q, &layer.attn_k, &layer.attn_v,
-                &layer.attn_output, &layer.ffn_norm, &layer.ffn_gate,
-                &layer.ffn_up, &layer.ffn_down, n_embd, hidden, kv_dim,
-                static_cast<std::uint64_t>(bb.n_ff), head_dim));
+
+                block_weights{.attn_norm = &layer.attn_norm,
+                              .attn_q = &layer.attn_q,
+                              .attn_k = &layer.attn_k,
+                              .attn_v = &layer.attn_v,
+                              .attn_output = &layer.attn_output,
+                              .ffn_norm = &layer.ffn_norm,
+                              .ffn_gate = &layer.ffn_gate,
+                              .ffn_up = &layer.ffn_up,
+                              .ffn_down = &layer.ffn_down},
+
+                block_shape{.n_embd = n_embd,
+                            .hidden = hidden,
+                            .kv_dim = kv_dim,
+                            .n_ff = static_cast<std::uint64_t>(bb.n_ff),
+                            .head_dim = head_dim}));
 
             total += pad(static_cast<std::size_t>(2u * kv_dim * max_seq * 4u));
         }
@@ -389,11 +456,22 @@ std::size_t required_bytes(const backbone &bb, const predictor &pred,
             const transformer_block &layer = pred.layers[l];
 
             total += pad(block_bytes(
-                &layer.attn_norm, &layer.attn_q, &layer.attn_k, &layer.attn_v,
-                &layer.attn_output, &layer.ffn_norm, &layer.ffn_gate,
-                &layer.ffn_up, &layer.ffn_down, pred_embd, pred_hidden,
-                pred_kv_dim, static_cast<std::uint64_t>(pred.n_ff),
-                pred_head_dim));
+
+                block_weights{.attn_norm = &layer.attn_norm,
+                              .attn_q = &layer.attn_q,
+                              .attn_k = &layer.attn_k,
+                              .attn_v = &layer.attn_v,
+                              .attn_output = &layer.attn_output,
+                              .ffn_norm = &layer.ffn_norm,
+                              .ffn_gate = &layer.ffn_gate,
+                              .ffn_up = &layer.ffn_up,
+                              .ffn_down = &layer.ffn_down},
+
+                block_shape{.n_embd = pred_embd,
+                            .hidden = pred_hidden,
+                            .kv_dim = pred_kv_dim,
+                            .n_ff = static_cast<std::uint64_t>(pred.n_ff),
+                            .head_dim = pred_head_dim}));
 
             total += pad(
                 static_cast<std::size_t>(2u * pred_kv_dim * pred_max_seq * 4u));

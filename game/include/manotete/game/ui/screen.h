@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -132,6 +133,18 @@ std::string buffer_text(const char *data, std::size_t capacity);
 /** Writes `value` into a fixed char buffer, truncating it and keeping the null
     terminator. */
 void store_text(char *data, std::size_t capacity, std::string_view value);
+
+/** Writes `format`-formatted text into a fixed char buffer, clearing it when
+    the conversion fails so a field never keeps the previous frame's value. */
+template <typename... Args>
+void store_formatted(char *data, std::size_t capacity, std::string_view format,
+                     Args... args) {
+    const std::string pattern{format};
+
+    if (std::snprintf(data, capacity, pattern.c_str(), args...) < 0) {
+        data[0] = '\0';
+    }
+}
 
 /** The editable text of the fixed-length buffer of field `id`, held in `texts`
     so drawing a field never rebuilds its string; the buffer stays

@@ -51,9 +51,9 @@ bool kernel_cache::load(std::uint64_t fingerprint) {
 
     char expected[64];
 
-    std::snprintf(expected, sizeof(expected), "%s %016llx\n",
-                  shader_cache_format,
-                  static_cast<unsigned long long>(fingerprint));
+    (void)std::snprintf(expected, sizeof(expected), "%s %016llx\n",
+                        shader_cache_format,
+                        static_cast<unsigned long long>(fingerprint));
 
     const std::size_t expected_size = std::strlen(expected);
 
@@ -91,9 +91,9 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
 
             char file_name[192];
 
-            std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
-                          static_cast<int>(entry.shader->name.size()),
-                          entry.shader->name.data());
+            (void)std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
+                                static_cast<int>(entry.shader->name.size()),
+                                entry.shader->name.data());
 
             const std::string path = cache_join(impl_->directory, file_name);
 
@@ -112,8 +112,8 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
 
     char meta[64];
 
-    std::snprintf(meta, sizeof(meta), "%s %016llx\n", shader_cache_format,
-                  static_cast<unsigned long long>(fingerprint));
+    (void)std::snprintf(meta, sizeof(meta), "%s %016llx\n", shader_cache_format,
+                        static_cast<unsigned long long>(fingerprint));
 
     const std::string meta_path = cache_join(impl_->directory, meta_name);
 
@@ -128,8 +128,8 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
 
     char file_name[192];
 
-    std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
-                  static_cast<int>(name.size()), name.data());
+    (void)std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
+                        static_cast<int>(name.size()), name.data());
 
     const std::string path = cache_join(impl_->directory, file_name);
     std::vector<std::uint8_t> data;

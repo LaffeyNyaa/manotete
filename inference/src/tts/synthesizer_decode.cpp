@@ -105,7 +105,9 @@ bool decode_utterance_stream(
     };
 
     const generated_frames generated = generate_frames(
-        state, run, text, language, speaker, seed, frame_limit, cancelled,
+        state, run, text, language, speaker,
+        {.seed = seed, .frame_limit = frame_limit}, cancelled,
+
         [&](const std::int32_t *frame_codes) {
             std::memcpy(pending.data() +
                             static_cast<std::size_t>(pending_count) * codebooks,
@@ -185,8 +187,12 @@ forced_waveform(synthesizer_state &state, runtime &run, std::string_view text,
     const float *speaker_row = speaker.empty() ? nullptr : speaker.data();
 
     const int row_count = backbone_build_prompt(
-        state.backbone, state.tokens, std::string(text).c_str(),
-        std::string(language).c_str(), speaker_row, &raw_rows);
+        state.backbone, state.tokens,
+
+        prompt_text{.text = std::string(text).c_str(),
+                    .language = std::string(language).c_str()},
+
+        speaker_row, &raw_rows);
 
     if (row_count < 0) {
         throw std::runtime_error("failed to build the synthesis prompt");

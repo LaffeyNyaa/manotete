@@ -50,7 +50,7 @@ std::shared_ptr<const font_blob> read_blob(const std::string &path,
 
     const bool failed = std::ferror(file) != 0;
 
-    std::fclose(file);
+    (void)std::fclose(file);
 
     if (failed || bytes.empty()) {
         report_unreadable(path, required);

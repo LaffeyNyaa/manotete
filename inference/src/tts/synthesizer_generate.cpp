@@ -19,15 +19,15 @@ namespace manotete::inference::tts {
 namespace {
 std::uint32_t next_random(std::uint32_t &state) {
     std::uint32_t x = state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
+    x ^= x << 13u;
+    x ^= x >> 17u;
+    x ^= x << 5u;
     state = x;
     return x;
 }
 
 float next_uniform(std::uint32_t &state) {
-    return static_cast<float>(next_random(state) >> 8) / 16777216.0F;
+    return static_cast<float>(next_random(state) >> 8u) / 16777216.0F;
 }
 
 std::int32_t sample_token(host_pool &pool, const backbone &bb,
@@ -57,7 +57,9 @@ std::int32_t sample_token(host_pool &pool, const backbone &bb,
         }
 
         for (int frame = start; frame < frame_count; ++frame) {
-            const std::int32_t id = bb.logits_base + codes[frame * codebooks];
+            const std::int32_t id =
+                bb.logits_base + codes[static_cast<std::size_t>(frame) *
+                                       static_cast<std::size_t>(codebooks)];
 
             if (id >= bb.logits_base && id < bb.vocab) {
                 const int local = id - bb.logits_base;
@@ -170,9 +172,12 @@ std::int32_t sample_token(host_pool &pool, const backbone &bb,
 generated_frames
 generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
                 std::string_view language, std::span<const float> speaker,
-                std::uint32_t seed, std::uint32_t frame_limit,
+                generation_limits limits,
                 const std::function<bool()> &cancelled,
                 const std::function<void(const std::int32_t *)> &on_frame) {
+    const std::uint32_t seed = limits.seed;
+    std::uint32_t frame_limit = limits.frame_limit;
+
     if (frame_limit == 0) {
         throw std::invalid_argument("frame_limit must be positive");
     }
@@ -195,8 +200,12 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
     const float *speaker_row = speaker.empty() ? nullptr : speaker.data();
 
     const int row_count = backbone_build_prompt(
-        bb, state.tokens, std::string(text).c_str(),
-        std::string(language).c_str(), speaker_row, &raw_rows);
+        bb, state.tokens,
+
+        prompt_text{.text = std::string(text).c_str(),
+                    .language = std::string(language).c_str()},
+
+        speaker_row, &raw_rows);
 
     if (row_count < 0) {
         throw std::runtime_error("failed to build the synthesis prompt");
@@ -256,8 +265,10 @@ generate_frames(synthesizer_state &state, runtime &run, std::string_view text,
                 break;
             }
 
-            if (predictor_step(state.predictor, run, h_state, code0,
-                               next_random(rng), frame_codes, feedback) != 0) {
+            if (predictor_step(state.predictor, run, h_state,
+                               {.code0 = code0, .seed = next_random(rng)},
+
+                               frame_codes, feedback) != 0) {
                 throw std::runtime_error("code predictor failed");
             }
 

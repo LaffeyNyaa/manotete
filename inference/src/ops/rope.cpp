@@ -6,9 +6,19 @@
 
 namespace manotete::inference::ops {
 namespace {
+struct rope_shape {
+    int n_head;
+    int seq;
+    int head_dim;
+};
+
 int rope_apply(float *x, const std::int32_t *const pos[3],
-               const int sections[3], int n_head, int seq, int head_dim,
-               float freq_base, arena &arena) {
+               const int sections[3], const rope_shape &shape, float freq_base,
+               arena &arena) {
+    const int n_head = shape.n_head;
+    const int seq = shape.seq;
+    const int head_dim = shape.head_dim;
+
     float *cache =
         static_cast<float *>(arena.alloc(rope_workspace_size(head_dim)));
 
@@ -36,8 +46,9 @@ int rope_apply(float *x, const std::int32_t *const pos[3],
                 ++c;
             }
 
-            cache[2 * j] = cosf(theta[c]);
-            cache[2 * j + 1] = sinf(theta[c]);
+            const std::size_t pair = static_cast<std::size_t>(j) * 2u;
+            cache[pair] = cosf(theta[c]);
+            cache[pair + 1u] = sinf(theta[c]);
             theta[0] *= theta_scale;
             theta[1] *= theta_scale;
             theta[2] *= theta_scale;
@@ -47,10 +58,11 @@ int rope_apply(float *x, const std::int32_t *const pos[3],
             float *row = x + (static_cast<std::size_t>(h) * seq + t) * head_dim;
 
             for (int j = 0; j < half; ++j) {
+                const std::size_t pair = static_cast<std::size_t>(j) * 2u;
                 const float x0 = row[j];
                 const float x1 = row[half + j];
-                row[j] = x0 * cache[2 * j] - x1 * cache[2 * j + 1];
-                row[half + j] = x0 * cache[2 * j + 1] + x1 * cache[2 * j];
+                row[j] = x0 * cache[pair] - x1 * cache[pair + 1u];
+                row[half + j] = x0 * cache[pair + 1u] + x1 * cache[pair];
             }
         }
     }
@@ -76,9 +88,9 @@ int rope_1d(float *x, const std::int32_t *positions, int n_head, int seq,
 
     const std::int32_t *pos[3] = {positions, positions, positions};
     const int sections[3] = {head_dim / 2, 0, 0};
+    const rope_shape shape{.n_head = n_head, .seq = seq, .head_dim = head_dim};
 
-    return rope_apply(x, pos, sections, n_head, seq, head_dim, freq_base,
-                      arena);
+    return rope_apply(x, pos, sections, shape, freq_base, arena);
 }
 
 int rope_mrope(float *x, const std::int32_t *pos_t, const std::int32_t *pos_h,
@@ -93,8 +105,8 @@ int rope_mrope(float *x, const std::int32_t *pos_t, const std::int32_t *pos_h,
     }
 
     const std::int32_t *pos[3] = {pos_t, pos_h, pos_w};
+    const rope_shape shape{.n_head = n_head, .seq = seq, .head_dim = head_dim};
 
-    return rope_apply(x, pos, sections, n_head, seq, head_dim, freq_base,
-                      arena);
+    return rope_apply(x, pos, sections, shape, freq_base, arena);
 }
 } // namespace manotete::inference::ops
