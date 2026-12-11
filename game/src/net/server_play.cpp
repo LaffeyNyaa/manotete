@@ -101,7 +101,6 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
         if (state.owner->voice_synthesis && state.owner->voice &&
             voice_character != nullptr &&
             assets::voice_source_available(
-                state.owner->voice_backend.tts_online,
 
                 {state.owner->voice_backend.online.tts_provider,
                  voice_character->voice, voice_character->fish_audio_voice})) {

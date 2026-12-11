@@ -57,8 +57,6 @@ void silu(const float *x, int count, float *out);
 
 void sigmoid(const float *x, int count, float *out);
 
-void tanh(const float *x, int count, float *out);
-
 /** Packed so a swiglu call can never exchange the gate row with the up row. */
 struct swiglu_inputs {
     const float *gate;
@@ -98,9 +96,6 @@ struct layer_norm_inputs {
 /** Null weight or bias skips that term; out must not alias inputs.x. */
 void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
                 float *out);
-
-void embedding_gather(const float *table, int hidden,
-                      const std::int32_t *tokens, int seq, float *out);
 
 /** Bundled so extents cannot be traded; split and merge share one layout. */
 struct head_layout {

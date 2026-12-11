@@ -67,19 +67,7 @@ voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs) {
         return voice_gate_block::RoleUnknown;
     }
 
-    if (inputs.has_sample && !inputs.voice_print_ready) {
-        return voice_gate_block::PrintPending;
-    }
-
     return voice_gate_block::None;
-}
-
-bool voice_gate_has_sample(bool role_known, std::string_view sample_path) {
-    return role_known && !sample_path.empty();
-}
-
-bool voice_gate_allows(const voice_gate_inputs &inputs) {
-    return voice_gate_block_of(inputs) == voice_gate_block::None;
 }
 
 void voice_prep_queue(session &session_data) {
@@ -140,18 +128,10 @@ bool voice_prep_gate(session &session_data, const session_player &player,
     const bool known =
         player.character.loaded && player.character.id == character_id;
 
-    const std::string_view sample =
-        known ? sample_path(session_data, player) : std::string_view{};
-
-    const bool has_sample = voice_gate_has_sample(known, sample);
-
     const voice_gate_inputs inputs{
         .synthesis_enabled = session_data.voice_synthesis,
         .model_ready = model != nullptr,
         .role_known = known,
-        .has_sample = has_sample,
-        .voice_print_ready =
-            model != nullptr && model->prepared(std::string(sample)),
     };
 
     const voice_gate_block decision = voice_gate_block_of(inputs);
@@ -160,15 +140,15 @@ bool voice_prep_gate(session &session_data, const session_player &player,
         *block = decision;
     }
 
-    if (decision == voice_gate_block::None) {
-        return true;
+    if (decision != voice_gate_block::None) {
+        return false;
     }
 
     if (model != nullptr) {
-        submit(session_data, *model, sample);
+        submit(session_data, *model, sample_path(session_data, player));
     }
 
-    return false;
+    return true;
 }
 
 voice_prep_state voice_prep_progress(const session &session_data) {

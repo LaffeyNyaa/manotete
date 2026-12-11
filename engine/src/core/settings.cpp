@@ -200,11 +200,6 @@ bool load(settings &target, const std::string &path) {
         target.lobby_host_roles = it->get<bool>();
     }
 
-    if (const auto it = root.find("online_tts");
-        it != root.end() && it->is_boolean()) {
-        target.online_tts = it->get<bool>();
-    }
-
     if (const auto it = root.find("online_mt");
         it != root.end() && it->is_boolean()) {
         target.online_mt = it->get<bool>();
@@ -361,7 +356,6 @@ bool save(const settings &source, const std::string &path) {
         root["lobby_port"] = source.lobby_port;
         root["lobby_character_id"] = source.lobby_character_id;
         root["lobby_host_roles"] = source.lobby_host_roles;
-        root["online_tts"] = source.online_tts;
         root["online_mt"] = source.online_mt;
         root["online_tts_provider"] = source.online_tts_provider;
         root["online_tts_model"] = source.online_tts_model;

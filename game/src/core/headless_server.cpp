@@ -144,11 +144,12 @@ void apply_voice(net::session_config &config, const state &game) {
 
     const bool mt_wanted = voice_synthesis && game.settings.voice_translation;
 
-    if (mt_wanted && !online_mt_ready) {
+    if (mt_wanted && (!game.settings.online_mt || !online_mt_ready)) {
         engine::core::log_warning(engine::i18n::key::cliTranslationNoInference);
     }
 
-    const bool voice_translation = mt_wanted && online_mt_ready;
+    const bool voice_translation =
+        mt_wanted && game.settings.online_mt && online_mt_ready;
 
     config.voice_synthesis = voice_synthesis;
     config.voice_translation = voice_translation;

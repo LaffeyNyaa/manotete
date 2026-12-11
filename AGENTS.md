@@ -51,7 +51,7 @@
 - `game/recording` — session recording, its self-contained packages, the replay playback, and the recording manager's library; the layout, limits and menu-background rules live in `docs/RECORDING.md`. Anything that touches recorded media, the journal, package I/O, playback loading or seeking belongs on a worker thread. Recordings under three minutes are pruned on launch and on returning to the menu, before the menu becomes visible, never while in use or still finalizing.
 - `game/src/net` — the host's server and the clients. A serving room must stay within a small resident footprint: stream a resource from its cached file instead of buffering the whole file, bound each peer's outbound queue and the shared partial-upload buffers, and keep the five-minute `Server memory` log line meaningful; the sync mechanics live in `docs/SCREENS.md`. The play-script window is host-admin-only: the host's server keeps the chosen script names, resolves each document from the host's script library per action, and owns the playback timing, so clients only draw the lines it broadcasts; see `docs/PLAY_SCRIPT.md`. The play screen reaches its source only through `play::driver`, so a capability added there must be forwarded by the network adapter as well as implemented by the session; a missing forward silently falls back to the base default.
 - `apps` directory — per-platform entry points; the desktop one also runs the headless `--import` and `--map` modes (see `docs/COMMAND_LINE.md`).
-- `inference` directory — shipped as a dynamic library; the game enables inference based on whether the library and model files are present.
+- `inference` directory — shipped as a dynamic library; the game enables inference based on whether the library and the model file are present.
 - `third_party` directory — upstream files verbatim, never modified.
 
 # Build
@@ -61,7 +61,7 @@
 - CMake must support GCC, Clang and MSVC with LTO and all recommended warnings, covering all project code with no blanket suppression. It lists every source file explicitly: register new files in the matching `MANOTETE_*_SOURCES`, and platform-specific files only in that platform's branch.
 - Tests use Catch2 v3 in `tests/src` and cover only pure logic of the three modules (no GPU, window or network I/O). The whole suite runs as one process, so no case may rely on process-fresh global state; keep mutable counters and ids in the owning object instead of a process-wide static. `MANOTETE_BUILD_TESTS` defaults on and is off for Android. Shared test helpers: headers in `tests/include`, implementations in `tests/src`. One `TEST_CASE` per tested unit with `SECTION`s for the individual behaviours; keep a test file near 120 lines and assert only the behaviour that matters. The suite compiles only part of `inference/src`, so a green suite never proves the inference library builds: build with `--inference` as well after touching it.
 - Dependencies link statically on Windows through `x64-windows-static-md` and on Linux through the project triplet `x64-linux-static` in `cmake/triplets`, and `manotete_inference.dll` is the only runtime library shipped with the game. Enable only the features each dependency needs and disable everything else: SDL3 builds through the overlay port `cmake/overlay-ports/sdl3` with rendering, gamepads, haptics, HIDAPI, sensors, power, camera and DirectX disabled, while OpenGL support must stay.
-- Everything needed to run goes to `dist` inside the build directory (e.g. `build/clang-debug/dist`): executable, and, when inference is enabled, `manotete_inference.dll` and `models`. Run the program straight from `dist`. The default native build excludes inference: no dll and no models. `python scripts/build.py --inference` builds the dll and downloads missing models from HuggingFace into the gitignored `assets/models`, then syncs them into `dist/models` after the build.
+- Everything needed to run goes to `dist` inside the build directory (e.g. `build/clang-debug/dist`): executable, and, when inference is enabled, `manotete_inference.dll` and `models`. Run the program straight from `dist`. The default native build excludes inference: no dll and no models. `python scripts/build.py --inference` builds the dll and downloads the missing translation model from HuggingFace into the gitignored `assets/models`, then syncs it into `dist/models` after the build.
 - The version number is written once, in the CMake `project` declaration, and injected at build time as `MANOTETE_PROJECT_VERSION`; the UI display, the asset-extraction check and the online handshake's full-string comparison read it. Android's `versionName` is maintained by Gradle itself.
 - Third-party license texts live in `licenses/<component>.txt`, one complete upstream file per component as the resolved version publishes it, never shared, trimmed or re-wrapped (a component whose upstream license really is several files joins them in upstream order, byte for byte); per-component copyright statements, versions and source URLs go in `THIRD_PARTY_NOTICES.md`, brief acknowledgements in `CREDITS.md`, and the AGPL/LGPL written offer in `SOURCE_OFFER.md`, which the About screen shows as its own `Source Offer` row. No package ships separate license files: every binary compiles the texts into its About screen, and each release publishes the complete source of the same tag. Update all four together when adding or removing dependencies, swapping models, or changing `third_party`.
 - Format with the single script `python scripts/format.py`, no arguments: clang-format for C/C++, cmake-format for CMake, black for Python, `npx --yes prettier` for JSON/Markdown/YAML. Shaders (`.vert`, `.frag`, `.comp`) get no external formatter. The last step guarantees every text file ends with one newline, and a missing `npx`, clang-format, cmake-format or black is a hard error.
@@ -105,7 +105,7 @@
 - A track loops until an explicit stop or switch instruction arrives; only the host's server lets the global track end, so the global playlist can advance. Replay, the menu backdrop and the script editor preview always loop.
 - Only the owner that started the audible track or voices may stop them, so a teardown never cuts what another owner just started.
 - A voice never crosses floors: a ceiling blocks it completely, so the utterance is imperceptible everywhere — no audio, no dialog text, no history and no notice. A voice heard through a wall from a scene that echoes keeps its muffle and gains that scene's indoor echo.
-- The trailing noise trimmer serves only the local model, which decodes a low-level noise tail; an online service streams exactly the speech it produced, so its chunks are delivered untrimmed or real final consonants and devoiced endings get cut with the closing chunk.
+- Online speech chunks reach playback untrimmed: a service streams exactly the speech it produced, so a trailing trim would cut real final consonants and devoiced endings with the closing chunk.
 
 # Language
 
@@ -150,35 +150,20 @@
 
 # Local inference
 
-- At runtime always resolve the library and models relative to the executable's directory, never the working directory; the only public surface is the C ABI in `inference/include/manotete/inference/api.h`.
-- Reads and multiplies of the mmproj RVQ tensors must follow the actual type in the GGUF metadata, never a hardcoded Q4_K based on file name or historical layout.
-- Keep model files' upstream names; no semantic renaming.
-- Declare the device before the models and release it last; one session shares one GPU device, and unloading a model reclaims only its own buffers.
-- VRAM goes to models first; reserve 256 MiB for the renderer when planning the translation model's GPU layer count.
-- Auto-translation and loading the translation model are allowed only when `Speech synthesis` is checked.
-- Bump the encoder version when swapping models or changing encoder numerics so old embedding caches die.
-- The wait for an embedding to be ready is not silent: log `WARN` at fixed intervals for starting and continuing to wait, with the reason.
-- Changing the conv1d tiling requires changing both `conv1_frame_groups` and `conv1_channel_groups` in `gpu_code2wav_net.cpp`.
-
-## Waveform baselines
-
-- No micro-benchmark shaders or profiling probes; judge performance only by the real `generated` and `waveform decoded` timings in the log.
-- Launch with `MANOTETE_WAVE_PARITY=1` and speak with a character that has a voice sample to get the `wave digest` regression reference.
-- All non-warm-up baseline entries are void and must be re-recorded with `MANOTETE_WAVE_PARITY=1` before trusting new comparisons.
-- Do not compare against digests from before the rope position fix or before mmproj moved to F16 RVQ tensors.
-- Do not iterate on rows=1 GEMV directions again (vectorized loads, ILP unrolling, k-split, intra-workgroup splitting, merging two GEMVs into one dispatch).
-- After prefill, `bb.pos` must advance to the prompt row count.
-- Only accept performance comparisons that interleave both modes within one process, at least 6 repetitions, taking the median and discarding the first sample.
-- Measured no gain or already reverted; do not retry: embedding-front-end lookup tables, tiling matmul by seq, further kernel fusion.
-- Before changing any numeric path, confirm both `wave digest` segments (`codes`/`pcm`) are unchanged; the sampler's stable ordering and the `std::sort` order in `ops/sampler.cpp` must not move.
+- At runtime always resolve the library and the model file relative to the executable's directory, never the working directory; the only public surface is the C ABI in `inference/include/manotete/inference/api.h`.
+- Keep the model file's upstream name; no semantic renaming.
+- Declare the device before the model and release it last; unloading the model reclaims only its own buffers.
+- VRAM goes to the model first; reserve 256 MiB for the renderer when planning the translation model's GPU layer count.
+- Auto-translation and loading the translation model are allowed only when `Speech synthesis` is checked: the stage exists to serve spoken utterances.
 
 # Online speech synthesis
 
-- Never silently fall back between backends; an incomplete online configuration disables that stage with a `WARN`.
+- Speech synthesis runs online only; its `Use online API` box is always checked and disabled.
+- Translation keeps a switchable backend, but the stored choice is authoritative: an unusable chosen backend disables that stage with a `WARN` instead of rerouting it, an incomplete online configuration disables its stage the same way, and a stored local choice whose model is absent is rewritten to online once at startup so it never silently reverts later.
 - Translation calls the provider's dedicated endpoint: DashScope's native Qwen-MT API or TokenHub's Hy-MT3 `/v1/api/translations`. TokenHub is mainland-only (`tokenhub-cn-guangzhou`); its keys are bound to one site, so never offer the Singapore site.
 - Delivered speech is authoritative: once any audio arrives from an online service, the stage succeeds; only zero audio is an error.
 - DashScope sends `input.language_hints` only for an utterance that was translated, using the translation target's TTS code, never the MT display name; an untranslated utterance sends no hint and lets the service detect the language itself. Fish has no language parameter and never receives a hint.
-- A delivery tone reaches a model only where that model documents one: DashScope reads the natural-language `input.instruction`, Fish reads an inline bracket tag prefixed to the text after translation, and the local model never gets a prompt; the default tone sends nothing, and an unknown model is left untouched instead of receiving a prompt the service might reject.
+- A delivery tone reaches a model only where that model documents one: DashScope reads the natural-language `input.instruction`, Fish reads an inline bracket tag prefixed to the text after translation; the default tone sends nothing, and an unknown model is left untouched instead of receiving a prompt the service might reject.
 
 # Screens
 

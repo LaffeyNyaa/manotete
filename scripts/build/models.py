@@ -3,11 +3,7 @@ import sys
 
 import common.process
 
-MODEL_NAMES = (
-    "Qwen3-TTS-12Hz-0.6B-Base-Q4_K_M.gguf",
-    "mmproj-Qwen3-TTS-12Hz-0.6B-Base-Q4_K_M.gguf",
-    "Hy-MT2-1.8B-Q4_K_M.gguf",
-)
+MODEL_NAMES = ("Hy-MT2-1.8B-Q4_K_M.gguf",)
 
 MODEL_URL = "https://huggingface.co/LaffeyNyaa/manotete/resolve/main/{}?download=true"
 

@@ -38,11 +38,11 @@ job_manager &jobs(core::state &game) {
     return *game.script_voice_jobs;
 }
 
-/** The pool that runs `job`: online and translation work never waits behind
-    local inference. */
-engine::core::task_pool *job_pool(core::state &game, const voice_job &job) {
-    return job.tts_online || job.mt_online ? game.online_tasks.get()
-                                           : game.tasks.get();
+/** The pool that runs voice work: every job calls the online speech API, so it
+    belongs with the other network work instead of blocking the import pool on a
+    socket. */
+engine::core::task_pool *job_pool(const core::state &game) {
+    return game.online_tasks.get();
 }
 
 assets::voice_online_config online_config_of(const core::state &game) {
@@ -93,21 +93,19 @@ make_job(core::state &game, const data::script_document &script,
     job->voice_abs =
         engine::platform::file::join(job->voice_dir_abs, voice_name);
 
-    job->tts_online = game.settings.online_tts || !game.inference_available;
-    job->mt_online = game.settings.online_mt || !game.translation_available;
+    job->mt_online = game.settings.online_mt;
     job->cancelled = cancelled;
-
-    if (job->tts_online || job->mt_online) {
-        job->online_config = online_config_of(game);
-    }
+    job->online_config = online_config_of(game);
 
     const data::character *character = speaker_character(game, line);
 
-    if (character == nullptr ||
-        !assets::voice_source_available(
+    const bool speakable = character != nullptr &&
+                           assets::voice_source_available(
 
-            job->tts_online, {job->online_config.tts_provider, character->voice,
-                              character->fish_audio_voice})) {
+                               {job->online_config.tts_provider,
+                                character->voice, character->fish_audio_voice});
+
+    if (!speakable) {
         job->error = failure::Asset;
         return job;
     }
@@ -145,7 +143,7 @@ void submit_job(core::state &game, job_manager &state,
         state.running.push_back(job);
     }
 
-    engine::core::task_pool *pool = job_pool(game, *job);
+    engine::core::task_pool *pool = job_pool(game);
 
     if (pool == nullptr || !pool->submit([&state, job]() {
             run_job(state, *job);
@@ -194,16 +192,13 @@ void set_stage_status(job_manager &state, ui::script_state &view, phase value,
         static_cast<unsigned long long>(total));
 }
 
-/** Polls the pools the finished jobs came from before their results are read,
-    because the pool is what finalises a submitted worker. */
-void poll_finished_pools(
-    core::state &game, const std::deque<std::shared_ptr<voice_job>> &finished) {
-    for (const std::shared_ptr<voice_job> &job : finished) {
-        engine::core::task_pool *pool = job_pool(game, *job);
+/** Polls the voice pool before finished results are read, because the pool is
+    what finalises a submitted worker. */
+void poll_finished_pool(core::state &game) {
+    engine::core::task_pool *pool = job_pool(game);
 
-        if (pool != nullptr) {
-            pool->poll();
-        }
+    if (pool != nullptr) {
+        pool->poll();
     }
 }
 
@@ -400,7 +395,7 @@ void update(core::state &game) {
         running = !state.running.empty();
     }
 
-    poll_finished_pools(game, finished);
+    poll_finished_pool(game);
 
     if (game.script_view == nullptr) {
         return;
@@ -446,21 +441,17 @@ void cancel(core::state &game) {
         }
     }
 
-    // Both pools must finish what they still hold before their session drops;
-    // online first, so its socket closes before the local models go.
-    const auto drain = [](engine::core::task_pool *pool) {
-        while (pool != nullptr && pool->poll()) {
-        }
-    };
+    // The pool must finish what it still holds before the sessions drop, so a
+    // worker never reaches a client or a model the editor already released.
+    engine::core::task_pool *pool = job_pool(game);
 
-    drain(game.online_tasks.get());
-    drain(game.tasks.get());
+    while (pool != nullptr && pool->poll()) {
+    }
 
     {
         const std::lock_guard<std::mutex> lock(state.backend_mutex);
 
         state.local_bridge.reset();
-        state.bridge_translation_only = false;
     }
 
     if (game.script_view != nullptr) {

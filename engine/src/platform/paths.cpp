@@ -74,8 +74,8 @@ paths::paths() : impl_(std::make_unique<impl>()) {
     }
 
     static constexpr const char *directories[] = {
-        "characters",    "maps",    "cache",       "cache/blobs",
-        "cache/digests", "session", "voiceprints",
+        "characters",  "maps",          "cache",
+        "cache/blobs", "cache/digests", "session",
     };
 
     for (const char *directory : directories) {

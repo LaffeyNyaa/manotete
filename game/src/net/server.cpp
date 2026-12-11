@@ -429,11 +429,12 @@ message_room_state room_snapshot(const session &session_data,
 
     room.voice_fish = fish_online ? 1 : 0;
 
-    const bool tone_online = assets::tts_supports_tone(
-        session_data.voice_synthesis && session_data.voice_backend.tts_online,
+    const bool tone_online =
+        session_data.voice_synthesis &&
+        assets::tts_supports_tone(
 
-        {session_data.voice_backend.online.tts_provider,
-         session_data.voice_backend.online.tts_model});
+            {session_data.voice_backend.online.tts_provider,
+             session_data.voice_backend.online.tts_model});
 
     room.voice_tone = tone_online ? 1 : 0;
 

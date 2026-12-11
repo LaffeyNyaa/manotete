@@ -39,7 +39,7 @@ enum class stage {
     Serving
 };
 
-enum class loading_phase { StartServer = 0, Sync, Load, Voiceprint, Wait };
+enum class loading_phase { StartServer = 0, Sync, Load, VoiceClone, Wait };
 
 /** The steps the host walks through to bring the room up without blocking the
     main thread. */

@@ -12,7 +12,8 @@
 namespace manotete::game::assets {
 enum class voice_state { Loading = 0, Ready, Failed };
 
-/** Which model the loader thread is currently bringing up. */
+/** Which model the loader thread is bringing up; Speech while it runs no
+    local load, because only translation still has one. */
 enum class voice_phase { Speech = 0, Translation };
 
 /** The stage an utterance has reached on the worker thread. */
@@ -70,9 +71,7 @@ struct voice_submission {
 /** Synthesizes utterances on a background thread. */
 class voice {
   public:
-    /** Keeps the computed voice prints in the cache directory below
-        `user_dir`. */
-    explicit voice(const std::string &user_dir);
+    voice();
 
     ~voice();
     voice(const voice &) = delete;
@@ -96,19 +95,19 @@ class voice {
         reaches an online model that accepts a delivery prompt. */
     std::uint32_t enqueue(const voice_submission &submission);
 
-    /** Queues the voice print of `speaker_path` before anyone speaks; Fish
-        skips sample preparation. Utterances always go first. */
+    /** Queues the online clone registration of `speaker_path` before anyone
+        speaks; Fish skips sample preparation. Utterances always go first. */
     void prepare(const std::string &speaker_path);
 
-    /** The voice print computations still queued or running. */
+    /** The clone registrations still queued or running. */
     std::size_t prepare_pending() const;
 
     /** Whether sample preparation is unnecessary or settled, so room loading
         does not wait for it. */
     bool prepared(const std::string &speaker_path) const;
 
-    /** Why the last print or clone failed, in the service's own words; the
-        loading screen shows it because an exhausted quota looks slow. */
+    /** Why the last clone failed, in the service's own words; the loading
+        screen shows it because an exhausted quota looks slow. */
     std::string failure() const;
 
     /** How many samples failed to prepare since this object was created. */

@@ -337,7 +337,6 @@ struct state {
     engine::core::settings settings;
     std::array<char, net::name_capacity> nickname_buffer{};
     std::string settings_path;
-    bool inference_available = false;
     bool translation_available = false;
     std::string version;
 

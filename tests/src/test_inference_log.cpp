@@ -7,7 +7,6 @@
 #include "manotete/engine/inference/log_forward.h"
 
 namespace {
-using manotete::engine::i18n::key::logInferenceCode2WavResetError;
 using manotete::engine::i18n::key::logInferenceGpuDeviceCreateFailed;
 using manotete::engine::i18n::key::logInferenceTranslationGpuAttachFailed;
 using manotete::engine::i18n::key::logInferenceTranslationRequestInvalid;
@@ -25,10 +24,7 @@ TEST_CASE("inference log stages resolve to localized text",
              logInferenceTranslationGpuAttachFailed},
 
             {manotete_log_stage::GpuDeviceCreateFailed,
-             logInferenceGpuDeviceCreateFailed},
-
-            {manotete_log_stage::Code2WavResetError,
-             logInferenceCode2WavResetError}};
+             logInferenceGpuDeviceCreateFailed}};
 
         for (const auto &[stage, expected] : cases) {
             REQUIRE(log_stage_key(stage) == expected);

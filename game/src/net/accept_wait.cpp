@@ -23,9 +23,6 @@ accept_wait accept_wait_of_voice(voice_gate_block voice) {
     case voice_gate_block::RoleUnknown:
         return accept_wait::VoiceRole;
 
-    case voice_gate_block::PrintPending:
-        return accept_wait::VoicePrint;
-
     default:
         return accept_wait::None;
     }

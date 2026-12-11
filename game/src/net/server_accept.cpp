@@ -45,7 +45,7 @@ struct accept_view {
 
 /** The wait status of one client, measured against its own progress, then the
     rest of the room, then its pending voice work. */
-accept_view view_of(server_state &state, server_peer &peer, std::uint64_t now) {
+accept_view view_of(server_state &state, server_peer &peer) {
     accept_view view;
     view.player = peer.id;
     view.missing = peer.missing;
@@ -75,10 +75,6 @@ accept_view view_of(server_state &state, server_peer &peer, std::uint64_t now) {
         voice_prep_gate(*state.owner, *player, &gate);
     }
 
-    if (gate == voice_gate_block::PrintPending && peer.voice_gate_ticks == 0) {
-        peer.voice_gate_ticks = now;
-    }
-
     view.reason = accept_wait_of_voice(gate);
 
     return view;
@@ -103,7 +99,7 @@ void send_wait_status(server_state &state, server_peer &peer,
     state.send(peer.id, msg::WaitStatus, &message, sizeof(message));
 }
 
-void log_wait(server_state &state, const accept_view &view, std::uint64_t now) {
+void log_wait(const accept_view &view) {
     const unsigned long long id = static_cast<unsigned long long>(view.player);
 
     switch (view.reason) {
@@ -123,21 +119,6 @@ void log_wait(server_state &state, const accept_view &view, std::uint64_t now) {
                                   id);
 
         break;
-
-    case accept_wait::VoicePrint: {
-        const server_peer *blocker = peer_find(state, view.player);
-
-        const std::uint64_t started =
-            blocker != nullptr ? blocker->voice_gate_ticks : 0;
-
-        const unsigned long long waited =
-            started == 0 ? 0 : (now - started + 999) / 1000;
-
-        engine::core::log_warning(engine::i18n::key::logVoiceGatePrintPending,
-                                  id, waited);
-
-        break;
-    }
 
     default:
         break;
@@ -203,20 +184,18 @@ void try_accept(server_state &state) {
             continue;
         }
 
-        const accept_view view = view_of(state, peer, now);
+        const accept_view view = view_of(state, peer);
 
         send_wait_status(state, peer, view);
 
         if (view.reason != accept_wait::None) {
             if (now - state.accept_log_ticks >= server_accept_log_interval_ms) {
                 state.accept_log_ticks = now;
-                log_wait(state, view, now);
+                log_wait(view);
             }
 
             continue;
         }
-
-        peer.voice_gate_ticks = 0;
 
         const server_role *role = role_of_peer(state, peer.id);
 

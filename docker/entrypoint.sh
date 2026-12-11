@@ -121,7 +121,6 @@ jq -n \
         lobby_roles: $roles,
         voice_synthesis: $synthesis,
         voice_translation: $translation,
-        online_tts: $synthesis,
         online_mt: $translation,
         online_tts_provider: $tts_provider,
         online_tts_model: $tts_model,

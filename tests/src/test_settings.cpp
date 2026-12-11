@@ -63,11 +63,12 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
             core::load(loaded, temp.path() + "/missing/settings.json"));
 
         tests::write_file(path, "{\"display_mode\": \"fullscreen\","
-                                " \"lobby_port\": true, \"online_tts\": 1}");
+                                " \"lobby_port\": true,"
+                                " \"voice_synthesis\": 1}");
 
         REQUIRE(core::load(loaded, path));
         REQUIRE(loaded.lobby_port == 4321);
-        REQUIRE_FALSE(loaded.online_tts);
+        REQUIRE_FALSE(loaded.voice_synthesis);
     }
 
     SECTION("an empty provider or model falls back to its default") {

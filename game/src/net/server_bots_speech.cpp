@@ -250,7 +250,6 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
     return state.owner != nullptr && state.owner->voice_synthesis &&
            state.owner->voice != nullptr &&
            assets::voice_source_available(
-               state.owner->voice_backend.tts_online,
 
                {state.owner->voice_backend.online.tts_provider,
                 bot.character.voice, bot.character.fish_audio_voice});

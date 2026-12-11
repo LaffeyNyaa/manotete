@@ -100,7 +100,6 @@ bool tone_available(core::state &game, const play::room &room) {
                                     : self->character.voice;
 
     return assets::voice_source_available(
-        room.voice_online,
 
         {room.voice_fish ? engine::online::fishaudio_provider_id
                          : std::string_view{},

@@ -2,12 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
-#include <deque>
 #include <functional>
 #include <memory>
-#include <mutex>
-#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -16,54 +12,28 @@
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/core/digest_memo.h"
-#include "manotete/engine/core/log.h"
-#include "manotete/engine/core/sha256.h"
-#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/inference/log_forward.h"
 #include "manotete/engine/inference/module_abi.h"
-#include "manotete/engine/media/audio.h"
-#include "manotete/engine/media/wav.h"
-#include "manotete/engine/platform/file.h"
-#include "manotete/engine/platform/paths.h"
 #include "manotete/inference/api.h"
 
 namespace manotete::engine::inference {
 namespace {
 using detail::cancel_trampoline;
 using detail::cancel_userdata;
-using detail::chunk_handler;
-using detail::chunk_trampoline;
-using detail::chunk_userdata;
 using detail::copy_term_text;
-using detail::create_fn;
 using detail::create_translation_fn;
 using detail::destroy_fn;
-using detail::digest_memo_directory;
-using detail::extract_speaker_fn;
 using detail::free_fn;
-using detail::inference_backbone;
 using detail::inference_gpu_layers;
-using detail::inference_mmproj;
 using detail::inference_module;
 using detail::inference_translation;
-using detail::inject_speaker_fn;
 using detail::load_translation_fn;
 using detail::locate;
 using detail::log_trampoline;
-using detail::prepare_speaker_fn;
 using detail::set_log_fn;
-using detail::synthesize_stream_fn;
 using detail::term_blob;
 using detail::translate_fn;
 using detail::unload_translation_fn;
-
-constexpr std::size_t speaker_cache_capacity = 6;
-
-struct speaker_entry {
-    std::string path;
-    std::vector<std::uint8_t> waveform;
-};
 
 template <typename Fn>
 Fn load_function(SDL_SharedObject *module, const char *name) {
@@ -75,17 +45,10 @@ Fn load_function(SDL_SharedObject *module, const char *name) {
 
 struct bridge::impl {
     std::string module_path;
-    std::string backbone_path;
-    std::string mmproj_path;
     std::string translation_path;
     SDL_SharedObject *module = nullptr;
-    create_fn create = nullptr;
     create_translation_fn create_translation = nullptr;
     destroy_fn destroy = nullptr;
-    synthesize_stream_fn synthesize_stream = nullptr;
-    prepare_speaker_fn prepare_speaker = nullptr;
-    extract_speaker_fn extract_speaker = nullptr;
-    inject_speaker_fn inject_speaker = nullptr;
     free_fn free_memory = nullptr;
     load_translation_fn load_translation = nullptr;
     unload_translation_fn unload_translation = nullptr;
@@ -93,33 +56,10 @@ struct bridge::impl {
     set_log_fn set_log = nullptr;
     manotete_inference *handle = nullptr;
     bool translation_loaded = false;
-    std::mutex cache_lock;
-    std::deque<speaker_entry> speaker_cache;
-    std::optional<core::sha256_digest> encoder_digest;
-    bool encoder_digest_probed = false;
-    std::unique_ptr<core::digest_memo> digests;
 
     ~impl();
 
-    void open_digests();
-
     void open_module();
-
-    bool speaker_waveform(std::vector<std::uint8_t> &out,
-                          const std::string &path);
-
-    /** Decodes the speaker sample once and hands it to `body`; a failed decode
-        reports the caller's zero result without running `body`. */
-    template <typename Body>
-    auto with_waveform(const std::string &speaker_path, Body &&body) {
-        std::vector<std::uint8_t> waveform;
-
-        if (!speaker_waveform(waveform, speaker_path)) {
-            return decltype(body(waveform)){};
-        }
-
-        return body(waveform);
-    }
 };
 
 bridge::impl::~impl() {
@@ -136,14 +76,6 @@ bridge::impl::~impl() {
     }
 }
 
-void bridge::impl::open_digests() {
-    const std::string directory = digest_memo_directory();
-
-    if (!directory.empty()) {
-        digests = std::make_unique<core::digest_memo>(directory);
-    }
-}
-
 void bridge::impl::open_module() {
     module = SDL_LoadObject(module_path.c_str());
 
@@ -152,55 +84,6 @@ void bridge::impl::open_module() {
             std::string("failed to load the inference module: ") +
             SDL_GetError());
     }
-}
-
-bool bridge::impl::speaker_waveform(std::vector<std::uint8_t> &out,
-                                    const std::string &path) {
-    {
-        std::lock_guard<std::mutex> lock(cache_lock);
-
-        const auto found = std::ranges::find_if(
-            speaker_cache,
-            [&path](const speaker_entry &entry) { return entry.path == path; });
-
-        if (found != speaker_cache.end()) {
-            out = found->waveform;
-            return true;
-        }
-    }
-
-    std::vector<std::uint8_t> waveform;
-
-    try {
-        const media::clip voice = media::decode(path, 0);
-        waveform = media::wav_encode_mono16(voice.samples, voice.sample_rate);
-    } catch (const std::exception &) {
-        core::log_warning(i18n::key::logVoiceSampleReadFailed, path.c_str());
-        return false;
-    }
-
-    if (waveform.size() <= 44) {
-        core::log_warning(i18n::key::logVoiceSampleReadFailed, path.c_str());
-        return false;
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(cache_lock);
-        speaker_cache.push_back({path, waveform});
-
-        while (speaker_cache.size() > speaker_cache_capacity) {
-            speaker_cache.pop_front();
-        }
-    }
-
-    out = std::move(waveform);
-    return true;
-}
-
-bool bridge::available() {
-    return !locate(inference_module).empty() &&
-           !locate(inference_backbone).empty() &&
-           !locate(inference_mmproj).empty();
 }
 
 bool bridge::translation_available() {
@@ -219,7 +102,6 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
             "inference module or translation model is missing");
     }
 
-    state->open_digests();
     state->open_module();
 
     state->create_translation = load_function<create_translation_fn>(
@@ -268,85 +150,7 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
 
 bridge::bridge(std::unique_ptr<impl> state) : impl_(std::move(state)) {}
 
-bridge::bridge() : impl_(std::make_unique<impl>()) {
-    impl &api = *impl_;
-    api.module_path = locate(inference_module);
-    api.backbone_path = locate(inference_backbone);
-    api.mmproj_path = locate(inference_mmproj);
-    api.translation_path = locate(inference_translation);
-
-    if (api.module_path.empty() || api.backbone_path.empty() ||
-        api.mmproj_path.empty()) {
-        throw std::runtime_error("inference module or models are missing");
-    }
-
-    api.open_digests();
-    api.open_module();
-
-    api.create =
-        load_function<create_fn>(api.module, "manotete_inference_create");
-
-    api.destroy =
-        load_function<destroy_fn>(api.module, "manotete_inference_destroy");
-
-    api.synthesize_stream = load_function<synthesize_stream_fn>(
-        api.module, "manotete_inference_synthesize_stream");
-
-    api.free_memory =
-        load_function<free_fn>(api.module, "manotete_inference_free");
-
-    api.prepare_speaker = load_function<prepare_speaker_fn>(
-        api.module, "manotete_inference_prepare_speaker");
-
-    api.extract_speaker = load_function<extract_speaker_fn>(
-        api.module, "manotete_inference_extract_speaker");
-
-    api.inject_speaker = load_function<inject_speaker_fn>(
-        api.module, "manotete_inference_inject_speaker");
-
-    api.load_translation = load_function<load_translation_fn>(
-        api.module, "manotete_inference_load_translation");
-
-    api.unload_translation = load_function<unload_translation_fn>(
-        api.module, "manotete_inference_unload_translation");
-
-    api.translate =
-        load_function<translate_fn>(api.module, "manotete_inference_translate");
-
-    api.set_log =
-        load_function<set_log_fn>(api.module, "manotete_inference_set_log");
-
-    if (api.create == nullptr || api.destroy == nullptr ||
-        api.synthesize_stream == nullptr || api.free_memory == nullptr ||
-        api.load_translation == nullptr || api.unload_translation == nullptr ||
-        api.translate == nullptr) {
-        throw std::runtime_error("the inference module is missing exports");
-    }
-
-    if (api.set_log != nullptr) {
-        api.set_log(log_trampoline, nullptr);
-    }
-}
-
 bridge::~bridge() = default;
-
-bool bridge::load_model(const std::function<bool()> &cancelled) {
-    impl &api = *impl_;
-
-    if (api.handle != nullptr) {
-        return true;
-    }
-
-    if (api.create == nullptr) {
-        return false;
-    }
-
-    api.handle = api.create(api.backbone_path.c_str(), api.mmproj_path.c_str(),
-                            inference_gpu_layers, cancel_trampoline,
-                            cancel_userdata(cancelled));
-
-    return api.handle != nullptr;
-}
 
 bool bridge::load_translation(const std::function<bool()> &cancelled) {
     impl &api = *impl_;
@@ -367,139 +171,6 @@ bool bridge::load_translation(const std::function<bool()> &cancelled) {
 }
 
 bool bridge::translation_ready() const { return impl_->translation_loaded; }
-
-bool bridge::synthesize_stream(
-    const speech_request &request, const std::function<bool()> &cancelled,
-    const std::function<void(const float *, std::size_t, std::int32_t)>
-        &on_chunk) {
-    impl &api = *impl_;
-
-    if (api.handle == nullptr || api.synthesize_stream == nullptr ||
-        request.speaker_path.empty()) {
-        return false;
-    }
-
-    return api.with_waveform(
-        request.speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
-            return api.synthesize_stream(
-                api.handle, request.text.c_str(), request.language.c_str(),
-                waveform.data(), waveform.size(), cancel_trampoline,
-                cancel_userdata(cancelled), chunk_trampoline,
-                chunk_userdata(on_chunk));
-        });
-}
-
-bool bridge::prepare_speaker(const std::string &speaker_path,
-                             const std::function<bool()> &cancelled) {
-    impl &api = *impl_;
-
-    if (api.handle == nullptr || api.prepare_speaker == nullptr ||
-        speaker_path.empty()) {
-        return false;
-    }
-
-    return api.with_waveform(
-        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
-            return api.prepare_speaker(api.handle, waveform.data(),
-                                       waveform.size(), cancel_trampoline,
-                                       cancel_userdata(cancelled));
-        });
-}
-
-bool bridge::voice_print_transferable() const {
-    const impl &api = *impl_;
-
-    return api.extract_speaker != nullptr && api.inject_speaker != nullptr;
-}
-
-bool bridge::extract_speaker(const std::string &speaker_path,
-                             const std::function<bool()> &cancelled,
-                             std::vector<float> &out_voice_print) {
-    impl &api = *impl_;
-
-    if (api.handle == nullptr || api.extract_speaker == nullptr ||
-        speaker_path.empty()) {
-        return false;
-    }
-
-    return api.with_waveform(
-        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
-            float *block = nullptr;
-            std::size_t float_count = 0;
-
-            if (!api.extract_speaker(api.handle, waveform.data(),
-                                     waveform.size(), cancel_trampoline,
-                                     cancel_userdata(cancelled), &block,
-                                     &float_count)) {
-                return false;
-            }
-
-            if (block == nullptr || float_count == 0) {
-                api.free_memory(block);
-                return false;
-            }
-
-            out_voice_print.assign(block, block + float_count);
-            api.free_memory(block);
-            return true;
-        });
-}
-
-bool bridge::inject_speaker(const std::string &speaker_path,
-                            const std::vector<float> &voice_print) {
-    impl &api = *impl_;
-
-    if (api.handle == nullptr || api.inject_speaker == nullptr ||
-        speaker_path.empty() || voice_print.empty()) {
-        return false;
-    }
-
-    return api.with_waveform(
-        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
-            return api.inject_speaker(api.handle, voice_print.data(),
-                                      voice_print.size(), waveform.data(),
-                                      waveform.size());
-        });
-}
-
-std::optional<core::sha256_digest>
-bridge::speaker_digest(const std::string &speaker_path) {
-    impl &api = *impl_;
-
-    if (speaker_path.empty()) {
-        return std::nullopt;
-    }
-
-    return api.with_waveform(
-        speaker_path, [&](const std::vector<std::uint8_t> &waveform) {
-            return std::optional<core::sha256_digest>{
-                core::sha256(waveform.data(), waveform.size())};
-        });
-}
-
-std::optional<core::sha256_digest> bridge::model_digest() {
-    impl &api = *impl_;
-
-    if (api.encoder_digest_probed) {
-        return api.encoder_digest;
-    }
-
-    api.encoder_digest_probed = true;
-
-    if (api.mmproj_path.empty()) {
-        return std::nullopt;
-    }
-
-    try {
-        api.encoder_digest = api.digests != nullptr
-                                 ? api.digests->digest(api.mmproj_path)
-                                 : core::sha256_file(api.mmproj_path);
-    } catch (const std::exception &) {
-        api.encoder_digest = std::nullopt;
-    }
-
-    return api.encoder_digest;
-}
 
 bool bridge::translate(const std::string &text,
                        const std::string &target_language, const term *terms,

@@ -87,7 +87,7 @@ Two display notes, neither of which changes a stored byte:
   license text, and each Ubuntu package's own license text travels inside the image under
   `/usr/share/doc`.
 - The About screen lists exactly the components that ship: everything above under "linked into
-  the shipped binaries", the Octicon image asset and the two models; its `Source Offer` row
+  the shipped binaries", the Octicon image asset and the translation model; its `Source Offer` row
   additionally carries the written offer of `SOURCE_OFFER.md` instead of a component's text.
 - Downloaded on demand by `--inference` from <https://huggingface.co/LaffeyNyaa/manotete>, which
   publishes the model license and attribution; not shipped in the source tree or the default build.
@@ -557,33 +557,27 @@ upstream tree. Provenance is recorded in
 
 ---
 
-# 5. AI models (downloaded during the build, not in the source tree)
+# 5. AI model (downloaded during the build, not in the source tree)
 
-The GGUF files are not part of this repository. `python scripts/build.py --inference` downloads
-them from <https://huggingface.co/LaffeyNyaa/manotete> into the gitignored `assets/models`. The
-upstream model cards are the authoritative source for model details and limitations. Both models
-are Apache-2.0, and the About page lists each one with its own license text:
+The GGUF file is not part of this repository. `python scripts/build.py --inference` downloads
+it from <https://huggingface.co/LaffeyNyaa/manotete> into the gitignored `assets/models`. The
+upstream model card is the authoritative source for model details and limitations. The model
+is Apache-2.0, and the About page lists it with its own license text:
 
-| Model (files)                                                                          | Upstream                                               | License    | Text                     |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------- | ------------------------ |
-| Qwen3-TTS-12Hz-0.6B-Base (`Qwen3-TTS-…-Q4_K_M.gguf`, `mmproj-Qwen3-TTS-…-Q4_K_M.gguf`) | <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base> | Apache-2.0 | `licenses/qwen3-tts.txt` |
-| Hy-MT2-1.8B (`Hy-MT2-1.8B-Q4_K_M.gguf`)                                                | <https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF>      | Apache-2.0 | `licenses/hy-mt2.txt`    |
+| Model (file)                            | Upstream                                          | License    | Text                  |
+| --------------------------------------- | ------------------------------------------------- | ---------- | --------------------- |
+| Hy-MT2-1.8B (`Hy-MT2-1.8B-Q4_K_M.gguf`) | <https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF> | Apache-2.0 | `licenses/hy-mt2.txt` |
 
 - `licenses/hy-mt2.txt` is the `LICENSE.txt` that `tencent/Hy-MT2-1.8B-GGUF` publishes at revision
   `a0c709d9fac510f2c807aa3af52872340dc37a4a`, byte for byte: 11639 bytes, SHA-256
   `A1D52D448F81C584A47C583E19DFAB2D3851C7C84431B07BAEE093C1113ED114`. It carries Tencent's
   preamble and the complete Apache License 2.0, including `Copyright (C) 2026 Tencent. All rights
 reserved.`
-- `licenses/qwen3-tts.txt` is the `LICENSE` of the upstream Qwen3-TTS repository
-  (<https://github.com/QwenLM/Qwen3-TTS>), byte for byte: 11343 bytes, SHA-256
-  `A44A6081C73AD75F0255BB2BB5CAB74EF1829565A895A24E53A4F11290AB7655`. It is the Apache License 2.0
-  with the copyright statement filled in as `Copyright 2026 Alibaba Cloud`; the HuggingFace model
-  repository declares the same `license: apache-2.0` and ships no license file of its own.
-- Neither upstream ships an Apache `NOTICE` file, so both models are redistributed under
-  Apache-2.0 §4 with the license text above and the statements it already contains.
-- The GGUF files are a quantization of those weights; the conversion itself changes no weights the
-  licenses govern, and the mirror repository above records the modification.
-- Attribution and modification notice for the redistribution of the quantized files are in
+- The upstream ships no Apache `NOTICE` file, so the model is redistributed under Apache-2.0 §4
+  with the license text above and the statements it already contains.
+- The GGUF file is a quantization of the upstream weights; the conversion itself changes no
+  weights the license governs, and the mirror repository above records the modification.
+- Attribution and modification notice for the redistribution of the quantized file are in
   [CREDITS.md](CREDITS.md) and in the mirror's own `NOTICE.md`.
 
 ---

@@ -11,28 +11,27 @@ bool sync_voice_options(core::state &game, voice_row_state &rows) {
         changed = true;
     }
 
-    const bool tts_online =
-        game.settings.online_tts || !game.inference_available;
-
-    const bool mt_online =
-        game.settings.online_mt || !game.translation_available;
-
     rows.tts_checked = game.settings.voice_synthesis;
-    rows.tts_online_checked = tts_online;
 
-    rows.tts_online_enabled =
-        game.settings.voice_synthesis && game.inference_available;
-
-    rows.tts_config_enabled = tts_online;
+    // Speech synthesis only runs on the online API and stores no backend
+    // switch, so its box is always checked and disabled exactly like the
+    // computer players row; only the feature gates its config button.
+    rows.tts_online_checked = true;
+    rows.tts_online_enabled = false;
+    rows.tts_config_enabled = game.settings.voice_synthesis;
 
     rows.mt_checked = game.settings.voice_translation;
     rows.mt_enabled = game.settings.voice_synthesis;
-    rows.mt_online_checked = mt_online;
+
+    // The box shows the stored choice. When the local model is absent the
+    // runtime persists it as online once at startup and otherwise disables that
+    // stage, so this row never reroutes a backend the player did not pick.
+    rows.mt_online_checked = game.settings.online_mt;
 
     rows.mt_online_enabled =
         game.settings.voice_translation && game.translation_available;
 
-    rows.mt_config_enabled = mt_online;
+    rows.mt_config_enabled = game.settings.online_mt;
 
     // The computer players chat only through the online API, so their row's
     // online switch is forced on and disabled; the main switch binds the room

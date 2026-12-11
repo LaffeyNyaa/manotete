@@ -35,7 +35,6 @@ struct voice_job {
     std::string voice_rel;
     std::string voice_abs;
     std::string voice_dir_abs;
-    bool tts_online = false;
     bool mt_online = false;
     data::tts_tone tone = data::tts_tone::Default;
     assets::voice_online_config online_config;
@@ -57,12 +56,10 @@ struct job_manager {
 
     std::mutex backend_mutex;
 
+    /** The local translation session, reused across the batch because reloading
+        the model for every line would stall it. Speech always comes from the
+        online API, so this session never hosts the speech models. */
     std::shared_ptr<engine::inference::bridge> local_bridge;
-
-    /** Whether `local_bridge` hosts only the translation model, which is enough
-        while speech runs online; a later speech job replaces it with a full
-        session, because loading the speech models into it would waste VRAM. */
-    bool bridge_translation_only = false;
 
     std::shared_ptr<engine::online::dashscope_client> online_client;
     std::map<std::string, std::string> online_voices;
@@ -81,7 +78,6 @@ struct job_manager {
 /** The worker stage shown to the editor while a voice job runs. */
 enum class phase {
     Idle = 0,
-    LoadModel,
     LoadTranslation,
     Translate,
     Prepare,

@@ -30,13 +30,11 @@ constexpr float boot_progress_hash_span = 0.07f;
 constexpr float boot_progress_connect = 0.12f;
 constexpr float boot_progress_wait = 0.15f;
 
-/** The band the speech model loading crawls through; the loader reports no
-    numeric progress, so the bar advances on an estimate while the detail text
-    names the model that is loading. */
-constexpr float boot_progress_tts_from = 0.15f;
-
-constexpr float boot_progress_tts_span = 0.15f;
+/** The band the local translation model loading crawls through; the loader
+    reports no numeric progress, so the bar advances on an estimate while the
+    detail text names the model that is loading. */
 constexpr float boot_progress_mt_from = 0.30f;
+
 constexpr float boot_progress_mt_span = 0.08f;
 
 /** The band the host clones its own role voices through. It must stay at or
@@ -48,7 +46,6 @@ constexpr float boot_progress_clone_span = 0.02f;
 
 constexpr float boot_progress_crawl_cap = 0.95f;
 
-constexpr std::uint64_t boot_tts_estimate_ms = 90000;
 constexpr std::uint64_t boot_mt_estimate_ms = 60000;
 
 constexpr float boot_progress_done = 0.40f;
@@ -134,8 +131,7 @@ void start_voice(session &session_data) {
     session_data.voice_started = SDL_GetTicks();
 
     try {
-        session_data.voice = std::make_unique<assets::voice>(
-            session_data.game->data->user_dir());
+        session_data.voice = std::make_unique<assets::voice>();
 
         session_data.voice->start(session_data.voice_translation,
                                   session_data.voice_backend);
@@ -421,21 +417,12 @@ float boot_progress(const session &session_data) {
             const double elapsed = static_cast<double>(
                 SDL_GetTicks() - session_data.voice_started);
 
-            const bool translating =
-                session_data.voice->phase() == assets::voice_phase::Translation;
-
-            const double estimate = static_cast<double>(
-                translating ? boot_mt_estimate_ms : boot_tts_estimate_ms);
-
             const double crawl =
                 SDL_min(static_cast<double>(boot_progress_crawl_cap),
-                        elapsed / estimate);
+                        elapsed / static_cast<double>(boot_mt_estimate_ms));
 
-            return translating
-                       ? boot_progress_mt_from +
-                             boot_progress_mt_span * static_cast<float>(crawl)
-                       : boot_progress_tts_from +
-                             boot_progress_tts_span * static_cast<float>(crawl);
+            return boot_progress_mt_from +
+                   boot_progress_mt_span * static_cast<float>(crawl);
         }
 
         return boot_progress_wait;
@@ -465,9 +452,7 @@ float boot_progress(const session &session_data) {
 std::string_view boot_detail_key(const session &session_data) {
     if (session_data.host && session_data.voice &&
         session_data.voice->state() == assets::voice_state::Loading) {
-        return session_data.voice->phase() == assets::voice_phase::Translation
-                   ? engine::i18n::key::netLoadingTranslateModel
-                   : engine::i18n::key::netLoadingTtsModel;
+        return engine::i18n::key::netLoadingTranslateModel;
     }
 
     switch (session_data.boot) {

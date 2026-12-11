@@ -4,32 +4,14 @@ set(MANOTETE_INFERENCE_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/inference")
 set(MANOTETE_INFERENCE_SHADER_SOURCES
     "${MANOTETE_INFERENCE_SHADER_DIR}/add.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/attention_kv.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/attention_swa.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/bias_add.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/broadcast_row.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/clamp.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/col_stats.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/conv1d.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/conv_transpose_1d.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/copy.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/fill.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/gather.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/gelu.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/kv_append.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/layer_norm.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/matmul.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/merge_heads.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/mul_broadcast.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/relu.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/rms_norm.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/rope_1d.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/rope_mrope.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/sigmoid.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/snake.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/softmax.comp"
     "${MANOTETE_INFERENCE_SHADER_DIR}/split_heads.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/swiglu.comp"
-    "${MANOTETE_INFERENCE_SHADER_DIR}/tanh.comp")
+    "${MANOTETE_INFERENCE_SHADER_DIR}/swiglu.comp")
 
 if(WIN32)
     set(MANOTETE_INFERENCE_EMBED_MODE binary)

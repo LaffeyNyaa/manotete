@@ -111,10 +111,6 @@ struct server_peer {
         broadcasting a snapshot per command to every peer. */
     std::uint64_t state_change_ticks = 0;
 
-    /** When this peer started waiting for its voice print; zero once it is in
-        the room. */
-    std::uint64_t voice_gate_ticks = 0;
-
     /** The wait status last sent to this client, so an unchanged one is not
         repeated on every server update. */
     bool wait_sent = false;

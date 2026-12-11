@@ -127,12 +127,11 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
     bool tone_available = false;
 
     if (state.owner != nullptr) {
-        tone_available = assets::tts_supports_tone(
-            state.owner->voice_synthesis &&
-                state.owner->voice_backend.tts_online,
+        tone_available = state.owner->voice_synthesis &&
+                         assets::tts_supports_tone(
 
-            {state.owner->voice_backend.online.tts_provider,
-             state.owner->voice_backend.online.tts_model});
+                             {state.owner->voice_backend.online.tts_provider,
+                              state.owner->voice_backend.online.tts_model});
     }
 
     std::vector<std::string> adjacent_scenes;

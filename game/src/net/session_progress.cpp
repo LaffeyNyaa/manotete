@@ -32,9 +32,6 @@ std::string_view wait_title(accept_wait reason) {
     case accept_wait::VoiceRole:
         return engine::i18n::key::netWaitVoiceRole;
 
-    case accept_wait::VoicePrint:
-        return engine::i18n::key::netWaitVoicePrint;
-
     default:
         return engine::i18n::key::netEnteringRoom;
     }
@@ -72,19 +69,13 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
 }
 
 /** The host clones the voices of the roles it supplies, and a joining client
-    prepares the ones it plays; both stages show the same counts under
-    different names. */
-void voice_progress_text(const session &session_data,
-                         const voice_prep_state &prep, std::string_view &title,
+    prepares the ones it plays; both show the same counts. */
+void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
                          char *detail, std::size_t capacity) {
-    const bool online = session_data.voice_backend.tts_online;
-
-    title = online ? engine::i18n::key::loadingVoiceClone
-                   : engine::i18n::key::loadingVoiceprint;
+    title = engine::i18n::key::loadingVoiceClone;
 
     const std::string text(
-        engine::i18n::tr(online ? engine::i18n::key::loadingVoiceCloneDetail
-                                : engine::i18n::key::netVoiceprintStats));
+        engine::i18n::tr(engine::i18n::key::loadingVoiceCloneDetail));
 
     SDL_snprintf(detail, capacity, text.c_str(),
                  static_cast<unsigned long long>(prep.done),
@@ -167,8 +158,7 @@ void update_progress(session &session_data) {
         if (session_data.boot == boot_step::VoiceClone) {
             const voice_prep_state prep = voice_prep_progress(session_data);
 
-            voice_progress_text(session_data, prep, title, detail,
-                                sizeof(detail));
+            voice_progress_text(prep, title, detail, sizeof(detail));
 
             break;
         }
@@ -239,7 +229,7 @@ void update_progress(session &session_data) {
         break;
     }
 
-    case loading_phase::Voiceprint: {
+    case loading_phase::VoiceClone: {
         const voice_prep_state prep = voice_prep_progress(session_data);
 
         const float fraction =
@@ -249,7 +239,7 @@ void update_progress(session &session_data) {
 
         target = 0.97f + 0.02f * fraction;
 
-        voice_progress_text(session_data, prep, title, detail, sizeof(detail));
+        voice_progress_text(prep, title, detail, sizeof(detail));
 
         break;
     }
@@ -288,7 +278,7 @@ void update_progress(session &session_data) {
     session_data.loading_error.clear();
 
     const bool in_voice_phase =
-        session_data.loading_step == loading_phase::Voiceprint ||
+        session_data.loading_step == loading_phase::VoiceClone ||
         (session_data.loading_step == loading_phase::StartServer &&
          session_data.boot == boot_step::VoiceClone);
 

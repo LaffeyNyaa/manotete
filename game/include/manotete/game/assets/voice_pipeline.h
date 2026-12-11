@@ -15,8 +15,6 @@
 #include "manotete/engine/inference/bridge.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/assets/voice.h"
-#include "manotete/game/assets/voice_tail.h"
-#include "manotete/game/assets/voiceprint_cache.h"
 
 namespace manotete::game::assets::voice_detail {
 inline constexpr std::size_t request_capacity = 8;
@@ -56,12 +54,10 @@ struct voice_runtime {
     std::thread worker;
     std::unique_ptr<engine::inference::bridge> inference;
     std::unique_ptr<engine::online::dashscope_client> online_client;
-    std::unique_ptr<voiceprint_cache> voiceprints;
     voice_state state = voice_state::Failed;
     voice_phase phase = voice_phase::Speech;
     std::atomic<bool> cancelled{false};
     bool load_translation = false;
-    bool tts_online = false;
     bool mt_online = false;
     bool local_loading = false;
     voice_online_config online_config;
@@ -85,13 +81,10 @@ struct voice_runtime {
     std::uint32_t next_utterance = 1;
     bool preparing = false;
     voice_normalizer voice_loudness;
-    voice_tail voice_tail_state;
 
     bool is_cancelled() const { return cancelled.load(); }
 
-    bool local_needed() const {
-        return !tts_online || (load_translation && !mt_online);
-    }
+    bool local_needed() const { return load_translation && !mt_online; }
 };
 
 /** Reports one stage change of `request` to the public API. */
@@ -102,11 +95,6 @@ void emit_status(voice_runtime &runtime, const voice_request &request,
     pipeline only works around still reaches the console and loading screen. */
 void record_failure(voice_runtime &runtime, const std::string &path,
                     const std::string &reason);
-
-/** Makes the voice print of `path` ready, reusing the disk cache when this
-    sample and model were encoded before. */
-bool make_voiceprint(voice_runtime &runtime, engine::inference::bridge &model,
-                     const std::string &path);
 
 /** The cloned online voice id of `path`, enrolling the sample on first use. */
 std::string ensure_cloned(voice_runtime &runtime, const std::string &path);

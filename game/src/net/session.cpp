@@ -177,12 +177,12 @@ void session::update() {
                 voice_prep_queue(*this);
 
                 if (voice_prep_waiting(*this)) {
-                    loading_step = loading_phase::Voiceprint;
+                    loading_step = loading_phase::VoiceClone;
                 } else {
                     send_ready(*this);
                 }
             }
-        } else if (loading_step == loading_phase::Voiceprint) {
+        } else if (loading_step == loading_phase::VoiceClone) {
             if (!voice_prep_waiting(*this)) {
                 send_ready(*this);
             }

@@ -254,43 +254,17 @@ void online_api_dialog::cancel(online_api_state &state) {
     release(state.voices);
 }
 
-bool &online_api_dialog::online_flag(core::state &game,
-                                     online_config_dialog dialog) {
-    if (dialog == online_config_dialog::Tts) {
-        return game.settings.online_tts;
-    }
-
-    if (dialog == online_config_dialog::Mt) {
-        return game.settings.online_mt;
-    }
-
-    return game.settings.bots;
-}
-
 bool online_api_dialog::online_switch_enabled(const core::state &game,
                                               online_config_dialog dialog) {
-    if (dialog == online_config_dialog::Tts) {
-        return game.inference_available;
-    }
-
-    if (dialog == online_config_dialog::Mt) {
-        return game.translation_available;
-    }
-
-    return false;
+    // Translation is the only stage with a local backend, so it is the only one
+    // whose switch can move; speech is online-only and the chat has no model of
+    // its own to fall back to.
+    return dialog == online_config_dialog::Mt && game.translation_available;
 }
 
 bool online_api_dialog::online_checked(const core::state &game,
                                        online_config_dialog dialog) {
-    if (dialog == online_config_dialog::Tts) {
-        return game.settings.online_tts || !game.inference_available;
-    }
-
-    if (dialog == online_config_dialog::Mt) {
-        return game.settings.online_mt || !game.translation_available;
-    }
-
-    return true;
+    return dialog == online_config_dialog::Mt ? game.settings.online_mt : true;
 }
 
 void online_api_dialog::toggle_online(core::state &game,
@@ -299,7 +273,7 @@ void online_api_dialog::toggle_online(core::state &game,
         return;
     }
 
-    online_flag(game, dialog) = !online_flag(game, dialog);
+    game.settings.online_mt = !game.settings.online_mt;
 
     core::save_settings(game);
 }

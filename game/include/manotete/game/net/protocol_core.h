@@ -144,7 +144,9 @@ inline constexpr std::size_t max_script_actors = 3;
 enum class voice_status_phase { Clear = 0, Translating, Synthesizing };
 
 /** Why the host holds a client on the loading screen before letting it in.
-    `None` means the client may enter as soon as the room allows it. */
+    `None` means the client may enter as soon as the room allows it.
+    `VoicePrint` is never produced anymore; its value stays so the wire enum
+    keeps its numbering. */
 enum class accept_wait {
     None = 0,
     Ready,

@@ -332,11 +332,10 @@ cached_tone_options(script_state &view) {
     return view.tone_options;
 }
 
-/** Whether the configured speech backend accepts a tone, resolved from the
-    same online switch, provider and model the generation job uses. */
+/** Whether the configured online speech model accepts a tone; speech always
+    comes from that model now. */
 bool tone_supported(const core::state &game) {
     return assets::tts_supports_tone(
-        game.settings.online_tts || !game.inference_available,
         {game.settings.online_tts_provider, game.settings.online_tts_model});
 }
 

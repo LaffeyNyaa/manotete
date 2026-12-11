@@ -138,9 +138,9 @@ bool remove(const std::string &path);
     `remove`. */
 bool remove_tree(const std::string &path);
 
-/** Renames `from` to `to`. A failure only degrades the voiceprint cache, which
-    is an optimization, so it logs a warning instead of opening the error
-    dialog that `write` and `remove` feed. */
+/** Renames `from` to `to`. Callers use it for staging swaps they roll back
+    themselves when this fails, so it logs a warning instead of opening the
+    error dialog that `write` and `remove` feed. */
 bool rename(const std::string &from, const std::string &to);
 
 bool make_dir(const std::string &path);

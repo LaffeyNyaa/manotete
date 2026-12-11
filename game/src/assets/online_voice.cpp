@@ -265,19 +265,15 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
     return voice_id;
 }
 
-bool voice_source_available(bool online, const voice_source &source) {
-    if (online && source.provider == engine::online::fishaudio_provider_id) {
+bool voice_source_available(const voice_source &source) {
+    if (source.provider == engine::online::fishaudio_provider_id) {
         return !source.reference_id.empty();
     }
 
     return !source.sample.empty();
 }
 
-bool tts_supports_tone(bool tts_online, const voice_model_ref &model) {
-    if (!tts_online) {
-        return false;
-    }
-
+bool tts_supports_tone(const voice_model_ref &model) {
     if (model.provider == engine::online::fishaudio_provider_id) {
         return listed(engine::online::fishaudio_tts_model_ids, model.model);
     }
@@ -338,7 +334,7 @@ bool synthesize_online(const engine::online::dashscope_client &client,
     };
 
     const bool toned =
-        tts_supports_tone(true, {config.tts_provider, config.tts_model});
+        tts_supports_tone({config.tts_provider, config.tts_model});
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         const engine::online::fishaudio_client fish;

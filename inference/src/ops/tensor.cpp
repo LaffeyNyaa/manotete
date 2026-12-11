@@ -99,12 +99,6 @@ void sigmoid(const float *x, int count, float *out) {
     }
 }
 
-void tanh(const float *x, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        out[i] = std::tanh(x[i]);
-    }
-}
-
 void swiglu(const swiglu_inputs &inputs, int count, float *out) {
     for (int i = 0; i < count; ++i) {
         const float g = inputs.gate[i];
@@ -195,15 +189,6 @@ void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
 
             dst[i] = y;
         }
-    }
-}
-
-void embedding_gather(const float *table, int hidden,
-                      const std::int32_t *tokens, int seq, float *out) {
-    for (int t = 0; t < seq; ++t) {
-        std::memcpy(out + static_cast<std::size_t>(t) * hidden,
-                    table + static_cast<std::size_t>(tokens[t]) * hidden,
-                    static_cast<std::size_t>(hidden) * sizeof(float));
     }
 }
 

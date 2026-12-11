@@ -99,22 +99,18 @@ void cancel(online_api_state &state);
 void draw(core::state &game, online_api_state &state,
           std::string_view voices_screen);
 
-/** The stored online flag of a stage, so both screens toggle the setting the
-    engine reads; the bots stage has no local backend, so its stored enable
-    flag is only ever read back. */
-bool &online_flag(core::state &game, online_config_dialog dialog);
-
-/** Whether the stage's online switch reads as on; a missing local backend
-    forces it on without overwriting the stored flag. */
+/** Whether the stage's online switch reads as on; speech and the computer
+    players chat have no local backend, so only translation reports a stored
+    choice. */
 bool online_checked(const core::state &game, online_config_dialog dialog);
 
-/** Whether the stage still has a local backend, so its online switch may be
-    toggled instead of being forced on. */
+/** Whether the stage has a local backend to choose at all, so its online switch
+    may be toggled instead of being pinned on. */
 bool online_switch_enabled(const core::state &game,
                            online_config_dialog dialog);
 
-/** Applies a click on a stage's online switch and persists it at once; ignored
-    while the local backend is missing. */
+/** Applies a click on the translation switch and persists it at once, because
+    the stored backend is authoritative; ignored for a pinned stage. */
 void toggle_online(core::state &game, online_config_dialog dialog);
 
 /** Whether a dropdown of the configuration modal of `dialog` is open. */

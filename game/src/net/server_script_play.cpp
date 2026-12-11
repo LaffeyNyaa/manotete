@@ -321,7 +321,6 @@ void stage_line(server_state &state) {
     } else if (line.has_speaker && !line.text.empty() &&
                state.owner->voice_synthesis && state.owner->voice != nullptr &&
                assets::voice_source_available(
-                   state.owner->voice_backend.tts_online,
 
                    {state.owner->voice_backend.online.tts_provider,
                     playback.speakers[line.speaker].voice,

@@ -4,29 +4,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_normalize.h"
 #include "manotete/game/assets/online_voice.h"
 
 namespace manotete::game::assets {
 namespace {
-std::vector<std::int16_t> to_pcm16(const float *samples, std::size_t count) {
-    std::vector<std::int16_t> pcm(count);
-
-    engine::media::to_pcm16(samples, count, pcm.data());
-
-    return pcm;
-}
-
-/** Duration-driven gain (online ~80 ms chunks, local ~0.67 s) and no rise on
-    quiet tails, so online speech is not 8x faster to adapt. */
+/** Duration-driven gain, because online services stream short chunks. */
 const float voice_smooth = 0.3f;
 
 const float voice_smooth_fall = 0.6f;
@@ -46,7 +35,7 @@ void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
         return;
     }
 
-    const float rms = voice_tail_rms_of(pcm);
+    const float rms = engine::media::pcm16_rms(pcm.data(), pcm.size());
 
     const float seconds = sample_rate > 0 ? static_cast<float>(pcm.size()) /
                                                 static_cast<float>(sample_rate)
@@ -74,37 +63,6 @@ void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
 }
 } // namespace
 
-float voice_tail_rms_of(const std::vector<std::int16_t> &samples) {
-    return engine::media::pcm16_rms(samples.data(), samples.size());
-}
-
-void voice_tail_process(voice_tail &tail, voice_chunk chunk,
-                        std::vector<voice_chunk> &deliver) {
-    if (chunk.utterance != tail.utterance) {
-        tail.held.clear();
-        tail.utterance = chunk.utterance;
-        tail.seen_first = false;
-    }
-
-    if (!chunk.last && !chunk.samples.empty()) {
-        if (!tail.seen_first) {
-            tail.seen_first = true;
-        } else if (voice_tail_rms_of(chunk.samples) < voice_tail_gate_rms) {
-            tail.held.push_back(std::move(chunk));
-            return;
-        }
-    } else if (chunk.last) {
-        tail.held.clear();
-    }
-
-    while (!tail.held.empty()) {
-        deliver.push_back(std::move(tail.held.front()));
-        tail.held.pop_front();
-    }
-
-    deliver.push_back(std::move(chunk));
-}
-
 namespace voice_detail {
 namespace {
 void mark_settled(voice_runtime &runtime, const std::string &path) {
@@ -128,33 +86,19 @@ void push_chunk(voice_runtime &runtime, const voice_request &request,
     chunk.last = last;
     chunk.samples = std::move(samples);
 
-    std::vector<voice_chunk> deliver;
+    /** Online services stream exactly the speech they produced, so holding a
+        quiet chunk back would cut real final consonants and devoiced endings
+        along with the closing chunk. */
+    apply_voice_normalizer(runtime.voice_loudness, chunk.samples,
+                           chunk.sample_rate);
 
-    /** Only the local model decodes a low-level noise tail, which is all the
-        trimmer removes; an online service streams exactly what it produced, so
-        trimming its quiet tail would discard real final consonants and
-        devoiced endings with the closing chunk. */
-    if (runtime.tts_online) {
-        deliver.push_back(std::move(chunk));
-    } else {
-        voice_tail_process(runtime.voice_tail_state, std::move(chunk), deliver);
-    }
-
-    for (voice_chunk &out : deliver) {
-        apply_voice_normalizer(runtime.voice_loudness, out.samples,
-                               out.sample_rate);
-    }
-
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    const std::lock_guard<std::mutex> lock(runtime.mutex);
 
     if (runtime.stopping) {
         return;
     }
 
-    for (voice_chunk &out : deliver) {
-        runtime.results.push_back(std::move(out));
-    }
-
+    runtime.results.push_back(std::move(chunk));
     runtime.condition.notify_all();
 }
 
@@ -200,7 +144,6 @@ bool translate_stage(voice_runtime &runtime, engine::inference::bridge *model,
 }
 
 std::uint32_t synthesize_stage(voice_runtime &runtime,
-                               engine::inference::bridge *model,
                                const voice_request &request,
                                const std::string &speech,
                                const std::string &voice_id) {
@@ -208,44 +151,21 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
 
     std::uint32_t sample_rate = 0;
     bool emitted = false;
-    bool synthesized = false;
 
-    if (runtime.tts_online) {
-        synthesized = synthesize_online(
-            *runtime.online_client, runtime.online_config, speech, voice_id,
-            request.target_language.empty() ? std::string{} : request.language,
+    const bool synthesized = synthesize_online(
+        *runtime.online_client, runtime.online_config, speech, voice_id,
+        request.target_language.empty() ? std::string{} : request.language,
 
-            request.tone,
+        request.tone,
 
-            [&runtime]() { return runtime.is_cancelled(); },
+        [&runtime]() { return runtime.is_cancelled(); },
 
-            [&runtime, &request, &sample_rate,
-             &emitted](std::vector<std::int16_t> pcm, std::uint32_t rate) {
-                sample_rate = rate;
-                emitted = true;
-                push_chunk(runtime, request, rate, std::move(pcm), false);
-            });
-    } else {
-        synthesized = model->synthesize_stream(
-            {speech, request.language, request.speaker_path},
-
-            [&runtime]() { return runtime.is_cancelled(); },
-
-            [&runtime, &request, &sample_rate,
-             &emitted](const float *samples, std::size_t frame_count,
-                       std::int32_t rate) {
-                if (runtime.is_cancelled() || samples == nullptr ||
-                    frame_count == 0 || rate <= 0) {
-                    return;
-                }
-
-                sample_rate = static_cast<std::uint32_t>(rate);
-                emitted = true;
-
-                push_chunk(runtime, request, sample_rate,
-                           to_pcm16(samples, frame_count), false);
-            });
-    }
+        [&runtime, &request, &sample_rate,
+         &emitted](std::vector<std::int16_t> pcm, std::uint32_t rate) {
+            sample_rate = rate;
+            emitted = true;
+            push_chunk(runtime, request, rate, std::move(pcm), false);
+        });
 
     if (!synthesized && !emitted && !runtime.is_cancelled()) {
         engine::core::log_warning(engine::i18n::key::logSynthesisDropped);
@@ -269,70 +189,8 @@ void record_failure(voice_runtime &runtime, const std::string &path,
         runtime.failure_reason = reason;
     }
 
-    if (reason.empty()) {
-        engine::core::log_error(engine::i18n::key::logVoicePrepareFailed,
-                                path.c_str());
-    } else {
-        engine::core::log_error(engine::i18n::key::logVoiceCloneFailedReason,
-                                path.c_str(), reason.c_str());
-    }
-}
-
-bool make_voiceprint(voice_runtime &runtime, engine::inference::bridge &model,
-                     const std::string &path) {
-    if (path.empty() || runtime.is_cancelled()) {
-        return false;
-    }
-
-    const auto cancel = [&runtime]() { return runtime.is_cancelled(); };
-
-    bool made = false;
-
-    // A print that throws still has to settle: the host's voice gate waits for
-    // this print and would otherwise hold every peer forever.
-    try {
-        const std::optional<engine::core::sha256_digest> sample =
-            model.speaker_digest(path);
-
-        const std::optional<engine::core::sha256_digest> encoder =
-            model.model_digest();
-
-        const bool swappable = sample.has_value() && encoder.has_value() &&
-                               runtime.voiceprints != nullptr &&
-                               model.voice_print_transferable();
-
-        if (swappable) {
-            std::vector<float> voice_print;
-
-            if (runtime.voiceprints->load(*sample, *encoder, voice_print) &&
-                model.inject_speaker(path, voice_print)) {
-                engine::core::log_info(engine::i18n::key::logVoiceprintRestored,
-                                       path.c_str());
-
-                made = true;
-            } else if (!runtime.is_cancelled()) {
-                made = model.extract_speaker(path, cancel, voice_print);
-
-                if (made) {
-                    runtime.voiceprints->store(*sample, *encoder, voice_print);
-                }
-            }
-        } else if (!runtime.is_cancelled()) {
-            made = model.prepare_speaker(path, cancel);
-        }
-    } catch (...) {
-        if (!runtime.is_cancelled()) {
-            mark_settled(runtime, path);
-        }
-
-        throw;
-    }
-
-    if (!runtime.is_cancelled()) {
-        mark_settled(runtime, path);
-    }
-
-    return made;
+    engine::core::log_error(engine::i18n::key::logVoiceCloneFailedReason,
+                            path.c_str(), reason.c_str());
 }
 
 std::string ensure_cloned(voice_runtime &runtime, const std::string &path) {
@@ -373,28 +231,24 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
         bool speak = true;
         std::string voice_id;
 
-        if (runtime.tts_online) {
-            if (!request.reference_id.empty()) {
-                voice_id = ensure_online_voice(
-                    *runtime.online_client, runtime.online_config,
-                    request.speaker_path, runtime.voice_ids,
-                    [&runtime]() { return runtime.is_cancelled(); }, nullptr,
+        if (!request.reference_id.empty()) {
+            voice_id = ensure_online_voice(
+                *runtime.online_client, runtime.online_config,
+                request.speaker_path, runtime.voice_ids,
+                [&runtime]() { return runtime.is_cancelled(); }, nullptr,
 
-                    request.reference_id);
-            } else {
-                voice_id = ensure_cloned(runtime, request.speaker_path);
-            }
-
-            if (voice_id.empty()) {
-                if (!runtime.is_cancelled()) {
-                    engine::core::log_warning(
-                        engine::i18n::key::logSynthesisDropped);
-                }
-
-                speak = false;
-            }
+                request.reference_id);
         } else {
-            make_voiceprint(runtime, *model, request.speaker_path);
+            voice_id = ensure_cloned(runtime, request.speaker_path);
+        }
+
+        if (voice_id.empty()) {
+            if (!runtime.is_cancelled()) {
+                engine::core::log_warning(
+                    engine::i18n::key::logSynthesisDropped);
+            }
+
+            speak = false;
         }
 
         if (speak) {
@@ -403,7 +257,7 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
             if (request.target_language.empty() ||
                 translate_stage(runtime, model, request, speech)) {
                 sample_rate =
-                    synthesize_stage(runtime, model, request, speech, voice_id);
+                    synthesize_stage(runtime, request, speech, voice_id);
             }
         }
     } catch (const std::exception &error) {

@@ -103,7 +103,6 @@ const license_row license_rows[] = {
     {i18n::key::aboutJson, "MIT", "nlohmann-json.txt"},
     {i18n::key::aboutStb, "MIT OR Unlicense", "stb.txt"},
     {i18n::key::aboutOcticons, "MIT", "octicons.txt"},
-    {i18n::key::aboutQwenTts, "Apache-2.0", "qwen3-tts.txt"},
     {i18n::key::aboutHunyuanMt, "Apache-2.0", "hy-mt2.txt"},
 };
 

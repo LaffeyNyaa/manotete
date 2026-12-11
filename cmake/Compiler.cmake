@@ -17,9 +17,7 @@ set(MANOTETE_CRT_DEPRECATED_SOURCES
     "${PROJECT_SOURCE_DIR}/engine/src/ui/font.cpp"
     "${PROJECT_SOURCE_DIR}/engine/src/ui/font_set.cpp"
     "${PROJECT_SOURCE_DIR}/inference/src/gpu/cache.cpp"
-    "${PROJECT_SOURCE_DIR}/inference/src/model/gguf_load.cpp"
-    "${PROJECT_SOURCE_DIR}/inference/src/tts/code2wav.cpp"
-    "${PROJECT_SOURCE_DIR}/inference/src/tts/synthesizer_decode.cpp")
+    "${PROJECT_SOURCE_DIR}/inference/src/model/gguf_load.cpp")
 
 # Each call resolves its arguments in the calling directory, so a subdirectory
 # names its own files relative to itself; a path written for the root directory

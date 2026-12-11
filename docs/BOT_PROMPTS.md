@@ -118,8 +118,8 @@ has no neighbour, `switch_expression` disappears when the character has no
 expressions, and `set_delivery_tone` disappears when the room's speech pipeline
 cannot deliver a tone, because a tool the model can never satisfy only wastes
 the round. The tone tool is offered exactly when the room's `room.voice_tone` is
-set: speech synthesis on, the online backend selected, and the model one that
-supports a delivery tone. The tone is sticky — it stays in effect for every
+set: speech synthesis is on and the speech model is one that supports a
+delivery tone. The tone is sticky — it stays in effect for every
 later utterance until the tool changes it again — and calling the tool without
 `tone` clears it back to the default. The descriptions are fixed English
 strings; `move_to_adjacent_scene` appends `Adjacent scenes: <a>, <b>, ...`,

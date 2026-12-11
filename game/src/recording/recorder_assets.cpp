@@ -185,11 +185,11 @@ net::message_room_state initial_room_state(const net::session &session) {
                               ? session.last_room_state.voice_fish
                               : static_cast<std::uint8_t>(fish_online ? 1 : 0);
 
-    const bool tone_online = assets::tts_supports_tone(
-        session.voice_synthesis && session.voice_backend.tts_online,
+    const bool tone_online =
+        session.voice_synthesis &&
 
-        {session.voice_backend.online.tts_provider,
-         session.voice_backend.online.tts_model});
+        assets::tts_supports_tone({session.voice_backend.online.tts_provider,
+                                   session.voice_backend.online.tts_model});
 
     /** A joined client never receives the host's provider config, so only the
         room snapshots tell it the backend's delivery capability. */

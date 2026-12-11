@@ -12,8 +12,8 @@
 
 namespace manotete::inference::ops {
 namespace {
-// The ordering and its id tie-break are baked into the wave digest baseline;
-// equal logits must not swap places.
+// The id tie-break keeps sampling deterministic: equal logits must not swap
+// places between runs.
 template <typename candidate>
 bool compare_candidate(const candidate &left, const candidate &right) {
     if (left.logit != right.logit) {

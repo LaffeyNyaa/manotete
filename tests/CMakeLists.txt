@@ -19,7 +19,6 @@ add_executable(
     src/test_files.cpp
     src/test_fishaudio.cpp
     src/test_i18n.cpp
-    src/test_inference_audio.cpp
     src/test_inference_log.cpp
     src/test_locales.cpp
     src/test_log.cpp
@@ -62,11 +61,7 @@ add_executable(
     src/test_ui_widgets.cpp
     src/test_video_timeline.cpp
     src/test_voice_gains.cpp
-    src/test_voice_reverb.cpp
-    src/test_voice_tail.cpp
-    src/test_voiceprint.cpp
-    # The WAV parser is pure logic, but inference is an optional build target.
-    ${PROJECT_SOURCE_DIR}/inference/src/tts/audio.cpp)
+    src/test_voice_reverb.cpp)
 
 target_include_directories(
     manotete_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include

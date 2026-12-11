@@ -55,9 +55,9 @@ struct voice_source {
     std::string_view reference_id;
 };
 
-/** Fish requires an existing reference; local and other online providers
-   require a sample and ignore that reference. */
-bool voice_source_available(bool online, const voice_source &source);
+/** Fish needs an existing reference id; every other provider needs an
+    imported sample. */
+bool voice_source_available(const voice_source &source);
 
 /** The speech model a request would run on: which provider serves it and
     which model id that provider must list. */
@@ -68,10 +68,9 @@ struct voice_model_ref {
 
 /** Whether the configured speech model accepts a tone prompt: every online
     model the settings offer documents either an instruction field or inline
-    delivery tags, while the local model has no such channel and always speaks
-    its default tone. An unknown or unconfigured model reports false so the UI
+    delivery tags. An unknown or unconfigured model reports false so the UI
     hides the tone control instead of sending a prompt the service rejects. */
-bool tts_supports_tone(bool tts_online, const voice_model_ref &model);
+bool tts_supports_tone(const voice_model_ref &model);
 
 /** Translates `text` into `target_language` with the glossary `terms`; false
     when cancelled, failed, or nothing came back. */

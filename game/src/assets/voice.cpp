@@ -17,7 +17,6 @@
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/assets/voice_pipeline.h"
-#include "manotete/game/assets/voiceprint_cache.h"
 
 namespace manotete::game::assets {
 namespace {
@@ -30,100 +29,45 @@ bool holds(voice_detail::voice_runtime &runtime, const std::string &path) {
 
 void run_loader(voice_detail::voice_runtime &runtime) {
     std::unique_ptr<engine::inference::bridge> loaded;
-    bool model_ready = false;
 
-    if (!runtime.tts_online) {
-        engine::core::log_info(engine::i18n::key::logVoiceModelLoading);
-
-        try {
-            loaded = std::make_unique<engine::inference::bridge>();
-
-            model_ready = loaded->load_model(
-                [&runtime]() { return runtime.is_cancelled(); });
-        } catch (const std::exception &error) {
-            engine::core::log_error(engine::i18n::key::logUnexpectedError,
-                                    error.what());
-        } catch (...) {
-            engine::core::log_error(
-                engine::i18n::key::logUnexpectedErrorUnknown);
-        }
-
-        if (!model_ready) {
-            loaded.reset();
-        }
+    {
+        std::lock_guard<std::mutex> lock(runtime.mutex);
+        runtime.phase = voice_phase::Translation;
     }
 
-    if (runtime.load_translation && !runtime.mt_online) {
-        bool proceed = false;
+    try {
+        loaded = engine::inference::bridge::translation_only(
+            [&runtime]() { return runtime.is_cancelled(); });
+    } catch (const std::exception &) {
+        loaded.reset();
 
-        {
-            std::lock_guard<std::mutex> lock(runtime.mutex);
-            runtime.phase = voice_phase::Translation;
-            proceed = !runtime.stopping;
+        if (!runtime.is_cancelled()) {
+            engine::core::log_warning(
+                engine::i18n::key::logTranslationModelUnavailable);
         }
-
-        if (proceed) {
-            if (model_ready) {
-                try {
-                    if (loaded->load_translation(
-                            [&runtime]() { return runtime.is_cancelled(); })) {
-                        engine::core::log_info(
-                            engine::i18n::key::logTranslationModelLoaded);
-
-                    } else if (!runtime.is_cancelled()) {
-                        engine::core::log_warning(
-                            engine::i18n::key::logTranslationModelUnavailable);
-                    }
-                } catch (const std::exception &error) {
-                    engine::core::log_error(
-                        engine::i18n::key::logUnexpectedError, error.what());
-                } catch (...) {
-                    engine::core::log_error(
-                        engine::i18n::key::logUnexpectedErrorUnknown);
-                }
-            } else if (runtime.tts_online) {
-                try {
-                    loaded = engine::inference::bridge::translation_only(
-                        [&runtime]() { return runtime.is_cancelled(); });
-
-                    engine::core::log_info(
-                        engine::i18n::key::logTranslationModelLoaded);
-                } catch (const std::exception &) {
-                    if (!runtime.is_cancelled()) {
-                        engine::core::log_warning(
-                            engine::i18n::key::logTranslationModelUnavailable);
-                    }
-                } catch (...) {
-                    engine::core::log_error(
-                        engine::i18n::key::logUnexpectedErrorUnknown);
-                }
-            }
-        }
+    } catch (...) {
+        loaded.reset();
+        engine::core::log_error(engine::i18n::key::logUnexpectedErrorUnknown);
     }
-
-    bool cancelled_load = false;
-    bool ready = false;
 
     {
         std::lock_guard<std::mutex> lock(runtime.mutex);
 
         runtime.local_loading = false;
 
-        if (runtime.stopping) {
-            cancelled_load = true;
-        } else {
+        if (!runtime.stopping) {
             runtime.inference = std::move(loaded);
-            ready = runtime.tts_online || model_ready;
-            runtime.state = ready ? voice_state::Ready : voice_state::Failed;
-        }
-    }
 
-    if (!runtime.tts_online && cancelled_load) {
-        engine::core::log_info(engine::i18n::key::logInferenceCancelled);
-    } else if (!runtime.tts_online && ready) {
-        engine::core::log_info(engine::i18n::key::logVoiceModelReady);
-    } else if (!runtime.tts_online) {
-        engine::core::log_error(engine::i18n::key::logVoiceModelFailed);
+            runtime.state = runtime.inference != nullptr &&
+                                    runtime.inference->translation_ready()
+                                ? voice_state::Ready
+                                : voice_state::Failed;
+
+            if (runtime.state == voice_state::Ready) {
+                engine::core::log_info(
+                    engine::i18n::key::logTranslationModelLoaded);
+            }
+        }
     }
 
     runtime.condition.notify_all();
@@ -170,14 +114,7 @@ void run_worker(voice_detail::voice_runtime &runtime) {
 
         try {
             if (prepare) {
-                if (runtime.tts_online) {
-                    voice_detail::ensure_cloned(runtime, speaker_path);
-                } else if (!voice_detail::make_voiceprint(runtime, *model,
-                                                          speaker_path) &&
-                           !runtime.is_cancelled()) {
-                    voice_detail::record_failure(runtime, speaker_path,
-                                                 std::string());
-                }
+                voice_detail::ensure_cloned(runtime, speaker_path);
             } else {
                 voice_detail::run_request(runtime, model, request);
             }
@@ -215,9 +152,7 @@ struct voice::impl {
     voice_detail::voice_runtime runtime;
 };
 
-voice::voice(const std::string &user_dir) : impl_(std::make_unique<impl>()) {
-    impl_->runtime.voiceprints = std::make_unique<voiceprint_cache>(user_dir);
-}
+voice::voice() : impl_(std::make_unique<impl>()) {}
 
 voice::~voice() {
     stop();
@@ -243,35 +178,28 @@ void voice::start(bool translation, const voice_backend &backend) {
         return;
     }
 
-    const bool local_speech = !backend.tts_online;
     const bool local_translation = translation && !backend.mt_online;
 
-    runtime.tts_online = backend.tts_online;
     runtime.mt_online = backend.mt_online;
     runtime.online_config = backend.online;
     runtime.load_translation = translation;
 
-    if (backend.tts_online) {
-        engine::core::log_info(engine::i18n::key::logOnlineVoiceEnabled);
-    }
+    engine::core::log_info(engine::i18n::key::logOnlineVoiceEnabled);
 
-    if (backend.tts_online || backend.mt_online) {
-        runtime.online_client =
-            std::make_unique<engine::online::dashscope_client>();
-    }
+    runtime.online_client =
+        std::make_unique<engine::online::dashscope_client>();
 
-    runtime.phase = !local_speech && local_translation
-                        ? voice_phase::Translation
-                        : voice_phase::Speech;
+    runtime.phase =
+        local_translation ? voice_phase::Translation : voice_phase::Speech;
 
-    runtime.state = (local_speech || local_translation) ? voice_state::Loading
-                                                        : voice_state::Ready;
+    runtime.state =
+        local_translation ? voice_state::Loading : voice_state::Ready;
 
     runtime.running = true;
     runtime.cancelled.store(false);
 
     try {
-        if (local_speech || local_translation) {
+        if (local_translation) {
             runtime.local_loading = true;
 
             runtime.loader = std::thread(
@@ -335,9 +263,7 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
 
     std::lock_guard<std::mutex> lock(runtime.mutex);
 
-    if (!voice_source_available(runtime.tts_online,
-
-                                {runtime.online_config.tts_provider,
+    if (!voice_source_available({runtime.online_config.tts_provider,
                                  submission.speaker_path,
                                  submission.reference_id})) {
         return 0;
@@ -356,8 +282,8 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
     request.speaker_path = submission.speaker_path;
     request.tone = submission.tone;
 
-    if (runtime.tts_online && runtime.online_config.tts_provider ==
-                                  engine::online::fishaudio_provider_id) {
+    if (runtime.online_config.tts_provider ==
+        engine::online::fishaudio_provider_id) {
         request.reference_id = submission.reference_id;
     }
 
@@ -390,8 +316,8 @@ void voice::prepare(const std::string &speaker_path) {
 
     std::lock_guard<std::mutex> lock(runtime.mutex);
 
-    if (runtime.tts_online && runtime.online_config.tts_provider ==
-                                  engine::online::fishaudio_provider_id) {
+    if (runtime.online_config.tts_provider ==
+        engine::online::fishaudio_provider_id) {
         return;
     }
 
@@ -415,9 +341,8 @@ bool voice::prepared(const std::string &speaker_path) const {
     {
         const std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
 
-        if (impl_->runtime.tts_online &&
-            impl_->runtime.online_config.tts_provider ==
-                engine::online::fishaudio_provider_id) {
+        if (impl_->runtime.online_config.tts_provider ==
+            engine::online::fishaudio_provider_id) {
             return true;
         }
     }

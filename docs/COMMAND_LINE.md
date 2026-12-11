@@ -21,7 +21,7 @@
 - The saved new-game options supply the room: the room name (an empty one falls back to the map's name, logged as a `WARN`), the capacity, the admin password, the port, whether the host supplies the role list, and the prepared roles.
 - The room starts only when the map exists, has at least one scene, its files can be read, and the saved port is between `1` and `65535` and can be bound; each refusal logs one localized `ERROR` and exits with `1`.
 - Once the room is up one `INFO` names the room, the map and the port, and the run keeps serving until Ctrl+C, Ctrl+Break, closing the terminal or a quit event. It then stops its voice worker, closes the log and exits with `2` when a console control event stopped it, otherwise with `1` when the session reported a failure and `0` when nothing failed.
-- A headless run loads no inference module, so speech synthesis and auto translation can only use their configured online backend; a stage enabled in the options whose online configuration is incomplete is disabled with a `WARN` instead of falling back to local inference.
+- A headless run loads no inference module, so speech always uses its configured online service and auto translation can only use its configured online backend; a stage enabled in the options whose online configuration is incomplete is disabled with a `WARN`, never rerouted to local inference.
 
 ## Exit codes
 

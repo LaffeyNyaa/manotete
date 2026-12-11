@@ -53,8 +53,4 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
 /** Reproduces the llama.cpp flash attention path. */
 int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
                     int seq_q, float *out, arena &arena);
-
-/** Bidirectional attention without causal mask. */
-int attention_full(const float *q, const float *k, const float *v, int n_head,
-                   int seq, int head_dim, float *out, arena &arena);
 } // namespace manotete::inference::ops

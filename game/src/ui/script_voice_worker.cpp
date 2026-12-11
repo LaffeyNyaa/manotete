@@ -25,8 +25,6 @@ void set_phase(job_manager &state, phase value) {
 
 std::string_view phase_key(phase value) {
     switch (value) {
-    case phase::LoadModel:
-        return engine::i18n::key::scriptVoiceStepLoadModel;
     case phase::LoadTranslation:
         return engine::i18n::key::scriptVoiceStepLoadTranslation;
     case phase::Translate:
@@ -74,37 +72,15 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
                               sample_rate);
 }
 
-/** Loads or reuses the local session the job needs, keeping a translation-only
-    session alive while speech runs online instead of reloading the speech
-    models. */
+/** Opens the local translation session a job that chose the local backend
+    needs, or reuses the one an earlier job of this batch already opened, so the
+    batch pays for the model load once. */
 bool prepare_local_bridge(job_manager &state, voice_job &job,
                           const std::function<bool()> &cancelled) {
-    const bool translation = !job.target_language.empty();
-    const bool local_translation = translation && !job.mt_online;
-    const bool local_speech = !job.tts_online;
+    const bool local_translation =
+        !job.target_language.empty() && !job.mt_online;
 
-    if (!local_speech && !local_translation) {
-        return true;
-    }
-
-    if (state.local_bridge != nullptr &&
-        !(local_speech && state.bridge_translation_only)) {
-        return true;
-    }
-
-    state.local_bridge.reset();
-    state.bridge_translation_only = false;
-
-    if (local_speech) {
-        set_phase(state, phase::LoadModel);
-
-        auto bridge = std::make_unique<engine::inference::bridge>();
-
-        if (!bridge->load_model(cancelled)) {
-            return fail(job, failure::Backend);
-        }
-
-        state.local_bridge = std::move(bridge);
+    if (!local_translation || state.local_bridge != nullptr) {
         return true;
     }
 
@@ -116,7 +92,6 @@ bool prepare_local_bridge(job_manager &state, voice_job &job,
         return fail(job, failure::Backend);
     }
 
-    state.bridge_translation_only = true;
     return true;
 }
 
@@ -211,52 +186,6 @@ bool synthesize_online(job_manager &state, voice_job &job,
 
     return true;
 }
-
-/** Prepares the speaker in the local session and streams the speech back;
-    reports the failure through the job. */
-bool synthesize_local(job_manager &state, voice_job &job,
-                      const std::string &speech,
-                      const std::function<bool()> &cancelled,
-                      std::vector<std::int16_t> &pcm, int &sample_rate) {
-    engine::inference::bridge &bridge = *state.local_bridge;
-
-    if (!bridge.prepare_speaker(job.voice_sample, cancelled)) {
-        return fail(job, failure::Asset);
-    }
-
-    set_phase(state, phase::Synthesize);
-
-    const bool ok = bridge.synthesize_stream(
-        {speech, job.language, job.voice_sample}, cancelled,
-
-        [&pcm, &sample_rate, &cancelled](
-            const float *samples, std::size_t frames, std::int32_t rate) {
-            if (cancelled() || samples == nullptr || frames == 0 || rate <= 0) {
-                return;
-            }
-
-            sample_rate = static_cast<int>(rate);
-            pcm.reserve(pcm.size() + frames);
-
-            for (std::size_t index = 0; index < frames; ++index) {
-                float value = samples[index];
-
-                if (value > 1.0f) {
-                    value = 1.0f;
-                } else if (value < -1.0f) {
-                    value = -1.0f;
-                }
-
-                pcm.push_back(static_cast<std::int16_t>(value * 32767.0f));
-            }
-        });
-
-    if (!ok || cancelled()) {
-        return fail(job, failure::Backend);
-    }
-
-    return true;
-}
 } // namespace
 
 void run_job(job_manager &state, voice_job &job) {
@@ -274,8 +203,7 @@ void run_job(job_manager &state, voice_job &job) {
             return;
         }
 
-        if ((job.tts_online || (translation && job.mt_online)) &&
-            state.online_client == nullptr) {
+        if (state.online_client == nullptr) {
             state.online_client =
                 std::make_unique<engine::online::dashscope_client>();
         }
@@ -291,13 +219,8 @@ void run_job(job_manager &state, voice_job &job) {
         std::vector<std::int16_t> pcm;
         int sample_rate = 0;
 
-        const bool synthesized =
-            job.tts_online ? synthesize_online(state, job, speech, cancelled,
-                                               pcm, sample_rate)
-                           : synthesize_local(state, job, speech, cancelled,
-                                              pcm, sample_rate);
-
-        if (!synthesized) {
+        if (!synthesize_online(state, job, speech, cancelled, pcm,
+                               sample_rate)) {
             return;
         }
 

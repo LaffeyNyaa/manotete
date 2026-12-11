@@ -107,17 +107,14 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
             set_env_value(name, saved.c_str());
         }
 
-        REQUIRE_FALSE(tts_supports_tone(false, {}));
-
         for (const std::string_view model : online::dashscope_tts_model_ids) {
-            REQUIRE(tts_supports_tone(true, {{}, model}));
+            REQUIRE(tts_supports_tone({{}, model}));
         }
 
         for (const std::string_view model : online::fishaudio_tts_model_ids) {
-            REQUIRE(tts_supports_tone(true,
-                                      {online::fishaudio_provider_id, model}));
+            REQUIRE(tts_supports_tone({online::fishaudio_provider_id, model}));
         }
 
-        REQUIRE_FALSE(tts_supports_tone(true, {{}, "qwen3-tts-0.6B-Base"}));
+        REQUIRE_FALSE(tts_supports_tone({{}, "unlisted-model"}));
     }
 }

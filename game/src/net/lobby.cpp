@@ -148,25 +148,24 @@ bool start_host(core::state &game) {
     const bool online_mt_ready =
         !online_mt_key.empty() && !game.settings.online_mt_model.empty();
 
-    const bool tts_online =
-        game.settings.voice_synthesis &&
-        (game.settings.online_tts || !game.inference_available);
-
-    if (tts_online && !online_tts_ready) {
+    if (game.settings.voice_synthesis && !online_tts_ready) {
         engine::core::log_warning(
             engine::i18n::key::logOnlineVoiceConfigMissing);
     }
 
     const bool voice_synthesis =
-        game.settings.voice_synthesis &&
-        (tts_online ? online_tts_ready : game.inference_available);
+        game.settings.voice_synthesis && online_tts_ready;
 
     const bool mt_online =
-        voice_synthesis && game.settings.voice_translation &&
-        (game.settings.online_mt || !game.translation_available);
+        game.settings.voice_translation && game.settings.online_mt;
 
     if (mt_online && !online_mt_ready) {
         engine::core::log_warning(engine::i18n::key::logOnlineMtConfigMissing);
+    }
+
+    if (voice_synthesis && game.settings.voice_translation && !mt_online &&
+        !game.translation_available) {
+        engine::core::log_warning(engine::i18n::key::logLocalMtModelMissing);
     }
 
     const bool voice_translation =
@@ -175,7 +174,7 @@ bool start_host(core::state &game) {
 
     config.voice_synthesis = voice_synthesis;
     config.voice_translation = voice_translation;
-    config.voice_backend.tts_online = voice_synthesis && tts_online;
+    config.voice_backend.tts_online = voice_synthesis;
     config.voice_backend.mt_online = voice_translation && mt_online;
 
     config.voice_backend.online.tts_provider =

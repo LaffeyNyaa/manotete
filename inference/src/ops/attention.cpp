@@ -357,44 +357,6 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
     return 0;
 }
 
-int attention_full(const float *q, const float *k, const float *v, int n_head,
-                   int seq, int head_dim, float *out, arena &arena) {
-    if (q == nullptr || k == nullptr || v == nullptr || out == nullptr ||
-        n_head <= 0 || seq <= 0 || head_dim <= 0) {
-        return -1;
-    }
-
-    float *scores = static_cast<float *>(
-        arena.alloc(static_cast<std::size_t>(seq) * sizeof(float)));
-
-    const float scale = 1.0f / std::sqrt(static_cast<float>(head_dim));
-    const std::size_t head_stride = static_cast<std::size_t>(seq) * head_dim;
-
-    for (int h = 0; h < n_head; ++h) {
-        for (int t = 0; t < seq; ++t) {
-            attention_row(
-                attention_qkv_rows{
-                    .q = q + static_cast<std::size_t>(h) * head_stride +
-                         static_cast<std::size_t>(t) * head_dim,
-                    .k = k + static_cast<std::size_t>(h) * head_stride,
-                    .v = v + static_cast<std::size_t>(h) * head_stride},
-
-                attention_kv_view{.kv_row_stride =
-                                      static_cast<std::size_t>(head_dim),
-                                  .kv_len = seq,
-                                  .head_dim = head_dim},
-
-                scale,
-                attention_row_writes{
-                    .out = out + static_cast<std::size_t>(h) * head_stride +
-                           static_cast<std::size_t>(t) * head_dim,
-                    .scores = scores});
-        }
-    }
-
-    return 0;
-}
-
 int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
                     int seq_q, float *out, arena &arena) {
     if (!attention_kv_shape_valid(cache, q, out, n_q_head, seq_q)) {

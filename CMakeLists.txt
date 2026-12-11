@@ -141,7 +141,8 @@ add_custom_target(
 list(APPEND MANOTETE_GAME_GENERATED_SOURCES
      "${MANOTETE_GITHUB_ICON_GENERATED_SOURCE}")
 
-option(MANOTETE_BUILD_INFERENCE "Build the local speech synthesis module" OFF)
+option(MANOTETE_BUILD_INFERENCE "Build the local translation inference module"
+       OFF)
 
 if(ANDROID)
     set(MANOTETE_BUILD_INFERENCE OFF)
@@ -364,7 +365,6 @@ set(MANOTETE_GAME_SOURCES
     game/src/assets/online_voice.cpp
     game/src/assets/voice.cpp
     game/src/assets/voice_pipeline.cpp
-    game/src/assets/voiceprint_cache.cpp
     game/src/core/controller.cpp
     game/src/core/file_dialogs.cpp
     game/src/core/headless_import.cpp
@@ -682,7 +682,6 @@ if(MANOTETE_BUILD_INFERENCE)
         inference/src/model/weights.cpp
         inference/src/session.cpp
         inference/src/ops/attention.cpp
-        inference/src/ops/conv1d.cpp
         inference/src/ops/matmul.cpp
         inference/src/ops/quant.cpp
         inference/src/ops/rope.cpp
@@ -705,30 +704,7 @@ if(MANOTETE_BUILD_INFERENCE)
         inference/src/translate/model.cpp
         inference/src/translate/model_forward.cpp
         inference/src/translate/model_load.cpp
-        inference/src/translate/translator.cpp
-        inference/src/tts/audio.cpp
-        inference/src/tts/backbone.cpp
-        inference/src/tts/code2wav.cpp
-        inference/src/tts/code2wav_net.cpp
-        inference/src/tts/gpu_backbone.cpp
-        inference/src/tts/gpu_code2wav.cpp
-        inference/src/tts/gpu_code2wav_load.cpp
-        inference/src/tts/gpu_code2wav_net.cpp
-        inference/src/tts/gpu_dispatch.cpp
-        inference/src/tts/gpu_pipeline.cpp
-        inference/src/tts/gpu_predictor.cpp
-        inference/src/tts/model.cpp
-        inference/src/tts/model_decoder.cpp
-        inference/src/tts/model_mmproj.cpp
-        inference/src/tts/model_predictor.cpp
-        inference/src/tts/model_speaker.cpp
-        inference/src/tts/predictor.cpp
-        inference/src/tts/speaker_encoder.cpp
-        inference/src/tts/state.cpp
-        inference/src/tts/synthesizer.cpp
-        inference/src/tts/synthesizer_decode.cpp
-        inference/src/tts/synthesizer_generate.cpp
-        inference/src/tts/synthesizer_state.cpp)
+        inference/src/translate/translator.cpp)
 
     if(WIN32)
         list(APPEND MANOTETE_INFERENCE_CORE_SOURCES

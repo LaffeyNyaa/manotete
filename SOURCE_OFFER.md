@@ -19,8 +19,8 @@ the repository the game was built from:
 - Building it requires nothing beyond what the repository documents: `python scripts/build.py`
   plus the toolchain, vcpkg and model download described in `README.md` and `AGENTS.md`. The build
   script fetches every third-party library from the pinned vcpkg baseline recorded in `vcpkg.json`
-  and every model from the mirror below, so the repository is self-sufficient apart from those
-  public downloads.
+  and the translation model from the mirror below, so the repository is self-sufficient apart from
+  those public downloads.
 
 Section 6 of the AGPL allows distributing the object code either alongside the corresponding source
 or with a written offer. This project takes the second path, and additionally publishes the source
@@ -68,7 +68,7 @@ Game` page, which is what those licenses ask for. Their sources are the upstream
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) at the versions recorded there, and each one is
 reachable from the vcpkg baseline pinned in `vcpkg.json`.
 
-The AI models are not part of this project's source; they are quantized copies of the upstream
-weights published at <https://huggingface.co/LaffeyNyaa/manotete>, whose model card and `NOTICE.md`
-carry the modification notice and point back to the upstream repositories named in
+The AI model is not part of this project's source; it is a quantized copy of the upstream weights
+published at <https://huggingface.co/LaffeyNyaa/manotete>, whose model card and `NOTICE.md`
+carry the modification notice and point back to the upstream repository named in
 [CREDITS.md](CREDITS.md).

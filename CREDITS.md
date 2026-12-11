@@ -58,16 +58,15 @@ The main menu's repository link uses the official `mark-github-16` Octicon from
 | ------- | ---------------------------------- | ------- | ------------------------- |
 | Catch2  | https://github.com/catchorg/Catch2 | BSL-1.0 | unit tests for pure logic |
 
-## AI models (downloaded during the build)
+## AI model (downloaded during the build)
 
 See <https://huggingface.co/LaffeyNyaa/manotete> for the modification notice; model details are in
-the upstream model cards linked below, and each model's license text ships in `licenses/` and is
+the upstream model card linked below, and the model's license text ships in `licenses/` and is
 shown on the About screen.
 
-| Model                              | Upstream                                             | License    | Text                     | Used for                                |
-| ---------------------------------- | ---------------------------------------------------- | ---------- | ------------------------ | --------------------------------------- |
-| Qwen3-TTS 0.6B (backbone + mmproj) | https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base | Apache-2.0 | `licenses/qwen3-tts.txt` | voice cloning and speech synthesis      |
-| Hy-MT2-1.8B                        | https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF      | Apache-2.0 | `licenses/hy-mt2.txt`    | text translation for synthesized speech |
+| Model       | Upstream                                        | License    | Text                  | Used for                                |
+| ----------- | ----------------------------------------------- | ---------- | --------------------- | --------------------------------------- |
+| Hy-MT2-1.8B | https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF | Apache-2.0 | `licenses/hy-mt2.txt` | text translation for synthesized speech |
 
 ## Vendored upstream source
 

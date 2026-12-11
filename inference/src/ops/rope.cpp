@@ -92,21 +92,4 @@ int rope_1d(float *x, const std::int32_t *positions, int n_head, int seq,
 
     return rope_apply(x, pos, sections, shape, freq_base, arena);
 }
-
-int rope_mrope(float *x, const std::int32_t *pos_t, const std::int32_t *pos_h,
-               const std::int32_t *pos_w, const int sections[3], int n_head,
-               int seq, int head_dim, float freq_base, arena &arena) {
-    if (x == nullptr || pos_t == nullptr || pos_h == nullptr ||
-        pos_w == nullptr || sections == nullptr || n_head <= 0 || seq <= 0 ||
-        head_dim <= 0 || head_dim % 2 != 0 || freq_base <= 0.0f ||
-        sections[0] <= 0 || sections[1] < 0 || sections[2] < 0 ||
-        sections[0] + sections[1] + sections[2] != head_dim / 2) {
-        return -1;
-    }
-
-    const std::int32_t *pos[3] = {pos_t, pos_h, pos_w};
-    const rope_shape shape{.n_head = n_head, .seq = seq, .head_dim = head_dim};
-
-    return rope_apply(x, pos, sections, shape, freq_base, arena);
-}
 } // namespace manotete::inference::ops

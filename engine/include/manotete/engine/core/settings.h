@@ -43,7 +43,6 @@ struct settings {
     /** The servers the join screen lists, in the order they were added. */
     std::vector<lobby_server> lobby_servers;
 
-    bool online_tts = false;
     bool online_mt = false;
     std::string online_tts_provider;
     std::string online_tts_model;

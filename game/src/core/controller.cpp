@@ -67,10 +67,15 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     SDL_strlcpy(game.nickname_buffer.data(), game.settings.nickname.c_str(),
                 game.nickname_buffer.size());
 
-    game.inference_available = engine::inference::bridge::available();
-
     game.translation_available =
         engine::inference::bridge::translation_available();
+
+    // The saved switch must describe what will actually run, so a room on a
+    // machine without the local translation model never reverts to it.
+    if (!game.translation_available && !game.settings.online_mt) {
+        game.settings.online_mt = true;
+        engine::core::save(game.settings, game.settings_path);
+    }
 
     apply_title(game);
 

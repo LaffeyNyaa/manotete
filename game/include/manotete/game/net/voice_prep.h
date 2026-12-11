@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <string_view>
 
 namespace manotete::game::play {
 struct player;
@@ -20,21 +19,11 @@ struct voice_gate_inputs {
     bool synthesis_enabled = false;
     bool model_ready = false;
     bool role_known = false;
-    bool has_sample = false;
-    bool voice_print_ready = false;
 };
 
-/** A room without usable speech synthesis never holds anybody back, and so does
-    a character without a voice sample. */
-bool voice_gate_allows(const voice_gate_inputs &inputs);
-
-enum class voice_gate_block { None = 0, RoleUnknown, PrintPending };
+enum class voice_gate_block { None = 0, RoleUnknown };
 
 voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs);
-
-/** A character may name a sample whose file never reached this machine; waiting
-    for it would hold the gate forever, so it counts as no sample. */
-bool voice_gate_has_sample(bool role_known, std::string_view sample_path);
 
 void voice_prep_queue(session &session_data);
 
@@ -45,7 +34,8 @@ void voice_prep_queue_roles(session &session_data);
 /** Also queues any role that appeared since the last call. */
 bool voice_prep_waiting(session &session_data);
 
-/** `block` receives the reason when it returns false. */
+/** Whether the peer may enter now; `block` receives the reason when it may
+    not, and an admitted peer's sample is queued for cloning on the spot. */
 bool voice_prep_gate(session &session_data, const play::player &player,
                      voice_gate_block *block = nullptr);
 
