@@ -1,6 +1,7 @@
 #include "manotete/engine/platform/paths.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <stdexcept>
 
@@ -20,15 +21,15 @@ bool directory_exists(const std::string &path) {
 }
 
 std::string find_assets(const std::string &base) {
-    static constexpr const char *suffixes[] = {
+    static constexpr std::array<const char *, 4> suffixes = {
         "assets",
         "../assets",
         "../../assets",
         "../../../assets",
     };
 
-    const auto found = std::find_if(
-        std::begin(suffixes), std::end(suffixes), [&base](const char *suffix) {
+    const auto found =
+        std::ranges::find_if(suffixes, [&base](const char *suffix) {
             return directory_exists(file::join(base, suffix));
         });
 
@@ -73,7 +74,7 @@ paths::paths() : impl_(std::make_unique<impl>()) {
         impl_->assets = "assets";
     }
 
-    static constexpr const char *directories[] = {
+    static constexpr std::array<const char *, 6> directories = {
         "characters",  "maps",          "cache",
         "cache/blobs", "cache/digests", "session",
     };

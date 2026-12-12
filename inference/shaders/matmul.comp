@@ -305,7 +305,6 @@ void main() {
                 if (lane < dist) {
                     for (uint i = 0u; i < manotete_seq_tile * manotete_q4k_rows; ++i) {
                         uint at = i * manotete_row_stride + slot;
-
                         manotete_red[at] += manotete_red[at + dist];
                     }
                 }
@@ -511,7 +510,6 @@ void main() {
                 if (lane < dist) {
                     for (uint i = 0u; i < manotete_seq_tile; ++i) {
                         uint at = i * manotete_row_stride + slot;
-
                         manotete_red[at] += manotete_red[at + dist];
                     }
                 }

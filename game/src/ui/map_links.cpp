@@ -48,7 +48,7 @@ std::vector<link_request> link_requests(const data::map &map_data,
                 !same_floor(map_data.scenes[to].position[1], floor_y) ||
                 cards[from].ghost || cards[to].ghost;
 
-            requests.push_back({from, to, faint});
+            requests.push_back({.from = from, .to = to, .faint = faint});
         }
     }
 

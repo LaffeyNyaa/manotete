@@ -123,7 +123,7 @@ bool replay_history::available(std::uint32_t utterance) const {
     const std::vector<std::uint32_t> &playable =
         impl_->source->available_utterances;
 
-    return std::binary_search(playable.begin(), playable.end(), utterance);
+    return std::ranges::binary_search(playable, utterance);
 }
 
 void replay_history::play(std::uint32_t utterance) {

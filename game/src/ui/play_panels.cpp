@@ -142,8 +142,9 @@ void draw_portrait(core::state &game, frame_state &frame, play_state &state,
     if (image.texture != texture) {
         const std::pair<int, int> size = game.gpu->texture_size(texture);
 
-        image = {texture, static_cast<float>(size.first),
-                 static_cast<float>(size.second)};
+        image = {.texture = texture,
+                 .width = static_cast<float>(size.first),
+                 .height = static_cast<float>(size.second)};
     }
 
     if (image.width <= 0.0f || image.height <= 0.0f) {
@@ -156,12 +157,17 @@ void draw_portrait(core::state &game, frame_state &frame, play_state &state,
     const float width = std::max(1.0f, std::floor(image.width * scale));
     const float height = std::max(1.0f, std::floor(image.height * scale));
 
-    const rect image_box{content.x + std::round((content.w - width) * 0.5f),
-                         content.y + std::round((content.h - height) * 0.5f),
-                         width, height};
+    const rect image_box{
+        .x = content.x + std::round((content.w - width) * 0.5f),
+        .y = content.y + std::round((content.h - height) * 0.5f),
+        .w = width,
+        .h = height};
 
     engine::ui::image_style picture;
-    picture.tint = engine::ui::color{255, 255, 255, 255}.scaled_alpha(opacity);
+
+    picture.tint =
+        engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}.scaled_alpha(
+            opacity);
 
     frame.draw->image(image.texture, image_box, picture, 0.0f);
 }
@@ -171,11 +177,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
     const play::room &room = *core::active_play_room(game);
     const rect body = overlay_body(frame);
 
-    const std::uint32_t count =
-        static_cast<std::uint32_t>(std::ranges::count_if(
-            room.players, [&room](const play::player &player) {
-                return play_present_character(room, player);
-            }));
+    const auto count = static_cast<std::uint32_t>(std::ranges::count_if(
+        room.players, [&room](const play::player &player) {
+            return play_present_character(room, player);
+        }));
 
     if (count == 0) {
         draw_empty(frame, body,
@@ -225,7 +230,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         const corners radius =
             engine::ui::uniform_corners(engine::ui::theme::card_radius);
 
-        const rect card{x, y, character_card_width, character_card_height};
+        const rect card{.x = x,
+                        .y = y,
+                        .w = character_card_width,
+                        .h = character_card_height};
 
         frame.draw->fill_rounded(
             card, engine::ui::theme::surface.scaled_alpha(opacity), radius);
@@ -234,28 +242,32 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
                            engine::ui::theme::border.scaled_alpha(opacity),
                            radius, engine::ui::theme::stroke);
 
-        const rect content{card.x + engine::ui::theme::stroke,
-                           card.y + engine::ui::theme::stroke,
-                           card.w - engine::ui::theme::stroke * 2.0f,
-                           card.h - engine::ui::theme::stroke * 2.0f};
+        const rect content{.x = card.x + engine::ui::theme::stroke,
+                           .y = card.y + engine::ui::theme::stroke,
+                           .w = card.w - engine::ui::theme::stroke * 2.0f,
+                           .h = card.h - engine::ui::theme::stroke * 2.0f};
 
         draw_portrait(game, frame, state, player, content, opacity);
 
-        const rect bar{content.x, content.bottom() - character_bar_height,
-                       content.w, character_bar_height};
+        const rect bar{.x = content.x,
+                       .y = content.bottom() - character_bar_height,
+                       .w = content.w,
+                       .h = character_bar_height};
 
-        const corners bar_radius{0.0f, 0.0f,
-                                 engine::ui::theme::card_radius - 1.0f,
-                                 engine::ui::theme::card_radius - 1.0f};
+        const corners bar_radius{
+            .top_left = 0.0f,
+            .top_right = 0.0f,
+            .bottom_right = engine::ui::theme::card_radius - 1.0f,
+            .bottom_left = engine::ui::theme::card_radius - 1.0f};
 
         frame.draw->fill_rounded(
             bar, engine::ui::theme::card_bar.scaled_alpha(opacity), bar_radius);
 
         frame.draw->fill(
-
-            {content.x, bar.y - engine::ui::theme::stroke, content.w,
-             engine::ui::theme::stroke},
-
+            {.x = content.x,
+             .y = bar.y - engine::ui::theme::stroke,
+             .w = content.w,
+             .h = engine::ui::theme::stroke},
             engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
         text_style name_style = engine::ui::make_text_style(
@@ -268,9 +280,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         frame.text->draw(*frame.draw, display_character_name(player), bar,
                          name_style);
 
-        const rect nickname_body{card.x, card.y + character_card_height,
-                                 character_column_width,
-                                 character_nickname_height};
+        const rect nickname_body{.x = card.x,
+                                 .y = card.y + character_card_height,
+                                 .w = character_column_width,
+                                 .h = character_nickname_height};
 
         text_style nickname_style = engine::ui::make_text_style(
             static_cast<int>(engine::ui::theme::small_size),
@@ -283,15 +296,16 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
                          nickname_body, nickname_style);
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, body,
-                                {content_height, offset}, opacity);
+    engine::ui::scroll_area_end(
+        frame, scroll_id, body,
+        {.content_height = content_height, .offset = offset}, opacity);
 }
 } // namespace
 
 float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity) {
-    label(frame, {body.x, body.y, body.w, empty_line_height}, text,
-
+    label(frame,
+          {.x = body.x, .y = body.y, .w = body.w, .h = empty_line_height}, text,
           static_cast<int>(engine::ui::theme::small_size),
           engine::ui::theme::secondary.scaled_alpha(opacity), text_align::Left);
 
@@ -311,7 +325,7 @@ std::string_view display_character_name(const play::player &player) {
         return player.character.name;
     }
 
-    return net::wire_text(player.info.character_name, net::name_capacity);
+    return net::wire_text(player.info.character_name);
 }
 
 std::string_view display_player_name(const play::player &player) {
@@ -319,14 +333,16 @@ std::string_view display_player_name(const play::player &player) {
         return engine::i18n::tr(engine::i18n::key::roleUnclaimed);
     }
 
-    return net::wire_text(player.info.nickname, net::name_capacity);
+    return net::wire_text(player.info.nickname);
 }
 
 rect overlay_body(const frame_state &frame) {
     const rect area = page_area(frame);
 
-    return {area.x, area.y + header_height + overlay_body_gap, area.w,
-            area.h - header_height - overlay_body_gap};
+    return {.x = area.x,
+            .y = area.y + header_height + overlay_body_gap,
+            .w = area.w,
+            .h = area.h - header_height - overlay_body_gap};
 }
 
 void draw_play_panels(core::state &game, frame_state &frame,
@@ -387,18 +403,18 @@ void draw_play_panels(core::state &game, frame_state &frame,
     const bool login_was_open = state.login_was_open;
 
     const std::array<overlay_entry, 12> overlays = {
-        {{&state.history, &state.history_open},
-         {&state.characters, &state.characters_open},
-         {&state.server, &state.server_open},
-         {&state.admin, &state.admin_open},
-         {&state.admin_login, &login_open},
-         {&state.kick, &kick_open},
-         {&state.broadcast, &broadcast_open},
-         {&state.bots, &bots_open},
-         {&state.bots_add, &bots_add_open},
-         {&state.script, &script_open},
-         {&state.script_add, &script_add_open},
-         {&state.script_delete, &script_delete_open}}};
+        {{.value = &state.history, .open = &state.history_open},
+         {.value = &state.characters, .open = &state.characters_open},
+         {.value = &state.server, .open = &state.server_open},
+         {.value = &state.admin, .open = &state.admin_open},
+         {.value = &state.admin_login, .open = &login_open},
+         {.value = &state.kick, .open = &kick_open},
+         {.value = &state.broadcast, .open = &broadcast_open},
+         {.value = &state.bots, .open = &bots_open},
+         {.value = &state.bots_add, .open = &bots_add_open},
+         {.value = &state.script, .open = &script_open},
+         {.value = &state.script_add, .open = &script_add_open},
+         {.value = &state.script_delete, .open = &script_delete_open}}};
 
     for (const overlay_entry &entry : overlays) {
         entry.value->target = *entry.open ? 1.0f : 0.0f;
@@ -409,14 +425,20 @@ void draw_play_panels(core::state &game, frame_state &frame,
     }
 
     const std::array<panel_entry, 3> panels = {
-        {{&state.history, &state.history_open,
-          engine::i18n::key::playButtonHistory, draw_history},
+        {{.value = &state.history,
+          .open = &state.history_open,
+          .title = engine::i18n::key::playButtonHistory,
+          .body = draw_history},
 
-         {&state.characters, &state.characters_open,
-          engine::i18n::key::playButtonCharacters, draw_characters},
+         {.value = &state.characters,
+          .open = &state.characters_open,
+          .title = engine::i18n::key::playButtonCharacters,
+          .body = draw_characters},
 
-         {&state.server, &state.server_open,
-          engine::i18n::key::playButtonServer, draw_server}}};
+         {.value = &state.server,
+          .open = &state.server_open,
+          .title = engine::i18n::key::playButtonServer,
+          .body = draw_server}}};
 
     for (const panel_entry &entry : panels) {
         if (entry.value->current <= 0.0f) {
@@ -448,27 +470,36 @@ void draw_play_panels(core::state &game, frame_state &frame,
     }
 
     if (state.admin_login.current > 0.0f) {
-        frame.popups.push_back([&game, &frame, &state, login_open,
-                                focus = login_open && !login_was_open] {
+        frame.popups.emplace_back([&game, &frame, &state, login_open,
+                                   focus = login_open && !login_was_open] {
             draw_login_modal(game, frame, state, login_open, focus);
         });
     }
 
     const std::array<modal_entry, 7> modals = {
-        {{&state.kick, &kick_open, draw_kick_modal},
+        {{.value = &state.kick, .open = &kick_open, .draw = draw_kick_modal},
 
-         {&state.broadcast, &broadcast_open, draw_broadcast_modal},
+         {.value = &state.broadcast,
+          .open = &broadcast_open,
+          .draw = draw_broadcast_modal},
 
-         {&state.bots, &bots_open, draw_bots_window},
+         {.value = &state.bots, .open = &bots_open, .draw = draw_bots_window},
 
-         {&state.bots_add, &bots_add_open, draw_bots_add_window},
+         {.value = &state.bots_add,
+          .open = &bots_add_open,
+          .draw = draw_bots_add_window},
 
-         {&state.script, &script_open, draw_play_script_window},
+         {.value = &state.script,
+          .open = &script_open,
+          .draw = draw_play_script_window},
 
-         {&state.script_add, &script_add_open, draw_script_add_modal},
+         {.value = &state.script_add,
+          .open = &script_add_open,
+          .draw = draw_script_add_modal},
 
-         {&state.script_delete, &script_delete_open,
-          draw_script_delete_modal}}};
+         {.value = &state.script_delete,
+          .open = &script_delete_open,
+          .draw = draw_script_delete_modal}}};
 
     for (const modal_entry &entry : modals) {
         if (entry.value->current <= 0.0f) {
@@ -477,7 +508,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
         const bool modal_open = *entry.open;
 
-        frame.popups.push_back(
+        frame.popups.emplace_back(
             [&game, &frame, &state, paint = entry.draw, modal_open] {
                 paint(game, frame, state, modal_open);
             });

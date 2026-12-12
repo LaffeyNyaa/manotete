@@ -37,7 +37,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         script.scene_move(0, 2);
         REQUIRE(script.scenes[0].name == "b");
         REQUIRE(script.scenes[2].name == "a");
-        script.line_move({2, 0}, 2);
+        script.line_move({.scene = 2, .line = 0}, 2);
         REQUIRE(script.scenes[2].lines[0].text == "l2");
     }
 
@@ -48,11 +48,14 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         actor.expression_add("smile", "sprites/smile.webp");
         data::map &bound_map = user_store.map_create();
 
-        const int hall =
-            bound_map.scene_add("hall", {{0.0f, 0.0f, 0.0f}, 0.0f});
+        const int hall = bound_map.scene_add(
+            "hall", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
         bound_map.scenes[hall].image = "scenes/hall.webp";
-        bound_map.music_add(data::music_track{"bgm", "", "music/bgm.ogg"});
+
+        bound_map.music_add(
+            data::music_track{.id = "bgm", .name = "", .rel = "music/bgm.ogg"});
+
         data::script_document script;
         script.map_id = bound_map.id;
         const int entry = script.scene_add("entry", hall);
@@ -63,15 +66,22 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         line.music_id = "bgm";
         line.voice_ready = true;
         line.voice = "scripts/script_001/voices/s001_l001.mp3";
-        line.actors.push_back({actor.id, "smile"});
-        line.actors.push_back({"missing", "smile"});
+
+        line.actors.push_back(
+            {.character_id = actor.id, .expression = "smile"});
+
+        line.actors.push_back(
+            {.character_id = "missing", .expression = "smile"});
 
         const std::vector<std::string> assets{
             "scenes/hall.webp", "music/bgm.ogg", "sprites/smile.webp",
             "scripts/script_001/voices/s001_l001.mp3"};
 
         REQUIRE(data::script_assets(script, user_store) == assets);
-        line.actors.push_back({actor.id, "smile"});
+
+        line.actors.push_back(
+            {.character_id = actor.id, .expression = "smile"});
+
         REQUIRE(data::script_assets(script, user_store) == assets);
     }
 

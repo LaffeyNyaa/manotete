@@ -76,8 +76,9 @@ unsigned char *device::impl::scratch_at(std::size_t bytes) {
 std::uint64_t device::impl::fingerprint() {
     std::uint64_t value = 0xcbf29ce484222325ull;
 
-    value =
-        hash({shader_cache_format, std::strlen(shader_cache_format), value});
+    value = hash(hash_input{.data = shader_cache_format,
+                            .size = std::strlen(shader_cache_format),
+                            .seed = value});
 
     const std::size_t count = shader_count();
 
@@ -88,8 +89,12 @@ std::uint64_t device::impl::fingerprint() {
             continue;
         }
 
-        value = hash({entry->name.data(), entry->name.size(), value});
-        value = hash({entry->data, entry->size, value});
+        value = hash(hash_input{.data = entry->name.data(),
+                                .size = entry->name.size(),
+                                .seed = value});
+
+        value = hash(hash_input{
+            .data = entry->data, .size = entry->size, .seed = value});
     }
 
     backend_ops.fingerprint(&state, &value);
@@ -177,7 +182,7 @@ device::device() : impl_(std::make_unique<impl>()) {
 }
 
 device::~device() {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
 
     for (buffer &buffer : impl_->buffers) {
         if (buffer.alive) {
@@ -194,7 +199,7 @@ device::~device() {
 
 buffer_id device::create_buffer(std::size_t bytes, buffer_kind kind,
                                 buffer_owner owner) {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
     const buffer_id id = impl_->buffer_new(bytes, kind, false, false,
@@ -209,9 +214,9 @@ buffer_id device::create_buffer(std::size_t bytes, buffer_kind kind,
 }
 
 void device::destroy_owned(buffer_owner owner) {
-    const std::uint32_t wanted = static_cast<std::uint32_t>(owner);
+    const auto wanted = static_cast<std::uint32_t>(owner);
 
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
 
     for (buffer &buffer : impl_->buffers) {
         if (!buffer.alive || buffer.owner != wanted) {
@@ -227,12 +232,11 @@ void device::destroy_owned(buffer_owner owner) {
         std::remove_if(
             impl_->arena_slots.begin(), impl_->arena_slots.end(),
             [this](std::size_t slot) { return !impl_->buffers[slot].alive; }),
-
         impl_->arena_slots.end());
 }
 
 void device::destroy_buffer(buffer_id id) {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     buffer *buffer = impl_->find_buffer(id);
 
     if (buffer == nullptr) {
@@ -246,7 +250,7 @@ void device::destroy_buffer(buffer_id id) {
 
 void device::buffer_upload(buffer_id id, const void *data, std::size_t bytes,
                            std::size_t offset) {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
     buffer *buffer = impl_->find_buffer(id);
@@ -282,7 +286,7 @@ void device::buffer_upload(buffer_id id, const void *data, std::size_t bytes,
 
 void device::buffer_download(buffer_id id, void *data, std::size_t bytes,
                              std::size_t offset) {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
     buffer *buffer = impl_->find_buffer(id);
@@ -321,10 +325,10 @@ buffer_id device::arena_alloc(std::size_t bytes, buffer_owner owner) {
         throw std::invalid_argument("empty device allocation");
     }
 
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
-    const std::uint32_t wanted = static_cast<std::uint32_t>(owner);
+    const auto wanted = static_cast<std::uint32_t>(owner);
 
     for (std::size_t slot : impl_->arena_slots) {
         buffer &buffer = impl_->buffers[slot];
@@ -348,9 +352,9 @@ buffer_id device::arena_alloc(std::size_t bytes, buffer_owner owner) {
 }
 
 void device::arena_reset(buffer_owner owner) {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
 
-    const std::uint32_t wanted = static_cast<std::uint32_t>(owner);
+    const auto wanted = static_cast<std::uint32_t>(owner);
 
     for (std::size_t slot : impl_->arena_slots) {
         buffer &buffer = impl_->buffers[slot];
@@ -370,7 +374,7 @@ void device::dispatch(std::string_view kernel_name, std::uint32_t groups_x,
         throw std::invalid_argument("invalid dispatch");
     }
 
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
     kernel *entry = impl_->kernel_get(kernel_name);
@@ -423,27 +427,27 @@ void device::dispatch(std::string_view kernel_name, std::uint32_t groups_x,
 }
 
 std::size_t device::allocated_bytes() const {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     return impl_->allocated_bytes;
 }
 
 std::size_t device::adapter_total_bytes() const {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     return backend_ops.adapter_total_bytes(&impl_->state);
 }
 
 bool device::shader_cache_pending() const {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     return impl_->cache.pending();
 }
 
 bool device::lost() const {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
     return impl_->device_lost;
 }
 
 bool device::prewarm() {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
 
     if (impl_->device_lost) {
         return false;

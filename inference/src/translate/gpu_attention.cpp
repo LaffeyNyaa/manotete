@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -44,7 +45,6 @@ attention_projection attention_project(gpu::device &device,
 
     matmul(device, normed, gpu_layer.attn_q, gpu_layer.attn_q_type,
            matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = hidden},
-
            q_raw);
 
     matmul(device, normed, gpu_layer.attn_k, gpu_layer.attn_k_type,
@@ -52,7 +52,6 @@ attention_projection attention_project(gpu::device &device,
 
     matmul(device, normed, gpu_layer.attn_v, gpu_layer.attn_v_type,
            matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = kv_dim},
-
            v_raw);
 
     const gpu::buffer_id q = device.arena_alloc(static_cast<std::size_t>(rows) *
@@ -92,20 +91,18 @@ attention_projection attention_project(gpu::device &device,
     rope(device, k, pass.positions, kv_geometry, theta_scale);
 
     norm(device, q, gpu_layer.attn_q_norm, qn,
-
          norm_launch{.rows = seq * n_head,
                      .dim = head_dim,
                      .eps = model.rms_eps,
                      .src_off = 0u});
 
     norm(device, k, gpu_layer.attn_k_norm, kn,
-
          norm_launch{.rows = seq * n_kv_head,
                      .dim = head_dim,
                      .eps = model.rms_eps,
                      .src_off = 0u});
 
-    return {qn, kn, v};
+    return attention_projection{.qn = qn, .kn = kn, .v = v};
 }
 
 /** The cache append, the attention gather and the output projection, whose
@@ -133,7 +130,7 @@ void attention_mix(gpu::device &device, const model_view &model,
         static_cast<std::size_t>(rows) * n_embd * sizeof(float);
 
     ops::kv_cache &cache = model.caches[index];
-    const std::uint32_t n_kv = static_cast<std::uint32_t>(cache.n_kv());
+    const auto n_kv = static_cast<std::uint32_t>(cache.n_kv());
 
     {
         gpu::param_block params{};
@@ -143,8 +140,12 @@ void attention_mix(gpu::device &device, const model_view &model,
         params.aux0 = n_kv;
         params.aux1 = max_seq;
 
-        const gpu::binding bindings[] = {
-            {1, kn}, {2, v}, {5, gpu_layer.cache}, {6, gpu_layer.v_cache}};
+        const auto bindings = std::to_array<gpu::binding>({
+            gpu::binding{.slot = 1, .buffer = kn},
+            gpu::binding{.slot = 2, .buffer = v},
+            gpu::binding{.slot = 5, .buffer = gpu_layer.cache},
+            gpu::binding{.slot = 6, .buffer = gpu_layer.v_cache},
+        });
 
         device.dispatch("kv_append", groups(head_dim), seq, n_kv_head, params,
                         bindings);
@@ -170,11 +171,13 @@ void attention_mix(gpu::device &device, const model_view &model,
         params.aux2 = n_kv_head;
         params.scale = 1.0f / std::sqrt(static_cast<float>(head_dim));
 
-        const gpu::binding bindings[] = {{1, qn},
-                                         {2, gpu_layer.cache},
-                                         {3, gpu_layer.v_cache},
-                                         {5, attended},
-                                         {7, scores}};
+        const auto bindings = std::to_array<gpu::binding>({
+            gpu::binding{.slot = 1, .buffer = qn},
+            gpu::binding{.slot = 2, .buffer = gpu_layer.cache},
+            gpu::binding{.slot = 3, .buffer = gpu_layer.v_cache},
+            gpu::binding{.slot = 5, .buffer = attended},
+            gpu::binding{.slot = 7, .buffer = scores},
+        });
 
         device.dispatch("attention_kv", n_head, seq, 1u, params, bindings);
     }
@@ -191,7 +194,6 @@ void attention_mix(gpu::device &device, const model_view &model,
 
     matmul(device, merged, gpu_layer.attn_output, gpu_layer.attn_output_type,
            matmul_shape{.rows = seq, .in_dim = n_embd, .out_dim = n_embd},
-
            attn_delta);
 
     {

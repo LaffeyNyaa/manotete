@@ -23,20 +23,20 @@ failure_queue::~failure_queue() = default;
 
 failure_queue &failure_queue::instance() {
     static failure_queue queue;
-
     return queue;
 }
 
 void failure_queue::report(file_operation operation, const std::string &path,
                            const std::string &detail) {
     {
-        const std::lock_guard<std::mutex> lock(impl_->mutex);
+        const std::scoped_lock lock(impl_->mutex);
 
         if (impl_->failures.size() >= max_recorded_failures) {
             impl_->failures.pop_front();
         }
 
-        impl_->failures.push_back(file_failure{operation, path, detail});
+        impl_->failures.push_back(file_failure{
+            .operation = operation, .path = path, .detail = detail});
     }
 
     switch (operation) {
@@ -64,7 +64,7 @@ void failure_queue::report(file_operation operation, const std::string &path,
 }
 
 std::optional<file_failure> failure_queue::take() {
-    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    const std::scoped_lock lock(impl_->mutex);
 
     if (impl_->failures.empty()) {
         return std::nullopt;

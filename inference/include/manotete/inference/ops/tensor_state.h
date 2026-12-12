@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "manotete/inference/ops/quant.h"
@@ -13,14 +14,14 @@ inline constexpr int q6_k_block_bytes = 210;
 struct q4_k_block {
     std::uint16_t d;
     std::uint16_t dmin;
-    std::uint8_t scales[quant_scale_size];
-    std::uint8_t qs[quant_group_size / 2];
+    std::array<std::uint8_t, quant_scale_size> scales;
+    std::array<std::uint8_t, quant_group_size / 2> qs;
 };
 
 struct q6_k_block {
-    std::uint8_t ql[quant_group_size / 2];
-    std::uint8_t qh[quant_group_size / 4];
-    std::int8_t scales[quant_group_size / 16];
+    std::array<std::uint8_t, quant_group_size / 2> ql;
+    std::array<std::uint8_t, quant_group_size / 4> qh;
+    std::array<std::int8_t, quant_group_size / 16> scales;
     std::uint16_t d;
 };
 

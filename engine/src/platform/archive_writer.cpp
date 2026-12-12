@@ -45,7 +45,7 @@ class zip_writer {
     zip_writer(const zip_writer &) = delete;
     zip_writer &operator=(const zip_writer &) = delete;
 
-    bool valid() const { return stream_.good(); }
+    [[nodiscard]] bool valid() const { return stream_.good(); }
 
     bool write(const void *data, std::size_t size) {
         stream_.write(static_cast<const char *>(data),
@@ -59,7 +59,7 @@ class zip_writer {
         return true;
     }
 
-    std::uint64_t position() const { return position_; }
+    [[nodiscard]] std::uint64_t position() const { return position_; }
 
     bool finish() {
         stream_.close();
@@ -294,10 +294,12 @@ bool write_zip(const std::string &path, const std::vector<entry> &entries) {
         }
 
         records.push_back(
-
-            {outcome.crc, static_cast<std::uint32_t>(outcome.compressed_size),
-             static_cast<std::uint32_t>(item.bytes.size()),
-             static_cast<std::uint32_t>(local_offset), item.name});
+            {.crc = outcome.crc,
+             .compressed_size =
+                 static_cast<std::uint32_t>(outcome.compressed_size),
+             .uncompressed_size = static_cast<std::uint32_t>(item.bytes.size()),
+             .local_offset = static_cast<std::uint32_t>(local_offset),
+             .name = item.name});
     }
 
     if (failure.empty()) {

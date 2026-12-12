@@ -160,8 +160,8 @@ class locale_state {
         std::ranges::transform(table, std::back_inserter(options_),
                                [this](const embedded::language_entry &entry) {
                                    return language_option{
-                                       entry.code,
-                                       std::string{tr(entry.name_key)}};
+                                       .code = entry.code,
+                                       .name = std::string{tr(entry.name_key)}};
                                });
 
         return options_;
@@ -261,7 +261,6 @@ std::vector<std::uint32_t> codepoints() {
         std::views::transform([](const embedded::language_entry &entry) {
             return std::span{entry.texts, embedded::key_count};
         }) |
-
         std::views::join;
 
     std::ranges::for_each(texts, [&result](const char *text) {

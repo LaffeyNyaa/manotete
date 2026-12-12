@@ -89,15 +89,17 @@ struct menu_background::impl {
         return distribution(random);
     }
 
-    std::uint64_t position_ms() const {
+    [[nodiscard]] std::uint64_t position_ms() const {
         return static_cast<std::uint64_t>(playback->position() * 1000.0);
     }
 
     /** The scene the camera should watch next; -1 keeps the camera where it is
         when the map has no other scene. */
     int choose_camera_scene(int current) {
-        return choose_scene(playback->room(),
-                            {current, menu_subtitle_scene(subtitle)}, random);
+        return choose_scene(
+            playback->room(),
+            {.current = current, .speaking = menu_subtitle_scene(subtitle)},
+            random);
     }
 
     /** Starts three seconds before one randomly chosen utterance, so the menu
@@ -188,7 +190,7 @@ struct menu_background::impl {
         }
     }
 
-    bool text_pause_pending() const {
+    [[nodiscard]] bool text_pause_pending() const {
         const play::room &state = playback->room();
 
         if (!state.dialog_active || state.dialog_voice) {
@@ -321,7 +323,7 @@ struct menu_background::impl {
         switch_camera();
     }
 
-    double frame_delta() const {
+    [[nodiscard]] double frame_delta() const {
         if (game == nullptr || game->ui == nullptr) {
             return 0.0;
         }
@@ -329,7 +331,7 @@ struct menu_background::impl {
         return static_cast<double>(game->ui->frame().dt);
     }
 
-    int watched_scene() const {
+    [[nodiscard]] int watched_scene() const {
         const play::room &state = playback->room();
 
         const int scene = state.current_scene();
@@ -371,7 +373,7 @@ struct menu_background::impl {
     /** The menu only fades in once the background and the sprites of the
         watched scene are on the GPU; `settled` also accepts a permanently
         failed asset so a broken image cannot hold the menu black forever. */
-    bool watched_resources_ready() const {
+    [[nodiscard]] bool watched_resources_ready() const {
         if (game->assets == nullptr) {
             return true;
         }

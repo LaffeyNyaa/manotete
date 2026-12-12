@@ -100,8 +100,10 @@ void draw_voice_label(frame_state &frame, const play_state &state) {
 
     const rect dialog_box = play_dialogue_box(frame);
 
-    const rect box{dialog_box.x, dialog_box.y - play_dialogue_top_gap - height,
-                   dialog_box.w, height};
+    const rect box{.x = dialog_box.x,
+                   .y = dialog_box.y - play_dialogue_top_gap - height,
+                   .w = dialog_box.w,
+                   .h = height};
 
     label(
         frame, box, state.voice_status_text, voice_label_size,
@@ -129,9 +131,11 @@ void draw_moderation_notice(core::state &game, frame_state &frame,
         return;
     }
 
-    const rect box{
-        0.0f, static_cast<float>(frame.dp_height) * moderation_notice_top_share,
-        static_cast<float>(frame.dp_width), moderation_notice_height};
+    const rect box{.x = 0.0f,
+                   .y = static_cast<float>(frame.dp_height) *
+                        moderation_notice_top_share,
+                   .w = static_cast<float>(frame.dp_width),
+                   .h = moderation_notice_height};
 
     text_style style;
     style.size = moderation_notice_size;

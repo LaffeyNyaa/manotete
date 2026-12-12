@@ -50,11 +50,11 @@ class context {
     /** Discards the widget state of the previous screen. */
     void clear_widgets();
 
-    float scale() const;
+    [[nodiscard]] float scale() const;
 
-    int width() const;
+    [[nodiscard]] int width() const;
 
-    int height() const;
+    [[nodiscard]] int height() const;
 
     /** Drops the text layout cache, for example after a language change. */
     void reset_text_cache();
@@ -62,7 +62,7 @@ class context {
     /** Sets the opacity of the screen cover; zero stops it blocking input. */
     void set_cover(float alpha);
 
-    float cover() const;
+    [[nodiscard]] float cover() const;
 
     /** Draws the single startup loading screen and presents it: the title
         follows `phase` without a fade in between, `progress` is the combined
@@ -85,10 +85,10 @@ class context {
     void advance_font_prebake(std::uint64_t budget_microseconds);
 
     /** Fraction of the queued glyphs already packed into the atlas, 0 to 1. */
-    float font_prebake_progress() const;
+    [[nodiscard]] float font_prebake_progress() const;
 
     /** Whether queued glyphs are still being baked or packed. */
-    bool font_prebake_pending() const;
+    [[nodiscard]] bool font_prebake_pending() const;
 
     /** Leaves the cover opaque for the first game screen to fade in from. */
     void finish_splash();

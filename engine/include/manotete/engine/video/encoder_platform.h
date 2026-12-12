@@ -18,7 +18,7 @@ class platform_encoder {
     virtual bool write_audio(const std::int16_t *pcm, std::size_t frames) = 0;
     virtual bool finish() = 0;
     virtual void cancel() = 0;
-    virtual encoder_error error() const = 0;
+    [[nodiscard]] virtual encoder_error error() const = 0;
 };
 
 /** Returns nullptr when the platform has no built-in encoder, as on Linux. */

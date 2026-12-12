@@ -1,1 +1,6 @@
-Checks: 'bugprone-*,cert-*,clang-analyzer-*'
+Checks: >-
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  modernize-*,
+  -modernize-use-trailing-return-type

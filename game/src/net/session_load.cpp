@@ -55,9 +55,8 @@ void preload_character(session &session_data, session_player &player) {
 }
 } // namespace
 
-owned_resource *owned_add(session &session_data,
-                          const std::uint8_t hash[hash_size], const char *rel,
-                          const char *path, resource_kind kind,
+owned_resource *owned_add(session &session_data, const std::uint8_t *hash,
+                          const char *rel, const char *path, resource_kind kind,
                           std::uint32_t owner) {
     for (owned_resource &owned : session_data.owned) {
         if (owned.rel != rel) {
@@ -89,7 +88,7 @@ owned_resource *owned_add(session &session_data,
 }
 
 const owned_resource *owned_find_hash(const session &session_data,
-                                      const std::uint8_t hash[hash_size]) {
+                                      const std::uint8_t *hash) {
     const auto found = std::ranges::find_if(
         session_data.owned, [hash](const owned_resource &owned) {
             return hash_equals(owned.hash.data(), hash);
@@ -296,19 +295,17 @@ bool map_load(session &session_data) {
 }
 
 bool character_load(session &session_data, session_player &player) {
-    if (wire_text(player.info.character_id, id_capacity).empty()) {
+    if (wire_text(player.info.character_id).empty()) {
         return false;
     }
 
     if (player.character.loaded &&
-        player.character.id ==
-            wire_text(player.info.character_id, id_capacity)) {
+        player.character.id == wire_text(player.info.character_id)) {
         return true;
     }
 
-    const std::string rel =
-        std::format("characters/{}/character.json",
-                    wire_text(player.info.character_id, id_capacity));
+    const std::string rel = std::format("characters/{}/character.json",
+                                        wire_text(player.info.character_id));
 
     const resource_entry *entry =
         session_data.resources->find_rel(player.info.resource_owner, rel);
@@ -333,9 +330,9 @@ bool character_load(session &session_data, session_player &player) {
 
     release_character(session_data, player);
     session_character &character_data = player.character;
-    character_data.id = wire_text(player.info.character_id, id_capacity);
-    character_data.name = wire_text(player.info.character_name, name_capacity);
-    std::memcpy(character_data.color.data(), player.info.color, 3);
+    character_data.id = wire_text(player.info.character_id);
+    character_data.name = wire_text(player.info.character_name);
+    character_data.color = player.info.color;
     character_data.gender = data::gender_kind::Other;
     character_data.loaded = true;
 
@@ -531,7 +528,8 @@ std::optional<character_json> parse_character_json(std::string_view text) {
             }
 
             parsed.expressions.push_back(
-                {name->get<std::string>(), sprite->get<std::string>()});
+                {.name = name->get<std::string>(),
+                 .sprite = sprite->get<std::string>()});
         }
     }
 
@@ -598,8 +596,7 @@ void refresh_runtime(session &session_data) {
 
     for (session_player &player : session_data.players) {
         if (player.character.loaded &&
-            player.character.id ==
-                wire_text(player.info.character_id, id_capacity)) {
+            player.character.id == wire_text(player.info.character_id)) {
             resolve_character(session_data, player);
             continue;
         }
@@ -621,8 +618,7 @@ void run_load_task(session &session_data) {
         if (index < session_data.players.size()) {
             session_player &player = session_data.players[index];
 
-            const std::string id{
-                wire_text(player.info.character_id, id_capacity)};
+            const std::string id{wire_text(player.info.character_id)};
 
             if (character_load(session_data, player)) {
                 preload_character(session_data, player);

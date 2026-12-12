@@ -1,6 +1,7 @@
 #include "manotete/game/assets/online_voice.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -30,7 +31,7 @@ std::chrono::seconds clone_deploy_limit(15);
 /** The natural-language delivery prompt of each tone, as the DashScope speech
     models read it from `input.instruction`. Empty means the default delivery.
     Kept under the provider's count limit: a Chinese character costs two. */
-constexpr std::string_view tone_instructions[] = {
+constexpr std::array tone_instructions = std::to_array<std::string_view>({
     "",
     "用开心、愉快的语气说。",
     "用悲伤、低落的语气说。",
@@ -38,13 +39,19 @@ constexpr std::string_view tone_instructions[] = {
     "用温柔、轻柔的语气说。",
     "用激动、兴奋的语气说。",
     "用害怕、紧张的语气说。",
-};
+});
 
 /** The delivery tag of each tone, prefixed to the text for Fish, whose
     request body has no delivery field. Empty means the default delivery. */
-constexpr std::string_view tone_tags[] = {
-    "", "happy", "sad", "angry", "soft tone", "excited", "scared",
-};
+constexpr std::array tone_tags = std::to_array<std::string_view>({
+    "",
+    "happy",
+    "sad",
+    "angry",
+    "soft tone",
+    "excited",
+    "scared",
+});
 
 template <typename Range>
 bool listed(const Range &values, std::string_view value) {
@@ -94,8 +101,7 @@ std::string encode_wav_pcm16(std::span<const float> samples,
         samples.first(std::min(samples.size(), capture.max_samples)),
         capture.sample_rate);
 
-    return std::string(reinterpret_cast<const char *>(wave.data()),
-                       wave.size());
+    return {reinterpret_cast<const char *>(wave.data()), wave.size()};
 }
 
 std::string clone_online_voice(const engine::online::dashscope_client &client,
@@ -164,7 +170,8 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
             clone_max_seconds * static_cast<std::size_t>(sample.sample_rate);
 
         const std::string wav = encode_wav_pcm16(
-            sample.samples, {sample.sample_rate, clone_max_samples});
+            sample.samples, {.sample_rate = sample.sample_rate,
+                             .max_samples = clone_max_samples});
 
         voice_id = client.voice_create(
             config.tts_key,
@@ -333,8 +340,8 @@ bool synthesize_online(const engine::online::dashscope_client &client,
         on_pcm(std::vector<std::int16_t>(samples, samples + count), rate);
     };
 
-    const bool toned =
-        tts_supports_tone({config.tts_provider, config.tts_model});
+    const bool toned = tts_supports_tone(
+        {.provider = config.tts_provider, .model = config.tts_model});
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         const engine::online::fishaudio_client fish;

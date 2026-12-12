@@ -136,7 +136,7 @@ music_update_result music_director::update(const play::map &map, int scene,
                                            engine::media::audio &audio,
                                            std::uint32_t global_index,
                                            bool advance_at_end) {
-    music_update_result result{global_index, false};
+    music_update_result result{.index = global_index, .advanced = false};
 
     // The map editor's music preview owns the audible track; starting or
     // switching here would fade its track out behind the editor's back, so the
@@ -257,7 +257,6 @@ music_update_result music_director::update(const play::map &map, int scene,
         if (!ended && !result.advanced) {
             if (impl_->may_restart(audio)) {
                 impl_->start(map, desired, false, loop, audio, result.index);
-
                 return result;
             }
 

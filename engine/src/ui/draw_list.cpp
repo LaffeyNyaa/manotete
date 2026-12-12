@@ -1,6 +1,7 @@
 #include "manotete/engine/ui/draw_list.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iterator>
@@ -25,15 +26,15 @@ gpu::vertex make_vertex(float x, float y, float u, float v, const color &tint) {
         return static_cast<std::uint8_t>(static_cast<float>(value) * alpha);
     };
 
-    return {x,
-            y,
-            u,
-            v,
-            {channel(tint.r), channel(tint.g), channel(tint.b), tint.a},
+    return {.x = x,
+            .y = y,
+            .u = u,
+            .v = v,
+            .rgba = {channel(tint.r), channel(tint.g), channel(tint.b), tint.a},
 
-            {0.0f, 0.0f, 0.0f, 0.0f},
-            {0.0f, 0.0f, 0.0f, 0.0f},
-            0.0f};
+            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+            .stroke = 0.0f};
 }
 
 gpu::vertex make_shape_vertex(float x, float y, float u, float v,
@@ -57,10 +58,10 @@ gpu::vertex make_shape_vertex(float x, float y, float u, float v,
 corners clamp_corners(const rect &area, const corners &radius) {
     const float limit = std::max(std::min(area.w, area.h) * 0.5f, 0.0f);
 
-    return {std::clamp(radius.top_left, 0.0f, limit),
-            std::clamp(radius.top_right, 0.0f, limit),
-            std::clamp(radius.bottom_right, 0.0f, limit),
-            std::clamp(radius.bottom_left, 0.0f, limit)};
+    return {.top_left = std::clamp(radius.top_left, 0.0f, limit),
+            .top_right = std::clamp(radius.top_right, 0.0f, limit),
+            .bottom_right = std::clamp(radius.bottom_right, 0.0f, limit),
+            .bottom_left = std::clamp(radius.bottom_left, 0.0f, limit)};
 }
 
 bool rounded(const corners &radius) {
@@ -96,7 +97,7 @@ struct draw_list::impl {
     };
 
     gpu::texture_id white = gpu::texture_none;
-    rect viewport{0.0f, 0.0f, 1280.0f, 720.0f};
+    rect viewport{.x = 0.0f, .y = 0.0f, .w = 1280.0f, .h = 720.0f};
     int pixel_width = 0;
     int pixel_height = 0;
     float vertical_pan = 0.0f;
@@ -116,7 +117,7 @@ struct draw_list::impl {
         submitted = false;
     }
 
-    rect current_clip() const {
+    [[nodiscard]] rect current_clip() const {
         return clips.empty() ? viewport : clips.back();
     }
 
@@ -141,13 +142,16 @@ struct draw_list::impl {
             }
         }
 
-        batches.push_back({clip_area, texture, text, first, count});
+        batches.push_back({.clip = clip_area,
+                           .texture = texture,
+                           .text = text,
+                           .first = first,
+                           .count = count});
     }
 
     std::uint32_t vertex(float x, float y, float u, float v,
                          const color &tint) {
         vertices.push_back(make_vertex(x, y, u, v, tint));
-
         return static_cast<std::uint32_t>(vertices.size() - 1);
     }
 
@@ -183,19 +187,18 @@ struct draw_list::impl {
                     const uvs &uv, float stroke) {
         const corners clamped = clamp_corners(area, radius);
 
-        const rect box{area.x - shape_margin, area.y - shape_margin,
-                       area.w + shape_margin * 2.0f,
-                       area.h + shape_margin * 2.0f};
+        const rect box{.x = area.x - shape_margin,
+                       .y = area.y - shape_margin,
+                       .w = area.w + shape_margin * 2.0f,
+                       .h = area.h + shape_margin * 2.0f};
 
         auto u_at = [&](float x) {
             const float width = area.w > 0.0f ? area.w : 1.0f;
-
             return (x - area.x) / width * (uv.u1 - uv.u0) + uv.u0;
         };
 
         auto v_at = [&](float y) {
             const float height = area.h > 0.0f ? area.h : 1.0f;
-
             return (y - area.y) / height * (uv.v1 - uv.v0) + uv.v0;
         };
 
@@ -318,12 +321,14 @@ void draw_list::image(gpu::texture_id texture, const rect &area,
     }
 
     if (!rounded(style.radius)) {
-        impl_->quad(area, style.tint, texture, {u0, v0, u1, v1});
+        impl_->quad(area, style.tint, texture,
+                    {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1});
+
         return;
     }
 
     impl_->shape_quad(area, style.tint, style.tint, style.radius, texture,
-                      {u0, v0, u1, v1}, 0.0f);
+                      {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1}, 0.0f);
 }
 
 void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
@@ -332,7 +337,8 @@ void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
         return;
     }
 
-    impl_->quad(area, tint, texture, {u0, v0, u1, v1}, true);
+    impl_->quad(area, tint, texture, {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1},
+                true);
 }
 
 bool draw_list::empty() const { return impl_->batches.empty(); }
@@ -363,8 +369,8 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
         target.shape[2] *= scale;
         target.shape[3] = (target.shape[3] - pan) * scale;
 
-        for (int corner = 0; corner < 4; ++corner) {
-            target.radii[corner] *= scale;
+        for (float &corner : target.radii) {
+            corner *= scale;
         }
 
         target.stroke *= scale;
@@ -377,7 +383,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
     std::size_t cursor = state.batches.front().first;
 
     while (batch_index < state.batches.size()) {
-        std::size_t first_vertex = static_cast<std::size_t>(-1);
+        auto first_vertex = static_cast<std::size_t>(-1);
         std::size_t last_vertex = 0;
         std::size_t index_total = 0;
 
@@ -399,7 +405,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
                     break;
                 }
 
-                std::size_t low = static_cast<std::size_t>(-1);
+                auto low = static_cast<std::size_t>(-1);
                 std::size_t high = 0;
 
                 for (std::size_t item = stop; item < next; ++item) {
@@ -423,7 +429,9 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
             }
 
             if (stop > begin) {
-                state.parts.push_back({batch_index, begin, stop - begin});
+                state.parts.push_back({.batch = batch_index,
+                                       .first = begin,
+                                       .count = stop - begin});
             }
 
             cursor = stop;
@@ -471,8 +479,8 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
 
         std::size_t offset = 0;
 
-        const float pixel_width = static_cast<float>(state.pixel_width);
-        const float pixel_height = static_cast<float>(state.pixel_height);
+        const auto pixel_width = static_cast<float>(state.pixel_width);
+        const auto pixel_height = static_cast<float>(state.pixel_height);
 
         for (const impl::chunk_part &part : state.parts) {
             const impl::batch &batch = state.batches[part.batch];
@@ -493,7 +501,8 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
             // A pan can push a batch completely outside the window, where a
             // scissor rectangle with negative size is invalid on the backends.
             if (right > left && bottom > top) {
-                const float clip[4] = {left, top, right - left, bottom - top};
+                const std::array<float, 4> clip = {left, top, right - left,
+                                                   bottom - top};
 
                 gpu.draw_ui_text_mode(batch.text);
                 gpu.draw_ui_clip(clip);

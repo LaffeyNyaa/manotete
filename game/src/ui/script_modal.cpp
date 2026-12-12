@@ -16,13 +16,11 @@ namespace manotete::game::ui {
 bool close_script_dialogs(script_state &state) {
     if (state.message_modal.target > 0.0f) {
         state.message_modal.target = 0.0f;
-
         return true;
     }
 
     if (state.delete_modal.target > 0.0f) {
         state.delete_modal.target = 0.0f;
-
         return true;
     }
 
@@ -35,7 +33,6 @@ bool close_script_dialogs(script_state &state) {
 
     if (state.rename_modal.target > 0.0f) {
         state.rename_modal.target = 0.0f;
-
         return true;
     }
 
@@ -96,7 +93,8 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
             data::script_scene_entry *scene = script_edit::selected_scene(game);
 
             if (scene != nullptr && state.line_index < scene->lines.size()) {
-                script->line_remove({state.scene_index, state.line_index});
+                script->line_remove(
+                    {.scene = state.scene_index, .line = state.line_index});
 
                 state.line_index = std::min(
                     state.line_index,
@@ -122,7 +120,6 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
 
     if (message_modal_closed(state.message_modal)) {
         state.message.clear();
-
         return;
     }
 

@@ -53,7 +53,7 @@ json_exchange exchange_json(const http_client &http,
     exchange.body = nlohmann::json::parse(response, nullptr, false);
 
     if (exchange.body.is_discarded() || status_failed(result.status)) {
-        return json_exchange();
+        return {};
     }
 
     exchange.completed = true;

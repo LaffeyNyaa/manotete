@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <span>
 #include <string>
 
 namespace manotete::apps {
@@ -17,5 +18,5 @@ struct command_line {
 
 /** Reports why a command line was refused and returns nothing, so a mistyped
     launch exits instead of opening a window. */
-std::optional<command_line> parse_command_line(int argc, char *argv[]);
+std::optional<command_line> parse_command_line(std::span<char *> argv);
 } // namespace manotete::apps

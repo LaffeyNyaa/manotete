@@ -198,7 +198,7 @@ struct frame_state {
 
     widget_state &state(widget_id id) { return widgets[id]; }
 
-    bool hot(const rect &area) const {
+    [[nodiscard]] bool hot(const rect &area) const {
         return interactive && !blocked && !area.empty() && area.contains(mouse);
     }
 

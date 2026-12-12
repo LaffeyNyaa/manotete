@@ -25,7 +25,7 @@ namespace manotete::game::recording {
 namespace {
 void push_result(const std::shared_ptr<replay_derive_sink> &sink,
                  std::shared_ptr<replay_derive_result> result) {
-    const std::lock_guard<std::mutex> lock(sink->mutex);
+    const std::scoped_lock lock(sink->mutex);
     sink->results.push_back(std::move(result));
 }
 
@@ -58,7 +58,7 @@ bool read_manifest_for_load(const std::string &directory, manifest &loaded,
         return false;
     }
 
-    if (loaded.protocol_version > static_cast<int>(net::protocol_version)) {
+    if (std::cmp_greater(loaded.protocol_version, net::protocol_version)) {
         result.error = std::string(
             engine::i18n::tr(engine::i18n::key::recordingErrorVersion));
 
@@ -131,8 +131,10 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
 
             replay_cursor cursor;
 
-            result->room = derive_room(*shared, camera, voice_synthesis,
-                                       {0, history_revision_seed}, cursor);
+            result->room = derive_room(
+                *shared, camera, voice_synthesis,
+                {.time_ms = 0, .history_revision_seed = history_revision_seed},
+                cursor);
 
             result->cursor = cursor;
             result->voices = voices_at(shared->events, 0);
@@ -189,9 +191,9 @@ void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
 }
 
 bool has_music_events(const replay_source &source) {
-    return std::any_of(
-        source.events.begin(), source.events.end(),
-        [](const event &value) { return value.kind == event_kind::Music; });
+    return std::ranges::any_of(source.events, [](const event &value) {
+        return value.kind == event_kind::Music;
+    });
 }
 
 std::string compose_room_label(const manifest &meta) {

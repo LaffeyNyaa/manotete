@@ -1,5 +1,6 @@
 #include <exception>
 #include <optional>
+#include <span>
 
 #include <SDL3/SDL.h>
 
@@ -41,7 +42,7 @@ int main(int argc, char *argv[]) {
 
     try {
         const std::optional<manotete::apps::command_line> options =
-            manotete::apps::parse_command_line(argc, argv);
+            manotete::apps::parse_command_line(std::span(argv, argc));
 
         if (options) {
             result = options->mode == manotete::apps::launch_mode::Windowed

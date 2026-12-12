@@ -42,7 +42,10 @@ std::size_t drag_list_dragged(const reorder_list_view &view) {
 engine::ui::rect drag_list_box(const reorder_list_view &view,
                                const engine::ui::rect &size,
                                const engine::ui::point &at) {
-    return {at.x - view.press_x, at.y - view.press_y, size.w, size.h};
+    return {.x = at.x - view.press_x,
+            .y = at.y - view.press_y,
+            .w = size.w,
+            .h = size.h};
 }
 
 void drag_list_hover(reorder_list_view &view, std::size_t slot) {

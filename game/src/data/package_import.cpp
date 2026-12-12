@@ -203,18 +203,17 @@ package_result import_entity(const store &data, const std::string &package_path,
             return package_detail::fail(engine::i18n::key::packageErrorAsset);
         }
 
-        if (std::find(originals.begin(), originals.end(), relative) !=
-            originals.end()) {
+        if (std::ranges::find(originals, relative) != originals.end()) {
             continue;
         }
 
         const std::string entry_name =
             std::string(package_detail::asset_prefix) + relative;
 
-        const auto asset = std::find_if(entries.begin(), entries.end(),
-                                        [&entry_name](const archive_entry &e) {
-                                            return e.name == entry_name;
-                                        });
+        const auto asset = std::ranges::find_if(
+            entries, [&entry_name](const archive_entry &e) {
+                return e.name == entry_name;
+            });
 
         if (asset == entries.end()) {
             return package_detail::fail(engine::i18n::key::packageErrorAsset);
@@ -225,8 +224,7 @@ package_result import_entity(const store &data, const std::string &package_path,
         payloads.push_back(&*asset);
     }
 
-    if (std::find(originals.begin(), originals.end(), entity_relative) ==
-        originals.end()) {
+    if (std::ranges::find(originals, entity_relative) == originals.end()) {
         return package_detail::fail(engine::i18n::key::packageErrorFormat);
     }
 
@@ -236,15 +234,14 @@ package_result import_entity(const store &data, const std::string &package_path,
             continue;
         }
 
-        if (entry.name.rfind(package_detail::asset_prefix, 0) != 0) {
+        if (!entry.name.starts_with(package_detail::asset_prefix)) {
             return package_detail::fail(engine::i18n::key::packageErrorFormat);
         }
 
         const std::string relative =
             entry.name.substr(package_detail::asset_prefix.size());
 
-        if (std::find(originals.begin(), originals.end(), relative) ==
-            originals.end()) {
+        if (std::ranges::find(originals, relative) == originals.end()) {
             return package_detail::fail(engine::i18n::key::packageErrorFormat);
         }
     }
@@ -266,7 +263,8 @@ package_result import_entity(const store &data, const std::string &package_path,
             }
 
             if (!rewrite_entity_document(document, expected,
-                                         {from_root, to_root}, info.id)) {
+                                         {.from = from_root, .to = to_root},
+                                         info.id)) {
                 return package_detail::fail(
                     engine::i18n::key::packageErrorFormat);
             }
@@ -372,14 +370,15 @@ package_result import_entity(const store &data, const std::string &package_path,
 package_result import_map(const store &data, const std::string &package_path,
                           bool overwrite, std::string &imported_id) {
     return import_entity(data, package_path, overwrite, imported_id,
-                         package_kind::Map, {"maps", "map.json"});
+                         package_kind::Map,
+                         {.category = "maps", .entity_file = "map.json"});
 }
 
 package_result import_character(const store &data,
                                 const std::string &package_path, bool overwrite,
                                 std::string &imported_id) {
-    return import_entity(data, package_path, overwrite, imported_id,
-                         package_kind::Character,
-                         {"characters", "character.json"});
+    return import_entity(
+        data, package_path, overwrite, imported_id, package_kind::Character,
+        {.category = "characters", .entity_file = "character.json"});
 }
 } // namespace manotete::game::data

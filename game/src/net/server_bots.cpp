@@ -81,8 +81,7 @@ void bot_add(server_state &state, const message_claim &claim,
     bot.player_id = state.next_bot_id++;
 
     if (state.host_characters) {
-        server_role *role =
-            role_find(state, wire_text(claim.character_id, id_capacity));
+        server_role *role = role_find(state, wire_text(claim.character_id));
 
         if (role == nullptr || (role->unique && role->holder != 0)) {
             bot_refuse(state, admin_peer, bot_add_reason::CharacterUnavailable);
@@ -95,11 +94,9 @@ void bot_add(server_state &state, const message_claim &claim,
 
         bot.role_index = static_cast<std::size_t>(role - state.roles.data());
     } else {
-        bot.character_id =
-            std::string(wire_text(claim.character_id, id_capacity));
+        bot.character_id = std::string(wire_text(claim.character_id));
 
-        bot.character_name =
-            std::string(wire_text(claim.character_name, name_capacity));
+        bot.character_name = std::string(wire_text(claim.character_name));
 
         bot.color = {claim.color[0], claim.color[1], claim.color[2]};
 
@@ -222,7 +219,6 @@ std::vector<std::uint32_t> orphaned_bot_ids(const std::vector<server_bot> &bots,
             return bot.status == bot_status::WaitingSync &&
                    bot.resource_peer == provider_peer;
         }),
-
         std::back_inserter(ids),
         [](const server_bot &bot) { return bot.player_id; });
 

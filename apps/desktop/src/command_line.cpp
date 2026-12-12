@@ -1,6 +1,8 @@
 #include "manotete/apps/command_line.h"
 
+#include <cstddef>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "manotete/engine/core/log.h"
@@ -9,9 +11,9 @@
 namespace manotete::apps {
 namespace {
 /** Reports the missing value here so the caller can refuse the whole launch. */
-std::optional<std::string_view> option_value(int argc, char *argv[],
-                                             int index) {
-    if (index + 1 < argc && argv[index + 1] != nullptr) {
+std::optional<std::string_view> option_value(std::span<char *> argv,
+                                             std::size_t index) {
+    if (index + 1 < argv.size() && argv[index + 1] != nullptr) {
         const std::string_view value(argv[index + 1]);
 
         if (!value.empty() && !value.starts_with("--")) {
@@ -50,10 +52,10 @@ bool choose_mode(command_line &parsed, launch_mode mode, const char *option,
 }
 } // namespace
 
-std::optional<command_line> parse_command_line(int argc, char *argv[]) {
+std::optional<command_line> parse_command_line(std::span<char *> argv) {
     command_line parsed;
 
-    for (int index = 1; index < argc; ++index) {
+    for (std::size_t index = 1; index < argv.size(); ++index) {
         const char *argument = argv[index];
 
         if (argument == nullptr) {
@@ -69,7 +71,7 @@ std::optional<command_line> parse_command_line(int argc, char *argv[]) {
 
         if (text == "--import" || text == "--map") {
             const std::optional<std::string_view> value =
-                option_value(argc, argv, index);
+                option_value(argv, index);
 
             if (!value) {
                 return std::nullopt;

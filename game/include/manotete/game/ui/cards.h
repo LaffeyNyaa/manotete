@@ -68,7 +68,6 @@ card_grid_result
 draw_card_grid(frame_state &frame, std::string_view family, const rect &area,
                const std::vector<card_view> &cards, std::string_view plus_label,
                const card_grid_style &style = {},
-
                reorder_list_view *reorder = nullptr, float opacity = 1.0f);
 
 enum class card_dialog_action { None, Confirm, Cancel };

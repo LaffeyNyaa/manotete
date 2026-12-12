@@ -26,7 +26,6 @@ export_line make_line(std::string text, int script_scene = 0) {
 }
 
 export_line make_voice_line(std::string voice_path, std::string text = {},
-
                             int script_scene = 0) {
     export_line line = make_line(std::move(text), script_scene);
     line.voice_path = std::move(voice_path);
@@ -58,7 +57,6 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
     SECTION("a typed line waits for its reveal before the silent delay") {
         const export_timeline timeline = build_export_timeline(
             make_plan(30, {make_line(std::string(64, 'a')), make_line("")}),
-
             {0.0, 0.0});
 
         REQUIRE(timeline.lines[1].start_frame == 209);
@@ -77,10 +75,8 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
 
     SECTION("multi-line continuity keeps the running clock") {
         const export_timeline timeline = build_export_timeline(
-
             make_plan(30, {make_voice_line("a.mp3"), make_line("abc"),
                            make_voice_line("b.mp3", std::string(200, 'b'), 1)}),
-
             {1.234, 0.0, 2.5});
 
         REQUIRE(timeline.lines[1].start_frame == 39);

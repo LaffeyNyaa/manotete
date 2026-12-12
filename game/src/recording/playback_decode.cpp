@@ -35,7 +35,7 @@ voice_clip_cache::~voice_clip_cache() = default;
 
 std::shared_ptr<const engine::media::clip>
 voice_clip_cache::find(const std::string &path) {
-    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    const std::scoped_lock lock(impl_->mutex);
 
     for (const auto &entry : impl_->entries) {
         if (entry.first == path) {
@@ -48,7 +48,7 @@ voice_clip_cache::find(const std::string &path) {
 
 void voice_clip_cache::insert(const std::string &path,
                               std::shared_ptr<const engine::media::clip> clip) {
-    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    const std::scoped_lock lock(impl_->mutex);
 
     for (auto &entry : impl_->entries) {
         if (entry.first == path) {
@@ -67,7 +67,7 @@ void voice_clip_cache::insert(const std::string &path,
 namespace {
 void push_result(const std::shared_ptr<voice_decode_sink> &sink,
                  std::shared_ptr<voice_decode_result> result) {
-    const std::lock_guard<std::mutex> lock(sink->mutex);
+    const std::scoped_lock lock(sink->mutex);
     sink->results.push_back(std::move(result));
 }
 
@@ -136,7 +136,7 @@ std::deque<std::shared_ptr<voice_decode_result>>
 take_decode_results(const std::shared_ptr<voice_decode_sink> &sink) {
     std::deque<std::shared_ptr<voice_decode_result>> results;
 
-    const std::lock_guard<std::mutex> lock(sink->mutex);
+    const std::scoped_lock lock(sink->mutex);
     results.swap(sink->results);
 
     return results;
@@ -149,7 +149,7 @@ void append_decode_results(
         return;
     }
 
-    const std::lock_guard<std::mutex> lock(sink->mutex);
+    const std::scoped_lock lock(sink->mutex);
 
     for (const std::shared_ptr<voice_decode_result> &result : results) {
         sink->results.push_back(result);

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -313,7 +314,7 @@ class gl_backend final : public backend {
                         fragment_values_, gl::stream_draw);
     }
 
-    void set_clip(state &frame_state, const float rect[4]) override {
+    void set_clip(state &frame_state, std::span<const float> rect) override {
         static_cast<void>(frame_state);
 
         fragment_values_[0] = rect[0];
@@ -418,7 +419,6 @@ class gl_backend final : public backend {
 
         if (vertex_buffer_ == 0 || index_buffer_ == 0) {
             core::log_error(i18n::key::logGlUiBuffersFailed);
-
             return false;
         }
 
@@ -463,7 +463,6 @@ class gl_backend final : public backend {
 
         if (vertex_uniforms_ == 0 || fragment_uniforms_ == 0) {
             core::log_error(i18n::key::logUniformBuffersFailed);
-
             return false;
         }
 
@@ -484,7 +483,6 @@ class gl_backend final : public backend {
 
         if (program_ == 0) {
             core::log_error(i18n::key::logGlUiProgramFailed);
-
             return false;
         }
 

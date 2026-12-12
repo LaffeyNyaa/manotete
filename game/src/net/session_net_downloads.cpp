@@ -74,8 +74,7 @@ int active_download_index(const session &session_data) {
 namespace {
 /** Whether this content already waits for an answer, so the start pass never
     asks for it twice. */
-bool need_pending(const session &session_data,
-                  const std::uint8_t hash[hash_size]) {
+bool need_pending(const session &session_data, const std::uint8_t *hash) {
     return std::ranges::any_of(session_data.pending_downloads,
                                [hash](const pending_download &pending) {
                                    return hash_equals(pending.hash.data(),
@@ -119,7 +118,7 @@ void retry_pending_downloads(session &session_data, std::uint64_t now) {
         }
 
         message_resource_need need;
-        std::memcpy(need.hash, pending.hash.data(), hash_size);
+        need.hash = pending.hash;
         client_send(session_data, msg::ResourceNeed, &need, sizeof(need));
         pending.requested_ticks = now;
 
@@ -200,7 +199,7 @@ void request_downloads(session &session_data, bool preview_only) {
         return;
     }
 
-    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     prune_pending_downloads(session_data);
     retry_pending_downloads(session_data, now);
@@ -249,7 +248,7 @@ void request_downloads(session &session_data, bool preview_only) {
         session_data.pending_downloads.push_back(pending);
 
         message_resource_need need;
-        std::memcpy(need.hash, entry.hash.data(), hash_size);
+        need.hash = entry.hash;
         client_send(session_data, msg::ResourceNeed, &need, sizeof(need));
 
         ++in_flight;

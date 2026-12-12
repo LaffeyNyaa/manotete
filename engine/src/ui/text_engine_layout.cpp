@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -120,15 +121,15 @@ line_builder make_line_builder(text_engine_state &state, std::string_view text,
     out.width = 0.0f;
     out.height = 0.0f;
 
-    line_builder builder{state,
-                         style,
-                         text,
-                         out,
-                         state.rasterizer.canonical_face(style.face),
-                         static_cast<float>(style.size),
-                         width > 0.0f ? width : 0.0f,
-                         wrap,
-                         ellipsis};
+    line_builder builder{.state = state,
+                         .style = style,
+                         .text = text,
+                         .out = out,
+                         .face = state.rasterizer.canonical_face(style.face),
+                         .size = static_cast<float>(style.size),
+                         .limit = width > 0.0f ? width : 0.0f,
+                         .wrap = wrap,
+                         .ellipsis = ellipsis};
 
     return builder;
 }
@@ -207,7 +208,6 @@ void builder_soft_break(line_builder &builder) {
 void builder_push_unit(line_builder &builder, const line_unit &unit) {
     if (unit.kind == unit_kind::LineBreak) {
         builder_break_line(builder);
-
         return;
     }
 
@@ -215,7 +215,6 @@ void builder_push_unit(line_builder &builder, const line_unit &unit) {
         builder.line_width + unit.advance > builder.limit &&
         builder.cursor > builder.line_begin) {
         builder_soft_break(builder);
-
         return;
     }
 
@@ -242,7 +241,10 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     }
 
     if (builder.text[builder.cursor] == '\n') {
-        unit = line_unit{builder.cursor, 1, 0.0f, unit_kind::LineBreak};
+        unit = line_unit{.offset = builder.cursor,
+                         .length = 1,
+                         .advance = 0.0f,
+                         .kind = unit_kind::LineBreak};
 
         return true;
     }
@@ -252,8 +254,10 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     const float advance =
         advance_of(builder.state, builder.face, decoded.code, builder.size);
 
-    unit = line_unit{builder.cursor, decoded.length, advance,
-                     unit_kind_of(decoded.code)};
+    unit = line_unit{.offset = builder.cursor,
+                     .length = decoded.length,
+                     .advance = advance,
+                     .kind = unit_kind_of(decoded.code)};
 
     return true;
 }
@@ -310,7 +314,7 @@ void builder_finish(line_builder &builder) {
 
     const float line_height = builder_line_height(builder);
     const float gap = builder.style.line_gap;
-    const float line_count = static_cast<float>(builder.out.lines.size());
+    const auto line_count = static_cast<float>(builder.out.lines.size());
 
     builder.out.height =
         line_count * line_height + gap * std::max(0.0f, line_count - 1.0f);
@@ -335,7 +339,7 @@ void build_lines(text_engine_state &state, std::string_view text,
 std::shared_ptr<const text_layout>
 get_layout(text_engine_state &state, std::string_view text,
            const text_style &style, float width, bool wrap, bool ellipsis) {
-    const std::int32_t fields[] = {
+    const std::array<std::int32_t, 8> fields = {
         static_cast<std::int32_t>(style.size),
         static_cast<std::int32_t>(style.face),
         static_cast<std::int32_t>(style.align),
@@ -352,7 +356,6 @@ get_layout(text_engine_state &state, std::string_view text,
 
     if (cached != layouts.end()) {
         cached->second.used = ++state.layout_clock;
-
         return cached->second.layout;
     }
 
@@ -366,7 +369,7 @@ get_layout(text_engine_state &state, std::string_view text,
 
     const std::uint64_t used = ++state.layout_clock;
 
-    layouts.emplace(key, layout_cache_entry{built, used});
+    layouts.emplace(key, layout_cache_entry{.layout = built, .used = used});
 
     return built;
 }
@@ -399,7 +402,7 @@ text_row_position text_row_at(const text_layout &layout, std::string_view text,
     const std::size_t column =
         std::min(utf8_byte_at(line, column_codepoints), line.size());
 
-    return {row, column};
+    return {.row = row, .column = column};
 }
 
 std::size_t text_offset_at(const text_layout &layout, std::string_view text,

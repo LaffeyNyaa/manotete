@@ -96,7 +96,10 @@ online_row_fit fit_online_row(frame_state &frame,
                 text_align::Left, online_check_size));
 
         if (online_check_size + 16.0f + label_width + caption_width <= width) {
-            return {size, caption_size, label_width, caption_width};
+            return {.label_size = size,
+                    .caption_size = caption_size,
+                    .label_width = label_width,
+                    .caption_width = caption_width};
         }
     }
 
@@ -122,14 +125,18 @@ online_row_fit fit_online_row(frame_state &frame,
 button_fit fit_config_button(frame_state &frame, std::string_view label,
                              float width) {
     for (int size = 16; size > 11; --size) {
-        const float measured = button_width(frame, label, {size, 8.0f});
+        const float measured =
+            button_width(frame, label, {.size = size, .padding = 8.0f});
 
         if (measured <= width) {
-            return {size, measured};
+            return {.size = size, .width = measured};
         }
     }
 
-    return {11, std::min(width, button_width(frame, label, {11, 8.0f}))};
+    return {.size = 11,
+            .width =
+                std::min(width, button_width(frame, label,
+                                             {.size = 11, .padding = 8.0f}))};
 }
 
 void draw_online_row(frame_state &frame, core::state &game, float alpha,
@@ -143,10 +150,15 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
     const std::string_view caption =
         engine::i18n::tr(engine::i18n::key::scriptVoiceOnline);
 
-    const online_row_fit fit =
-        fit_online_row(frame, {label, caption, content.w, alpha});
+    const online_row_fit fit = fit_online_row(frame, {.label = label,
+                                                      .caption = caption,
+                                                      .width = content.w,
+                                                      .alpha = alpha});
 
-    const rect check_box{content.x, top, online_check_size, online_check_size};
+    const rect check_box{.x = content.x,
+                         .y = top,
+                         .w = online_check_size,
+                         .h = online_check_size};
 
     const bool checked = online_api_dialog::online_checked(game, dialog);
     const bool enabled = online_api_dialog::online_switch_enabled(game, dialog);
@@ -156,27 +168,30 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
         online_api_dialog::toggle_online(game, dialog);
     }
 
-    frame.text->draw(
-        *frame.draw, caption,
-        {check_box.right() + 8.0f, top, fit.caption_width, online_check_size},
-
-        engine::ui::make_text_style(
-            fit.caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
-            text_align::Left, online_check_size));
+    frame.text->draw(*frame.draw, caption,
+                     {.x = check_box.right() + 8.0f,
+                      .y = top,
+                      .w = fit.caption_width,
+                      .h = online_check_size},
+                     engine::ui::make_text_style(
+                         fit.caption_size,
+                         engine::ui::theme::secondary.scaled_alpha(alpha),
+                         text_align::Left, online_check_size));
 
     frame.text->draw(*frame.draw, label,
-
-                     {content.right() - fit.label_width, top, fit.label_width,
-                      online_check_size},
-
+                     {.x = content.right() - fit.label_width,
+                      .y = top,
+                      .w = fit.label_width,
+                      .h = online_check_size},
                      engine::ui::make_text_style(
                          fit.label_size,
                          engine::ui::theme::body_text.scaled_alpha(alpha),
                          text_align::Right, online_check_size));
 
-    const rect config_box{content.right() - config.width,
-                          top + online_check_size + 6.0f, config.width,
-                          row_height};
+    const rect config_box{.x = content.right() - config.width,
+                          .y = top + online_check_size + 6.0f,
+                          .w = config.width,
+                          .h = row_height};
 
     if (chrome_button(frame, config_id, config_box, config_label, alpha, false,
                       false, checked, config.size)) {
@@ -191,21 +206,19 @@ void draw_online_rows(frame_state &frame, core::state &game, float alpha,
 
     const button_fit config = fit_config_button(frame, config_label, content.w);
 
-    draw_online_row(
-        frame, game, alpha, state.online_api, content, top,
-        online_config_dialog::Mt,
-        engine::i18n::tr(engine::i18n::key::roomOnlineMtModel),
-        {widget_key("voice-online-mt"), widget_key("voice-config-online-mt")},
+    draw_online_row(frame, game, alpha, state.online_api, content, top,
+                    online_config_dialog::Mt,
+                    engine::i18n::tr(engine::i18n::key::roomOnlineMtModel),
+                    {.check = widget_key("voice-online-mt"),
+                     .config = widget_key("voice-config-online-mt")},
+                    config, config_label);
 
-        config, config_label);
-
-    draw_online_row(
-        frame, game, alpha, state.online_api, content, top + online_row_height,
-        online_config_dialog::Tts,
-        engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
-        {widget_key("voice-online-tts"), widget_key("voice-config-online-tts")},
-
-        config, config_label);
+    draw_online_row(frame, game, alpha, state.online_api, content,
+                    top + online_row_height, online_config_dialog::Tts,
+                    engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
+                    {.check = widget_key("voice-online-tts"),
+                     .config = widget_key("voice-config-online-tts")},
+                    config, config_label);
 }
 
 /** The language the selected line's speaker synthesizes in, resolved through
@@ -237,15 +250,17 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
 
     const bool can_generate =
         has_line && !busy &&
-        script_voice::generatable(game, {state.scene_index, state.line_index});
+        script_voice::generatable(game, {.scene_index = state.scene_index,
+                                         .line_index = state.line_index});
 
-    if (chrome_button(frame, widget_key("voice-generate"),
-                      {content.x, top, content.w, row_height},
-
-                      engine::i18n::tr(engine::i18n::key::scriptVoiceGenerate),
-                      alpha, false, false, can_generate)) {
+    if (chrome_button(
+            frame, widget_key("voice-generate"),
+            {.x = content.x, .y = top, .w = content.w, .h = row_height},
+            engine::i18n::tr(engine::i18n::key::scriptVoiceGenerate), alpha,
+            false, false, can_generate)) {
         if (line != nullptr) {
-            script_voice::generate(game, {state.scene_index, state.line_index});
+            script_voice::generate(game, {.scene_index = state.scene_index,
+                                          .line_index = state.line_index});
         }
     }
 
@@ -255,8 +270,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
 
     if (chrome_button(
             frame, widget_key("voice-generate-all"),
-            {content.x, top, content.w, row_height},
-
+            {.x = content.x, .y = top, .w = content.w, .h = row_height},
             engine::i18n::tr(engine::i18n::key::scriptVoiceGenerateAll), alpha,
             false, false, can_generate_all)) {
         script_voice::generate_all(game);
@@ -267,26 +281,26 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
     const bool can_import =
         has_line && !busy && line->voice.empty() && !line->voice_ready;
 
-    if (chrome_button(frame, widget_key("voice-import"),
-                      {content.x, top, content.w, row_height},
-
-                      engine::i18n::tr(engine::i18n::key::scriptVoiceImport),
-                      alpha, false, false, can_import)) {
+    if (chrome_button(
+            frame, widget_key("voice-import"),
+            {.x = content.x, .y = top, .w = content.w, .h = row_height},
+            engine::i18n::tr(engine::i18n::key::scriptVoiceImport), alpha,
+            false, false, can_import)) {
         core::open_dialog(game, core::dialog_kind::ScriptVoice,
                           engine::i18n::key::filterAudio, "wav;mp3;ogg");
     }
 
     top += row_height + 8.0f;
 
-    if (chrome_button(frame, widget_key("voice-delete"),
-                      {content.x, top, content.w, row_height},
-
-                      engine::i18n::tr(engine::i18n::key::scriptVoiceDelete),
-                      alpha, false, false,
-                      has_line && !busy && line->voice_ready &&
-                          !line->voice.empty())) {
+    if (chrome_button(
+            frame, widget_key("voice-delete"),
+            {.x = content.x, .y = top, .w = content.w, .h = row_height},
+            engine::i18n::tr(engine::i18n::key::scriptVoiceDelete), alpha,
+            false, false,
+            has_line && !busy && line->voice_ready && !line->voice.empty())) {
         if (line != nullptr) {
-            script_voice::remove(game, {state.scene_index, state.line_index});
+            script_voice::remove(game, {.scene_index = state.scene_index,
+                                        .line_index = state.line_index});
         }
     }
 
@@ -336,7 +350,8 @@ cached_tone_options(script_state &view) {
     comes from that model now. */
 bool tone_supported(const core::state &game) {
     return assets::tts_supports_tone(
-        {game.settings.online_tts_provider, game.settings.online_tts_model});
+        {.provider = game.settings.online_tts_provider,
+         .model = game.settings.online_tts_model});
 }
 
 void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
@@ -345,13 +360,12 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
     const float dropdown_x = content.x + tone_label_column + tone_label_gap;
     const float dropdown_width = content.right() - dropdown_x;
 
-    frame.text->draw(*frame.draw,
-                     engine::i18n::tr(engine::i18n::key::scriptToneLabel),
-                     {content.x, top, tone_label_column, row_height},
-
-                     engine::ui::make_text_style(
-                         16, engine::ui::theme::secondary.scaled_alpha(alpha),
-                         text_align::Left, row_height));
+    frame.text->draw(
+        *frame.draw, engine::i18n::tr(engine::i18n::key::scriptToneLabel),
+        {.x = content.x, .y = top, .w = tone_label_column, .h = row_height},
+        engine::ui::make_text_style(
+            16, engine::ui::theme::secondary.scaled_alpha(alpha),
+            text_align::Left, row_height));
 
     int selected = 0;
 
@@ -364,23 +378,22 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
 
     chrome_dropdown(
         frame, widget_key("voice-tone"),
-        {dropdown_x, top, dropdown_width, row_height},
-
-        cached_tone_options(state), selected,
-
-        state.tone_open, alpha,
+        {.x = dropdown_x, .y = top, .w = dropdown_width, .h = row_height},
+        cached_tone_options(state), selected, state.tone_open, alpha,
         [&game](int index) {
             data::script_line *current = selected_line(game);
 
             if (current == nullptr) {
                 return;
             }
-
             current->tone = static_cast<data::tts_tone>(index);
+
             save_script(game);
         },
-
-        line != nullptr, true, {10.0f, 26.0f, tone_arrow_margin},
+        line != nullptr, true,
+        {.pad_left = 10.0f,
+         .pad_right = 26.0f,
+         .arrow_right = tone_arrow_margin},
         &state.dropdown_area);
 
     if (!tone_was && state.tone_open) {
@@ -404,16 +417,20 @@ void draw_right_column(core::state &game, frame_state &frame,
                        radius, engine::ui::theme::stroke);
 
     const rect content{
-        panel.x + engine::ui::theme::stroke + panel_padding_x,
-        panel.y + engine::ui::theme::stroke + panel_padding_y,
-        panel.w - (engine::ui::theme::stroke + panel_padding_x) * 2.0f, 0.0f};
+        .x = panel.x + engine::ui::theme::stroke + panel_padding_x,
+        .y = panel.y + engine::ui::theme::stroke + panel_padding_y,
+        .w = panel.w - (engine::ui::theme::stroke + panel_padding_x) * 2.0f,
+        .h = 0.0f};
 
     float y = content.y + section_margin_top;
 
-    chrome_section_title(
-        frame, {content.x, y - section_glyph_offset, content.w, section_height},
-
-        engine::i18n::tr(engine::i18n::key::scriptVoiceTitle), alpha);
+    chrome_section_title(frame,
+                         {.x = content.x,
+                          .y = y - section_glyph_offset,
+                          .w = content.w,
+                          .h = section_height},
+                         engine::i18n::tr(engine::i18n::key::scriptVoiceTitle),
+                         alpha);
 
     y += section_line_height + section_margin_bottom;
 
@@ -424,8 +441,7 @@ void draw_right_column(core::state &game, frame_state &frame,
     data::script_line *line = selected_line(game);
 
     frame.text->draw(*frame.draw, speaker_language(game, line),
-                     {content.x, y, content.w, 22.0f},
-
+                     {.x = content.x, .y = y, .w = content.w, .h = 22.0f},
                      engine::ui::make_text_style(
                          18, engine::ui::theme::secondary.scaled_alpha(alpha),
                          text_align::Left, 22.0f));

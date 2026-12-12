@@ -36,8 +36,8 @@ void resolve_catalog_entry(session &session_data,
     }
 
     const int index = session_data.resources->add(
-        entry.hash, entry.size, static_cast<resource_kind>(entry.kind),
-        entry.owner, wire_text(entry.rel, rel_capacity));
+        entry.hash.data(), entry.size, static_cast<resource_kind>(entry.kind),
+        entry.owner, wire_text(entry.rel));
 
     if (index < 0) {
         return;
@@ -63,7 +63,8 @@ void resolve_catalog_entry(session &session_data,
         const owned_resource *owned =
             owned_find_rel(session_data, resource->rel);
 
-        if (owned != nullptr && hash_equals(owned->hash.data(), entry.hash)) {
+        if (owned != nullptr &&
+            hash_equals(owned->hash.data(), entry.hash.data())) {
             session_data.resources->set_path(index, owned->path);
         }
     }
@@ -84,7 +85,7 @@ void resolve_catalog_entry(session &session_data,
 
     if (session_data.thumbnail_path.empty() &&
         session_data.has_thumbnail_hash &&
-        hash_equals(entry.hash, session_data.thumbnail_hash.data()) &&
+        hash_equals(entry.hash.data(), session_data.thumbnail_hash.data()) &&
         resource->available) {
         session_data.thumbnail_path = resource->path;
     }
@@ -96,8 +97,7 @@ void resolve_catalog_entry(session &session_data,
     files, so a copy can still be missing after another one finished; the
     transfer goes to the copy already receiving it, or else to the first copy
     that is still missing. Returns -1 when every copy is present. */
-int chunk_target(const session &session_data,
-                 const std::uint8_t hash[hash_size]) {
+int chunk_target(const session &session_data, const std::uint8_t *hash) {
     int missing = -1;
 
     const std::span<const resource_entry> catalog =
@@ -142,7 +142,8 @@ void apply_upload_request(session &session_data,
         return;
     }
 
-    const owned_resource *owned = owned_find_hash(session_data, request.hash);
+    const owned_resource *owned =
+        owned_find_hash(session_data, request.hash.data());
 
     if (owned == nullptr) {
         return;
@@ -154,7 +155,7 @@ void apply_upload_request(session &session_data,
     job->path = owned->path;
     job->kind = owned->kind;
     job->owner = owned->owner;
-    std::memcpy(job->requested.data(), request.hash, hash_size);
+    job->requested = request.hash;
 
     session *owner = &session_data;
     session_data.upload_loading = true;
@@ -168,7 +169,6 @@ void apply_upload_request(session &session_data,
         } catch (const std::exception &) {
             job->data.clear();
         }
-
         job->read = !job->data.empty();
 
         if (job->read) {
@@ -177,8 +177,8 @@ void apply_upload_request(session &session_data,
 
             std::memcpy(job->digest.data(), digest.data(), hash_size);
         }
+        const std::scoped_lock lock(owner->upload_mutex);
 
-        const std::lock_guard<std::mutex> lock(owner->upload_mutex);
         owner->upload_done.push_back(job);
     });
 
@@ -193,7 +193,7 @@ void apply_upload_done(session &session_data, const void *, std::size_t) {
 
 void apply_resource_ready(session &session_data,
                           const message_resource_ready &ready) {
-    const int index = session_data.resources->find_hash(ready.hash);
+    const int index = session_data.resources->find_hash(ready.hash.data());
 
     if (index >= 0) {
         session_data.resources->at(static_cast<std::size_t>(index))->fetchable =
@@ -212,7 +212,7 @@ void apply_resource_part(session &session_data,
         return;
     }
 
-    const int index = chunk_target(session_data, part.hash);
+    const int index = chunk_target(session_data, part.hash.data());
 
     if (index < 0) {
         return;
@@ -228,8 +228,10 @@ void apply_resource_part(session &session_data,
     bool completed = false;
 
     const bool accepted = session_data.resources->receive_chunk(
-        index, {part.chunk_index, part.chunk_count, part.total_size},
-
+        index,
+        {.chunk_index = part.chunk_index,
+         .chunk_count = part.chunk_count,
+         .total_size = part.total_size},
         part.chunk_index * static_cast<std::uint32_t>(chunk_size), body,
         static_cast<std::uint32_t>(body_size), &completed);
 
@@ -249,7 +251,7 @@ void apply_resource_part(session &session_data,
 
         if (session_data.has_thumbnail_hash &&
             session_data.thumbnail_path.empty() &&
-            hash_equals(part.hash, session_data.thumbnail_hash.data())) {
+            hash_equals(part.hash.data(), session_data.thumbnail_hash.data())) {
             session_data.thumbnail_path = entry->path;
         }
     }
@@ -259,24 +261,24 @@ void apply_resource_part(session &session_data,
     value; the room dispatch asks this table first and keeps looking when the
     type belongs to another group. */
 constexpr std::array<room_route, 7> catalog_routes = {{
-    {msg::CatalogEntry,
-     room_trampoline<message_catalog_entry, apply_catalog_entry>},
+    {.type = msg::CatalogEntry,
+     .handler = room_trampoline<message_catalog_entry, apply_catalog_entry>},
 
-    {msg::CatalogEnd, apply_catalog_end},
+    {.type = msg::CatalogEnd, .handler = apply_catalog_end},
 
-    {msg::CatalogRemove,
-     room_trampoline<message_catalog_remove, apply_catalog_remove>},
+    {.type = msg::CatalogRemove,
+     .handler = room_trampoline<message_catalog_remove, apply_catalog_remove>},
 
-    {msg::UploadRequest,
-     room_trampoline<message_upload_request, apply_upload_request>},
+    {.type = msg::UploadRequest,
+     .handler = room_trampoline<message_upload_request, apply_upload_request>},
 
-    {msg::UploadDone, apply_upload_done},
+    {.type = msg::UploadDone, .handler = apply_upload_done},
 
-    {msg::ResourceReady,
-     room_trampoline<message_resource_ready, apply_resource_ready>},
+    {.type = msg::ResourceReady,
+     .handler = room_trampoline<message_resource_ready, apply_resource_ready>},
 
-    {msg::ResourcePart,
-     room_trampoline<message_resource_part, apply_resource_part>},
+    {.type = msg::ResourcePart,
+     .handler = room_trampoline<message_resource_part, apply_resource_part>},
 }};
 } // namespace
 

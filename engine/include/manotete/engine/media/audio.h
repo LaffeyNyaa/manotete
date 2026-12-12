@@ -16,7 +16,7 @@ struct clip {
     std::vector<float> samples;
     int sample_rate = 0;
 
-    std::size_t frame_count() const { return samples.size(); }
+    [[nodiscard]] std::size_t frame_count() const { return samples.size(); }
 };
 
 /** Throws std::runtime_error when the file cannot be decoded. */
@@ -32,7 +32,9 @@ struct stereo_clip {
     std::vector<float> samples;
     int sample_rate = 0;
 
-    std::size_t frame_count() const { return samples.size() / 2U; }
+    [[nodiscard]] std::size_t frame_count() const {
+        return samples.size() / 2U;
+    }
 };
 
 /** Decodes an OGG file to interleaved stereo, resampled to `sample_rate` when
@@ -203,7 +205,7 @@ class audio {
     /** True while a track is audible or waiting to fade in. Read under the
        mixer lock, so a caller may poll it every frame to notice a track stopped
        from elsewhere. */
-    bool music_active() const;
+    [[nodiscard]] bool music_active() const;
 
     /** True once a track could not be decoded; clears the flag. */
     bool music_failed();

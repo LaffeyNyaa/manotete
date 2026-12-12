@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/ui/theme.h"
@@ -113,10 +114,10 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                                                  align, text_box.h));
 
     frame.text->draw(*frame.draw, "\xE2\x96\xBC",
-
-                     {box.right() - insets.arrow_right - arrow_width, box.y,
-                      arrow_width, box.h},
-
+                     {.x = box.right() - insets.arrow_right - arrow_width,
+                      .y = box.y,
+                      .w = arrow_width,
+                      .h = box.h},
                      engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
                                                  text_align::Center, box.h));
 
@@ -156,7 +157,7 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
         frame, id, box, shown, options.size(), options.empty(), open, alpha,
         enabled, centered, insets, panel_area,
         [&] {
-            dropdown_state choice{open, selected};
+            dropdown_state choice{.open = open, .selected = selected};
 
             const int picked =
                 dropdown_animated(frame, id, box, options, choice, alpha);
@@ -165,7 +166,6 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
             return picked;
         },
-
         on_pick);
 }
 
@@ -177,12 +177,12 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      rect *panel_area) {
     const std::size_t count = options == nullptr ? 0 : options->size();
 
-    if (selected < 0 || static_cast<std::size_t>(selected) >= count) {
+    if (selected < 0 || std::cmp_greater_equal(selected, count)) {
         selected = 0;
     }
 
     const std::string_view shown =
-        static_cast<std::size_t>(selected) < count
+        std::cmp_less(selected, count)
             ? std::string_view((*options)[static_cast<std::size_t>(selected)])
             : std::string_view();
 
@@ -190,7 +190,7 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
         frame, id, box, shown, count, options == nullptr || options->empty(),
         open, alpha, enabled, centered, insets, panel_area,
         [&] {
-            dropdown_state choice{open, selected};
+            dropdown_state choice{.open = open, .selected = selected};
 
             const int picked =
                 dropdown_animated(frame, id, box, options, choice, alpha);
@@ -199,7 +199,6 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
             return picked;
         },
-
         on_pick);
 }
 
@@ -207,15 +206,17 @@ float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha) {
     const float offset = (box.h - 20.0f) * 0.5f;
 
-    frame.draw->fill({box.x, box.y + offset, 3.0f, 24.0f},
+    frame.draw->fill({.x = box.x, .y = box.y + offset, .w = 3.0f, .h = 24.0f},
                      engine::ui::theme::accent.scaled_alpha(alpha));
 
     text_style style = engine::ui::make_text_style(
         20, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
         box.h, engine::ui::font_face::Title);
 
-    frame.text->draw(*frame.draw, title,
-                     {box.x + 13.0f, box.y, box.w - 13.0f, box.h}, style);
+    frame.text->draw(
+        *frame.draw, title,
+        {.x = box.x + 13.0f, .y = box.y, .w = box.w - 13.0f, .h = box.h},
+        style);
 
     return box.h;
 }

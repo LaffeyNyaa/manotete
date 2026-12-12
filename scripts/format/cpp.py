@@ -107,11 +107,36 @@ def _enter_construct(line: str, index: int, masked: list[str]) -> tuple[str, int
         return "string", index + 1, ""
 
     if char == "'":
+        if _is_digit_separator(line, index):
+            masked.append(char)
+            return "code", index + 1, ""
+
         masked.append(format.constants.BLANK_LINE)
         return "char", index + 1, ""
 
     masked.append(char)
     return "code", index + 1, ""
+
+
+def _is_digit_separator(line: str, index: int) -> bool:
+    """Return True when the apostrophe at ``index`` is a numeric digit separator.
+
+    ``30'000``, ``0xF'42'42`` use ``'`` inside a number. A character literal's
+    opening quote, by contrast, is never preceded by a digit: its left neighbour
+    is an operator, a space, or a literal prefix (``L``, ``u``, ``U``, ``u8``).
+    Walking the number-continuation run leftward, the run only counts when it
+    starts on a digit and the char before it is not a literal prefix.
+    """
+    digits = format.constants.DIGIT_SEPARATOR_RUN
+    start = index
+
+    while start > 0 and line[start - 1] in digits:
+        start -= 1
+
+    if start == index or not line[start].isdigit():
+        return False
+
+    return start == 0 or line[start - 1] not in format.constants.CHAR_LITERAL_PREFIXES
 
 
 def _is_raw_delimiter(delimiter: str) -> bool:
@@ -195,7 +220,43 @@ def _scan_cpp_units(
         cursor.units.append((start, len(state.codes) - 1))
 
     units = [format.lexer._build_unit(state, start, end) for start, end in cursor.units]
+    _mark_tight_bodies(state, cursor.blocks, cursor.units)
     return units, cursor.blocks
+
+
+def _mark_tight_bodies(
+    state: format.model._FileState,
+    blocks: format.model._Blocks,
+    spans: list[tuple[int, int]],
+) -> None:
+    """Flag function and control bodies that hold exactly two one-line statements.
+
+    A body this short stays tight: a blank line between its two statements reads
+    as a needless seam, so the deletion pass drops it. Definition bodies without
+    a parameter list (namespaces, classes) keep their spacing.
+    """
+    owner: dict[int, int] = {}
+
+    for start, end, _function in sorted(
+        blocks.pairs, key=lambda pair: pair[0], reverse=True
+    ):
+        for line in range(start + 1, end):
+            owner.setdefault(line, start)
+
+    single = {start for start, end in spans if start == end}
+
+    for start, end, function in blocks.pairs:
+        if not function:
+            continue
+
+        body = [
+            line
+            for line in range(start + 1, end)
+            if owner.get(line) == start and format.lexer._is_code(line, state)
+        ]
+
+        if len(body) == 2 and body[0] in single and body[1] in single:
+            blocks.tight[start] = end
 
 
 def _scan_preprocessor(code: str, index: int, cursor: format.model._Cursor) -> None:
@@ -215,7 +276,7 @@ def _scan_code_line(
     """Feed one code line to the delimiter stack and close the units it ends."""
     for position, char in enumerate(code):
         if char in format.constants.OPENERS:
-            _scan_opener(state, char, index, cursor)
+            _scan_opener(state, char, index, position, cursor)
         elif char in format.constants.CLOSERS:
             _scan_closer(char, index, code[position + 1 :], cursor)
         elif char == ";":
@@ -226,6 +287,25 @@ def _scan_code_line(
     if format.lexer._is_label(code):
         _close_statement(len(cursor.pending) - 1, index, cursor)
 
+    if _line_continues(code, cursor):
+        cursor.blocks.continuations.add(index)
+
+
+def _line_continues(code: str, cursor: format.model._Cursor) -> bool:
+    """Return True when the line leaves its statement open on the next line."""
+    if cursor.pending[-1] is None:
+        return False
+
+    # Blanks between the elements of an initializer list separate table rows
+    # on purpose, so they are not statement continuations.
+    if any(d == format.constants.EXPR_BRACE for d in cursor.delims):
+        return False
+
+    if any(d != format.constants.BLOCK_BRACE for d in cursor.delims):
+        return True
+
+    return code.rstrip().endswith(format.constants.CONTINUATION_TOKENS)
+
 
 def _is_scope_brace(state: format.model._FileState, index: int) -> bool:
     """Return True when the line holds nothing but an opening brace."""
@@ -233,32 +313,76 @@ def _is_scope_brace(state: format.model._FileState, index: int) -> bool:
 
 
 def _scan_opener(
-    state: format.model._FileState, char: str, index: int, cursor: format.model._Cursor
+    state: format.model._FileState,
+    char: str,
+    index: int,
+    position: int,
+    cursor: format.model._Cursor,
 ) -> None:
     """Push a delimiter and, unless it opens a block, the statement it belongs to."""
-    cursor.delims.append(char)
-
     if char != "{":
+        cursor.delims.append(char)
         _open_statement(index, cursor)
         return
 
-    scope = cursor.pending[-1] is None and _is_scope_brace(state, index)
+    if _is_block_brace(state, index, position, cursor):
+        cursor.delims.append(format.constants.BLOCK_BRACE)
+        scope = cursor.pending[-1] is None and _is_scope_brace(state, index)
 
-    if scope:
-        _open_statement(index, cursor)
+        if scope:
+            _open_statement(index, cursor)
 
-    head = cursor.pending[-1]
-    start = index if head is None else head
+        head = cursor.pending[-1]
+        start = index if head is None else head
+        header = " ".join(state.codes[start : index + 1])
 
-    kind = (
-        format.constants.STATEMENT_BLOCK
-        if scope
-        else _block_kind(" ".join(state.codes[start : index + 1]))
+        kind = format.constants.STATEMENT_BLOCK if scope else _block_kind(header)
+
+        function = kind == format.constants.STATEMENT_BLOCK or "(" in header
+
+        cursor.frames.append(kind)
+        cursor.body_stack.append((index, function))
+        cursor.blocks.opens[index] = kind
+        cursor.pending.append(None)
+        return
+
+    cursor.delims.append(format.constants.EXPR_BRACE)
+    _open_statement(index, cursor)
+
+
+def _is_block_brace(
+    state: format.model._FileState,
+    index: int,
+    position: int,
+    cursor: format.model._Cursor,
+) -> bool:
+    """Return True when the brace opens a statement or definition body.
+
+    A brace at the end of a line opens a body; a brace in the middle of a line
+    only does so when it follows the closing delimiter of a signature, a lambda
+    capture, or a control keyword (after dropping any trailing qualifiers). Any
+    other mid-line brace is a braced list inside one expression.
+    """
+    code = state.codes[index]
+    before = code[:position].rstrip()
+
+    if not code.rstrip().endswith("{"):
+        return bool(format.constants.BRACE_BODY_BEFORE.search(_drop_qualifiers(before)))
+
+    return all(d == format.constants.BLOCK_BRACE for d in cursor.delims) or bool(
+        format.constants.LAMBDA_PATTERN.search(code)
     )
 
-    cursor.frames.append(kind)
-    cursor.blocks.opens[index] = kind
-    cursor.pending.append(None)
+
+def _drop_qualifiers(before: str) -> str:
+    """Strip the trailing ref/const/noexcept tokens of a function signature."""
+    while True:
+        match = format.constants.BRACE_QUALIFIER.search(before)
+
+        if match is None:
+            return before
+
+        before = before[: match.start()].rstrip()
 
 
 def _block_kind(header: str) -> str:
@@ -276,7 +400,17 @@ def _scan_closer(
     char: str, index: int, rest: str, cursor: format.model._Cursor
 ) -> None:
     """Pop a delimiter and close the statements a brace block ends."""
-    if not cursor.delims or cursor.delims[-1] != format.constants.CLOSER_PARTNERS[char]:
+    if not cursor.delims:
+        return
+
+    if char == "}":
+        if cursor.delims[-1] == format.constants.EXPR_BRACE:
+            cursor.delims.pop()
+            return
+
+        if cursor.delims[-1] != format.constants.BLOCK_BRACE:
+            return
+    elif cursor.delims[-1] != format.constants.CLOSER_PARTNERS[char]:
         return
 
     cursor.delims.pop()
@@ -287,9 +421,14 @@ def _scan_closer(
     _close_statement(len(cursor.pending) - 1, index, cursor)
     cursor.pending.pop()
     kind = cursor.frames.pop() if cursor.frames else format.constants.DEFINITION_BLOCK
+    opened = cursor.body_stack.pop() if cursor.body_stack else (index, False)
+    cursor.blocks.pairs.append((opened[0], index, opened[1]))
     cursor.blocks.closes.setdefault(index, kind)
 
     if rest.lstrip().startswith(format.constants.CHAIN_KEYWORDS):
+        return
+
+    if any(d != format.constants.BLOCK_BRACE for d in cursor.delims):
         return
 
     _close_statement(len(cursor.pending) - 1, index, cursor, mark=True)
@@ -297,7 +436,7 @@ def _scan_closer(
 
 def _scan_separator(index: int, cursor: format.model._Cursor) -> None:
     """Close the statement a top-level semicolon ends."""
-    if cursor.delims and cursor.delims[-1] != "{":
+    if cursor.delims and cursor.delims[-1] != format.constants.BLOCK_BRACE:
         return
 
     _close_statement(len(cursor.pending) - 1, index, cursor)

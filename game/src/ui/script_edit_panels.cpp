@@ -57,26 +57,35 @@ bool close_dropdowns(script_state &state, const bool *keep) {
 }
 
 rect editor_top_bar(const frame_state &frame) {
-    return {0.0f, 0.0f, static_cast<float>(frame.dp_width), top_height};
+    return {.x = 0.0f,
+            .y = 0.0f,
+            .w = static_cast<float>(frame.dp_width),
+            .h = top_height};
 }
 
 rect editor_bars(const frame_state &frame) {
-    return {0.0f, bars_top, static_cast<float>(frame.dp_width), bars_height};
+    return {.x = 0.0f,
+            .y = bars_top,
+            .w = static_cast<float>(frame.dp_width),
+            .h = bars_height};
 }
 
 rect editor_stage(const frame_state &frame) {
-    return {0.0f, bars_top + bars_height, static_cast<float>(frame.dp_width),
-            static_cast<float>(frame.dp_height) - bars_top - bars_height};
+    return {.x = 0.0f,
+            .y = bars_top + bars_height,
+            .w = static_cast<float>(frame.dp_width),
+            .h = static_cast<float>(frame.dp_height) - bars_top - bars_height};
 }
 
 rect editor_left_column(const frame_state &frame) {
     const float content_width =
         static_cast<float>(frame.dp_width) - columns_padding_x * 2.0f;
 
-    return {columns_padding_x, columns_top + columns_padding_y,
-            content_width * 0.30f,
-            static_cast<float>(frame.dp_height) - columns_top -
-                columns_padding_y * 2.0f};
+    return {.x = columns_padding_x,
+            .y = columns_top + columns_padding_y,
+            .w = content_width * 0.30f,
+            .h = static_cast<float>(frame.dp_height) - columns_top -
+                 columns_padding_y * 2.0f};
 }
 
 rect editor_right_column(const frame_state &frame) {
@@ -85,10 +94,11 @@ rect editor_right_column(const frame_state &frame) {
 
     const float width = content_width * 0.26f;
 
-    return {static_cast<float>(frame.dp_width) - columns_padding_x - width,
-            columns_top + columns_padding_y, width,
-            static_cast<float>(frame.dp_height) - columns_top -
-                columns_padding_y * 2.0f};
+    return {.x = static_cast<float>(frame.dp_width) - columns_padding_x - width,
+            .y = columns_top + columns_padding_y,
+            .w = width,
+            .h = static_cast<float>(frame.dp_height) - columns_top -
+                 columns_padding_y * 2.0f};
 }
 
 void draw_script_edit_panels(core::state &game) {
@@ -122,8 +132,10 @@ void draw_script_edit_panels(core::state &game) {
 
     // The strip between the operation bars and the columns counts as chrome:
     // crossing it must not hide the panels the pointer is heading toward.
-    const rect chrome_bridge{0.0f, 0.0f, static_cast<float>(frame.dp_width),
-                             left_column.y};
+    const rect chrome_bridge{.x = 0.0f,
+                             .y = 0.0f,
+                             .w = static_cast<float>(frame.dp_width),
+                             .h = left_column.y};
 
     const bool over = chrome_bridge.contains(frame.mouse) ||
                       left_column.contains(frame.mouse) ||

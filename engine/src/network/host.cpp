@@ -1,6 +1,7 @@
 #include "manotete/engine/network/host.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <ranges>
 #include <span>
@@ -219,7 +220,7 @@ std::size_t queued_command_bytes(ENetList &commands) {
 
 void handle_receive(const event_fn &on_event, ENetPeer *peer,
                     ENetPacket *packet) {
-    const std::uint32_t peer_id = static_cast<std::uint32_t>(
+    const auto peer_id = static_cast<std::uint32_t>(
         reinterpret_cast<std::uintptr_t>(peer->data));
 
     if (packet->dataLength < sizeof(message_header)) {
@@ -277,7 +278,7 @@ void host::poll(const event_fn &on_event) {
                 impl_->connected = true;
             }
 
-            const std::uint32_t peer_id = static_cast<std::uint32_t>(
+            const auto peer_id = static_cast<std::uint32_t>(
                 reinterpret_cast<std::uintptr_t>(event.peer->data));
 
             enet_peer_throttle_configure(event.peer, throttle_interval_ms, 0,
@@ -297,7 +298,7 @@ void host::poll(const event_fn &on_event) {
         }
 
         case ENET_EVENT_TYPE_DISCONNECT: {
-            const std::uint32_t peer_id = static_cast<std::uint32_t>(
+            const auto peer_id = static_cast<std::uint32_t>(
                 reinterpret_cast<std::uintptr_t>(event.peer->data));
 
             const bool failed = !impl_->is_server && !impl_->connected;
@@ -441,15 +442,16 @@ bool host::peer_is_local(std::uint32_t peer) const {
         return false;
     }
 
-    char text[64] = {};
+    std::array<char, 64> text{};
 
-    if (enet_address_get_host_ip(&target->address, text, sizeof(text)) != 0) {
+    if (enet_address_get_host_ip(&target->address, text.data(), sizeof(text)) !=
+        0) {
         return false;
     }
 
-    const std::string_view host_text{text};
+    const std::string_view host_text{text.data()};
 
-    return host_text.rfind("127.", 0) == 0 || host_text == "::1" ||
-           host_text.rfind("::ffff:127.", 0) == 0;
+    return host_text.starts_with("127.") || host_text == "::1" ||
+           host_text.starts_with("::ffff:127.");
 }
 } // namespace manotete::engine::network

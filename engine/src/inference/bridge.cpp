@@ -38,7 +38,6 @@ using detail::unload_translation_fn;
 template <typename Fn>
 Fn load_function(SDL_SharedObject *module, const char *name) {
     const SDL_FunctionPointer address = SDL_LoadFunction(module, name);
-
     return reinterpret_cast<Fn>(address);
 }
 } // namespace
@@ -189,7 +188,6 @@ bool bridge::translate(const std::string &text,
         abi_terms.resize(term_count);
 
         std::ranges::transform(std::span{terms, term_count}, abi_terms.begin(),
-
                                [](const term &entry) {
                                    term_blob blob{};
 

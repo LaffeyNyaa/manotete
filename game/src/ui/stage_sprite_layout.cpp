@@ -31,6 +31,9 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
         top = (viewport.h - height) * 0.5f;
     }
 
-    return {viewport.w * fit.center_x - width * 0.5f, top, width, height};
+    return {.x = viewport.w * fit.center_x - width * 0.5f,
+            .y = top,
+            .w = width,
+            .h = height};
 }
 } // namespace manotete::game::ui

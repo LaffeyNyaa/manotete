@@ -17,35 +17,44 @@ struct rect {
     float w = 0.0f;
     float h = 0.0f;
 
-    float right() const { return x + w; }
+    [[nodiscard]] float right() const { return x + w; }
 
-    float bottom() const { return y + h; }
+    [[nodiscard]] float bottom() const { return y + h; }
 
-    float center_x() const { return x + w * 0.5f; }
+    [[nodiscard]] float center_x() const { return x + w * 0.5f; }
 
-    float center_y() const { return y + h * 0.5f; }
+    [[nodiscard]] float center_y() const { return y + h * 0.5f; }
 
-    bool contains(float px, float py) const {
+    [[nodiscard]] bool contains(float px, float py) const {
         return px >= x && px < x + w && py >= y && py < y + h;
     }
 
-    bool contains(const point &at) const { return contains(at.x, at.y); }
-
-    bool empty() const { return w <= 0.0f || h <= 0.0f; }
-
-    rect inset(float amount) const {
-        return {x + amount, y + amount, w - amount * 2.0f, h - amount * 2.0f};
+    [[nodiscard]] bool contains(const point &at) const {
+        return contains(at.x, at.y);
     }
 
-    rect inset(float left, float top, float right_amount,
-               float bottom_amount) const {
-        return {x + left, y + top, w - left - right_amount,
-                h - top - bottom_amount};
+    [[nodiscard]] bool empty() const { return w <= 0.0f || h <= 0.0f; }
+
+    [[nodiscard]] rect inset(float amount) const {
+        return {.x = x + amount,
+                .y = y + amount,
+                .w = w - amount * 2.0f,
+                .h = h - amount * 2.0f};
     }
 
-    rect offset(float dx, float dy) const { return {x + dx, y + dy, w, h}; }
+    [[nodiscard]] rect inset(float left, float top, float right_amount,
+                             float bottom_amount) const {
+        return {.x = x + left,
+                .y = y + top,
+                .w = w - left - right_amount,
+                .h = h - top - bottom_amount};
+    }
 
-    rect intersect(const rect &other) const {
+    [[nodiscard]] rect offset(float dx, float dy) const {
+        return {.x = x + dx, .y = y + dy, .w = w, .h = h};
+    }
+
+    [[nodiscard]] rect intersect(const rect &other) const {
         const float left = x > other.x ? x : other.x;
         const float top = y > other.y ? y : other.y;
 
@@ -55,7 +64,10 @@ struct rect {
         const float bottom_value =
             bottom() < other.bottom() ? bottom() : other.bottom();
 
-        return {left, top, right_value - left, bottom_value - top};
+        return {.x = left,
+                .y = top,
+                .w = right_value - left,
+                .h = bottom_value - top};
     }
 };
 
@@ -83,17 +95,18 @@ struct color {
 
     /** The arithmetic below cannot throw, which lets the theme's namespace
         scope colour constants initialise without a throwing path. */
-    color with_alpha(std::uint8_t alpha) const noexcept {
-        return {r, g, b, alpha};
+    [[nodiscard]] color with_alpha(std::uint8_t alpha) const noexcept {
+        return {.r = r, .g = g, .b = b, .a = alpha};
     }
 
-    color scaled_alpha(float factor) const noexcept {
+    [[nodiscard]] color scaled_alpha(float factor) const noexcept {
         const float value = static_cast<float>(a) * factor;
 
         const auto clamped =
             value < 0.0f ? 0.0f : (value > 255.0f ? 255.0f : value);
 
-        return {r, g, b, static_cast<std::uint8_t>(clamped)};
+        return {
+            .r = r, .g = g, .b = b, .a = static_cast<std::uint8_t>(clamped)};
     }
 };
 
@@ -111,7 +124,7 @@ enum class font_face { Body, Title };
 struct text_style {
     int size = 18;
     font_face face = font_face::Body;
-    color tint{237, 237, 242, 255};
+    color tint{.r = 237, .g = 237, .b = 242, .a = 255};
     text_align align = text_align::Left;
     bool wrap = false;
     bool ellipsis = false;
@@ -151,7 +164,7 @@ corners uniform_corners(float value) noexcept;
 
 /** Texture sampling inside a box. */
 struct image_style {
-    color tint{255, 255, 255, 255};
+    color tint{.r = 255, .g = 255, .b = 255, .a = 255};
     corners radius{};
 
     /** Crop the source so it fills the box instead of stretching it. */

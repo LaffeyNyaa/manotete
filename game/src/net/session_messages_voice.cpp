@@ -37,7 +37,7 @@ void handle_chat_message(session &session_data, std::uint32_t type,
         const message_broadcast &broadcast =
             *static_cast<const message_broadcast *>(data);
 
-        const std::string text{wire_text(broadcast.text, chat_capacity)};
+        const std::string text{wire_text(broadcast.text)};
 
         if (!text.empty()) {
             play::handle_broadcast(session_data, text);
@@ -51,7 +51,7 @@ void handle_chat_message(session &session_data, std::uint32_t type,
     }
 
     case static_cast<std::uint32_t>(msg::Voice): {
-        const message_voice *message = static_cast<const message_voice *>(data);
+        const auto *message = static_cast<const message_voice *>(data);
         const std::size_t frame_count = message->frame_count;
         const bool last = (message->flags & voice_flag_last) != 0;
 
@@ -118,7 +118,8 @@ void handle_chat_message(session &session_data, std::uint32_t type,
 
         const engine::media::voice_pose source_pose = {
             .position = source.position,
-            .context = play::pack_voice_context({scene, source.indoor_echo}),
+            .context = play::pack_voice_context(
+                {.scene = scene, .indoor_echo = source.indoor_echo}),
         };
 
         session_data.game->audio->append_voice(
@@ -129,8 +130,7 @@ void handle_chat_message(session &session_data, std::uint32_t type,
     }
 
     case static_cast<std::uint32_t>(msg::VoiceStatus): {
-        const message_voice_status *message =
-            static_cast<const message_voice_status *>(data);
+        const auto *message = static_cast<const message_voice_status *>(data);
 
         if (message->speaker == 0 ||
             message->phase >

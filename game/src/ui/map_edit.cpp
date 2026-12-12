@@ -51,17 +51,21 @@ map_layout measure_layout(const frame_state &frame) {
     const float meta_width = area.w * meta_share;
 
     map_layout layout;
-    layout.meta = {area.x, area.y, meta_width, area.h};
+    layout.meta = {.x = area.x, .y = area.y, .w = meta_width, .h = area.h};
 
-    layout.canvas = {area.x + meta_width + canvas_gap, area.y,
-                     area.w - meta_width - canvas_gap, area.h};
+    layout.canvas = {.x = area.x + meta_width + canvas_gap,
+                     .y = area.y,
+                     .w = area.w - meta_width - canvas_gap,
+                     .h = area.h};
 
     layout.meta_scroll = layout.meta.inset(engine::ui::theme::stroke);
     layout.meta_content = layout.meta_scroll.inset(meta_padding);
     layout.canvas_inner = layout.canvas.inset(engine::ui::theme::stroke);
 
-    layout.canvas_hot = {layout.canvas_inner.x, layout.canvas_inner.y,
-                         layout.canvas.w, layout.canvas.h};
+    layout.canvas_hot = {.x = layout.canvas_inner.x,
+                         .y = layout.canvas_inner.y,
+                         .w = layout.canvas.w,
+                         .h = layout.canvas.h};
 
     return layout;
 }
@@ -210,16 +214,18 @@ struct canvas_boxes {
 };
 
 canvas_boxes overlay_boxes(const map_layout &layout) {
-    const rect floor{layout.canvas_inner.x + floor_left,
-                     layout.canvas_inner.y + floor_top, floor_width,
-                     engine::ui::row_height};
+    const rect floor{.x = layout.canvas_inner.x + floor_left,
+                     .y = layout.canvas_inner.y + floor_top,
+                     .w = floor_width,
+                     .h = engine::ui::row_height};
 
-    const rect coordinates{layout.canvas_inner.right() - coordinates_right -
-                               coordinates_width,
-                           layout.canvas_inner.y + coordinates_top,
-                           coordinates_width, coordinates_height};
+    const rect coordinates{.x = layout.canvas_inner.right() -
+                                coordinates_right - coordinates_width,
+                           .y = layout.canvas_inner.y + coordinates_top,
+                           .w = coordinates_width,
+                           .h = coordinates_height};
 
-    return {floor, coordinates};
+    return {.floor = floor, .coordinates = coordinates};
 }
 
 /** Whether the pointer is over the canvas at all, and whether it is over the
@@ -237,7 +243,7 @@ canvas_hover canvas_target(frame_state &frame, const map_layout &layout,
     const bool pointing = area && !boxes.floor.contains(frame.mouse) &&
                           !boxes.coordinates.contains(frame.mouse);
 
-    return {area, pointing};
+    return {.area = area, .pointing = pointing};
 }
 
 /** The pointer in map layout coordinates, reported together with the zoom ratio
@@ -373,9 +379,9 @@ canvas_pointer apply_canvas_input(frame_state &frame, const map_state &view,
                                  ratio;
 
     open_scene_menu(frame, view, editor, layout, unit,
-                    {layout_mouse_x, layout_mouse_y}, hover);
+                    {.x = layout_mouse_x, .y = layout_mouse_y}, hover);
 
-    return {layout_mouse_x, layout_mouse_y, ratio};
+    return {.x = layout_mouse_x, .y = layout_mouse_y, .ratio = ratio};
 }
 
 /** Holds the canvas still while a modal is up: the guard blocks its input for
@@ -483,8 +489,11 @@ void draw_map_edit(core::state &game) {
 
     open_scene_at(game, frame, view, editor, hover.pointing, hovered);
 
-    canvas_camera camera{layout.canvas_inner, editor.pan_x, editor.pan_y,
-                         pointer.ratio, view.canvas_fade.current};
+    canvas_camera camera{.origin = layout.canvas_inner,
+                         .pan_x = editor.pan_x,
+                         .pan_y = editor.pan_y,
+                         .ratio = pointer.ratio,
+                         .opacity = view.canvas_fade.current};
 
     draw_canvas_body(game, frame, view, *map_data, layout, camera, assets_ready,
                      hovered, card_pressed);

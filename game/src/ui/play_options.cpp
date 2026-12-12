@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -6,6 +7,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -47,8 +49,7 @@ std::string character_label(const play::player &player) {
         return player.character.name;
     }
 
-    return std::string(
-        net::wire_text(player.info.character_name, net::name_capacity));
+    return std::string(net::wire_text(player.info.character_name));
 }
 
 void build_move_rows(const play::room &room,
@@ -64,13 +65,12 @@ void build_move_rows(const play::room &room,
 
         auto valid =
             entry.adjacent | std::views::filter([scene_count](int target) {
-                return target >= 0 &&
-                       static_cast<std::size_t>(target) < scene_count;
+                return target >= 0 && std::cmp_less(target, scene_count);
             });
 
         std::ranges::transform(
             valid, std::back_inserter(rows), [&room](const int target) {
-                const std::size_t index = static_cast<std::size_t>(target);
+                const auto index = static_cast<std::size_t>(target);
 
                 return menu_option_row{
                     .label = std::string(room.map.scenes[index].name),
@@ -150,7 +150,6 @@ void build_expression_rows(const play::room &room,
 
     std::ranges::transform(
         std::views::iota(std::size_t{0}, self->character.expressions.size()),
-
         std::back_inserter(rows), [self, active](std::size_t index) {
             return menu_option_row{
                 .label = self->character.expressions[index].name,
@@ -167,7 +166,6 @@ void build_tone_rows(const play_state &state,
                      std::vector<menu_option_row> &rows) {
     std::ranges::transform(
         std::views::iota(std::size_t{0}, data::tts_tone_values.size()),
-
         std::back_inserter(rows), [tone = state.tone](std::size_t index) {
             const auto value = data::tts_tone_values[index];
 
@@ -192,7 +190,6 @@ void build_preset_rows(const play::room &room,
 
     std::ranges::transform(
         std::views::iota(std::size_t{0}, self->character.presets.size()),
-
         std::back_inserter(rows), [self](std::size_t index) {
             return menu_option_row{.label = self->character.presets[index].name,
                                    .id =
@@ -216,19 +213,18 @@ void build_teleport_rows(const play::room &room,
         const std::string_view player_label =
             player.info.virtual_role != 0
                 ? engine::i18n::tr(engine::i18n::key::roleUnclaimed)
-                : net::wire_text(player.info.nickname, net::name_capacity);
+                : net::wire_text(player.info.nickname);
 
-        char label[net::name_capacity * 2] = {};
+        std::array<char, net::name_capacity * 2> label{};
 
         const std::string format{
             engine::i18n::tr(engine::i18n::key::playTeleportTarget)};
 
-        SDL_snprintf(label, sizeof(label), format.c_str(), character.c_str(),
-                     std::string(player_label).c_str());
+        SDL_snprintf(label.data(), label.size(), format.c_str(),
+                     character.c_str(), std::string(player_label).c_str());
 
         rows.push_back(
-
-            {.label = label,
+            {.label = label.data(),
              .id = widget_key("play-teleport-option", player.info.id),
              .kind = menu_option_kind::Teleport,
              .value = player.info.id});
@@ -338,7 +334,6 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
     }
 
     state.menu_rows.push_back(
-
         {.label = std::string(engine::i18n::tr(engine::i18n::key::menuClose)),
          .id = widget_key("play-option-close")});
 
@@ -394,8 +389,8 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
 
     const std::vector<menu_option_row> &rows = state.menu_rows;
 
-    const float screen_width = static_cast<float>(frame.dp_width);
-    const float screen_height = static_cast<float>(frame.dp_height);
+    const auto screen_width = static_cast<float>(frame.dp_width);
+    const auto screen_height = static_cast<float>(frame.dp_height);
 
     const float width = std::clamp(state.menu_rows_width + option_padding,
                                    screen_width * options_minimum_share,
@@ -409,8 +404,10 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
     const float height =
         std::min(content_height, screen_height * options_maximum_height_share);
 
-    const rect container{(screen_width - width) * 0.5f,
-                         (screen_height - height) * 0.5f, width, height};
+    const rect container{.x = (screen_width - width) * 0.5f,
+                         .y = (screen_height - height) * 0.5f,
+                         .w = width,
+                         .h = height};
 
     const widget_id scroll_id = widget_key("play-options-scroll");
 
@@ -420,7 +417,8 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
     float y = container.y + option_margin - offset;
 
     for (const menu_option_row &row : rows) {
-        const rect box{container.x, y, width, option_height};
+        const rect box{
+            .x = container.x, .y = y, .w = width, .h = option_height};
 
         if (box.bottom() >= container.y && box.y <= container.bottom()) {
             button_style style;
@@ -442,8 +440,9 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         y += option_pitch;
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, container,
-                                {content_height, offset}, opacity);
+    engine::ui::scroll_area_end(
+        frame, scroll_id, container,
+        {.content_height = content_height, .offset = offset}, opacity);
 }
 } // namespace
 

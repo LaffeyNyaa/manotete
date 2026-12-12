@@ -66,10 +66,9 @@ void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
 namespace voice_detail {
 namespace {
 void mark_settled(voice_runtime &runtime, const std::string &path) {
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
-    if (std::find(runtime.settled.begin(), runtime.settled.end(), path) ==
-        runtime.settled.end()) {
+    if (std::ranges::find(runtime.settled, path) == runtime.settled.end()) {
         runtime.settled.push_back(path);
     }
 }
@@ -92,7 +91,7 @@ void push_chunk(voice_runtime &runtime, const voice_request &request,
     apply_voice_normalizer(runtime.voice_loudness, chunk.samples,
                            chunk.sample_rate);
 
-    const std::lock_guard<std::mutex> lock(runtime.mutex);
+    const std::scoped_lock lock(runtime.mutex);
 
     if (runtime.stopping) {
         return;
@@ -125,9 +124,7 @@ bool translate_stage(voice_runtime &runtime, engine::inference::bridge *model,
              model->translate(
                  request.text, request.target_language, request.terms.data(),
                  request.terms.size(),
-                 [&runtime]() { return runtime.is_cancelled(); },
-
-                 out_text) &&
+                 [&runtime]() { return runtime.is_cancelled(); }, out_text) &&
              !out_text.empty();
     }
 
@@ -155,11 +152,7 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
     const bool synthesized = synthesize_online(
         *runtime.online_client, runtime.online_config, speech, voice_id,
         request.target_language.empty() ? std::string{} : request.language,
-
-        request.tone,
-
-        [&runtime]() { return runtime.is_cancelled(); },
-
+        request.tone, [&runtime]() { return runtime.is_cancelled(); },
         [&runtime, &request, &sample_rate,
          &emitted](std::vector<std::int16_t> pcm, std::uint32_t rate) {
             sample_rate = rate;
@@ -178,9 +171,9 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
 void record_failure(voice_runtime &runtime, const std::string &path,
                     const std::string &reason) {
     {
-        const std::lock_guard<std::mutex> lock(runtime.mutex);
+        const std::scoped_lock lock(runtime.mutex);
 
-        if (std::find(runtime.failures.begin(), runtime.failures.end(), path) !=
+        if (std::ranges::find(runtime.failures, path) !=
             runtime.failures.end()) {
             return;
         }
@@ -213,14 +206,14 @@ std::string ensure_cloned(voice_runtime &runtime, const std::string &path) {
 
 void emit_status(voice_runtime &runtime, const voice_request &request,
                  voice_status status) {
-    const std::lock_guard<std::mutex> lock(runtime.mutex);
+    const std::scoped_lock lock(runtime.mutex);
 
     if (runtime.statuses.size() >= status_capacity) {
         runtime.statuses.pop_front();
     }
 
-    runtime.statuses.push_back(
-        voice_status_event{request.speaker, request.scene, status});
+    runtime.statuses.push_back(voice_status_event{
+        .speaker = request.speaker, .scene = request.scene, .status = status});
 }
 
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
@@ -236,7 +229,6 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                 *runtime.online_client, runtime.online_config,
                 request.speaker_path, runtime.voice_ids,
                 [&runtime]() { return runtime.is_cancelled(); }, nullptr,
-
                 request.reference_id);
         } else {
             voice_id = ensure_cloned(runtime, request.speaker_path);

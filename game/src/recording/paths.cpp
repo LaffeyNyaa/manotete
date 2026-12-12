@@ -61,7 +61,7 @@ std::string sanitize_component(const std::string &value, const char *fallback) {
 }
 
 template <int Width> std::string pad_number(std::int64_t value) {
-    constexpr std::size_t width = static_cast<std::size_t>(Width);
+    constexpr auto width = static_cast<std::size_t>(Width);
 
     std::string text = std::to_string(value);
 
@@ -131,11 +131,10 @@ std::string unique_recording_name(const std::string &root,
     const std::vector<std::string> directories = existing_directories(root);
 
     const auto taken = [&directories](const std::string &candidate) {
-        return std::any_of(directories.begin(), directories.end(),
-                           [&candidate](const std::string &existing) {
-                               return SDL_strcasecmp(existing.c_str(),
-                                                     candidate.c_str()) == 0;
-                           });
+        return std::ranges::any_of(
+            directories, [&candidate](const std::string &existing) {
+                return SDL_strcasecmp(existing.c_str(), candidate.c_str()) == 0;
+            });
     };
 
     if (!taken(base)) {

@@ -45,10 +45,13 @@ class _Unit:
 
 @dataclasses.dataclass
 class _Blocks:
-    """Which line edges open or close a control statement or a definition body."""
+    """Which line edges open or close a block, plus the body-shape facts."""
 
     opens: dict[int, str] = dataclasses.field(default_factory=dict)
     closes: dict[int, str] = dataclasses.field(default_factory=dict)
+    continuations: set[int] = dataclasses.field(default_factory=set)
+    pairs: list[tuple[int, int, bool]] = dataclasses.field(default_factory=list)
+    tight: dict[int, int] = dataclasses.field(default_factory=dict)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -194,4 +197,5 @@ class _Cursor:
     regions: list[int] = dataclasses.field(default_factory=list)
     units: list[tuple[int, int]] = dataclasses.field(default_factory=list)
     frames: list[str] = dataclasses.field(default_factory=list)
+    body_stack: list[tuple[int, bool]] = dataclasses.field(default_factory=list)
     blocks: _Blocks = dataclasses.field(default_factory=_Blocks)

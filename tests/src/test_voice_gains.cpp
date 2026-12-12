@@ -34,8 +34,8 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
 
     SECTION("volume scales the equal power centre gain") {
         for (const float volume : {1.0f, 0.5f}) {
-            const voice_gains g =
-                compute_voice_gains(listener, {listener, 0.0f}, volume);
+            const voice_gains g = compute_voice_gains(
+                listener, {.position = listener, .yaw = 0.0f}, volume);
 
             REQUIRE(g.left == Catch::Approx(volume * centre).margin(1e-6f));
             REQUIRE(g.right == Catch::Approx(g.left).margin(1e-6f));
@@ -43,14 +43,14 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     }
 
     SECTION("distance attenuates linearly") {
-        const std::pair<position, float> cases[] = {
+        const std::array cases = std::to_array<std::pair<position, float>>({
             {make_position(0.0f, 0.0f, 2.5f), 0.5f},
             {make_position(0.0f, 1.0f, 0.0f), 0.8f},
-        };
+        });
 
         for (const auto &[source, factor] : cases) {
-            const voice_gains g =
-                compute_voice_gains(source, {listener, 0.0f}, 1.0f);
+            const voice_gains g = compute_voice_gains(
+                source, {.position = listener, .yaw = 0.0f}, 1.0f);
 
             REQUIRE(g.left == Catch::Approx(factor * centre).margin(1e-6f));
         }
@@ -59,8 +59,8 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     SECTION("a source at or beyond the maximum distance is silent") {
         for (const position source : {make_position(5.0f, 0.0f, 0.0f),
                                       make_position(8.0f, 0.0f, 0.0f)}) {
-            const voice_gains g =
-                compute_voice_gains(source, {listener, 0.0f}, 1.0f);
+            const voice_gains g = compute_voice_gains(
+                source, {.position = listener, .yaw = 0.0f}, 1.0f);
 
             REQUIRE(g.left == Catch::Approx(0.0f));
             REQUIRE(g.right == Catch::Approx(0.0f));
@@ -76,27 +76,30 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
 
         for (const position source : {make_position(0.0f, 3.0f, 0.0f),
                                       make_position(0.0f, -3.0f, 0.0f)}) {
-            const voice_gains g =
-                compute_voice_gains(source, {listener, 0.0f}, 1.0f);
+            const voice_gains g = compute_voice_gains(
+                source, {.position = listener, .yaw = 0.0f}, 1.0f);
 
             REQUIRE(g.left == 0.0f);
             REQUIRE(g.right == 0.0f);
         }
 
-        const voice_gains near = compute_voice_gains(
-            make_position(0.0f, 0.5f, 0.0f), {listener, 0.0f}, 1.0f);
+        const voice_gains near =
+            compute_voice_gains(make_position(0.0f, 0.5f, 0.0f),
+                                {.position = listener, .yaw = 0.0f}, 1.0f);
 
         REQUIRE(near.left > 0.0f);
     }
 
     SECTION("the mix pans toward the source side") {
-        const voice_gains right = compute_voice_gains(
-            make_position(2.0f, 0.0f, 0.0f), {listener, 0.0f}, 1.0f);
+        const voice_gains right =
+            compute_voice_gains(make_position(2.0f, 0.0f, 0.0f),
+                                {.position = listener, .yaw = 0.0f}, 1.0f);
 
         REQUIRE(right.right > right.left);
 
-        const voice_gains left = compute_voice_gains(
-            make_position(-2.0f, 0.0f, 0.0f), {listener, 0.0f}, 1.0f);
+        const voice_gains left =
+            compute_voice_gains(make_position(-2.0f, 0.0f, 0.0f),
+                                {.position = listener, .yaw = 0.0f}, 1.0f);
 
         REQUIRE(left.left > left.right);
     }
@@ -109,16 +112,25 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
         clip chunk;
         chunk.sample_rate = 0;
         chunk.samples = {0.5f};
-        append_voice(s, {1, 7}, chunk, origin, true, owner);
+
+        append_voice(s, {.speaker = 1, .utterance = 7}, chunk, origin, true,
+                     owner);
+
         REQUIRE(s.channels.empty());
         chunk.sample_rate = 48000;
-        append_voice(s, {1, 7}, chunk, origin, false, owner);
+
+        append_voice(s, {.speaker = 1, .utterance = 7}, chunk, origin, false,
+                     owner);
+
         REQUIRE(s.channels.size() == 1);
         REQUIRE(s.channels.front().utterances.size() == 1);
         REQUIRE_FALSE(s.channels.front().utterances.front().ended);
         clip closing;
         closing.sample_rate = 0;
-        append_voice(s, {1, 7}, closing, origin, true, owner);
+
+        append_voice(s, {.speaker = 1, .utterance = 7}, closing, origin, true,
+                     owner);
+
         REQUIRE(s.channels.front().utterances.front().ended);
     }
 
@@ -129,7 +141,10 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
         clip chunk;
         chunk.sample_rate = 48000;
         chunk.samples = {0.5f};
-        append_voice(s, {1, 7}, chunk, {.position = listener}, false, &s);
+
+        append_voice(s, {.speaker = 1, .utterance = 7}, chunk,
+                     {.position = listener}, false, &s);
+
         const voice_utterance &u = s.channels.front().utterances.front();
         REQUIRE(u.target.left == Catch::Approx(0.5f * centre).margin(1e-6f));
         REQUIRE(u.target.right == Catch::Approx(u.target.left).margin(1e-6f));
@@ -143,14 +158,19 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
 
         const voice_pose upstairs = {
             .position = make_position(0.0f, 1.6f, 0.0f),
-            .context = pack_voice_context({1, false}),
+            .context = pack_voice_context({.scene = 1, .indoor_echo = false}),
         };
 
-        s.listener_context = pack_voice_context({0, false});
+        s.listener_context =
+            pack_voice_context({.scene = 0, .indoor_echo = false});
+
         clip chunk;
         chunk.sample_rate = 48000;
         chunk.samples = {0.5f};
-        append_voice(s, {1, 7}, chunk, upstairs, false, &s);
+
+        append_voice(s, {.speaker = 1, .utterance = 7}, chunk, upstairs, false,
+                     &s);
+
         const voice_utterance &u = s.channels.front().utterances.front();
         REQUIRE(u.target.left == 0.0f);
         REQUIRE(u.target.right == 0.0f);

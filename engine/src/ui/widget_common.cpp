@@ -61,7 +61,7 @@ void drop_idle_selection(widget_state &state, bool focused) {
 }
 
 text_selection selection_span(std::size_t caret, std::size_t anchor) {
-    return {std::min(caret, anchor), std::max(caret, anchor)};
+    return {.begin = std::min(caret, anchor), .end = std::max(caret, anchor)};
 }
 
 bool erase_selected_text(std::string &text, std::size_t &caret,
@@ -184,12 +184,13 @@ caret_paint caret_paint_of(frame_state &frame, widget_state &state,
         frame, state, focused || clicked, selecting,
         clicked || typed || !frame.composition.empty() || caret_restart(frame));
 
-    return {selecting, blink};
+    return {.selecting = selecting, .blink = blink};
 }
 
 void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
                       bool focused, bool enabled, float alpha) {
-    frame.approach(state.focus, {focused ? 1.0f : 0.0f, hover_speed});
+    frame.approach(state.focus,
+                   {.target = focused ? 1.0f : 0.0f, .speed = hover_speed});
 
     frame.draw->fill_rounded(
         box,

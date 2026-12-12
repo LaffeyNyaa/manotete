@@ -71,7 +71,7 @@ struct replay_timeline::impl {
 
     void reset_cursors(std::uint64_t time_ms);
 
-    std::uint64_t start_of(std::size_t event_index) const;
+    [[nodiscard]] std::uint64_t start_of(std::size_t event_index) const;
 
     void preload(const play::room &room, std::size_t event);
 
@@ -110,7 +110,7 @@ void replay_timeline::impl::accept_result(voice_decode_result &result,
         return;
     }
 
-    const auto queued = std::find(pending.begin(), pending.end(), result.event);
+    const auto queued = std::ranges::find(pending, result.event);
 
     if (queued != pending.end()) {
         pending.erase(queued);
@@ -154,11 +154,10 @@ void replay_timeline::impl::accept_result(voice_decode_result &result,
 }
 
 void replay_timeline::impl::reset_cursors(std::uint64_t time_ms) {
-    const auto first =
-        std::upper_bound(schedule.begin(), schedule.end(), time_ms,
-                         [this](std::uint64_t value, std::size_t index) {
-                             return value < start_of(index);
-                         });
+    const auto first = std::ranges::upper_bound(
+        schedule, time_ms, [this](std::uint64_t value, std::size_t index) {
+            return value < start_of(index);
+        });
 
     preload_cursor = static_cast<std::size_t>(first - schedule.begin());
     start_cursor = preload_cursor;
@@ -171,8 +170,7 @@ std::uint64_t replay_timeline::impl::start_of(std::size_t event_index) const {
 void replay_timeline::impl::preload(const play::room &room,
                                     std::size_t event_index) {
     if (ready.contains(event_index) || due.contains(event_index) ||
-        std::find(pending.begin(), pending.end(), event_index) !=
-            pending.end()) {
+        std::ranges::find(pending, event_index) != pending.end()) {
         return;
     }
 
@@ -232,8 +230,7 @@ void replay_timeline::impl::start_voice(const play::room &room,
 
     // A decode already queued still delivers the clip, so the utterance is due
     // whether this call queued it or an earlier one did.
-    if (std::find(pending.begin(), pending.end(), event_index) !=
-            pending.end() ||
+    if (std::ranges::find(pending, event_index) != pending.end() ||
         submit(event_index, path, false, 0)) {
         due[event_index] = true;
     }
@@ -314,8 +311,8 @@ void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
 
     while (impl_->start_cursor < impl_->schedule.size() &&
            impl_->start_of(impl_->schedule[impl_->start_cursor]) <= time_ms) {
-        impl_->start_voice(room,
-                           {impl_->schedule[impl_->start_cursor], time_ms});
+        impl_->start_voice(room, {.event = impl_->schedule[impl_->start_cursor],
+                                  .time_ms = time_ms});
 
         ++impl_->start_cursor;
     }
@@ -323,7 +320,6 @@ void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
     impl_->voice_ends.erase(
         std::remove_if(impl_->voice_ends.begin(), impl_->voice_ends.end(),
                        [time_ms](std::uint64_t end) { return end <= time_ms; }),
-
         impl_->voice_ends.end());
 }
 

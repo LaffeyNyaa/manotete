@@ -12,15 +12,14 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
-namespace manotete::game::net {
-namespace server_detail {
+namespace manotete::game::net::server_detail {
 void handle_broadcast(server_state &state, server_peer &peer,
                       const message_broadcast &broadcast) {
     if (!peer.ingame || !peer.admin) {
         return;
     }
 
-    const std::string text{wire_text(broadcast.text, chat_capacity)};
+    const std::string text{wire_text(broadcast.text)};
 
     if (text.empty()) {
         return;
@@ -40,7 +39,7 @@ void handle_broadcast(server_state &state, server_peer &peer,
     }
 
     message_broadcast message{};
-    wire_copy(message.text, sizeof(message.text), text);
+    wire_copy(message.text, text);
     state.broadcast(msg::Broadcast, &message, sizeof(message), true);
 
     /** A broadcast is a room-wide utterance: it ignores every scene's existing
@@ -66,5 +65,4 @@ void handle_broadcast(server_state &state, server_peer &peer,
 
     engine::core::log_info(engine::i18n::key::logBroadcastSent, text.c_str());
 }
-} // namespace server_detail
-} // namespace manotete::game::net
+} // namespace manotete::game::net::server_detail

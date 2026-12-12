@@ -9,7 +9,7 @@ class cancel_registry {
         userdata_ = userdata;
     }
 
-    bool cancelled() const {
+    [[nodiscard]] bool cancelled() const {
         return callback_ != nullptr && callback_(userdata_);
     }
 

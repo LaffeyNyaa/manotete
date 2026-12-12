@@ -129,7 +129,6 @@ void request_probe(server_state &state, std::size_t map_index) {
             } catch (const std::exception &) {
                 milliseconds = 0;
             }
-
             slot->store(milliseconds, std::memory_order_release);
         });
     }
@@ -175,7 +174,7 @@ void advance_room_music(server_state &state) {
     }
 
     session &session_data = *state.owner;
-    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     if (state.music_index == no_music_index) {
         if (now - state.music_retry_ticks >= playlist_retry_interval_ms) {

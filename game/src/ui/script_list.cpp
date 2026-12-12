@@ -65,8 +65,8 @@ bool list_row(frame_state &frame, const widget_id &id, const rect &box,
                        theme::stroke);
 
     frame.text->draw(
-        *frame.draw, text, {box.x + 13.0f, box.y, box.w - 26.0f, box.h},
-
+        *frame.draw, text,
+        {.x = box.x + 13.0f, .y = box.y, .w = box.w - 26.0f, .h = box.h},
         engine::ui::make_text_style(theme::body_size, theme::body_text,
                                     text_align::Left, box.h));
 
@@ -78,7 +78,6 @@ void clamp_selection(core::state &game) {
 
     if (count == 0) {
         game.script_editor.script_index = 0;
-
         return;
     }
 
@@ -154,9 +153,11 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
         style.primary = index == labels.size() - 1;
         style.disabled = !available && index != 0 && index != 4;
 
-        const rect box{area.x +
-                           static_cast<float>(index) * (width + action_gap),
-                       top, width, total};
+        const rect box{.x = area.x +
+                            static_cast<float>(index) * (width + action_gap),
+                       .y = top,
+                       .w = width,
+                       .h = total};
 
         if (!engine::ui::button(frame, widget_key("script-action", index), box,
                                 labels[index], style)) {
@@ -262,8 +263,7 @@ void draw_script_list(core::state &game) {
     if (scripts.empty()) {
         frame.text->draw(
             *frame.draw, engine::i18n::tr(engine::i18n::key::scriptListEmpty),
-            {content.x, content.y, content.w, empty_line},
-
+            {.x = content.x, .y = content.y, .w = content.w, .h = empty_line},
             engine::ui::make_text_style(theme::body_size, theme::secondary,
                                         text_align::Left, empty_line));
     } else {
@@ -276,10 +276,11 @@ void draw_script_list(core::state &game) {
             frame, widget_key("script-rows"), content, content_height);
 
         for (std::size_t index = 0; index < scripts.size(); ++index) {
-            const rect row{content.x,
-                           content.y + 1.0f - offset +
-                               static_cast<float>(index) * step,
-                           content.w, row_height};
+            const rect row{.x = content.x,
+                           .y = content.y + 1.0f - offset +
+                                static_cast<float>(index) * step,
+                           .w = content.w,
+                           .h = row_height};
 
             if (row.bottom() < content.y || row.y > content.bottom()) {
                 continue;
@@ -293,8 +294,9 @@ void draw_script_list(core::state &game) {
             }
         }
 
-        engine::ui::scroll_area_end(frame, widget_key("script-rows"), content,
-                                    {content_height, offset});
+        engine::ui::scroll_area_end(
+            frame, widget_key("script-rows"), content,
+            {.content_height = content_height, .offset = offset});
     }
 
     clamp_selection(game);

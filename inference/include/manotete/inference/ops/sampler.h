@@ -42,7 +42,7 @@ class sampler {
     void apply(const float *logits);
 
     /** -1 before the first apply. */
-    std::int32_t token() const;
+    [[nodiscard]] std::int32_t token() const;
 
     /** Feeds a produced token back into the repetition penalty history. */
     void accept(std::int32_t token);

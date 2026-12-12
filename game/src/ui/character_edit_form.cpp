@@ -106,11 +106,12 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     frame.draw->push_clip(content);
 
     frame.text->draw(*frame.draw, text,
-
-                     {content.x - state.scroll, content.y,
-                      content.w + state.scroll, content.h},
-
+                     {.x = content.x - state.scroll,
+                      .y = content.y,
+                      .w = content.w + state.scroll,
+                      .h = content.h},
                      style);
+
     frame.draw->pop_clip();
 }
 
@@ -286,34 +287,36 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     const widget_id humanoid_row_id = widget_key("char-humanoid-row");
 
     if (engine::ui::pressable(frame, humanoid_row_id,
-
-                              {content.x, metrics.humanoid_top, content.w,
-                               engine::ui::row_height},
-
+                              {.x = content.x,
+                               .y = metrics.humanoid_top,
+                               .w = content.w,
+                               .h = engine::ui::row_height},
                               frame.state(humanoid_row_id), true)) {
         entry.humanoid = !entry.humanoid;
         game.data->character_save(entry);
     }
 
-    engine::ui::checkbox(
-        frame, widget_key("char-humanoid"),
-
-        {humanoid_row.control.x,
-         metrics.humanoid_top + (engine::ui::row_height - checkbox_size) * 0.5f,
-         checkbox_size, checkbox_size},
-
-        entry.humanoid);
+    engine::ui::checkbox(frame, widget_key("char-humanoid"),
+                         {.x = humanoid_row.control.x,
+                          .y = metrics.humanoid_top +
+                               (engine::ui::row_height - checkbox_size) * 0.5f,
+                          .w = checkbox_size,
+                          .h = checkbox_size},
+                         entry.humanoid);
 
     const float terms_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::terms)) +
         side_button_extra;
 
-    const rect tts_box{tts_row.control.x, metrics.tts_top,
-                       tts_row.control.w - terms_width - channel_gap,
-                       engine::ui::row_height};
+    const rect tts_box{.x = tts_row.control.x,
+                       .y = metrics.tts_top,
+                       .w = tts_row.control.w - terms_width - channel_gap,
+                       .h = engine::ui::row_height};
 
-    const rect terms_box{tts_row.control.right() - terms_width, metrics.tts_top,
-                         terms_width, engine::ui::row_height};
+    const rect terms_box{.x = tts_row.control.right() - terms_width,
+                         .y = metrics.tts_top,
+                         .w = terms_width,
+                         .h = engine::ui::row_height};
 
     const widget_id tts_id = widget_key("dd-tts");
 
@@ -334,7 +337,8 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     if (dropdown_visible(frame, gender_id, view.gender_open)) {
         const std::vector<std::string> options = gender_options();
 
-        dropdown_state gender{view.gender_open, view.gender_index};
+        dropdown_state gender{.open = view.gender_open,
+                              .selected = view.gender_index};
 
         if (dropdown_animated(frame, gender_id, gender_row.control, options,
                               gender) >= 0) {
@@ -349,7 +353,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     if (dropdown_visible(frame, tts_id, view.tts_open)) {
         const std::vector<std::string> options = tts_options();
 
-        dropdown_state tts{view.tts_open, view.tts_index};
+        dropdown_state tts{.open = view.tts_open, .selected = view.tts_index};
 
         if (dropdown_animated(frame, tts_id, tts_box, options, tts) >= 0) {
             entry.speech_language =

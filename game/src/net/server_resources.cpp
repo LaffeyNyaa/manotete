@@ -18,7 +18,7 @@
 namespace manotete::game::net {
 server_catalog_entry *
 server_state::catalog_add(const message_upload_offer &offer) {
-    const std::string_view rel = wire_text(offer.rel, rel_capacity);
+    const std::string_view rel = wire_text(offer.rel);
 
     if (rel.empty()) {
         return nullptr;
@@ -26,7 +26,7 @@ server_state::catalog_add(const message_upload_offer &offer) {
 
     for (server_catalog_entry &entry : catalog) {
         if (entry.owner == offer.owner && entry.rel == rel) {
-            std::memcpy(entry.hash.data(), offer.hash, hash_size);
+            entry.hash = offer.hash;
             entry.size = offer.size;
             entry.kind = offer.kind;
             return &entry;
@@ -34,7 +34,7 @@ server_state::catalog_add(const message_upload_offer &offer) {
     }
 
     server_catalog_entry entry;
-    std::memcpy(entry.hash.data(), offer.hash, hash_size);
+    entry.hash = offer.hash;
     entry.size = offer.size;
     entry.owner = offer.owner;
     entry.kind = offer.kind;
@@ -43,8 +43,7 @@ server_state::catalog_add(const message_upload_offer &offer) {
     return &catalog.back();
 }
 
-server_resource *
-server_state::resource_find(const std::uint8_t hash[hash_size]) {
+server_resource *server_state::resource_find(const std::uint8_t *hash) {
     for (server_resource &resource : resources) {
         if (hash_equals(resource.hash.data(), hash)) {
             return &resource;
@@ -55,7 +54,7 @@ server_state::resource_find(const std::uint8_t hash[hash_size]) {
 }
 
 const server_resource *
-server_state::resource_find(const std::uint8_t hash[hash_size]) const {
+server_state::resource_find(const std::uint8_t *hash) const {
     for (const server_resource &resource : resources) {
         if (hash_equals(resource.hash.data(), hash)) {
             return &resource;
@@ -65,9 +64,9 @@ server_state::resource_find(const std::uint8_t hash[hash_size]) const {
     return nullptr;
 }
 
-server_resource *
-server_state::resource_ensure(const std::uint8_t hash[hash_size],
-                              std::uint32_t size, std::string_view rel) {
+server_resource *server_state::resource_ensure(const std::uint8_t *hash,
+                                               std::uint32_t size,
+                                               std::string_view rel) {
     if (server_resource *existing = resource_find(hash)) {
         return existing;
     }
@@ -96,7 +95,7 @@ void server_state::announce_available(server_resource &resource) {
     resource.announced = true;
 
     message_resource_ready message{};
-    std::memcpy(message.hash, resource.hash.data(), hash_size);
+    message.hash = resource.hash;
 
     broadcast(msg::ResourceReady, &message, sizeof(message), false);
 }
@@ -106,14 +105,14 @@ void server_state::send_catalog(std::uint32_t peer_id) {
         const server_resource *resource = resource_find(entry.hash.data());
 
         message_catalog_entry message{};
-        std::memcpy(message.hash, entry.hash.data(), hash_size);
+        message.hash = entry.hash;
         message.size = entry.size;
         message.owner = entry.owner;
         message.kind = entry.kind;
 
         message.available = resource != nullptr && resource->available ? 1 : 0;
 
-        wire_copy(message.rel, sizeof(message.rel), entry.rel);
+        wire_copy(message.rel, entry.rel);
         send(peer_id, msg::CatalogEntry, &message, sizeof(message));
     }
 
@@ -125,7 +124,7 @@ void server_state::send_catalog(std::uint32_t peer_id) {
 namespace server_detail {
 void handle_offer(server_state &state, server_peer &peer,
                   const message_upload_offer &offer) {
-    if (!peer.hello || wire_text(offer.rel, sizeof(offer.rel)).empty()) {
+    if (!peer.hello || wire_text(offer.rel).empty()) {
         return;
     }
 
@@ -175,12 +174,12 @@ void handle_offer(server_state &state, server_peer &peer,
     const server_resource *resource = state.resource_find(entry->hash.data());
 
     message_catalog_entry message{};
-    std::memcpy(message.hash, entry->hash.data(), hash_size);
+    message.hash = entry->hash;
     message.size = entry->size;
     message.owner = entry->owner;
     message.kind = entry->kind;
     message.available = resource != nullptr && resource->available ? 1 : 0;
-    wire_copy(message.rel, sizeof(message.rel), entry->rel);
+    wire_copy(message.rel, entry->rel);
     state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
 }
 } // namespace server_detail
@@ -191,11 +190,11 @@ bool register_local_offer(session &session_data, server_state &state,
                           const std::array<std::uint8_t, hash_size> &digest,
                           bool owned) {
     message_upload_offer offer{};
-    std::copy(digest.begin(), digest.end(), offer.hash);
+    offer.hash = digest;
     offer.size = size;
     offer.owner = 0;
     offer.kind = static_cast<std::uint8_t>(kind);
-    wire_copy(offer.rel, sizeof(offer.rel), rel);
+    wire_copy(offer.rel, rel);
 
     server_catalog_entry *entry = state.catalog_add(offer);
 
@@ -221,12 +220,12 @@ bool register_local_offer(session &session_data, server_state &state,
     }
 
     message_catalog_entry message{};
-    std::memcpy(message.hash, entry->hash.data(), hash_size);
+    message.hash = entry->hash;
     message.size = entry->size;
     message.owner = entry->owner;
     message.kind = entry->kind;
     message.available = resource->available ? 1 : 0;
-    wire_copy(message.rel, sizeof(message.rel), entry->rel);
+    wire_copy(message.rel, entry->rel);
     state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
 
     return true;

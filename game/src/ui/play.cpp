@@ -235,10 +235,10 @@ void draw_play_loading(frame_state &frame) {
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
     label(frame,
-
-          {0.0f, static_cast<float>(frame.dp_height) * 0.5f - 20.0f,
-           static_cast<float>(frame.dp_width), 40.0f},
-
+          {.x = 0.0f,
+           .y = static_cast<float>(frame.dp_height) * 0.5f - 20.0f,
+           .w = static_cast<float>(frame.dp_width),
+           .h = 40.0f},
           engine::i18n::tr(engine::i18n::key::loadingTitle), 20,
           engine::ui::theme::secondary, engine::ui::text_align::Center);
 
@@ -390,7 +390,7 @@ void draw_play(core::state &game) {
     }
 
     if (confirmation_visible()) {
-        frame.popups.push_back(
+        frame.popups.emplace_back(
             [&game, &frame,
              interactive = game.return_menu_confirm_open && !blocked] {
                 draw_return_menu_confirmation(game, frame, interactive);

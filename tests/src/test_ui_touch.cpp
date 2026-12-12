@@ -15,8 +15,8 @@ TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {
     SECTION("a tap below the threshold is not a drag") {
         state value;
         touch_gesture output;
-        down(value, 1, {100.0f, 100.0f}, 0);
-        move(value, 1, {104.0f, 102.0f});
+        down(value, 1, {.x = 100.0f, .y = 100.0f}, 0);
+        move(value, 1, {.x = 104.0f, .y = 102.0f});
         begin_frame(value, 50, output);
         REQUIRE_FALSE(output.panning);
         up(value, 1);
@@ -27,8 +27,8 @@ TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {
     SECTION("a drag pans by the travelled delta and suppresses the click") {
         state value;
         touch_gesture output;
-        down(value, 1, {100.0f, 100.0f}, 0);
-        move(value, 1, {130.0f, 120.0f});
+        down(value, 1, {.x = 100.0f, .y = 100.0f}, 0);
+        move(value, 1, {.x = 130.0f, .y = 120.0f});
         begin_frame(value, 50, output);
         REQUIRE(output.panning);
         REQUIRE(output.pan_delta.x == 30.0f);
@@ -40,14 +40,14 @@ TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {
     SECTION("a long press fires once and movement cancels it") {
         state value;
         touch_gesture output;
-        down(value, 1, {100.0f, 100.0f}, 0);
+        down(value, 1, {.x = 100.0f, .y = 100.0f}, 0);
         begin_frame(value, 500, output);
         REQUIRE(output.long_pressed);
         begin_frame(value, 700, output);
         REQUIRE_FALSE(output.long_pressed);
         up(value, 1);
-        down(value, 1, {100.0f, 100.0f}, 720);
-        move(value, 1, {130.0f, 100.0f});
+        down(value, 1, {.x = 100.0f, .y = 100.0f}, 720);
+        move(value, 1, {.x = 130.0f, .y = 100.0f});
         begin_frame(value, 1320, output);
         REQUIRE(output.panning);
         REQUIRE_FALSE(output.long_pressed);

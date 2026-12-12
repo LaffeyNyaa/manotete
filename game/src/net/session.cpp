@@ -69,7 +69,7 @@ void advance_history_voice(session &session_data) {
 } // namespace
 
 void session::update() {
-    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     if (last_ticks == 0) {
         last_ticks = now;
@@ -160,7 +160,6 @@ void session::update() {
             now - connect_started > thumbnail_grace_ms &&
             resources->find_hash(thumbnail_hash.data()) < 0) {
             thumbnail_warned = true;
-
             engine::core::log_warning(engine::i18n::key::logThumbnailMissing);
         }
 
@@ -310,12 +309,12 @@ session::~session() {
     hashes.reset();
 
     {
-        const std::lock_guard<std::mutex> lock(offer_mutex);
+        const std::scoped_lock lock(offer_mutex);
         offer_done.clear();
     }
 
     {
-        const std::lock_guard<std::mutex> lock(boot_mutex);
+        const std::scoped_lock lock(boot_mutex);
         boot_done.clear();
     }
 

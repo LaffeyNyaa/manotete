@@ -71,10 +71,10 @@ class capture_journal {
     void finish(std::int64_t end_ms,
                 std::chrono::milliseconds fallback_duration);
 
-    bool finished() const;
+    [[nodiscard]] bool finished() const;
 
     /** Waits up to `timeout` for the save; false when it is still running. */
-    bool wait_finished(std::chrono::milliseconds timeout) const;
+    [[nodiscard]] bool wait_finished(std::chrono::milliseconds timeout) const;
 
   private:
     struct impl;

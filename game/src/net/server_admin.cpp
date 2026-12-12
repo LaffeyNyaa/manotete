@@ -8,8 +8,7 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
-namespace manotete::game::net {
-namespace server_detail {
+namespace manotete::game::net::server_detail {
 void handle_admin_login(server_state &state, server_peer &peer,
                         const message_admin_login &login) {
     const std::string_view configured = state.owner->admin_password;
@@ -17,8 +16,7 @@ void handle_admin_login(server_state &state, server_peer &peer,
     /** An empty configured password keeps the room shut instead of letting an
         empty wire field pass as a match. */
     const bool accepted =
-        !configured.empty() &&
-        wire_text(login.password, sizeof(login.password)) == configured;
+        !configured.empty() && wire_text(login.password) == configured;
 
     message_admin_result result{};
     result.ok = accepted ? 1 : 0;
@@ -53,5 +51,4 @@ void handle_kick(server_state &state, server_peer &peer,
     engine::core::log_info(engine::i18n::key::logPlayerKicked,
                            static_cast<unsigned long long>(target->id));
 }
-} // namespace server_detail
-} // namespace manotete::game::net
+} // namespace manotete::game::net::server_detail

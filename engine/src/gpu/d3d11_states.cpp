@@ -1,10 +1,12 @@
 #include "manotete/engine/gpu/d3d11_states.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <span>
 
 #include <SDL3/SDL.h>
 
@@ -33,47 +35,42 @@ UINT texel_bytes(texture_format format) {
     return format == texture_format::R8 ? 1u : 4u;
 }
 
-const vertex warmup_vertices[4] = {{0.0f,
-                                    0.0f,
-                                    0.0f,
-                                    0.0f,
-                                    {255, 255, 255, 0},
+const std::array<vertex, 4> warmup_vertices = {{
+    {.x = 0.0f,
+     .y = 0.0f,
+     .u = 0.0f,
+     .v = 0.0f,
+     .rgba = {255, 255, 255, 0},
+     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+     .stroke = 0.0f},
+    {.x = 800.0f,
+     .y = 0.0f,
+     .u = 1.0f,
+     .v = 0.0f,
+     .rgba = {255, 255, 255, 0},
+     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+     .stroke = 0.0f},
+    {.x = 800.0f,
+     .y = 600.0f,
+     .u = 1.0f,
+     .v = 1.0f,
+     .rgba = {255, 255, 255, 0},
+     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+     .stroke = 0.0f},
+    {.x = 0.0f,
+     .y = 600.0f,
+     .u = 0.0f,
+     .v = 1.0f,
+     .rgba = {255, 255, 255, 0},
+     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+     .stroke = 0.0f},
+}};
 
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    0.0f},
-
-                                   {800.0f,
-                                    0.0f,
-                                    1.0f,
-                                    0.0f,
-                                    {255, 255, 255, 0},
-
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    0.0f},
-
-                                   {800.0f,
-                                    600.0f,
-                                    1.0f,
-                                    1.0f,
-                                    {255, 255, 255, 0},
-
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    0.0f},
-
-                                   {0.0f,
-                                    600.0f,
-                                    0.0f,
-                                    1.0f,
-                                    {255, 255, 255, 0},
-
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    {0.0f, 0.0f, 0.0f, 0.0f},
-                                    0.0f}};
-
-constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
+constexpr std::array<std::uint32_t, 6> warmup_indices = {0, 1, 2, 0, 2, 3};
 } // namespace
 
 struct d3d11_states::impl {
@@ -98,7 +95,7 @@ struct d3d11_states::impl {
 
     pipeline current_pipeline = pipeline::None;
 
-    float clip_rect[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<float, 4> clip_rect = {0.0f, 0.0f, 0.0f, 0.0f};
     bool clip_set = false;
     bool text_mode = false;
 
@@ -110,16 +107,16 @@ struct d3d11_states::impl {
     void update_uniforms(ID3D11Buffer *buffer, const float *values);
 
     void upload_fragment_uniforms() {
-        const float values[8] = {clip_rect[0],
-                                 clip_rect[1],
-                                 clip_rect[2],
-                                 clip_rect[3],
-                                 text_mode ? 1.0f : 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f};
+        const std::array<float, 8> values = {clip_rect[0],
+                                             clip_rect[1],
+                                             clip_rect[2],
+                                             clip_rect[3],
+                                             text_mode ? 1.0f : 0.0f,
+                                             0.0f,
+                                             0.0f,
+                                             0.0f};
 
-        update_uniforms(fragment_uniforms, values);
+        update_uniforms(fragment_uniforms, values.data());
     }
 };
 
@@ -146,7 +143,6 @@ ID3D11DepthStencilState *d3d11_states::impl::create_depth_state() {
 
     if (FAILED(device->CreateDepthStencilState(&description, &created))) {
         core::log_error(i18n::key::logD3dDepthStencilStateFailed);
-
         return nullptr;
     }
 
@@ -209,7 +205,6 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
 
     if (FAILED(impl_->device->CreateBlendState(&blend, &impl_->blend))) {
         core::log_error(i18n::key::logD3dBlendStateFailed);
-
         return false;
     }
 
@@ -233,7 +228,6 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     if (FAILED(impl_->device->CreateRasterizerState(&rasterizer,
                                                     &impl_->rasterizer))) {
         core::log_error(i18n::key::logD3dRasterizerStateFailed);
-
         return false;
     }
 
@@ -251,11 +245,10 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
 
     if (FAILED(impl_->device->CreateSamplerState(&sampler, &impl_->sampler))) {
         core::log_error(i18n::key::logD3dSamplerStateFailed);
-
         return false;
     }
 
-    D3D11_INPUT_ELEMENT_DESC layout[6];
+    std::array<D3D11_INPUT_ELEMENT_DESC, 6> layout;
     layout[0].SemanticName = "TEXCOORD";
     layout[0].SemanticIndex = 0;
     layout[0].Format = DXGI_FORMAT_R32G32_FLOAT;
@@ -300,8 +293,8 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     layout[5].InstanceDataStepRate = 0;
 
     const HRESULT layout_result = impl_->device->CreateInputLayout(
-        layout, static_cast<UINT>(std::size(layout)), shaders::ui_vert_cso,
-        shaders::ui_vert_cso_size, &impl_->input_layout);
+        layout.data(), static_cast<UINT>(std::size(layout)),
+        shaders::ui_vert_cso, shaders::ui_vert_cso_size, &impl_->input_layout);
 
     if (FAILED(layout_result)) {
         core::log_error(i18n::key::logD3dInputLayoutFailed,
@@ -335,7 +328,6 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
                                            &impl_->vertex_uniforms))) {
         core::log_error(i18n::key::logUniformBuffersFailed);
-
         return false;
     }
 
@@ -344,7 +336,6 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
                                            &impl_->fragment_uniforms))) {
         core::log_error(i18n::key::logUniformBuffersFailed);
-
         return false;
     }
 
@@ -377,7 +368,6 @@ std::uintptr_t d3d11_states::texture_create(texture_format format,
     if (FAILED(
             impl_->device->CreateTexture2D(&description, &initial, &texture))) {
         core::log_error(i18n::key::logD3dTextureFailed, width, height);
-
         return 0;
     }
 
@@ -467,12 +457,12 @@ bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
 void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
                                ID3D11DepthStencilView *depth_stencil_view,
                                int pixel_width, int pixel_height) {
-    const D3D11_VIEWPORT viewport = {0.0f,
-                                     0.0f,
-                                     static_cast<float>(pixel_width),
-                                     static_cast<float>(pixel_height),
-                                     0.0f,
-                                     1.0f};
+    const D3D11_VIEWPORT viewport = {.TopLeftX = 0.0f,
+                                     .TopLeftY = 0.0f,
+                                     .Width = static_cast<float>(pixel_width),
+                                     .Height = static_cast<float>(pixel_height),
+                                     .MinDepth = 0.0f,
+                                     .MaxDepth = 1.0f};
 
     impl_->context->RSSetViewports(1, &viewport);
     impl_->context->RSSetState(impl_->rasterizer);
@@ -539,26 +529,26 @@ void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
         impl_->current_pipeline = pipeline::Ui;
     }
 
-    const float screen[4] = {static_cast<float>(width),
-                             static_cast<float>(height), 0.0f, 0.0f};
+    const std::array<float, 4> screen = {
+        static_cast<float>(width), static_cast<float>(height), 0.0f, 0.0f};
 
-    impl_->update_uniforms(impl_->vertex_uniforms, screen);
+    impl_->update_uniforms(impl_->vertex_uniforms, screen.data());
 }
 
-void d3d11_states::set_clip(const float rect[4]) {
+void d3d11_states::set_clip(std::span<const float> rect) {
     if (impl_->clip_set && impl_->clip_rect[0] == rect[0] &&
         impl_->clip_rect[1] == rect[1] && impl_->clip_rect[2] == rect[2] &&
         impl_->clip_rect[3] == rect[3]) {
         return;
     }
 
-    std::copy_n(rect, 4, impl_->clip_rect);
+    std::copy_n(rect.begin(), 4, impl_->clip_rect.begin());
     impl_->upload_fragment_uniforms();
 
-    const D3D11_RECT region{static_cast<LONG>(rect[0]),
-                            static_cast<LONG>(rect[1]),
-                            static_cast<LONG>(rect[0] + rect[2]),
-                            static_cast<LONG>(rect[1] + rect[3])};
+    const D3D11_RECT region{.left = static_cast<LONG>(rect[0]),
+                            .top = static_cast<LONG>(rect[1]),
+                            .right = static_cast<LONG>(rect[0] + rect[2]),
+                            .bottom = static_cast<LONG>(rect[1] + rect[3])};
 
     impl_->context->RSSetScissorRects(1, &region);
     impl_->clip_set = true;
@@ -591,10 +581,10 @@ void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
         return;
     }
 
-    const float clip[4] = {0.0f, 0.0f, 800.0f, 600.0f};
+    const std::array<float, 4> clip = {0.0f, 0.0f, 800.0f, 600.0f};
 
-    upload_stream(warmup_vertices, sizeof(warmup_vertices), warmup_indices,
-                  sizeof(warmup_indices));
+    upload_stream(warmup_vertices.data(), sizeof(warmup_vertices),
+                  warmup_indices.data(), sizeof(warmup_indices));
 
     use_pipeline(pipeline::Ui, 800, 600);
     set_clip(clip);

@@ -155,7 +155,6 @@ void draw_recording_manager(core::state &game) {
     for (const recording::recording_info &entry : entries) {
         if (entry.directory == state.details_directory) {
             shown = &entry;
-
             break;
         }
     }

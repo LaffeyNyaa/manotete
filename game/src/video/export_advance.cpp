@@ -26,7 +26,7 @@ constexpr int capture_width_at_min = 1280;
 constexpr int capture_height_at_min = 720;
 
 void start_finishing(export_job_state &state) {
-    if (state.pushed >= static_cast<std::size_t>(state.frame_count)) {
+    if (std::cmp_greater_equal(state.pushed, state.frame_count)) {
         state.progress = 0.99f;
     } else {
         state.progress = std::min(
@@ -116,9 +116,11 @@ export_phase advance(export_job_state &state, core::state &game) {
 
         state.encoder = std::make_unique<encoder_worker>();
 
-        const encode_settings settings{state.chosen.path, state.plan.pcm_path,
-                                       state.output_width, state.output_height,
-                                       state.frame_rate};
+        const encode_settings settings{.path = state.chosen.path,
+                                       .pcm_path = state.plan.pcm_path,
+                                       .width = state.output_width,
+                                       .height = state.output_height,
+                                       .frame_rate = state.frame_rate};
 
         state.gpu = game.gpu;
 
@@ -150,7 +152,7 @@ export_phase advance(export_job_state &state, core::state &game) {
             return state.phase;
         }
 
-        if (state.pushed < static_cast<std::size_t>(state.frame_count) &&
+        if (std::cmp_less(state.pushed, state.frame_count) &&
             !state.preview_ended && state.encoder->can_push() &&
             std::chrono::steady_clock::now() - started < update_budget) {
             // Capturing two frames per update overflowed the budget and hitched
@@ -184,7 +186,7 @@ export_phase advance(export_job_state &state, core::state &game) {
         }
 
         if (state.preview_ended ||
-            state.pushed >= static_cast<std::size_t>(state.frame_count)) {
+            std::cmp_greater_equal(state.pushed, state.frame_count)) {
             start_finishing(state);
         }
 

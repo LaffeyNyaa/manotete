@@ -70,7 +70,6 @@ DWORD stream_type(DWORD index) {
     away a `manotete > log.txt` the user asked for. */
 bool redirected(DWORD index) {
     const DWORD type = stream_type(index);
-
     return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
 }
 
@@ -106,7 +105,6 @@ void bind_to_console(DWORD index, const char *device, const char *mode) {
 /** NUL makes stdio discard instead of failing every log line. */
 void discard_stream(DWORD index, const char *mode) {
     FILE *reopened = nullptr;
-
     (void)freopen_s(&reopened, "NUL", mode, stream_of(index));
 }
 

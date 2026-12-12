@@ -12,7 +12,7 @@ float distance(point first, point second) {
 }
 
 point midpoint(point first, point second) {
-    return {(first.x + second.x) * 0.5f, (first.y + second.y) * 0.5f};
+    return {.x = (first.x + second.x) * 0.5f, .y = (first.y + second.y) * 0.5f};
 }
 
 std::size_t find_finger(const state &value, std::uint64_t id) {

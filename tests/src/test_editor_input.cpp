@@ -16,8 +16,8 @@ using manotete::game::editor::preset_index_by_name;
 
 character with_presets() {
     character entry;
-    entry.presets.push_back({"Intro", "Hello", ""});
-    entry.presets.push_back({"Reply", "Sure", ""});
+    entry.presets.push_back({.name = "Intro", .text = "Hello", .voice = ""});
+    entry.presets.push_back({.name = "Reply", .text = "Sure", .voice = ""});
     return entry;
 }
 } // namespace

@@ -57,13 +57,11 @@ audio::audio() : impl_(std::make_unique<impl>()) {
         // Every entry point locks this mutex, so stay silent instead of
         // crashing on a null lock.
         core::log_warning(i18n::key::logAudioInitFailed, SDL_GetError());
-
         return;
     }
 
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         core::log_warning(i18n::key::logAudioInitFailed, SDL_GetError());
-
         return;
     }
 
@@ -129,8 +127,9 @@ void audio::set_listener(const voice_listener &listener) {
 void audio::append_voice(std::uint32_t speaker, std::uint32_t utterance,
                          const clip &chunk, const voice_pose &source, bool last,
                          const void *owner) {
-    audio_detail::append_voice(impl_->state, {speaker, utterance}, chunk,
-                               source, last, owner);
+    audio_detail::append_voice(impl_->state,
+                               {.speaker = speaker, .utterance = utterance},
+                               chunk, source, last, owner);
 }
 
 void audio::append_dry_voice(const clip &chunk, const void *owner) {

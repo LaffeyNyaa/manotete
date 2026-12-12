@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <SDL3/SDL.h>
 
@@ -37,12 +38,12 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                            const play::preset *preset,
                            std::uint8_t preset_field,
                            std::uint32_t *published_utterance) {
-    if (scene < 0 || static_cast<std::size_t>(scene) >= max_scenes) {
+    if (scene < 0 || std::cmp_greater_equal(scene, max_scenes)) {
         return chat_pipeline::Blocked;
     }
 
     const std::uint64_t now = SDL_GetTicks();
-    const std::size_t slot = static_cast<std::size_t>(scene);
+    const auto slot = static_cast<std::size_t>(scene);
 
     if (state.cooldown_until[slot] > now) {
         return chat_pipeline::Cooldown;
@@ -60,7 +61,7 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                        sizeof(rejected));
         }
 
-        const std::string_view name = wire_text(info.nickname, name_capacity);
+        const std::string_view name = wire_text(info.nickname);
 
         const std::string nickname{name.empty() ? std::string_view{"-"} : name};
 
@@ -101,9 +102,9 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
         if (state.owner->voice_synthesis && state.owner->voice &&
             voice_character != nullptr &&
             assets::voice_source_available(
-
-                {state.owner->voice_backend.online.tts_provider,
-                 voice_character->voice, voice_character->fish_audio_voice})) {
+                {.provider = state.owner->voice_backend.online.tts_provider,
+                 .sample = voice_character->voice,
+                 .reference_id = voice_character->fish_audio_voice})) {
             utterance = synthesize(*state.owner, speaker_id, scene,
                                    std::string{text}, *voice_character, tone);
         }
@@ -115,7 +116,7 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     message.tone = static_cast<std::uint8_t>(tone);
     message.preset = preset_field;
     message.preset_voiced = preset_voiced ? 1 : 0;
-    wire_copy(message.text, sizeof(message.text), text);
+    wire_copy(message.text, text);
     state.broadcast(msg::Chat, &message, sizeof(message), true);
 
     message_cooldown cooldown{};
@@ -133,12 +134,17 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     roles_remember(state, holder, text, utterance != 0, preset_voiced);
 
     if (preset_voiced) {
-        start_preset_voice(state, {utterance, speaker_id, scene},
-                           preset->voice);
+        start_preset_voice(
+            state,
+            {.utterance = utterance, .speaker = speaker_id, .scene = scene},
+            preset->voice);
     }
 
     if (utterance != 0) {
-        voice_stream_publish(state, {utterance, speaker_id, scene}, now);
+        voice_stream_publish(
+            state,
+            {.utterance = utterance, .speaker = speaker_id, .scene = scene},
+            now);
     }
 
     if (published_utterance != nullptr) {
@@ -151,15 +157,15 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 void handle_chat(server_state &state, server_peer &peer,
                  const message_chat &chat) {
     if (!peer.ingame || peer.observer || peer.info.scene < 0 ||
-        peer.info.scene >= static_cast<std::int32_t>(max_scenes)) {
+        std::cmp_greater_equal(peer.info.scene, max_scenes)) {
         return;
     }
 
-    const std::string text{wire_text(chat.text, chat_capacity)};
+    const std::string text{wire_text(chat.text)};
 
     const std::int32_t scene = peer.info.scene;
 
-    data::tts_tone tone = static_cast<data::tts_tone>(chat.tone);
+    auto tone = static_cast<data::tts_tone>(chat.tone);
 
     if (tone >= data::tts_tone::Count) {
         tone = data::tts_tone::Default;
@@ -207,8 +213,8 @@ void handle_chat(server_state &state, server_peer &peer,
         break;
     }
 
-    bot_hear_chat(state, {peer.id, scene}, presence_name(peer.info),
-                  spoken_text, utterance);
+    bot_hear_chat(state, {.speaker_id = peer.id, .scene = scene},
+                  presence_name(peer.info), spoken_text, utterance);
 }
 
 void handle_move(server_state &state, server_peer &peer,

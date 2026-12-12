@@ -60,7 +60,7 @@ struct text_rasterizer::impl {
             return -1;
         }
 
-        const auto found = std::find(opened.begin(), opened.end(), blob.get());
+        const auto found = std::ranges::find(opened, blob.get());
 
         if (found != opened.end()) {
             return static_cast<int>(std::distance(opened.begin(), found));
@@ -83,7 +83,7 @@ struct text_rasterizer::impl {
 
         FT_Set_Pixel_Sizes(face, 0, static_cast<FT_UInt>(bake_pixels_per_em));
 
-        const float unit = static_cast<float>(bake_pixels_per_em);
+        const auto unit = static_cast<float>(bake_pixels_per_em);
 
         slot entry;
         entry.face = face;
@@ -99,9 +99,8 @@ struct text_rasterizer::impl {
         return static_cast<int>(slots.size()) - 1;
     }
 
-    int slot_for(font_face face) const {
+    [[nodiscard]] int slot_for(font_face face) const {
         const int selected = face == font_face::Title ? title : body;
-
         return selected >= 0 ? selected : body;
     }
 
@@ -204,7 +203,6 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
     if (index == 0) {
         if (codepoint == missing_codepoint) {
             out.advance = 0.5f;
-
             return true;
         }
 
@@ -224,12 +222,11 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
     if (FT_Load_Glyph(selected, index, FT_LOAD_RENDER | FT_LOAD_NO_HINTING) !=
         0) {
         out.advance = 0.5f;
-
         return true;
     }
 
     const FT_GlyphSlot slot = selected->glyph;
-    const float unit = static_cast<float>(bake_pixels_per_em);
+    const auto unit = static_cast<float>(bake_pixels_per_em);
 
     out.advance = static_cast<float>(slot->advance.x) / 64.0f / unit;
 
@@ -270,7 +267,8 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
     }
 
     distance_field field = build_distance_field(
-        coverage.data(), {padded_width, padded_height}, spread_texels);
+        coverage.data(), {.width = padded_width, .height = padded_height},
+        spread_texels);
 
     out.texel_width = padded_width;
     out.texel_height = padded_height;

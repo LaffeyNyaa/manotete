@@ -173,7 +173,6 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
 
             std::ranges::transform(
                 std::views::iota(std::size_t{0}, entry.utterance_texts.size()),
-
                 std::back_inserter(measured.blocks),
                 [&entry](std::size_t piece) {
                     history_block block;
@@ -273,10 +272,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         engine::i18n::tr(engine::i18n::key::playHistoryStop);
 
     const float play_width =
-        button_width(frame, play_label, {history_voice_button_size});
+        button_width(frame, play_label, {.size = history_voice_button_size});
 
     const float stop_width =
-        button_width(frame, stop_label, {history_voice_button_size});
+        button_width(frame, stop_label, {.size = history_voice_button_size});
 
     const float column_width = std::max(play_width, stop_width);
 
@@ -294,7 +293,9 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
     refresh_history_layout(room, frame, layout, body_style, text_width,
                            language,
-                           {text_notice, voice_notice, text_voice_notice});
+                           {.text = text_notice,
+                            .voice = voice_notice,
+                            .text_voice = text_voice_notice});
 
     const float content_height =
         std::accumulate(layout.entries.begin(), layout.entries.end(), 0.0f,
@@ -339,8 +340,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                 entry.distant
                     ? engine::ui::theme::secondary.scaled_alpha(opacity)
 
-                    : engine::ui::color{entry.color[0], entry.color[1],
-                                        entry.color[2], 255}
+                    : engine::ui::color{.r = entry.color[0],
+                                        .g = entry.color[1],
+                                        .b = entry.color[2],
+                                        .a = 255}
 
                           .scaled_alpha(opacity);
 
@@ -351,8 +354,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
             name_style.ellipsis = true;
 
             frame.text->draw(*frame.draw, entry.name,
-                             {body.x, y, text_width, history_name_height},
-
+                             {.x = body.x,
+                              .y = y,
+                              .w = text_width,
+                              .h = history_name_height},
                              name_style);
 
             const float record_top = y + name_height;
@@ -361,8 +366,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                 const float piece_y = record_top + block.offset;
 
                 frame.text->draw(*frame.draw, block.text,
-                                 {body.x, piece_y, text_width, block.height},
-
+                                 {.x = body.x,
+                                  .y = piece_y,
+                                  .w = text_width,
+                                  .h = block.height},
                                  entry.distant ? distant_style : body_style);
 
                 if (block.utterance != 0 && driver != nullptr) {
@@ -375,8 +382,8 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                     const std::string_view label =
                         playing ? stop_label : play_label;
 
-                    const float label_width =
-                        button_width(frame, label, {history_voice_button_size});
+                    const float label_width = button_width(
+                        frame, label, {.size = history_voice_button_size});
 
                     const float x = body.x + text_width +
                                     history_voice_column_gap +
@@ -385,11 +392,13 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                     const float button_height =
                         std::min(history_voice_button_height, block.height);
 
-                    const rect box{x,
-                                   piece_y + std::max(0.0f, (block.height -
-                                                             button_height) *
-                                                                0.5f),
-                                   label_width, button_height};
+                    const rect box{
+                        .x = x,
+                        .y = piece_y +
+                             std::max(0.0f,
+                                      (block.height - button_height) * 0.5f),
+                        .w = label_width,
+                        .h = button_height};
 
                     const widget_id id =
                         widget_key("play-history-voice", block.utterance);
@@ -420,9 +429,11 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                                 (column_width - play_width);
 
                 const rect box{
-                    x,
-                    y + std::max(0.0f, (record_height - button_height) * 0.5f),
-                    play_width, button_height};
+                    .x = x,
+                    .y = y +
+                         std::max(0.0f, (record_height - button_height) * 0.5f),
+                    .w = play_width,
+                    .h = button_height};
 
                 voice_button(
                     widget_key("play-history-voice-unavailable", entry.id), box,
@@ -433,7 +444,8 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         y += entry_height;
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, body,
-                                {content_height, offset}, opacity);
+    engine::ui::scroll_area_end(
+        frame, scroll_id, body,
+        {.content_height = content_height, .offset = offset}, opacity);
 }
 } // namespace manotete::game::ui

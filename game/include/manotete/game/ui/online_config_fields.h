@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -59,13 +60,13 @@ inline constexpr float voice_empty_height = 30.0f;
 inline constexpr float voice_list_max = 320.0f;
 
 /** Provider ids of the speech stage in the order of their dropdown. */
-inline constexpr std::string_view tts_provider_ids[] = {
+inline constexpr std::array tts_provider_ids = {
     engine::online::dashscope_provider_id,
     engine::online::fishaudio_provider_id,
 };
 
 /** Provider ids of the translation stage in the order of their dropdown. */
-inline constexpr std::string_view mt_provider_ids[] = {
+inline constexpr std::array mt_provider_ids = {
     engine::online::dashscope_provider_id,
     engine::online::tokenhub_provider_id,
 };
@@ -76,23 +77,25 @@ inline constexpr std::string_view deepseek_provider_id = "deepseek";
 
 /** Provider ids of the computer players' chat stage in the order of their
     dropdown. */
-inline constexpr std::string_view bots_provider_ids[] = {
+inline constexpr std::array bots_provider_ids = {
     engine::online::dashscope_provider_id,
     engine::online::tokenhub_provider_id,
     deepseek_provider_id,
 };
 
 /** Chat model ids of the DashScope provider in dropdown order. */
-inline constexpr std::string_view bots_dashscope_model_ids[] = {
-    "qwen3.8-flash", "qwen3.8-max", "qwen4-max", "deepseek-v4.1-flash"};
+inline constexpr std::array bots_dashscope_model_ids =
+    std::to_array<std::string_view>(
+        {"qwen3.8-flash", "qwen3.8-max", "qwen4-max", "deepseek-v4.1-flash"});
 
 /** Chat model ids of the TokenHub provider in dropdown order. */
-inline constexpr std::string_view bots_tokenhub_model_ids[] = {
-    "hy4-flash", "hy4", "deepseek-v4.1-flash-1017"};
+inline constexpr std::array bots_tokenhub_model_ids =
+    std::to_array<std::string_view>(
+        {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"});
 
 /** Chat model ids of the DeepSeek provider in dropdown order. */
-inline constexpr std::string_view bots_deepseek_model_ids[] = {
-    "deepseek-flash"};
+inline constexpr std::array bots_deepseek_model_ids =
+    std::to_array<std::string_view>({"deepseek-flash"});
 
 /** The online stages, speech synthesis, machine translation and the computer
     players' chat, whose settings the shared form edits. */
@@ -196,7 +199,6 @@ engine::ui::widget_id key_id(stage which);
 form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
                     stage which, form value, const engine::ui::rect &content,
                     float top, trailing_space model_trailing = {},
-
                     float opacity = 1.0f);
 
 /** Draws the dropdown option panels of one form and returns the picked
@@ -205,7 +207,6 @@ form_result draw_panels(engine::ui::frame_state &frame, const labels &options,
                         stage which, form value,
                         const engine::ui::rect &content, float top,
                         trailing_space model_trailing = {},
-
                         float opacity = 1.0f);
 
 /** The cloned voice list of the account and the operations still in flight;

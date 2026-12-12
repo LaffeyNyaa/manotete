@@ -101,9 +101,9 @@ make_job(core::state &game, const data::script_document &script,
 
     const bool speakable = character != nullptr &&
                            assets::voice_source_available(
-
-                               {job->online_config.tts_provider,
-                                character->voice, character->fish_audio_voice});
+                               {.provider = job->online_config.tts_provider,
+                                .sample = character->voice,
+                                .reference_id = character->fish_audio_voice});
 
     if (!speakable) {
         job->error = failure::Asset;
@@ -127,7 +127,7 @@ make_job(core::state &game, const data::script_document &script,
 
 void finish_job(job_manager &state, const std::shared_ptr<voice_job> &job) {
     {
-        const std::lock_guard<std::mutex> lock(state.mutex);
+        const std::scoped_lock lock(state.mutex);
 
         std::erase(state.running, job);
         state.done.push_back(job);
@@ -139,7 +139,7 @@ void finish_job(job_manager &state, const std::shared_ptr<voice_job> &job) {
 void submit_job(core::state &game, job_manager &state,
                 const std::shared_ptr<voice_job> &job) {
     {
-        const std::lock_guard<std::mutex> lock(state.mutex);
+        const std::scoped_lock lock(state.mutex);
         state.running.push_back(job);
     }
 
@@ -390,7 +390,7 @@ void update(core::state &game) {
     bool running = false;
 
     {
-        const std::lock_guard<std::mutex> lock(state.mutex);
+        const std::scoped_lock lock(state.mutex);
         finished.swap(state.done);
         running = !state.running.empty();
     }
@@ -449,8 +449,7 @@ void cancel(core::state &game) {
     }
 
     {
-        const std::lock_guard<std::mutex> lock(state.backend_mutex);
-
+        const std::scoped_lock lock(state.backend_mutex);
         state.local_bridge.reset();
     }
 

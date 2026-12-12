@@ -9,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -55,7 +56,6 @@ std::chrono::milliseconds shutdown_wait(30'000);
 
 std::int64_t wall_clock_ms() {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
-
     return std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
 }
 
@@ -243,8 +243,7 @@ struct recorder::impl {
         value.chat.utterance = chat.utterance;
         value.chat.preset_voiced = chat.preset_voiced != 0;
 
-        value.chat.text =
-            std::string(net::wire_text(chat.text, net::chat_capacity));
+        value.chat.text = std::string(net::wire_text(chat.text));
 
         journal->push(std::move(value));
     }
@@ -261,8 +260,7 @@ struct recorder::impl {
         value.time_ms = SDL_GetTicks() - start_ticks;
         value.kind = event_kind::Chat;
 
-        value.chat.text =
-            std::string(net::wire_text(broadcast.text, net::chat_capacity));
+        value.chat.text = std::string(net::wire_text(broadcast.text));
 
         journal->push(std::move(value));
     }
@@ -381,7 +379,7 @@ struct recorder::impl {
         }
 
         finish();
-        journal->wait_finished(shutdown_wait);
+        std::ignore = journal->wait_finished(shutdown_wait);
     }
 
     bool finished() const { return journal->finished(); }
@@ -392,7 +390,7 @@ struct recorder::impl {
 
     void report_failure(std::string reason) {
         {
-            const std::lock_guard<std::mutex> lock(failure_mutex);
+            const std::scoped_lock lock(failure_mutex);
 
             if (failed_flag.load(std::memory_order_relaxed)) {
                 return;

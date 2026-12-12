@@ -17,7 +17,7 @@ Manotete 是一款使用 C++20 编写的多人在线视觉小说游戏。所有�
 
 ## 构建
 
-需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C++20 工具链（MSVC、Clang 或 GCC）。然后执行：
+需要已配置好 `VCPKG_ROOT` 的 vcpkg，以及 Python 3、CMake 和 C++20 工具链（MSVC、Clang 或 GCC；代码使用了 C++20 指定初始化器，因此 GCC 必须为 15 或更新版本）。然后执行：
 
 ```
 python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference] [--no-tests]

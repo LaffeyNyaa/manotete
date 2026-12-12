@@ -37,8 +37,9 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         saved.language = "en";
         saved.lobby_port = 23456;
 
-        saved.lobby_servers = {
-            {"b.example:2", "Second"}, {"", "NoAddress"}, {"a.example:1", ""}};
+        saved.lobby_servers = {{.address = "b.example:2", .name = "Second"},
+                               {.address = "", .name = "NoAddress"},
+                               {.address = "a.example:1", .name = ""}};
 
         REQUIRE(save(saved, path));
 
@@ -105,7 +106,7 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         for (std::size_t index = 0; index < lobby_server_limit + 3; ++index) {
             payload +=
                 (index == 0 ? "" : ",") +
-                ("{\"address\":\"host" + std::to_string(index) + ":1\"}");
+                (R"({"address":"host)" + std::to_string(index) + ":1\"}");
         }
 
         tests::write_file(path, "{\"lobby_servers\":[" + payload + "]}");

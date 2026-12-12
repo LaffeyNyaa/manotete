@@ -18,7 +18,6 @@ bool device_lost(manotete_inference &inference) {
 
     if (!inference.gpu_lost_reported) {
         inference.gpu_lost_reported = true;
-
         log_record(manotete_log_level::Error, manotete_log_stage::DeviceLost);
     }
 
@@ -42,7 +41,6 @@ std::size_t prepare_device(manotete_inference &inference,
 
     if (!probed && inference.gpu) {
         const std::size_t total = inference.gpu->adapter_total_bytes();
-
         budget = total > gpu::reserve_bytes ? total - gpu::reserve_bytes : 0;
     }
 

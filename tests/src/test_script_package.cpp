@@ -42,7 +42,10 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             source.character_save(actor);
             map &bound_map = source.map_create();
             REQUIRE(map_rename(source, 0, "Campus").empty());
-            bound_map.scene_add("hall", {{0.0f, 0.0f, 0.0f}, 0.0f});
+
+            bound_map.scene_add("hall",
+                                {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+
             bound_map.scenes[0].image = "maps/Campus/hall.webp";
             music_track track;
             track.id = "bgm";
@@ -56,7 +59,10 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             script.line_add(0, "hello");
             script_line &line = script.scenes[0].lines[0];
             line.music_id = "bgm";
-            line.actors.push_back({"Yuki", "smile"});
+
+            line.actors.push_back(
+                {.character_id = "Yuki", .expression = "smile"});
+
             line.voice_ready = true;
             line.voice = voice_rel;
             line.tone = tts_tone::Angry;

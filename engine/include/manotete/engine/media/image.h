@@ -22,7 +22,7 @@ struct image {
                                        std::size_t size);
 
     /** Encodes and writes a lossy WebP file; false on failure. */
-    bool save_webp(const std::string &path, float quality) const;
+    [[nodiscard]] bool save_webp(const std::string &path, float quality) const;
 
     /** Scales the image so it fits within max_side, preserving aspect. */
     bool scale_to_fit(int max_side);

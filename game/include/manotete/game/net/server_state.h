@@ -274,14 +274,13 @@ struct server_state {
                    bool ingame_only);
 
     server_catalog_entry *catalog_add(const message_upload_offer &offer);
-    server_resource *resource_find(const std::uint8_t hash[hash_size]);
+    server_resource *resource_find(const std::uint8_t *hash);
 
     /** The same lookup for readers that only inspect the room, such as the
         bot membership's catalog checks. */
-    const server_resource *
-    resource_find(const std::uint8_t hash[hash_size]) const;
+    const server_resource *resource_find(const std::uint8_t *hash) const;
 
-    server_resource *resource_ensure(const std::uint8_t hash[hash_size],
+    server_resource *resource_ensure(const std::uint8_t *hash,
                                      std::uint32_t size, std::string_view rel);
 
     void service_uploads();
@@ -308,14 +307,12 @@ struct server_state {
 
     /** Records a transfer the room just queued for a peer, so the peer's
         repeat need inside the grace window is recognized. */
-    void remember_transfer(server_peer &peer,
-                           const std::uint8_t hash[hash_size],
+    void remember_transfer(server_peer &peer, const std::uint8_t *hash,
                            std::uint64_t now);
 
     /** Whether the room already queued this file for the peer inside the grace
         window. */
-    bool transfer_recent(const server_peer &peer,
-                         const std::uint8_t hash[hash_size],
+    bool transfer_recent(const server_peer &peer, const std::uint8_t *hash,
                          std::uint64_t now) const;
 
     /** Drops resources nothing references any more; a room that synced files

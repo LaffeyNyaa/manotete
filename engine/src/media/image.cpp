@@ -1,6 +1,7 @@
 #include "manotete/engine/media/image.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -150,13 +151,13 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
                                           x0 + 1, 0, source_width - 1)) *
                                       4U;
 
-            const std::size_t offsets[4] = {top_row + left, top_row + right,
-                                            bottom_row + left,
-                                            bottom_row + right};
+            const std::array<std::size_t, 4> offsets = {
+                top_row + left, top_row + right, bottom_row + left,
+                bottom_row + right};
 
-            const float weights[4] = {(1.0f - fx) * (1.0f - fy),
-                                      fx * (1.0f - fy), (1.0f - fx) * fy,
-                                      fx * fy};
+            const std::array<float, 4> weights = {(1.0f - fx) * (1.0f - fy),
+                                                  fx * (1.0f - fy),
+                                                  (1.0f - fx) * fy, fx * fy};
 
             std::uint8_t *destination =
                 destination_row + static_cast<std::size_t>(x) * 4U;
@@ -190,7 +191,8 @@ bool resize(image &target, int width, int height) {
     }
 
     std::vector<std::uint8_t> resized = resize_pixels(
-        target.pixels, {target.width, target.height}, {width, height});
+        target.pixels, {.width = target.width, .height = target.height},
+        {.width = width, .height = height});
 
     target.pixels = std::move(resized);
     target.width = width;
@@ -207,7 +209,6 @@ std::optional<image> image::load(const std::string &path) {
 
     if (data == nullptr) {
         core::log_warning(i18n::key::logImageFileReadFailed, path.c_str());
-
         return std::nullopt;
     }
 
@@ -218,7 +219,6 @@ std::optional<image> image::load(const std::string &path) {
 
     if (!decoded) {
         core::log_warning(i18n::key::logImageDecodeFailed, path.c_str());
-
         return std::nullopt;
     }
 

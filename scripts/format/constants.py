@@ -100,6 +100,50 @@ CLOSERS: str = ")]}"
 CLOSER_PARTNERS: dict[str, str] = {")": "(", "]": "[", "}": "{"}
 
 
+# Characters that continue a numeric literal run when walking left from an
+# apostrophe: digits, hex/binary exponent letters, the x of 0x, and separators.
+DIGIT_SEPARATOR_RUN: str = "0123456789abcdefABCDEFxX'"
+
+# A character literal may carry one of these prefixes; a digit separator never
+# follows one, so they break a would-be numeric run.
+CHAR_LITERAL_PREFIXES: str = "uUL"
+
+
+# A brace at a line's end at block level opens a body; a brace anywhere else
+# (inside unclosed parens or mid-line) is a braced list inside one expression.
+BLOCK_BRACE: str = "{"
+EXPR_BRACE: str = "{E"
+
+
+# A line ending in one of these continues its statement on the next line, so a
+# blank line may not sit after it.
+CONTINUATION_TOKENS: tuple[str, ...] = (
+    "&&",
+    "||",
+    "->",
+    "::",
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
+    "=",
+    "?",
+    "&",
+    "|",
+    "^",
+)
+
+# Qualifier tokens that can sit between a function signature's closing paren
+# and the brace of its single-line body.
+BRACE_QUALIFIER: re.Pattern[str] = re.compile(
+    r"(?:\b(?:const|volatile|constexpr|consteval|noexcept|mutable|override|final)\b|&&|&)$"
+)
+
+# What a mid-line brace must follow to open a body instead of a braced list.
+BRACE_BODY_BEFORE: re.Pattern[str] = re.compile(r"(?:\b(?:else|try|do)\b|[)\]}])$")
+
+
 BLANK_LINE: str = ""
 
 

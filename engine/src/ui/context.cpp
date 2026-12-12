@@ -1,6 +1,7 @@
 #include "manotete/engine/ui/context.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -84,8 +85,8 @@ struct context::impl {
     impl(gpu::renderer &target) : gpu(&target), text(target) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 
-        const std::uint8_t pixel[4] = {255, 255, 255, 255};
-        white = gpu->texture_create_rgba8(pixel, 1, 1);
+        const std::array<std::uint8_t, 4> pixel = {255, 255, 255, 255};
+        white = gpu->texture_create_rgba8(pixel.data(), 1, 1);
 
         if (white == texture_none) {
             throw std::runtime_error("failed to create the white texture");
@@ -115,7 +116,7 @@ struct context::impl {
         text.set_scale(scale);
     }
 
-    point mouse_in_dp() const {
+    [[nodiscard]] point mouse_in_dp() const {
         point result = pending_mouse;
 
         result.x /= scale;
@@ -123,7 +124,7 @@ struct context::impl {
         return result;
     }
 
-    point touch_in_dp(point normalized) const {
+    [[nodiscard]] point touch_in_dp(point normalized) const {
         normalized.x *= static_cast<float>(pixel_width);
         normalized.y *= static_cast<float>(pixel_height);
         normalized.x /= scale;
@@ -146,11 +147,11 @@ void context::handle_event(const SDL_Event &event) {
 
     switch (event.type) {
     case SDL_EVENT_MOUSE_MOTION:
-        state.pending_mouse = {event.motion.x, event.motion.y};
+        state.pending_mouse = {.x = event.motion.x, .y = event.motion.y};
         state.pending_mouse_valid = true;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        state.pending_mouse = {event.button.x, event.button.y};
+        state.pending_mouse = {.x = event.button.x, .y = event.button.y};
         state.pending_mouse_valid = true;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
@@ -167,7 +168,7 @@ void context::handle_event(const SDL_Event &event) {
     case SDL_EVENT_MOUSE_BUTTON_UP:
         // A release carries the position it happened at, which can be newer
         // than the last motion event when the pointer is warped or synthesized.
-        state.pending_mouse = {event.button.x, event.button.y};
+        state.pending_mouse = {.x = event.button.x, .y = event.button.y};
         state.pending_mouse_valid = true;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
@@ -185,8 +186,9 @@ void context::handle_event(const SDL_Event &event) {
     case SDL_EVENT_KEY_DOWN: {
         const auto modifiers = static_cast<std::uint16_t>(event.key.mod);
 
-        state.pending_keys.push_back(
-            {event.key.key, modifiers, event.key.repeat});
+        state.pending_keys.push_back({.keycode = event.key.key,
+                                      .modifiers = modifiers,
+                                      .repeat = event.key.repeat});
 
         break;
     }
@@ -201,7 +203,7 @@ void context::handle_event(const SDL_Event &event) {
 
     case SDL_EVENT_FINGER_DOWN: {
         const point position =
-            state.touch_in_dp({event.tfinger.x, event.tfinger.y});
+            state.touch_in_dp({.x = event.tfinger.x, .y = event.tfinger.y});
 
         const bool first = state.touch.count == 0;
 
@@ -210,8 +212,8 @@ void context::handle_event(const SDL_Event &event) {
             static_cast<std::uint64_t>(event.tfinger.timestamp / 1000000u));
 
         state.pending_mouse = {
-            event.tfinger.x * static_cast<float>(state.pixel_width),
-            event.tfinger.y * static_cast<float>(state.pixel_height)};
+            .x = event.tfinger.x * static_cast<float>(state.pixel_width),
+            .y = event.tfinger.y * static_cast<float>(state.pixel_height)};
 
         state.pending_mouse_valid = true;
 
@@ -226,15 +228,15 @@ void context::handle_event(const SDL_Event &event) {
 
     case SDL_EVENT_FINGER_MOTION: {
         const point position =
-            state.touch_in_dp({event.tfinger.x, event.tfinger.y});
+            state.touch_in_dp({.x = event.tfinger.x, .y = event.tfinger.y});
 
         touch_detail::move(state.touch, event.tfinger.fingerID, position);
 
         if (state.touch.count > 0 &&
             state.touch.fingers[0].id == event.tfinger.fingerID) {
             state.pending_mouse = {
-                event.tfinger.x * static_cast<float>(state.pixel_width),
-                event.tfinger.y * static_cast<float>(state.pixel_height)};
+                .x = event.tfinger.x * static_cast<float>(state.pixel_width),
+                .y = event.tfinger.y * static_cast<float>(state.pixel_height)};
 
             state.pending_mouse_valid = true;
         }
@@ -281,8 +283,10 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     frame.pixel_width = state.pixel_width;
     frame.pixel_height = state.pixel_height;
 
-    frame.viewport = {0.0f, 0.0f, static_cast<float>(state.dp_width),
-                      static_cast<float>(state.dp_height)};
+    frame.viewport = {.x = 0.0f,
+                      .y = 0.0f,
+                      .w = static_cast<float>(state.dp_width),
+                      .h = static_cast<float>(state.dp_height)};
 
     frame.dt = state.delta_time;
 
@@ -338,8 +342,8 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
 
     state.draw.begin(state.white);
 
-    state.draw.set_viewport(frame.viewport,
-                            {state.pixel_width, state.pixel_height});
+    state.draw.set_viewport(frame.viewport, {.width = state.pixel_width,
+                                             .height = state.pixel_height});
 }
 
 void context::end_frame() {
@@ -438,15 +442,17 @@ void context::impl::sync_text_input() {
     // The pan can move the focused box above the window while the keyboard is
     // still animating in, so keep the rectangle the input method gets inside
     // the window.
-    const SDL_Rect area{std::clamp(static_cast<int>(std::lround(
-                                       frame.text_focus_box.x * scale)),
-                                   0, std::max(0, pixel_width - box_width)),
+    const SDL_Rect area{
+        .x = std::clamp(
+            static_cast<int>(std::lround(frame.text_focus_box.x * scale)), 0,
+            std::max(0, pixel_width - box_width)),
 
-                        std::clamp(static_cast<int>(std::lround(
-                                       (frame.text_focus_box.y - pan) * scale)),
-                                   0, std::max(0, pixel_height - box_height)),
+        .y = std::clamp(static_cast<int>(std::lround(
+                            (frame.text_focus_box.y - pan) * scale)),
+                        0, std::max(0, pixel_height - box_height)),
 
-                        box_width, box_height};
+        .w = box_width,
+        .h = box_height};
 
     const int cursor =
         static_cast<int>(std::lround(frame.text_focus_cursor * scale));
@@ -557,7 +563,8 @@ bool context::splash_frame(int width, int height, int pixel_width,
         state.loading_started = now;
     }
 
-    begin_frame({width, height}, {pixel_width, pixel_height}, delta_time);
+    begin_frame({.width = width, .height = height},
+                {.width = pixel_width, .height = pixel_height}, delta_time);
 
     const float shown_time =
         static_cast<float>(now - state.loading_started) / 1000.0f;

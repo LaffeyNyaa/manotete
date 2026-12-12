@@ -47,7 +47,9 @@ struct preview_black {
     bool closing = false;
 
     /** Whether the mask still covers the screen, which also blocks input. */
-    bool blocking() const { return phase != preview_black_phase::None; }
+    [[nodiscard]] bool blocking() const {
+        return phase != preview_black_phase::None;
+    }
 };
 
 /** A stage-only black fade shown while the editor switches scenes. */
@@ -129,9 +131,9 @@ struct video_export_session {
 
     /** Settings dialog and progress overlay opacity: both fade in when they
         appear and fade out before they close, so neither pops. */
-    fade settings{0.0f, 0.0f, 8.0f};
+    fade settings{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
-    fade progress{0.0f, 0.0f, 8.0f};
+    fade progress{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
     /** The title the progress dialog shows, held from its last running phase
         so the closing fade keeps its wording instead of following the phase a
@@ -148,7 +150,7 @@ struct video_export_session {
         the settings dialog. */
     bool overwrite_pending = false;
 
-    fade overwrite{0.0f, 0.0f, 8.0f};
+    fade overwrite{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 };
 
 /** The speaker cards' dropdown labels, rebuilt only when their source changed:
@@ -293,18 +295,18 @@ struct script_state {
     float chrome_mouse_x = 0.0f;
 
     float chrome_mouse_y = 0.0f;
-    fade chrome{1.0f, 1.0f, 8.0f};
-    fade message_modal{0.0f, 0.0f, 8.0f};
-    fade delete_modal{0.0f, 0.0f, 8.0f};
+    fade chrome{.current = 1.0f, .target = 1.0f, .speed = 8.0f};
+    fade message_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
     /** The script list's creation dialog, map binding and edit buffer. */
-    fade create_modal{0.0f, 0.0f, 8.0f};
+    fade create_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
     /** The script list's rename dialog and its edit buffer. */
-    fade rename_modal{0.0f, 0.0f, 8.0f};
+    fade rename_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
     /** The "saved" readout and the pending delete confirmation. */
-    fade saved{0.0f, 0.0f, 6.0f};
+    fade saved{.current = 0.0f, .target = 0.0f, .speed = 6.0f};
 
     preview_black black;
 

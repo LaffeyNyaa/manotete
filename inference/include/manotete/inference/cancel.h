@@ -5,7 +5,7 @@
 namespace manotete::inference {
 /** Thrown when a model load is abandoned because the game cancelled it. */
 struct cancelled_error : std::exception {
-    const char *what() const noexcept override {
+    [[nodiscard]] const char *what() const noexcept override {
         return "inference: cancelled";
     }
 };

@@ -115,7 +115,7 @@ void serve_room(session &session_data) {
     const message_room_state room = room_snapshot(session_data, *state);
     apply_room_state(session_data, room);
 
-    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     if (state->catalog.size() == session_data.mirror_entries &&
         now - session_data.mirror_ticks < catalog_mirror_interval_ms) {
@@ -167,9 +167,8 @@ void restore_history(session &session_data, const message_history_line *lines,
 }
 
 void handle_chat(session &session_data, const message_chat &chat) {
-    play::handle_chat(session_data, chat.speaker,
-                      wire_text(chat.text, chat_capacity), chat.utterance,
-                      chat.preset_voiced != 0);
+    play::handle_chat(session_data, chat.speaker, wire_text(chat.text),
+                      chat.utterance, chat.preset_voiced != 0);
 }
 
 void handle_chat_rejected(session &session_data,

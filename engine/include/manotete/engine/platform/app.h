@@ -46,7 +46,7 @@ class app {
 
     void stop();
 
-    SDL_Window *window() const;
+    [[nodiscard]] SDL_Window *window() const;
 
   private:
     struct impl;

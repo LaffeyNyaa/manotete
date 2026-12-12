@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -57,8 +58,8 @@ std::int32_t merge_table_find(const vocab_state &state, const char *left,
     }
 
     const std::uint64_t total = left_length + 1 + right_length;
-    char stack_buffer[512];
-    char *buffer = stack_buffer;
+    std::array<char, 512> stack_buffer{};
+    char *buffer = stack_buffer.data();
     std::vector<char> heap_buffer;
 
     if (total + 1 > sizeof(stack_buffer)) {
@@ -196,10 +197,12 @@ void vocab_encode_word(const vocab_state &state, const char *text,
                              symbols[i].end - symbols[i].start);
 
         if (rank >= 0) {
-            heap_push(bigram{static_cast<std::uint32_t>(i - 1),
-                             static_cast<std::uint32_t>(i),
-                             symbols[i - 1].start, symbols[i].start,
-                             symbols[i].end, rank});
+            heap_push(bigram{.left = static_cast<std::uint32_t>(i - 1),
+                             .right = static_cast<std::uint32_t>(i),
+                             .start = symbols[i - 1].start,
+                             .mid = symbols[i].start,
+                             .end = symbols[i].end,
+                             .rank = rank});
         }
     }
 
@@ -227,9 +230,12 @@ void vocab_encode_word(const vocab_state &state, const char *text,
                 encoded.data() + left.start, left.end - left.start);
 
             if (rank >= 0) {
-                heap_push(bigram{static_cast<std::uint32_t>(left.prev),
-                                 pair.left, symbols[left.prev].start,
-                                 left.start, left.end, rank});
+                heap_push(bigram{.left = static_cast<std::uint32_t>(left.prev),
+                                 .right = pair.left,
+                                 .start = symbols[left.prev].start,
+                                 .mid = left.start,
+                                 .end = left.end,
+                                 .rank = rank});
             }
         }
 
@@ -240,10 +246,12 @@ void vocab_encode_word(const vocab_state &state, const char *text,
                 symbols[left.next].end - symbols[left.next].start);
 
             if (rank >= 0) {
-                heap_push(bigram{pair.left,
-                                 static_cast<std::uint32_t>(left.next),
-                                 left.start, symbols[left.next].start,
-                                 symbols[left.next].end, rank});
+                heap_push(bigram{.left = pair.left,
+                                 .right = static_cast<std::uint32_t>(left.next),
+                                 .start = left.start,
+                                 .mid = symbols[left.next].start,
+                                 .end = symbols[left.next].end,
+                                 .rank = rank});
             }
         }
     }

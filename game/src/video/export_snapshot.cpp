@@ -32,7 +32,6 @@ void snapshot_plan(export_job_state &state, core::state &game) {
 
     const std::size_t line_count = std::accumulate(
         script->scenes.begin(), script->scenes.end(), std::size_t{0},
-
         [](std::size_t total, const data::script_scene_entry &scene) {
             return total + scene.lines.size();
         });

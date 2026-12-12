@@ -1,5 +1,6 @@
 #include "manotete/engine/ui/font.h"
 
+#include <array>
 #include <cstdlib>
 #include <string>
 
@@ -11,7 +12,7 @@
 
 namespace manotete::engine::ui {
 namespace {
-constexpr const char *body_files[] = {
+constexpr std::array<const char *, 11> body_files = {
     "msyh.ttc",
     "msyhbd.ttc",
     "simhei.ttf",
@@ -25,7 +26,7 @@ constexpr const char *body_files[] = {
     "DroidSansFallback.ttf",
 };
 
-constexpr const char *title_files[] = {
+constexpr std::array<const char *, 11> title_files = {
     "msyhbd.ttc",
     "simhei.ttf",
     "msyh.ttc",
@@ -210,7 +211,9 @@ bool find_fallback(FT_Library library, std::string &out) {
             break;
         }
 
-        fallback_search search{library, &out, &score, 0};
+        fallback_search search{
+            .library = library, .out = &out, .best_score = &score, .depth = 0};
+
         SDL_EnumerateDirectory(directory, visit_fallback, &search);
 
         if (score >= 7) {
@@ -225,8 +228,8 @@ bool find_fallback(FT_Library library, std::string &out) {
 std::string find_body_path() {
     std::string path;
 
-    if (pick_known_file(body_files, sizeof(body_files) / sizeof(body_files[0]),
-                        path) != nullptr) {
+    if (pick_known_file(body_files.data(), body_files.size(), path) !=
+        nullptr) {
         return path;
     }
 
@@ -249,9 +252,8 @@ std::string find_body_path() {
 std::string find_title_path() {
     std::string path;
 
-    if (pick_known_file(title_files,
-                        sizeof(title_files) / sizeof(title_files[0]),
-                        path) != nullptr) {
+    if (pick_known_file(title_files.data(), title_files.size(), path) !=
+        nullptr) {
         return path;
     }
 

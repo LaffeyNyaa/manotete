@@ -108,7 +108,6 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
     }
 
     return session_data.voice->enqueue(
-
         {.speaker = speaker,
          .scene = scene,
          .text = text,
@@ -132,7 +131,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
     const std::uint32_t speaker = line.speaker;
 
     {
-        const std::lock_guard<std::mutex> lock(state.preset_mutex);
+        const std::scoped_lock lock(state.preset_mutex);
 
         /** A newer utterance owns the speaker now; its predecessor neither
             starts another stream nor keeps decoding, and a worker already
@@ -165,10 +164,10 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
             unpublished, the way a decode failure already does. */
         try {
             {
-                const std::lock_guard<std::mutex> lock(room->preset_mutex);
+                const std::scoped_lock lock(room->preset_mutex);
 
-                const auto live = std::find(room->preset_pending.begin(),
-                                            room->preset_pending.end(), voice);
+                const auto live =
+                    std::ranges::find(room->preset_pending, voice);
 
                 if (live == room->preset_pending.end()) {
                     return;
@@ -196,7 +195,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
                 voice->failed = true;
             }
 
-            const std::lock_guard<std::mutex> lock(room->preset_mutex);
+            const std::scoped_lock lock(room->preset_mutex);
 
             const std::size_t pending = room->preset_pending.size();
 
@@ -219,7 +218,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
     });
 
     if (!submitted) {
-        const std::lock_guard<std::mutex> lock(state.preset_mutex);
+        const std::scoped_lock lock(state.preset_mutex);
 
         std::erase_if(state.preset_pending,
                       [&voice](const std::shared_ptr<preset_voice> &entry) {
@@ -230,7 +229,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
 
 void cancel_preset_voice(server_state &state, std::uint32_t speaker) {
     {
-        const std::lock_guard<std::mutex> lock(state.preset_mutex);
+        const std::scoped_lock lock(state.preset_mutex);
 
         for (const std::shared_ptr<preset_voice> &pending :
              state.preset_pending) {
@@ -275,7 +274,7 @@ void update_preset_voices(server_state &state) {
     std::vector<std::shared_ptr<preset_voice>> decoded;
 
     {
-        const std::lock_guard<std::mutex> lock(state.preset_mutex);
+        const std::scoped_lock lock(state.preset_mutex);
 
         while (!state.preset_done.empty()) {
             decoded.push_back(std::move(state.preset_done.front()));
@@ -417,7 +416,7 @@ void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
 
 std::optional<std::uint64_t> voice_stream_finished_at(server_state &state,
                                                       std::uint32_t utterance) {
-    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     server_voice_stream *stream = voice_stream_find(state, utterance);
 

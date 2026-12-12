@@ -43,7 +43,7 @@ struct encoder_worker::impl {
 };
 
 bool encoder_worker::impl::stop_requested() {
-    std::lock_guard lock(mutex);
+    std::scoped_lock lock(mutex);
     return cancel_requested;
 }
 
@@ -70,8 +70,10 @@ void encoder_worker::impl::run() {
         }
 
         if (!encoder.open(engine::video::encoder::config{
-                settings.path, settings.width, settings.height,
-                settings.frame_rate})) {
+                .path = settings.path,
+                .width = settings.width,
+                .height = settings.height,
+                .frame_rate = settings.frame_rate})) {
             stop(encoder, true, encoder.error());
             return;
         }
@@ -248,7 +250,7 @@ bool encoder_worker::can_push() const {
         return false;
     }
 
-    std::lock_guard lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
 
     return !impl_->cancel_requested && !impl_->finish_requested &&
            impl_->queue.size() < queue_limit;
@@ -256,7 +258,7 @@ bool encoder_worker::can_push() const {
 
 bool encoder_worker::push(std::vector<std::uint8_t> rgba) {
     {
-        std::lock_guard lock(impl_->mutex);
+        std::scoped_lock lock(impl_->mutex);
 
         if (impl_->cancel_requested || impl_->finish_requested ||
             impl_->queue.size() >= queue_limit) {
@@ -272,7 +274,7 @@ bool encoder_worker::push(std::vector<std::uint8_t> rgba) {
 
 void encoder_worker::finish() {
     {
-        std::lock_guard lock(impl_->mutex);
+        std::scoped_lock lock(impl_->mutex);
         impl_->finish_requested = true;
     }
 
@@ -281,7 +283,7 @@ void encoder_worker::finish() {
 
 void encoder_worker::cancel() {
     {
-        std::lock_guard lock(impl_->mutex);
+        std::scoped_lock lock(impl_->mutex);
 
         if (impl_->cancel_requested) {
             return;

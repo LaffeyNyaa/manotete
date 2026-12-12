@@ -31,10 +31,10 @@ std::uint64_t pack_voice_context(const voice_context &source) {
 }
 
 voice_context unpack_voice_context(std::uint64_t packed) {
-    const std::uint32_t scene = static_cast<std::uint32_t>(packed);
+    const auto scene = static_cast<std::uint32_t>(packed);
 
-    return voice_context{static_cast<std::int32_t>(scene),
-                         (packed & indoor_echo_bit) != 0ULL};
+    return voice_context{.scene = static_cast<std::int32_t>(scene),
+                         .indoor_echo = (packed & indoor_echo_bit) != 0ULL};
 }
 
 bool voice_floor_blocked(const std::array<float, 3> &source_position,
@@ -65,8 +65,9 @@ voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
     const float pan =
         std::clamp(right / (std::fabs(right) + 1.5f), -1.0f, 1.0f);
 
-    return voice_gains{std::sqrt((1.0f - pan) * 0.5f) * attenuation * volume,
-                       std::sqrt((1.0f + pan) * 0.5f) * attenuation * volume};
+    return voice_gains{
+        .left = std::sqrt((1.0f - pan) * 0.5f) * attenuation * volume,
+        .right = std::sqrt((1.0f + pan) * 0.5f) * attenuation * volume};
 }
 
 reverb_send select_reverb(const voice_context &source,
@@ -87,8 +88,9 @@ voice_acoustics voice_acoustics_for(const voice_pose &source,
     const voice_context from = unpack_voice_context(source.context);
     const voice_context to = unpack_voice_context(listener.context);
 
-    return voice_acoustics{compute_voice_gains(source.position, listener, 1.0f),
-                           select_reverb(from, to)};
+    return voice_acoustics{
+        .gains = compute_voice_gains(source.position, listener, 1.0f),
+        .send = select_reverb(from, to)};
 }
 
 voice_rule make_voice_rule() { return &voice_acoustics_for; }

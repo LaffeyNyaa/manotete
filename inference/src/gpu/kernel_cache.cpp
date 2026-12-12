@@ -1,5 +1,6 @@
 #include "manotete/inference/gpu/kernel_cache.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -49,16 +50,17 @@ bool kernel_cache::load(std::uint64_t fingerprint) {
         return false;
     }
 
-    char expected[64];
+    std::array<char, 64> expected{};
 
-    (void)std::snprintf(expected, sizeof(expected), "%s %016llx\n",
+    (void)std::snprintf(expected.data(), sizeof(expected), "%s %016llx\n",
                         shader_cache_format,
                         static_cast<unsigned long long>(fingerprint));
 
-    const std::size_t expected_size = std::strlen(expected);
+    const std::size_t expected_size = std::strlen(expected.data());
 
-    impl_->valid = meta.size() == expected_size &&
-                   std::memcmp(meta.data(), expected, expected_size) == 0;
+    impl_->valid =
+        meta.size() == expected_size &&
+        std::memcmp(meta.data(), expected.data(), expected_size) == 0;
 
     return impl_->valid;
 }
@@ -86,16 +88,19 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
                 continue;
             }
 
-            const std::unique_ptr<unsigned char[]> blob(
-                static_cast<unsigned char *>(exported));
+            const auto *raw = static_cast<unsigned char *>(exported);
+            const std::vector<unsigned char> blob(raw, raw + blob_size);
+            delete[] raw;
 
-            char file_name[192];
+            std::array<char, 192> file_name{};
 
-            (void)std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
+            (void)std::snprintf(file_name.data(), sizeof(file_name),
+                                "k_%.*s.bin",
                                 static_cast<int>(entry.shader->name.size()),
                                 entry.shader->name.data());
 
-            const std::string path = cache_join(impl_->directory, file_name);
+            const std::string path =
+                cache_join(impl_->directory, file_name.data());
 
             const std::size_t total = sizeof(kernel_blob) + blob_size;
             std::vector<unsigned char> buffer(total);
@@ -105,19 +110,20 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
             header.format = format;
             header.size = static_cast<std::uint32_t>(blob_size);
             std::memcpy(buffer.data(), &header, sizeof(header));
-            std::memcpy(buffer.data() + sizeof(header), blob.get(), blob_size);
+            std::memcpy(buffer.data() + sizeof(header), blob.data(), blob_size);
             cache_write(path, buffer.data(), total);
         }
     }
 
-    char meta[64];
+    std::array<char, 64> meta{};
 
-    (void)std::snprintf(meta, sizeof(meta), "%s %016llx\n", shader_cache_format,
+    (void)std::snprintf(meta.data(), sizeof(meta), "%s %016llx\n",
+                        shader_cache_format,
                         static_cast<unsigned long long>(fingerprint));
 
     const std::string meta_path = cache_join(impl_->directory, meta_name);
 
-    cache_write(meta_path, meta, std::strlen(meta));
+    cache_write(meta_path, meta.data(), std::strlen(meta.data()));
 }
 
 void *kernel_cache::import(backend_state &state, std::string_view name) {
@@ -126,12 +132,12 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
         return nullptr;
     }
 
-    char file_name[192];
+    std::array<char, 192> file_name{};
 
-    (void)std::snprintf(file_name, sizeof(file_name), "k_%.*s.bin",
+    (void)std::snprintf(file_name.data(), sizeof(file_name), "k_%.*s.bin",
                         static_cast<int>(name.size()), name.data());
 
-    const std::string path = cache_join(impl_->directory, file_name);
+    const std::string path = cache_join(impl_->directory, file_name.data());
     std::vector<std::uint8_t> data;
     void *kernel = nullptr;
 

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,9 +33,9 @@ struct vertex {
     float y;
     float u;
     float v;
-    std::uint8_t rgba[4];
-    float shape[4];
-    float radii[4];
+    std::array<std::uint8_t, 4> rgba;
+    std::array<float, 4> shape;
+    std::array<float, 4> radii;
     float stroke;
 };
 
@@ -77,7 +79,7 @@ class renderer {
     renderer(const renderer &) = delete;
     renderer &operator=(const renderer &) = delete;
 
-    SDL_Window *window() const;
+    [[nodiscard]] SDL_Window *window() const;
 
     /** Creates a texture from premultiplied RGBA8 pixels, the format used by
         every image the UI draws. */
@@ -97,7 +99,7 @@ class renderer {
     void texture_destroy(texture_id id);
 
     /** Returns {0, 0} for unknown textures. */
-    std::pair<int, int> texture_size(texture_id id) const;
+    [[nodiscard]] std::pair<int, int> texture_size(texture_id id) const;
 
     /** Clears the frame and sets up rendering state. */
     void begin_frame(int pixel_width, int pixel_height);
@@ -138,7 +140,7 @@ class renderer {
     void draw_ui_pipeline(pipeline kind, int width, int height);
 
     /** Clip rectangle in device pixels: x, y, width, height. */
-    void draw_ui_clip(const float clip[4]);
+    void draw_ui_clip(std::span<const float> clip);
 
     /** Whether the following geometry samples a distance field as glyph
         coverage instead of a premultiplied color image. */
@@ -154,14 +156,14 @@ class renderer {
     void present();
 
     /** Reports whether the compiling-shaders screen should stay up. */
-    bool shader_cache_pending() const;
+    [[nodiscard]] bool shader_cache_pending() const;
 
     /** Warms one pipeline per call and stores the shader cache when finished;
         returns false once the screen can close. */
     bool shader_cache_advance();
 
     /** Warm-up progress counters for the compiling-shaders screen. */
-    shader_cache_status shader_cache_progress() const;
+    [[nodiscard]] shader_cache_status shader_cache_progress() const;
 
   private:
     struct impl;

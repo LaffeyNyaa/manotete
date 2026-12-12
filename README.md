@@ -17,7 +17,7 @@ Manotete is a multiplayer online visual novel game written in C++20. Everything 
 
 ## Building
 
-You need Python 3, CMake, a C++20 toolchain (MSVC, Clang or GCC) and vcpkg with `VCPKG_ROOT` configured. Then run:
+You need Python 3, CMake, a C++20 toolchain (MSVC, Clang or GCC; the code uses C++20 designated initializers, so GCC must be 15 or newer) and vcpkg with `VCPKG_ROOT` configured. Then run:
 
 ```
 python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--inference] [--no-tests]

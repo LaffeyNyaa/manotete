@@ -42,7 +42,7 @@ template <typename type> class com_ptr {
 
     ~com_ptr() { reset(); }
 
-    type *get() const { return pointer_; }
+    [[nodiscard]] type *get() const { return pointer_; }
 
     type **put() {
         reset();
@@ -90,7 +90,7 @@ class com_apartment {
     com_apartment(const com_apartment &) = delete;
     com_apartment &operator=(const com_apartment &) = delete;
 
-    bool usable() const {
+    [[nodiscard]] bool usable() const {
         return SUCCEEDED(result_) || result_ == RPC_E_CHANGED_MODE;
     }
 
@@ -100,7 +100,6 @@ class com_apartment {
 
 bool com_ready() {
     thread_local com_apartment apartment;
-
     return apartment.usable();
 }
 
@@ -185,7 +184,7 @@ class windows_encoder final : public platform_encoder {
     bool write_audio(const std::int16_t *pcm, std::size_t frames) override;
     bool finish() override;
     void cancel() override;
-    encoder_error error() const override { return error_; }
+    [[nodiscard]] encoder_error error() const override { return error_; }
 
   private:
     bool fail(encoder_error failure);
@@ -247,7 +246,7 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
     const std::size_t pixel_count =
         static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_);
 
-    const DWORD byte_count = static_cast<DWORD>(pixel_count * 4u);
+    const auto byte_count = static_cast<DWORD>(pixel_count * 4u);
 
     com_ptr<IMFMediaBuffer> buffer;
     BYTE *destination = nullptr;
@@ -299,7 +298,7 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
     while (offset < frames) {
         const std::size_t chunk = std::min(frames - offset, audio_chunk_frames);
 
-        const DWORD byte_count =
+        const auto byte_count =
             static_cast<DWORD>(chunk * audio_channels * sizeof(std::int16_t));
 
         com_ptr<IMFMediaBuffer> buffer;
@@ -429,8 +428,9 @@ bool windows_encoder::create_video_stream() {
         return fail(encoder_error::OpenFailed);
     }
 
-    fill_video_type(output.get(), MFVideoFormat_H264,
-                    {width_, height_, frame_rate_});
+    fill_video_type(
+        output.get(), MFVideoFormat_H264,
+        {.width = width_, .height = height_, .frame_rate = frame_rate_});
 
     output->SetUINT32(MF_MT_AVG_BITRATE,
                       video_bitrate(width_, height_, frame_rate_));
@@ -445,8 +445,9 @@ bool windows_encoder::create_video_stream() {
         return fail(encoder_error::OpenFailed);
     }
 
-    fill_video_type(input.get(), MFVideoFormat_RGB32,
-                    {width_, height_, frame_rate_});
+    fill_video_type(
+        input.get(), MFVideoFormat_RGB32,
+        {.width = width_, .height = height_, .frame_rate = frame_rate_});
 
     input->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(width_) * 4u);
 

@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -43,8 +44,7 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
             session_data.player_by_id(session_data.wait_player);
 
         if (player != nullptr) {
-            const std::string name{
-                wire_text(player->info.nickname, name_capacity)};
+            const std::string name{wire_text(player->info.nickname)};
 
             if (!name.empty()) {
                 const std::string text(
@@ -149,7 +149,7 @@ void update_progress(session &session_data) {
 
     float target = 0.0f;
     std::string_view title = engine::i18n::key::loadingTitle;
-    char detail[reason_capacity * 2] = "";
+    std::array<char, reason_capacity * 2> detail{};
 
     switch (session_data.loading_step) {
     case loading_phase::StartServer: {
@@ -158,7 +158,7 @@ void update_progress(session &session_data) {
         if (session_data.boot == boot_step::VoiceClone) {
             const voice_prep_state prep = voice_prep_progress(session_data);
 
-            voice_progress_text(prep, title, detail, sizeof(detail));
+            voice_progress_text(prep, title, detail.data(), detail.size());
 
             break;
         }
@@ -167,7 +167,7 @@ void update_progress(session &session_data) {
 
         const std::string text(engine::i18n::tr(boot_detail_key(session_data)));
 
-        SDL_strlcpy(detail, text.c_str(), sizeof(detail));
+        SDL_strlcpy(detail.data(), text.c_str(), detail.size());
 
         break;
     }
@@ -186,7 +186,7 @@ void update_progress(session &session_data) {
         target = 0.40f + 0.35f * fraction;
         title = engine::i18n::key::loadingSyncResources;
 
-        format_sync_stats(session_data, detail, sizeof(detail));
+        format_sync_stats(session_data, detail.data(), detail.size());
 
         if (session_data.catalog_complete &&
             session_data.resources->missing_count() == 0) {
@@ -195,7 +195,7 @@ void update_progress(session &session_data) {
             const std::string text(
                 engine::i18n::tr(engine::i18n::key::netSyncDone));
 
-            SDL_strlcpy(detail, text.c_str(), sizeof(detail));
+            SDL_strlcpy(detail.data(), text.c_str(), detail.size());
         }
 
         break;
@@ -224,7 +224,7 @@ void update_progress(session &session_data) {
                 ? engine::i18n::key::netReadingMaps
                 : engine::i18n::key::netReadingCharacters));
 
-        SDL_strlcpy(detail, text.c_str(), sizeof(detail));
+        SDL_strlcpy(detail.data(), text.c_str(), detail.size());
 
         break;
     }
@@ -239,7 +239,7 @@ void update_progress(session &session_data) {
 
         target = 0.97f + 0.02f * fraction;
 
-        voice_progress_text(prep, title, detail, sizeof(detail));
+        voice_progress_text(prep, title, detail.data(), detail.size());
 
         break;
     }
@@ -254,15 +254,16 @@ void update_progress(session &session_data) {
             title = engine::i18n::key::netEnteringRoom;
         } else {
             title = wait_title(session_data.wait_reason);
-            wait_detail(session_data, detail, sizeof(detail));
+            wait_detail(session_data, detail.data(), detail.size());
         }
 
         if (sync_transfer_active(session_data)) {
-            char sync_detail[reason_capacity * 2] = "";
+            std::array<char, reason_capacity * 2> sync_detail{};
 
-            format_sync_stats(session_data, sync_detail, sizeof(sync_detail));
+            format_sync_stats(session_data, sync_detail.data(),
+                              sync_detail.size());
 
-            session_data.loading_sync_detail = sync_detail;
+            session_data.loading_sync_detail = sync_detail.data();
         }
 
         break;
@@ -273,7 +274,7 @@ void update_progress(session &session_data) {
 
     session_data.progress_target = SDL_clamp(target, 0.0f, 1.0f);
     session_data.loading_title = engine::i18n::tr(title);
-    session_data.loading_detail = detail;
+    session_data.loading_detail = detail.data();
 
     session_data.loading_error.clear();
 
@@ -284,7 +285,7 @@ void update_progress(session &session_data) {
 
     if (in_voice_phase && session_data.voice != nullptr &&
         session_data.voice->failure_count() > 0) {
-        const unsigned long long failures = static_cast<unsigned long long>(
+        const auto failures = static_cast<unsigned long long>(
             session_data.voice->failure_count());
 
         const std::string reason = session_data.voice->failure();

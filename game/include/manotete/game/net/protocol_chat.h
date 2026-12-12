@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -13,7 +14,7 @@ struct message_chat {
         synthesized; clients use it to replay the voice from their own cache. */
     std::uint32_t utterance;
 
-    char text[chat_capacity];
+    std::array<char, chat_capacity> text;
 
     /** The expressive delivery the speaker picked; only the host reads it, as
         it alone synthesizes, and it applies the tone only on a speech model
@@ -29,7 +30,7 @@ struct message_chat {
         recomputes it from its own copy of the speaker's character. */
     std::uint8_t preset_voiced;
 
-    std::uint8_t padding[1];
+    std::array<std::uint8_t, 1> padding;
 };
 
 static_assert(sizeof(message_chat) == 524);
@@ -75,7 +76,7 @@ static_assert(sizeof(message_cooldown) == 8);
 /** One host-wide announcement; it plays in every scene without a speaker
     name, ignores the speech cooldown and then triggers the cooldown again. */
 struct message_broadcast {
-    char text[chat_capacity];
+    std::array<char, chat_capacity> text;
 };
 
 static_assert(sizeof(message_broadcast) == chat_capacity);
@@ -87,9 +88,9 @@ inline constexpr std::size_t history_restore_limit = 32;
     `message_history` count. `bot` marks a line a computer player spoke, so the
     history panel can annotate it without the stored text ever changing. */
 struct message_history_line {
-    char name[name_capacity];
-    char text[chat_capacity];
-    std::uint8_t color[3];
+    std::array<char, name_capacity> name;
+    std::array<char, chat_capacity> text;
+    std::array<std::uint8_t, 3> color;
     std::uint8_t bot;
 
     /** Whether the room synthesized a voice for this utterance; a restored line
@@ -101,7 +102,7 @@ struct message_history_line {
         AI-generated annotation. */
     std::uint8_t preset_voiced;
 
-    std::uint8_t padding[2];
+    std::array<std::uint8_t, 2> padding;
 };
 
 static_assert(sizeof(message_history_line) == 584);

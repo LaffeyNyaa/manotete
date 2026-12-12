@@ -45,14 +45,12 @@ class rotation_random {
 
 rotation_random &rotation_random_engine() {
     static rotation_random instance;
-
     return instance;
 }
 
 bool failed_before(const state &game, const std::string &directory) {
-    return std::find(game.menu_background_failed.begin(),
-                     game.menu_background_failed.end(),
-                     directory) != game.menu_background_failed.end();
+    return std::ranges::find(game.menu_background_failed, directory) !=
+           game.menu_background_failed.end();
 }
 
 /** The listed recording `directory` names, or nullptr once the library no
@@ -94,10 +92,9 @@ void refill_queue(state &game) {
     }
 
     const bool another =
-        std::any_of(candidates.begin(), candidates.end(),
-                    [&game](const std::string &directory) {
-                        return directory != game.menu_background_directory;
-                    });
+        std::ranges::any_of(candidates, [&game](const std::string &directory) {
+            return directory != game.menu_background_directory;
+        });
 
     for (std::string &directory : candidates) {
         if (another && directory == game.menu_background_directory) {
@@ -350,7 +347,8 @@ void update_menu_background(state &game) {
 
     if (!menu_visible) {
         game.menu_cover = engine::core::approach(
-            game.menu_cover, {0.0f, menu_cover_speed}, game.ui->frame().dt);
+            game.menu_cover, {.target = 0.0f, .speed = menu_cover_speed},
+            game.ui->frame().dt);
     }
 
     const bool library_busy =
@@ -367,7 +365,8 @@ void update_menu_background(state &game) {
             game.menu_background_directory = entry->directory;
         } else if (game.recordings != nullptr && menu_visible) {
             game.menu_cover = engine::core::approach(
-                game.menu_cover, {0.0f, menu_cover_speed}, game.ui->frame().dt);
+                game.menu_cover, {.target = 0.0f, .speed = menu_cover_speed},
+                game.ui->frame().dt);
         }
     }
 
@@ -397,7 +396,8 @@ void update_menu_background(state &game) {
 
     if (game.menu_background->ready() && menu_visible) {
         game.menu_cover = engine::core::approach(
-            game.menu_cover, {0.0f, menu_cover_speed}, game.ui->frame().dt);
+            game.menu_cover, {.target = 0.0f, .speed = menu_cover_speed},
+            game.ui->frame().dt);
     }
 
     if (!game.menu_background->ended()) {

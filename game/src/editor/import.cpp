@@ -19,7 +19,6 @@ namespace manotete::game::editor {
 namespace {
 std::string file_name(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
-
     return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
@@ -461,7 +460,8 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         kind == core::dialog_kind::CharacterPresetVoice ? "mp3" : "webp";
 
     std::string target =
-        import_target(spec.directory, spec.name, {spec.prefix, extension});
+        import_target(spec.directory, spec.name,
+                      {.prefix = spec.prefix, .extension = extension});
 
     if (target.empty()) {
         show_import_error(game, engine::i18n::key::errSaveFailed);
@@ -473,9 +473,8 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
     game.import_phase = 0.0f;
     import_job *raw = job.get();
 
-    const bool submitted = game.tasks->submit([raw]() { run_import_job(*raw); },
-
-                                              []() {});
+    const bool submitted =
+        game.tasks->submit([raw]() { run_import_job(*raw); }, []() {});
 
     if (!submitted) {
         show_import_error(game, engine::i18n::key::errImportFailed);

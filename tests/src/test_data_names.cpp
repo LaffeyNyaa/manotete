@@ -36,6 +36,7 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         for (const char *name : {"", ".", "a/b", "a:b", "tail.", "CON"}) {
             REQUIRE_FALSE(name_usable(name));
         }
+
         REQUIRE(name_usable("中文 地图"));
 
         for (const auto &[input, expected] : {std::pair{"  Yuki  ", "Yuki"},

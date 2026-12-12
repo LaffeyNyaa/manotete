@@ -56,10 +56,10 @@ class text_atlas {
     void upload(const atlas_slot &slot, int width, int height,
                 const std::uint8_t *texels);
 
-    gpu::texture_id texture(int page) const;
+    [[nodiscard]] gpu::texture_id texture(int page) const;
 
     /** How many pages exist; zero after a `reset` that could not reopen one. */
-    int page_count() const;
+    [[nodiscard]] int page_count() const;
 
     /** Drops every page and starts over on an empty one, so the atlas can be
         refilled once it ran out of room. Only safe at a frame boundary, where

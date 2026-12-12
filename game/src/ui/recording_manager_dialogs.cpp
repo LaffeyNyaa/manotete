@@ -53,17 +53,21 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
                          dialog_footer_gap + theme::modal_footer_height +
                          dialog_padding + theme::stroke;
 
-    const rect box{(static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   dialog_width, height};
+    const rect box{.x = (static_cast<float>(frame.dp_width) - dialog_width) *
+                        0.5f,
+                   .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+                   .w = dialog_width,
+                   .h = height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(key::recordingRenameTitle), alpha);
 
-    const rect field{content.x, content.y + row_gap, content.w,
-                     engine::ui::row_height};
+    const rect field{.x = content.x,
+                     .y = content.y + row_gap,
+                     .w = content.w,
+                     .h = engine::ui::row_height};
 
     const widget_id field_id = widget_key("recording-rename-input");
 
@@ -79,15 +83,20 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
     const std::string name =
         trim_space(buffer_text(state.name.data(), state.name.size()));
 
-    const rect footer{content.x, content.bottom() - theme::modal_footer_height,
-                      content.w, theme::modal_footer_height};
+    const rect footer{.x = content.x,
+                      .y = content.bottom() - theme::modal_footer_height,
+                      .w = content.w,
+                      .h = theme::modal_footer_height};
 
-    const dialog_action action = dialog_footer(
-        frame, footer,
-        {engine::i18n::tr(key::commonOk), engine::i18n::tr(key::commonCancel)},
-
-        {true, !name.empty(), alpha}, widget_key("recording-rename-confirm"),
-        widget_key("recording-rename-cancel"));
+    const dialog_action action =
+        dialog_footer(frame, footer,
+                      {.confirm = engine::i18n::tr(key::commonOk),
+                       .cancel = engine::i18n::tr(key::commonCancel)},
+                      {.confirm_primary = true,
+                       .confirm_enabled = !name.empty(),
+                       .opacity = alpha},
+                      widget_key("recording-rename-confirm"),
+                      widget_key("recording-rename-cancel"));
 
     if (!ready) {
         return;
@@ -113,7 +122,6 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
 
     if (state.selected < entries.size()) {
         game.recordings->rename(state.selected, name);
-
         state.pending_action = recording_manager_state::action::Rename;
     }
 
@@ -146,7 +154,6 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
     if (action == card_dialog_action::Confirm) {
         if (state.selected < entries.size()) {
             game.recordings->remove(state.selected);
-
             state.pending_action = recording_manager_state::action::Delete;
         }
 

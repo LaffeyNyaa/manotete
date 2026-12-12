@@ -68,9 +68,10 @@ rect script_window_box(const frame_state &frame) {
         std::min(script_window_height, static_cast<float>(frame.dp_height) -
                                            script_window_margin * 2.0f);
 
-    return {(static_cast<float>(frame.dp_width) - width) * 0.5f,
-            (static_cast<float>(frame.dp_height) - height) * 0.5f, width,
-            height};
+    return {.x = (static_cast<float>(frame.dp_width) - width) * 0.5f,
+            .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+            .w = width,
+            .h = height};
 }
 
 /** The columns the window lays out inside its dialog area; they all follow from
@@ -85,24 +86,36 @@ struct script_window_boxes {
 script_window_boxes script_boxes_for(const rect &area) {
     const float footer_y = area.y + area.h - theme::modal_footer_height;
 
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = footer_y,
+                      .w = area.w,
+                      .h = theme::modal_footer_height};
 
     const float body_top = area.y + script_top_gap;
 
-    const rect body{area.x, body_top, area.w,
-                    footer.y - script_footer_gap - body_top};
+    const rect body{.x = area.x,
+                    .y = body_top,
+                    .w = area.w,
+                    .h = footer.y - script_footer_gap - body_top};
 
     const float list_width = body.w * script_list_share;
 
     const float buttons_y = body.bottom() - engine::ui::row_height;
 
-    const rect list_box{body.x, body.y, list_width,
-                        buttons_y - script_footer_gap - body.y};
+    const rect list_box{.x = body.x,
+                        .y = body.y,
+                        .w = list_width,
+                        .h = buttons_y - script_footer_gap - body.y};
 
-    const rect pane{list_box.right() + script_pane_gap, body.y,
-                    body.right() - list_box.right() - script_pane_gap, body.h};
+    const rect pane{.x = list_box.right() + script_pane_gap,
+                    .y = body.y,
+                    .w = body.right() - list_box.right() - script_pane_gap,
+                    .h = body.h};
 
-    return {list_box, pane, footer, buttons_y};
+    return {.list_box = list_box,
+            .pane = pane,
+            .footer = footer,
+            .buttons_y = buttons_y};
 }
 
 /** The entry the left list marks as selected, or null while none is. */
@@ -161,17 +174,19 @@ bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
 
     const float padding = theme::stroke + 12.0f;
 
-    frame.text->draw(
-        *frame.draw, name,
-        {box.x + padding, box.y, box.w - padding * 2.0f - status_width, box.h},
+    frame.text->draw(*frame.draw, name,
+                     {.x = box.x + padding,
+                      .y = box.y,
+                      .w = box.w - padding * 2.0f - status_width,
+                      .h = box.h},
+                     name_style);
 
-        name_style);
-
-    frame.text->draw(
-        *frame.draw, status,
-        {box.right() - padding - status_width, box.y, status_width, box.h},
-
-        status_style);
+    frame.text->draw(*frame.draw, status,
+                     {.x = box.right() - padding - status_width,
+                      .y = box.y,
+                      .w = status_width,
+                      .h = box.h},
+                     status_style);
 
     return pressed;
 }
@@ -238,14 +253,17 @@ void draw_script_entries(frame_state &frame, play_state &state,
     float y = list_rows.y - geometry.offset;
 
     for (const play::script_entry &entry : state.script_entries) {
-        const rect row_box{list_rows.x, y, row_width, engine::ui::row_height};
+        const rect row_box{.x = list_rows.x,
+                           .y = y,
+                           .w = row_width,
+                           .h = engine::ui::row_height};
 
         const bool chosen = entry.name == state.script_selected;
 
         if (draw_script_row(
                 frame, widget_key("play-script-row", entry.name), row_box,
-                {entry.name, script_status(entry, state.script_playing_name)},
-
+                {.name = entry.name,
+                 .status = script_status(entry, state.script_playing_name)},
                 ready, chosen, opacity) &&
             ready) {
             state.script_selected = entry.name;
@@ -275,8 +293,7 @@ void draw_script_list_buttons(frame_state &frame, play_state &state,
     const std::string_view add_label = engine::i18n::tr(key::commonAdd);
 
     const rect add_box = button_box(
-        frame, {list_box.x, buttons_y}, add_label,
-
+        frame, {.x = list_box.x, .y = buttons_y}, add_label,
         {.size = theme::body_size, .height = engine::ui::row_height});
 
     button_style add_style;
@@ -294,8 +311,8 @@ void draw_script_list_buttons(frame_state &frame, play_state &state,
     const std::string_view delete_label = engine::i18n::tr(key::commonDelete);
 
     const rect delete_box = button_box(
-        frame, {add_box.right() + script_row_gap, buttons_y}, delete_label,
-
+        frame, {.x = add_box.right() + script_row_gap, .y = buttons_y},
+        delete_label,
         {.size = theme::body_size, .height = engine::ui::row_height});
 
     button_style delete_style;
@@ -319,14 +336,19 @@ void draw_script_list_pane(frame_state &frame, play_state &state,
 
     const rect list_inner = boxes.list_box.inset(bots_text_padding);
 
-    label(frame, {list_inner.x, list_inner.y, list_inner.w, section_height},
-
+    label(frame,
+          {.x = list_inner.x,
+           .y = list_inner.y,
+           .w = list_inner.w,
+           .h = section_height},
           engine::i18n::tr(key::playScriptAdded), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Left);
 
-    const rect list_rows{
-        list_inner.x, list_inner.y + section_height + row_gap, list_inner.w,
-        list_inner.bottom() - section_height - row_gap - list_inner.y};
+    const rect list_rows{.x = list_inner.x,
+                         .y = list_inner.y + section_height + row_gap,
+                         .w = list_inner.w,
+                         .h = list_inner.bottom() - section_height - row_gap -
+                              list_inner.y};
 
     const float stride = engine::ui::row_height + script_row_gap;
 
@@ -338,11 +360,12 @@ void draw_script_list_pane(frame_state &frame, play_state &state,
     const float offset =
         engine::ui::scroll_area(frame, list_scroll, list_rows, list_content);
 
-    draw_script_entries(frame, state, list_rows, {offset, stride}, ready,
-                        opacity);
+    draw_script_entries(frame, state, list_rows,
+                        {.offset = offset, .stride = stride}, ready, opacity);
 
-    engine::ui::scroll_area_end(frame, list_scroll, list_rows,
-                                {list_content, offset}, opacity);
+    engine::ui::scroll_area_end(
+        frame, list_scroll, list_rows,
+        {.content_height = list_content, .offset = offset}, opacity);
 
     draw_script_list_buttons(frame, state, boxes.list_box, boxes.buttons_y,
                              selected, state.script_playing_name, ready,
@@ -356,8 +379,7 @@ void draw_script_close_button(frame_state &frame, play_state &state,
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
     const rect close_box = button_box(
-        frame, {footer.x, footer.y}, close_label,
-
+        frame, {.x = footer.x, .y = footer.y}, close_label,
         {.size = theme::body_size, .height = theme::modal_footer_height});
 
     button_style close_style;

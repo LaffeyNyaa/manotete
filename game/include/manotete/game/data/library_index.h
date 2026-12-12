@@ -29,12 +29,13 @@ class library_index {
     /** Whether every library file was hashed, so a miss is final. No download
         may start before this turns true, or a manual import and a download
         would race for one resource. */
-    bool ready() const;
+    [[nodiscard]] bool ready() const;
 
     /** The first library file with this content, or an empty path. The same
         bytes under two names collapse into the first one found, which keeps
         path-keyed work such as voice cloning from seeing one file twice. */
-    std::string find(const engine::core::sha256_digest &digest) const;
+    [[nodiscard]] std::string
+    find(const engine::core::sha256_digest &digest) const;
 
   private:
     struct impl;

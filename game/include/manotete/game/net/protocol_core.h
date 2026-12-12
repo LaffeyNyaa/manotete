@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <span>
 #include <string_view>
 
 namespace manotete::game::net {
@@ -55,7 +56,7 @@ struct resource_chunk_header {
     identical bytes on the wire; the caller writes the payload right after the
     header. */
 resource_part_span frame_resource_part(std::uint8_t *buffer,
-                                       const std::uint8_t hash[hash_size],
+                                       const std::uint8_t *hash,
                                        const resource_chunk_header &part);
 
 inline constexpr std::size_t max_scenes = 128;
@@ -163,9 +164,16 @@ std::size_t message_min_size(msg type);
 
 /** The text held by a fixed wire buffer, bounded by its own capacity so an
     unterminated buffer received from the network cannot be read past its end.
- */
+  */
+std::string_view wire_text(std::span<const char> field);
+
+/** The same read through an explicit pointer and length, for buffers that are
+    not a contiguous container the span can deduce from. */
 std::string_view wire_text(const char *field, std::size_t capacity);
 
 /** Stores `text` in a fixed wire buffer, always leaving a terminating NUL. */
+void wire_copy(std::span<char> field, std::string_view text);
+
+/** The same write through an explicit pointer and length. */
 void wire_copy(char *field, std::size_t capacity, std::string_view text);
 } // namespace manotete::game::net

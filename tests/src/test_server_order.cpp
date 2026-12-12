@@ -11,7 +11,7 @@ using namespace manotete::game::net;
 
 server_rank row(std::size_t index, server_reach reach,
                 std::uint32_t latency_ms) {
-    return {index, reach, latency_ms};
+    return {.index = index, .reach = reach, .latency_ms = latency_ms};
 }
 } // namespace
 

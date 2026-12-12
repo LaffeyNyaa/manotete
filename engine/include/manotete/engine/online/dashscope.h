@@ -70,7 +70,6 @@ inline constexpr std::array<std::string_view, 3> dashscope_mt_model_ids = {
     outside this set must be omitted so the service detects the language
     itself. */
 inline constexpr std::array<std::string_view, 16> dashscope_tts_language_hints =
-
     {"zh", "en", "fr", "de", "ja", "ko", "ru",  "pt",
      "es", "it", "th", "id", "vi", "ms", "fil", "ar"};
 
@@ -121,14 +120,14 @@ class dashscope_client {
 
     /** Enrolls a voice from WAV sample bytes and returns its id; throws
         std::runtime_error on failure. */
-    std::string voice_create(const std::string &api_key,
-                             const voice_enrollment &enrollment,
-                             std::string_view wav_bytes) const;
+    [[nodiscard]] std::string voice_create(const std::string &api_key,
+                                           const voice_enrollment &enrollment,
+                                           std::string_view wav_bytes) const;
 
     /** Lists every enrolled voice matching the prefix; throws
         std::runtime_error on failure. The prefix is a view because the caller
         owns the text it filters by. */
-    std::vector<dashscope_voice_entry>
+    [[nodiscard]] std::vector<dashscope_voice_entry>
     voice_list(const std::string &api_key, std::string_view prefix) const;
 
     /** Deletes an enrolled voice; throws std::runtime_error on failure. */

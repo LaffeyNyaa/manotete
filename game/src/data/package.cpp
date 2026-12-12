@@ -91,9 +91,10 @@ std::string load_package(const std::string &package_path,
             engine::i18n::tr(engine::i18n::key::packageErrorOpen));
     }
 
-    const auto manifest_entry = std::find_if(
-        entries.begin(), entries.end(),
-        [](const archive_entry &entry) { return entry.name == manifest_name; });
+    const auto manifest_entry =
+        std::ranges::find_if(entries, [](const archive_entry &entry) {
+            return entry.name == manifest_name;
+        });
 
     if (manifest_entry == entries.end()) {
         return std::string(

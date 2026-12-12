@@ -24,10 +24,10 @@ void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
     if (amount > 0.0f) {
         const float width = std::max(style.fill_floor, box.w * amount);
 
-        draw.fill_gradient(
-            {box.x, box.y, width, box.h}, style.fill_top.scaled_alpha(opacity),
-
-            style.fill_bottom.scaled_alpha(opacity), style.radius);
+        draw.fill_gradient({.x = box.x, .y = box.y, .w = width, .h = box.h},
+                           style.fill_top.scaled_alpha(opacity),
+                           style.fill_bottom.scaled_alpha(opacity),
+                           style.radius);
     }
 
     std::string percent;

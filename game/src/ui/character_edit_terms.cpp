@@ -50,13 +50,13 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     const bool hot = frame.hot(box);
 
-    frame.approach(state.hover,
-                   engine::ui::glide{hot ? 1.0f : 0.0f, hover_speed});
+    frame.approach(state.hover, engine::ui::glide{.target = hot ? 1.0f : 0.0f,
+                                                  .speed = hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press,
-                   engine::ui::glide{held ? 1.0f : 0.0f, press_speed});
+    frame.approach(state.press, engine::ui::glide{.target = held ? 1.0f : 0.0f,
+                                                  .speed = press_speed});
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
@@ -133,11 +133,13 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
-    const float dp_width = static_cast<float>(frame.dp_width);
-    const float dp_height = static_cast<float>(frame.dp_height);
+    const auto dp_width = static_cast<float>(frame.dp_width);
+    const auto dp_height = static_cast<float>(frame.dp_height);
 
-    const rect box{(dp_width - terms_panel_width) * 0.5f,
-                   (dp_height - height) * 0.5f, terms_panel_width, height};
+    const rect box{.x = (dp_width - terms_panel_width) * 0.5f,
+                   .y = (dp_height - height) * 0.5f,
+                   .w = terms_panel_width,
+                   .h = height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -152,8 +154,10 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     add_style.alpha = alpha;
     add_style.disabled = at_capacity;
 
-    const rect add_box{content.right() - add_width, content.y, add_width,
-                       header_row_height};
+    const rect add_box{.x = content.right() - add_width,
+                       .y = content.y,
+                       .w = add_width,
+                       .h = header_row_height};
 
     if (engine::ui::button(frame, widget_key("terms-add"), add_box,
                            engine::i18n::tr(engine::i18n::key::commonAdd),
@@ -170,38 +174,44 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float input_width =
         (row_width - delete_width - body_gap * 2.0f) * 0.5f;
 
-    label(frame, {content.x, content.y, input_width, header_row_height},
-
+    label(frame,
+          {.x = content.x,
+           .y = content.y,
+           .w = input_width,
+           .h = header_row_height},
           engine::i18n::tr(engine::i18n::key::termsSource), label_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
     label(frame,
-
-          {content.x + input_width + body_gap, content.y, input_width,
-           header_row_height},
-
+          {.x = content.x + input_width + body_gap,
+           .y = content.y,
+           .w = input_width,
+           .h = header_row_height},
           engine::i18n::tr(engine::i18n::key::termsTarget), label_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
-    const rect list_box{content.x, content.y + header_row_height, content.w,
-                        list_height};
+    const rect list_box{.x = content.x,
+                        .y = content.y + header_row_height,
+                        .w = content.w,
+                        .h = list_height};
 
     const bool scrollable = rows_height > list_height;
 
     if (scrollable) {
         // Rows hidden by the clip keep their hit boxes, so presses on the
         // labels above and the notice below must be claimed before the rows.
-        engine::ui::pressable(
-            frame, widget_key("terms-list-top"),
-            {content.x, content.y, content.w, header_row_height},
-
-            frame.state(widget_key("terms-list-top")), true);
+        engine::ui::pressable(frame, widget_key("terms-list-top"),
+                              {.x = content.x,
+                               .y = content.y,
+                               .w = content.w,
+                               .h = header_row_height},
+                              frame.state(widget_key("terms-list-top")), true);
 
         engine::ui::pressable(frame, widget_key("terms-list-bottom"),
-
-                              {content.x, list_box.bottom(), content.w,
-                               notice_height + message_gap},
-
+                              {.x = content.x,
+                               .y = list_box.bottom(),
+                               .w = content.w,
+                               .h = notice_height + message_gap},
                               frame.state(widget_key("terms-list-bottom")),
                               true);
 
@@ -223,47 +233,53 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect row{list_box.x,
-                       list_box.y + term_row_gap +
-                           static_cast<float>(index) * row_pitch - offset,
-                       row_width, engine::ui::row_height};
+        const rect row{.x = list_box.x,
+                       .y = list_box.y + term_row_gap +
+                            static_cast<float>(index) * row_pitch - offset,
+                       .w = row_width,
+                       .h = engine::ui::row_height};
 
         if (frame.hot(row)) {
             frame.draw->fill(
                 row, engine::ui::theme::control_hover.scaled_alpha(alpha));
         }
 
-        engine::ui::text_input(frame, widget_key("term-source", index),
-                               {row.x, row.y, input_width, row.h},
-
-                               entry->terms[index].source, 0, false, alpha);
-
         engine::ui::text_input(
-            frame, widget_key("term-target", index),
-            {row.x + input_width + body_gap, row.y, input_width, row.h},
+            frame, widget_key("term-source", index),
+            {.x = row.x, .y = row.y, .w = input_width, .h = row.h},
+            entry->terms[index].source, 0, false, alpha);
 
-            entry->terms[index].target, 0, false, alpha);
+        engine::ui::text_input(frame, widget_key("term-target", index),
+                               {.x = row.x + input_width + body_gap,
+                                .y = row.y,
+                                .w = input_width,
+                                .h = row.h},
+                               entry->terms[index].target, 0, false, alpha);
 
-        const rect remove_box{row.x + (input_width + body_gap) * 2.0f, row.y,
-                              delete_width, row.h};
+        const rect remove_box{.x = row.x + (input_width + body_gap) * 2.0f,
+                              .y = row.y,
+                              .w = delete_width,
+                              .h = row.h};
 
         if (danger_button(frame, widget_key("term-delete", index), remove_box,
                           engine::i18n::tr(engine::i18n::key::commonDelete),
                           alpha)) {
             entry->term_remove(index);
-
             break;
         }
     }
 
     if (count > 0) {
-        engine::ui::scroll_area_end(frame, widget_key("terms-scroll"), list_box,
-                                    {rows_height, offset}, alpha);
+        engine::ui::scroll_area_end(
+            frame, widget_key("terms-scroll"), list_box,
+            {.content_height = rows_height, .offset = offset}, alpha);
     }
 
     if (has_notice) {
-        const rect notice{content.x, list_box.bottom() + term_row_gap,
-                          content.w, line};
+        const rect notice{.x = content.x,
+                          .y = list_box.bottom() + term_row_gap,
+                          .w = content.w,
+                          .h = line};
 
         label(frame, notice,
               engine::i18n::tr(empty ? engine::i18n::key::termsEmpty
@@ -275,14 +291,14 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 
     const dialog_action action = dialog_footer(
         frame,
-
-        {content.x, footer_top, content.w,
-         engine::ui::theme::modal_footer_height},
-
-        {engine::i18n::tr(engine::i18n::key::commonOk),
-         engine::i18n::tr(engine::i18n::key::commonCancel)},
-
-        {false, true, alpha}, widget_key("character-dialog-confirm"),
+        {.x = content.x,
+         .y = footer_top,
+         .w = content.w,
+         .h = engine::ui::theme::modal_footer_height},
+        {.confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {.confirm_primary = false, .confirm_enabled = true, .opacity = alpha},
+        widget_key("character-dialog-confirm"),
         widget_key("character-dialog-cancel"));
 
     if (!ready) {

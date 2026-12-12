@@ -38,7 +38,6 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
 
     std::ranges::copy_if(
         std::views::iota(std::size_t{0}, maps.size()),
-
         std::back_inserter(named), [&maps, &folded](std::size_t index) {
             return data::name_folded(maps[index].name) == folded;
         });

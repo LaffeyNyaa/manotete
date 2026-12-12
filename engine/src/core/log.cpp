@@ -1,6 +1,7 @@
 #include "manotete/engine/core/log.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -69,14 +70,14 @@ calendar now_calendar() {
 }
 
 std::string log_head(log_level level, const calendar &stamp) {
-    char head[64];
+    std::array<char, 64> head;
 
-    SDL_snprintf(head, sizeof(head),
+    SDL_snprintf(head.data(), sizeof(head),
                  "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] ", stamp.year,
                  stamp.month, stamp.day, stamp.hour, stamp.minute, stamp.second,
                  stamp.millisecond, log_level_name(level));
 
-    return head;
+    return head.data();
 }
 
 std::string log_directory() {
@@ -90,13 +91,13 @@ std::string log_directory() {
 }
 
 std::string log_file_name(const calendar &stamp) {
-    char name[64];
+    std::array<char, 64> name;
 
-    SDL_snprintf(name, sizeof(name), "%04d%02d%02d-%02d%02d%02d.log",
+    SDL_snprintf(name.data(), sizeof(name), "%04d%02d%02d-%02d%02d%02d.log",
                  stamp.year, stamp.month, stamp.day, stamp.hour, stamp.minute,
                  stamp.second);
 
-    return name;
+    return name.data();
 }
 
 /** Removes every log file older than the newest `max_log_files` of them. */
@@ -139,7 +140,6 @@ void prune_logs(const std::string &directory, const std::string &current) {
                               if (name == current) {
                                   return;
                               }
-
                               platform::file::remove(
                                   platform::file::join(directory, name));
                           });
@@ -186,11 +186,12 @@ void SDLCALL sdl_log_output(void *userdata, int category,
         level = log_level::Error;
     }
 
-    char tagged[1024];
+    std::array<char, 1024> tagged;
 
-    SDL_snprintf(tagged, sizeof(tagged), "[SDL:%d] %s", category, message);
+    SDL_snprintf(tagged.data(), sizeof(tagged), "[SDL:%d] %s", category,
+                 message);
 
-    log_write(level, tagged);
+    log_write(level, tagged.data());
 }
 
 class log_state {
@@ -201,7 +202,7 @@ class log_state {
         }
 
         try {
-            const std::lock_guard<std::recursive_mutex> lock(mutex_);
+            const std::scoped_lock lock(mutex_);
 
             if (!routed_) {
                 routed_ = true;
@@ -237,7 +238,7 @@ class log_state {
 
     void close() {
         try {
-            const std::lock_guard<std::recursive_mutex> lock(mutex_);
+            const std::scoped_lock lock(mutex_);
             closed_ = true;
 
             if (stream_ != nullptr) {
@@ -289,13 +290,14 @@ class log_state {
 
         warned_ = true;
 
-        char text[512];
+        std::array<char, 512> text;
         const std::string unavailable(i18n::tr(i18n::key::logFileUnavailable));
 
-        SDL_snprintf(text, sizeof(text), unavailable.c_str(), SDL_GetError());
+        SDL_snprintf(text.data(), sizeof(text), unavailable.c_str(),
+                     SDL_GetError());
 
         print_console(log_level::Warning,
-                      log_format_lines(log_level::Warning, text));
+                      log_format_lines(log_level::Warning, text.data()));
     }
 
     /** Recursive because a failed log-directory creation is itself logged, so

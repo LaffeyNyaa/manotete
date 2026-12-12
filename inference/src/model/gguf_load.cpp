@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -11,7 +12,7 @@ namespace manotete::inference::model {
 namespace {
 constexpr const char *alignment_key = "general.alignment";
 constexpr std::uint64_t default_alignment = 32;
-constexpr char magic[4] = {'G', 'G', 'U', 'F'};
+constexpr std::array<char, 4> magic = {'G', 'G', 'U', 'F'};
 
 std::uint64_t file_length(std::FILE *handle) {
     if (gguf_fseek(handle, 0, SEEK_END) != 0) {
@@ -40,12 +41,12 @@ void gguf_open(gguf_state &state, const std::string &path) {
     }
 
     state.file_size = file_length(state.file.get());
-    reader rd{state.file.get(), state.file_size};
+    reader rd{.handle = state.file.get(), .remaining = state.file_size};
 
-    std::uint8_t header_magic[4];
-    gguf_read_exact(rd, header_magic, sizeof(header_magic));
+    std::array<std::uint8_t, 4> header_magic{};
+    gguf_read_exact(rd, header_magic.data(), sizeof(header_magic));
 
-    if (memcmp(header_magic, magic, sizeof(header_magic)) != 0) {
+    if (memcmp(header_magic.data(), magic.data(), sizeof(header_magic)) != 0) {
         throw std::runtime_error("gguf: invalid header");
     }
 

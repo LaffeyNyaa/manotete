@@ -13,13 +13,11 @@ namespace manotete::game::data {
 namespace {
 const map *find_map(const store &data, const std::string &id) {
     const auto found = std::ranges::find(data.maps(), id, &map::id);
-
     return found != data.maps().end() ? &*found : nullptr;
 }
 
 const character *find_character(const store &data, const std::string &id) {
     const auto found = std::ranges::find(data.characters(), id, &character::id);
-
     return found != data.characters().end() ? &*found : nullptr;
 }
 } // namespace

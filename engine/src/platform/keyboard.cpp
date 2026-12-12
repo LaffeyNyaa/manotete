@@ -204,7 +204,6 @@ class keyboard_probe {
 
 keyboard_probe &probe() {
     static keyboard_probe instance;
-
     return instance;
 }
 

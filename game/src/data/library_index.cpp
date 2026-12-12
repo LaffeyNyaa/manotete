@@ -77,7 +77,7 @@ std::vector<std::string> library_files(const std::string &user_dir) {
                                                  walk_entry, &state));
     }
 
-    std::sort(state.files.begin(), state.files.end());
+    std::ranges::sort(state.files);
     return state.files;
 }
 
@@ -164,8 +164,9 @@ void library_index::start() {
                     memo != nullptr ? memo->digest(path)
                                     : engine::core::sha256_file(path);
 
-                const std::lock_guard<std::mutex> lock(sink->mutex);
-                sink->done.push_back({engine::core::sha256_hex(digest), path});
+                const std::scoped_lock lock(sink->mutex);
+                sink->done.push_back(
+                    {.digest = engine::core::sha256_hex(digest), .path = path});
             } catch (const std::exception &error) {
                 // A file that will not hash stays out of the index so the next
                 // launch tries it again; its reason carries the path.
@@ -174,7 +175,7 @@ void library_index::start() {
             }
         }
 
-        const std::lock_guard<std::mutex> lock(sink->mutex);
+        const std::scoped_lock lock(sink->mutex);
         sink->finished = true;
     });
 
@@ -189,7 +190,7 @@ void library_index::pump() {
     bool finished = false;
 
     {
-        const std::lock_guard<std::mutex> lock(api.sink->mutex);
+        const std::scoped_lock lock(api.sink->mutex);
         done.swap(api.sink->done);
         finished = api.sink->finished;
     }
@@ -213,7 +214,6 @@ bool library_index::ready() const { return impl_->indexed; }
 std::string
 library_index::find(const engine::core::sha256_digest &digest) const {
     const auto found = impl_->by_digest.find(engine::core::sha256_hex(digest));
-
     return found != impl_->by_digest.end() ? found->second : std::string{};
 }
 } // namespace manotete::game::data

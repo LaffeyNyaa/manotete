@@ -1,6 +1,7 @@
 #include "manotete/game/net/lobby.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -106,14 +107,19 @@ struct button_pair {
 button_pair split_buttons(const rect &content, float top) {
     const float width = (content.w - button_gap) * 0.5f;
 
-    return {{content.x, top, width, button_height},
-            {content.x + width + button_gap, top, width, button_height}};
+    return {.first = {.x = content.x, .y = top, .w = width, .h = button_height},
+            .second = {.x = content.x + width + button_gap,
+                       .y = top,
+                       .w = width,
+                       .h = button_height}};
 }
 
 void draw_connecting(frame_state &frame, const rect &content, float opacity) {
     label(frame,
-          {content.x, content.y + status_padding, content.w, line_height},
-
+          {.x = content.x,
+           .y = content.y + status_padding,
+           .w = content.w,
+           .h = line_height},
           engine::i18n::tr(engine::i18n::key::netConnecting), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Center);
 }
@@ -129,9 +135,11 @@ void draw_failed(core::state &game, join_state &view,
             : std::string_view(current.error_text());
 
     label(frame,
-          {content.x, content.y + status_padding, content.w, line_height}, text,
-
-          theme::body_size, theme::error.scaled_alpha(opacity),
+          {.x = content.x,
+           .y = content.y + status_padding,
+           .w = content.w,
+           .h = line_height},
+          text, theme::body_size, theme::error.scaled_alpha(opacity),
           text_align::Center);
 
     const float top =
@@ -140,11 +148,10 @@ void draw_failed(core::state &game, join_state &view,
     engine::ui::button_style back_style;
     back_style.alpha = opacity;
 
-    if (engine::ui::button(frame, widget_key("join-failed-back"),
-                           {content.x, top, content.w, button_height},
-
-                           engine::i18n::tr(engine::i18n::key::commonBack),
-                           back_style)) {
+    if (engine::ui::button(
+            frame, widget_key("join-failed-back"),
+            {.x = content.x, .y = top, .w = content.w, .h = button_height},
+            engine::i18n::tr(engine::i18n::key::commonBack), back_style)) {
         view.leave_pending = true;
     }
 }
@@ -190,8 +197,8 @@ void draw_thumbnail(core::state &game, const net::session &current,
         style.radius = radius;
         style.cover = false;
 
-        style.tint =
-            engine::ui::color{255, 255, 255, 255}.scaled_alpha(opacity);
+        style.tint = engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}
+                         .scaled_alpha(opacity);
 
         frame.draw->image(asset.texture, box, style, 0.0f);
     }
@@ -205,26 +212,31 @@ void draw_preview(core::state &game, join_state &view,
                   float opacity) {
     frame_state &frame = game.ui->frame();
 
-    const rect thumbnail{content.x, content.y, thumbnail_size, thumbnail_size};
+    const rect thumbnail{.x = content.x,
+                         .y = content.y,
+                         .w = thumbnail_size,
+                         .h = thumbnail_size};
+
     draw_thumbnail(game, current, thumbnail, opacity);
 
     const float info_height = static_cast<float>(preview_row_count) *
                               (top_gap + engine::ui::row_height);
 
-    const rect info{thumbnail.right() + thumbnail_gap,
-                    thumbnail.y + (thumbnail_size - info_height) * 0.5f,
-                    content.w - thumbnail_size - thumbnail_gap, info_height};
+    const rect info{.x = thumbnail.right() + thumbnail_gap,
+                    .y = thumbnail.y + (thumbnail_size - info_height) * 0.5f,
+                    .w = content.w - thumbnail_size - thumbnail_gap,
+                    .h = info_height};
 
-    char players_text[32] = {};
+    std::array<char, 32> players_text{};
 
-    format_room_count(players_text, sizeof(players_text),
+    format_room_count(players_text.data(), players_text.size(),
                       static_cast<unsigned>(current.people_count()),
                       static_cast<unsigned>(current.capacity));
 
-    const std::string_view values[preview_row_count] = {
-        current.room_name, current.map_name, players_text};
+    const std::array<std::string_view, preview_row_count> values = {
+        current.room_name, current.map_name, players_text.data()};
 
-    const std::string_view keys[preview_row_count] = {
+    const std::array<std::string_view, preview_row_count> keys = {
         engine::i18n::key::roomName, engine::i18n::key::mapName,
         engine::i18n::key::labelPlayers};
 
@@ -328,7 +340,7 @@ void draw_join(core::state &game) {
         view.fade.target = 1.0f;
     }
 
-    const join_variant shown = static_cast<join_variant>(view.variant);
+    const auto shown = static_cast<join_variant>(view.variant);
     const float opacity = std::clamp(view.fade.current, 0.0f, 1.0f);
 
     const bool ready = !dialog_open && !view.leave_pending &&
@@ -352,7 +364,8 @@ void draw_join(core::state &game) {
             const net::session *current = game.session.get();
 
             const rect panel =
-                lobby_panel_box(frame, {variant_height(shown), panel_padding});
+                lobby_panel_box(frame, {.content_height = variant_height(shown),
+                                        .padding = panel_padding});
 
             draw_lobby_panel(frame, panel, opacity);
 

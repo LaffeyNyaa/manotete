@@ -41,7 +41,6 @@ bool escape(core::state &game) {
     if (game.current_screen == core::screen::ScriptEdit) {
         if (game.script_view == nullptr) {
             core::set_screen(game, core::screen::ScriptList);
-
             return true;
         }
 
@@ -49,7 +48,6 @@ bool escape(core::state &game) {
 
         if (state.preview_active) {
             script_edit::end_script_preview(game);
-
             return true;
         }
 

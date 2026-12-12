@@ -20,7 +20,7 @@ constexpr std::size_t slot_bytes = 64;
 constexpr std::size_t slot_count = 32;
 
 struct guard_slot {
-    alignas(std::max_align_t) std::byte storage[slot_bytes];
+    alignas(std::max_align_t) std::array<std::byte, slot_bytes> storage{};
     bool busy = false;
 };
 
@@ -33,7 +33,7 @@ guard_slot *guard_slot_of(void *pointer) {
     auto *address = static_cast<std::byte *>(pointer);
 
     for (guard_slot &slot : guard_slots) {
-        if (slot.storage == address) {
+        if (slot.storage.data() == address) {
             return &slot;
         }
     }
@@ -58,7 +58,7 @@ struct input_block::impl {
             for (guard_slot &slot : guard_slots) {
                 if (!slot.busy) {
                     slot.busy = true;
-                    return slot.storage;
+                    return slot.storage.data();
                 }
             }
         }

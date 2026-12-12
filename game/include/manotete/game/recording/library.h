@@ -67,10 +67,10 @@ class library {
     /** Collects a finished worker operation and updates the entry list. */
     void update();
 
-    bool busy() const;
-    bool scanning() const;
+    [[nodiscard]] bool busy() const;
+    [[nodiscard]] bool scanning() const;
 
-    const std::vector<recording_info> &entries() const;
+    [[nodiscard]] const std::vector<recording_info> &entries() const;
 
     /** True once after a scan changed the listed recordings. */
     bool consume_changed();

@@ -40,10 +40,10 @@ class text_rasterizer {
     text_rasterizer &operator=(const text_rasterizer &) = delete;
 
     /** Height of the ascent above the baseline, in em. */
-    float ascent_em(font_face face) const;
+    [[nodiscard]] float ascent_em(font_face face) const;
 
     /** Depth of the descent below the baseline, in em. */
-    float descent_em(font_face face) const;
+    [[nodiscard]] float descent_em(font_face face) const;
 
     /** Rasterizes one glyph, falling back to the fallback face and then to a
         question mark the requested face cannot show. */
@@ -56,7 +56,7 @@ class text_rasterizer {
     /** The face whose glyphs a role actually draws: when the device has no
         distinct title font, both roles resolve to the body face and share one
         set of baked glyphs and atlas texels instead of two. */
-    font_face canonical_face(font_face face) const;
+    [[nodiscard]] font_face canonical_face(font_face face) const;
 
   private:
     struct impl;

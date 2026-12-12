@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <span>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -13,10 +14,10 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::inference::detail {
-void copy_term_text(char (&destination)[256], const std::string &text) {
-    const std::size_t length = std::min(text.size(), sizeof(destination) - 1);
+void copy_term_text(std::span<char> destination, const std::string &text) {
+    const std::size_t length = std::min(text.size(), destination.size() - 1);
 
-    std::memcpy(destination, text.data(), length);
+    std::memcpy(destination.data(), text.data(), length);
     destination[length] = '\0';
 }
 

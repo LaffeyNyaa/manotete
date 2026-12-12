@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -23,18 +24,54 @@ struct type_entry {
     std::uint64_t block_bytes;
 };
 
-// Indexed by ggml_type, in numeric order. Empty entries {0, 0}
+// Indexed by ggml_type, in numeric order. Entries whose block size is zero
 // mark types without a known block layout.
-type_entry type_table[static_cast<std::size_t>(ggml_type_count)] = {
-    {1, 4},     {1, 2},     {32, 18},   {32, 20},   {0, 0},    {0, 0},
-    {32, 22},   {32, 24},   {32, 34},   {32, 36},   {256, 84}, {256, 110},
-    {256, 144}, {256, 176}, {256, 210}, {256, 292}, {0, 0},    {0, 0},
-    {0, 0},     {0, 0},     {0, 0},     {0, 0},     {0, 0},    {0, 0},
-    {1, 1},     {1, 2},     {1, 4},     {1, 8},     {1, 8},    {0, 0},
-    {1, 2},     {0, 0},     {0, 0},     {0, 0},     {256, 54}, {256, 66},
-    {0, 0},     {0, 0},     {0, 0},     {32, 17},   {64, 36},  {128, 18},
-    {64, 18},
-};
+constexpr std::array<type_entry, ggml_type_count> type_table =
+    std::to_array<type_entry>({
+        {.block_elements = 1, .block_bytes = 4},
+        {.block_elements = 1, .block_bytes = 2},
+        {.block_elements = 32, .block_bytes = 18},
+        {.block_elements = 32, .block_bytes = 20},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 32, .block_bytes = 22},
+        {.block_elements = 32, .block_bytes = 24},
+        {.block_elements = 32, .block_bytes = 34},
+        {.block_elements = 32, .block_bytes = 36},
+        {.block_elements = 256, .block_bytes = 84},
+        {.block_elements = 256, .block_bytes = 110},
+        {.block_elements = 256, .block_bytes = 144},
+        {.block_elements = 256, .block_bytes = 176},
+        {.block_elements = 256, .block_bytes = 210},
+        {.block_elements = 256, .block_bytes = 292},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 1, .block_bytes = 1},
+        {.block_elements = 1, .block_bytes = 2},
+        {.block_elements = 1, .block_bytes = 4},
+        {.block_elements = 1, .block_bytes = 8},
+        {.block_elements = 1, .block_bytes = 8},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 1, .block_bytes = 2},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 256, .block_bytes = 54},
+        {.block_elements = 256, .block_bytes = 66},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 0, .block_bytes = 0},
+        {.block_elements = 32, .block_bytes = 17},
+        {.block_elements = 64, .block_bytes = 36},
+        {.block_elements = 128, .block_bytes = 18},
+        {.block_elements = 64, .block_bytes = 18},
+    });
 
 static_assert(static_cast<std::size_t>(ggml_type::Q2_0) < ggml_type_count,
               "ggml type table does not cover every declared type");
@@ -90,8 +127,7 @@ void gguf_tensors_read(gguf_state &state, reader &rd, std::uint64_t count) {
             }
         }
 
-        const std::int32_t type_raw =
-            static_cast<std::int32_t>(gguf_read_u32(rd));
+        const auto type_raw = static_cast<std::int32_t>(gguf_read_u32(rd));
 
         if (type_raw < 0) {
             throw std::runtime_error("gguf: invalid tensor type");
@@ -111,8 +147,8 @@ void gguf_tensors_read(gguf_state &state, reader &rd, std::uint64_t count) {
 
         std::uint64_t element_count = 1;
 
-        for (std::uint32_t j = 0; j < max_dims; ++j) {
-            element_count = gguf_mul_u64(element_count, entry.dims[j]);
+        for (const std::uint64_t dim : entry.dims) {
+            element_count = gguf_mul_u64(element_count, dim);
         }
 
         const std::uint64_t byte_size = gguf_mul_u64(
@@ -148,7 +184,8 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
         throw std::invalid_argument("gguf: null tensor buffer");
     }
 
-    const tensor_bounds bounds{state.data_offset, state.file_size};
+    const tensor_bounds bounds{.data_offset = state.data_offset,
+                               .file_size = state.file_size};
 
     const std::uint64_t absolute_offset = tensor_data_start(bounds, tensor);
 
@@ -157,7 +194,9 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
         throw std::runtime_error("gguf: tensor seek failed");
     }
 
-    reader rd{state.file.get(), state.file_size - absolute_offset};
+    reader rd{.handle = state.file.get(),
+              .remaining = state.file_size - absolute_offset};
+
     gguf_read_exact(rd, buffer, tensor.byte_size);
 }
 
@@ -196,7 +235,8 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
     const std::uint64_t chunk_bytes =
         chunk_elements / info->block_elements * info->block_bytes;
 
-    const tensor_bounds bounds{state.data_offset, state.file_size};
+    const tensor_bounds bounds{.data_offset = state.data_offset,
+                               .file_size = state.file_size};
 
     const std::uint64_t absolute_offset = tensor_data_start(bounds, tensor);
 
@@ -205,7 +245,8 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
         throw std::runtime_error("gguf: tensor seek failed");
     }
 
-    reader rd{state.file.get(), state.file_size - absolute_offset};
+    reader rd{.handle = state.file.get(),
+              .remaining = state.file_size - absolute_offset};
 
     std::vector<float> buffer(static_cast<std::size_t>(tensor.element_count));
     std::vector<std::uint8_t> raw(static_cast<std::size_t>(chunk_bytes));
@@ -267,6 +308,7 @@ std::optional<ggml_type_info> gguf::tensor_type_info(std::uint32_t type) {
         return std::nullopt;
     }
 
-    return ggml_type_info{entry.block_elements, entry.block_bytes};
+    return ggml_type_info{.block_elements = entry.block_elements,
+                          .block_bytes = entry.block_bytes};
 }
 } // namespace manotete::inference::model

@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include <SDL3/SDL.h>
 
@@ -83,10 +84,10 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
     frame.draw->stroke(box, engine::ui::theme::border.scaled_alpha(opacity),
                        radius, engine::ui::theme::stroke);
 
-    const rect content{box.x + engine::ui::theme::stroke,
-                       box.y + engine::ui::theme::stroke,
-                       box.w - engine::ui::theme::stroke * 2.0f,
-                       box.h - engine::ui::theme::stroke * 2.0f};
+    const rect content{.x = box.x + engine::ui::theme::stroke,
+                       .y = box.y + engine::ui::theme::stroke,
+                       .w = box.w - engine::ui::theme::stroke * 2.0f,
+                       .h = box.h - engine::ui::theme::stroke * 2.0f};
 
     const engine::gpu::texture_id texture =
         room.map.thumbnail.empty() ? engine::gpu::texture_none
@@ -106,7 +107,9 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
     style.radius =
         engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0f);
 
-    style.tint = engine::ui::color{255, 255, 255, 255}.scaled_alpha(opacity);
+    style.tint =
+        engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}.scaled_alpha(
+            opacity);
 
     frame.draw->image(texture, content, style, 0.0f);
 }
@@ -114,7 +117,11 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
 void draw_server_summary(core::state &game, frame_state &frame,
                          const rect &body, float opacity) {
     const play::room &room = *core::active_play_room(game);
-    const rect thumb{body.x, body.y, server_thumb_size, server_thumb_size};
+
+    const rect thumb{.x = body.x,
+                     .y = body.y,
+                     .w = server_thumb_size,
+                     .h = server_thumb_size};
 
     draw_server_thumb(game, frame, thumb, opacity);
 
@@ -123,9 +130,9 @@ void draw_server_summary(core::state &game, frame_state &frame,
     const float info_width = body.right() - info_x;
     float y = body.y + (server_thumb_size - lines_height) * 0.5f;
 
-    char players_text[32] = {};
+    std::array<char, 32> players_text{};
 
-    SDL_snprintf(players_text, sizeof(players_text), "%u/%u",
+    SDL_snprintf(players_text.data(), players_text.size(), "%u/%u",
                  static_cast<unsigned>(room.people_count()),
                  static_cast<unsigned>(room.capacity));
 
@@ -135,12 +142,17 @@ void draw_server_summary(core::state &game, frame_state &frame,
     };
 
     const std::array<line, 3> lines{
-        line{engine::i18n::key::roomName, room.room_name},
-        line{engine::i18n::key::mapName, room.map_name},
-        line{engine::i18n::key::labelPlayers, players_text}};
+        line{.label = engine::i18n::key::roomName, .text = room.room_name},
+        line{.label = engine::i18n::key::mapName, .text = room.map_name},
+        line{.label = engine::i18n::key::labelPlayers,
+             .text = players_text.data()}};
 
     for (const line &entry : lines) {
-        field_label(frame, {info_x, y, server_label_width, server_line_height},
+        field_label(frame,
+                    {.x = info_x,
+                     .y = y,
+                     .w = server_label_width,
+                     .h = server_line_height},
                     engine::i18n::tr(entry.label), opacity);
 
         text_style value_style = engine::ui::make_text_style(
@@ -152,11 +164,12 @@ void draw_server_summary(core::state &game, frame_state &frame,
         value_style.ellipsis = true;
 
         frame.text->draw(*frame.draw, entry.text,
-
-                         {info_x + server_label_width, y,
-                          info_width - server_label_width, server_line_height},
-
+                         {.x = info_x + server_label_width,
+                          .y = y,
+                          .w = info_width - server_label_width,
+                          .h = server_line_height},
                          value_style);
+
         y += server_line_height;
     }
 }
@@ -174,10 +187,10 @@ void draw_table_head(frame_state &frame, const rect &row,
     float x = row.x;
 
     for (std::size_t index = 0; index < columns.labels.size(); ++index) {
-        const rect cell{x, row.y, columns.widths[index], row.h};
+        const rect cell{
+            .x = x, .y = row.y, .w = columns.widths[index], .h = row.h};
 
-        const bool right =
-            index >= static_cast<std::size_t>(columns.left_count);
+        const bool right = std::cmp_greater_equal(index, columns.left_count);
 
         label(frame, cell, columns.labels[index], table_head_size,
               engine::ui::theme::secondary.scaled_alpha(opacity),
@@ -198,14 +211,16 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
     const std::array<float, 3> widths{player_width, character_width,
                                       ping_width};
 
-    const rect head{body.x, top, body.w, table_row_height};
+    const rect head{.x = body.x, .y = top, .w = body.w, .h = table_row_height};
 
     const std::array<std::string_view, 3> labels{
         engine::i18n::tr(engine::i18n::key::columnPlayer),
         engine::i18n::tr(engine::i18n::key::columnCharacter),
         engine::i18n::tr(engine::i18n::key::columnPing)};
 
-    draw_table_head(frame, head, {labels, widths, 3}, opacity);
+    draw_table_head(frame, head,
+                    {.labels = labels, .widths = widths, .left_count = 3},
+                    opacity);
 
     float y = top + table_row_height;
 
@@ -214,7 +229,7 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
             continue;
         }
 
-        const rect row{body.x, y, body.w, table_row_height};
+        const rect row{.x = body.x, .y = y, .w = body.w, .h = table_row_height};
 
         text_style style = engine::ui::make_text_style(
             table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
@@ -222,19 +237,24 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
 
         style.ellipsis = true;
 
-        frame.text->draw(*frame.draw, display_player_name(player),
-                         {row.x, row.y, player_width, row.h}, style);
+        frame.text->draw(
+            *frame.draw, display_player_name(player),
+            {.x = row.x, .y = row.y, .w = player_width, .h = row.h}, style);
 
         frame.text->draw(*frame.draw, display_character_name(player),
-                         {row.x + player_width, row.y, character_width, row.h},
-
+                         {.x = row.x + player_width,
+                          .y = row.y,
+                          .w = character_width,
+                          .h = row.h},
                          style);
 
-        frame.text->draw(
-            *frame.draw, ping_text(player.info.ping, state.ping_text),
-            {row.x + player_width + character_width, row.y, ping_width, row.h},
-
-            style);
+        frame.text->draw(*frame.draw,
+                         ping_text(player.info.ping, state.ping_text),
+                         {.x = row.x + player_width + character_width,
+                          .y = row.y,
+                          .w = ping_width,
+                          .h = row.h},
+                         style);
 
         y += table_row_height;
     }
@@ -275,7 +295,8 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     style.font_size = admin_button_size;
     style.alpha = opacity;
 
-    const rect login_box{body.x, body.y, body.w, admin_button_height};
+    const rect login_box{
+        .x = body.x, .y = body.y, .w = body.w, .h = admin_button_height};
 
     if (engine::ui::button(frame, widget_key("play-admin-login"), login_box,
                            login, style)) {
@@ -285,8 +306,10 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     button_style kick_style = style;
     kick_style.disabled = !room.admin_logged;
 
-    const rect kick_box{body.x, body.y + admin_button_height + admin_button_gap,
-                        body.w, admin_button_height};
+    const rect kick_box{.x = body.x,
+                        .y = body.y + admin_button_height + admin_button_gap,
+                        .w = body.w,
+                        .h = admin_button_height};
 
     if (engine::ui::button(frame, widget_key("play-admin-kick"), kick_box, kick,
                            kick_style) &&
@@ -294,8 +317,10 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         state.kick_modal_open = true;
     }
 
-    const rect broadcast_box{body.x, kick_box.bottom() + admin_button_gap,
-                             body.w, admin_button_height};
+    const rect broadcast_box{.x = body.x,
+                             .y = kick_box.bottom() + admin_button_gap,
+                             .w = body.w,
+                             .h = admin_button_height};
 
     button_style broadcast_style = style;
     broadcast_style.disabled = !room.admin_logged;
@@ -318,7 +343,8 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         button_style script_style = style;
         script_style.disabled = !room.admin_logged;
 
-        const rect script_box{body.x, next_y, body.w, admin_button_height};
+        const rect script_box{
+            .x = body.x, .y = next_y, .w = body.w, .h = admin_button_height};
 
         if (engine::ui::button(
                 frame, widget_key("play-admin-script"), script_box,
@@ -339,14 +365,14 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         button_style bots_style = style;
         bots_style.disabled = !room.admin_logged;
 
-        const rect bots_box{body.x, next_y, body.w, admin_button_height};
+        const rect bots_box{
+            .x = body.x, .y = next_y, .w = body.w, .h = admin_button_height};
 
         if (engine::ui::button(frame, widget_key("play-admin-bots"), bots_box,
                                engine::i18n::tr(engine::i18n::key::botsTitle),
                                bots_style) &&
             room.admin_logged) {
             state.bots_open = true;
-
             driver->request_bot_list();
         }
 
@@ -354,14 +380,13 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     }
 
     if (room.admin_logged) {
-        label(frame,
-
-              {body.x, status_y, body.w, admin_status_height},
-
-              engine::i18n::tr(engine::i18n::key::admin),
-              static_cast<int>(engine::ui::theme::body_size),
-              engine::ui::theme::secondary.scaled_alpha(opacity),
-              text_align::Left);
+        label(
+            frame,
+            {.x = body.x, .y = status_y, .w = body.w, .h = admin_status_height},
+            engine::i18n::tr(engine::i18n::key::admin),
+            static_cast<int>(engine::ui::theme::body_size),
+            engine::ui::theme::secondary.scaled_alpha(opacity),
+            text_align::Left);
     }
 }
 
@@ -375,9 +400,10 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect box{
-        (static_cast<float>(frame.dp_width) - login_modal_width) * 0.5f,
-        (static_cast<float>(frame.dp_height) - login_modal_height) * 0.5f,
-        login_modal_width, login_modal_height};
+        .x = (static_cast<float>(frame.dp_width) - login_modal_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - login_modal_height) * 0.5f,
+        .w = login_modal_width,
+        .h = login_modal_height};
 
     const rect area = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::adminLogin), opacity);
@@ -395,17 +421,18 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
     password_field(frame, widget_key("play-admin-password"), row.control,
                    state.admin_password, 0, opacity);
 
-    const rect footer{
-        area.x, area.y + row_gap + engine::ui::row_height + modal_footer_gap,
-        area.w, engine::ui::theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = area.y + row_gap + engine::ui::row_height +
+                           modal_footer_gap,
+                      .w = area.w,
+                      .h = engine::ui::theme::modal_footer_height};
 
     const dialog_action action = dialog_footer(
         frame, footer,
-
-        {engine::i18n::tr(engine::i18n::key::commonOk),
-         engine::i18n::tr(engine::i18n::key::commonCancel)},
-
-        {false, true, opacity}, widget_key("server-dialog-confirm"),
+        {.confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {.confirm_primary = false, .confirm_enabled = true, .opacity = opacity},
+        widget_key("server-dialog-confirm"),
         widget_key("server-dialog-cancel"));
 
     if (!ready) {
@@ -441,9 +468,12 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect box{
-        (static_cast<float>(frame.dp_width) - broadcast_modal_width) * 0.5f,
-        (static_cast<float>(frame.dp_height) - broadcast_modal_height) * 0.5f,
-        broadcast_modal_width, broadcast_modal_height};
+        .x =
+            (static_cast<float>(frame.dp_width) - broadcast_modal_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - broadcast_modal_height) *
+             0.5f,
+        .w = broadcast_modal_width,
+        .h = broadcast_modal_height};
 
     const rect area = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::adminBroadcastTitle),
@@ -459,20 +489,21 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
                            row.control, state.broadcast_text,
                            net::chat_capacity - 1, false, opacity);
 
-    const rect footer{
-        area.x, area.y + row_gap + engine::ui::row_height + modal_footer_gap,
-        area.w, engine::ui::theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = area.y + row_gap + engine::ui::row_height +
+                           modal_footer_gap,
+                      .w = area.w,
+                      .h = engine::ui::theme::modal_footer_height};
 
-    const dialog_action action =
-        dialog_footer(frame, footer,
-
-                      {engine::i18n::tr(engine::i18n::key::commonConfirm),
-                       engine::i18n::tr(engine::i18n::key::commonCancel)},
-
-                      {false, !state.broadcast_text.empty(), opacity},
-
-                      widget_key("server-dialog-confirm"),
-                      widget_key("server-dialog-cancel"));
+    const dialog_action action = dialog_footer(
+        frame, footer,
+        {.confirm = engine::i18n::tr(engine::i18n::key::commonConfirm),
+         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {.confirm_primary = false,
+         .confirm_enabled = !state.broadcast_text.empty(),
+         .opacity = opacity},
+        widget_key("server-dialog-confirm"),
+        widget_key("server-dialog-cancel"));
 
     if (!ready) {
         return;
@@ -514,7 +545,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     const play::room &room = *room_ptr;
 
-    const std::size_t listed = static_cast<std::size_t>(
+    const auto listed = static_cast<std::size_t>(
         std::ranges::count_if(room.players, play_listed_player));
 
     const float rows_height = table_row_height * static_cast<float>(listed);
@@ -532,10 +563,11 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     const float height = fixed_height + list_height;
 
-    const rect box{(static_cast<float>(frame.dp_width) - kick_modal_width) *
-                       0.5f,
-                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   kick_modal_width, height};
+    const rect box{
+        .x = (static_cast<float>(frame.dp_width) - kick_modal_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .w = kick_modal_width,
+        .h = height};
 
     const rect area = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::adminKickPlayer),
@@ -555,14 +587,18 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                                       action_width};
 
     const float top = area.y + table_gap;
-    const rect head{area.x, top, content_width, table_row_height};
+
+    const rect head{
+        .x = area.x, .y = top, .w = content_width, .h = table_row_height};
 
     const std::array<std::string_view, 4> labels{
         engine::i18n::tr(engine::i18n::key::columnPlayer),
         engine::i18n::tr(engine::i18n::key::columnCharacter),
         engine::i18n::tr(engine::i18n::key::columnPing), std::string_view{}};
 
-    draw_table_head(frame, head, {labels, widths, 3}, opacity);
+    draw_table_head(frame, head,
+                    {.labels = labels, .widths = widths, .left_count = 3},
+                    opacity);
 
     text_style style = engine::ui::make_text_style(
         table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
@@ -588,8 +624,10 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         scroll.scroll_shown = 0.0f;
     }
 
-    const rect list_box{area.x, top + table_row_height, content_width,
-                        list_height};
+    const rect list_box{.x = area.x,
+                        .y = top + table_row_height,
+                        .w = content_width,
+                        .h = list_height};
 
     const float offset =
         listed > 0
@@ -604,30 +642,37 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
             continue;
         }
 
-        const rect row{area.x, y, content_width, table_row_height};
-
-        frame.text->draw(*frame.draw, display_player_name(player),
-                         {row.x, row.y, player_width, row.h}, style);
-
-        frame.text->draw(*frame.draw, display_character_name(player),
-                         {row.x + player_width, row.y, character_width, row.h},
-
-                         style);
+        const rect row{
+            .x = area.x, .y = y, .w = content_width, .h = table_row_height};
 
         frame.text->draw(
-            *frame.draw, ping_text(player.info.ping, state.ping_text),
-            {row.x + player_width + character_width, row.y, ping_width, row.h},
+            *frame.draw, display_player_name(player),
+            {.x = row.x, .y = row.y, .w = player_width, .h = row.h}, style);
 
-            style);
+        frame.text->draw(*frame.draw, display_character_name(player),
+                         {.x = row.x + player_width,
+                          .y = row.y,
+                          .w = character_width,
+                          .h = row.h},
+                         style);
+
+        frame.text->draw(*frame.draw,
+                         ping_text(player.info.ping, state.ping_text),
+                         {.x = row.x + player_width + character_width,
+                          .y = row.y,
+                          .w = ping_width,
+                          .h = row.h},
+                         style);
 
         button_style kick_style;
         kick_style.font_size = kick_button_size;
         kick_style.alpha = opacity;
 
-        const rect kick_box{row.x + content_width - kick_width,
-                            row.y +
-                                (table_row_height - kick_button_height) * 0.5f,
-                            kick_width, kick_button_height};
+        const rect kick_box{.x = row.x + content_width - kick_width,
+                            .y = row.y +
+                                 (table_row_height - kick_button_height) * 0.5f,
+                            .w = kick_width,
+                            .h = kick_button_height};
 
         if (engine::ui::button(frame,
                                widget_key("play-kick-player", player.info.id),
@@ -642,12 +687,15 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     }
 
     if (listed > 0) {
-        engine::ui::scroll_area_end(frame, widget_key("play-kick-scroll"),
-                                    list_box, {rows_height, offset});
+        engine::ui::scroll_area_end(
+            frame, widget_key("play-kick-scroll"), list_box,
+            {.content_height = rows_height, .offset = offset});
     }
 
-    const rect footer{area.x, list_box.bottom() + modal_footer_gap, area.w,
-                      engine::ui::theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = list_box.bottom() + modal_footer_gap,
+                      .w = area.w,
+                      .h = engine::ui::theme::modal_footer_height};
 
     button_style close_style;
     close_style.alpha = opacity;

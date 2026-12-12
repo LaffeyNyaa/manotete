@@ -102,7 +102,7 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
         get_layout(state, text, style, box.w, style.wrap, style.ellipsis);
 
     const font_face face = state.rasterizer.canonical_face(style.face);
-    const float size = static_cast<float>(style.size);
+    const auto size = static_cast<float>(style.size);
 
     const float line_height = style.line_height > 0.0f
                                   ? style.line_height
@@ -175,9 +175,10 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
                     : 1.0f;
 
             if (decoded.code != 0x20u && reveal_alpha > 0.0f && glyph.visible) {
-                const rect target{pen_x + glyph.bearing_x * size,
-                                  baseline - glyph.bearing_y * size,
-                                  glyph.width * size, glyph.height * size};
+                const rect target{.x = pen_x + glyph.bearing_x * size,
+                                  .y = baseline - glyph.bearing_y * size,
+                                  .w = glyph.width * size,
+                                  .h = glyph.height * size};
 
                 if (!target.intersect(clip_area).empty()) {
                     out.glyph(state.atlas.texture(glyph.page), target, glyph.u0,
@@ -209,12 +210,11 @@ void text_engine::elide(std::string_view text, const text_style &style,
 
         if (measure(text, adjusted) <= width || text.empty()) {
             out.assign(text);
-
             return;
         }
 
         const font_face face = state.rasterizer.canonical_face(adjusted.face);
-        const float size = static_cast<float>(adjusted.size);
+        const auto size = static_cast<float>(adjusted.size);
 
         const float ellipsis_width =
             advance_of(state, face, ellipsis_codepoint, size);
@@ -265,7 +265,7 @@ float text_engine::caret_offset(std::string_view text, const text_style &style,
                                 std::size_t byte_offset) {
     text_engine_state &state = impl_->state;
     const font_face face = state.rasterizer.canonical_face(style.face);
-    const float size = static_cast<float>(style.size);
+    const auto size = static_cast<float>(style.size);
 
     float position = 0.0f;
     std::size_t cursor = 0;
@@ -284,7 +284,7 @@ std::size_t text_engine::caret_index(std::string_view text,
                                      const text_style &style, float offset) {
     text_engine_state &state = impl_->state;
     const font_face face = state.rasterizer.canonical_face(style.face);
-    const float size = static_cast<float>(style.size);
+    const auto size = static_cast<float>(style.size);
 
     float position = 0.0f;
     std::size_t cursor = 0;
@@ -347,7 +347,6 @@ float text_engine::prebake_progress() const {
 
 bool text_engine::prebake_pending() const {
     const text_engine_state &state = impl_->state;
-
     return state.prebake_done < state.prebake_total;
 }
 

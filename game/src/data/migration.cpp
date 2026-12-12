@@ -61,13 +61,12 @@ class folder_moves {
     }
 
     bool commit() {
-        for (std::size_t index = 0; index < items_.size(); ++index) {
-            if (!engine::platform::file::rename(items_[index].temporary,
-                                                items_[index].to)) {
+        for (auto &item : items_) {
+            if (!engine::platform::file::rename(item.temporary, item.to)) {
                 return false;
             }
 
-            items_[index].committed = true;
+            item.committed = true;
         }
 
         return true;

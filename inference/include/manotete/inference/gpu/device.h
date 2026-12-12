@@ -75,17 +75,17 @@ class device {
                   const param_block &params, std::span<const binding> bindings);
 
     /** True while this launch still has to compile its kernels. */
-    bool shader_cache_pending() const;
+    [[nodiscard]] bool shader_cache_pending() const;
 
     /** True once the device or context is gone; no further work can run. */
-    bool lost() const;
+    [[nodiscard]] bool lost() const;
 
     /** Compiles every embedded kernel once; later calls return immediately. */
     bool prewarm();
 
-    std::size_t allocated_bytes() const;
+    [[nodiscard]] std::size_t allocated_bytes() const;
 
-    std::size_t adapter_total_bytes() const;
+    [[nodiscard]] std::size_t adapter_total_bytes() const;
 
   private:
     struct impl;

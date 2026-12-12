@@ -37,7 +37,6 @@ float limit_voice_sample(float value) {
 
 float voice_loudness_gain(float rms) {
     const double mean = static_cast<double>(rms) * static_cast<double>(rms);
-
     return audio_detail::gain_from_mean_square(mean);
 }
 
@@ -52,7 +51,6 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
 
     for (std::size_t index = 0; index < count; ++index) {
         const float value = static_cast<float>(samples[index]) / scale;
-
         sum_squares += static_cast<double>(value) * value;
     }
 
@@ -112,8 +110,9 @@ namespace audio_detail {
 namespace {
 /** The listener the rule is asked about, taken from what the game last set. */
 voice_listener current_listener(const audio_state &state) {
-    return voice_listener{state.listener_position, state.listener_yaw,
-                          state.listener_context};
+    return voice_listener{.position = state.listener_position,
+                          .yaw = state.listener_yaw,
+                          .context = state.listener_context};
 }
 
 /** What one utterance should sound like this mix frame. The rule answers with
@@ -129,7 +128,9 @@ voice_acoustics acoustic_for(const audio_state &state, const voice_pose &source,
         acoustics = state.rule(source, listener);
     } else {
         const float centre = std::sqrt(0.5f);
-        acoustics = voice_acoustics{{centre, centre}, reverb_send::Dry};
+
+        acoustics = voice_acoustics{.gains = {.left = centre, .right = centre},
+                                    .send = reverb_send::Dry};
     }
 
     acoustics.gains.left *= state.voice_volume;
@@ -145,8 +146,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
 
         const std::size_t available = utterance.samples.size();
 
-        const std::size_t source_frame =
-            static_cast<std::size_t>(utterance.position);
+        const auto source_frame = static_cast<std::size_t>(utterance.position);
 
         if (utterance.ended && source_frame >= available) {
             channel.utterances.pop_front();
@@ -186,7 +186,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
                                  ? utterance.samples[source_frame + 2U]
                                  : s2;
 
-            const float t = static_cast<float>(
+            const auto t = static_cast<float>(
                 utterance.position - static_cast<double>(source_frame));
 
             const float t2 = t * t;
@@ -224,13 +224,11 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
 
 void set_voice_volume(audio_state &state, float volume) {
     const state_guard guard = lock_state(state);
-
     state.voice_volume = SDL_clamp(volume, 0.0f, 1.0f);
 }
 
 void set_rule(audio_state &state, voice_rule rule) {
     const state_guard guard = lock_state(state);
-
     state.rule = std::move(rule);
 }
 
@@ -334,7 +332,7 @@ void append_dry_voice(audio_state &state, const clip &chunk,
 
     const float gain = std::sqrt(0.5f) * state.voice_volume;
 
-    created.target = {gain, gain};
+    created.target = {.left = gain, .right = gain};
     created.gain_left = gain;
     created.gain_right = gain;
 
@@ -380,12 +378,12 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
         for (voice_utterance &utterance : channel.utterances) {
             if (utterance.dry) {
                 const float gain = std::sqrt(0.5f) * state.voice_volume;
-                utterance.target = {gain, gain};
+                utterance.target = {.left = gain, .right = gain};
                 continue;
             }
 
-            const voice_pose source = {utterance.source_position,
-                                       utterance.source_context};
+            const voice_pose source = {.position = utterance.source_position,
+                                       .context = utterance.source_context};
 
             const voice_acoustics acoustics =
                 acoustic_for(state, source, listener);
@@ -403,7 +401,7 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
             render_voice_frame(state, channel, destination);
         }
 
-        state.reverb.frame({destination[0], destination[1]});
+        state.reverb.frame({.left = destination[0], .right = destination[1]});
     }
 }
 } // namespace audio_detail

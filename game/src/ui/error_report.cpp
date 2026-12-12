@@ -25,7 +25,7 @@ std::string format_path(std::string_view text, const std::string &path) {
 
     SDL_snprintf(buffer.data(), buffer.size(), format.c_str(), path.c_str());
 
-    return std::string(buffer.c_str());
+    return {buffer.c_str()};
 }
 
 std::string_view failure_message_key(file_operation operation) {
@@ -56,7 +56,9 @@ void show_error(core::state &game, std::string title, std::string message) {
     case error_admission::Drop:
         return;
     case error_admission::Queue:
-        state.error_queue.push_back({std::move(title), std::move(message)});
+        state.error_queue.push_back(
+            {.title = std::move(title), .message = std::move(message)});
+
         return;
     case error_admission::Show:
         state.error_title = std::move(title);

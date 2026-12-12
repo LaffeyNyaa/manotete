@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -68,7 +69,7 @@ struct pass_state {
     bool x_on_gpu;
     std::uint32_t x_current;
     gpu::buffer_id positions;
-    gpu::buffer_id x[2];
+    std::array<gpu::buffer_id, 2> x;
 };
 
 /** Device bytes the weights and caches outside the layers require. */

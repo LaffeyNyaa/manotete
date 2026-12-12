@@ -1,8 +1,10 @@
 #include "manotete/inference/ops/rope.h"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace manotete::inference::ops {
 namespace {
@@ -12,14 +14,14 @@ struct rope_shape {
     int head_dim;
 };
 
-int rope_apply(float *x, const std::int32_t *const pos[3],
-               const int sections[3], const rope_shape &shape, float freq_base,
-               arena &arena) {
+int rope_apply(float *x, std::span<const std::int32_t *const> pos,
+               std::span<const int> sections, const rope_shape &shape,
+               float freq_base, arena &arena) {
     const int n_head = shape.n_head;
     const int seq = shape.seq;
     const int head_dim = shape.head_dim;
 
-    float *cache =
+    auto *cache =
         static_cast<float *>(arena.alloc(rope_workspace_size(head_dim)));
 
     const int half = head_dim / 2;
@@ -28,16 +30,14 @@ int rope_apply(float *x, const std::int32_t *const pos[3],
         powf(freq_base, -2.0f / static_cast<float>(head_dim));
 
     for (int t = 0; t < seq; ++t) {
-        float theta[3];
+        std::array<float, 3> theta{};
 
         for (int c = 0; c < 3; ++c) {
             theta[c] = static_cast<float>(pos[c][t]);
         }
 
-        int bounds[3];
-        bounds[0] = sections[0];
-        bounds[1] = sections[0] + sections[1];
-        bounds[2] = head_dim / 2;
+        const std::array<int, 3> bounds = {
+            sections[0], sections[0] + sections[1], head_dim / 2};
 
         for (int j = 0; j < half; ++j) {
             int c = 0;
@@ -86,8 +86,10 @@ int rope_1d(float *x, const std::int32_t *positions, int n_head, int seq,
         return -1;
     }
 
-    const std::int32_t *pos[3] = {positions, positions, positions};
-    const int sections[3] = {head_dim / 2, 0, 0};
+    const std::array<const std::int32_t *, 3> pos = {positions, positions,
+                                                     positions};
+
+    const std::array<int, 3> sections = {head_dim / 2, 0, 0};
     const rope_shape shape{.n_head = n_head, .seq = seq, .head_dim = head_dim};
 
     return rope_apply(x, pos, sections, shape, freq_base, arena);

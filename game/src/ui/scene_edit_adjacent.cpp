@@ -107,9 +107,11 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
     frame.draw->fill_rounded(name_box, name_face, radius);
     frame.draw->stroke(name_box, name_line, radius, engine::ui::theme::stroke);
 
-    const rect name_text{
-        name_box.x + adjacent_padding + engine::ui::theme::stroke, name_box.y,
-        name_box.w - adjacent_padding * 2.0f, name_box.h};
+    const rect name_text{.x = name_box.x + adjacent_padding +
+                              engine::ui::theme::stroke,
+                         .y = name_box.y,
+                         .w = name_box.w - adjacent_padding * 2.0f,
+                         .h = name_box.h};
 
     label(frame, name_text, name, 18, engine::ui::theme::body_text,
           text_align::Left);
@@ -148,10 +150,14 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
                                       const adjacent_row_widths &widths) {
     const float name_width = widths.name;
     const float remove_width = widths.remove;
-    const rect name_box{row_box.x, row_box.y, name_width, row_box.h};
 
-    const rect remove_box{row_box.x + name_width + remove_gap, row_box.y,
-                          remove_width, row_box.h};
+    const rect name_box{
+        .x = row_box.x, .y = row_box.y, .w = name_width, .h = row_box.h};
+
+    const rect remove_box{.x = row_box.x + name_width + remove_gap,
+                          .y = row_box.y,
+                          .w = remove_width,
+                          .h = row_box.h};
 
     const widget_id name_id = widget_key("adjacent-name", index);
 
@@ -172,9 +178,10 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
 
     const bool row_hover = frame.hot(row_box);
 
-    const adjacent_face face{row_hover, name_state.press > 0.0f,
-                             remove_state.hover > 0.0f,
-                             remove_state.press > 0.0f};
+    const adjacent_face face{.name_hover = row_hover,
+                             .name_press = name_state.press > 0.0f,
+                             .remove_hover = remove_state.hover > 0.0f,
+                             .remove_press = remove_state.press > 0.0f};
 
     draw_adjacent_faces(frame, name_box, name, remove_box, face);
 
@@ -232,7 +239,8 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     const float add_width = frame.text->measure(add_label, body_style) +
                             (remove_padding + engine::ui::theme::stroke) * 2.0f;
 
-    const rect add_box{area.x, add_top, add_width, adjacent_height};
+    const rect add_box{
+        .x = area.x, .y = add_top, .w = add_width, .h = adjacent_height};
 
     engine::ui::button_style add_style;
     add_style.disabled = !scene_has_candidates(map_data, editor.scene_index);
@@ -259,10 +267,11 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     const float rows_top = add_top + adjacent_height + adjacent_gap;
 
     const auto slot_box = [&](std::size_t slot) {
-        return rect{area.x,
-                    rows_top + static_cast<float>(slot) *
-                                   (adjacent_height + adjacent_gap),
-                    area.w, adjacent_height};
+        return rect{.x = area.x,
+                    .y = rows_top + static_cast<float>(slot) *
+                                        (adjacent_height + adjacent_gap),
+                    .w = area.w,
+                    .h = adjacent_height};
     };
 
     std::vector<rect> cells;
@@ -280,9 +289,9 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
             const std::size_t slot = drag_list_slot(view.adjacent, index);
 
-            if (cells[slot].contains({frame.mouse.x, frame.mouse.y})) {
+            if (cells[slot].contains(
+                    {.x = frame.mouse.x, .y = frame.mouse.y})) {
                 drag_list_hover(view.adjacent, slot);
-
                 break;
             }
         }
@@ -302,12 +311,14 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
         const adjacent_row_result result = draw_adjacent_row(
             frame, row_box, adjacent_name(map_data, item.adjacent[index]),
-            index, {name_width, remove_width});
+            index, {.name = name_width, .remove = remove_width});
 
         if (frame.touch.long_pressed && !drag_list_active(view.adjacent) &&
-            frame.hot({row_box.x, row_box.y, name_width, row_box.h})) {
+            frame.hot({.x = row_box.x,
+                       .y = row_box.y,
+                       .w = name_width,
+                       .h = row_box.h})) {
             drag_list_begin_touch(view.adjacent, index, row_box);
-
         } else if (result.pressed && !frame.touch.finger_down) {
             drag_list_begin(view.adjacent, index, frame.mouse, row_box);
         }
@@ -330,28 +341,33 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
         const float empty_height =
             frame.text->measure_height(empty_label, empty_style, area.w);
 
-        frame.text->draw(*frame.draw, empty_label,
-                         {area.x, rows_top, area.w, empty_height}, empty_style);
+        frame.text->draw(
+            *frame.draw, empty_label,
+            {.x = area.x, .y = rows_top, .w = area.w, .h = empty_height},
+            empty_style);
     }
 
     if (dragging && dragged < adjacent_count) {
         const rect held_row = drag_list_box(
-            view.adjacent, {area.w, adjacent_height}, frame.mouse);
+            view.adjacent, {.x = area.w, .y = adjacent_height}, frame.mouse);
 
-        const rect held_name{held_row.x, held_row.y, name_width, held_row.h};
+        const rect held_name{
+            .x = held_row.x, .y = held_row.y, .w = name_width, .h = held_row.h};
 
-        const rect held_remove{held_row.x + name_width + remove_gap, held_row.y,
-                               remove_width, held_row.h};
+        const rect held_remove{.x = held_row.x + name_width + remove_gap,
+                               .y = held_row.y,
+                               .w = remove_width,
+                               .h = held_row.h};
 
-        frame.popups.push_back([&frame, held_name, held_remove,
-                                held_label = adjacent_name(
-                                    map_data, item.adjacent[dragged])]() {
+        frame.popups.emplace_back([&frame, held_name, held_remove,
+                                   held_label = adjacent_name(
+                                       map_data, item.adjacent[dragged])]() {
             draw_adjacent_faces(frame, held_name, held_label, held_remove, {});
         });
     }
 
     if (removed_index != SIZE_MAX && removed_index < item.adjacent.size()) {
-        const std::size_t target =
+        const auto target =
             static_cast<std::size_t>(item.adjacent[removed_index]);
 
         map_data.scene_remove_adjacent(editor.scene_index, target);
@@ -395,9 +411,11 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
-    const rect box{(static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-                   (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   dialog_width, height};
+    const rect box{.x = (static_cast<float>(frame.dp_width) - dialog_width) *
+                        0.5f,
+                   .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+                   .w = dialog_width,
+                   .h = height};
 
     const rect content = dialog_panel(
         frame, box, tr(engine::i18n::key::sceneAddAdjacent), opacity);
@@ -425,7 +443,7 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const int selected =
         std::clamp(static_cast<int>(editor.adjacent_add_index), 0, maximum);
 
-    dropdown_state state{view.adjacent_open, selected};
+    dropdown_state state{.open = view.adjacent_open, .selected = selected};
     panel_block covered(frame);
 
     covered.cover(state.open, row.control, labels.size());
@@ -435,7 +453,6 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
         [&editor](int picked) {
             editor.adjacent_add_index = static_cast<std::size_t>(picked);
         },
-
         true, opacity);
 
     view.adjacent_open = state.open;
@@ -443,18 +460,19 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float footer_top =
         row_top + engine::ui::row_height + dialog_footer_gap;
 
-    const dialog_action action = dialog_footer(
-        frame,
-
-        {content.x, footer_top, content.w,
-         engine::ui::theme::modal_footer_height},
-
-        {tr(engine::i18n::key::commonOk), tr(engine::i18n::key::commonCancel)},
-
-        {true, editor.adjacent_add_index > 0, opacity},
-
-        widget_key("adjacent-dialog-confirm"),
-        widget_key("adjacent-dialog-cancel"));
+    const dialog_action action =
+        dialog_footer(frame,
+                      {.x = content.x,
+                       .y = footer_top,
+                       .w = content.w,
+                       .h = engine::ui::theme::modal_footer_height},
+                      {.confirm = tr(engine::i18n::key::commonOk),
+                       .cancel = tr(engine::i18n::key::commonCancel)},
+                      {.confirm_primary = true,
+                       .confirm_enabled = editor.adjacent_add_index > 0,
+                       .opacity = opacity},
+                      widget_key("adjacent-dialog-confirm"),
+                      widget_key("adjacent-dialog-cancel"));
 
     if (!ready) {
         return;

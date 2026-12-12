@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -57,9 +59,10 @@ renderer::renderer(const config &renderer_config)
 
     impl_->frame_state.next_texture_id = 1;
 
-    const std::uint8_t transparent[4] = {0, 0, 0, 0};
+    const std::array<std::uint8_t, 4> transparent = {0, 0, 0, 0};
 
-    impl_->fallback = create_texture(texture_format::Rgba8, transparent, 1, 1);
+    impl_->fallback =
+        create_texture(texture_format::Rgba8, transparent.data(), 1, 1);
 
     if (impl_->fallback == texture_none) {
         throw std::runtime_error("failed to create the fallback texture");
@@ -100,13 +103,12 @@ texture_id renderer::create_texture(texture_format format,
 
     if (byte_count > max_texture_bytes) {
         core::log_error(i18n::key::logTextureTooLarge, width, height);
-
         return texture_none;
     }
 
     if (frame_state.max_texture_size > 0 &&
-        (static_cast<int>(width) > frame_state.max_texture_size ||
-         static_cast<int>(height) > frame_state.max_texture_size)) {
+        (std::cmp_greater(width, frame_state.max_texture_size) ||
+         std::cmp_greater(height, frame_state.max_texture_size))) {
         core::log_error(i18n::key::logTextureExceedsMax, width, height,
                         frame_state.max_texture_size);
 
@@ -118,7 +120,6 @@ texture_id renderer::create_texture(texture_format format,
 
     if (handle == 0) {
         core::log_error(i18n::key::logTextureCreateNull, width, height);
-
         return texture_none;
     }
 
@@ -181,7 +182,8 @@ texture_id renderer::texture_create_r8(const std::uint8_t *pixels,
 void renderer::texture_update_r8(texture_id id, int x, int y,
                                  std::uint32_t width, std::uint32_t height,
                                  const std::uint8_t *pixels) {
-    update_texture(texture_format::R8, id, {x, y, width, height}, pixels);
+    update_texture(texture_format::R8, id,
+                   {.x = x, .y = y, .width = width, .height = height}, pixels);
 }
 
 void renderer::texture_destroy(texture_id id) {
@@ -262,7 +264,7 @@ void renderer::draw_ui_pipeline(pipeline kind, int width, int height) {
                                           height);
 }
 
-void renderer::draw_ui_clip(const float clip[4]) {
+void renderer::draw_ui_clip(std::span<const float> clip) {
     impl_->platform_backend->set_clip(impl_->frame_state, clip);
 }
 
@@ -316,7 +318,7 @@ bool renderer::shader_cache_advance() {
 
 shader_cache_status renderer::shader_cache_progress() const {
     return shader_cache_status{
-        impl_->frame_state.warmup_step,
-        impl_->platform_backend->warmup_steps(impl_->frame_state)};
+        .step = impl_->frame_state.warmup_step,
+        .total = impl_->platform_backend->warmup_steps(impl_->frame_state)};
 }
 } // namespace manotete::engine::gpu

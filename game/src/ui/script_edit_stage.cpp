@@ -152,13 +152,14 @@ void draw_script_edit_stage(core::state &game) {
 
     if (scene_changed) {
         if (preview) {
-            start_stage_fade(
-                state, {state.preview_shown_scene, state.preview_shown_line},
-
-                state.stage_background);
-        } else {
-            start_stage_fade(state, {state.stage_scene, state.stage_line},
+            start_stage_fade(state,
+                             {.scene = state.preview_shown_scene,
+                              .line = state.preview_shown_line},
                              state.stage_background);
+        } else {
+            start_stage_fade(
+                state, {.scene = state.stage_scene, .line = state.stage_line},
+                state.stage_background);
         }
     }
 
@@ -267,15 +268,18 @@ void draw_script_edit_stage(core::state &game) {
     draw_stage_sprites(game, frame, state, draw_line, sprite_opacity);
 
     if (fade_active && state.stage_fade.alpha > 0.0f) {
-        const engine::ui::rect screen{0.0f, 0.0f,
-                                      static_cast<float>(frame.dp_width),
-                                      static_cast<float>(frame.dp_height)};
+        const engine::ui::rect screen{.x = 0.0f,
+                                      .y = 0.0f,
+                                      .w = static_cast<float>(frame.dp_width),
+                                      .h = static_cast<float>(frame.dp_height)};
 
         frame.draw->fill(
             screen,
             engine::ui::color{
-                0, 0, 0,
-                static_cast<std::uint8_t>(
+                .r = 0,
+                .g = 0,
+                .b = 0,
+                .a = static_cast<std::uint8_t>(
                     std::clamp(state.stage_fade.alpha, 0.0f, 1.0f) * 255.0f)});
     }
 
@@ -353,7 +357,6 @@ void draw_script_edit_stage(core::state &game) {
 
     if (!state.preview_typer.complete()) {
         state.preview_timer = 0.0f;
-
         return;
     }
 

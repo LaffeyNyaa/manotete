@@ -83,8 +83,8 @@ cached_music_options(script_state &view, core::state &game) {
 
         options.reserve(map == nullptr ? 1 : map->musics.size() + 1);
 
-        options.push_back(
-            std::string(engine::i18n::tr(engine::i18n::key::scriptMusicNone)));
+        options.emplace_back(
+            engine::i18n::tr(engine::i18n::key::scriptMusicNone));
 
         if (map != nullptr) {
             std::ranges::transform(
@@ -142,8 +142,8 @@ cached_scene_options(script_state &view, core::state &game) {
         std::vector<std::string> options;
 
         if (map == nullptr || map->scenes.empty()) {
-            options.push_back(std::string(
-                engine::i18n::tr(engine::i18n::key::scriptSceneEmpty)));
+            options.emplace_back(
+                engine::i18n::tr(engine::i18n::key::scriptSceneEmpty));
         } else {
             options.reserve(map->scenes.size());
 
@@ -222,8 +222,12 @@ struct props_row {
 props_row props_row_boxes(const rect &content, float y) {
     const float dropdown_x = content.x + 64.0f;
 
-    return {{content.x, y, label_column, row_height},
-            {dropdown_x, y, content.right() - dropdown_x, row_height}};
+    return {
+        .label = {.x = content.x, .y = y, .w = label_column, .h = row_height},
+        .box = {.x = dropdown_x,
+                .y = y,
+                .w = content.right() - dropdown_x,
+                .h = row_height}};
 }
 
 /** The scene music row; picking a track also plays it so the editor previews
@@ -250,7 +254,6 @@ void draw_music_row(core::state &game, frame_state &frame, script_state &state,
             if (current == nullptr || map == nullptr) {
                 return;
             }
-
             current->music_id =
                 index <= 0 ||
                         static_cast<std::size_t>(index) > map->musics.size()
@@ -260,8 +263,11 @@ void draw_music_row(core::state &game, frame_state &frame, script_state &state,
             save_script(game);
             play_line_music(game, state, map, current);
         },
-
-        true, true, {10.0f, 26.0f, arrow_margin_tight}, &state.dropdown_area);
+        true, true,
+        {.pad_left = 10.0f,
+         .pad_right = 26.0f,
+         .arrow_right = arrow_margin_tight},
+        &state.dropdown_area);
 
     if (!was && state.music_open) {
         close_dropdowns(state, &state.music_open);
@@ -294,12 +300,14 @@ void draw_scene_row(core::state &game, frame_state &frame, script_state &state,
             if (entry == nullptr) {
                 return;
             }
-
             entry->map_scene = index;
+
             save_script(game);
         },
-
-        scene_pickable, true, {10.0f, 26.0f, arrow_margin_tight},
+        scene_pickable, true,
+        {.pad_left = 10.0f,
+         .pad_right = 26.0f,
+         .arrow_right = arrow_margin_tight},
         &state.dropdown_area);
 
     if (!was && state.scene_open) {
@@ -329,7 +337,6 @@ void draw_speaker_row(core::state &game, frame_state &frame,
             if (current == nullptr) {
                 return;
             }
-
             const std::vector<data::character> &characters =
                 game.data->characters();
 
@@ -341,8 +348,11 @@ void draw_speaker_row(core::state &game, frame_state &frame,
 
             save_script(game);
         },
-
-        true, true, {10.0f, 26.0f, arrow_margin_tight}, &state.dropdown_area);
+        true, true,
+        {.pad_left = 10.0f,
+         .pad_right = 26.0f,
+         .arrow_right = arrow_margin_tight},
+        &state.dropdown_area);
 
     if (!was && state.speaker_open) {
         close_dropdowns(state, &state.speaker_open);
@@ -356,14 +366,15 @@ void draw_dialogue_text_row(core::state &game, frame_state &frame,
                             float alpha, const rect &content, float &y) {
     frame.text->draw(
         *frame.draw, engine::i18n::tr(engine::i18n::key::scriptDialogueText),
-        {content.x, y, content.w, text_label_height},
-
+        {.x = content.x, .y = y, .w = content.w, .h = text_label_height},
         make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
                         text_align::Left, text_label_height));
 
     y += text_label_height + text_label_gap;
 
-    const rect area{content.x, y, content.w, text_area_height};
+    const rect area{
+        .x = content.x, .y = y, .w = content.w, .h = text_area_height};
+
     const bool enabled = line != nullptr && !state.preview_active;
 
     if (chrome_text_area(frame, widget_key("script-line-text"), area, state,
@@ -418,15 +429,18 @@ void draw_left_column(core::state &game, frame_state &frame,
 
     const float reserved = add_actor_band_height();
 
-    const rect scroll_view{view.x, view.y, view.w,
-                           std::max(0.0f, view.h - reserved)};
+    const rect scroll_view{.x = view.x,
+                           .y = view.y,
+                           .w = view.w,
+                           .h = std::max(0.0f, view.h - reserved)};
 
     const float height = panel_padding_y + left_content_height(game);
     const float gutter = height > scroll_view.h ? scroll_gutter : 0.0f;
 
-    const rect content{scroll_view.x + panel_padding_x,
-                       scroll_view.y + panel_padding_y,
-                       scroll_view.w - panel_padding_x * 2.0f - gutter, 0.0f};
+    const rect content{.x = scroll_view.x + panel_padding_x,
+                       .y = scroll_view.y + panel_padding_y,
+                       .w = scroll_view.w - panel_padding_x * 2.0f - gutter,
+                       .h = 0.0f};
 
     const float offset = scroll_area(frame, widget_key("script-left-scroll"),
                                      scroll_view, height);
@@ -437,9 +451,10 @@ void draw_left_column(core::state &game, frame_state &frame,
     draw_actors(game, frame, state, alpha, content, y);
 
     scroll_area_end(frame, widget_key("script-left-scroll"), scroll_view,
-                    {height, offset});
+                    {.content_height = height, .offset = offset});
 
-    draw_add_actor(game, frame, state, alpha,
-                   {content.x, content.w, view.bottom()});
+    draw_add_actor(
+        game, frame, state, alpha,
+        {.x = content.x, .width = content.w, .bottom = view.bottom()});
 }
 } // namespace manotete::game::ui::script_edit

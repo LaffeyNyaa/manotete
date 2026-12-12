@@ -59,8 +59,7 @@ message_bot_state bot_state_of(const server_bot &bot) {
 
     result.status = static_cast<std::uint8_t>(bot.status);
 
-    wire_copy(result.character_name, sizeof(result.character_name),
-              bot.character_name);
+    wire_copy(result.character_name, bot.character_name);
 
     return result;
 }
@@ -94,8 +93,8 @@ void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
     message.player_id = bot.player_id;
     message.ordinal = ordinal;
     message.kind = static_cast<std::uint8_t>(kind);
-    wire_copy(message.speaker, sizeof(message.speaker), speech.speaker);
-    wire_copy(message.text, sizeof(message.text), clip_entry_text(speech.text));
+    wire_copy(message.speaker, speech.speaker);
+    wire_copy(message.text, clip_entry_text(speech.text));
 
     bot_send_entry(state, message);
 }
@@ -106,7 +105,7 @@ void bot_announce_list(server_state &state, std::uint32_t to_peer) {
     message.count = static_cast<std::uint32_t>(count);
 
     std::ranges::transform(
-        state.bots | std::views::take(count), message.bots,
+        state.bots | std::views::take(count), message.bots.begin(),
         [](const server_bot &bot) { return bot_state_of(bot); });
 
     state.send(to_peer, msg::BotList, &message, sizeof(message));
@@ -138,10 +137,9 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
         message.player_id = bot->player_id;
         message.ordinal = entry.ordinal;
         message.kind = static_cast<std::uint8_t>(entry.kind);
-        wire_copy(message.speaker, sizeof(message.speaker), entry.speaker);
+        wire_copy(message.speaker, entry.speaker);
 
-        wire_copy(message.text, sizeof(message.text),
-                  clip_entry_text(entry.text));
+        wire_copy(message.text, clip_entry_text(entry.text));
 
         state.send(to_peer, msg::BotEntry, &message, sizeof(message));
     }

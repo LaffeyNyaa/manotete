@@ -49,10 +49,12 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
     SECTION("one event carries its data and its optional event field") {
         sse_decoder decoder;
 
-        check_one(decoder, {"data:hello\n\n", "hello"});
+        check_one(decoder, {.bytes = "data:hello\n\n", .data = "hello"});
 
-        check_one(decoder, {"event: result\ndata:{\"a\":1}\n\n", "{\"a\":1}"},
-                  "result");
+        check_one(
+            decoder,
+            {.bytes = "event: result\ndata:{\"a\":1}\n\n", .data = "{\"a\":1}"},
+            "result");
     }
 
     SECTION("multiple events in one feed") {
@@ -79,41 +81,45 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
 
     SECTION("crlf and lone carriage return line breaks") {
         sse_decoder decoder;
-        check_one(decoder, {"data:a\r\ndata:b\rdata:c\n\n", "a\nb\nc"});
+
+        check_one(decoder,
+                  {.bytes = "data:a\r\ndata:b\rdata:c\n\n", .data = "a\nb\nc"});
     }
 
     SECTION("crlf split across feeds") {
         sse_decoder decoder;
         REQUIRE(feed(decoder, "data:a\r").empty());
-        check_one(decoder, {"\ndata:b\n\n", "a\nb"});
+        check_one(decoder, {.bytes = "\ndata:b\n\n", .data = "a\nb"});
     }
 
     SECTION("multi-line data joins with newlines") {
         sse_decoder decoder;
-        check_one(decoder, {"data:\ndata:x\n\n", "\nx"});
+        check_one(decoder, {.bytes = "data:\ndata:x\n\n", .data = "\nx"});
     }
 
     SECTION("comment lines are ignored") {
         sse_decoder decoder;
         REQUIRE(feed(decoder, ":keep-alive\n\n").empty());
-        check_one(decoder, {":note\ndata:ok\n\n", "ok"});
+        check_one(decoder, {.bytes = ":note\ndata:ok\n\n", .data = "ok"});
     }
 
     SECTION("unknown fields are ignored") {
         sse_decoder decoder;
-        check_one(decoder, {"id:7\ndata:payload\n\n", "payload"});
+
+        check_one(decoder,
+                  {.bytes = "id:7\ndata:payload\n\n", .data = "payload"});
     }
 
     SECTION("incomplete trailing lines are not dispatched") {
         sse_decoder decoder;
         REQUIRE(feed(decoder, "event:result\ndata:pending\n").empty());
-        check_one(decoder, {"\n", "pending"}, "result");
+        check_one(decoder, {.bytes = "\n", .data = "pending"}, "result");
     }
 
     SECTION("incomplete data split across many feeds") {
         sse_decoder decoder;
         REQUIRE(feed(decoder, "data:he").empty());
         REQUIRE(feed(decoder, "llo").empty());
-        check_one(decoder, {"\n\n", "hello"});
+        check_one(decoder, {.bytes = "\n\n", .data = "hello"});
     }
 }

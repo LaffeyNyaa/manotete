@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
@@ -40,8 +41,9 @@ void centered_label(frame_state &frame, float center_x, const rect &row,
 
     const float width = frame.text->measure(text, style) + 4.0f;
 
-    label(frame, {center_x - width * 0.5f, row.y, width, row.h}, text, size,
-          tint, text_align::Center);
+    label(frame,
+          {.x = center_x - width * 0.5f, .y = row.y, .w = width, .h = row.h},
+          text, size, tint, text_align::Center);
 }
 } // namespace
 
@@ -55,9 +57,15 @@ void draw_color_channels(core::state &game, frame_state &frame,
     };
 
     const std::array<channel, 3> channels{{
-        {view.red, entry.color[0], engine::i18n::key::colorRed},
-        {view.green, entry.color[1], engine::i18n::key::colorGreen},
-        {view.blue, entry.color[2], engine::i18n::key::colorBlue},
+        {.buffer = view.red,
+         .value = entry.color[0],
+         .label_key = engine::i18n::key::colorRed},
+        {.buffer = view.green,
+         .value = entry.color[1],
+         .label_key = engine::i18n::key::colorGreen},
+        {.buffer = view.blue,
+         .value = entry.color[2],
+         .label_key = engine::i18n::key::colorBlue},
     }};
 
     float x = control.x + channel_label_width;
@@ -68,8 +76,10 @@ void draw_color_channels(core::state &game, frame_state &frame,
 
         const bool changed =
             text_field(frame, widget_key("char-channel", index),
-                       {x, top, channel_input_width, engine::ui::row_height},
-
+                       {.x = x,
+                        .y = top,
+                        .w = channel_input_width,
+                        .h = engine::ui::row_height},
                        game.field_texts, item.buffer, item.buffer.size() - 1,
                        1.0f, engine::ui::text_charset::Digits)
                 .changed;
@@ -93,7 +103,7 @@ void draw_color_channels(core::state &game, frame_state &frame,
                     game.character_editor.message[0] = '\0';
                 }
 
-                if (item.value != *value) {
+                if (std::cmp_not_equal(item.value, *value)) {
                     item.value = static_cast<std::uint8_t>(*value);
                     color_changed = true;
                 }
@@ -109,11 +119,13 @@ void draw_color_channels(core::state &game, frame_state &frame,
 
     x = control.x;
 
-    for (std::size_t index = 0; index < channels.size(); ++index) {
+    for (const auto &channel : channels) {
         centered_label(frame, x + channel_label_width * 0.5f,
-                       {x, top, channel_label_width, engine::ui::row_height},
-
-                       engine::i18n::tr(channels[index].label_key), label_size,
+                       {.x = x,
+                        .y = top,
+                        .w = channel_label_width,
+                        .h = engine::ui::row_height},
+                       engine::i18n::tr(channel.label_key), label_size,
                        engine::ui::theme::secondary);
 
         x += channel_label_width + channel_input_width + channel_gap;

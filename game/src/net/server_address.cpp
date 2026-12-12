@@ -1,6 +1,7 @@
 #include "manotete/game/net/server_address.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -115,13 +116,13 @@ std::string make_server_address(std::string_view host, std::uint16_t port) {
 }
 
 std::string canonical_server_address(std::string_view text) {
-    char host[server_address_capacity] = {};
+    std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 
-    if (!parse_server_address(text, host, sizeof(host), port)) {
+    if (!parse_server_address(text, host.data(), host.size(), port)) {
         return {};
     }
 
-    return make_server_address(host, port);
+    return make_server_address(host.data(), port);
 }
 } // namespace manotete::game::net

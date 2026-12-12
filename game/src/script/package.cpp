@@ -75,8 +75,8 @@ package_result export_script(const data::store &data,
             return fail(engine::i18n::key::scriptErrorAsset);
         }
 
-        entries.push_back(
-            {std::string(asset_prefix) + relative, std::move(bytes)});
+        entries.push_back({.name = std::string(asset_prefix) + relative,
+                           .bytes = std::move(bytes)});
 
         asset_list.push_back(relative);
     }
@@ -92,9 +92,9 @@ package_result export_script(const data::store &data,
     std::vector<engine::platform::archive::entry> package_entries;
 
     package_entries.push_back(
-
-        {manifest_name, std::vector<std::uint8_t>(manifest_text.begin(),
-                                                  manifest_text.end())});
+        {.name = manifest_name,
+         .bytes = std::vector<std::uint8_t>(manifest_text.begin(),
+                                            manifest_text.end())});
 
     for (engine::platform::archive::entry &entry : entries) {
         package_entries.push_back(std::move(entry));

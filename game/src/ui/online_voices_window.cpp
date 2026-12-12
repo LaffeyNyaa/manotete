@@ -50,8 +50,8 @@ void draw_voices_window(frame_state &frame, core::state &game,
                          theme::modal_footer_height + dialog_padding +
                          theme::stroke;
 
-    frame.popups.push_back([&frame, &game, &state, height, list_height,
-                            screen] {
+    frame.popups.emplace_back([&frame, &game, &state, height, list_height,
+                               screen] {
         online_voices_modal &voices = state.voices;
 
         if (voices.fade <= 0.0f) {
@@ -68,12 +68,13 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         guard.emplace(frame, opacity, !settled(voices) || confirm_active);
 
-        const float dp_width = static_cast<float>(frame.dp_width);
-        const float dp_height = static_cast<float>(frame.dp_height);
+        const auto dp_width = static_cast<float>(frame.dp_width);
+        const auto dp_height = static_cast<float>(frame.dp_height);
 
-        const rect panel{(dp_width - fields::voice_panel_width) * 0.5f,
-                         (dp_height - height) * 0.5f, fields::voice_panel_width,
-                         height};
+        const rect panel{.x = (dp_width - fields::voice_panel_width) * 0.5f,
+                         .y = (dp_height - height) * 0.5f,
+                         .w = fields::voice_panel_width,
+                         .h = height};
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
@@ -101,15 +102,19 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         if (engine::ui::button(frame, widget_key("roomVoiceDeleteAll"),
 
-                               {content.right() - delete_all_width, title_y,
-                                delete_all_width, dialog_title_height},
+                               {.x = content.right() - delete_all_width,
+                                .y = title_y,
+                                .w = delete_all_width,
+                                .h = dialog_title_height},
 
                                delete_all_text, delete_all_button)) {
             voices.confirm_open = true;
         }
 
-        const rect list_box{content.x, content.y + fields::voice_list_gap,
-                            content.w, list_height};
+        const rect list_box{.x = content.x,
+                            .y = content.y + fields::voice_list_gap,
+                            .w = content.w,
+                            .h = list_height};
 
         const bool new_game =
             screen == online_api_dialog::new_game_voices_screen;
@@ -117,13 +122,15 @@ void draw_voices_window(frame_state &frame, core::state &game,
         fields::draw_voice_list(
             frame, game, voice_fields,
 
-            {new_game ? "new-voice-rows" : "script-voice-rows",
-             new_game ? "new-voice-delete" : "script-voice-delete"},
+            {.scroll = new_game ? "new-voice-rows" : "script-voice-rows",
+             .remove = new_game ? "new-voice-delete" : "script-voice-delete"},
 
             list_box, opacity);
 
-        const rect footer{content.x, list_box.bottom() + fields::footer_gap,
-                          content.w, theme::modal_footer_height};
+        const rect footer{.x = content.x,
+                          .y = list_box.bottom() + fields::footer_gap,
+                          .w = content.w,
+                          .h = theme::modal_footer_height};
 
         const std::string_view cancel_text = i18n::tr(i18n::key::commonCancel);
 
@@ -141,8 +148,10 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         if (engine::ui::button(frame, widget_key("voice-cancel"),
 
-                               {footer.right() - cancel_width, footer.y,
-                                cancel_width, footer.h},
+                               {.x = footer.right() - cancel_width,
+                                .y = footer.y,
+                                .w = cancel_width,
+                                .h = footer.h},
 
                                cancel_text, cancel_button)) {
             begin_close(voices);

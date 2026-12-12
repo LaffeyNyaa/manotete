@@ -38,7 +38,6 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      bool &open, float alpha, std::function<void(int)> on_pick,
                      bool enabled = true, bool centered = true,
                      const dropdown_insets &insets = {},
-
                      rect *panel_area = nullptr);
 
 /** The same dropdown from labels the caller keeps across frames, so a panel
@@ -48,7 +47,6 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      int selected, bool &open, float alpha,
                      std::function<void(int)> on_pick, bool enabled = true,
                      bool centered = true, const dropdown_insets &insets = {},
-
                      rect *panel_area = nullptr);
 
 float chrome_section_title(frame_state &frame, const rect &box,

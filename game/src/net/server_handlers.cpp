@@ -35,8 +35,7 @@ void handle_query(server_state &state, server_peer &peer,
     reply.protocol = protocol_version;
     reply.players = member_count(state);
 
-    wire_copy(reply.game_version, sizeof(reply.game_version),
-              MANOTETE_PROJECT_VERSION);
+    wire_copy(reply.game_version, MANOTETE_PROJECT_VERSION);
 
     if (state.owner != nullptr) {
         const int capacity = static_cast<int>(state.owner->capacity);
@@ -44,8 +43,7 @@ void handle_query(server_state &state, server_peer &peer,
         reply.capacity =
             capacity > 0 ? static_cast<std::uint32_t>(capacity) : 0;
 
-        wire_copy(reply.room_name, sizeof(reply.room_name),
-                  state.owner->room_name);
+        wire_copy(reply.room_name, state.owner->room_name);
     }
 
     state.send(peer.id, msg::QueryReply, &reply, sizeof(reply));
@@ -62,7 +60,7 @@ void reject_peer(server_state &state, server_peer &peer,
     engine::core::log_info(engine::i18n::key::logPlayerRejected, text.c_str());
 
     message_reject reject{};
-    wire_copy(reject.reason, sizeof(reject.reason), reason);
+    wire_copy(reject.reason, reason);
     state.send(peer.id, msg::Reject, &reject, sizeof(reject));
     peer.disconnect_at = SDL_GetTicks() + server_kick_delay_ms;
 }

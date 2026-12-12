@@ -135,7 +135,7 @@ struct scene {
     void add_adjacent(std::size_t other);
     void remove_adjacent(std::size_t other);
     void move_adjacent(std::size_t from, std::size_t to);
-    bool is_adjacent(std::size_t other) const;
+    [[nodiscard]] bool is_adjacent(std::size_t other) const;
 };
 
 /** Where a new scene stands. A struct because four floats in a row compile in
@@ -174,11 +174,11 @@ struct map {
     void scene_move_adjacent(std::size_t scene_index, std::size_t from,
                              std::size_t to);
 
-    bool scene_is_adjacent(std::size_t scene_index,
-                           std::size_t other_index) const;
+    [[nodiscard]] bool scene_is_adjacent(std::size_t scene_index,
+                                         std::size_t other_index) const;
 
     /** Collects the distinct storeys, snapped to whole storeys. */
-    std::vector<float> floors() const;
+    [[nodiscard]] std::vector<float> floors() const;
 
     /** Adds a track and returns its index; the caller assigns id/rel/name/gain.
      */
@@ -187,7 +187,7 @@ struct map {
     void music_remove(std::size_t index);
 
     /** Returns the index of a track id, or SIZE_MAX. */
-    std::size_t music_index(const std::string &id) const;
+    [[nodiscard]] std::size_t music_index(const std::string &id) const;
 };
 
 /** Deletes an expression and its sprite file when no longer referenced. */
@@ -235,22 +235,22 @@ class store {
     store(const store &) = delete;
     store &operator=(const store &) = delete;
 
-    const std::string &user_dir() const;
+    [[nodiscard]] const std::string &user_dir() const;
 
     /** The loaded characters, modifiable in place. */
     std::vector<character> &characters();
 
-    const std::vector<character> &characters() const;
+    [[nodiscard]] const std::vector<character> &characters() const;
 
     /** The loaded maps, modifiable in place. */
     std::vector<map> &maps();
 
-    const std::vector<map> &maps() const;
+    [[nodiscard]] const std::vector<map> &maps() const;
 
     /** The loaded scripts, modifiable in place. */
     std::vector<script_document> &scripts();
 
-    const std::vector<script_document> &scripts() const;
+    [[nodiscard]] const std::vector<script_document> &scripts() const;
 
     character &character_create();
 
@@ -279,13 +279,14 @@ class store {
 
     /** Whether another character already carries this name; `except_id` names
         the character itself, which never counts against its own name. */
-    bool character_name_taken(std::string_view name,
-                              std::string_view except_id = {}) const;
+    [[nodiscard]] bool
+    character_name_taken(std::string_view name,
+                         std::string_view except_id = {}) const;
 
     /** Whether another map already carries this name; `except_id` names the map
         itself, which never counts against its own name. */
-    bool map_name_taken(std::string_view name,
-                        std::string_view except_id = {}) const;
+    [[nodiscard]] bool map_name_taken(std::string_view name,
+                                      std::string_view except_id = {}) const;
 
     /** Reloads one character from disk, keeping its position when present. */
     std::size_t character_reload(const std::string &id);
@@ -306,14 +307,14 @@ class store {
     bool script_delete(std::size_t index);
 
     /** Character folders that the load renamed to their display names. */
-    const startup_renames &load_renames() const;
+    [[nodiscard]] const startup_renames &load_renames() const;
 
     /** Resolves a relative asset path under the user directory. */
-    std::string path(const std::string &relative) const;
+    [[nodiscard]] std::string path(const std::string &relative) const;
 
-    std::string character_dir(const character &character) const;
-    std::string map_dir(const map &map) const;
-    std::string script_dir(const script_document &script) const;
+    [[nodiscard]] std::string character_dir(const character &character) const;
+    [[nodiscard]] std::string map_dir(const map &map) const;
+    [[nodiscard]] std::string script_dir(const script_document &script) const;
 
   private:
     struct impl;

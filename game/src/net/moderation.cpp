@@ -1,6 +1,7 @@
 #include "manotete/game/net/moderation.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -10,7 +11,7 @@
 
 namespace manotete::game::net {
 namespace {
-constexpr std::string_view prohibited_words[] = {
+constexpr std::array<std::string_view, 125> prohibited_words = {
     "傻逼",    "傻屄",     "煞笔",     "煞筆",     "沙比",         "沙逼",
     "脑残",    "腦殘",     "智障",     "弱智",     "贱人",         "賤人",
     "婊子",    "妓女",     "母狗",     "骚货",     "騷貨",         "骚逼",
@@ -34,7 +35,7 @@ constexpr std::string_view prohibited_words[] = {
     "rape",    "porn",     "nude",     "kys",      "killyourself",
 };
 
-constexpr std::string_view advertisement_words[] = {
+constexpr std::array<std::string_view, 54> advertisement_words = {
     "加微信",   "加qq",     "加vx",     "加v信",    "微信号",   "微信號",
     "vx号",     "vx號",     "qq号",     "qq號",     "扫码",     "掃碼",
     "二维码",   "二維碼",   "群号",     "群號",     "代练",     "代練",
@@ -46,7 +47,7 @@ constexpr std::string_view advertisement_words[] = {
     "色情网站", "色情網站", "成人网站", "成人網站", "onlyfans", "joinmydiscord",
 };
 
-constexpr std::string_view link_domains[] = {
+constexpr std::array<std::string_view, 16> link_domains = {
     "com", "cn",  "net", "org", "io",   "me",   "cc",   "tv",
     "top", "xyz", "vip", "gg",  "link", "shop", "site", "app",
 };

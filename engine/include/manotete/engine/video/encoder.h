@@ -54,7 +54,7 @@ class encoder {
     /** Stops encoding and removes the partial output. */
     void cancel();
 
-    encoder_error error() const;
+    [[nodiscard]] encoder_error error() const;
 
   private:
     struct impl;

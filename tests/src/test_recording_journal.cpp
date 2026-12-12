@@ -69,6 +69,7 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         REQUIRE_FALSE(recording::read_events(path, events, error));
         REQUIRE(error == tests::localized(keys::packageErrorFormat));
         chat.chat.utterance = 33;
+
         for (const recording::event &value : {chat, voice}) {
             recording::event decoded;
 
@@ -109,7 +110,7 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
 
         REQUIRE(characters[0].expressions[0].rel == smile.rel);
 
-        append_text(file::join(root, "characters.jsonl"), "{\"id\":\"torn");
+        append_text(file::join(root, "characters.jsonl"), R"({"id":"torn)");
 
         characters.clear();
 

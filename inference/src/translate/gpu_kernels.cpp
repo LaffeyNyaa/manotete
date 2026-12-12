@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -19,7 +20,13 @@ void norm(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weight,
     params.dim = dim;
     params.eps = eps;
     params.aux0 = src_off;
-    const gpu::binding bindings[] = {{1, x}, {2, weight}, {5, out}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = x},
+        gpu::binding{.slot = 2, .buffer = weight},
+        gpu::binding{.slot = 5, .buffer = out},
+    });
+
     device.dispatch("rms_norm", rows, 1u, 1u, params, bindings);
 }
 
@@ -37,7 +44,12 @@ void matmul(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weights,
     params.flags = static_cast<std::uint32_t>(type);
     params.aux2 = ops::matmul_wave_rows(type, out_dim);
     params.aux3 = ops::matmul_seq_tile(type, out_dim, rows);
-    const gpu::binding bindings[] = {{1, x}, {2, weights}, {5, out}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = x},
+        gpu::binding{.slot = 2, .buffer = weights},
+        gpu::binding{.slot = 5, .buffer = out},
+    });
 
     device.dispatch("matmul", ops::matmul_groups(type, out_dim),
                     ops::matmul_seq_groups(type, out_dim, rows), 1u, params,
@@ -50,7 +62,11 @@ void split_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
     params.rows = geometry.rows;
     params.dim = geometry.head_dim;
     params.out = geometry.heads;
-    const gpu::binding bindings[] = {{1, src}, {5, dst}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = src},
+        gpu::binding{.slot = 5, .buffer = dst},
+    });
 
     device.dispatch("split_heads",
                     groups(geometry.heads * geometry.rows * geometry.head_dim),
@@ -63,7 +79,11 @@ void merge_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
     params.rows = geometry.rows;
     params.dim = geometry.head_dim;
     params.out = geometry.heads;
-    const gpu::binding bindings[] = {{1, src}, {5, dst}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = src},
+        gpu::binding{.slot = 5, .buffer = dst},
+    });
 
     device.dispatch("merge_heads",
                     groups(geometry.heads * geometry.rows * geometry.head_dim),
@@ -77,7 +97,11 @@ void rope(gpu::device &device, gpu::buffer_id x, gpu::buffer_id positions,
     params.dim = geometry.head_dim;
     params.out = geometry.heads;
     params.scale = theta_scale;
-    const gpu::binding bindings[] = {{1, x}, {2, positions}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = x},
+        gpu::binding{.slot = 2, .buffer = positions},
+    });
 
     device.dispatch("rope_1d", groups(geometry.head_dim / 2u), geometry.rows,
                     geometry.heads, params, bindings);
@@ -90,7 +114,13 @@ void add(gpu::device &device, gpu::buffer_id a, gpu::buffer_id b,
 
     gpu::param_block params{};
     params.rows = count;
-    const gpu::binding bindings[] = {{1, a}, {2, b}, {5, out}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = a},
+        gpu::binding{.slot = 2, .buffer = b},
+        gpu::binding{.slot = 5, .buffer = out},
+    });
+
     device.dispatch("add", groups(count), 1u, 1u, params, bindings);
 }
 
@@ -101,7 +131,13 @@ void swiglu(gpu::device &device, gpu::buffer_id gate, gpu::buffer_id up,
 
     gpu::param_block params{};
     params.rows = count;
-    const gpu::binding bindings[] = {{1, gate}, {2, up}, {5, out}};
+
+    const auto bindings = std::to_array<gpu::binding>({
+        gpu::binding{.slot = 1, .buffer = gate},
+        gpu::binding{.slot = 2, .buffer = up},
+        gpu::binding{.slot = 5, .buffer = out},
+    });
+
     device.dispatch("swiglu", groups(count), 1u, 1u, params, bindings);
 }
 

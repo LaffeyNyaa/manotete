@@ -89,11 +89,13 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
 
     const float height = address_dialog_height();
 
-    const float dp_width = static_cast<float>(frame.dp_width);
-    const float dp_height = static_cast<float>(frame.dp_height);
+    const auto dp_width = static_cast<float>(frame.dp_width);
+    const auto dp_height = static_cast<float>(frame.dp_height);
 
-    const rect box{(dp_width - dialog_width) * 0.5f,
-                   (dp_height - height) * 0.5f, dialog_width, height};
+    const rect box{.x = (dp_width - dialog_width) * 0.5f,
+                   .y = (dp_height - height) * 0.5f,
+                   .w = dialog_width,
+                   .h = height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -119,23 +121,24 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
         view.add_error.clear();
     }
 
-    draw_add_error(
-        frame, view,
-        {content.x, row.control.bottom() + field_gap, content.w, error_height},
+    draw_add_error(frame, view,
+                   {.x = content.x,
+                    .y = row.control.bottom() + field_gap,
+                    .w = content.w,
+                    .h = error_height},
+                   alpha);
 
-        alpha);
+    const rect footer{.x = content.x,
+                      .y = content.bottom() - theme::modal_footer_height,
+                      .w = content.w,
+                      .h = theme::modal_footer_height};
 
-    const rect footer{content.x, content.bottom() - theme::modal_footer_height,
-                      content.w, theme::modal_footer_height};
-
-    dialog_action action =
-        dialog_footer(frame, footer,
-
-                      {engine::i18n::tr(engine::i18n::key::commonAdd),
-                       engine::i18n::tr(engine::i18n::key::commonCancel)},
-
-                      {true, true, alpha}, widget_key("server-add-confirm"),
-                      widget_key("server-add-cancel"));
+    dialog_action action = dialog_footer(
+        frame, footer,
+        {.confirm = engine::i18n::tr(engine::i18n::key::commonAdd),
+         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {.confirm_primary = true, .confirm_enabled = true, .opacity = alpha},
+        widget_key("server-add-confirm"), widget_key("server-add-cancel"));
 
     if (!ready) {
         return;

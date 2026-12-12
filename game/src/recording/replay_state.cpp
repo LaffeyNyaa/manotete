@@ -107,8 +107,7 @@ int spawn_listener_scene(const play::map &room_map) {
 }
 
 std::string recorded_character_id(const play::player &member) {
-    return std::string(
-        net::wire_text(member.info.character_id, net::id_capacity));
+    return std::string(net::wire_text(member.info.character_id));
 }
 } // namespace
 
@@ -154,7 +153,7 @@ bool load_replay_source(const std::string &directory, replay_source &out,
 
     out.events = std::move(events_recorded);
 
-    if (out.protocol_version < static_cast<int>(net::protocol_version)) {
+    if (std::cmp_less(out.protocol_version, net::protocol_version)) {
         pair_legacy_voice_utterances(out.events);
     }
 
@@ -174,11 +173,11 @@ bool load_replay_source(const std::string &directory, replay_source &out,
         }
     }
 
-    std::sort(out.available_utterances.begin(), out.available_utterances.end());
+    std::ranges::sort(out.available_utterances);
 
-    out.available_utterances.erase(std::unique(out.available_utterances.begin(),
-                                               out.available_utterances.end()),
-                                   out.available_utterances.end());
+    out.available_utterances.erase(
+        std::ranges::unique(out.available_utterances).begin(),
+        out.available_utterances.end());
 
     out.voice_schedule.reserve(out.events.size());
 
@@ -203,11 +202,11 @@ bool load_replay_source(const std::string &directory, replay_source &out,
         }
     }
 
-    std::stable_sort(out.voice_schedule.begin(), out.voice_schedule.end(),
-                     [&out](std::size_t left, std::size_t right) {
-                         return out.events[left].voice.start_ms <
-                                out.events[right].voice.start_ms;
-                     });
+    std::ranges::stable_sort(out.voice_schedule,
+                             [&out](std::size_t left, std::size_t right) {
+                                 return out.events[left].voice.start_ms <
+                                        out.events[right].voice.start_ms;
+                             });
 
     return true;
 }
@@ -426,7 +425,7 @@ engine::media::clip trim_voice(const engine::media::clip &clip,
         return clip;
     }
 
-    const std::uint64_t rate = static_cast<std::uint64_t>(clip.sample_rate);
+    const auto rate = static_cast<std::uint64_t>(clip.sample_rate);
 
     const std::uint64_t frames =
         from_ms / 1000 * rate + from_ms % 1000 * rate / 1000;

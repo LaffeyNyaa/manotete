@@ -40,10 +40,10 @@ void draw_loading(frame_state &frame, const page_boxes &boxes) {
     const float height = frame.text->line_height(style);
 
     label(frame,
-
-          {boxes.content.x + 24.0f, boxes.content.y + 24.0f,
-           boxes.content.w - 48.0f, height},
-
+          {.x = boxes.content.x + 24.0f,
+           .y = boxes.content.y + 24.0f,
+           .w = boxes.content.w - 48.0f,
+           .h = height},
           engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
           engine::ui::theme::secondary, engine::ui::text_align::Center);
 }
@@ -224,7 +224,6 @@ void collect_character_cards(core::state &game, std::vector<card_view> &cards) {
 
                 card.image_aspect = image_aspect(game, card.image);
             }
-
             card.deletable = true;
 
             return card;
@@ -269,7 +268,9 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
 
     card_list_state &view = *game.editor_view;
     frame_state &frame = game.ui->frame();
-    const page_boxes boxes = page_panel_boxes(frame, {list_gap, list_padding});
+
+    const page_boxes boxes =
+        page_panel_boxes(frame, {.gap = list_gap, .padding = list_padding});
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
@@ -316,16 +317,17 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
         if (!ready) {
             draw_loading(frame, boxes);
         } else {
-            const card_grid_layout layout =
-                measure_card_grid({0.0f, 0.0f, boxes.content.w, 0.0f},
-
-                                  cards.size(), true, spec.style);
+            const card_grid_layout layout = measure_card_grid(
+                {.x = 0.0f, .y = 0.0f, .w = boxes.content.w, .h = 0.0f},
+                cards.size(), true, spec.style);
 
             const float offset = engine::ui::scroll_area(
                 frame, spec.scroll_id, boxes.scroll, layout.height);
 
-            const rect grid_area{boxes.content.x, boxes.content.y - offset,
-                                 boxes.content.w, layout.height};
+            const rect grid_area{.x = boxes.content.x,
+                                 .y = boxes.content.y - offset,
+                                 .w = boxes.content.w,
+                                 .h = layout.height};
 
             const card_grid_result result =
                 draw_card_grid(frame, spec.card_family, grid_area, cards,
@@ -346,8 +348,9 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
                 spec.open_edit(game, spec.create(game));
             }
 
-            engine::ui::scroll_area_end(frame, spec.scroll_id, boxes.scroll,
-                                        {layout.height, offset});
+            engine::ui::scroll_area_end(
+                frame, spec.scroll_id, boxes.scroll,
+                {.content_height = layout.height, .offset = offset});
         }
     }
 
@@ -365,7 +368,6 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
 
 void draw_character_list(core::state &game) {
     draw_card_list_page(
-
         game, {.screen = core::screen::CharacterList,
                .title = engine::i18n::key::menuCharacterEditor,
                .plus_label = engine::i18n::key::characterNew,
@@ -375,7 +377,7 @@ void draw_character_list(core::state &game) {
                .import_id = widget_key("char-import"),
                .card_family = "char-card",
                .scroll_id = widget_key("char-list-scroll"),
-               .style = {162.0f, 242.0f, 12.0f},
+               .style = {.width = 162.0f, .height = 242.0f, .gap = 12.0f},
 
                .delete_kind = core::delete_kind::Character,
                .collect = collect_character_cards,
@@ -384,22 +386,21 @@ void draw_character_list(core::state &game) {
 }
 
 void draw_map_list(core::state &game) {
-    draw_card_list_page(game,
+    draw_card_list_page(
+        game, {.screen = core::screen::MapList,
+               .title = engine::i18n::key::menuMapEditor,
+               .plus_label = engine::i18n::key::mapNew,
+               .import_kind = core::dialog_kind::MapImport,
+               .import_filter = engine::i18n::key::packageFilterMap,
+               .import_extension = "manotetemap",
+               .import_id = widget_key("map-import"),
+               .card_family = "map-card",
+               .scroll_id = widget_key("map-list-scroll"),
+               .style = {.width = 162.0f, .height = 162.0f, .gap = 12.0f},
 
-                        {.screen = core::screen::MapList,
-                         .title = engine::i18n::key::menuMapEditor,
-                         .plus_label = engine::i18n::key::mapNew,
-                         .import_kind = core::dialog_kind::MapImport,
-                         .import_filter = engine::i18n::key::packageFilterMap,
-                         .import_extension = "manotetemap",
-                         .import_id = widget_key("map-import"),
-                         .card_family = "map-card",
-                         .scroll_id = widget_key("map-list-scroll"),
-                         .style = {162.0f, 162.0f, 12.0f},
-
-                         .delete_kind = core::delete_kind::Map,
-                         .collect = collect_map_cards,
-                         .create = create_map_card,
-                         .open_edit = enter_map_edit});
+               .delete_kind = core::delete_kind::Map,
+               .collect = collect_map_cards,
+               .create = create_map_card,
+               .open_edit = enter_map_edit});
 }
 } // namespace manotete::game::ui

@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -17,11 +18,11 @@ struct parsed_address {
 };
 
 parsed_address parse(std::string_view text) {
-    char host[server_address_capacity] = {};
+    std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
     parsed_address result;
-    result.valid = parse_server_address(text, host, sizeof(host), port);
-    result.host = host;
+    result.valid = parse_server_address(text, host.data(), host.size(), port);
+    result.host = host.data();
     result.port = port;
     return result;
 }
@@ -52,22 +53,22 @@ TEST_CASE("server addresses parse a host with an optional trimmed port",
         REQUIRE(single.port == 1234);
 
         for (const std::string text :
-
              {"", "   ", ":13131", ": 13131", "host:", "host: ", "host:abc",
               "host:12a4", "host:+12", "host:-12", "host:0", "host:65536",
               "host:99999999999999999999", "a:b:1234"}) {
             REQUIRE_FALSE(parse(text).valid);
         }
+
         const std::string fits(57, 'a');
         const auto accepted = parse(fits);
         REQUIRE(accepted.valid);
         REQUIRE(accepted.host == fits);
         REQUIRE_FALSE(parse(std::string(58, 'a')).valid);
-        char small[4] = {};
+        std::array<char, 4> small{};
         std::uint16_t small_port = 0;
 
-        REQUIRE_FALSE(parse_server_address("example.com", small, sizeof(small),
-                                           small_port));
+        REQUIRE_FALSE(parse_server_address("example.com", small.data(),
+                                           small.size(), small_port));
     }
 
     SECTION("canonical addresses always carry an explicit port") {

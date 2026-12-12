@@ -1,5 +1,6 @@
 #include "manotete/game/net/lobby.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -24,7 +25,6 @@ namespace manotete::game::net {
 namespace {
 void show_message(core::lobby_state &lobby, std::string_view key) {
     const std::string message(engine::i18n::tr(key));
-
     editor::set_message(lobby.message.data(), message.c_str());
 }
 
@@ -212,20 +212,20 @@ bool start_host(core::state &game) {
 bool start_join(core::state &game) {
     core::lobby_state &lobby = game.lobby;
 
-    char host[server_address_capacity] = {};
+    std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 
     const std::string_view address =
         wire_text(lobby.join_address.data(), lobby.join_address.size());
 
-    if (!parse_server_address(address, host, sizeof(host), port)) {
+    if (!parse_server_address(address, host.data(), host.size(), port)) {
         show_message(lobby, engine::i18n::key::netConnectServerFailed);
         return false;
     }
 
     session_config config;
     config.host = false;
-    config.join_host = host;
+    config.join_host = host.data();
     config.join_port = port;
 
     stop_server_browser(game);

@@ -36,13 +36,11 @@ std::shared_ptr<const font_blob> read_blob(const std::string &path,
         bytes = platform::file::read(path);
     } catch (const std::runtime_error &) {
         report_unreadable(path, required);
-
         return nullptr;
     }
 
     if (bytes.empty()) {
         report_unreadable(path, required);
-
         return nullptr;
     }
 

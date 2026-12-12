@@ -28,7 +28,10 @@ struct about_state {
     int document = 0;
 
     about_document_phase document_phase = about_document_phase::None;
-    fade document_fade{1.0f, 1.0f, 1.0f / about_document_fade_in_seconds};
+
+    fade document_fade{.current = 1.0f,
+                       .target = 1.0f,
+                       .speed = 1.0f / about_document_fade_in_seconds};
 
     /** The text of `document`, reflowed and folded for the pane. */
     std::string document_text;

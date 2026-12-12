@@ -94,7 +94,6 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
                                         frame.state(id).reveal)
              .contains(frame.mouse)) {
         state.open = false;
-
         frame.popups.push_back([&frame] { frame.pressed_id = 0; });
     }
 
@@ -177,7 +176,6 @@ struct dialog_look {
    eat the popup's click first. */
 dialog_action dialog_footer(frame_state &frame, const rect &area,
                             dialog_labels labels, dialog_look look = {},
-
                             widget_id confirm_id = widget_key("dialog-confirm"),
                             widget_id cancel_id = widget_key("dialog-cancel"));
 

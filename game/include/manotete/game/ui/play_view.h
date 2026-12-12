@@ -322,21 +322,21 @@ struct play_state {
         between frames so only an actor that really changed moves or fades. */
     stage_image script_background;
 
-    fade history{0.0f, 0.0f, 5.0f};
-    fade characters{0.0f, 0.0f, 8.0f};
-    fade server{0.0f, 0.0f, 8.0f};
-    fade admin{0.0f, 0.0f, 8.0f};
-    fade admin_login{0.0f, 0.0f, 8.0f};
-    fade kick{0.0f, 0.0f, 8.0f};
-    fade bots{0.0f, 0.0f, 8.0f};
-    fade bots_add{0.0f, 0.0f, 8.0f};
-    fade broadcast{0.0f, 0.0f, 8.0f};
-    fade script{0.0f, 0.0f, 8.0f};
-    fade script_add{0.0f, 0.0f, 8.0f};
-    fade script_delete{0.0f, 0.0f, 8.0f};
-    fade menus{0.0f, 0.0f, menu_fade_speed};
-    fade voice_status{0.0f, 0.0f, 8.0f};
-    fade moderation_notice{0.0f, 0.0f, 6.0f};
+    fade history{.current = 0.0f, .target = 0.0f, .speed = 5.0f};
+    fade characters{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade server{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade admin{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade admin_login{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade kick{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade bots{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade bots_add{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade broadcast{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade script{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade script_add{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade script_delete{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade menus{.current = 0.0f, .target = 0.0f, .speed = menu_fade_speed};
+    fade voice_status{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade moderation_notice{.current = 0.0f, .target = 0.0f, .speed = 6.0f};
 
     /** The HUD button widths and whether they were measured yet. */
     hud_metrics hud;

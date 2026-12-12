@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace manotete::engine::ui {
@@ -144,7 +145,8 @@ bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
 
 void text_atlas::upload(const atlas_slot &slot, int width, int height,
                         const std::uint8_t *texels) {
-    if (slot.page < 0 || slot.page >= static_cast<int>(impl_->pages.size()) ||
+    if (slot.page < 0 ||
+        std::cmp_greater_equal(slot.page, impl_->pages.size()) ||
         texels == nullptr) {
         return;
     }
@@ -156,7 +158,7 @@ void text_atlas::upload(const atlas_slot &slot, int width, int height,
 }
 
 gpu::texture_id text_atlas::texture(int page) const {
-    if (page < 0 || page >= static_cast<int>(impl_->pages.size())) {
+    if (page < 0 || std::cmp_greater_equal(page, impl_->pages.size())) {
         return gpu::texture_none;
     }
 

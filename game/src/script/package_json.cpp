@@ -240,7 +240,6 @@ json map_to_json(const data::map *map_data) {
         item["image"] = scene_data.image;
 
         item["position"] =
-
             json::array({scene_data.position[0], scene_data.position[1],
                          scene_data.position[2]});
 
@@ -271,7 +270,6 @@ json map_to_json(const data::map *map_data) {
 
 const data::map *find_map(const data::store &data, const std::string &id) {
     const auto found = std::ranges::find(data.maps(), id, &data::map::id);
-
     return found != data.maps().end() ? &*found : nullptr;
 }
 

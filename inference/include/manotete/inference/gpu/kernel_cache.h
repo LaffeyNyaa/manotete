@@ -30,7 +30,7 @@ class kernel_cache {
     void *import(backend_state &state, std::string_view name);
 
     /** True while no matching kernel cache is available. */
-    bool pending() const;
+    [[nodiscard]] bool pending() const;
 
   private:
     struct impl;

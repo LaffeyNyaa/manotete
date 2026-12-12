@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 
 #include "manotete/inference/api.h"
@@ -30,8 +32,8 @@ inline constexpr std::int32_t inference_gpu_layers = -1;
 /** One glossary entry in the module's C ABI; the fixed arrays keep the struct
     free of allocation so it crosses the library boundary unchanged. */
 struct term_blob {
-    char source[256];
-    char target[256];
+    std::array<char, 256> source;
+    std::array<char, 256> target;
 };
 
 static_assert(sizeof(term_blob) == 512);
@@ -61,7 +63,7 @@ using translate_fn = bool (*)(manotete_inference *handle, const char *text,
 using set_log_fn = void (*)(manotete_log_callback callback, void *userdata);
 
 /** Copies `text` into one fixed ABI field, truncating and terminating it. */
-void copy_term_text(char (&destination)[256], const std::string &text);
+void copy_term_text(std::span<char> destination, const std::string &text);
 
 /** The module's diagnostic records, forwarded into the engine's log. */
 void log_trampoline(void *userdata, manotete_log_level level,

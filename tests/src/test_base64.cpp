@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -11,15 +12,16 @@ namespace {
 using manotete::engine::online::base64_decode;
 using manotete::engine::online::base64_encode;
 
-constexpr std::pair<std::string_view, std::string_view> rfc4648_vectors[] = {
-    {"", ""},
-    {"f", "Zg=="},
-    {"fo", "Zm8="},
-    {"foo", "Zm9v"},
-    {"foob", "Zm9vYg=="},
-    {"fooba", "Zm9vYmE="},
-    {"foobar", "Zm9vYmFy"},
-};
+constexpr std::array rfc4648_vectors =
+    std::to_array<std::pair<std::string_view, std::string_view>>({
+        {"", ""},
+        {"f", "Zg=="},
+        {"fo", "Zm8="},
+        {"foo", "Zm9v"},
+        {"foob", "Zm9vYg=="},
+        {"fooba", "Zm9vYmE="},
+        {"foobar", "Zm9vYmFy"},
+    });
 } // namespace
 
 TEST_CASE("base64 round trips and rejects malformed input", "[base64]") {

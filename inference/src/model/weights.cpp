@@ -1,9 +1,7 @@
 #include "manotete/inference/model/weights.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -41,12 +39,18 @@ void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
 
     out.data = nullptr;
 
-    std::unique_ptr<unsigned char[]> data =
-        std::make_unique_for_overwrite<unsigned char[]>(
-            static_cast<std::size_t>(tensor.byte_size));
+    const auto bytes = static_cast<std::size_t>(tensor.byte_size);
 
-    ctx.read_tensor(tensor, data.get());
-    out.data = data.release();
+    auto *const raw = new unsigned char[bytes];
+
+    try {
+        ctx.read_tensor(tensor, raw);
+    } catch (...) {
+        delete[] raw;
+        throw;
+    }
+
+    out.data = raw;
 }
 
 void weight_destroy(ops::packed_weight &weight) {
@@ -54,19 +58,13 @@ void weight_destroy(ops::packed_weight &weight) {
     weight.data = nullptr;
 }
 
-std::unique_ptr<float[]> float_load(gguf &ctx, const char *name) {
+std::vector<float> float_load(gguf &ctx, const char *name) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
     if (!index) {
         throw std::runtime_error(std::string("missing tensor ") + name);
     }
 
-    const std::vector<float> values = ctx.read_tensor_float(ctx.tensor(*index));
-
-    std::unique_ptr<float[]> out =
-        std::make_unique_for_overwrite<float[]>(values.size());
-
-    std::copy(values.begin(), values.end(), out.get());
-    return out;
+    return ctx.read_tensor_float(ctx.tensor(*index));
 }
 } // namespace manotete::inference::model

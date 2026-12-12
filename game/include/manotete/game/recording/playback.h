@@ -31,27 +31,27 @@ class playback : public play::driver {
 
     void update();
 
-    status state() const;
-    const std::string &error() const;
+    [[nodiscard]] status state() const;
+    [[nodiscard]] const std::string &error() const;
 
     /** The recording directory, so callers can protect it from pruning. */
-    const std::string &directory() const;
+    [[nodiscard]] const std::string &directory() const;
 
     /** True while loading, seeking or decoding work is still in flight. */
-    bool busy() const;
+    [[nodiscard]] bool busy() const;
 
     /** The room state at the current playhead and camera scene. */
     play::room &room();
 
-    double position() const;
-    double duration() const;
+    [[nodiscard]] double position() const;
+    [[nodiscard]] double duration() const;
 
     /** Recording times of every utterance in journal order, so the menu
         backdrop can start three seconds before a randomly chosen one; empty
         when nobody spoke. */
-    std::vector<std::uint64_t> utterance_times_ms() const;
+    [[nodiscard]] std::vector<std::uint64_t> utterance_times_ms() const;
 
-    bool paused() const;
+    [[nodiscard]] bool paused() const;
     void set_paused(bool value);
     void toggle_paused();
 
@@ -60,37 +60,41 @@ class playback : public play::driver {
 
     /** The scene the listener watches; switching it re-derives the visible
         state on a worker. */
-    int camera_scene() const;
+    [[nodiscard]] int camera_scene() const;
 
     void set_camera_scene(int scene);
 
     /** True while a recorded voice is audible at the camera's scene. */
-    bool voice_active() const;
+    [[nodiscard]] bool voice_active() const;
 
     /** Recording time of the utterance the dialog currently shows; zero while
         nothing was heard. */
-    std::uint64_t dialog_time_ms() const;
+    [[nodiscard]] std::uint64_t dialog_time_ms() const;
 
     /** The manifest values shown in the window title bar. */
-    const std::string &room_label() const;
+    [[nodiscard]] const std::string &room_label() const;
 
-    bool observer_mode() const override;
-    bool can_speak() const override;
-    std::uint32_t cooldown_remaining(std::uint64_t now_ms) const override;
+    [[nodiscard]] bool observer_mode() const override;
+    [[nodiscard]] bool can_speak() const override;
+
+    [[nodiscard]] std::uint32_t
+    cooldown_remaining(std::uint64_t now_ms) const override;
+
     void submit_chat(std::string_view text, data::tts_tone tone) override;
     void submit_move(int scene) override;
     void submit_stand(std::uint32_t target) override;
     void submit_expression(std::uint32_t index) override;
     void submit_teleport(std::uint32_t target) override;
-    bool admin_available() const override;
+    [[nodiscard]] bool admin_available() const override;
     void submit_admin_login(std::string_view password) override;
     void submit_kick(std::uint32_t target) override;
 
-    bool history_voice_available(std::uint32_t utterance) const override;
+    [[nodiscard]] bool
+    history_voice_available(std::uint32_t utterance) const override;
 
     void play_history_voice(std::uint32_t utterance) override;
     void stop_history_voice() override;
-    bool history_voice_playing() const override;
+    [[nodiscard]] bool history_voice_playing() const override;
 
   private:
     struct impl;

@@ -189,7 +189,7 @@ void run_scene_op(core::state &game, edit_op op) {
             return;
         }
 
-        const std::size_t from = static_cast<std::size_t>(added);
+        const auto from = static_cast<std::size_t>(added);
 
         if (copying) {
             script->scenes[from] = script->scenes[at];
@@ -254,7 +254,7 @@ void run_line_op(core::state &game, edit_op op) {
             return;
         }
 
-        const std::size_t from = static_cast<std::size_t>(added);
+        const auto from = static_cast<std::size_t>(added);
 
         if (op == edit_op::Duplicate && at < count) {
             scene->lines[from] = scene->lines[at];
@@ -264,14 +264,14 @@ void run_line_op(core::state &game, edit_op op) {
             result = from;
         } else {
             const std::size_t to = std::min(at + 1, scene->lines.size() - 1);
-            script->line_move({state.scene_index, from}, to);
+            script->line_move({.scene = state.scene_index, .line = from}, to);
             result = to;
         }
     } else if (op == edit_op::Up && at > 0) {
-        script->line_move({state.scene_index, at}, at - 1);
+        script->line_move({.scene = state.scene_index, .line = at}, at - 1);
         result = at - 1;
     } else if (op == edit_op::Down && at + 1 < count) {
-        script->line_move({state.scene_index, at}, at + 1);
+        script->line_move({.scene = state.scene_index, .line = at}, at + 1);
         result = at + 1;
     }
 

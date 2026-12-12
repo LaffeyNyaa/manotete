@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "manotete/game/net/protocol_core.h"
@@ -9,13 +10,13 @@ namespace manotete::game::net {
     already holds the bytes, so a client only asks for what can be served and
     never polls a resource that is still being uploaded. */
 struct message_catalog_entry {
-    std::uint8_t hash[hash_size];
+    std::array<std::uint8_t, hash_size> hash;
     std::uint32_t size;
     std::uint32_t owner;
     std::uint8_t kind;
     std::uint8_t available;
-    std::uint8_t padding[2];
-    char rel[rel_capacity];
+    std::array<std::uint8_t, 2> padding;
+    std::array<char, rel_capacity> rel;
 };
 
 static_assert(sizeof(message_catalog_entry) == 556);
@@ -35,12 +36,12 @@ struct message_catalog_remove {
 static_assert(sizeof(message_catalog_remove) == 4);
 
 struct message_upload_offer {
-    std::uint8_t hash[hash_size];
+    std::array<std::uint8_t, hash_size> hash;
     std::uint32_t size;
     std::uint32_t owner;
     std::uint8_t kind;
-    std::uint8_t padding[3];
-    char rel[rel_capacity];
+    std::array<std::uint8_t, 3> padding;
+    std::array<char, rel_capacity> rel;
 };
 
 static_assert(sizeof(message_upload_offer) == 556);
@@ -55,7 +56,7 @@ struct message_upload_end {
 static_assert(sizeof(message_upload_end) == 4);
 
 struct message_upload_request {
-    std::uint8_t hash[hash_size];
+    std::array<std::uint8_t, hash_size> hash;
 };
 
 static_assert(sizeof(message_upload_request) == 32);
@@ -69,13 +70,13 @@ struct message_upload_done {
 static_assert(sizeof(message_upload_done) == 4);
 
 struct message_resource_need {
-    std::uint8_t hash[hash_size];
+    std::array<std::uint8_t, hash_size> hash;
 };
 
 static_assert(sizeof(message_resource_need) == 32);
 
 struct message_resource_part {
-    std::uint8_t hash[hash_size];
+    std::array<std::uint8_t, hash_size> hash;
     std::uint32_t chunk_index;
     std::uint32_t chunk_count;
     std::uint32_t total_size;
@@ -94,7 +95,7 @@ static_assert(sizeof(message_catalog_state) == 4);
 /** Announced when the room's server finished receiving one catalogued resource,
     so its owner does not have to poll every resource it knows about. */
 struct message_resource_ready {
-    std::uint8_t hash[hash_size];
+    std::array<std::uint8_t, hash_size> hash;
 };
 
 static_assert(sizeof(message_resource_ready) == 32);

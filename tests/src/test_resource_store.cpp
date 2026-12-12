@@ -1,3 +1,4 @@
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -38,7 +39,10 @@ bool deliver(net::resource_store &store, int idx, const std::string &payload) {
     const auto sz = static_cast<std::uint32_t>(payload.size());
     const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
 
-    return store.receive_chunk(idx, {0, 1, sz}, 0, buf, sz, &done) && done;
+    return store.receive_chunk(
+               idx, {.chunk_index = 0, .chunk_count = 1, .total_size = sz}, 0,
+               buf, sz, &done) &&
+           done;
 }
 } // namespace
 
@@ -47,13 +51,14 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     const tests::temp_dir temp;
     core::task_pool pool(1);
     net::resource_store store(temp.path(), &pool);
-    std::uint8_t thumbnail[net::hash_size] = {1};
+    std::array<std::uint8_t, net::hash_size> thumbnail = {1};
     const std::string thumb = "maps/map_001/thumbnail.webp";
 
-    REQUIRE(store.add(thumbnail, 4096, static_cast<net::resource_kind>(1), 0,
-                      thumb) >= 0);
+    REQUIRE(store.add(thumbnail.data(), 4096,
+                      static_cast<net::resource_kind>(1), 0, thumb) >= 0);
 
-    REQUIRE(store.add(thumbnail, 8192, static_cast<net::resource_kind>(2), 0,
+    REQUIRE(store.add(thumbnail.data(), 8192,
+                      static_cast<net::resource_kind>(2), 0,
                       "maps/map_001/scene.webp") >= 0);
 
     REQUIRE_FALSE(store.at(0)->fetchable);

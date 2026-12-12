@@ -100,8 +100,8 @@ void submit_boot_hash(session &session_data, const std::string &path) {
         } catch (const std::exception &) {
             slot->ok = false;
         }
+        const std::scoped_lock lock(owner->boot_mutex);
 
-        const std::lock_guard<std::mutex> lock(owner->boot_mutex);
         owner->boot_done.push_back(slot);
     });
 
@@ -113,9 +113,9 @@ void submit_boot_hash(session &session_data, const std::string &path) {
 
 void queue_boot_hashes(session &session_data) {
     for (const std::string &path : snapshot_boot_paths(session_data)) {
-        const bool seen = std::find(session_data.boot_hash_paths.begin(),
-                                    session_data.boot_hash_paths.end(),
-                                    path) != session_data.boot_hash_paths.end();
+        const bool seen =
+            std::ranges::find(session_data.boot_hash_paths, path) !=
+            session_data.boot_hash_paths.end();
 
         if (!seen) {
             submit_boot_hash(session_data, path);
@@ -271,7 +271,7 @@ void prepare_roles(session &session_data) {
 
     for (;;) {
         {
-            const std::lock_guard<std::mutex> lock(session_data.boot_mutex);
+            const std::scoped_lock lock(session_data.boot_mutex);
 
             if (session_data.boot_done.empty()) {
                 break;
@@ -414,7 +414,7 @@ float boot_progress(const session &session_data) {
     case boot_step::WaitReady: {
         if (session_data.voice != nullptr && session_data.voice_started != 0 &&
             session_data.voice->state() == assets::voice_state::Loading) {
-            const double elapsed = static_cast<double>(
+            const auto elapsed = static_cast<double>(
                 SDL_GetTicks() - session_data.voice_started);
 
             const double crawl =

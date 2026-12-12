@@ -32,13 +32,11 @@ namespace keys = engine::i18n::key;
 
 std::string file_name_of(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
-
     return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
 std::string parent_directory_of(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
-
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
 
@@ -83,9 +81,8 @@ class asset_index {
         }
     }
 
-    const std::string *find(const std::string &path) const {
+    [[nodiscard]] const std::string *find(const std::string &path) const {
         const auto found = rel_by_path_.find(path);
-
         return found == rel_by_path_.end() ? nullptr : &found->second;
     }
 
@@ -116,7 +113,7 @@ void add_copy(std::vector<asset_copy> &copies,
         return;
     }
 
-    copies.push_back(asset_copy{source, rel});
+    copies.push_back(asset_copy{.source = source, .rel = rel});
 }
 
 /** Stores one map asset under its store path, or under a name derived from the
@@ -160,9 +157,9 @@ void make_directories(const std::string &directory) {
 net::message_room_state initial_room_state(const net::session &session) {
     net::message_room_state snapshot{};
 
-    net::wire_copy(snapshot.room_name, net::name_capacity, session.room_name);
-    net::wire_copy(snapshot.map_id, net::id_capacity, session.map_id);
-    net::wire_copy(snapshot.map_name, net::name_capacity, session.map_name);
+    net::wire_copy(snapshot.room_name, session.room_name);
+    net::wire_copy(snapshot.map_id, session.map_id);
+    net::wire_copy(snapshot.map_name, session.map_name);
 
     snapshot.capacity = session.capacity;
     snapshot.voice_synthesis = session.voice_synthesis ? 1 : 0;
@@ -187,9 +184,9 @@ net::message_room_state initial_room_state(const net::session &session) {
 
     const bool tone_online =
         session.voice_synthesis &&
-
-        assets::tts_supports_tone({session.voice_backend.online.tts_provider,
-                                   session.voice_backend.online.tts_model});
+        assets::tts_supports_tone(
+            {.provider = session.voice_backend.online.tts_provider,
+             .model = session.voice_backend.online.tts_model});
 
     /** A joined client never receives the host's provider config, so only the
         room snapshots tell it the backend's delivery capability. */

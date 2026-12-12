@@ -81,7 +81,7 @@ void server_state::service_uploads() {
             }
 
             message_upload_request request{};
-            std::memcpy(request.hash, entry.hash.data(), hash_size);
+            std::memcpy(request.hash.data(), entry.hash.data(), hash_size);
             send(peer.id, msg::UploadRequest, &request, sizeof(request));
 
             /** Asking for the file reserves its whole buffer now, so a second
@@ -114,7 +114,7 @@ void server_state::handle_upload_part(server_peer &peer,
                                       const message_resource_part &part,
                                       std::size_t size) {
     if (!peer.uploading ||
-        !hash_equals(peer.uploading_hash.data(), part.hash) ||
+        !hash_equals(peer.uploading_hash.data(), part.hash.data()) ||
         part.chunk_count == 0 || part.total_size == 0) {
         return;
     }
@@ -132,7 +132,7 @@ void server_state::handle_upload_part(server_peer &peer,
         return;
     }
 
-    server_resource *resource = resource_find(part.hash);
+    server_resource *resource = resource_find(part.hash.data());
 
     if (resource == nullptr || resource->available) {
         return;
@@ -143,7 +143,7 @@ void server_state::handle_upload_part(server_peer &peer,
     const server_catalog_entry *entry = nullptr;
 
     for (const server_catalog_entry &candidate : catalog) {
-        if (hash_equals(candidate.hash.data(), part.hash)) {
+        if (hash_equals(candidate.hash.data(), part.hash.data())) {
             entry = &candidate;
             break;
         }

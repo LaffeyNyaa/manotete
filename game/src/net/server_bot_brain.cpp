@@ -47,7 +47,6 @@ void bot_brain_update(server_state &state, server_bot &bot) {
         has replaced. The lines the playback appends stay in its context. */
     if (state.script_playback.active) {
         bot_discard_pending_call(state, bot);
-
         return;
     }
 

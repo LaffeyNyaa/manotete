@@ -59,11 +59,11 @@ class recorder {
     void finish();
 
     /** True once the directory is complete and has its done marker. */
-    bool finished() const;
+    [[nodiscard]] bool finished() const;
 
-    bool failed() const;
+    [[nodiscard]] bool failed() const;
 
-    const std::string &directory() const;
+    [[nodiscard]] const std::string &directory() const;
 
   private:
     struct impl;

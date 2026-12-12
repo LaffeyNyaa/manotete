@@ -85,12 +85,15 @@ TEST_CASE("the loudness helpers scale to the playback reference",
 TEST_CASE("an encoded round trip keeps the source and its loudness",
           "[music_audio]") {
     const std::string directory = manotete::tests::make_temp_dir();
-    const std::vector<float> source = make_sine({440.0, 660.0});
+
+    const std::vector<float> source =
+        make_sine({.left = 440.0, .right = 660.0});
+
     const std::string not_ogg = file::join(directory, "not_ogg.ogg");
 
     SECTION("ogg and mp3 round trips keep the source and its loudness") {
         const std::string ogg = file::join(directory, "roundtrip.ogg");
-        const stereo_clip clip{source, rate};
+        const stereo_clip clip{.samples = source, .sample_rate = rate};
 
         encode_ogg(ogg, clip, serial);
         const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
@@ -117,7 +120,9 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
         REQUIRE_THROWS_AS(ogg_loudness_gain(not_ogg), std::runtime_error);
 
-        const std::vector<float> mono = make_sine({440.0, 440.0});
+        const std::vector<float> mono =
+            make_sine({.left = 440.0, .right = 440.0});
+
         const std::string mp3 = file::join(directory, "roundtrip.mp3");
         encode_mp3(mp3, mono.data(), frames, rate);
         const stereo_clip compressed = decode_mp3_stereo(mp3, 0);

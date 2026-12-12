@@ -1,5 +1,6 @@
 #include "manotete/inference/ops/matmul.h"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -19,21 +20,18 @@ std::uint32_t matmul_wave_rows(weight_type type, std::uint32_t out_dim) {
 
 std::uint32_t matmul_groups(weight_type type, std::uint32_t out_dim) {
     const std::uint32_t rows = matmul_tile_rows(type, out_dim);
-
     return (out_dim + rows - 1u) / rows;
 }
 
 std::uint32_t matmul_seq_tile(weight_type type, std::uint32_t out_dim,
                               std::uint32_t rows) {
     const bool quantized = type == weight_type::Q4K || type == weight_type::Q6K;
-
     return quantized && out_dim >= 1024u && rows > 1u ? 4u : 1u;
 }
 
 std::uint32_t matmul_seq_groups(weight_type type, std::uint32_t out_dim,
                                 std::uint32_t rows) {
     const std::uint32_t tile = matmul_seq_tile(type, out_dim, rows);
-
     return (rows + tile - 1u) / tile;
 }
 
@@ -43,8 +41,8 @@ constexpr int matmul_block_max_rows = 64;
 
 struct q8_k_block {
     float d;
-    std::int8_t qs[quant_group_size];
-    std::int16_t bsums[quant_group_size / 16];
+    std::array<std::int8_t, quant_group_size> qs;
+    std::array<std::int16_t, quant_group_size / 16> bsums;
 };
 
 std::size_t matmul_block_bytes(weight_type type) {
@@ -169,8 +167,8 @@ void matmul_quantize_q8_k(const float *x, q8_k_block *y) {
 
     if (amax == 0.0f) {
         y->d = 0.0f;
-        memset(y->qs, 0, quant_group_size);
-        memset(y->bsums, 0, sizeof(y->bsums));
+        memset(y->qs.data(), 0, quant_group_size);
+        memset(y->bsums.data(), 0, sizeof(y->bsums));
         return;
     }
 
@@ -210,15 +208,18 @@ void matmul_dot_q4_k(const std::uint8_t *block, const q8_k_block *x,
         std::uint8_t sc = 0;
         std::uint8_t m = 0;
 
-        quant_scale_min_k4(s, w.scales, k4_scale_pair{.scale = &sc, .min = &m});
+        quant_scale_min_k4(s, w.scales.data(),
+                           k4_scale_pair{.scale = &sc, .min = &m});
 
         const std::uint32_t half = static_cast<std::uint32_t>(s) >> 1U;
-        const std::uint8_t *chunk = w.qs + static_cast<std::size_t>(half) * 32U;
+
+        const std::uint8_t *chunk =
+            w.qs.data() + static_cast<std::size_t>(half) * 32U;
 
         int dot = 0;
 
         for (int j = 0; j < 32; ++j) {
-            const std::uint32_t byte = static_cast<std::uint32_t>(chunk[j]);
+            const auto byte = static_cast<std::uint32_t>(chunk[j]);
 
             const int qv = static_cast<int>(
                 (static_cast<std::uint32_t>(s) & 1U) != 0U ? (byte >> 4U)
@@ -253,11 +254,11 @@ void matmul_dot_q6_k(const std::uint8_t *block, const q8_k_block *x,
 
         for (int j = 0; j < 16; ++j) {
             const int r = base + j;
-            const std::uint32_t r32 = static_cast<std::uint32_t>(r);
+            const auto r32 = static_cast<std::uint32_t>(r);
             const std::uint8_t ql = w.ql[64 * chunk + (r < 64 ? r : r - 64)];
             const std::uint8_t qh = w.qh[32 * chunk + (r32 & 31U)];
-            const std::uint32_t lo6 = static_cast<std::uint32_t>(ql);
-            const std::uint32_t hi6 = static_cast<std::uint32_t>(qh);
+            const auto lo6 = static_cast<std::uint32_t>(ql);
+            const auto hi6 = static_cast<std::uint32_t>(qh);
 
             const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0FU) : (lo6 >> 4U)) |
                                      (((hi6 >> (2U * (r32 >> 5U))) & 3U) << 4U);
@@ -319,9 +320,9 @@ int linear_quant(const float *x, const void *weights, weight_type type,
 
             for (int b = 0; b < nb; ++b) {
                 if (type == weight_type::Q4K) {
-                    matmul_dot_q4_k(wb + static_cast<std::size_t>(b) *
-                                             block_bytes,
-                                    &xs[b], {&acc, &acc_min});
+                    matmul_dot_q4_k(
+                        wb + static_cast<std::size_t>(b) * block_bytes, &xs[b],
+                        dot_targets{.acc = &acc, .acc_min = &acc_min});
                 } else {
                     matmul_dot_q6_k(wb + static_cast<std::size_t>(b) *
                                              block_bytes,
@@ -371,15 +372,15 @@ int weight_dequant_rows(const void *weights, weight_type type,
         const std::uint64_t first_block = start / quant_group_size;
         const std::uint64_t last_block = (end - 1) / quant_group_size;
         const auto *blocks = static_cast<const std::uint8_t *>(weights);
-        float tmp[quant_group_size];
+        std::array<float, quant_group_size> tmp{};
 
         for (std::uint64_t b = first_block; b <= last_block; ++b) {
             if (type == weight_type::Q4K) {
                 dequantize_q4_k(blocks + b * block_bytes, quant_group_size,
-                                tmp);
+                                tmp.data());
             } else {
                 dequantize_q6_k(blocks + b * block_bytes, quant_group_size,
-                                tmp);
+                                tmp.data());
             }
 
             const std::uint64_t block_begin = b * quant_group_size;
@@ -387,7 +388,7 @@ int weight_dequant_rows(const void *weights, weight_type type,
             const std::uint64_t lo = block_begin < start ? start : block_begin;
             const std::uint64_t hi = block_end < end ? block_end : end;
 
-            std::memcpy(dst + (lo - start), tmp + (lo - block_begin),
+            std::memcpy(dst + (lo - start), tmp.data() + (lo - block_begin),
                         static_cast<std::size_t>(hi - lo) * sizeof(float));
         }
 
@@ -406,8 +407,10 @@ int linear(const float *x, const void *weights, weight_type type, int seq,
 
     if ((type == weight_type::Q4K || type == weight_type::Q6K) &&
         in_dim % quant_group_size == 0) {
-        return linear_quant(x, weights, type, {seq, in_dim, out_dim}, out,
-                            arena);
+        return linear_quant(
+            x, weights, type,
+            linear_shape{.seq = seq, .in_dim = in_dim, .out_dim = out_dim}, out,
+            arena);
     }
 
     return linear_f16(x, weights, type, seq, in_dim, out_dim, out, arena);
@@ -423,12 +426,12 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
         in_dim % quant_group_size != 0) {
         const int rows = matmul_row_block(in_dim);
 
-        float *ws = static_cast<float *>(
+        auto *ws = static_cast<float *>(
             arena.alloc(static_cast<std::size_t>(rows) *
                         static_cast<std::size_t>(in_dim) * sizeof(float)));
 
         if (type == weight_type::F16) {
-            float *xr = static_cast<float *>(
+            auto *xr = static_cast<float *>(
                 arena.alloc(static_cast<std::size_t>(seq) *
                             static_cast<std::size_t>(in_dim) * sizeof(float)));
 
@@ -449,15 +452,16 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 
             if (weight_dequant_rows(
                     weights, type, static_cast<std::uint64_t>(in_dim),
-
                     row_window{.row_begin = static_cast<std::uint64_t>(o0),
                                .row_count = static_cast<std::uint64_t>(rc)},
-
                     ws) != 0) {
                 return -1;
             }
 
-            matmul_rows({x, ws}, {seq, in_dim, rc}, out + o0, out_dim);
+            matmul_rows(
+                gemm_inputs{.x = x, .w = ws},
+                gemm_shape{.seq = seq, .in_dim = in_dim, .row_count = rc},
+                out + o0, out_dim);
         }
 
         return 0;
@@ -465,11 +469,11 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 
     const int rows = matmul_row_block(in_dim);
 
-    float *ws = static_cast<float *>(
+    auto *ws = static_cast<float *>(
         arena.alloc(static_cast<std::size_t>(rows) *
                     static_cast<std::size_t>(in_dim) * sizeof(float)));
 
-    float *xf = static_cast<float *>(
+    auto *xf = static_cast<float *>(
         arena.alloc(static_cast<std::size_t>(seq) *
                     static_cast<std::size_t>(in_dim) * sizeof(float)));
 
@@ -486,10 +490,8 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 
         if (weight_dequant_rows(
                 weights, type, static_cast<std::uint64_t>(in_dim),
-
                 row_window{.row_begin = static_cast<std::uint64_t>(o0),
                            .row_count = static_cast<std::uint64_t>(rc)},
-
                 ws) != 0) {
             return -1;
         }
@@ -501,7 +503,9 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
             ws[i] = fp16_to_fp32(fp32_to_fp16(ws[i]));
         }
 
-        matmul_rows({xf, ws}, {seq, in_dim, rc}, out + o0, out_dim);
+        matmul_rows(gemm_inputs{.x = xf, .w = ws},
+                    gemm_shape{.seq = seq, .in_dim = in_dim, .row_count = rc},
+                    out + o0, out_dim);
     }
 
     return 0;
@@ -515,7 +519,7 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
 
     const int rows = matmul_row_block(in_dim);
 
-    float *ws = static_cast<float *>(
+    auto *ws = static_cast<float *>(
         arena.alloc(static_cast<std::size_t>(rows) *
                     static_cast<std::size_t>(in_dim) * sizeof(float)));
 
@@ -524,15 +528,15 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
 
         if (weight_dequant_rows(
                 weights, type, static_cast<std::uint64_t>(in_dim),
-
                 row_window{.row_begin = static_cast<std::uint64_t>(o0),
                            .row_count = static_cast<std::uint64_t>(rc)},
-
                 ws) != 0) {
             return -1;
         }
 
-        matmul_rows({x, ws}, {seq, in_dim, rc}, out + o0, out_dim);
+        matmul_rows(gemm_inputs{.x = x, .w = ws},
+                    gemm_shape{.seq = seq, .in_dim = in_dim, .row_count = rc},
+                    out + o0, out_dim);
     }
 
     return 0;

@@ -58,7 +58,7 @@ class temp_file {
      */
     void release() { path_.clear(); }
 
-    const std::string &path() const { return path_; }
+    [[nodiscard]] const std::string &path() const { return path_; }
 
   private:
     std::string path_;
@@ -94,9 +94,7 @@ std::string temporary_path(std::string_view prefix) {
 
 std::string path_text(const fs::path &path) {
     const std::u8string text = path.generic_u8string();
-
-    return std::string(reinterpret_cast<const char *>(text.data()),
-                       text.size());
+    return {reinterpret_cast<const char *>(text.data()), text.size()};
 }
 
 std::string relative_entry_name(const fs::path &path, const fs::path &base) {
@@ -113,7 +111,8 @@ bool add_file_entry(std::vector<archive_entry> &entries,
                     const std::string &name, const fs::path &path) {
     try {
         entries.push_back(
-            {name, engine::platform::file::read(path_text(path))});
+            {.name = name,
+             .bytes = engine::platform::file::read(path_text(path))});
     } catch (const std::exception &) {
         return false;
     }
@@ -157,7 +156,7 @@ bool write_archive(const std::string &output, std::string_view directory) {
         if (regular) {
             ok = add_file_entry(entries, name, entry.path());
         } else if (entry.is_directory(type_code)) {
-            entries.push_back({name + '/', {}});
+            entries.push_back({.name = name + '/', .bytes = {}});
         }
 
         if (type_code || !ok) {
@@ -265,14 +264,13 @@ bool duplicate_entry_names(const std::vector<archive_entry> &entries) {
         names.push_back(std::move(name));
     }
 
-    std::sort(names.begin(), names.end(),
-              [](const std::string &left, const std::string &right) {
-                  return SDL_strcasecmp(left.c_str(), right.c_str()) < 0;
-              });
+    std::ranges::sort(
+        names, [](const std::string &left, const std::string &right) {
+            return SDL_strcasecmp(left.c_str(), right.c_str()) < 0;
+        });
 
-    return std::adjacent_find(
-               names.begin(), names.end(),
-               [](const std::string &left, const std::string &right) {
+    return std::ranges::adjacent_find(
+               names, [](const std::string &left, const std::string &right) {
                    return SDL_strcasecmp(left.c_str(), right.c_str()) == 0;
                }) != names.end();
 }
@@ -455,9 +453,10 @@ bool import_archive(const std::string &source, const std::string &root,
         return fail(error, engine::i18n::key::packageErrorFormat);
     }
 
-    const auto manifest = std::find_if(
-        entries.begin(), entries.end(),
-        [](const archive_entry &item) { return item.name == manifest_name; });
+    const auto manifest =
+        std::ranges::find_if(entries, [](const archive_entry &item) {
+            return item.name == manifest_name;
+        });
 
     if (manifest == entries.end() || manifest->bytes.size() > manifest_limit) {
         return fail(error, engine::i18n::key::packageErrorFormat);

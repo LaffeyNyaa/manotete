@@ -184,7 +184,7 @@ struct retained_voice {
 struct session : public play::room, public play::driver {
     session(core::state &game_state, const session_config &config);
 
-    ~session();
+    ~session() override;
 
     void update();
     void flush();
@@ -201,39 +201,46 @@ struct session : public play::room, public play::driver {
     void send_admin_login(const std::string &password);
     void send_kick(std::uint32_t target);
 
-    bool can_speak() const override;
+    [[nodiscard]] bool can_speak() const override;
 
-    bool observer_mode() const override;
-    std::uint32_t cooldown_remaining(std::uint64_t now_ms) const override;
+    [[nodiscard]] bool observer_mode() const override;
+
+    [[nodiscard]] std::uint32_t
+    cooldown_remaining(std::uint64_t now_ms) const override;
+
     void submit_chat(std::string_view text, data::tts_tone tone) override;
     void submit_preset(std::size_t index) override;
     void submit_move(int scene) override;
     void submit_stand(std::uint32_t target) override;
     void submit_expression(std::uint32_t index) override;
     void submit_teleport(std::uint32_t target) override;
-    bool admin_available() const override;
+    [[nodiscard]] bool admin_available() const override;
     void submit_admin_login(std::string_view password) override;
     void submit_kick(std::uint32_t target) override;
 
-    bool history_voice_available(std::uint32_t utterance) const override;
+    [[nodiscard]] bool
+    history_voice_available(std::uint32_t utterance) const override;
 
     void play_history_voice(std::uint32_t utterance) override;
     void stop_history_voice() override;
-    bool history_voice_playing() const override;
+    [[nodiscard]] bool history_voice_playing() const override;
 
-    bool script_available() const override;
-    std::vector<std::string> script_library() const override;
-    std::vector<play::script_entry> script_added() const override;
-    std::vector<std::string> script_teleport_scenes() const override;
-    bool script_playing() const override;
-    std::string script_playing_name() const override;
+    [[nodiscard]] bool script_available() const override;
+    [[nodiscard]] std::vector<std::string> script_library() const override;
+    [[nodiscard]] std::vector<play::script_entry> script_added() const override;
+
+    [[nodiscard]] std::vector<std::string>
+    script_teleport_scenes() const override;
+
+    [[nodiscard]] bool script_playing() const override;
+    [[nodiscard]] std::string script_playing_name() const override;
     void submit_script_add(std::string_view name) override;
     void submit_script_remove(std::string_view name) override;
     void submit_script_play(std::string_view name, int teleport_scene) override;
     void submit_script_stop() override;
 
     /** The error that closed the session, already localized. */
-    const char *error_text() const;
+    [[nodiscard]] const char *error_text() const;
 
     core::state *game = nullptr;
 
@@ -543,7 +550,7 @@ void refresh_role_previews(session &session);
 
 void pump_offers(session &session);
 
-owned_resource *owned_add(session &session, const std::uint8_t hash[hash_size],
+owned_resource *owned_add(session &session, const std::uint8_t *hash,
                           const char *rel, const char *path, resource_kind kind,
                           std::uint32_t owner);
 
@@ -556,7 +563,7 @@ void resolve_library_entries(session &session);
 void pump_upload_request(session &session);
 
 const owned_resource *owned_find_hash(const session &session,
-                                      const std::uint8_t hash[hash_size]);
+                                      const std::uint8_t *hash);
 
 const owned_resource *owned_find_rel(const session &session,
                                      const std::string &rel);

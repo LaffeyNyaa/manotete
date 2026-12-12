@@ -85,9 +85,14 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
     recording::library library(root, pool);
 
     SECTION("a scan repairs, flags a newer format and edits the disk") {
-        const std::string alpha = mk(root, "alpha", {1000, 100});
-        mk(root, "late", {6000, 7000}, false);
-        mk(root, "future", {9000, 500}, true, recording::format_version + 1);
+        const std::string alpha =
+            mk(root, "alpha", {.start_ms = 1000, .duration_ms = 100});
+
+        mk(root, "late", {.start_ms = 6000, .duration_ms = 7000}, false);
+
+        mk(root, "future", {.start_ms = 9000, .duration_ms = 500}, true,
+           recording::format_version + 1);
+
         library.refresh();
         settle(library);
         REQUIRE(library.entries().size() == 3);
@@ -113,8 +118,10 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
 
         for (std::size_t index = 0; index < recording::max_recordings + 2;
              ++index) {
-            many.push_back(mk(root, std::to_string(index),
-                              {static_cast<std::int64_t>(index) * 1000, 100}));
+            many.push_back(
+                mk(root, std::to_string(index),
+                   {.start_ms = static_cast<std::int64_t>(index) * 1000,
+                    .duration_ms = 100}));
         }
 
         recording::prune_recordings(root, many.back());

@@ -32,14 +32,14 @@ class kv_cache {
     void reset();
     void set_n_kv(int n_kv);
 
-    int n_kv_head() const;
-    int max_seq() const;
-    int head_dim() const;
-    int n_kv() const;
+    [[nodiscard]] int n_kv_head() const;
+    [[nodiscard]] int max_seq() const;
+    [[nodiscard]] int head_dim() const;
+    [[nodiscard]] int n_kv() const;
     float *k();
-    const float *k() const;
+    [[nodiscard]] const float *k() const;
     float *v();
-    const float *v() const;
+    [[nodiscard]] const float *v() const;
 
   private:
     struct impl;

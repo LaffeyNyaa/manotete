@@ -139,9 +139,8 @@ short_recordings(const std::string &root,
             continue;
         }
 
-        if (std::find(protected_directories.begin(),
-                      protected_directories.end(),
-                      directory) != protected_directories.end()) {
+        if (std::ranges::find(protected_directories, directory) !=
+            protected_directories.end()) {
             continue;
         }
 
@@ -217,14 +216,13 @@ std::vector<recording_info> scan_root(const std::string &root) {
         entries.push_back(std::move(entry));
     }
 
-    std::sort(entries.begin(), entries.end(),
-              [](const recording_info &left, const recording_info &right) {
-                  if (left.meta.start_ms != right.meta.start_ms) {
-                      return left.meta.start_ms > right.meta.start_ms;
-                  }
-
-                  return left.name < right.name;
-              });
+    std::ranges::sort(
+        entries, [](const recording_info &left, const recording_info &right) {
+            if (left.meta.start_ms != right.meta.start_ms) {
+                return left.meta.start_ms > right.meta.start_ms;
+            }
+            return left.name < right.name;
+        });
 
     return entries;
 }
@@ -237,7 +235,6 @@ void prune_short_recordings(
                               if (!file::remove_tree(victim.directory)) {
                                   return;
                               }
-
                               engine::core::log_warning(
                                   keys::logRecordingPrunedShort,
                                   victim.name.c_str());
@@ -256,18 +253,17 @@ void prune_recordings(const std::string &root,
         candidates.push_back(std::move(candidate));
     }
 
-    std::sort(candidates.begin(), candidates.end(),
-              [](const prune_candidate &left, const prune_candidate &right) {
-                  if (left.info.meta.start_ms != right.info.meta.start_ms) {
-                      return left.info.meta.start_ms < right.info.meta.start_ms;
-                  }
+    std::ranges::sort(candidates, [](const prune_candidate &left,
+                                     const prune_candidate &right) {
+        if (left.info.meta.start_ms != right.info.meta.start_ms) {
+            return left.info.meta.start_ms < right.info.meta.start_ms;
+        }
 
-                  return left.info.name < right.info.name;
-              });
+        return left.info.name < right.info.name;
+    });
 
     std::uint64_t total = std::accumulate(
         candidates.begin(), candidates.end(), std::uint64_t{0},
-
         [](std::uint64_t sum, const prune_candidate &candidate) {
             return sum + candidate.size;
         });

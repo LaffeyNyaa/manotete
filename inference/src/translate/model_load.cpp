@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <memory>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -41,9 +40,9 @@ void model_release(model_state &state) {
     translate::gpu_detach(state.gpu);
     model::weight_destroy(state.token_embd);
     model::weight_destroy(state.output);
-    state.output_norm.reset();
+    state.output_norm = {};
 
-    if (state.layers != nullptr) {
+    if (!state.layers.empty()) {
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
             model::transformer_block &layer = state.layers[i];
             model::weight_destroy(layer.attn_norm);
@@ -51,27 +50,25 @@ void model_release(model_state &state) {
             model::weight_destroy(layer.attn_k);
             model::weight_destroy(layer.attn_v);
             model::weight_destroy(layer.attn_output);
-            layer.attn_q_norm.reset();
-            layer.attn_k_norm.reset();
             model::weight_destroy(layer.ffn_norm);
             model::weight_destroy(layer.ffn_gate);
             model::weight_destroy(layer.ffn_up);
             model::weight_destroy(layer.ffn_down);
         }
 
-        state.layers.reset();
+        state.layers = std::vector<model::transformer_block>();
     }
 
-    if (state.caches != nullptr) {
+    if (!state.caches.empty()) {
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
             state.caches[i].destroy();
         }
 
-        state.caches.reset();
+        state.caches = std::vector<ops::kv_cache>();
     }
 
-    state.arena_buffer.reset();
-    state.logits.reset();
+    state.arena_buffer = {};
+    state.logits = {};
 }
 
 void model_load(model_state &state, const std::string &path) {
@@ -163,11 +160,9 @@ void model_load(model_state &state, const std::string &path) {
             model::weight_load(ctx, "output.weight", state.output);
         }
 
-        state.layers = std::make_unique<model::transformer_block[]>(
-            static_cast<std::size_t>(state.n_layer));
+        state.layers.resize(static_cast<std::size_t>(state.n_layer));
 
-        state.caches = std::make_unique<ops::kv_cache[]>(
-            static_cast<std::size_t>(state.n_layer));
+        state.caches.resize(static_cast<std::size_t>(state.n_layer));
 
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
             if (state.caches[i].init(static_cast<int>(state.n_kv_head),
@@ -181,17 +176,19 @@ void model_load(model_state &state, const std::string &path) {
             model::transformer_block &layer = state.layers[i];
             std::array<char, 64> name{};
 
-            const weight_entry entries[] = {
-                {"blk.%u.attn_norm.weight", &layer.attn_norm},
-                {"blk.%u.attn_q.weight", &layer.attn_q},
-                {"blk.%u.attn_k.weight", &layer.attn_k},
-                {"blk.%u.attn_v.weight", &layer.attn_v},
-                {"blk.%u.attn_output.weight", &layer.attn_output},
-                {"blk.%u.ffn_norm.weight", &layer.ffn_norm},
-                {"blk.%u.ffn_gate.weight", &layer.ffn_gate},
-                {"blk.%u.ffn_up.weight", &layer.ffn_up},
-                {"blk.%u.ffn_down.weight", &layer.ffn_down},
-            };
+            const auto entries = std::to_array<weight_entry>({
+                {.format = "blk.%u.attn_norm.weight",
+                 .weight = &layer.attn_norm},
+                {.format = "blk.%u.attn_q.weight", .weight = &layer.attn_q},
+                {.format = "blk.%u.attn_k.weight", .weight = &layer.attn_k},
+                {.format = "blk.%u.attn_v.weight", .weight = &layer.attn_v},
+                {.format = "blk.%u.attn_output.weight",
+                 .weight = &layer.attn_output},
+                {.format = "blk.%u.ffn_norm.weight", .weight = &layer.ffn_norm},
+                {.format = "blk.%u.ffn_gate.weight", .weight = &layer.ffn_gate},
+                {.format = "blk.%u.ffn_up.weight", .weight = &layer.ffn_up},
+                {.format = "blk.%u.ffn_down.weight", .weight = &layer.ffn_down},
+            });
 
             for (const weight_entry &entry : entries) {
                 // The worst-case name is "blk." + 10 digits + a 19-byte
@@ -225,13 +222,11 @@ void model_load(model_state &state, const std::string &path) {
 
         state.n_ff = static_cast<std::uint32_t>(ctx.tensor(*ffn_index).dims[1]);
 
-        state.arena_buffer =
-            std::make_unique_for_overwrite<unsigned char[]>(arena_bytes);
+        state.arena_buffer.resize(arena_bytes);
 
-        state.logits = std::make_unique_for_overwrite<float[]>(
-            static_cast<std::size_t>(state.vocab_size));
+        state.logits.resize(static_cast<std::size_t>(state.vocab_size));
 
-        state.arena = ops::arena(state.arena_buffer.get(), arena_bytes);
+        state.arena = ops::arena(state.arena_buffer.data(), arena_bytes);
     } catch (...) {
         model_release(state);
         throw;

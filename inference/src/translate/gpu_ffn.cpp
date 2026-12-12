@@ -48,7 +48,6 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
 
     matmul(device, hidden_buf, gpu_layer.ffn_down, gpu_layer.ffn_down_type,
            matmul_shape{.rows = seq, .in_dim = n_ff, .out_dim = n_embd},
-
            ffn_delta);
 
     {

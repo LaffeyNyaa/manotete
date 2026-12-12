@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -100,11 +101,11 @@ bool tone_available(core::state &game, const play::room &room) {
                                     : self->character.voice;
 
     return assets::voice_source_available(
+        {.provider = room.voice_fish ? engine::online::fishaudio_provider_id
+                                     : std::string_view{},
 
-        {room.voice_fish ? engine::online::fishaudio_provider_id
-                         : std::string_view{},
-
-         sample, self->character.fish_audio_voice});
+         .sample = sample,
+         .reference_id = self->character.fish_audio_voice});
 }
 
 /** Whether the local player can send a preset: the switch needs a played,
@@ -154,15 +155,15 @@ const std::string &send_label(core::state &game, play_state &state) {
         return label;
     }
 
-    char cooldown[32] = {};
+    std::array<char, 32> cooldown{};
 
     const std::string format{
         engine::i18n::tr(engine::i18n::key::playSpeakCooldown)};
 
-    SDL_snprintf(cooldown, sizeof(cooldown), format.c_str(),
+    SDL_snprintf(cooldown.data(), cooldown.size(), format.c_str(),
                  static_cast<int>((remaining + 999) / 1000));
 
-    label += cooldown;
+    label += cooldown.data();
 
     return label;
 }
@@ -196,8 +197,10 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.fill = play_dialog_fill;
     style.border = engine::ui::theme::border;
 
-    const engine::ui::color speaker_tint{
-        room.dialog_color[0], room.dialog_color[1], room.dialog_color[2], 255};
+    const engine::ui::color speaker_tint{.r = room.dialog_color[0],
+                                         .g = room.dialog_color[1],
+                                         .b = room.dialog_color[2],
+                                         .a = 255};
 
     style.speaker_tint = speaker_tint;
     style.opacity = 1.0f;
@@ -227,15 +230,18 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     if (!observer) {
         const float divider_y = text_area_bottom;
 
-        frame.draw->fill(
-            {content.x, divider_y, content.w, engine::ui::theme::stroke},
-
-            play_chat_divider);
+        frame.draw->fill({.x = content.x,
+                          .y = divider_y,
+                          .w = content.w,
+                          .h = engine::ui::theme::stroke},
+                         play_chat_divider);
     }
 
     if ((room.dialog_bot || room.dialog_voice) && !room.dialog_preset_voiced) {
-        const rect hint_box{content.x, text_bottom - voice_hint_height,
-                            content.w, voice_hint_height};
+        const rect hint_box{.x = content.x,
+                            .y = text_bottom - voice_hint_height,
+                            .w = content.w,
+                            .h = voice_hint_height};
 
         text_style hint_style;
         hint_style.size = 15;
@@ -360,26 +366,32 @@ void draw_play_dialog(core::state &game, frame_state &frame,
         chat_minimum_width, content.w - chat_gap * filled_gaps - preset_width -
                                 tone_width - expression_width - send_width);
 
-    const rect input_box{content.x, row_top, input_width, chat_height};
+    const rect input_box{
+        .x = content.x, .y = row_top, .w = input_width, .h = chat_height};
 
     float next_x = input_box.right() + chat_gap;
 
-    const rect preset_box{next_x, row_top, preset_width, chat_height};
+    const rect preset_box{
+        .x = next_x, .y = row_top, .w = preset_width, .h = chat_height};
 
     if (preset_control) {
         next_x = preset_box.right() + chat_gap;
     }
 
-    const rect tone_box{next_x, row_top, tone_width, chat_height};
+    const rect tone_box{
+        .x = next_x, .y = row_top, .w = tone_width, .h = chat_height};
 
     if (tone_control) {
         next_x = tone_box.right() + chat_gap;
     }
 
-    const rect expression_box{next_x, row_top, expression_width, chat_height};
+    const rect expression_box{
+        .x = next_x, .y = row_top, .w = expression_width, .h = chat_height};
 
-    const rect send_box{expression_box.right() + chat_gap, row_top, send_width,
-                        chat_height};
+    const rect send_box{.x = expression_box.right() + chat_gap,
+                        .y = row_top,
+                        .w = send_width,
+                        .h = chat_height};
 
     engine::ui::text_input(frame, widget_key("play-chat"), input_box,
                            state.chat, 0);

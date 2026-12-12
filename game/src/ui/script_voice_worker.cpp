@@ -168,9 +168,7 @@ bool synthesize_online(job_manager &state, voice_job &job,
     assets::synthesize_online(
         *state.online_client, job.online_config, speech, voice_id,
         job.target_language.empty() ? std::string{} : job.language, job.tone,
-
         cancelled,
-
         [&pcm, &sample_rate](std::vector<std::int16_t> chunk,
                              std::uint32_t rate) {
             if (sample_rate == 0) {
@@ -196,7 +194,7 @@ void run_job(job_manager &state, voice_job &job) {
     }
 
     try {
-        const std::lock_guard<std::mutex> lock(state.backend_mutex);
+        const std::scoped_lock lock(state.backend_mutex);
         const bool translation = !job.target_language.empty();
 
         if (!prepare_local_bridge(state, job, cancelled)) {

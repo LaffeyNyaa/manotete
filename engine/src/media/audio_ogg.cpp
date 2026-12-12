@@ -88,7 +88,7 @@ int seek_ogg_memory(void *source, ogg_int64_t offset, int whence) {
         return -1;
     }
 
-    if (target < 0 || target > static_cast<ogg_int64_t>(file.data.size())) {
+    if (target < 0 || std::cmp_greater(target, file.data.size())) {
         return -1;
     }
 
@@ -102,8 +102,10 @@ long tell_ogg_memory(void *source) {
     return static_cast<long>(static_cast<ogg_memory_file *>(source)->position);
 }
 
-constexpr ov_callbacks ogg_memory_callbacks = {
-    read_ogg_memory, seek_ogg_memory, close_ogg_memory, tell_ogg_memory};
+constexpr ov_callbacks ogg_memory_callbacks = {.read_func = read_ogg_memory,
+                                               .seek_func = seek_ogg_memory,
+                                               .close_func = close_ogg_memory,
+                                               .tell_func = tell_ogg_memory};
 
 /** Owns one decoded OGG file so the open, format lookup and close cannot drift
     apart between the length query and the two decoders. */
@@ -112,7 +114,7 @@ class ogg_stream {
     /** Throws std::runtime_error carrying `path` when it cannot be read or
         opened. */
     explicit ogg_stream(const std::string &path)
-        : source_{platform::file::read(path), 0} {
+        : source_{.data = platform::file::read(path), .position = 0} {
         if (source_.data.empty() ||
             ov_open_callbacks(&source_, &file_, nullptr, 0,
                               ogg_memory_callbacks) != 0) {
@@ -206,9 +208,11 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
             throw std::runtime_error("cannot decode " + path);
         }
 
-        const std::size_t count = static_cast<std::size_t>(read);
+        const auto count = static_cast<std::size_t>(read);
 
-        consume(ogg_planes{planes[0], planes[right_channel]}, count);
+        consume(ogg_planes{.left = planes[0], .right = planes[right_channel]},
+                count);
+
         frames += count;
     }
 
@@ -216,7 +220,7 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
         throw std::runtime_error("cannot decode " + path);
     }
 
-    return ogg_stream_info{rate, frames};
+    return ogg_stream_info{.rate = rate, .frames = frames};
 }
 } // namespace
 
@@ -231,8 +235,8 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
                 samples.capacity() < reserve_frames * 2U) {
                 samples.reserve(reserve_frames * 2U);
             }
-
             const std::size_t start = samples.size();
+
             samples.resize(start + count * 2U);
 
             for (std::size_t frame = 0; frame < count; ++frame) {
@@ -263,7 +267,6 @@ float ogg_loudness_gain(const std::string &path) {
                 const double right_value = planes.right[frame];
                 sum += left_value * left_value + right_value * right_value;
             }
-
             count += frames * 2U;
         });
 
@@ -480,7 +483,7 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
             break;
         }
 
-        const std::size_t count = static_cast<std::size_t>(read);
+        const auto count = static_cast<std::size_t>(read);
 
         while (!stream->cancel.load(std::memory_order_acquire) &&
                write - stream->read.load(std::memory_order_acquire) + count >
@@ -493,7 +496,7 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         }
 
         for (std::size_t frame = 0; frame < count; ++frame) {
-            const std::size_t slot =
+            const auto slot =
                 static_cast<std::size_t>((write + frame) % capacity);
 
             stream->data[slot * 2U] = planes[0][frame];

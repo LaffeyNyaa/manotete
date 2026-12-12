@@ -31,11 +31,13 @@ text_row_position pointer_position(text_engine &engine,
                                    const text_style &style, const rect &content,
                                    float scroll_shown, float row_step,
                                    const point &at) {
-    const std::size_t row =
-        row_at_y(layout, {content.y - scroll_shown, row_step}, at.y);
+    const std::size_t row = row_at_y(
+        layout, {.first_top = content.y - scroll_shown, .row_step = row_step},
+        at.y);
 
-    return {row,
-            engine.caret_index(layout.lines[row], style, at.x - content.x)};
+    return {.row = row,
+            .column =
+                engine.caret_index(layout.lines[row], style, at.x - content.x)};
 }
 
 std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
@@ -130,6 +132,6 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
     const float top =
         grid.first_top + static_cast<float>(position.row) * grid.row_step;
 
-    return {position.row, position.column, x, top};
+    return {.row = position.row, .column = position.column, .x = x, .top = top};
 }
 } // namespace manotete::engine::ui::text_detail

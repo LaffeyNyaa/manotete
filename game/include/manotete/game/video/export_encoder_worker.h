@@ -32,7 +32,7 @@ class encoder_worker {
     bool start(const encode_settings &settings);
 
     /** True while the queue has room for another frame. */
-    bool can_push() const;
+    [[nodiscard]] bool can_push() const;
 
     /** Queues one tightly packed top-left RGBA8 frame. */
     bool push(std::vector<std::uint8_t> rgba);
@@ -45,16 +45,16 @@ class encoder_worker {
     void cancel();
 
     /** True once the worker left its loop, successfully or not. */
-    bool finished() const;
+    [[nodiscard]] bool finished() const;
 
-    bool failed() const;
-    bool unsupported() const;
+    [[nodiscard]] bool failed() const;
+    [[nodiscard]] bool unsupported() const;
 
     /** Valid once `finished` is true. */
-    engine::video::encoder_error error() const;
+    [[nodiscard]] engine::video::encoder_error error() const;
 
     /** Frames whose audio and video have been written. */
-    std::size_t encoded() const;
+    [[nodiscard]] std::size_t encoded() const;
 
   private:
     struct impl;

@@ -83,7 +83,6 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
     backdrop that took the audio over keep sounding. */
 playback_audio::~playback_audio() {
     stop_history();
-
     playback_detail::stop_owner_voices(impl_->audio, impl_.get());
 }
 

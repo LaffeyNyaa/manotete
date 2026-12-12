@@ -70,7 +70,7 @@ void net_driver::submit_kick(std::uint32_t target) {
 
 void net_driver::submit_broadcast(std::string_view text) {
     net::message_broadcast message{};
-    net::wire_copy(message.text, sizeof(message.text), text);
+    net::wire_copy(message.text, text);
 
     net::client_send(*impl_->session, net::msg::Broadcast, &message,
                      sizeof(message));

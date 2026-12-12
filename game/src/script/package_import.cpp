@@ -61,11 +61,10 @@ bool read_package_manifest(
         return false;
     }
 
-    const auto manifest_entry =
-        std::find_if(entries.begin(), entries.end(),
-                     [](const engine::platform::archive::entry &entry) {
-                         return entry.name == manifest_name;
-                     });
+    const auto manifest_entry = std::ranges::find_if(
+        entries, [](const engine::platform::archive::entry &entry) {
+            return entry.name == manifest_name;
+        });
 
     if (manifest_entry == entries.end()) {
         return false;
@@ -166,16 +165,14 @@ bool collect_import_assets(
             return false;
         }
 
-        if (std::find(asset_paths.begin(), asset_paths.end(), relative) !=
-            asset_paths.end()) {
+        if (std::ranges::find(asset_paths, relative) != asset_paths.end()) {
             continue;
         }
 
         const std::string entry_name = std::string(asset_prefix) + relative;
 
-        const auto asset = std::find_if(
-            entries.begin(), entries.end(),
-            [&entry_name](const engine::platform::archive::entry &e) {
+        const auto asset = std::ranges::find_if(
+            entries, [&entry_name](const engine::platform::archive::entry &e) {
                 return e.name == entry_name;
             });
 
@@ -185,7 +182,7 @@ bool collect_import_assets(
 
         asset_paths.push_back(relative);
 
-        payloads.push_back({relative, std::move(asset->bytes)});
+        payloads.emplace_back(relative, std::move(asset->bytes));
     }
 
     return true;
@@ -201,7 +198,9 @@ void rewrite_imported_paths(data::script_document &imported,
                             const std::string &new_map_id) {
     const std::string script_from = "scripts/" + old_id + "/";
     const std::string script_to = "scripts/" + destination + "/";
-    const data::path_prefix_pair script_prefixes{script_from, script_to};
+
+    const data::path_prefix_pair script_prefixes{.from = script_from,
+                                                 .to = script_to};
 
     for (data::script_scene_entry &scene : imported.scenes) {
         for (data::script_line &line : scene.lines) {
@@ -216,7 +215,9 @@ void rewrite_imported_paths(data::script_document &imported,
         if (!old_map_id.empty() && !new_map_id.empty()) {
             const std::string map_from = "maps/" + old_map_id + "/";
             const std::string map_to = "maps/" + new_map_id + "/";
-            const data::path_prefix_pair map_prefixes{map_from, map_to};
+
+            const data::path_prefix_pair map_prefixes{.from = map_from,
+                                                      .to = map_to};
 
             payload.first =
                 data::rewrite_path_prefix(payload.first, map_prefixes);

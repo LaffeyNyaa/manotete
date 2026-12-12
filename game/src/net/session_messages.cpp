@@ -33,8 +33,7 @@ void reject_unopened_room(session &session_data, std::uint32_t peer_id) {
 
     message_reject reject{};
 
-    wire_copy(reject.reason, sizeof(reject.reason),
-              engine::i18n::key::netHostPreparing);
+    wire_copy(reject.reason, engine::i18n::key::netHostPreparing);
 
     session_data.server_state->send(peer_id, msg::Reject, &reject,
                                     sizeof(reject));
@@ -75,7 +74,6 @@ void client_send_on(session &session_data, msg type, const void *data,
 
     session_data.client->send(
         {.peer = 1, .type = static_cast<std::uint32_t>(type)}, data, size,
-
         channel);
 }
 
@@ -88,7 +86,7 @@ void pump_upload_request(session &session_data) {
     std::shared_ptr<upload_job> job;
 
     {
-        const std::lock_guard<std::mutex> lock(session_data.upload_mutex);
+        const std::scoped_lock lock(session_data.upload_mutex);
 
         if (session_data.upload_done.empty()) {
             return;
@@ -107,7 +105,6 @@ void pump_upload_request(session &session_data) {
 
     if (!job->read) {
         set_error(session_data, engine::i18n::key::errResourceReadFailed);
-
         return;
     }
 
@@ -138,11 +135,11 @@ void pump_upload_request(session &session_data) {
               job->owner);
 
     message_upload_offer offer{};
-    std::memcpy(offer.hash, job->digest.data(), hash_size);
+    std::memcpy(offer.hash.data(), job->digest.data(), hash_size);
     offer.size = static_cast<std::uint32_t>(job->data.size());
     offer.owner = job->owner;
     offer.kind = job->kind;
-    wire_copy(offer.rel, sizeof(offer.rel), job->rel);
+    wire_copy(offer.rel, job->rel);
 
     client_send(session_data, msg::UploadOffer, &offer, sizeof(offer));
 }
@@ -188,11 +185,9 @@ void handle_net_event(session &session_data, bool from_server,
         message_hello hello{};
         hello.version = protocol_version;
 
-        wire_copy(hello.nickname, sizeof(hello.nickname),
-                  session_data.game->settings.nickname);
+        wire_copy(hello.nickname, session_data.game->settings.nickname);
 
-        wire_copy(hello.game_version, sizeof(hello.game_version),
-                  MANOTETE_PROJECT_VERSION);
+        wire_copy(hello.game_version, MANOTETE_PROJECT_VERSION);
 
         client_send(session_data, msg::Hello, &hello, sizeof(hello));
         break;

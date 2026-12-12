@@ -1,5 +1,6 @@
 #include "manotete/engine/core/digest_memo.h"
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -17,9 +18,11 @@
 
 namespace manotete::engine::core {
 namespace {
-constexpr char memo_magic[] = "MANOTETEDMEM";
+constexpr std::array<char, sizeof("MANOTETEDMEM")> memo_magic = {
+    "MANOTETEDMEM"};
+
 constexpr std::uint32_t memo_revision = 1;
-constexpr char memo_extension[] = ".bin";
+constexpr std::array<char, sizeof(".bin")> memo_extension = {".bin"};
 
 constexpr std::size_t magic_size = sizeof(memo_magic) - 1;
 constexpr std::size_t revision_size = sizeof(std::uint32_t);
@@ -47,7 +50,6 @@ std::optional<digest_memo_entry> stamp_of(const std::string &path) {
 std::optional<digest_memo_entry> read_memo(const std::string &path) {
     try {
         const std::vector<std::uint8_t> bytes = platform::file::read(path);
-
         return digest_memo_decode(bytes.data(), bytes.size());
     } catch (const std::exception &) {
         return std::nullopt;
@@ -56,14 +58,14 @@ std::optional<digest_memo_entry> read_memo(const std::string &path) {
 } // namespace
 
 std::string digest_memo_file_name(const std::string &path) {
-    return sha256_hex(sha256(path.data(), path.size())) + memo_extension;
+    return sha256_hex(sha256(path.data(), path.size())) + memo_extension.data();
 }
 
 std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry) {
     std::vector<std::uint8_t> bytes(record_size, 0);
     std::uint8_t *cursor = bytes.data();
 
-    std::memcpy(cursor, memo_magic, magic_size);
+    std::memcpy(cursor, memo_magic.data(), magic_size);
     cursor += magic_size;
 
     put_u32_le(cursor, memo_revision);
@@ -86,7 +88,7 @@ std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
         return std::nullopt;
     }
 
-    if (std::memcmp(data, memo_magic, magic_size) != 0) {
+    if (std::memcmp(data, memo_magic.data(), magic_size) != 0) {
         return std::nullopt;
     }
 
@@ -114,7 +116,7 @@ struct digest_memo::impl {
     std::string directory;
     std::unordered_map<std::string, sha256_digest> session;
 
-    std::string path_of(const std::string &path) const;
+    [[nodiscard]] std::string path_of(const std::string &path) const;
 };
 
 std::string digest_memo::impl::path_of(const std::string &path) const {

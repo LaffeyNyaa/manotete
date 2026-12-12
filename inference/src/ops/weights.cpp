@@ -31,7 +31,6 @@ std::size_t weight_row_offset(weight_type type, const weight_row_span &span) {
 std::size_t weight_bytes(const packed_weight &weight, std::uint64_t row_elems,
                          std::uint64_t rows) {
     const weight_row_span span{.row_elems = row_elems, .row_offset = rows};
-
     return weight_row_offset(weight.type, span);
 }
 

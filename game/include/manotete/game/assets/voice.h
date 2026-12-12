@@ -85,8 +85,8 @@ class voice {
         they notice, so destructing the object still waits for them. */
     void stop();
 
-    voice_state state() const;
-    voice_phase phase() const;
+    [[nodiscard]] voice_state state() const;
+    [[nodiscard]] voice_phase phase() const;
 
     /** Enqueues an utterance and returns the id the queue assigned; zero when
         nothing was queued, which is also the id a recording stores for a text
@@ -100,18 +100,18 @@ class voice {
     void prepare(const std::string &speaker_path);
 
     /** The clone registrations still queued or running. */
-    std::size_t prepare_pending() const;
+    [[nodiscard]] std::size_t prepare_pending() const;
 
     /** Whether sample preparation is unnecessary or settled, so room loading
         does not wait for it. */
-    bool prepared(const std::string &speaker_path) const;
+    [[nodiscard]] bool prepared(const std::string &speaker_path) const;
 
     /** Why the last clone failed, in the service's own words; the loading
         screen shows it because an exhausted quota looks slow. */
-    std::string failure() const;
+    [[nodiscard]] std::string failure() const;
 
     /** How many samples failed to prepare since this object was created. */
-    std::size_t failure_count() const;
+    [[nodiscard]] std::size_t failure_count() const;
 
     /** Takes the next streamed piece of an utterance the worker produced. */
     bool poll(voice_chunk &out);

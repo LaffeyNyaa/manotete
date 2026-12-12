@@ -27,7 +27,7 @@ stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
 
     const auto value = [&stream, capacity](std::uint64_t index,
                                            std::size_t channel) {
-        const std::size_t slot = static_cast<std::size_t>(index % capacity);
+        const auto slot = static_cast<std::size_t>(index % capacity);
         return stream.data[slot * 2U + channel];
     };
 
@@ -38,12 +38,12 @@ stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
         const float second =
             frame + 1U < available ? value(frame + 1U, channel) : first;
 
-        const float weight = static_cast<float>(fraction);
+        const auto weight = static_cast<float>(fraction);
 
         return first * (1.0f - weight) + second * weight;
     };
 
-    return stereo_frame{linear(0U), linear(1U)};
+    return stereo_frame{.left = linear(0U), .right = linear(1U)};
 }
 
 /** The start, the end and the seconds of one fade; bundled because three
@@ -64,7 +64,8 @@ music_fade envelope_to(const fade_request &request) {
             ? distance / (request.seconds * static_cast<float>(audio_rate))
             : distance;
 
-    return music_fade{request.from_gain, request.to_gain, step};
+    return music_fade{
+        .gain = request.from_gain, .target = request.to_gain, .step = step};
 }
 
 /** Advances the envelope by one output frame and returns the gain that frame
@@ -144,8 +145,8 @@ void start_music(audio_state &state, music_request request) {
     state.music.path = std::move(request.path);
     state.music.source_gain = request.source_gain;
 
-    state.music_envelope =
-        envelope_to(fade_request{0.0f, 1.0f, request.fade_seconds});
+    state.music_envelope = envelope_to(fade_request{
+        .from_gain = 0.0f, .to_gain = 1.0f, .seconds = request.fade_seconds});
 }
 
 /** True when the current track no longer produces sound, so a deferred switch
@@ -208,8 +209,7 @@ std::size_t mix_music_block(audio_state &state, std::span<float> block) {
         block.size() / static_cast<std::size_t>(audio_channels);
 
     while (frame < count) {
-        const std::uint64_t source_frame =
-            static_cast<std::uint64_t>(music.position);
+        const auto source_frame = static_cast<std::uint64_t>(music.position);
 
         const std::uint64_t available =
             ring->write.load(std::memory_order_acquire);
@@ -280,7 +280,6 @@ bool advance_music_transition(audio_state &state) {
 
     if (request.stream != nullptr) {
         start_music(state, std::move(request));
-
         return true;
     }
 
@@ -292,7 +291,6 @@ bool advance_music_transition(audio_state &state) {
 
 void set_music_volume(audio_state &state, float volume) {
     const state_guard guard = lock_state(state);
-
     state.music_volume = SDL_clamp(volume, 0.0f, 1.0f);
 }
 
@@ -331,8 +329,10 @@ void play_music(audio_state &state, const std::string &path, float gain,
             cancel_request(state);
             state.music_stopping = false;
 
-            state.music_envelope = envelope_to(
-                fade_request{state.music_envelope.gain, 1.0f, fade_seconds});
+            state.music_envelope =
+                envelope_to(fade_request{.from_gain = state.music_envelope.gain,
+                                         .to_gain = 1.0f,
+                                         .seconds = fade_seconds});
 
             clear_flags(state);
         }
@@ -367,8 +367,10 @@ void play_music(audio_state &state, const std::string &path, float gain,
         } else {
             state.music_next = std::move(request);
 
-            state.music_envelope = envelope_to(
-                fade_request{state.music_envelope.gain, 0.0f, fade_seconds});
+            state.music_envelope =
+                envelope_to(fade_request{.from_gain = state.music_envelope.gain,
+                                         .to_gain = 0.0f,
+                                         .seconds = fade_seconds});
         }
     }
 }
@@ -386,8 +388,10 @@ void stop_music(audio_state &state, float fade_seconds) {
     } else {
         state.music_stopping = true;
 
-        state.music_envelope = envelope_to(
-            fade_request{state.music_envelope.gain, 0.0f, fade_seconds});
+        state.music_envelope =
+            envelope_to(fade_request{.from_gain = state.music_envelope.gain,
+                                     .to_gain = 0.0f,
+                                     .seconds = fade_seconds});
     }
 }
 
@@ -445,14 +449,16 @@ void set_music_loop(audio_state &state, bool loop) {
 
         state.music_next = std::move(request);
 
-        state.music_envelope = envelope_to(
-            fade_request{state.music_envelope.gain, 0.0f, music_fade_seconds});
+        state.music_envelope =
+            envelope_to(fade_request{.from_gain = state.music_envelope.gain,
+                                     .to_gain = 0.0f,
+                                     .seconds = music_fade_seconds});
     }
 }
 
 void mix_music(audio_state &state, float *buffer, std::size_t frames) {
     std::size_t offset = 0;
-    const std::size_t channels = static_cast<std::size_t>(audio_channels);
+    const auto channels = static_cast<std::size_t>(audio_channels);
 
     while (offset < frames) {
         offset += mix_music_block(

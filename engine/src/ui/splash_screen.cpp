@@ -42,9 +42,10 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
 
     draw.fill(viewport, theme::backdrop);
 
-    const rect panel{viewport.center_x() - splash_panel_width * 0.5f,
-                     viewport.center_y() - splash_panel_height * 0.5f,
-                     splash_panel_width, splash_panel_height};
+    const rect panel{.x = viewport.center_x() - splash_panel_width * 0.5f,
+                     .y = viewport.center_y() - splash_panel_height * 0.5f,
+                     .w = splash_panel_width,
+                     .h = splash_panel_height};
 
     draw.fill_rounded(panel, theme::dialog.with_alpha(0xF5).scaled_alpha(alpha),
                       uniform_corners(theme::panel_radius));
@@ -63,16 +64,17 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
               i18n::tr(phase == splash_phase::Shaders
                            ? i18n::key::shaderCompiling
                            : i18n::key::fontBaking),
-
-              {panel.x + splash_padding, panel.y + splash_padding,
-               panel.w - splash_padding * 2.0f, splash_title_height},
-
+              {.x = panel.x + splash_padding,
+               .y = panel.y + splash_padding,
+               .w = panel.w - splash_padding * 2.0f,
+               .h = splash_title_height},
               title);
 
-    const rect track{panel.x + splash_padding,
-                     panel.y + splash_padding + splash_title_height +
-                         splash_title_gap,
-                     panel.w - splash_padding * 2.0f, splash_track_height};
+    const rect track{.x = panel.x + splash_padding,
+                     .y = panel.y + splash_padding + splash_title_height +
+                          splash_title_gap,
+                     .w = panel.w - splash_padding * 2.0f,
+                     .h = splash_track_height};
 
     widget_detail::progress_bar_style bar;
     bar.radius = uniform_corners(splash_track_radius);
@@ -99,8 +101,8 @@ std::vector<std::uint32_t> splash_codepoints() {
 
     splash.push_back('%');
 
-    std::sort(splash.begin(), splash.end());
-    splash.erase(std::unique(splash.begin(), splash.end()), splash.end());
+    std::ranges::sort(splash);
+    splash.erase(std::ranges::unique(splash).begin(), splash.end());
 
     return splash;
 }

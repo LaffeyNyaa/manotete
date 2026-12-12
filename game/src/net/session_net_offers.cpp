@@ -1,3 +1,4 @@
+#include <array>
 #include <cstring>
 #include <exception>
 #include <format>
@@ -29,11 +30,11 @@ void send_bulk(session &session_data, msg type, const void *data,
 void send_offer(session &session_data, const offer_job &job) {
     message_upload_offer offer;
     std::memset(&offer, 0, sizeof(offer));
-    std::memcpy(offer.hash, job.hash.data(), hash_size);
+    std::memcpy(offer.hash.data(), job.hash.data(), hash_size);
     offer.size = job.size;
     offer.owner = job.owner;
     offer.kind = static_cast<std::uint8_t>(job.kind);
-    wire_copy(offer.rel, sizeof(offer.rel), job.rel);
+    wire_copy(offer.rel, job.rel);
     client_send(session_data, msg::UploadOffer, &offer, sizeof(offer));
     ++session_data.offers_sent;
 }
@@ -166,7 +167,7 @@ void queue_offer(session &session_data, const std::string &rel,
 
 const char *resource_path(const session &session_data, std::uint32_t owner,
                           const std::string &rel) {
-    static constexpr char empty[] = "";
+    static constexpr const char *empty = "";
 
     if (rel.empty()) {
         return empty;
@@ -179,7 +180,7 @@ const char *resource_path(const session &session_data, std::uint32_t owner,
 namespace {
 /** Pops one finished hashing job; returns false when none is ready. */
 bool pop_done_job(session &session_data, std::shared_ptr<offer_job> *out) {
-    std::lock_guard<std::mutex> lock(session_data.offer_mutex);
+    std::scoped_lock lock(session_data.offer_mutex);
 
     if (session_data.offer_done.empty()) {
         return false;
@@ -238,32 +239,33 @@ void pump_offers(session &session_data) {
         offer_job *raw = owned_job.get();
         auto *session_ptr = &session_data;
 
-        const bool submitted = session_data.hashes->submit([session_ptr, raw,
-                                                            owned_job]() {
-            /** The room waits for every offered file, so a throw here would
-                strand the job in `offer_running` and the manifest would never
-                be closed; the failure is reported as an unsyncable file. */
-            try {
-                const auto size = engine::platform::file::size(raw->path);
+        const bool submitted =
+            session_data.hashes->submit([session_ptr, raw, owned_job]() {
+                /** The room waits for every offered file, so a throw here would
+                    strand the job in `offer_running` and the manifest would
+                   never be closed; the failure is reported as an unsyncable
+                   file. */
+                try {
+                    const auto size = engine::platform::file::size(raw->path);
 
-                raw->ok =
-                    size.has_value() && *size > 0 && *size <= max_offer_bytes;
+                    raw->ok = size.has_value() && *size > 0 &&
+                              *size <= max_offer_bytes;
 
-                if (raw->ok) {
-                    raw->size = static_cast<std::uint32_t>(*size);
+                    if (raw->ok) {
+                        raw->size = static_cast<std::uint32_t>(*size);
 
-                    const engine::core::sha256_digest hash =
-                        engine::core::sha256_file(raw->path);
+                        const engine::core::sha256_digest hash =
+                            engine::core::sha256_file(raw->path);
 
-                    std::memcpy(raw->hash.data(), hash.data(), hash_size);
+                        std::memcpy(raw->hash.data(), hash.data(), hash_size);
+                    }
+                } catch (const std::exception &) {
+                    raw->ok = false;
                 }
-            } catch (const std::exception &) {
-                raw->ok = false;
-            }
+                const std::scoped_lock lock(session_ptr->offer_mutex);
 
-            const std::lock_guard<std::mutex> lock(session_ptr->offer_mutex);
-            session_ptr->offer_done.push_back(std::move(owned_job));
-        });
+                session_ptr->offer_done.push_back(std::move(owned_job));
+            });
 
         if (submitted) {
             session_data.offer_running.push_back(std::move(owned_job));
@@ -297,11 +299,12 @@ void send_upload_chunks(session &session_data) {
         return;
     }
 
-    const std::uint32_t upload_size =
+    const auto upload_size =
         static_cast<std::uint32_t>(session_data.upload_data.size());
 
     alignas(message_resource_part)
-        std::uint8_t buffer[sizeof(message_resource_part) + chunk_size];
+        std::array<std::uint8_t, sizeof(message_resource_part) + chunk_size>
+            buffer;
 
     for (std::size_t sent = 0; sent < sync_chunks_per_frame; ++sent) {
         const std::uint32_t offset =
@@ -312,15 +315,15 @@ void send_upload_chunks(session &session_data) {
         }
 
         const resource_part_span span =
-            frame_resource_part(buffer, session_data.upload_hash.data(),
+            frame_resource_part(buffer.data(), session_data.upload_hash.data(),
+                                {.chunk_index = session_data.upload_index,
+                                 .chunk_count = session_data.upload_chunk_count,
+                                 .total_size = upload_size});
 
-                                {session_data.upload_index,
-                                 session_data.upload_chunk_count, upload_size});
-
-        std::memcpy(buffer + sizeof(message_resource_part),
+        std::memcpy(buffer.data() + sizeof(message_resource_part),
                     session_data.upload_data.data() + offset, span.bytes);
 
-        send_bulk(session_data, msg::ResourcePart, buffer,
+        send_bulk(session_data, msg::ResourcePart, buffer.data(),
                   sizeof(message_resource_part) + span.bytes);
 
         session_data.speed_sent_bytes += span.bytes;

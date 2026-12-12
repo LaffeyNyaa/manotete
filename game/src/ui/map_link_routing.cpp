@@ -37,7 +37,7 @@ bool same_row_link(const link_card &from, const link_card &to) {
 }
 
 link_anchor centre_anchor(const link_card &card, float y) {
-    return {centre_x(card), y};
+    return {.x = centre_x(card), .y = y};
 }
 
 struct row_state {
@@ -148,23 +148,32 @@ link_route direct_route(const link_card &from, const link_card &to,
 
         const float trunk = (start.y + end.y) * 0.5f;
 
-        return {{{start, {start.x, trunk}, {end.x, trunk}, end}}, faint};
+        return {.points = {{start,
+                            {.x = start.x, .y = trunk},
+                            {.x = end.x, .y = trunk},
+                            end}},
+                .faint = faint};
     }
 
     const bool rightwards = centre_x(to) >= centre_x(from);
 
-    const link_anchor start{rightwards ? from.x + from.width : from.x,
-                            centre_y(from)};
+    const link_anchor start{.x = rightwards ? from.x + from.width : from.x,
+                            .y = centre_y(from)};
 
-    const link_anchor end{rightwards ? to.x : to.x + to.width, centre_y(to)};
+    const link_anchor end{.x = rightwards ? to.x : to.x + to.width,
+                          .y = centre_y(to)};
 
     if (start.y == end.y) {
-        return {{{start, end}}, faint};
+        return {.points = {{start, end}}, .faint = faint};
     }
 
     const float middle_x = (start.x + end.x) * 0.5f;
 
-    return {{{start, {middle_x, start.y}, {middle_x, end.y}, end}}, faint};
+    return {.points = {{start,
+                        {.x = middle_x, .y = start.y},
+                        {.x = middle_x, .y = end.y},
+                        end}},
+            .faint = faint};
 }
 
 link_route trunk_route(const link_card &upper, const link_card &lower,
@@ -172,7 +181,11 @@ link_route trunk_route(const link_card &upper, const link_card &lower,
     const link_anchor start = centre_anchor(upper, bottom(upper));
     const link_anchor end = centre_anchor(lower, lower.y);
 
-    return {{{start, {start.x, trunk}, {end.x, trunk}, end}}, faint};
+    return {.points = {{start,
+                        {.x = start.x, .y = trunk},
+                        {.x = end.x, .y = trunk},
+                        end}},
+            .faint = faint};
 }
 
 using row_pair = std::pair<int, int>;
@@ -192,9 +205,8 @@ bool immediately_above(const std::vector<row_state> &rows, int candidate,
 
     return std::ranges::none_of(
         std::views::iota(std::size_t{0}, rows.size()),
-
         [&rows, candidate_centre, upper_centre](std::size_t index) {
-            return rows[index].parent == static_cast<int>(index) &&
+            return std::cmp_equal(rows[index].parent, index) &&
                    rows[index].centre > candidate_centre &&
                    rows[index].centre < upper_centre;
         });
@@ -205,10 +217,11 @@ link_route side_branch_route(const link_card &upper, const link_card &lower,
     const bool rightwards = centre_x(upper) > centre_x(lower);
     const link_anchor start = centre_anchor(upper, bottom(upper));
 
-    const link_anchor end{rightwards ? lower.x + lower.width : lower.x,
-                          centre_y(lower)};
+    const link_anchor end{.x = rightwards ? lower.x + lower.width : lower.x,
+                          .y = centre_y(lower)};
 
-    return {{{start, {start.x, end.y}, end}}, faint};
+    return {.points = {{start, {.x = start.x, .y = end.y}, end}},
+            .faint = faint};
 }
 
 bool segment_hits_card(const link_anchor &from, const link_anchor &to,
@@ -232,7 +245,6 @@ bool path_clears_cards(const std::vector<link_anchor> &points,
                        const std::vector<link_card> &obstacles) {
     return std::ranges::none_of(
         std::views::iota(std::size_t{1}, points.size()),
-
         [&points, &obstacles](std::size_t index) {
             return std::ranges::any_of(
                 obstacles, [&points, index](const link_card &card) {
@@ -283,10 +295,10 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
         ys.push_back(bottom(card) + link_gap);
     }
 
-    std::sort(xs.begin(), xs.end());
-    xs.erase(std::unique(xs.begin(), xs.end()), xs.end());
-    std::sort(ys.begin(), ys.end());
-    ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+    std::ranges::sort(xs);
+    xs.erase(std::ranges::unique(xs).begin(), xs.end());
+    std::ranges::sort(ys);
+    ys.erase(std::ranges::unique(ys).begin(), ys.end());
 
     std::optional<std::vector<link_anchor>> best;
     float best_cost = std::numeric_limits<float>::infinity();
@@ -294,8 +306,16 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
     for (const float x : xs) {
         for (const float y : ys) {
             const std::vector<std::vector<link_anchor>> candidates{
-                {{start, {x, start.y}, {x, y}, {finish.x, y}, finish}},
-                {{start, {start.x, y}, {x, y}, {x, finish.y}, finish}}};
+                {{start,
+                  {.x = x, .y = start.y},
+                  {.x = x, .y = y},
+                  {.x = finish.x, .y = y},
+                  finish}},
+                {{start,
+                  {.x = start.x, .y = y},
+                  {.x = x, .y = y},
+                  {.x = x, .y = finish.y},
+                  finish}}};
 
             for (const std::vector<link_anchor> &candidate : candidates) {
                 float cost = 0.0f;
@@ -370,13 +390,18 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
                 offsets.push_back(card.x + card.width + link_gap);
             }
 
-            const link_anchor turn{start.x, start.y + direction * lead};
+            const link_anchor turn{.x = start.x,
+                                   .y = start.y + direction * lead};
+
             std::optional<std::vector<link_anchor>> best;
             float best_cost = std::numeric_limits<float>::infinity();
 
             for (const float offset : offsets) {
                 const std::vector<link_anchor> candidate{
-                    start, turn, {offset, turn.y}, {offset, end.y}};
+                    start,
+                    turn,
+                    {.x = offset, .y = turn.y},
+                    {.x = offset, .y = end.y}};
 
                 const float cost = std::abs(offset - start.x);
 
@@ -431,11 +456,11 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
         float best_cost = std::numeric_limits<float>::infinity();
 
         for (const float offset : offsets) {
-            const link_anchor first{horizontal ? start.x : offset,
-                                    horizontal ? offset : start.y};
+            const link_anchor first{.x = horizontal ? start.x : offset,
+                                    .y = horizontal ? offset : start.y};
 
-            const link_anchor second{horizontal ? finish.x : offset,
-                                     horizontal ? offset : finish.y};
+            const link_anchor second{.x = horizontal ? finish.x : offset,
+                                     .y = horizontal ? offset : finish.y};
 
             const std::vector<link_anchor> candidate{start, first, second,
                                                      finish};
@@ -605,7 +630,7 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
             }
 
             if (!from_upper) {
-                std::reverse(route.points.begin(), route.points.end());
+                std::ranges::reverse(route.points);
             }
         }
 

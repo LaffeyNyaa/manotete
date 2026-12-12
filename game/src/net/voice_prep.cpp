@@ -122,8 +122,7 @@ bool voice_prep_gate(session &session_data, const session_player &player,
                      voice_gate_block *block) {
     assets::voice *model = worker(session_data);
 
-    const std::string character_id{
-        wire_text(player.info.character_id, id_capacity)};
+    const std::string character_id{wire_text(player.info.character_id)};
 
     const bool known =
         player.character.loaded && player.character.id == character_id;

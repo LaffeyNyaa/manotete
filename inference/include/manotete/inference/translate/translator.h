@@ -51,7 +51,7 @@ class translator {
     std::size_t gpu_plan_layers(std::size_t budget_bytes,
                                 std::size_t *out_bytes) const;
 
-    std::size_t gpu_fixed_bytes() const;
+    [[nodiscard]] std::size_t gpu_fixed_bytes() const;
 
     /** Makes layers resident on the device, which must outlive the model. */
     std::uint32_t gpu_attach(gpu::device &device,

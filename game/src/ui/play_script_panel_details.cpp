@@ -89,8 +89,10 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
         selected != nullptr ? std::string_view(selected->name)
                             : engine::i18n::tr(key::playScriptEmpty);
 
-    frame.text->draw(*frame.draw, shown_name,
-                     {details.x, top, details.w, section_height}, name_style);
+    frame.text->draw(
+        *frame.draw, shown_name,
+        {.x = details.x, .y = top, .w = details.w, .h = section_height},
+        name_style);
 
     float next = top + section_height + script_row_gap;
 
@@ -105,8 +107,10 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
         text_align::Left, engine::ui::row_height);
 
     frame.text->draw(*frame.draw, counts,
-                     {details.x, next, details.w, engine::ui::row_height},
-
+                     {.x = details.x,
+                      .y = next,
+                      .w = details.w,
+                      .h = engine::ui::row_height},
                      counts_style);
 
     next += engine::ui::row_height + script_row_gap;
@@ -123,8 +127,10 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
         engine::ui::row_height);
 
     frame.text->draw(*frame.draw, status,
-                     {details.x, next, details.w, engine::ui::row_height},
-
+                     {.x = details.x,
+                      .y = next,
+                      .w = details.w,
+                      .h = engine::ui::row_height},
                      status_style);
 
     return next + engine::ui::row_height + script_pane_gap;
@@ -138,12 +144,15 @@ void draw_script_teleport(frame_state &frame, play_state &state,
     /** The teleport label names a whole sentence in both languages, so it takes
         a line of its own instead of sharing one with the dropdown and standing
         clipped under it. */
-    field_label(frame, {details.x, top, details.w, engine::ui::row_height},
+    field_label(
+        frame,
+        {.x = details.x, .y = top, .w = details.w, .h = engine::ui::row_height},
+        engine::i18n::tr(key::playScriptTeleport), opacity);
 
-                engine::i18n::tr(key::playScriptTeleport), opacity);
-
-    const rect teleport_control{details.x, top + engine::ui::row_height,
-                                details.w, engine::ui::row_height};
+    const rect teleport_control{.x = details.x,
+                                .y = top + engine::ui::row_height,
+                                .w = details.w,
+                                .h = engine::ui::row_height};
 
     dropdown_state teleport_dropdown;
 
@@ -232,25 +241,35 @@ void draw_script_details_pane(frame_state &frame, play_state &state,
 
     const rect pane_inner = pane.inset(bots_text_padding);
 
-    label(frame, {pane_inner.x, pane_inner.y, pane_inner.w, section_height},
-
+    label(frame,
+          {.x = pane_inner.x,
+           .y = pane_inner.y,
+           .w = pane_inner.w,
+           .h = section_height},
           engine::i18n::tr(key::playScriptDetails), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Left);
 
-    const rect pane_body{
-        pane_inner.x, pane_inner.y + section_height + row_gap, pane_inner.w,
-        pane_inner.bottom() - section_height - row_gap - pane_inner.y};
+    const rect pane_body{.x = pane_inner.x,
+                         .y = pane_inner.y + section_height + row_gap,
+                         .w = pane_inner.w,
+                         .h = pane_inner.bottom() - section_height - row_gap -
+                              pane_inner.y};
 
     const float action_height = 56.0f;
 
-    const rect action_box{pane_body.x, pane_body.bottom() - action_height,
-                          pane_body.w, action_height};
+    const rect action_box{.x = pane_body.x,
+                          .y = pane_body.bottom() - action_height,
+                          .w = pane_body.w,
+                          .h = action_height};
 
-    const rect details{pane_body.x, pane_body.y, pane_body.w,
-                       action_box.y - script_pane_gap - pane_body.y};
+    const rect details{.x = pane_body.x,
+                       .y = pane_body.y,
+                       .w = pane_body.w,
+                       .h = action_box.y - script_pane_gap - pane_body.y};
 
-    const float details_top = draw_script_details_lines(
-        frame, state, selected, playing, details, {details.y, opacity});
+    const float details_top =
+        draw_script_details_lines(frame, state, selected, playing, details,
+                                  {.top = details.y, .opacity = opacity});
 
     draw_script_teleport(frame, state, details, details_top, ready, playing,
                          opacity);

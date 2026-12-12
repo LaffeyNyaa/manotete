@@ -96,11 +96,10 @@ presets_modal_metrics measure_presets_modal(frame_state &frame,
 
     if (height > max_height && speech_height > 0.0f) {
         const float extra = std::min(height - max_height, speech_height);
-
         height -= extra;
     }
 
-    return {line, height};
+    return {.line = line, .height = height};
 }
 
 /** The two columns of the modal body: the name list on the left and the detail
@@ -111,12 +110,15 @@ void draw_presets_body(core::state &game, frame_state &frame,
                        float alpha, bool ready) {
     const float list_width = content.w * list_share;
 
-    const rect list_area{content.x, body_top, list_width,
-                         std::max(0.0f, body_bottom - body_top)};
+    const rect list_area{.x = content.x,
+                         .y = body_top,
+                         .w = list_width,
+                         .h = std::max(0.0f, body_bottom - body_top)};
 
-    const rect pane{content.x + list_width + column_gap, body_top,
-                    std::max(0.0f, content.w - list_width - column_gap),
-                    std::max(0.0f, body_bottom - body_top)};
+    const rect pane{.x = content.x + list_width + column_gap,
+                    .y = body_top,
+                    .w = std::max(0.0f, content.w - list_width - column_gap),
+                    .h = std::max(0.0f, body_bottom - body_top)};
 
     if (const std::optional<std::size_t> picked = draw_preset_names(
             game, frame, entry, view, list_area, body_bottom, ready, alpha)) {
@@ -144,25 +146,26 @@ void draw_presets_footer(core::state &game, frame_state &frame,
                          const char *message, const rect &content,
                          const footer_place &place, float alpha, bool ready) {
     if (message[0] != '\0') {
-        label(frame, {content.x, place.message_top, content.w, place.line},
-
-              message,
-
-              engine::ui::theme::body_size,
+        label(frame,
+              {.x = content.x,
+               .y = place.message_top,
+               .w = content.w,
+               .h = place.line},
+              message, engine::ui::theme::body_size,
               engine::ui::theme::error.scaled_alpha(alpha));
     }
 
-    const dialog_action action =
-        dialog_footer(frame,
-
-                      {content.x, place.top, content.w,
-                       engine::ui::theme::modal_footer_height},
-
-                      {engine::i18n::tr(engine::i18n::key::commonConfirm),
-                       engine::i18n::tr(engine::i18n::key::commonCancel)},
-
-                      {true, true, alpha}, widget_key("presets-dialog-confirm"),
-                      widget_key("presets-dialog-cancel"));
+    const dialog_action action = dialog_footer(
+        frame,
+        {.x = content.x,
+         .y = place.top,
+         .w = content.w,
+         .h = engine::ui::theme::modal_footer_height},
+        {.confirm = engine::i18n::tr(engine::i18n::key::commonConfirm),
+         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {.confirm_primary = true, .confirm_enabled = true, .opacity = alpha},
+        widget_key("presets-dialog-confirm"),
+        widget_key("presets-dialog-cancel"));
 
     if (!ready) {
         return;
@@ -204,8 +207,8 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 
     clamp_preset_index(*entry, view);
 
-    const float dp_width = static_cast<float>(frame.dp_width);
-    const float dp_height = static_cast<float>(frame.dp_height);
+    const auto dp_width = static_cast<float>(frame.dp_width);
+    const auto dp_height = static_cast<float>(frame.dp_height);
 
     const presets_modal_metrics metrics =
         measure_presets_modal(frame, dp_height - page_padding_y * 2.0f);
@@ -213,8 +216,10 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     const float width =
         std::min(presets_panel_width, dp_width - page_padding_x * 2.0f);
 
-    const rect box{(dp_width - width) * 0.5f,
-                   (dp_height - metrics.height) * 0.5f, width, metrics.height};
+    const rect box{.x = (dp_width - width) * 0.5f,
+                   .y = (dp_height - metrics.height) * 0.5f,
+                   .w = width,
+                   .h = metrics.height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -233,7 +238,9 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     const char *message =
         editor.presets_message[0] != '\0' ? editor.presets_message.data() : "";
 
-    draw_presets_footer(game, frame, message, content,
-                        {footer_top, message_top, metrics.line}, alpha, ready);
+    draw_presets_footer(
+        game, frame, message, content,
+        {.top = footer_top, .message_top = message_top, .line = metrics.line},
+        alpha, ready);
 }
 } // namespace manotete::game::ui

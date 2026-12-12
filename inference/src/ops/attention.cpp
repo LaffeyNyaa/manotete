@@ -1,9 +1,11 @@
 #include "manotete/inference/ops/attention.h"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <memory>
+#include <numbers>
 #include <stdexcept>
 #include <vector>
 
@@ -12,7 +14,7 @@
 namespace manotete::inference::ops {
 namespace {
 constexpr int fa_block = 64;
-constexpr float fa_max_offset = 3.0f * 0.6931f;
+constexpr float fa_max_offset = 3.0f * std::numbers::ln2_v<float>;
 constexpr float fa_init_max = -1.70141184e38f;
 
 struct attention_qkv_rows {
@@ -94,7 +96,7 @@ void attention_row_fa(const attention_qkv_rows &rows,
 
     float m = fa_init_max;
     float l = 0.0f;
-    float p[fa_block];
+    std::array<float, fa_block> p{};
 
     for (int d = 0; d < head_dim; ++d) {
         qs[d] = fa_f16(q[d] * scale);
@@ -215,7 +217,7 @@ int kv_cache::append(const float *k, const float *v, int seq) {
         return -1;
     }
 
-    const std::size_t head_dim = static_cast<std::size_t>(cache.head_dim);
+    const auto head_dim = static_cast<std::size_t>(cache.head_dim);
 
     for (int h = 0; h < cache.n_kv_head; ++h) {
         for (int t = 0; t < seq; ++t) {
@@ -331,7 +333,7 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
         return -1;
     }
 
-    float *scores = static_cast<float *>(
+    auto *scores = static_cast<float *>(
         arena.alloc(static_cast<std::size_t>(cache.n_kv()) * sizeof(float)));
 
     const attention_query_shape shape{.n_q_head = n_q_head, .seq_q = seq_q};
@@ -363,7 +365,7 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
         return -1;
     }
 
-    float *qs = static_cast<float *>(arena.alloc(
+    auto *qs = static_cast<float *>(arena.alloc(
         static_cast<std::size_t>(cache.head_dim()) * sizeof(float)));
 
     const attention_query_shape shape{.n_q_head = n_q_head, .seq_q = seq_q};

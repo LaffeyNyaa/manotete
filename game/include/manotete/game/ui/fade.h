@@ -9,7 +9,7 @@ struct fade {
     float target = 0.0f;
     float speed = 6.0f;
 
-    bool settled() const { return current == target; }
+    [[nodiscard]] bool settled() const { return current == target; }
 
     void advance(float delta) {
         const float step = speed * delta;

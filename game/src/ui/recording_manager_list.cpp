@@ -67,11 +67,12 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
 
     room_style.ellipsis = true;
 
-    frame.text->draw(
-        *frame.draw, room,
-        {box.x + row_text_padding, line_top, room_width, row_first_line},
-
-        room_style);
+    frame.text->draw(*frame.draw, room,
+                     {.x = box.x + row_text_padding,
+                      .y = line_top,
+                      .w = room_width,
+                      .h = row_first_line},
+                     room_style);
 
     engine::ui::text_style map_style = engine::ui::make_text_style(
         16, theme::secondary, text_align::Right, row_first_line);
@@ -79,17 +80,17 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
     map_style.ellipsis = true;
 
     frame.text->draw(*frame.draw, entry.meta.map_name,
-
-                     {box.x + row_text_padding + room_width + action_gap,
-                      line_top, map_width, row_first_line},
-
+                     {.x = box.x + row_text_padding + room_width + action_gap,
+                      .y = line_top,
+                      .w = map_width,
+                      .h = row_first_line},
                      map_style);
 
     frame.text->draw(*frame.draw, wall_clock(entry.meta.start_ms),
-
-                     {box.x + row_text_padding, line_top + row_first_line,
-                      text_width, row_second_line},
-
+                     {.x = box.x + row_text_padding,
+                      .y = line_top + row_first_line,
+                      .w = text_width,
+                      .h = row_second_line},
                      engine::ui::make_text_style(16, theme::secondary,
                                                  text_align::Left,
                                                  row_second_line));
@@ -134,7 +135,8 @@ void draw_actions(core::state &game, frame_state &frame,
         engine::ui::button_style style;
         style.disabled = !enabled[index];
 
-        const rect box{x, top, width, engine::ui::row_height};
+        const rect box{
+            .x = x, .y = top, .w = width, .h = engine::ui::row_height};
 
         const bool pressed =
             engine::ui::button(frame, ids[index], box, labels[index], style);
@@ -173,7 +175,6 @@ void draw_actions(core::state &game, frame_state &frame,
             core::open_save_dialog(
                 game, core::dialog_kind::RecordingExport, key::recordingFilter,
                 "manoteterecord",
-
                 game.recordings->entries()[state.selected].name +
                     recording::package_extension);
 
@@ -225,10 +226,11 @@ void draw_list_column(core::state &game, frame_state &frame,
         state.list_scroll = offset;
 
         for (std::size_t index = 0; index < count; ++index) {
-            const rect row{boxes.list.x,
-                           boxes.list.y - offset +
-                               static_cast<float>(index) * step,
-                           boxes.list.w, list_row_height};
+            const rect row{.x = boxes.list.x,
+                           .y = boxes.list.y - offset +
+                                static_cast<float>(index) * step,
+                           .w = boxes.list.w,
+                           .h = list_row_height};
 
             if (row.bottom() < boxes.list.y || row.y > boxes.list.bottom()) {
                 continue;
@@ -240,8 +242,9 @@ void draw_list_column(core::state &game, frame_state &frame,
             }
         }
 
-        engine::ui::scroll_area_end(frame, widget_key("recording-list"),
-                                    boxes.list, {content_height, offset});
+        engine::ui::scroll_area_end(
+            frame, widget_key("recording-list"), boxes.list,
+            {.content_height = content_height, .offset = offset});
     }
 
     draw_actions(game, frame, state, boxes.left_content, boxes.actions_top);

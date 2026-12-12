@@ -39,7 +39,6 @@ constexpr std::size_t error_excerpt_limit = 512;
 
 std::string excerpt_suffix(const std::string &excerpt) {
     const std::string_view body = core::trim_ascii(excerpt);
-
     return body.empty() ? std::string() : std::string(": ").append(body);
 }
 

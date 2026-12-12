@@ -40,15 +40,20 @@ fields::stage stage_of(online_config_dialog dialog) {
 }
 
 fields::labels labels_of(online_api_state &state) {
-    return {state.label_language, state.tts_provider_labels,
-            state.mt_provider_labels, state.bots_provider_labels};
+    return {.language = state.label_language,
+            .tts_providers = state.tts_provider_labels,
+            .mt_providers = state.mt_provider_labels,
+            .bots_providers = state.bots_provider_labels};
 }
 
 fields::form form_of(online_api_state &state, online_config_dialog dialog) {
     online_config_modal &modal = config_modal(state, dialog);
 
-    return {modal.provider_open, modal.provider_index, modal.model_open,
-            modal.model_index, modal.key};
+    return {.provider_open = modal.provider_open,
+            .provider_index = modal.provider_index,
+            .model_open = modal.model_open,
+            .model_index = modal.model_index,
+            .key = modal.key};
 }
 
 rect voices_button_box(frame_state &frame, const rect &content, float top,
@@ -67,8 +72,10 @@ rect voices_button_box(frame_state &frame, const rect &content, float top,
 
     model_trailing = width + fields::voices_button_gap;
 
-    return {model_row.control.right() - width, model_row.control.y, width,
-            engine::ui::row_height};
+    return {.x = model_row.control.right() - width,
+            .y = model_row.control.y,
+            .w = width,
+            .h = engine::ui::row_height};
 }
 
 void open_voices(core::state &game, online_api_state &state,
@@ -102,8 +109,8 @@ void draw_config_window(frame_state &frame, core::state &game,
 
     const bool tts = dialog == online_config_dialog::Tts;
 
-    frame.popups.push_back([&frame, &game, &state, dialog, height, tts,
-                            screen] {
+    frame.popups.emplace_back([&frame, &game, &state, dialog, height, tts,
+                               screen] {
         online_config_modal &modal = config_modal(state, dialog);
 
         if (!modal.open) {
@@ -113,12 +120,13 @@ void draw_config_window(frame_state &frame, core::state &game,
         const fields::stage which = stage_of(dialog);
         const float opacity = engine::ui::modal_alpha(modal.fade);
 
-        const float dp_width = static_cast<float>(frame.dp_width);
-        const float dp_height = static_cast<float>(frame.dp_height);
+        const auto dp_width = static_cast<float>(frame.dp_width);
+        const auto dp_height = static_cast<float>(frame.dp_height);
 
-        const rect panel{(dp_width - fields::panel_width) * 0.5f,
-                         (dp_height - height) * 0.5f, fields::panel_width,
-                         height};
+        const rect panel{.x = (dp_width - fields::panel_width) * 0.5f,
+                         .y = (dp_height - height) * 0.5f,
+                         .w = fields::panel_width,
+                         .h = height};
 
         const engine::ui::modal_scope guard{
             frame, opacity, !settled(modal) || state.voices.open};
@@ -195,8 +203,10 @@ void draw_config_window(frame_state &frame, core::state &game,
                 modal.focus_request = false;
             }
 
-            const rect footer{content.x, drawn.bottom + fields::footer_gap,
-                              content.w, theme::modal_footer_height};
+            const rect footer{.x = content.x,
+                              .y = drawn.bottom + fields::footer_gap,
+                              .w = content.w,
+                              .h = theme::modal_footer_height};
 
             engine::ui::widget_id confirm_id = widget_key("online-tts-confirm");
 
@@ -213,10 +223,13 @@ void draw_config_window(frame_state &frame, core::state &game,
             action =
                 dialog_footer(frame, footer,
 
-                              {i18n::tr(i18n::key::commonOk),
-                               i18n::tr(i18n::key::commonCancel)},
+                              {.confirm = i18n::tr(i18n::key::commonOk),
+                               .cancel = i18n::tr(i18n::key::commonCancel)},
 
-                              {false, true, opacity}, confirm_id, cancel_id);
+                              {.confirm_primary = false,
+                               .confirm_enabled = true,
+                               .opacity = opacity},
+                              confirm_id, cancel_id);
         }
 
         const bool confirmed =
@@ -232,8 +245,8 @@ void draw_config_window(frame_state &frame, core::state &game,
                                                        modal.provider_index));
 
                 game.settings.online_tts_model = fields::model_id_at(
-                    fields::stage::Tts,
-                    {modal.provider_index, modal.model_index});
+                    fields::stage::Tts, {.provider = modal.provider_index,
+                                         .model = modal.model_index});
 
                 game.settings.online_tts_key = modal.key;
             } else if (dialog == online_config_dialog::Mt) {
@@ -242,8 +255,8 @@ void draw_config_window(frame_state &frame, core::state &game,
                                                        modal.provider_index));
 
                 game.settings.online_mt_model = fields::model_id_at(
-                    fields::stage::Mt,
-                    {modal.provider_index, modal.model_index});
+                    fields::stage::Mt, {.provider = modal.provider_index,
+                                        .model = modal.model_index});
 
                 game.settings.online_mt_key = modal.key;
             } else {
@@ -252,8 +265,8 @@ void draw_config_window(frame_state &frame, core::state &game,
                                                        modal.provider_index));
 
                 game.settings.bots_model = fields::model_id_at(
-                    fields::stage::Bots,
-                    {modal.provider_index, modal.model_index});
+                    fields::stage::Bots, {.provider = modal.provider_index,
+                                          .model = modal.model_index});
 
                 game.settings.bots_key = modal.key;
             }

@@ -68,8 +68,8 @@ TEST_CASE("text_insert replaces the selection and filters the incoming text",
 
 TEST_CASE("frame_state consumes a key press exactly once", "[ui]") {
     frame_state frame;
-    frame.keys.push_back({27, 0, true});
-    frame.keys.push_back({27, 0, false});
+    frame.keys.push_back({.keycode = 27, .modifiers = 0, .repeat = true});
+    frame.keys.push_back({.keycode = 27, .modifiers = 0, .repeat = false});
     REQUIRE(frame.consume_key(27));
     REQUIRE(frame.keys.size() == 1);
     REQUIRE_FALSE(frame.consume_key(27));
@@ -104,11 +104,21 @@ TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
         REQUIRE(caret_opacity(frame, state, true, true, false) == 1.0f);
         REQUIRE(state.caret_phase == 0.0f);
         REQUIRE_FALSE(caret_restart(frame));
-        frame.keys.push_back({SDLK_LSHIFT, SDL_KMOD_LSHIFT, false});
+
+        frame.keys.push_back({.keycode = SDLK_LSHIFT,
+                              .modifiers = SDL_KMOD_LSHIFT,
+                              .repeat = false});
+
         REQUIRE_FALSE(caret_restart(frame));
-        frame.keys.push_back({SDLK_A, SDL_KMOD_SHIFT, true});
+
+        frame.keys.push_back(
+            {.keycode = SDLK_A, .modifiers = SDL_KMOD_SHIFT, .repeat = true});
+
         REQUIRE_FALSE(caret_restart(frame));
-        frame.keys.push_back({SDLK_A, SDL_KMOD_SHIFT, false});
+
+        frame.keys.push_back(
+            {.keycode = SDLK_A, .modifiers = SDL_KMOD_SHIFT, .repeat = false});
+
         REQUIRE(caret_restart(frame));
     }
 }

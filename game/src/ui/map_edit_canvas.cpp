@@ -7,6 +7,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/core/hash.h"
@@ -124,7 +125,6 @@ void mark_ghosts(const data::map &map_data, float floor_y,
             if (adjacent < count &&
                 same_floor(map_data.scenes[adjacent].position[1], floor_y)) {
                 ghosts[index] = true;
-
                 break;
             }
         }
@@ -156,7 +156,7 @@ void draw_arrow(frame_state &frame, const rect &box, int step,
     const float row_height = box.h / static_cast<float>(rows);
 
     for (int row = 0; row < rows; ++row) {
-        const float position = static_cast<float>(row);
+        const auto position = static_cast<float>(row);
         const float centre = (position + 0.5f) / static_cast<float>(rows);
         const float y = box.y + position * row_height;
 
@@ -164,22 +164,28 @@ void draw_arrow(frame_state &frame, const rect &box, int step,
             const float span = box.w * (1.0f - std::abs(centre * 2.0f - 1.0f));
             const float x = step == 1 ? box.x : box.right() - span;
 
-            frame.draw->fill({x, y, span, row_height}, tint);
+            frame.draw->fill({.x = x, .y = y, .w = span, .h = row_height},
+                             tint);
         } else {
             const float grow = step == 0 ? centre : 1.0f - centre;
             const float span = box.w * grow;
 
-            frame.draw->fill(
-                {box.x + (box.w - span) * 0.5f, y, span, row_height}, tint);
+            frame.draw->fill({.x = box.x + (box.w - span) * 0.5f,
+                              .y = y,
+                              .w = span,
+                              .h = row_height},
+                             tint);
         }
     }
 }
 
 rect canvas_box(const canvas_camera &camera, float x, float y, float width,
                 float height) {
-    return {camera.origin.x + camera.pan_x + x * camera.ratio,
-            camera.origin.y + camera.pan_y + editor::map_top + y * camera.ratio,
-            width * camera.ratio, height * camera.ratio};
+    return {.x = camera.origin.x + camera.pan_x + x * camera.ratio,
+            .y = camera.origin.y + camera.pan_y + editor::map_top +
+                 y * camera.ratio,
+            .w = width * camera.ratio,
+            .h = height * camera.ratio};
 }
 
 void sync_lines(frame_state &frame, map_state &view,
@@ -220,7 +226,7 @@ void sync_lines(frame_state &frame, map_state &view,
 
         map_state::link_fade line;
         line.shape = segments[index];
-        line.value = fade{0.0f, 1.0f, 5.0f};
+        line.value = fade{.current = 0.0f, .target = 1.0f, .speed = 5.0f};
         view.lines.push_back(line);
     }
 }
@@ -300,15 +306,21 @@ void draw_scene_card(core::state &game, frame_state &frame,
     const float unit = editor::zoom_max * camera.ratio;
     const float bar_height = editor::card_label_bar * unit;
 
-    const rect bar{content.x, content.bottom() - bar_height, content.w,
-                   bar_height};
+    const rect bar{.x = content.x,
+                   .y = content.bottom() - bar_height,
+                   .w = content.w,
+                   .h = bar_height};
 
     frame.draw->fill_rounded(bar,
                              engine::ui::theme::card_bar.scaled_alpha(opacity),
-                             corners{0.0f, 0.0f, inner_radius, inner_radius});
+                             corners{.top_left = 0.0f,
+                                     .top_right = 0.0f,
+                                     .bottom_right = inner_radius,
+                                     .bottom_left = inner_radius});
 
-    frame.draw->fill({bar.x, bar.y, bar.w, engine::ui::theme::stroke},
-                     engine::ui::theme::card_bar_line.scaled_alpha(opacity));
+    frame.draw->fill(
+        {.x = bar.x, .y = bar.y, .w = bar.w, .h = engine::ui::theme::stroke},
+        engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
     const text_style name_style = engine::ui::make_text_style(
         std::max(8,
@@ -322,9 +334,11 @@ void draw_scene_card(core::state &game, frame_state &frame,
 
     const float chip_size = editor::card_yaw_chip * unit;
 
-    const rect chip{content.right() - editor::card_yaw_right * unit - chip_size,
-                    content.y + editor::card_yaw_top * unit, chip_size,
-                    chip_size};
+    const rect chip{.x = content.right() - editor::card_yaw_right * unit -
+                         chip_size,
+                    .y = content.y + editor::card_yaw_top * unit,
+                    .w = chip_size,
+                    .h = chip_size};
 
     const corners chip_corners = engine::ui::uniform_corners(
         std::max(1.0f, card_chip_radius * camera.ratio));
@@ -339,10 +353,10 @@ void draw_scene_card(core::state &game, frame_state &frame,
     const float arrow_size = chip_size * 0.44f;
 
     draw_arrow(frame,
-
-               {chip.x + (chip.w - arrow_size) * 0.5f,
-                chip.y + (chip.h - arrow_size) * 0.5f, arrow_size, arrow_size},
-
+               {.x = chip.x + (chip.w - arrow_size) * 0.5f,
+                .y = chip.y + (chip.h - arrow_size) * 0.5f,
+                .w = arrow_size,
+                .h = arrow_size},
                yaw_step(item.yaw),
                engine::ui::theme::body_text.scaled_alpha(opacity));
 }
@@ -453,7 +467,6 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
     frame.draw->stroke(
         layout.canvas, engine::ui::theme::border,
         engine::ui::uniform_corners(engine::ui::theme::panel_radius),
-
         engine::ui::theme::stroke);
 
     frame.draw->push_clip(layout.canvas_inner);
@@ -464,19 +477,21 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
         for (std::size_t index = 0;
              index < view.cards.size() && index < map_data.scenes.size();
              ++index) {
-            const bool active_card = hovered == static_cast<int>(index);
+            const bool active_card = std::cmp_equal(hovered, index);
 
             widget_state &interaction =
                 frame.state(widget_key("map-scene-card", index));
 
-            frame.approach(interaction.hover,
-                           engine::ui::glide{active_card ? 1.0f : 0.0f, 8.0f});
+            frame.approach(
+                interaction.hover,
+                engine::ui::glide{.target = active_card ? 1.0f : 0.0f,
+                                  .speed = 8.0f});
 
             frame.approach(
                 interaction.press,
-
-                engine::ui::glide{card_pressed && active_card ? 1.0f : 0.0f,
-                                  engine::ui::card_press_speed});
+                engine::ui::glide{.target =
+                                      card_pressed && active_card ? 1.0f : 0.0f,
+                                  .speed = engine::ui::card_press_speed});
 
             const float opacity =
                 view.cards[index].value.current * camera.opacity;

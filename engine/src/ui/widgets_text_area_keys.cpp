@@ -208,7 +208,6 @@ void insert_typed_text(text_area_session &session, std::string_view incoming) {
 
 void key_select_all(text_area_session &session) {
     select_all(session.text, session.state);
-
     session.moved = true;
 }
 

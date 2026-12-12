@@ -29,7 +29,7 @@ using engine::ui::image_style;
 using play::stage_motion::scene_fade_seconds;
 using play::stage_motion::sprite_minimum_opacity;
 
-constexpr color sprite_tint{255, 255, 255, 255};
+constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /** An actor below this opacity has not appeared yet, so it snaps to its place
     instead of sliding from wherever the previous line left it. */
@@ -62,8 +62,9 @@ bool resolve_stage_image(core::state &game, const std::string &path,
         return false;
     }
 
-    image = {texture, static_cast<float>(size.first),
-             static_cast<float>(size.second)};
+    image = {.texture = texture,
+             .width = static_cast<float>(size.first),
+             .height = static_cast<float>(size.second)};
 
     return true;
 }
@@ -97,7 +98,9 @@ void draw_background(core::state &game, frame_state &frame, play_state &state,
 void draw_sprite(frame_state &frame, const stage_image &image,
                  const sprite_paint &paint, bool humanoid) {
     const rect box = stage_sprite_box(
-        frame.viewport, {paint.center_x, image.width / image.height}, humanoid);
+        frame.viewport,
+        {.center_x = paint.center_x, .aspect = image.width / image.height},
+        humanoid);
 
     image_style style;
     style.tint = sprite_tint.scaled_alpha(paint.opacity);
@@ -135,13 +138,15 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
             opacity;
 
         if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-            draw_sprite(frame, images[1], {player.x, previous_opacity},
+            draw_sprite(frame, images[1],
+                        {.center_x = player.x, .opacity = previous_opacity},
                         player.character.humanoid);
         }
     }
 
     if (show_current) {
-        draw_sprite(frame, images[0], {player.x, current_opacity},
+        draw_sprite(frame, images[0],
+                    {.center_x = player.x, .opacity = current_opacity},
                     player.character.humanoid);
     }
 }
@@ -222,9 +227,10 @@ void stage_script_actors(core::state &game, play_state &state,
         /** The script stores each actor's side, so the playback stands it where
             the editor previewed it instead of following the card order. */
         actor.target_x = play::standing_x(
-
-            {members, play::script_actor_slot(
-                          {members, static_cast<int>(staged.position)})});
+            {.members = members,
+             .slot = play::script_actor_slot(
+                 {.members = members,
+                  .position = static_cast<int>(staged.position)})});
 
         /** An actor that was still invisible snaps to its place, so a newcomer
             fades in where the line stages it instead of sliding there. */
@@ -255,8 +261,10 @@ void advance_script_actors(play_state &state, float dt) {
             actor.alpha = std::max(actor.target_alpha, actor.alpha - fade_step);
         }
 
-        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x,
-                              {dt, play::stage_motion::sprite_slide_omega});
+        actor.x =
+            spring_step(actor.x, actor.x_velocity, actor.target_x,
+                        {.delta_time = dt,
+                         .omega = play::stage_motion::sprite_slide_omega});
 
         if (actor.previous_valid) {
             actor.expression_fade +=
@@ -303,13 +311,15 @@ void draw_script_actors(frame_state &frame, play_state &state) {
                 (show_current ? 1.0f - actor.expression_fade : 1.0f);
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, actor.previous, {actor.x, previous_opacity},
+                draw_sprite(frame, actor.previous,
+                            {.center_x = actor.x, .opacity = previous_opacity},
                             actor.previous_humanoid);
             }
         }
 
         if (show_current) {
-            draw_sprite(frame, actor.image, {actor.x, current_opacity},
+            draw_sprite(frame, actor.image,
+                        {.center_x = actor.x, .opacity = current_opacity},
                         actor.humanoid);
         }
     }
@@ -374,8 +384,10 @@ void draw_snapshot(core::state &game, frame_state &frame,
         stage_image image;
 
         if (resolve_stage_image(game, sprite.path, image)) {
-            draw_sprite(frame, image, {sprite.x, sprite.alpha * opacity},
-                        sprite.humanoid);
+            draw_sprite(
+                frame, image,
+                {.center_x = sprite.x, .opacity = sprite.alpha * opacity},
+                sprite.humanoid);
         }
     }
 }
@@ -461,8 +473,10 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
         frame.draw->fill(
             frame.viewport,
             color{
-                0, 0, 0,
-                static_cast<std::uint8_t>(
+                .r = 0,
+                .g = 0,
+                .b = 0,
+                .a = static_cast<std::uint8_t>(
                     std::clamp(state.transition.alpha, 0.0f, 1.0f) * 255.0f)});
     }
 }

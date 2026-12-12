@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "manotete/engine/gpu/backend.h"
 
@@ -44,7 +45,7 @@ class d3d11_states {
     void use_pipeline(pipeline kind, int width, int height);
 
     /** Clip rectangle in device pixels: x, y, width, height. */
-    void set_clip(const float rect[4]);
+    void set_clip(std::span<const float> rect);
 
     /** Whether the next geometry samples distance fields as glyph coverage. */
     void set_text_mode(bool sdf);

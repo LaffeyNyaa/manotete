@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -47,8 +48,8 @@ struct message_bot_state {
     std::uint32_t context_tokens;
     std::uint16_t cache_permille;
     std::uint8_t status;
-    std::uint8_t padding[1];
-    char character_name[name_capacity];
+    std::array<std::uint8_t, 1> padding;
+    std::array<char, name_capacity> character_name;
 };
 
 static_assert(sizeof(message_bot_state) == 76);
@@ -60,9 +61,9 @@ struct message_bot_entry {
     std::uint32_t player_id;
     std::uint32_t ordinal;
     std::uint8_t kind;
-    std::uint8_t padding[3];
-    char speaker[name_capacity];
-    char text[bot_entry_capacity];
+    std::array<std::uint8_t, 3> padding;
+    std::array<char, name_capacity> speaker;
+    std::array<char, bot_entry_capacity> text;
 };
 
 static_assert(sizeof(message_bot_entry) == 1100);
@@ -83,7 +84,7 @@ static_assert(sizeof(message_bot_request) == 12);
 struct message_bot_list {
     std::uint32_t count;
     std::uint32_t padding;
-    message_bot_state bots[max_players];
+    std::array<message_bot_state, max_players> bots;
 };
 
 static_assert(sizeof(message_bot_list) == 2440);
@@ -93,7 +94,7 @@ static_assert(sizeof(message_bot_list) == 2440);
 struct message_bot_result {
     std::uint8_t ok;
     std::uint8_t reason;
-    std::uint8_t padding[2];
+    std::array<std::uint8_t, 2> padding;
 };
 
 static_assert(sizeof(message_bot_result) == 4);

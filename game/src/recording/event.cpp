@@ -36,14 +36,11 @@ json player_to_json(const net::message_player &player) {
     item["joined"] = static_cast<int>(player.joined);
     item["synced"] = static_cast<int>(player.synced);
 
-    item["nickname"] =
-        std::string(net::wire_text(player.nickname, net::name_capacity));
+    item["nickname"] = std::string(net::wire_text(player.nickname));
 
-    item["character_id"] =
-        std::string(net::wire_text(player.character_id, net::id_capacity));
+    item["character_id"] = std::string(net::wire_text(player.character_id));
 
-    item["character_name"] =
-        std::string(net::wire_text(player.character_name, net::name_capacity));
+    item["character_name"] = std::string(net::wire_text(player.character_name));
 
     item["color"] = json::array({static_cast<int>(player.color[0]),
                                  static_cast<int>(player.color[1]),
@@ -78,13 +75,11 @@ bool player_from_json(const json &value, net::message_player &out) {
     player.joined = fields::byte_or(value, "joined", legacy_member);
     player.synced = fields::byte_or(value, "synced");
 
-    net::wire_copy(player.nickname, net::name_capacity,
-                   fields::text_or(value, "nickname"));
+    net::wire_copy(player.nickname, fields::text_or(value, "nickname"));
 
-    net::wire_copy(player.character_id, net::id_capacity,
-                   fields::text_or(value, "character_id"));
+    net::wire_copy(player.character_id, fields::text_or(value, "character_id"));
 
-    net::wire_copy(player.character_name, net::name_capacity,
+    net::wire_copy(player.character_name,
                    fields::text_or(value, "character_name"));
 
     if (const auto color = value.find("color");
@@ -108,14 +103,11 @@ json room_to_json(const room_event &value) {
 
     json root;
 
-    root["room_name"] =
-        std::string(net::wire_text(state.room_name, net::name_capacity));
+    root["room_name"] = std::string(net::wire_text(state.room_name));
 
-    root["map_id"] =
-        std::string(net::wire_text(state.map_id, net::id_capacity));
+    root["map_id"] = std::string(net::wire_text(state.map_id));
 
-    root["map_name"] =
-        std::string(net::wire_text(state.map_name, net::name_capacity));
+    root["map_name"] = std::string(net::wire_text(state.map_name));
 
     root["capacity"] = state.capacity;
     root["count"] = state.count;
@@ -161,14 +153,11 @@ bool room_from_json(const json &root, room_event &out) {
     room_event result;
     net::message_room_state &state = result.state;
 
-    net::wire_copy(state.room_name, net::name_capacity,
-                   fields::text_or(root, "room_name"));
+    net::wire_copy(state.room_name, fields::text_or(root, "room_name"));
 
-    net::wire_copy(state.map_id, net::id_capacity,
-                   fields::text_or(root, "map_id"));
+    net::wire_copy(state.map_id, fields::text_or(root, "map_id"));
 
-    net::wire_copy(state.map_name, net::name_capacity,
-                   fields::text_or(root, "map_name"));
+    net::wire_copy(state.map_name, fields::text_or(root, "map_name"));
 
     state.capacity = fields::uint32_or(root, "capacity");
 

@@ -30,8 +30,8 @@ class arena {
     /** Restores a previously observed usage mark, freeing scratch blocks. */
     void rewind(std::size_t used);
 
-    std::size_t capacity() const;
-    std::size_t used() const;
+    [[nodiscard]] std::size_t capacity() const;
+    [[nodiscard]] std::size_t used() const;
 
   private:
     struct impl;

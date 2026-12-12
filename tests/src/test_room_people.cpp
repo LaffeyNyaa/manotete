@@ -31,10 +31,19 @@ TEST_CASE("the room counts and lists only the players who entered it",
     SECTION("people_count skips watchers and unjoined presences") {
         room board;
         board.capacity = 13;
-        board.players.push_back(make_player({1, 0}, true, true));
-        board.players.push_back(make_player({2, 0}, false, false));
-        board.players.push_back(make_player({3, 0}, false, true));
-        board.players.push_back(make_player({0x80000000u, 1}, true, true));
+
+        board.players.push_back(
+            make_player({.id = 1, .virtual_role = 0}, true, true));
+
+        board.players.push_back(
+            make_player({.id = 2, .virtual_role = 0}, false, false));
+
+        board.players.push_back(
+            make_player({.id = 3, .virtual_role = 0}, false, true));
+
+        board.players.push_back(
+            make_player({.id = 0x80000000u, .virtual_role = 1}, true, true));
+
         REQUIRE(board.people_count() == 2u);
     }
 
@@ -43,8 +52,8 @@ TEST_CASE("the room counts and lists only the players who entered it",
         REQUIRE(listed(make_player({1, 0}, true, true)));
         REQUIRE_FALSE(listed(make_player({1, 0}, false, false)));
         REQUIRE_FALSE(listed(make_player({0x80000000u, 1}, true, true)));
-        player loading = make_player({2, 0}, false, true);
-        std::copy_n("Alice", 5, loading.info.character_name);
+        player loading = make_player({.id = 2, .virtual_role = 0}, false, true);
+        std::copy_n("Alice", 5, loading.info.character_name.begin());
         REQUIRE(listed(loading));
     }
 }

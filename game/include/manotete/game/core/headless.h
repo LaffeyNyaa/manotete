@@ -47,7 +47,7 @@ class headless_server {
     bool tick();
 
     /** Whether the room stopped on an error instead of a quit request. */
-    bool failed() const;
+    [[nodiscard]] bool failed() const;
 
   private:
     struct impl;

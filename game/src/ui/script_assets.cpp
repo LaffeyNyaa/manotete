@@ -68,8 +68,8 @@ void append_scene(core::state &game, const data::script_document &script,
 /** One actor repeats across the lines of a scene, so drop the repeats before a
     per-frame `ready` walks the list. */
 void dedupe(std::vector<std::string> &paths) {
-    std::sort(paths.begin(), paths.end());
-    paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
+    std::ranges::sort(paths);
+    paths.erase(std::ranges::unique(paths).begin(), paths.end());
 }
 } // namespace
 

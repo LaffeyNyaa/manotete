@@ -1,6 +1,7 @@
 #include "manotete/engine/gpu/d3d11_output.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -37,7 +38,7 @@ using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
 constexpr const char *shader_cache_format = "manoteted3d11";
-constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
+constexpr std::array<float, 4> clear_color = {0.086f, 0.071f, 0.122f, 1.0f};
 constexpr int max_capture_dimension = 8192;
 } // namespace
 
@@ -58,11 +59,11 @@ struct d3d11_output::impl {
     UINT adapter_device = 0;
     UINT adapter_revision = 0;
     unsigned long long adapter_memory = 0;
-    char adapter_description[128]{};
+    std::array<char, 128> adapter_description{};
 
     std::string cache_directory;
 
-    std::uint64_t fingerprint() const;
+    [[nodiscard]] std::uint64_t fingerprint() const;
 
     bool create_device();
     void snapshot_adapter();
@@ -81,8 +82,8 @@ std::uint64_t d3d11_output::impl::fingerprint() const {
 
     hash = core::fnv1a_bytes(shaders::ui_cso, shaders::ui_cso_size, {hash});
 
-    hash = core::fnv1a_bytes(adapter_description,
-                             std::strlen(adapter_description), {hash});
+    hash = core::fnv1a_bytes(adapter_description.data(),
+                             std::strlen(adapter_description.data()), {hash});
 
     hash = core::fnv1a_bytes(&adapter_vendor, sizeof(adapter_vendor), {hash});
     hash = core::fnv1a_bytes(&adapter_device, sizeof(adapter_device), {hash});
@@ -123,13 +124,13 @@ void d3d11_output::impl::snapshot_adapter() {
             static_cast<unsigned long long>(description.DedicatedVideoMemory);
 
         WideCharToMultiByte(
-            CP_UTF8, 0, description.Description, -1, adapter_description,
+            CP_UTF8, 0, description.Description, -1, adapter_description.data(),
             static_cast<int>(sizeof(adapter_description)), nullptr, nullptr);
 
         adapter_description[sizeof(adapter_description) - 1] = '\0';
 
         core::log_info(
-            i18n::key::logD3dDeviceOn, adapter_description,
+            i18n::key::logD3dDeviceOn, adapter_description.data(),
             static_cast<unsigned>(adapter_memory / (1024ull * 1024ull)));
     }
 
@@ -138,7 +139,9 @@ void d3d11_output::impl::snapshot_adapter() {
 }
 
 bool d3d11_output::impl::create_device() {
-    static constexpr D3D_FEATURE_LEVEL requested[] = {D3D_FEATURE_LEVEL_11_1};
+    static constexpr std::array<D3D_FEATURE_LEVEL, 1> requested = {
+        D3D_FEATURE_LEVEL_11_1};
+
     D3D_FEATURE_LEVEL granted = D3D_FEATURE_LEVEL_9_1;
 
     IDXGIFactory2 *factory = nullptr;
@@ -168,14 +171,14 @@ bool d3d11_output::impl::create_device() {
 
                 best_adapter = adapter;
 
-                char name[128]{};
+                std::array<char, 128> name{};
 
                 WideCharToMultiByte(CP_UTF8, 0, description.Description, -1,
-                                    name, static_cast<int>(sizeof(name)),
+                                    name.data(), static_cast<int>(sizeof(name)),
                                     nullptr, nullptr);
 
                 core::log_info(
-                    i18n::key::logD3dPreferringAdapter, name,
+                    i18n::key::logD3dPreferringAdapter, name.data(),
                     static_cast<unsigned>(best_memory / (1024ull * 1024ull)));
             } else {
                 adapter->Release();
@@ -189,9 +192,9 @@ bool d3d11_output::impl::create_device() {
                                             ? D3D_DRIVER_TYPE_UNKNOWN
                                             : D3D_DRIVER_TYPE_HARDWARE;
 
-    HRESULT result =
-        D3D11CreateDevice(best_adapter, driver_type, nullptr, 0, requested, 1,
-                          D3D11_SDK_VERSION, &device, &granted, &context);
+    HRESULT result = D3D11CreateDevice(best_adapter, driver_type, nullptr, 0,
+                                       requested.data(), 1, D3D11_SDK_VERSION,
+                                       &device, &granted, &context);
 
     if (best_adapter != nullptr) {
         best_adapter->Release();
@@ -201,8 +204,8 @@ bool d3d11_output::impl::create_device() {
         core::log_info(i18n::key::logD3dWarpFallback);
 
         result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0,
-                                   requested, 1, D3D11_SDK_VERSION, &device,
-                                   &granted, &context);
+                                   requested.data(), 1, D3D11_SDK_VERSION,
+                                   &device, &granted, &context);
     }
 
     if (factory != nullptr) {
@@ -225,7 +228,6 @@ bool d3d11_output::impl::create_swapchain(SDL_Window *window) {
 
     if (window_handle == nullptr) {
         core::log_error(i18n::key::logWin32HandleQueryFailed);
-
         return false;
     }
 
@@ -311,7 +313,6 @@ bool d3d11_output::impl::create_depth_stencil(const pixel_size &size) {
     if (FAILED(device->CreateTexture2D(&texture, nullptr,
                                        &depth_stencil_texture))) {
         core::log_error(i18n::key::logStencilTextureFailed);
-
         return false;
     }
 
@@ -322,7 +323,6 @@ bool d3d11_output::impl::create_depth_stencil(const pixel_size &size) {
     if (FAILED(device->CreateDepthStencilView(depth_stencil_texture, &view,
                                               &depth_stencil_view))) {
         core::log_error(i18n::key::logDepthStencilViewFailed);
-
         return false;
     }
 
@@ -364,7 +364,7 @@ bool d3d11_output::impl::create_targets() {
     const int width = static_cast<int>(back_buffer.Width);
     const int height = static_cast<int>(back_buffer.Height);
 
-    if (!create_depth_stencil({width, height})) {
+    if (!create_depth_stencil({.width = width, .height = height})) {
         release_targets();
         return false;
     }
@@ -385,13 +385,11 @@ bool d3d11_output::create(SDL_Window *window, bool vsync) {
 
     if (!impl_->create_device()) {
         core::log_error(i18n::key::logD3dDeviceCreateFailed);
-
         return false;
     }
 
     if (!impl_->create_swapchain(window)) {
         core::log_error(i18n::key::logSwapchainUnavailable);
-
         return false;
     }
 
@@ -400,7 +398,6 @@ bool d3d11_output::create(SDL_Window *window, bool vsync) {
 
     if (!impl_->create_targets()) {
         core::log_error(i18n::key::logRenderTargetViewsFailed);
-
         return false;
     }
 
@@ -423,7 +420,6 @@ bool d3d11_output::prepare_frame(int pixel_width, int pixel_height) {
 
         if (FAILED(resized)) {
             core::log_error(i18n::key::logSwapchainResizeFailed);
-
             return false;
         }
 
@@ -448,14 +444,19 @@ void d3d11_output::clear_frame(const pixel_size &size) {
     pixel_size extent = size;
 
     if (impl_->capture.frame_bound) {
-        extent = {impl_->capture.width, impl_->capture.height};
+        extent = {.width = impl_->capture.width,
+                  .height = impl_->capture.height};
     }
 
-    const D3D11_RECT full{0, 0, static_cast<LONG>(extent.width),
-                          static_cast<LONG>(extent.height)};
+    const D3D11_RECT full{.left = 0,
+                          .top = 0,
+                          .right = static_cast<LONG>(extent.width),
+                          .bottom = static_cast<LONG>(extent.height)};
 
     impl_->context->RSSetScissorRects(1, &full);
-    impl_->context->ClearRenderTargetView(render_target_view, clear_color);
+
+    impl_->context->ClearRenderTargetView(render_target_view,
+                                          clear_color.data());
 
     ID3D11DepthStencilView *depth_stencil = depth_stencil_view();
 
@@ -491,9 +492,9 @@ bool d3d11_output::capture_begin(int pixel_width, int pixel_height) {
         return false;
     }
 
-    return d3d11_detail::capture_surface_begin(impl_->device, impl_->context,
-                                               impl_->capture,
-                                               {pixel_width, pixel_height});
+    return d3d11_detail::capture_surface_begin(
+        impl_->device, impl_->context, impl_->capture,
+        {.width = pixel_width, .height = pixel_height});
 }
 
 bool d3d11_output::capture_frame_begin() {
@@ -528,11 +529,11 @@ void d3d11_output::capture_end() {
 
 void d3d11_output::target_size(pixel_size &size) const {
     if (impl_->capture.frame_bound) {
-        size = {impl_->capture.width, impl_->capture.height};
+        size = {.width = impl_->capture.width, .height = impl_->capture.height};
         return;
     }
 
-    size = {impl_->swapchain_width, impl_->swapchain_height};
+    size = {.width = impl_->swapchain_width, .height = impl_->swapchain_height};
 }
 
 bool d3d11_output::cache_load() {
@@ -564,11 +565,11 @@ void d3d11_output::cache_store() {
         return;
     }
 
-    char meta[64];
+    std::array<char, 64> meta;
 
-    const int written =
-        std::snprintf(meta, sizeof(meta), "%s %016llx\n", shader_cache_format,
-                      static_cast<unsigned long long>(impl_->fingerprint()));
+    const int written = std::snprintf(
+        meta.data(), sizeof(meta), "%s %016llx\n", shader_cache_format,
+        static_cast<unsigned long long>(impl_->fingerprint()));
 
     if (written <= 0) {
         return;
@@ -578,7 +579,8 @@ void d3d11_output::cache_store() {
         platform::file::join(impl_->cache_directory, "d3d11.meta");
 
     platform::file::write_text(
-        meta_path, std::string_view{meta, static_cast<std::size_t>(written)});
+        meta_path,
+        std::string_view{meta.data(), static_cast<std::size_t>(written)});
 }
 
 ID3D11Device *d3d11_output::device() const { return impl_->device; }

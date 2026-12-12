@@ -42,7 +42,6 @@ class trigger_jitter_source {
 
 trigger_jitter_source &trigger_jitter() {
     static trigger_jitter_source instance;
-
     return instance;
 }
 
@@ -51,7 +50,6 @@ trigger_jitter_source &trigger_jitter() {
 void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
     if (bot.next_call_ticks == 0) {
         bot.next_call_ticks = trigger_at;
-
         return;
     }
 
@@ -108,7 +106,6 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
 
         if (!finished_at.has_value()) {
             bot.voice_waits[kept++] = wait;
-
             continue;
         }
 
@@ -122,7 +119,6 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
 
     if (kept != 0) {
         bot.voice_wait_after_ticks = latest;
-
         return;
     }
 
@@ -206,16 +202,20 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
                 }
             }
 
-            presences.push_back({peer.info.scene,
-                                 server_detail::presence_name(peer.info),
-                                 gender, true});
+            presences.push_back(
+                {.scene = peer.info.scene,
+                 .name = server_detail::presence_name(peer.info),
+                 .gender = gender,
+                 .perceives = true});
         }
     }
 
     for (const server_bot &bot : bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
-            presences.push_back({bot.info.scene, bot_display_name(bot),
-                                 bot.character.gender, true});
+            presences.push_back({.scene = bot.info.scene,
+                                 .name = bot_display_name(bot),
+                                 .gender = bot.character.gender,
+                                 .perceives = true});
         }
     }
 
@@ -241,7 +241,10 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
             }
         }
 
-        presences.push_back({role.info.scene, std::move(name), gender, false});
+        presences.push_back({.scene = role.info.scene,
+                             .name = std::move(name),
+                             .gender = gender,
+                             .perceives = false});
     }
 
     return presences;
@@ -251,9 +254,9 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
     return state.owner != nullptr && state.owner->voice_synthesis &&
            state.owner->voice != nullptr &&
            assets::voice_source_available(
-
-               {state.owner->voice_backend.online.tts_provider,
-                bot.character.voice, bot.character.fish_audio_voice});
+               {.provider = state.owner->voice_backend.online.tts_provider,
+                .sample = bot.character.voice,
+                .reference_id = bot.character.fish_audio_voice});
 }
 
 void bot_hear_chat(server_state &state, const chat_source &source,
@@ -262,7 +265,7 @@ void bot_hear_chat(server_state &state, const chat_source &source,
     const data::map *map_data = server_map(state);
 
     if (map_data == nullptr || source.scene < 0 ||
-        source.scene >= static_cast<std::int32_t>(max_scenes)) {
+        std::cmp_greater_equal(source.scene, max_scenes)) {
         return;
     }
 
@@ -285,7 +288,8 @@ void bot_hear_chat(server_state &state, const chat_source &source,
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Heard, {speaker_name, text});
+        bot_push_entry(state, bot, bot_entry_kind::Heard,
+                       {.speaker = speaker_name, .text = text});
 
         if (bot.call_running) {
             continue;
@@ -300,11 +304,13 @@ void bot_hear_chat(server_state &state, const chat_source &source,
             continue;
         }
 
-        bot_voice_wait_push(bot, {utterance, source.scene}, cooldown_end);
+        bot_voice_wait_push(
+            bot, {.utterance = utterance, .scene = source.scene}, cooldown_end);
     }
 
     if (first_in_scene != nullptr) {
-        bot_voice_wait_push(*first_in_scene, {utterance, source.scene},
+        bot_voice_wait_push(*first_in_scene,
+                            {.utterance = utterance, .scene = source.scene},
                             cooldown_end);
     }
 
@@ -313,7 +319,9 @@ void bot_hear_chat(server_state &state, const chat_source &source,
         runs before the finish that reaches here, so this shortening survives.
      */
     if (speaker != nullptr && !speaker->call_running) {
-        bot_voice_wait_push(*speaker, {utterance, source.scene}, cooldown_end);
+        bot_voice_wait_push(*speaker,
+                            {.utterance = utterance, .scene = source.scene},
+                            cooldown_end);
     }
 }
 
@@ -325,7 +333,7 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     }
 
     if (bot.info.scene < 0 ||
-        bot.info.scene >= static_cast<std::int32_t>(max_scenes)) {
+        std::cmp_greater_equal(bot.info.scene, max_scenes)) {
         return bot_speak_outcome::Blocked;
     }
 
@@ -345,8 +353,9 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
 
     if (!bot_utterance_perceived(map_data, bot.info.scene, listener_scenes,
                                  bot_speech_synthesized(state, bot))) {
-        bot_push_entry(state, bot, bot_entry_kind::Notice,
-                       {std::string_view{}, "botsNoticeNobody"});
+        bot_push_entry(
+            state, bot, bot_entry_kind::Notice,
+            {.speaker = std::string_view{}, .text = "botsNoticeNobody"});
 
         return bot_speak_outcome::NotPerceived;
     }
@@ -365,8 +374,8 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
         return bot_speak_outcome::Blocked;
     }
 
-    bot_hear_chat(state, {bot.player_id, bot.info.scene}, bot.character_name,
-                  text, utterance);
+    bot_hear_chat(state, {.speaker_id = bot.player_id, .scene = bot.info.scene},
+                  bot.character_name, text, utterance);
 
     if (published_utterance != nullptr) {
         *published_utterance = utterance;
@@ -468,10 +477,10 @@ void bot_hear_broadcast(server_state &state, const std::string &text) {
         }
 
         bot_push_entry(state, bot, bot_entry_kind::Observed,
-                       {std::string_view{}, heard});
+                       {.speaker = std::string_view{}, .text = heard});
 
         if (bot.call_running || bot.info.scene < 0 ||
-            bot.info.scene >= static_cast<std::int32_t>(max_scenes)) {
+            std::cmp_greater_equal(bot.info.scene, max_scenes)) {
             continue;
         }
 
@@ -502,7 +511,8 @@ void bot_hear_script_line(server_state &state, std::string_view name,
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Heard, {name, text});
+        bot_push_entry(state, bot, bot_entry_kind::Heard,
+                       {.speaker = name, .text = text});
     }
 }
 
@@ -533,7 +543,7 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
         }
 
         bot_push_entry(state, bot, bot_entry_kind::Observed,
-                       {mover_name, observed});
+                       {.speaker = mover_name, .text = observed});
     }
 }
 
@@ -545,7 +555,7 @@ void bot_observe_join(server_state &state, const std::string &name,
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
             bot_push_entry(state, bot, bot_entry_kind::Observed,
-                           {std::string_view{}, observed});
+                           {.speaker = std::string_view{}, .text = observed});
         }
     }
 }
@@ -558,7 +568,7 @@ void bot_observe_leave(server_state &state, const std::string &name,
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
             bot_push_entry(state, bot, bot_entry_kind::Observed,
-                           {std::string_view{}, observed});
+                           {.speaker = std::string_view{}, .text = observed});
         }
     }
 }

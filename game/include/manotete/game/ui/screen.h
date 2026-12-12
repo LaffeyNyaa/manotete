@@ -116,7 +116,7 @@ struct image {
     int height = 0;
 
     /** Width over height of the image; 1 when it has not decoded yet. */
-    float aspect() const;
+    [[nodiscard]] float aspect() const;
 };
 
 /** The texture of an asset path relative to the game data root; its texture is

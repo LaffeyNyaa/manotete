@@ -21,24 +21,29 @@ column_boxes column_layout(const engine::ui::frame_state &frame) {
     const float height = area.h - header_height - header_gap;
     const float left_width = area.w * list_share;
 
-    const engine::ui::rect left_panel{area.x, top, left_width, height};
+    const engine::ui::rect left_panel{
+        .x = area.x, .y = top, .w = left_width, .h = height};
 
-    const engine::ui::rect right_panel{left_panel.right() + column_gap, top,
-                                       area.w - left_width - column_gap,
-                                       height};
+    const engine::ui::rect right_panel{.x = left_panel.right() + column_gap,
+                                       .y = top,
+                                       .w = area.w - left_width - column_gap,
+                                       .h = height};
 
     const engine::ui::rect left_content = left_panel.inset(panel_padding);
 
-    return {left_panel,
-            left_content,
+    return {
+        .left_panel = left_panel,
+        .left_content = left_content,
 
-            {left_content.x, left_content.y, left_content.w,
-             left_content.h - engine::ui::row_height - actions_gap},
+        .list = {.x = left_content.x,
+                 .y = left_content.y,
+                 .w = left_content.w,
+                 .h = left_content.h - engine::ui::row_height - actions_gap},
 
-            left_content.bottom() - engine::ui::row_height,
+        .actions_top = left_content.bottom() - engine::ui::row_height,
 
-            right_panel,
-            right_panel.inset(panel_padding)};
+        .right_panel = right_panel,
+        .right_content = right_panel.inset(panel_padding)};
 }
 
 void clamp_selection(core::state &game, recording_manager_state &state) {
@@ -46,7 +51,6 @@ void clamp_selection(core::state &game, recording_manager_state &state) {
 
     if (count == 0) {
         state.selected = 0;
-
         return;
     }
 
@@ -89,7 +93,7 @@ void reveal_selection(engine::ui::frame_state &frame,
 }
 
 std::string wall_clock(std::int64_t epoch_ms) {
-    const std::time_t seconds = static_cast<std::time_t>(epoch_ms / 1000);
+    const auto seconds = static_cast<std::time_t>(epoch_ms / 1000);
     std::tm broken{};
 
 #ifdef _WIN32

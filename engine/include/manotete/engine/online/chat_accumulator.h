@@ -23,10 +23,10 @@ class chat_accumulator {
     void feed(std::string_view bytes);
 
     /** The result accumulated so far; complete once `done()` is true. */
-    const chat_result &result() const;
+    [[nodiscard]] const chat_result &result() const;
 
     /** True once the terminating `[DONE]` frame arrived. */
-    bool done() const;
+    [[nodiscard]] bool done() const;
 
   private:
     struct impl;

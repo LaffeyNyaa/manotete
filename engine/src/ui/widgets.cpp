@@ -29,8 +29,8 @@ bool frame_state::approach(float &value, const glide &goal) {
 }
 
 bool frame_state::consume_key(std::uint32_t keycode) {
-    const auto found = std::find_if(
-        keys.begin(), keys.end(), [keycode](const key_event &event) {
+    const auto found =
+        std::ranges::find_if(keys, [keycode](const key_event &event) {
             return !event.repeat && event.keycode == keycode;
         });
 
@@ -51,7 +51,9 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
     if (!focused) {
         state.caret_focused = false;
         state.caret_phase = 0.0f;
-        frame.approach(state.caret_opacity, {0.0f, fade_speed});
+
+        frame.approach(state.caret_opacity,
+                       {.target = 0.0f, .speed = fade_speed});
 
         return state.caret_opacity;
     }
@@ -79,27 +81,25 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
 }
 
 bool caret_restart(const frame_state &frame) {
-    return std::any_of(frame.keys.begin(), frame.keys.end(),
-                       [](const key_event &key) {
-                           if (key.repeat) {
-                               return false;
-                           }
-
-                           switch (key.keycode) {
-                           case SDLK_LCTRL:
-                           case SDLK_RCTRL:
-                           case SDLK_LSHIFT:
-                           case SDLK_RSHIFT:
-                           case SDLK_LALT:
-                           case SDLK_RALT:
-                           case SDLK_LGUI:
-                           case SDLK_RGUI:
-                           case SDLK_MODE:
-                               return false;
-                           default:
-                               return true;
-                           }
-                       });
+    return std::ranges::any_of(frame.keys, [](const key_event &key) {
+        if (key.repeat) {
+            return false;
+        }
+        switch (key.keycode) {
+        case SDLK_LCTRL:
+        case SDLK_RCTRL:
+        case SDLK_LSHIFT:
+        case SDLK_RSHIFT:
+        case SDLK_LALT:
+        case SDLK_RALT:
+        case SDLK_LGUI:
+        case SDLK_RGUI:
+        case SDLK_MODE:
+            return false;
+        default:
+            return true;
+        }
+    });
 }
 
 bool pressable(frame_state &frame, widget_id id, const rect &box,
@@ -109,15 +109,18 @@ bool pressable(frame_state &frame, widget_id id, const rect &box,
         state.enabled_known = true;
     }
 
-    frame.approach(state.enabled, {enabled ? 1.0f : 0.0f, 6.5f});
+    frame.approach(state.enabled,
+                   {.target = enabled ? 1.0f : 0.0f, .speed = 6.5f});
 
     const bool hot = frame.hot(box) && enabled;
 
-    frame.approach(state.hover, {hot ? 1.0f : 0.0f, hover_speed});
+    frame.approach(state.hover,
+                   {.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, {held && enabled ? 1.0f : 0.0f, press_speed});
+    frame.approach(state.press, {.target = held && enabled ? 1.0f : 0.0f,
+                                 .speed = press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
@@ -249,9 +252,10 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 
     // The track spans the thumb centres, so the thumb stays inside the box at
     // both ends instead of overhanging the next control.
-    const rect track{box.x + thumb_radius,
-                     box.y + (box.h - track_height) * 0.5f,
-                     std::max(0.0f, box.w - thumb_size), track_height};
+    const rect track{.x = box.x + thumb_radius,
+                     .y = box.y + (box.h - track_height) * 0.5f,
+                     .w = std::max(0.0f, box.w - thumb_size),
+                     .h = track_height};
 
     const float span = maximum - minimum;
 
@@ -260,11 +264,13 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 
     const float thumb_x = track.x + fraction * track.w;
 
-    frame.approach(state.hover, {hot ? 1.0f : 0.0f, hover_speed});
+    frame.approach(state.hover,
+                   {.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, {held ? 1.0f : 0.0f, press_speed});
+    frame.approach(state.press,
+                   {.target = held ? 1.0f : 0.0f, .speed = press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
@@ -296,25 +302,23 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         with_state(theme::accent, theme::accent_hover, theme::accent_press,
                    state.hover, state.press);
 
-    frame.draw->fill_rounded(
+    frame.draw->fill_rounded(track, track_color,
+                             uniform_corners(track_height * 0.5f));
 
-        track, track_color, uniform_corners(track_height * 0.5f));
+    frame.draw->fill_rounded({.x = track.x,
+                              .y = track.y,
+                              .w = std::max(0.0f, thumb_x - track.x - 1.0f),
+                              .h = track_height},
+                             filled, uniform_corners(track_height * 0.5f));
 
-    frame.draw->fill_rounded(
-
-        {track.x, track.y, std::max(0.0f, thumb_x - track.x - 1.0f),
-         track_height},
-
-        filled, uniform_corners(track_height * 0.5f));
-
-    frame.draw->fill_rounded(
-
-        {thumb_x - thumb_radius, box.y + (box.h - thumb_size) * 0.5f,
-         thumb_size, thumb_size},
-
-        with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
-                   state.press),
-        uniform_corners(thumb_size * 0.5f));
+    frame.draw->fill_rounded({.x = thumb_x - thumb_radius,
+                              .y = box.y + (box.h - thumb_size) * 0.5f,
+                              .w = thumb_size,
+                              .h = thumb_size},
+                             with_state(rgb(0xE6E6EE), rgb(0xFFFFFF),
+                                        rgb(0xB4B4C0), state.hover,
+                                        state.press),
+                             uniform_corners(thumb_size * 0.5f));
 
     return changed;
 }
@@ -348,10 +352,11 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
                  : mix(theme::body_text, theme::body_text_hover, state.hover));
 
     if (selected) {
-        frame.draw->fill_rounded(
-            {box.x + 8.0f, box.bottom() - 3.0f, box.w - 16.0f, 3.0f},
-
-            theme::accent, uniform_corners(1.5f));
+        frame.draw->fill_rounded({.x = box.x + 8.0f,
+                                  .y = box.bottom() - 3.0f,
+                                  .w = box.w - 16.0f,
+                                  .h = 3.0f},
+                                 theme::accent, uniform_corners(1.5f));
     }
 
     return activated;

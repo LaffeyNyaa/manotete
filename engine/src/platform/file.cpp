@@ -26,7 +26,6 @@ namespace manotete::engine::platform::file {
 namespace {
 std::string last_error() {
     const char *text = SDL_GetError();
-
     return text == nullptr ? std::string() : std::string(text);
 }
 
@@ -38,11 +37,11 @@ void report_failure(file_operation operation, const std::string &path,
 #ifdef SDL_PLATFORM_ANDROID
 // Android's ContentResolver only accepts modes without the stdio "b" suffix,
 // and SDL_LoadFile/SDL_SaveFile always append it.
-constexpr char input_mode[] = "r";
-constexpr char output_mode[] = "w";
+constexpr const char *input_mode = "r";
+constexpr const char *output_mode = "w";
 #else
-constexpr char input_mode[] = "rb";
-constexpr char output_mode[] = "wb";
+constexpr const char *input_mode = "rb";
+constexpr const char *output_mode = "wb";
 #endif
 
 /** Writes the payload without filing a failure, because `write_atomic` reports
@@ -99,7 +98,7 @@ std::filesystem::path native_path(const std::string &utf8) {
     std::wstring wide(static_cast<std::size_t>(units), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, wide.data(), units);
     wide.resize(static_cast<std::size_t>(units) - 1);
-    return std::filesystem::path(std::move(wide));
+    return {std::move(wide)};
 #else
     return std::filesystem::path(utf8);
 #endif
@@ -167,7 +166,7 @@ std::vector<std::string> entries(const std::string &directory,
 }
 
 bool is_content_uri(std::string_view path) {
-    return path.rfind("content://", 0) == 0;
+    return path.starts_with("content://");
 }
 
 std::optional<std::size_t> size(const std::string &path) {
@@ -244,7 +243,7 @@ std::vector<std::uint8_t> read(const std::string &path) {
 
     const auto *bytes = static_cast<std::uint8_t *>(data.get());
 
-    return std::vector<std::uint8_t>(bytes, bytes + size);
+    return {bytes, bytes + size};
 }
 
 std::vector<std::uint8_t> read_prefix(const std::string &path,
@@ -290,7 +289,7 @@ bool read_range(const std::string &path, std::uint64_t offset, void *data,
         return false;
     }
 
-    const Sint64 start = static_cast<Sint64>(offset);
+    const auto start = static_cast<Sint64>(offset);
     const bool seeked = SDL_SeekIO(stream, start, SDL_IO_SEEK_SET) == start;
     const std::size_t count = seeked ? SDL_ReadIO(stream, data, size) : 0;
 
@@ -330,7 +329,7 @@ bool stream::read_at(std::uint64_t offset, void *data, std::size_t size) {
         return false;
     }
 
-    const Sint64 start = static_cast<Sint64>(offset);
+    const auto start = static_cast<Sint64>(offset);
 
     if (SDL_SeekIO(impl_->handle, start, SDL_IO_SEEK_SET) != start) {
         return false;
@@ -341,7 +340,7 @@ bool stream::read_at(std::uint64_t offset, void *data, std::size_t size) {
 
 std::string read_text(const std::string &path) {
     const std::vector<std::uint8_t> data = read(path);
-    return std::string(data.begin(), data.end());
+    return {data.begin(), data.end()};
 }
 
 bool write(const std::string &path, const void *data, std::size_t size) {
@@ -402,7 +401,7 @@ std::string temp_path(const std::string &path) {
 }
 
 std::string random_token(std::size_t length) {
-    const char digits[] = "0123456789abcdef";
+    constexpr std::string_view digits = "0123456789abcdef";
 
     thread_local std::mt19937_64 engine(std::random_device{}());
     std::uniform_int_distribution<std::size_t> digit(0, 15);

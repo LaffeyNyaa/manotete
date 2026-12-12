@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -44,8 +45,8 @@ class zip_reader {
     zip_reader(const zip_reader &) = delete;
     zip_reader &operator=(const zip_reader &) = delete;
 
-    bool valid() const { return valid_; }
-    std::uint64_t size() const { return size_; }
+    [[nodiscard]] bool valid() const { return valid_; }
+    [[nodiscard]] std::uint64_t size() const { return size_; }
 
     bool seek(std::uint64_t position) {
         if (position > size_) {
@@ -166,7 +167,7 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method, entry_sizes sizes,
         std::uint32_t remaining = sizes.compressed;
 
         while (remaining > 0) {
-            const std::size_t take = static_cast<std::size_t>(
+            const auto take = static_cast<std::size_t>(
                 std::min<std::uint32_t>(remaining, chunk_size));
 
             if (!reader.read(scratch.input.data(), take)) {
@@ -198,7 +199,7 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method, entry_sizes sizes,
     bool finished = false;
 
     while (ok && remaining > 0 && !finished) {
-        const std::size_t take = static_cast<std::size_t>(
+        const auto take = static_cast<std::size_t>(
             std::min<std::uint32_t>(remaining, chunk_size));
 
         if (!reader.read(scratch.input.data(), take)) {
@@ -302,18 +303,18 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         return false;
     }
 
-    std::uint8_t eocd[eocd_length] = {};
+    std::array<std::uint8_t, eocd_length> eocd{};
 
-    if (!reader.seek(eocd_offset) || !reader.read(eocd, eocd_length)) {
+    if (!reader.seek(eocd_offset) || !reader.read(eocd.data(), eocd_length)) {
         return false;
     }
 
-    const std::uint16_t disk = core::get_u16_le(eocd + 4);
-    const std::uint16_t central_disk = core::get_u16_le(eocd + 6);
-    const std::uint16_t entries_on_disk = core::get_u16_le(eocd + 8);
-    const std::uint16_t entries_total = core::get_u16_le(eocd + 10);
-    const std::uint32_t central_size = core::get_u32_le(eocd + 12);
-    const std::uint32_t central_offset = core::get_u32_le(eocd + 16);
+    const std::uint16_t disk = core::get_u16_le(eocd.data() + 4);
+    const std::uint16_t central_disk = core::get_u16_le(eocd.data() + 6);
+    const std::uint16_t entries_on_disk = core::get_u16_le(eocd.data() + 8);
+    const std::uint16_t entries_total = core::get_u16_le(eocd.data() + 10);
+    const std::uint32_t central_size = core::get_u32_le(eocd.data() + 12);
+    const std::uint32_t central_offset = core::get_u32_le(eocd.data() + 16);
 
     if (disk != 0 || central_disk != 0 || entries_on_disk != entries_total) {
         return false;
@@ -333,29 +334,38 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
     unpack_scratch scratch;
 
     for (std::uint16_t index = 0; index < entries_total; ++index) {
-        std::uint8_t central[central_header_length] = {};
+        std::array<std::uint8_t, central_header_length> central{};
 
         if (cursor + central_header_length > central_end ||
             !reader.seek(cursor) ||
-            !reader.read(central, central_header_length)) {
+            !reader.read(central.data(), central_header_length)) {
             return false;
         }
 
-        if (core::get_u32_le(central) != central_header_signature) {
+        if (core::get_u32_le(central.data()) != central_header_signature) {
             return false;
         }
 
-        const std::uint16_t flags = core::get_u16_le(central + 8);
-        const std::uint16_t method = core::get_u16_le(central + 10);
-        const std::uint32_t expected_crc = core::get_u32_le(central + 16);
+        const std::uint16_t flags = core::get_u16_le(central.data() + 8);
+        const std::uint16_t method = core::get_u16_le(central.data() + 10);
 
-        const entry_sizes sizes{.compressed = core::get_u32_le(central + 20),
-                                .uncompressed = core::get_u32_le(central + 24)};
+        const std::uint32_t expected_crc =
+            core::get_u32_le(central.data() + 16);
 
-        const std::uint16_t name_length = core::get_u16_le(central + 28);
-        const std::uint16_t extra_length = core::get_u16_le(central + 30);
-        const std::uint16_t comment_length = core::get_u16_le(central + 32);
-        const std::uint32_t local_offset = core::get_u32_le(central + 42);
+        const entry_sizes sizes{
+            .compressed = core::get_u32_le(central.data() + 20),
+            .uncompressed = core::get_u32_le(central.data() + 24)};
+
+        const std::uint16_t name_length = core::get_u16_le(central.data() + 28);
+
+        const std::uint16_t extra_length =
+            core::get_u16_le(central.data() + 30);
+
+        const std::uint16_t comment_length =
+            core::get_u16_le(central.data() + 32);
+
+        const std::uint32_t local_offset =
+            core::get_u32_le(central.data() + 42);
 
         if ((flags & flag_encrypted) != 0 ||
             (method != method_stored && method != method_deflated) ||
@@ -388,26 +398,29 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         }
 
         const std::uint64_t local = local_offset;
-        std::uint8_t local_header[local_header_length] = {};
+        std::array<std::uint8_t, local_header_length> local_header{};
 
         if (local + local_header_length > reader.size() ||
             !reader.seek(local) ||
-            !reader.read(local_header, local_header_length)) {
+            !reader.read(local_header.data(), local_header_length)) {
             return false;
         }
 
-        if (core::get_u32_le(local_header) != local_header_signature) {
+        if (core::get_u32_le(local_header.data()) != local_header_signature) {
             return false;
         }
 
-        const std::uint16_t local_flags = core::get_u16_le(local_header + 6);
-        const std::uint16_t local_method = core::get_u16_le(local_header + 8);
+        const std::uint16_t local_flags =
+            core::get_u16_le(local_header.data() + 6);
+
+        const std::uint16_t local_method =
+            core::get_u16_le(local_header.data() + 8);
 
         const std::uint16_t local_name_length =
-            core::get_u16_le(local_header + 26);
+            core::get_u16_le(local_header.data() + 26);
 
         const std::uint16_t local_extra_length =
-            core::get_u16_le(local_header + 28);
+            core::get_u16_le(local_header.data() + 28);
 
         const std::uint64_t data_offset = local + local_header_length +
                                           local_name_length +
@@ -438,7 +451,7 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
             return false;
         }
 
-        entries.push_back({std::move(name), std::move(bytes)});
+        entries.push_back({.name = std::move(name), .bytes = std::move(bytes)});
         cursor = header_end;
     }
 

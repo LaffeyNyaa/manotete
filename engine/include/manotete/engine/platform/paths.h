@@ -22,13 +22,13 @@ class paths {
     paths &operator=(const paths &) = delete;
 
     /** Writable directory for saves, settings and caches. */
-    const std::string &user() const;
+    [[nodiscard]] const std::string &user() const;
 
     /** Read-only directory holding game assets. */
-    const std::string &assets() const;
+    [[nodiscard]] const std::string &assets() const;
 
     /** Joins a relative path onto the writable directory. */
-    std::string user_join(std::string_view path) const;
+    [[nodiscard]] std::string user_join(std::string_view path) const;
 
   private:
     struct impl;

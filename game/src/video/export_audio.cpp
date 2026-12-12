@@ -36,7 +36,7 @@ mix_status mix_soundtrack(const export_plan &plan,
                           std::ofstream &output, bool &write_failed,
                           std::atomic<float> &progress, float progress_base,
                           const std::atomic<bool> &cancel) {
-    const std::size_t frames_per_video_frame =
+    const auto frames_per_video_frame =
         static_cast<std::size_t>(export_audio_rate / plan.frame_rate);
 
     const std::size_t total_frames =
@@ -44,7 +44,6 @@ mix_status mix_soundtrack(const export_plan &plan,
 
     const engine::media::voice_gains gains = play::compute_voice_gains(
         {0.0f, 0.0f, 0.0f}, {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f},
-
         plan.voice_volume);
 
     engine::media::voice_reverb reverb;
@@ -154,8 +153,7 @@ mix_status mix_soundtrack(const export_plan &plan,
             float right = 0.0f;
 
             if (voice_active) {
-                const std::size_t source =
-                    static_cast<std::size_t>(voice_position);
+                const auto source = static_cast<std::size_t>(voice_position);
 
                 if (source < voice_clip.samples.size()) {
                     const float first = voice_clip.samples[source];
@@ -164,7 +162,7 @@ mix_status mix_soundtrack(const export_plan &plan,
                                              ? voice_clip.samples[source + 1U]
                                              : first;
 
-                    const float fraction = static_cast<float>(
+                    const auto fraction = static_cast<float>(
                         voice_position - static_cast<double>(source));
 
                     const float value = first + (second - first) * fraction;
@@ -197,7 +195,7 @@ mix_status mix_soundtrack(const export_plan &plan,
                 }
             }
 
-            reverb.frame({left, right});
+            reverb.frame({.left = left, .right = right});
 
             mix[offset * 2U] = left;
             mix[offset * 2U + 1U] = right;
@@ -255,7 +253,7 @@ void render_export_audio(const export_plan &plan, audio_result &result,
 
         std::vector<double> voice_seconds(plan.lines.size(), 0.0);
 
-        const std::size_t voices_to_decode = static_cast<std::size_t>(
+        const auto voices_to_decode = static_cast<std::size_t>(
             std::ranges::count_if(plan.lines, [](const export_line &line) {
                 return !line.voice_path.empty();
             }));

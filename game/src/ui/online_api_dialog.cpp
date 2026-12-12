@@ -20,21 +20,21 @@ constexpr float fade_speed = 8.0f;
 /** Advances the fade of one modal towards what its open and closing flags ask
     for. */
 void advance(frame_state &frame, online_config_modal &modal) {
-    frame.approach(modal.fade,
-
-                   engine::ui::glide{modal.closing || !modal.open ? 0.0f : 1.0f,
-                                     fade_speed});
+    frame.approach(
+        modal.fade,
+        engine::ui::glide{.target = modal.closing || !modal.open ? 0.0f : 1.0f,
+                          .speed = fade_speed});
 }
 
 void advance(frame_state &frame, online_voices_modal &modal) {
-    frame.approach(modal.fade,
-
-                   engine::ui::glide{modal.closing || !modal.open ? 0.0f : 1.0f,
-                                     fade_speed});
-
     frame.approach(
-        modal.confirm_fade,
-        engine::ui::glide{modal.confirm_open ? 1.0f : 0.0f, fade_speed});
+        modal.fade,
+        engine::ui::glide{.target = modal.closing || !modal.open ? 0.0f : 1.0f,
+                          .speed = fade_speed});
+
+    frame.approach(modal.confirm_fade,
+                   engine::ui::glide{.target = modal.confirm_open ? 1.0f : 0.0f,
+                                     .speed = fade_speed});
 }
 
 /** Releases the state a configuration modal held once its fade out ended;
@@ -102,8 +102,11 @@ const online_config_modal &config_modal(const online_api_state &state,
 
 online_config_fields::voices voices_of(online_api_state &state,
                                        std::string_view screen) {
-    return {state.voices.ids, state.voices.jobs, state.voices.api_key, screen,
-            state.voices.session};
+    return {.ids = state.voices.ids,
+            .jobs = state.voices.jobs,
+            .api_key = state.voices.api_key,
+            .screen = screen,
+            .session = state.voices.session};
 }
 
 bool settled(const online_config_modal &modal) {
@@ -220,19 +223,16 @@ void online_api_dialog::close(online_api_state &state) {
 
     if (state.voices.open && !state.voices.closing) {
         begin_close(state.voices);
-
         return;
     }
 
     if (tts.open && !tts.closing) {
         begin_close_config(state, online_config_dialog::Tts);
-
         return;
     }
 
     if (mt.open && !mt.closing) {
         begin_close_config(state, online_config_dialog::Mt);
-
         return;
     }
 
@@ -281,7 +281,6 @@ void online_api_dialog::toggle_online(core::state &game,
 bool online_api_dialog::dropdown_open(const online_api_state &state,
                                       online_config_dialog dialog) {
     const online_config_modal &modal = config_modal(state, dialog);
-
     return modal.provider_open || modal.model_open;
 }
 

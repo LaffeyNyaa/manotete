@@ -55,7 +55,7 @@ std::vector<std::string> tree_of(const std::string &root) {
         }
     }
 
-    std::sort(names.begin(), names.end());
+    std::ranges::sort(names);
     return names;
 }
 } // namespace
@@ -71,7 +71,7 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
         const std::string directory = join(base, "session");
         const std::string package = join(base, "session.manoteterecord");
         REQUIRE(write_manifest(directory, sample_manifest(), error));
-        write_file(join(directory, "map.json"), "{\"id\":\"map_001\"}");
+        write_file(join(directory, "map.json"), R"({"id":"map_001"})");
         write_file(join(directory, "events.jsonl"), "{\"t\":1}\n");
         write_binary(join(directory, "assets/image.webp"), to_bytes("image"));
         const std::vector<std::string> expected = tree_of(directory);

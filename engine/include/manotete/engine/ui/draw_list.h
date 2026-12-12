@@ -33,7 +33,7 @@ class draw_list {
 
     /** The current clip rectangle; the whole viewport when nothing is clipped.
      */
-    rect clip() const;
+    [[nodiscard]] rect clip() const;
 
     void push_clip(const rect &area);
 
@@ -61,7 +61,7 @@ class draw_list {
     void glyph(gpu::texture_id texture, const rect &area, float u0, float v0,
                float u1, float v1, const color &tint);
 
-    bool empty() const;
+    [[nodiscard]] bool empty() const;
 
     /** Uploads and draws everything collected since begin() for a frame whose
         dp unit is the given number of pixels. */

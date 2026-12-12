@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,10 +40,10 @@ void log_message(log_level level, std::string_view key);
 template <typename... Args>
 void log_message(log_level level, std::string_view key, const Args &...args) {
     const std::string text(i18n::tr(key));
-    char buffer[2048];
+    std::array<char, 2048> buffer;
 
-    SDL_snprintf(buffer, sizeof(buffer), text.c_str(), args...);
-    log_write(level, buffer);
+    SDL_snprintf(buffer.data(), sizeof(buffer), text.c_str(), args...);
+    log_write(level, buffer.data());
 }
 
 template <typename... Args>

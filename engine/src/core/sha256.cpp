@@ -1,22 +1,25 @@
 #include "manotete/engine/core/sha256.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <stdexcept>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 
 namespace manotete::engine::core {
 namespace {
 struct sha256_state {
-    std::uint32_t state[8];
+    std::array<std::uint32_t, 8> state;
     std::uint64_t bit_count;
-    std::uint8_t buffer[64];
+    std::array<std::uint8_t, 64> buffer;
     std::size_t buffer_size;
 };
 
-constexpr std::uint32_t constants[64] = {
+constexpr std::array<std::uint32_t, 64> constants = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu,
     0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u, 0xd807aa98u, 0x12835b01u,
     0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u,
@@ -32,7 +35,7 @@ constexpr std::uint32_t constants[64] = {
     0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u,
 };
 
-constexpr std::uint32_t initial[8] = {
+constexpr std::array<std::uint32_t, 8> initial = {
     0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
     0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u,
 };
@@ -41,8 +44,8 @@ std::uint32_t rotr(std::uint32_t value, unsigned count) {
     return (value >> count) | (value << (32u - count));
 }
 
-void transform(sha256_state &state, const std::uint8_t block[64]) {
-    std::uint32_t words[64];
+void transform(sha256_state &state, std::span<const std::uint8_t> block) {
+    std::array<std::uint32_t, 64> words;
 
     for (std::size_t index = 0; index < 16; ++index) {
         words[index] =
@@ -105,7 +108,7 @@ void transform(sha256_state &state, const std::uint8_t block[64]) {
 }
 
 void init(sha256_state &state) {
-    std::ranges::copy(initial, state.state);
+    state.state = initial;
 
     state.bit_count = 0;
     state.buffer_size = 0;
@@ -117,7 +120,7 @@ void update(sha256_state &state, const std::uint8_t *data, std::size_t size) {
     while (size > 0) {
         const std::size_t free_space = sizeof(state.buffer) - state.buffer_size;
         const std::size_t chunk = size < free_space ? size : free_space;
-        std::memcpy(state.buffer + state.buffer_size, data, chunk);
+        std::memcpy(state.buffer.data() + state.buffer_size, data, chunk);
         state.buffer_size += chunk;
         data += chunk;
         size -= chunk;
@@ -141,14 +144,14 @@ void final(sha256_state &state, sha256_digest &out) {
         update(state, &zero, 1);
     }
 
-    std::uint8_t length_bytes[8];
+    std::array<std::uint8_t, 8> length_bytes;
 
     for (std::size_t index = 0; index < 8; ++index) {
         length_bytes[index] =
             static_cast<std::uint8_t>(bit_count >> (56u - index * 8u));
     }
 
-    update(state, length_bytes, sizeof(length_bytes));
+    update(state, length_bytes.data(), sizeof(length_bytes));
 
     for (std::size_t index = 0; index < 8; ++index) {
         out[index * 4] = static_cast<std::uint8_t>(state.state[index] >> 24u);
@@ -208,19 +211,19 @@ sha256_digest sha256_file(const std::string &path) {
     sha256_state state;
     init(state);
 
-    std::uint8_t buffer[64 * 1024];
+    std::array<std::uint8_t, std::size_t{64} * 1024> buffer;
     bool eof = false;
 
     for (;;) {
         const std::size_t read =
-            SDL_ReadIO(stream.get(), buffer, sizeof(buffer));
+            SDL_ReadIO(stream.get(), buffer.data(), sizeof(buffer));
 
         if (read == 0) {
             eof = SDL_GetIOStatus(stream.get()) == SDL_IO_STATUS_EOF;
             break;
         }
 
-        update(state, buffer, read);
+        update(state, buffer.data(), read);
     }
 
     if (!eof) {
@@ -234,7 +237,7 @@ sha256_digest sha256_file(const std::string &path) {
 }
 
 std::string sha256_hex(const sha256_digest &hash) {
-    static constexpr char digits[] = "0123456789abcdef";
+    constexpr std::string_view digits = "0123456789abcdef";
     std::string out;
     out.reserve(hash.size() * 2);
 

@@ -36,7 +36,6 @@ constexpr std::uint64_t script_line_byte_ms = 45;
 
 std::uint64_t script_line_duration_ms(std::string_view text) {
     const std::uint64_t estimate = text.size() * script_line_byte_ms;
-
     return std::clamp(estimate, script_line_min_ms, script_line_max_ms);
 }
 
@@ -136,7 +135,6 @@ flatten_script(const server_state &state, const data::script_document &script,
     const auto find_character =
         [&cast](std::string_view id) -> const data::character * {
         const auto found = cast.find(id);
-
         return found != cast.end() ? found->second : nullptr;
     };
 
@@ -236,11 +234,11 @@ message_script_line line_message(const server_state &state, std::size_t index) {
     message.voiced = line.voice.empty() ? 0 : 1;
     message.preset_voiced = line.voice.empty() ? 0 : 1;
 
-    wire_copy(message.background, sizeof(message.background), line.background);
-    wire_copy(message.name, sizeof(message.name), line.name);
-    wire_copy(message.text, sizeof(message.text), line.text);
+    wire_copy(message.background, line.background);
+    wire_copy(message.name, line.name);
+    wire_copy(message.text, line.text);
 
-    std::copy(line.color.begin(), line.color.end(), message.color);
+    std::ranges::copy(line.color, message.color.begin());
 
     message.actor_count = static_cast<std::uint32_t>(
         std::min(line.actors.size(), max_script_actors));
@@ -249,7 +247,7 @@ message_script_line line_message(const server_state &state, std::size_t index) {
         message_script_actor *target = &message.actors[actor];
         const server_script_actor &source = line.actors[actor];
 
-        wire_copy(target->sprite, sizeof(target->sprite), source.sprite);
+        wire_copy(target->sprite, source.sprite);
         target->position = source.position;
         target->humanoid = source.humanoid ? 1 : 0;
     }
@@ -268,7 +266,7 @@ void send_script_state(server_state &state, std::uint32_t peer) {
 
     status.active = 1;
     status.total_lines = static_cast<std::uint32_t>(playback.lines.size());
-    wire_copy(status.name, sizeof(status.name), playback.name);
+    wire_copy(status.name, playback.name);
 
     state.send(peer, msg::ScriptState, &status, sizeof(status));
 
@@ -303,7 +301,6 @@ void stage_line(server_state &state) {
 
     if (line.music != playback.music) {
         playback.music = line.music;
-
         broadcast_global_music(*state.owner, line.music);
     }
 
@@ -321,10 +318,10 @@ void stage_line(server_state &state) {
     } else if (line.has_speaker && !line.text.empty() &&
                state.owner->voice_synthesis && state.owner->voice != nullptr &&
                assets::voice_source_available(
-
-                   {state.owner->voice_backend.online.tts_provider,
-                    playback.speakers[line.speaker].voice,
-                    playback.speakers[line.speaker].fish_audio_voice})) {
+                   {.provider = state.owner->voice_backend.online.tts_provider,
+                    .sample = playback.speakers[line.speaker].voice,
+                    .reference_id =
+                        playback.speakers[line.speaker].fish_audio_voice})) {
         const std::string &speech =
             line.speech.empty() ? line.text : line.speech;
 
@@ -336,7 +333,6 @@ void stage_line(server_state &state) {
         message.voiced = playback.utterance != 0 ? 1 : 0;
         message.preset_voiced = 0;
         message.utterance = playback.utterance;
-
     } else {
         message.voiced = 0;
         message.preset_voiced = 0;
@@ -348,8 +344,9 @@ void stage_line(server_state &state) {
 
     if (playback.utterance != 0) {
         const server_detail::voice_stream_id line_id{
-            playback.utterance, playback.voice_speaker,
-            static_cast<std::int32_t>(playback.voice_scene)};
+            .utterance = playback.utterance,
+            .speaker = playback.voice_speaker,
+            .scene = static_cast<std::int32_t>(playback.voice_scene)};
 
         if (!line.voice.empty()) {
             server_detail::start_preset_voice(
@@ -499,7 +496,7 @@ bool script_play(server_state &state, std::string_view name,
 
     status.active = 1;
     status.total_lines = static_cast<std::uint32_t>(playback.lines.size());
-    wire_copy(status.name, sizeof(status.name), playback.name);
+    wire_copy(status.name, playback.name);
 
     state.broadcast(msg::ScriptState, &status, sizeof(status), true);
 

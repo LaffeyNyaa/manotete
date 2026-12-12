@@ -34,8 +34,8 @@ struct recording_manager_state {
     bool delete_open = false;
     bool name_focus = false;
     std::array<char, 160> name{};
-    fade rename_modal{0.0f, 0.0f, 8.0f};
-    fade delete_modal{0.0f, 0.0f, 8.0f};
+    fade rename_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
     /** The selection shown on the last frame, so a new selection is scrolled
         into view and its thumbnail starts decoding before its first draw. */
@@ -51,8 +51,14 @@ struct recording_manager_state {
     std::string thumbnail_path_shown;
 
     recording_details_phase details_phase = recording_details_phase::None;
-    fade details_fade{0.0f, 0.0f, 1.0f / recording_detail_fade_in_seconds};
-    fade thumbnail_fade{0.0f, 0.0f, 1.0f / recording_detail_fade_in_seconds};
+
+    fade details_fade{.current = 0.0f,
+                      .target = 0.0f,
+                      .speed = 1.0f / recording_detail_fade_in_seconds};
+
+    fade thumbnail_fade{.current = 0.0f,
+                        .target = 0.0f,
+                        .speed = 1.0f / recording_detail_fade_in_seconds};
 
     action pending_action = action::None;
 

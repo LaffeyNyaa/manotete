@@ -1,6 +1,7 @@
 #include "manotete/game/core/settings.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <ranges>
 #include <span>
@@ -41,14 +42,14 @@ constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
 constexpr std::string_view tokenhub_bots_model_id = "hy4-flash";
 constexpr std::string_view deepseek_bots_model_id = "deepseek-flash";
 
-constexpr std::string_view tts_provider_ids[] = {dashscope_provider_id,
-                                                 fishaudio_provider_id};
+constexpr std::array tts_provider_ids = std::to_array<std::string_view>(
+    {dashscope_provider_id, fishaudio_provider_id});
 
-constexpr std::string_view mt_provider_ids[] = {dashscope_provider_id,
-                                                tokenhub_provider_id};
+constexpr std::array mt_provider_ids = std::to_array<std::string_view>(
+    {dashscope_provider_id, tokenhub_provider_id});
 
-constexpr std::string_view bots_provider_ids[] = {
-    dashscope_provider_id, tokenhub_provider_id, deepseek_provider_id};
+constexpr std::array bots_provider_ids = std::to_array<std::string_view>(
+    {dashscope_provider_id, tokenhub_provider_id, deepseek_provider_id});
 
 /** Names the setting a bad provider id came from and the id it falls back to.
     One struct because both are views: swapped, the log would blame the value it
@@ -66,7 +67,6 @@ void reset_unknown_provider(std::string &provider,
                             provider_reset reset) {
     if (provider.empty() ||
         std::ranges::find(allowed, std::string_view{provider}) !=
-
             allowed.end()) {
         return;
     }

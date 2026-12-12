@@ -59,8 +59,10 @@ void draw_text_shadow(engine::ui::frame_state &frame, std::string_view text,
     text_style shadow = style;
     shadow.tint = engine::ui::theme::backdrop.scaled_alpha(alpha);
 
-    const rect offset{box.x + text_shadow_offset, box.y + text_shadow_offset,
-                      box.w, box.h};
+    const rect offset{.x = box.x + text_shadow_offset,
+                      .y = box.y + text_shadow_offset,
+                      .w = box.w,
+                      .h = box.h};
 
     frame.text->draw(*frame.draw, text, offset, shadow);
 }
@@ -133,8 +135,8 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
 
     case menu_subtitle::phase::FadeIn:
         subtitle.alpha = engine::core::approach(
-            subtitle.alpha, {1.0f, 1.0f / subtitle_fade_in_seconds},
-
+            subtitle.alpha,
+            {.target = 1.0f, .speed = 1.0f / subtitle_fade_in_seconds},
             static_cast<float>(delta));
 
         if (subtitle.alpha >= 1.0f) {
@@ -160,8 +162,8 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
 
     case menu_subtitle::phase::FadeOut:
         subtitle.alpha = engine::core::approach(
-            subtitle.alpha, {0.0f, 1.0f / subtitle_fade_out_seconds},
-
+            subtitle.alpha,
+            {.target = 0.0f, .speed = 1.0f / subtitle_fade_out_seconds},
             static_cast<float>(delta));
 
         if (subtitle.alpha <= 0.0f) {
@@ -201,9 +203,11 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
     const float height =
         frame.text->measure_height(subtitle.line, style, width);
 
-    const rect box{frame.viewport.center_x() - width * 0.5f,
-                   frame.viewport.bottom() - subtitle_bottom_margin - height,
-                   width, height};
+    const rect box{.x = frame.viewport.center_x() - width * 0.5f,
+                   .y = frame.viewport.bottom() - subtitle_bottom_margin -
+                        height,
+                   .w = width,
+                   .h = height};
 
     draw_text_shadow(frame, subtitle.line, box, style,
                      subtitle.alpha * subtitle_shadow_alpha_share);

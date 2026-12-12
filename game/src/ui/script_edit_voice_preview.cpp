@@ -91,7 +91,6 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
         } catch (...) {
             job->ok = false;
         }
-
         job->done.store(true, std::memory_order_release);
     });
 
@@ -102,8 +101,8 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
 
     game.audio->stop_voices(&preview_voice_owner);
 
-    const std::uint64_t context =
-        play::pack_voice_context({scene.index, scene.indoor_echo});
+    const std::uint64_t context = play::pack_voice_context(
+        {.scene = scene.index, .indoor_echo = scene.indoor_echo});
 
     const engine::media::voice_listener listener = {.context = context};
 
@@ -153,8 +152,8 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
         state.voice_pending = false;
 
         if (job->ok && game.audio != nullptr) {
-            const std::uint64_t source_context =
-                play::pack_voice_context({state.voice_source_scene, false});
+            const std::uint64_t source_context = play::pack_voice_context(
+                {.scene = state.voice_source_scene, .indoor_echo = false});
 
             const engine::media::voice_pose source = {
                 .context = source_context,

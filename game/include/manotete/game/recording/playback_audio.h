@@ -54,16 +54,16 @@ class playback_audio {
     void stop();
 
     /** True while a seek still waits for a clip it must start. */
-    bool busy() const;
+    [[nodiscard]] bool busy() const;
 
     /** True while the playhead is inside a voice's recorded window. */
-    bool active(std::uint64_t time_ms) const;
+    [[nodiscard]] bool active(std::uint64_t time_ms) const;
 
     /** Whether one recorded utterance of a history line exists in the package;
         a line without utterance ids, or with a removed voice file, cannot play.
         The panel asks on every frame, so the file check ran on the loading
         worker and this only reads its result. */
-    bool history_available(std::uint32_t utterance) const;
+    [[nodiscard]] bool history_available(std::uint32_t utterance) const;
 
     /** Decodes the utterance on the worker pool as needed and sounds it
        centered and dry, replacing any history utterance already playing. */
@@ -73,7 +73,7 @@ class playback_audio {
     void stop_history();
 
     /** True while a history utterance sounds or waits for its decode. */
-    bool history_playing() const;
+    [[nodiscard]] bool history_playing() const;
 
     /** Collects history decodes when the timeline is not pumping them, then
         advances the utterance. */

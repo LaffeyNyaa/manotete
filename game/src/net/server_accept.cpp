@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include <SDL3/SDL.h>
 
@@ -15,8 +16,9 @@ namespace manotete::game::net {
 namespace {
 /** The reason one peer's own loading progress holds it back. */
 accept_wait progress_reason(const server_peer &peer) {
-    return accept_wait_progress_of(
-        {peer.ready, peer.missing, peer.uploads_complete});
+    return accept_wait_progress_of({.ready = peer.ready,
+                                    .missing = peer.missing,
+                                    .uploads_complete = peer.uploads_complete});
 }
 
 /** The first other peer whose progress still holds the room, or nullptr when
@@ -100,7 +102,7 @@ void send_wait_status(server_state &state, server_peer &peer,
 }
 
 void log_wait(const accept_view &view) {
-    const unsigned long long id = static_cast<unsigned long long>(view.player);
+    const auto id = static_cast<unsigned long long>(view.player);
 
     switch (view.reason) {
     case accept_wait::Resources:
@@ -132,8 +134,8 @@ void send_cooldown(server_state &state, const server_peer &peer) {
     message_cooldown cooldown{};
     cooldown.scene = scene;
 
-    if (scene >= 0 && scene < static_cast<std::int32_t>(max_scenes)) {
-        const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    if (scene >= 0 && std::cmp_less(scene, max_scenes)) {
+        const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
         const std::uint64_t until =
             state.cooldown_until[static_cast<std::size_t>(scene)];
@@ -154,7 +156,7 @@ bool accept_pending(const server_state &state) {
 }
 
 void try_accept(server_state &state) {
-    const std::uint64_t now = static_cast<std::uint64_t>(SDL_GetTicks());
+    const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
     bool gate_reachable = false;
 

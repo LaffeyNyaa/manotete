@@ -193,7 +193,6 @@ void reset_screen_view(core::state &game, core::screen from) {
 
 bool screen_assets_ready(core::state &game, core::screen target) {
     const std::vector<std::string> paths = screen_textures(game, target);
-
     return screen_paths_ready(game, paths);
 }
 

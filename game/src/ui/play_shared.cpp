@@ -28,7 +28,6 @@ text_style measure_style(int size) {
 std::string_view elided(frame_state &frame, std::string_view text, int size,
                         float width, std::string &out) {
     frame.text->elide(text, measure_style(size), width, out);
-
     return out;
 }
 

@@ -69,9 +69,11 @@ struct comb_tuning {
     float damping = 0.0f;
 };
 
-constexpr comb_tuning wall_tuning{wall_comb_feedback, wall_comb_damping};
+constexpr comb_tuning wall_tuning{.feedback = wall_comb_feedback,
+                                  .damping = wall_comb_damping};
 
-constexpr comb_tuning indoor_tuning{indoor_comb_feedback, indoor_comb_damping};
+constexpr comb_tuning indoor_tuning{.feedback = indoor_comb_feedback,
+                                    .damping = indoor_comb_damping};
 
 float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
     const float delayed = comb.buffer[comb.cursor];
@@ -114,23 +116,25 @@ struct voice_reverb::impl {
     impl() {
         std::ranges::transform(
             wall_comb_delays, wall_combs.begin(), [](std::size_t delay) {
-                return comb_filter{std::vector<float>(delay, 0.0f)};
+                return comb_filter{.buffer = std::vector<float>(delay, 0.0f)};
             });
 
         std::ranges::transform(
             wall_allpass_delays, wall_allpasses.begin(), [](std::size_t delay) {
-                return allpass_filter{std::vector<float>(delay, 0.0f)};
+                return allpass_filter{.buffer =
+                                          std::vector<float>(delay, 0.0f)};
             });
 
         std::ranges::transform(
             indoor_comb_delays, indoor_combs.begin(), [](std::size_t delay) {
-                return comb_filter{std::vector<float>(delay, 0.0f)};
+                return comb_filter{.buffer = std::vector<float>(delay, 0.0f)};
             });
 
         std::ranges::transform(indoor_allpass_delays, indoor_allpasses.begin(),
                                [](std::size_t delay) {
                                    return allpass_filter{
-                                       std::vector<float>(delay, 0.0f)};
+                                       .buffer =
+                                           std::vector<float>(delay, 0.0f)};
                                });
 
         indoor_echo_line.assign(indoor_echo_delay, 0.0f);
@@ -216,7 +220,6 @@ struct voice_reverb::impl {
 
     static void clear_allpass(allpass_filter &allpass) {
         std::ranges::fill(allpass.buffer, 0.0f);
-
         allpass.cursor = 0;
     }
 };
@@ -244,7 +247,6 @@ float voice_reverb::send(float sample, reverb_send mode, wall_filter &filter,
 
     if (mode == reverb_send::Indoor) {
         impl_->indoor_input += sample * wet_gain;
-
         return sample;
     }
 

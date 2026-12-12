@@ -95,7 +95,6 @@ bool append_lines(const std::string &path,
 
 bool append_line(const std::string &path, std::string_view line) {
     const std::vector<std::string> lines{std::string(line)};
-
     return append_lines(path, lines);
 }
 } // namespace manotete::game::recording::recorder_detail

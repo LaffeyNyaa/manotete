@@ -22,10 +22,9 @@ namespace {
 message_role_entry role_entry_of(const server_role &role) {
     message_role_entry entry{};
 
-    wire_copy(entry.character_id, sizeof(entry.character_id),
-              role.character_id);
+    wire_copy(entry.character_id, role.character_id);
 
-    wire_copy(entry.character_name, sizeof(entry.character_name), role.name);
+    wire_copy(entry.character_name, role.name);
 
     entry.color[0] = role.color[0];
     entry.color[1] = role.color[1];
@@ -36,7 +35,7 @@ message_role_entry role_entry_of(const server_role &role) {
     entry.has_preview = role.has_preview ? 1 : 0;
 
     if (role.has_preview) {
-        std::memcpy(entry.preview, role.preview.data(), hash_size);
+        std::memcpy(entry.preview.data(), role.preview.data(), hash_size);
     }
 
     return entry;
@@ -49,7 +48,7 @@ message_roles roles_payload(const server_state &state) {
     payload.count = static_cast<std::uint32_t>(count);
 
     std::ranges::transform(
-        state.roles | std::views::take(count), payload.roles,
+        state.roles | std::views::take(count), payload.roles.begin(),
         [](const server_role &role) { return role_entry_of(role); });
 
     return payload;
@@ -65,10 +64,9 @@ message_player presence_of(const server_role &role, std::int32_t scene) {
     player.synced = 1;
     player.virtual_role = 1;
 
-    wire_copy(player.character_id, sizeof(player.character_id),
-              role.character_id);
+    wire_copy(player.character_id, role.character_id);
 
-    wire_copy(player.character_name, sizeof(player.character_name), role.name);
+    wire_copy(player.character_name, role.name);
 
     player.color[0] = role.color[0];
     player.color[1] = role.color[1];
@@ -102,8 +100,8 @@ void history_send(server_state &state, std::uint32_t peer_id,
         const server_history_line &source = role.history[offset + index];
         message_history_line &target = lines[index];
 
-        wire_copy(target.name, sizeof(target.name), source.name);
-        wire_copy(target.text, sizeof(target.text), source.text);
+        wire_copy(target.name, source.name);
+        wire_copy(target.text, source.text);
 
         target.color[0] = source.color[0];
         target.color[1] = source.color[1];
@@ -333,7 +331,7 @@ void roles_remember(server_state &state, const server_peer &peer,
     }
 
     server_history_line line;
-    line.name = std::string(wire_text(peer.info.character_name, name_capacity));
+    line.name = std::string(wire_text(peer.info.character_name));
     line.text = text;
     line.color = {peer.info.color[0], peer.info.color[1], peer.info.color[2]};
     line.bot = peer.info.bot != 0;

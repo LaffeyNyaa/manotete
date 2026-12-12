@@ -232,7 +232,6 @@ bool store::map_save(const map &map_data) {
                                item["image"] = scene_data.image;
 
                                item["position"] = nlohmann::ordered_json::array(
-
                                    {scene_data.position[0],
                                     scene_data.position[1],
                                     scene_data.position[2]});

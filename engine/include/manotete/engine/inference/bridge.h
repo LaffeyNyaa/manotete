@@ -31,7 +31,7 @@ class bridge {
         failure. */
     bool load_translation(const std::function<bool()> &cancelled);
 
-    bool translation_ready() const;
+    [[nodiscard]] bool translation_ready() const;
 
     /** Translates text using the glossary terms; returns false when cancelled
         or on failure. */

@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -15,11 +16,11 @@ constexpr std::uint64_t max_nesting = 32;
 constexpr std::uint64_t min_string_entry_bytes = 8;
 constexpr std::uint64_t min_array_entry_bytes = 12;
 
-constexpr std::uint64_t scalar_sizes[13] = {1, 1, 2, 2, 4, 4, 4,
-                                            1, 0, 0, 8, 8, 8};
+constexpr std::array<std::uint64_t, 13> scalar_sizes = {1, 1, 2, 2, 4, 4, 4,
+                                                        1, 0, 0, 8, 8, 8};
 
 gguf_type read_value_type(reader &rd) {
-    const std::int32_t raw = static_cast<std::int32_t>(gguf_read_u32(rd));
+    const auto raw = static_cast<std::int32_t>(gguf_read_u32(rd));
 
     if (raw < 0 || raw > static_cast<std::int32_t>(gguf_type::Float64)) {
         throw std::runtime_error("gguf: invalid value type");

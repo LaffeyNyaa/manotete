@@ -75,8 +75,8 @@ bool notice_live(const play_notice &notice) {
 void advance_notice(play_notice &notice, float dt) {
     switch (notice.current_phase) {
     case notice_phase::FadeIn:
-        notice.alpha = engine::core::approach(notice.alpha,
-                                              {1.0f, notice_fade_in_speed}, dt);
+        notice.alpha = engine::core::approach(
+            notice.alpha, {.target = 1.0f, .speed = notice_fade_in_speed}, dt);
 
         if (notice.alpha >= 1.0f) {
             notice.current_phase = notice_phase::Hold;
@@ -96,7 +96,7 @@ void advance_notice(play_notice &notice, float dt) {
 
     case notice_phase::FadeOut:
         notice.alpha = engine::core::approach(
-            notice.alpha, {0.0f, notice_fade_out_speed}, dt);
+            notice.alpha, {.target = 0.0f, .speed = notice_fade_out_speed}, dt);
 
         if (notice.alpha <= 0.0f) {
             notice.current_phase = notice_phase::Done;
@@ -162,8 +162,10 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     next_y += box_height + notice_gap;
 
-    const rect box{(static_cast<float>(frame.dp_width) - box_width) * 0.5f,
-                   notice.y, box_width, box_height};
+    const rect box{.x = (static_cast<float>(frame.dp_width) - box_width) * 0.5f,
+                   .y = notice.y,
+                   .w = box_width,
+                   .h = box_height};
 
     frame.draw->fill_rounded(
         box, engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92f),
@@ -174,8 +176,10 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
         engine::ui::uniform_corners(engine::ui::theme::card_radius),
         engine::ui::theme::stroke);
 
-    const rect inner_box{box.x + notice_padding_x, box.y + notice_padding_y,
-                         inner_width, text_height};
+    const rect inner_box{.x = box.x + notice_padding_x,
+                         .y = box.y + notice_padding_y,
+                         .w = inner_width,
+                         .h = text_height};
 
     frame.text->draw(*frame.draw, notice.text, inner_box, style);
 }

@@ -63,14 +63,14 @@ void republish_resource(server_state &state, const resource_read &job) {
             state.resource_find(entry.hash.data());
 
         message_catalog_entry message{};
-        std::memcpy(message.hash, entry.hash.data(), hash_size);
+        std::memcpy(message.hash.data(), entry.hash.data(), hash_size);
         message.size = entry.size;
         message.owner = entry.owner;
         message.kind = entry.kind;
 
         message.available = resource != nullptr && resource->available ? 1 : 0;
 
-        wire_copy(message.rel, sizeof(message.rel), entry.rel);
+        wire_copy(message.rel, entry.rel);
         state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
     }
 
@@ -164,7 +164,7 @@ bool submit_resource_read(server_state &state, server_peer &peer,
                 job->matched = false;
             }
 
-            const std::lock_guard<std::mutex> lock(state_ptr->reads_mutex);
+            const std::scoped_lock lock(state_ptr->reads_mutex);
 
             state_ptr->reads_done.push_back(job);
         } catch (...) {
@@ -233,7 +233,7 @@ void server_state::handle_resource_need(server_peer &peer,
         return;
     }
 
-    server_resource *resource = resource_find(need.hash);
+    server_resource *resource = resource_find(need.hash.data());
 
     if (resource == nullptr) {
         return;
@@ -241,7 +241,7 @@ void server_state::handle_resource_need(server_peer &peer,
 
     const bool already_queued = std::ranges::any_of(
         peer.transfers, [&need](const server_transfer &transfer) {
-            return hash_equals(transfer.hash.data(), need.hash);
+            return hash_equals(transfer.hash.data(), need.hash.data());
         });
 
     if (already_queued) {
@@ -256,7 +256,7 @@ void server_state::handle_resource_need(server_peer &peer,
 
     /** The client repeats its need every frame until the first chunk arrives,
         so the transfer just queued must not be queued again meanwhile. */
-    if (transfer_recent(peer, need.hash, now)) {
+    if (transfer_recent(peer, need.hash.data(), now)) {
         return;
     }
 
@@ -278,7 +278,7 @@ void server_state::handle_resource_need(server_peer &peer,
     }
 
     std::array<std::uint8_t, hash_size> hash{};
-    std::memcpy(hash.data(), need.hash, hash_size);
+    std::memcpy(hash.data(), need.hash.data(), hash_size);
 
     std::size_t peer_reads = 0;
 
@@ -305,7 +305,7 @@ void server_state::collect_reads() {
     std::vector<std::shared_ptr<resource_read>> done;
 
     {
-        const std::lock_guard<std::mutex> lock(reads_mutex);
+        const std::scoped_lock lock(reads_mutex);
         done.swap(reads_done);
     }
 

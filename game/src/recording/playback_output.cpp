@@ -51,7 +51,7 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
 
     const std::array<float, 3> silence{};
     std::array<float, 3> position = silence;
-    play::voice_context context = {scene, false};
+    play::voice_context context = {.scene = scene, .indoor_echo = false};
 
     if (scene >= 0 &&
         static_cast<std::size_t>(scene) < room.map.scenes.size()) {
@@ -59,7 +59,7 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
             room.map.scenes[static_cast<std::size_t>(scene)];
 
         position = source_scene.position;
-        context = {scene, source_scene.indoor_echo};
+        context = {.scene = scene, .indoor_echo = source_scene.indoor_echo};
     }
 
     const engine::media::voice_pose source = {

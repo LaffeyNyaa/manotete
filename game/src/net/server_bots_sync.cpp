@@ -41,7 +41,6 @@ const server_catalog_entry *catalog_find(const server_state &state,
 bool catalog_available(const server_state &state,
                        const server_catalog_entry &entry) {
     const server_resource *resource = state.resource_find(entry.hash.data());
-
     return resource != nullptr && resource->available;
 }
 
@@ -50,7 +49,6 @@ bool catalog_available(const server_state &state,
 bool catalog_rel_available(const server_state &state, std::uint32_t owner,
                            std::string_view rel) {
     const server_catalog_entry *entry = catalog_find(state, owner, rel);
-
     return entry != nullptr && catalog_available(state, *entry);
 }
 
@@ -126,18 +124,15 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
 } // namespace
 
 void bot_refresh_identity(server_bot &bot) {
-    wire_copy(bot.info.character_id, sizeof(bot.info.character_id),
-              bot.character_id);
+    wire_copy(bot.info.character_id, bot.character_id);
 
-    wire_copy(bot.info.character_name, sizeof(bot.info.character_name),
-              bot.character_name);
+    wire_copy(bot.info.character_name, bot.character_name);
 
     bot.info.color[0] = bot.color[0];
     bot.info.color[1] = bot.color[1];
     bot.info.color[2] = bot.color[2];
 
-    wire_copy(bot.info.nickname, sizeof(bot.info.nickname),
-              bot_display_name(bot));
+    wire_copy(bot.info.nickname, bot_display_name(bot));
 }
 
 server_role *bot_held_role(server_state &state, const server_bot &bot) {
@@ -165,7 +160,7 @@ void bot_take_role(server_state &state, server_bot &bot, server_role &role) {
 
     for (const server_history_line &line : role.history) {
         bot_push_entry(state, bot, bot_entry_kind::Heard,
-                       {line.name, line.text});
+                       {.speaker = line.name, .text = line.text});
     }
 }
 
@@ -232,8 +227,7 @@ void bot_publish_character(server_state &state,
                         const engine::core::sha256_digest digest =
                             engine::core::sha256_file(file.path);
 
-                        std::copy(digest.begin(), digest.end(),
-                                  file.digest.begin());
+                        std::ranges::copy(digest, file.digest.begin());
 
                         file.size = static_cast<std::uint32_t>(*size);
                         file.ok = true;
@@ -247,7 +241,7 @@ void bot_publish_character(server_state &state,
                 }
             }
 
-            const std::lock_guard<std::mutex> lock(room->bot_publish_mutex);
+            const std::scoped_lock lock(room->bot_publish_mutex);
             room->bot_publish_done.push_back(std::move(batch));
         })) {
         return;
@@ -258,7 +252,7 @@ void collect_bot_publishes(server_state &state) {
     std::deque<bot_publish_batch> done;
 
     {
-        const std::lock_guard<std::mutex> lock(state.bot_publish_mutex);
+        const std::scoped_lock lock(state.bot_publish_mutex);
         done.swap(state.bot_publish_done);
     }
 

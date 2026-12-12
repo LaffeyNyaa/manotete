@@ -47,13 +47,11 @@ void close_modal(core::state &game) {
 
     if (script_export::settings_open(game)) {
         script_export::close_settings(game);
-
         return;
     }
 
     if (online_api_dialog::is_open(state.online_api)) {
         online_api_dialog::close(state.online_api);
-
         return;
     }
 

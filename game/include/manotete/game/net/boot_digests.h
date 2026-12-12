@@ -15,9 +15,9 @@ struct boot_hash_slot {
 struct boot_digests {
     std::unordered_map<std::string, engine::core::sha256_digest> by_path;
 
-    const engine::core::sha256_digest *find(const std::string &path) const {
+    [[nodiscard]] const engine::core::sha256_digest *
+    find(const std::string &path) const {
         const auto entry = by_path.find(path);
-
         return entry != by_path.end() ? &entry->second : nullptr;
     }
 };

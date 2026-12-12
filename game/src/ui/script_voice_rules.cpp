@@ -82,9 +82,9 @@ bool line_can_generate(const core::state &game, const data::script_line &line) {
 
     const bool speakable = character != nullptr &&
                            assets::voice_source_available(
-
-                               {game.settings.online_tts_provider,
-                                character->voice, character->fish_audio_voice});
+                               {.provider = game.settings.online_tts_provider,
+                                .sample = character->voice,
+                                .reference_id = character->fish_audio_voice});
 
     return line_generatable(!line.voice.empty() || line.voice_ready, speakable,
                             line.text);
@@ -111,12 +111,10 @@ speech_plan plan_speech(const data::character &speaker, std::string_view text) {
                         return !term.source.empty() &&
                                text.find(term.source) != std::string_view::npos;
                     }) |
-
                     std::views::transform([](const data::term &entry) {
-                        return engine::inference::term{entry.source,
-                                                       entry.target};
+                        return engine::inference::term{.source = entry.source,
+                                                       .target = entry.target};
                     }),
-
                 std::back_inserter(plan.terms));
 
             return plan;

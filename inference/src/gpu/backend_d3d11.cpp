@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -26,14 +27,14 @@ struct d3d11 {
     ID3D11Buffer *staging;
     std::size_t staging_bytes;
     std::size_t adapter_total;
-    char adapter_description[128];
+    std::array<char, 128> adapter_description{};
     UINT adapter_vendor;
     UINT adapter_device;
     UINT adapter_revision;
     unsigned long long adapter_memory;
 };
 
-constexpr D3D_FEATURE_LEVEL feature_levels[] = {
+constexpr std::array<D3D_FEATURE_LEVEL, 1> feature_levels = {
     D3D_FEATURE_LEVEL_11_1,
 };
 
@@ -79,11 +80,11 @@ bool snapshot_adapter(d3d11 *d3d) {
         d3d->adapter_memory = desc.DedicatedVideoMemory;
 
         WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1,
-                            d3d->adapter_description,
+                            d3d->adapter_description.data(),
                             static_cast<int>(sizeof(d3d->adapter_description)),
                             nullptr, nullptr);
 
-        d3d->adapter_description[sizeof(d3d->adapter_description) - 1] = '\0';
+        d3d->adapter_description[d3d->adapter_description.size() - 1] = '\0';
     }
 
     release(adapter1);
@@ -127,15 +128,16 @@ bool pick_adapter(IDXGIFactory1 *factory, IDXGIAdapter1 **out_adapter) {
 bool create_context(d3d11 *d3d) {
     IDXGIFactory1 *factory = nullptr;
     IDXGIAdapter1 *adapter = nullptr;
-    D3D_FEATURE_LEVEL granted = D3D_FEATURE_LEVEL(0);
+    auto granted = D3D_FEATURE_LEVEL_11_1;
     bool ok = false;
 
     if (SUCCEEDED(CreateDXGIFactory1(iid_of<IDXGIFactory1>(),
                                      reinterpret_cast<void **>(&factory))) &&
         pick_adapter(factory, &adapter) &&
-        SUCCEEDED(D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-                                    0, feature_levels, 1, D3D11_SDK_VERSION,
-                                    &d3d->device, &granted, &d3d->context)) &&
+        SUCCEEDED(D3D11CreateDevice(
+            adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, feature_levels.data(),
+            static_cast<UINT>(feature_levels.size()), D3D11_SDK_VERSION,
+            &d3d->device, &granted, &d3d->context)) &&
         granted >= D3D_FEATURE_LEVEL_11_1) {
         ok = true;
     }
@@ -149,9 +151,10 @@ bool create_context(d3d11 *d3d) {
     release(factory);
 
     if (!ok &&
-        SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0,
-                                    feature_levels, 1, D3D11_SDK_VERSION,
-                                    &d3d->device, &granted, &d3d->context)) &&
+        SUCCEEDED(D3D11CreateDevice(
+            nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, feature_levels.data(),
+            static_cast<UINT>(feature_levels.size()), D3D11_SDK_VERSION,
+            &d3d->device, &granted, &d3d->context)) &&
         granted >= D3D_FEATURE_LEVEL_11_1) {
         ok = true;
     }
@@ -455,10 +458,15 @@ void kernel_destroy(backend_state *state, void *kernel) {
 bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
               std::uint32_t gy, std::uint32_t gz, const param_block *params,
               const binding_ref *refs, std::size_t count) {
-    static ID3D11UnorderedAccessView *const null_uavs[8] = {nullptr};
-    static ID3D11ShaderResourceView *const null_srvs[8] = {nullptr};
+    static constexpr std::array<ID3D11UnorderedAccessView *, 8> null_uavs = {
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    };
 
-    static constexpr UINT null_counts[8] = {
+    static constexpr std::array<ID3D11ShaderResourceView *, 8> null_srvs = {
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    };
+
+    static constexpr std::array<UINT, 8> null_counts = {
         0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
         0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
     };
@@ -492,7 +500,7 @@ bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
             ID3D11UnorderedAccessView *uav = buffer->uav;
 
             d3d->context->CSSetUnorderedAccessViews(refs[i].slot, 1, &uav,
-                                                    null_counts);
+                                                    null_counts.data());
         }
     }
 
@@ -501,8 +509,10 @@ bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
 
     d3d->context->Dispatch(gx, gy, gz);
 
-    d3d->context->CSSetUnorderedAccessViews(0, 8, null_uavs, null_counts);
-    d3d->context->CSSetShaderResources(0, 8, null_srvs);
+    d3d->context->CSSetUnorderedAccessViews(0, 8, null_uavs.data(),
+                                            null_counts.data());
+
+    d3d->context->CSSetShaderResources(0, 8, null_srvs.data());
     d3d->context->CSSetShader(nullptr, nullptr, 0);
 
     return true;
@@ -520,38 +530,44 @@ std::size_t adapter_total_bytes(const backend_state *state) {
 void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
     const auto *d3d = static_cast<const d3d11 *>(state->platform);
 
-    *out_hash = hash({d3d->adapter_description,
-                      std::strlen(d3d->adapter_description), *out_hash});
-
     *out_hash =
-        hash({&d3d->adapter_vendor, sizeof(d3d->adapter_vendor), *out_hash});
+        hash(hash_input{.data = d3d->adapter_description.data(),
+                        .size = std::strlen(d3d->adapter_description.data()),
+                        .seed = *out_hash});
 
-    *out_hash =
-        hash({&d3d->adapter_device, sizeof(d3d->adapter_device), *out_hash});
+    *out_hash = hash(hash_input{.data = &d3d->adapter_vendor,
+                                .size = sizeof(d3d->adapter_vendor),
+                                .seed = *out_hash});
 
-    *out_hash = hash(
-        {&d3d->adapter_revision, sizeof(d3d->adapter_revision), *out_hash});
+    *out_hash = hash(hash_input{.data = &d3d->adapter_device,
+                                .size = sizeof(d3d->adapter_device),
+                                .seed = *out_hash});
 
-    *out_hash =
-        hash({&d3d->adapter_memory, sizeof(d3d->adapter_memory), *out_hash});
+    *out_hash = hash(hash_input{.data = &d3d->adapter_revision,
+                                .size = sizeof(d3d->adapter_revision),
+                                .seed = *out_hash});
+
+    *out_hash = hash(hash_input{.data = &d3d->adapter_memory,
+                                .size = sizeof(d3d->adapter_memory),
+                                .seed = *out_hash});
 }
 } // namespace
 
 constexpr backend backend_ops = {
-    backend_create,
-    backend_destroy,
-    buffer_create,
-    buffer_destroy,
-    buffer_upload,
-    buffer_download,
-    kernel_compile,
-    kernel_destroy,
-    nullptr,
-    nullptr,
-    dispatch,
-    device_lost,
-    adapter_total_bytes,
-    fingerprint,
-    false,
+    .create = backend_create,
+    .destroy = backend_destroy,
+    .buffer_create = buffer_create,
+    .buffer_destroy = buffer_destroy,
+    .buffer_upload = buffer_upload,
+    .buffer_download = buffer_download,
+    .kernel_compile = kernel_compile,
+    .kernel_destroy = kernel_destroy,
+    .kernel_binary_export = nullptr,
+    .kernel_binary_import = nullptr,
+    .dispatch = dispatch,
+    .device_lost = device_lost,
+    .adapter_total_bytes = adapter_total_bytes,
+    .fingerprint = fingerprint,
+    .supports_slot_alias = false,
 };
 } // namespace manotete::inference::gpu

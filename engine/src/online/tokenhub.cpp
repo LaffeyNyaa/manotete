@@ -1,6 +1,7 @@
 #include "manotete/engine/online/tokenhub.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <ranges>
@@ -26,19 +27,19 @@ struct language_code {
     std::string_view code;
 };
 
-constexpr language_code language_codes[] = {
-    {"Chinese", "zh"},
-    {"English", "en"},
-    {"German", "de"},
-    {"Italian", "it"},
-    {"Portuguese", "pt"},
-    {"Spanish", "es"},
-    {"Japanese", "ja"},
-    {"Korean", "ko"},
-    {"French", "fr"},
-    {"Russian", "ru"},
-    {"Traditional Chinese", "zh-TR"},
-};
+constexpr std::array<language_code, 11> language_codes = {{
+    {.name = "Chinese", .code = "zh"},
+    {.name = "English", .code = "en"},
+    {.name = "German", .code = "de"},
+    {.name = "Italian", .code = "it"},
+    {.name = "Portuguese", .code = "pt"},
+    {.name = "Spanish", .code = "es"},
+    {.name = "Japanese", .code = "ja"},
+    {.name = "Korean", .code = "ko"},
+    {.name = "French", .code = "fr"},
+    {.name = "Russian", .code = "ru"},
+    {.name = "Traditional Chinese", .code = "zh-TR"},
+}};
 
 std::string target_code(std::string_view language) {
     const auto entry = std::ranges::find_if(
@@ -141,7 +142,6 @@ bool tokenhub_client::translate(const translation_call &call,
                 impl_->http,
                 request_detail::json_request(
                     {.base_url = base_url, .path = translation_path},
-
                     call.api_key, body),
                 cancelled);
 

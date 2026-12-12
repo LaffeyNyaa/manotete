@@ -39,7 +39,7 @@ class replay_history {
 
     /** Whether one recorded utterance exists in the package; a line without
         utterance ids, or with a removed voice file, cannot play. */
-    bool available(std::uint32_t utterance) const;
+    [[nodiscard]] bool available(std::uint32_t utterance) const;
 
     /** Decodes the utterance as needed, replacing any history utterance already
         playing. */
@@ -49,7 +49,7 @@ class replay_history {
     void stop();
 
     /** True while a history utterance sounds or waits for its decode. */
-    bool playing() const;
+    [[nodiscard]] bool playing() const;
 
     /** Consumes one finished decode that belongs to the history panel. */
     void accept(voice_decode_result &result);

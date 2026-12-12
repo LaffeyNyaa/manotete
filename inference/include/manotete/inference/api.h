@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -13,8 +14,8 @@ struct manotete_inference;
 
 /** A phrase and the wording the game prefers instead of it. */
 struct manotete_inference_term {
-    char source[256];
-    char target[256];
+    std::array<char, 256> source;
+    std::array<char, 256> target;
 };
 
 extern "C" {

@@ -27,8 +27,7 @@ player make_player(std::uint32_t id, std::string_view character_name,
     member.info.in_game = 1;
     member.info.bot = bot ? 1 : 0;
 
-    wire_copy(member.info.character_name, sizeof(member.info.character_name),
-              character_name);
+    wire_copy(member.info.character_name, character_name);
 
     return member;
 }
@@ -43,8 +42,8 @@ struct line_words {
 message_history_line make_line(const line_words &words, bool bot,
                                bool voiced = false) {
     message_history_line line{};
-    wire_copy(line.name, sizeof(line.name), words.name);
-    wire_copy(line.text, sizeof(line.text), words.text);
+    wire_copy(line.name, words.name);
+    wire_copy(line.text, words.text);
     line.bot = bot ? 1 : 0;
     line.voiced = voiced ? 1 : 0;
     return line;
@@ -70,8 +69,9 @@ room chat_room() {
 TEST_CASE("room history merges a run and splits it on a marker change",
           "[play]") {
     SECTION("restored lines sharing a name and marker merge") {
-        const std::array lines{make_line({"Hiro", "one"}, true),
-                               make_line({"Hiro", "two"}, true)};
+        const std::array lines{
+            make_line({.name = "Hiro", .text = "one"}, true),
+            make_line({.name = "Hiro", .text = "two"}, true)};
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 1);
@@ -80,8 +80,9 @@ TEST_CASE("room history merges a run and splits it on a marker change",
     }
 
     SECTION("a different marker or voice state splits the run") {
-        const std::array lines{make_line({"Hiro", "one"}, false),
-                               make_line({"Hiro", "two"}, true, true)};
+        const std::array lines{
+            make_line({.name = "Hiro", .text = "one"}, false),
+            make_line({.name = "Hiro", .text = "two"}, true, true)};
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 2);

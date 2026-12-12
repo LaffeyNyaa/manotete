@@ -26,7 +26,6 @@ constexpr float preview_black_hold = 1.0f;
 std::size_t total_lines(const data::script_document &script) {
     return std::accumulate(
         script.scenes.begin(), script.scenes.end(), std::size_t{0},
-
         [](std::size_t total, const data::script_scene_entry &scene) {
             return total + scene.lines.size();
         });
@@ -117,7 +116,6 @@ void begin_script_preview(core::state &game, bool scene_only) {
             script->scenes.begin() +
                 static_cast<std::ptrdiff_t>(state.scene_index),
             std::size_t{0},
-
             [](std::size_t total, const data::script_scene_entry &scene) {
                 return total + scene.lines.size();
             });
@@ -204,7 +202,6 @@ void advance_script_preview(core::state &game) {
 
     if (state.preview_line + 1 >= state.preview_end) {
         end_script_preview(game);
-
         return;
     }
 
@@ -238,9 +235,11 @@ void draw_script_preview_black(core::state &game) {
 
     frame.draw->fill(
         frame.viewport,
-        engine::ui::color{
-            0, 0, 0,
-            static_cast<std::uint8_t>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f)});
+        engine::ui::color{.r = 0,
+                          .g = 0,
+                          .b = 0,
+                          .a = static_cast<std::uint8_t>(
+                              std::clamp(alpha, 0.0f, 1.0f) * 255.0f)});
 }
 
 void update_preview_black(core::state &game, script_state &state, float delta) {

@@ -52,7 +52,7 @@ void session::send_chat(const std::string &text, data::tts_tone tone) {
     }
 
     message_chat chat{};
-    wire_copy(chat.text, sizeof(chat.text), text);
+    wire_copy(chat.text, text);
     chat.tone = static_cast<std::uint8_t>(tone);
     send_chat_message(*this, chat);
 }
@@ -86,7 +86,7 @@ void session::send_expression(std::uint32_t index) {
 void session::send_admin_login(const std::string &password) {
     message_admin_login login;
     std::memset(&login, 0, sizeof(login));
-    wire_copy(login.password, sizeof(login.password), password);
+    wire_copy(login.password, password);
     client_send(*this, msg::AdminLogin, &login, sizeof(login));
 }
 
@@ -117,7 +117,7 @@ void session::submit_preset(std::size_t index) {
     }
 
     message_chat chat{};
-    wire_copy(chat.text, sizeof(chat.text), preset.text);
+    wire_copy(chat.text, preset.text);
     chat.tone = static_cast<std::uint8_t>(data::tts_tone::Default);
     chat.preset = static_cast<std::uint8_t>(index + 1);
     chat.preset_voiced = preset.voice.empty() ? 0 : 1;

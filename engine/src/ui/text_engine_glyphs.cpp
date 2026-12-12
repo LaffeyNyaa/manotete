@@ -30,19 +30,19 @@ text_engine_state make_text_engine_state(gpu::renderer &target) {
     const int workers = std::clamp(
         static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 4);
 
-    return text_engine_state{text_rasterizer(fonts),
-                             text_atlas(target),
-                             text_prebaker(workers, fonts),
-                             {},
+    return text_engine_state{.rasterizer = text_rasterizer(fonts),
+                             .atlas = text_atlas(target),
+                             .prebaker = text_prebaker(workers, fonts),
+                             .glyphs = {},
 
-                             {},
-                             {},
+                             .layouts = {},
+                             .prebake_codepoints = {},
 
-                             1.0f,
-                             0,
-                             0,
-                             0,
-                             false};
+                             .scale = 1.0f,
+                             .prebake_total = 0,
+                             .prebake_done = 0,
+                             .layout_clock = 0,
+                             .atlas_full = false};
 }
 
 text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
@@ -92,7 +92,7 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
     state.atlas.upload(slot, baked.texel_width, baked.texel_height,
                        baked.texels.data());
 
-    const float size = static_cast<float>(text_atlas::page_size);
+    const auto size = static_cast<float>(text_atlas::page_size);
 
     glyph.page = slot.page;
     glyph.u0 = static_cast<float>(slot.x) / size;
@@ -107,7 +107,6 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
 
     if (placeholder != nullptr) {
         *placeholder = std::move(glyph);
-
         return *placeholder;
     }
 
@@ -197,7 +196,7 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds) {
                 std::chrono::steady_clock::now() - started)
                 .count();
 
-        if (elapsed >= static_cast<long long>(budget_microseconds)) {
+        if (std::cmp_greater_equal(elapsed, budget_microseconds)) {
             break;
         }
     }
@@ -216,8 +215,8 @@ void queue_prebake(text_engine_state &state) {
         offset += decoded.length;
     }
 
-    std::sort(queue.begin(), queue.end());
-    queue.erase(std::unique(queue.begin(), queue.end()), queue.end());
+    std::ranges::sort(queue);
+    queue.erase(std::ranges::unique(queue).begin(), queue.end());
 
     state.prebake_total = 0;
     state.prebake_done = 0;

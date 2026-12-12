@@ -98,7 +98,10 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
             REQUIRE(script.line_add(0, "hi") == 0);
             script_line &line = script.scenes[0].lines[0];
             line.voice = "scripts/Story/voices/s001_l001.mp3";
-            line.actors.push_back({"Yuki", "smile"});
+
+            line.actors.push_back(
+                {.character_id = "Yuki", .expression = "smile"});
+
             REQUIRE(data.script_save(script));
         }
 

@@ -49,7 +49,8 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
         146.0f,
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
 
-    const rect back_box{page_padding_x, 12.0f, back_width, 40.0f};
+    const rect back_box{
+        .x = page_padding_x, .y = 12.0f, .w = back_width, .h = 40.0f};
 
     if (chrome_button(frame, widget_key("script-back"), back_box,
                       engine::i18n::tr(engine::i18n::key::commonBack), alpha)) {
@@ -61,8 +62,9 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
     const std::string_view title =
         engine::i18n::tr(engine::i18n::key::scriptEditorTitle);
 
-    frame.draw->fill({title_left, back_box.y, 3.0f, back_box.h},
-                     engine::ui::theme::accent.scaled_alpha(alpha));
+    frame.draw->fill(
+        {.x = title_left, .y = back_box.y, .w = 3.0f, .h = back_box.h},
+        engine::ui::theme::accent.scaled_alpha(alpha));
 
     const text_style style = make_text_style(
         26, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -71,8 +73,10 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
     const float title_width = frame.text->measure(title, style);
 
     frame.text->draw(*frame.draw, title,
-                     {title_left + 13.0f, back_box.y, title_width, back_box.h},
-
+                     {.x = title_left + 13.0f,
+                      .y = back_box.y,
+                      .w = title_width,
+                      .h = back_box.h},
                      style);
 
     right_edge = title_left + 13.0f + title_width;
@@ -122,18 +126,19 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         enabled[1] = scene_count > 0;
         enabled[2] = scene_count > 0;
         enabled[3] = scene_count > 0;
-        enabled[4] = bool(scene_count > 0 && index > 0);
-        enabled[5] = bool(scene_count > 0 && index + 1 < scene_count);
+        enabled[4] = (scene_count > 0 && index > 0);
+        enabled[5] = (scene_count > 0 && index + 1 < scene_count);
     } else {
         enabled[0] = script != nullptr && scene != nullptr;
         enabled[1] = line_count > 0;
         enabled[2] = line_count > 0;
         enabled[3] = line_count > 0;
-        enabled[4] = bool(line_count > 0 && index > 0);
-        enabled[5] = bool(line_count > 0 && index + 1 < line_count);
+        enabled[4] = (line_count > 0 && index > 0);
+        enabled[5] = (line_count > 0 && index + 1 < line_count);
     }
 
-    const float nav_width = button_width(frame, "<", {18, 10.0f});
+    const float nav_width =
+        button_width(frame, "<", {.size = 18, .padding = 10.0f});
 
     const text_style readout_style = make_text_style(
         18, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -143,10 +148,10 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
     std::array<float, 6> op_widths{};
 
-    std::ranges::transform(op_labels, op_widths.begin(),
-                           [&frame](std::string_view label) {
-                               return button_width(frame, label, {15, 10.0f});
-                           });
+    std::ranges::transform(
+        op_labels, op_widths.begin(), [&frame](std::string_view label) {
+            return button_width(frame, label, {.size = 15, .padding = 10.0f});
+        });
 
     const float total = 6.0f + nav_width + 6.0f + readout_width + 12.0f + 6.0f +
                         nav_width +
@@ -160,9 +165,8 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
     if (chrome_button(frame,
                       widget_key("script-scene-prev", scene_row ? 0u : 1u),
-                      {x, y, nav_width, nav_height}, "<", alpha, false, false,
-
-                      index > 0)) {
+                      {.x = x, .y = y, .w = nav_width, .h = nav_height}, "<",
+                      alpha, false, false, index > 0)) {
         if (scene_row) {
             --state.scene_index;
             state.line_index = 0;
@@ -177,8 +181,10 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     x += nav_width + 6.0f;
 
     frame.text->draw(*frame.draw, readout,
-                     {x + readout_indent, y + 3.0f, readout_width, bar_height},
-
+                     {.x = x + readout_indent,
+                      .y = y + 3.0f,
+                      .w = readout_width,
+                      .h = bar_height},
                      readout_style);
 
     x += readout_width + 12.0f;
@@ -189,9 +195,9 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         const widget_id id =
             widget_key("script-op", item + (scene_row ? 0u : 8u));
 
-        if (chrome_button(frame, id, {x, y, width, bar_height}, op_labels[item],
-
-                          alpha, false, false, enabled[item], 15)) {
+        if (chrome_button(
+                frame, id, {.x = x, .y = y, .w = width, .h = bar_height},
+                op_labels[item], alpha, false, false, enabled[item], 15)) {
             if (scene_row) {
                 run_scene_op(game, ops[item]);
             } else {
@@ -202,11 +208,10 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         x += width + 6.0f;
     }
 
-    if (chrome_button(frame,
-                      widget_key("script-scene-next", scene_row ? 0u : 1u),
-                      {x + 6.0f, y, nav_width, nav_height}, ">", alpha, false,
-
-                      false, count > 0 && index + 1 < count)) {
+    if (chrome_button(
+            frame, widget_key("script-scene-next", scene_row ? 0u : 1u),
+            {.x = x + 6.0f, .y = y, .w = nav_width, .h = nav_height}, ">",
+            alpha, false, false, count > 0 && index + 1 < count)) {
         if (scene_row) {
             ++state.scene_index;
             state.line_index = 0;
@@ -228,8 +233,9 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     frame.draw->fill(
         bar, engine::ui::theme::panel.with_alpha(0xE8).scaled_alpha(alpha));
 
-    frame.draw->fill({bar.x, bar.bottom() - 1.0f, bar.w, 1.0f},
-                     engine::ui::theme::border.scaled_alpha(alpha));
+    frame.draw->fill(
+        {.x = bar.x, .y = bar.bottom() - 1.0f, .w = bar.w, .h = 1.0f},
+        engine::ui::theme::border.scaled_alpha(alpha));
 
     float right_edge = 0.0f;
     draw_back_and_title(game, frame, alpha, right_edge);
@@ -283,7 +289,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     const float stop_width = button_width(
         frame, engine::i18n::tr(engine::i18n::key::scriptStopPreview));
 
-    const rect scene_button{buttons_left, 14.0f, preview_width, row_height};
+    const rect scene_button{
+        .x = buttons_left, .y = 14.0f, .w = preview_width, .h = row_height};
 
     if (chrome_button(frame, widget_key("script-preview-scene"), scene_button,
                       preview_scene_label, alpha, false, false,
@@ -291,8 +298,10 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
         begin_script_preview(game, true);
     }
 
-    const rect script_button{scene_button.right() + button_gap, 14.0f,
-                             preview_width, row_height};
+    const rect script_button{.x = scene_button.right() + button_gap,
+                             .y = 14.0f,
+                             .w = preview_width,
+                             .h = row_height};
 
     if (chrome_button(frame, widget_key("script-preview-script"), script_button,
                       preview_script_label, alpha, false, false,
@@ -301,8 +310,10 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (export_supported) {
-        const rect export_button{script_button.right() + button_gap, 14.0f,
-                                 preview_width, row_height};
+        const rect export_button{.x = script_button.right() + button_gap,
+                                 .y = 14.0f,
+                                 .w = preview_width,
+                                 .h = row_height};
 
         if (chrome_button(frame, widget_key("script-export-video"),
                           export_button, export_label, alpha, false, false,
@@ -312,11 +323,13 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (preview) {
-        const rect stop_button{(export_supported
-                                    ? script_button.right() + button_gap +
-                                          preview_width + button_gap
-                                    : script_button.right() + button_gap),
-                               14.0f, stop_width, row_height};
+        const rect stop_button{.x = (export_supported
+                                         ? script_button.right() + button_gap +
+                                               preview_width + button_gap
+                                         : script_button.right() + button_gap),
+                               .y = 14.0f,
+                               .w = stop_width,
+                               .h = row_height};
 
         if (chrome_button(
                 frame, widget_key("script-preview-stop"), stop_button,
@@ -329,8 +342,10 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     saved_style.tint =
         engine::ui::theme::secondary.scaled_alpha(alpha * state.saved.current);
 
-    frame.text->draw(*frame.draw, saved,
-                     {saved_left, 14.0f, saved_width, row_height}, saved_style);
+    frame.text->draw(
+        *frame.draw, saved,
+        {.x = saved_left, .y = 14.0f, .w = saved_width, .h = row_height},
+        saved_style);
 }
 
 void draw_bars(core::state &game, frame_state &frame, script_state &state,
@@ -340,8 +355,9 @@ void draw_bars(core::state &game, frame_state &frame, script_state &state,
     frame.draw->fill(
         bar, engine::ui::theme::panel.with_alpha(0xE8).scaled_alpha(alpha));
 
-    frame.draw->fill({bar.x, bar.bottom() - 1.0f, bar.w, 1.0f},
-                     engine::ui::theme::border.scaled_alpha(alpha));
+    frame.draw->fill(
+        {.x = bar.x, .y = bar.bottom() - 1.0f, .w = bar.w, .h = 1.0f},
+        engine::ui::theme::border.scaled_alpha(alpha));
 
     draw_bar_row(game, frame, state, alpha, bar.y + 8.0f, true);
     draw_bar_row(game, frame, state, alpha, bar.y + 56.0f, false);

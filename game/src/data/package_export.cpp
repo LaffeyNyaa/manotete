@@ -24,13 +24,13 @@ void add_asset(std::vector<std::string> &paths, const std::string &relative) {
         return;
     }
 
-    if (std::find(paths.begin(), paths.end(), relative) == paths.end()) {
+    if (std::ranges::find(paths, relative) == paths.end()) {
         paths.push_back(relative);
     }
 }
 
 std::vector<std::uint8_t> to_bytes(const std::string &text) {
-    return std::vector<std::uint8_t>(text.begin(), text.end());
+    return {text.begin(), text.end()};
 }
 
 package_result success() {
@@ -64,8 +64,9 @@ package_result write_package(const std::string &output_path,
             return package_detail::fail(engine::i18n::key::packageErrorAsset);
         }
 
-        entries.push_back({std::string(package_detail::asset_prefix) + relative,
-                           std::move(bytes)});
+        entries.push_back(
+            {.name = std::string(package_detail::asset_prefix) + relative,
+             .bytes = std::move(bytes)});
 
         listed.push_back(relative);
     }
@@ -77,8 +78,9 @@ package_result write_package(const std::string &output_path,
     manifest["name"] = identity.name;
     manifest["assets"] = std::move(listed);
 
-    entries.insert(entries.begin(), {std::string(package_detail::manifest_name),
-                                     to_bytes(manifest.dump(4))});
+    entries.insert(entries.begin(),
+                   {.name = std::string(package_detail::manifest_name),
+                    .bytes = to_bytes(manifest.dump(4))});
 
     if (engine::platform::file::is_content_uri(output_path)) {
         const std::string temporary =
@@ -132,7 +134,9 @@ package_result export_entity(const store &data, const std::string &root,
         add_asset(asset_paths, relative);
     }
 
-    return write_package(output_path, {kind_text, id, name}, asset_paths, data);
+    return write_package(output_path,
+                         {.kind_text = kind_text, .id = id, .name = name},
+                         asset_paths, data);
 }
 } // namespace
 

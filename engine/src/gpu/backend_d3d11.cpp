@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -52,14 +53,15 @@ class d3d11_backend final : public backend {
                         const std::uint8_t *pixels) override {
         static_cast<void>(frame_state);
 
-        return states_.texture_update(handle, format, {x, y, width, height},
-                                      pixels);
+        return states_.texture_update(
+            handle, format, {.x = x, .y = y, .width = width, .height = height},
+            pixels);
     }
 
     void begin_frame(state &frame_state, int pixel_width,
                      int pixel_height) override {
         use_frame(frame_state, pixel_width, pixel_height);
-        output_.clear_frame({pixel_width, pixel_height});
+        output_.clear_frame({.width = pixel_width, .height = pixel_height});
     }
 
     void use_frame(state &frame_state, int pixel_width,
@@ -70,7 +72,7 @@ class d3d11_backend final : public backend {
             return;
         }
 
-        pixel_size target = {pixel_width, pixel_height};
+        pixel_size target = {.width = pixel_width, .height = pixel_height};
 
         output_.target_size(target);
 
@@ -82,7 +84,6 @@ class d3d11_backend final : public backend {
     bool capture_begin(state &frame_state, int pixel_width,
                        int pixel_height) override {
         static_cast<void>(frame_state);
-
         return output_.capture_begin(pixel_width, pixel_height);
     }
 
@@ -107,7 +108,6 @@ class d3d11_backend final : public backend {
     bool capture_read(state &frame_state, std::vector<std::uint8_t> &pixels,
                       int &width, int &height) override {
         static_cast<void>(frame_state);
-
         return output_.capture_read(pixels, width, height);
     }
 
@@ -131,7 +131,7 @@ class d3d11_backend final : public backend {
         states_.use_pipeline(kind, width, height);
     }
 
-    void set_clip(state &frame_state, const float rect[4]) override {
+    void set_clip(state &frame_state, std::span<const float> rect) override {
         static_cast<void>(frame_state);
         states_.set_clip(rect);
     }
@@ -144,7 +144,7 @@ class d3d11_backend final : public backend {
     void bind_texture(state &frame_state, std::uint32_t slot,
                       std::uintptr_t handle) override {
         static_cast<void>(frame_state);
-        states_.bind_texture({slot, handle});
+        states_.bind_texture({.slot = slot, .handle = handle});
     }
 
     void draw(state &frame_state, std::size_t first_index,

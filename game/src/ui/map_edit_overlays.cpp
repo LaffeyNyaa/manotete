@@ -57,13 +57,13 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
                          bool assets_ready, const std::vector<float> &floors) {
     if (!assets_ready) {
         view.floor_open = false;
-
         return;
     }
 
-    const rect box{layout.canvas_inner.x + floor_left,
-                   layout.canvas_inner.y + floor_top, floor_width,
-                   engine::ui::row_height};
+    const rect box{.x = layout.canvas_inner.x + floor_left,
+                   .y = layout.canvas_inner.y + floor_top,
+                   .w = floor_width,
+                   .h = engine::ui::row_height};
 
     const widget_id id = widget_key("dd-floor");
     widget_state &state = frame.state(id);
@@ -110,19 +110,18 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
               engine::ui::theme::body_text, text_align::Center);
     }
 
-    frame.text->draw(
-        *frame.draw, glyph_down,
-
-        {box.right() - floor_arrow_right - floor_arrow_size,
-         box.y + floor_arrow_top, floor_arrow_size, floor_arrow_size},
-
-        engine::ui::make_text_style(engine::ui::theme::body_size,
-                                    engine::ui::theme::secondary,
-                                    text_align::Center, floor_arrow_size));
+    frame.text->draw(*frame.draw, glyph_down,
+                     {.x = box.right() - floor_arrow_right - floor_arrow_size,
+                      .y = box.y + floor_arrow_top,
+                      .w = floor_arrow_size,
+                      .h = floor_arrow_size},
+                     engine::ui::make_text_style(engine::ui::theme::body_size,
+                                                 engine::ui::theme::secondary,
+                                                 text_align::Center,
+                                                 floor_arrow_size));
 
     if (floors.empty()) {
         view.floor_open = false;
-
         return;
     }
 
@@ -137,7 +136,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         floors, std::back_inserter(options),
         [](float value) { return data::floor_label(value); });
 
-    dropdown_state floor_choice{view.floor_open, selected};
+    dropdown_state floor_choice{.open = view.floor_open, .selected = selected};
 
     const int picked = dropdown_animated(frame, id, box, options, floor_choice);
 
@@ -164,16 +163,16 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
                               editor.pan_y - editor::map_top) /
                             unit))};
 
-    frame.text->draw(
-        *frame.draw, text,
-
-        {layout.canvas_inner.right() - coordinates_right - coordinates_width,
-         layout.canvas_inner.y + coordinates_top, coordinates_width,
-         coordinates_height},
-
-        engine::ui::make_text_style(engine::ui::theme::small_size,
-                                    engine::ui::theme::secondary,
-                                    text_align::Right, coordinates_height));
+    frame.text->draw(*frame.draw, text,
+                     {.x = layout.canvas_inner.right() - coordinates_right -
+                           coordinates_width,
+                      .y = layout.canvas_inner.y + coordinates_top,
+                      .w = coordinates_width,
+                      .h = coordinates_height},
+                     engine::ui::make_text_style(engine::ui::theme::small_size,
+                                                 engine::ui::theme::secondary,
+                                                 text_align::Right,
+                                                 coordinates_height));
 }
 
 void draw_context_menu(core::state &game, frame_state &frame,
@@ -197,8 +196,10 @@ void draw_context_menu(core::state &game, frame_state &frame,
         std::clamp(editor.context_menu_y, 0.0f,
                    std::max(layout.canvas.h - menu_height, 0.0f));
 
-    const rect box{layout.canvas_inner.x + menu_left,
-                   layout.canvas_inner.y + menu_top, menu_width, menu_height};
+    const rect box{.x = layout.canvas_inner.x + menu_left,
+                   .y = layout.canvas_inner.y + menu_top,
+                   .w = menu_width,
+                   .h = menu_height};
 
     if (editor.context_menu_open && frame.mouse_pressed &&
         !box.contains(frame.mouse)) {
@@ -212,18 +213,20 @@ void draw_context_menu(core::state &game, frame_state &frame,
     const bool open = editor.context_menu_open;
     const float opacity = view.context_menu.current;
 
-    const rect new_item{
-        box.x + menu_padding + menu_border, box.y + menu_padding + menu_border,
-        menu_width - (menu_padding + menu_border) * 2.0f, menu_item_height};
+    const rect new_item{.x = box.x + menu_padding + menu_border,
+                        .y = box.y + menu_padding + menu_border,
+                        .w = menu_width - (menu_padding + menu_border) * 2.0f,
+                        .h = menu_item_height};
 
-    const rect delete_item{new_item.x,
-                           new_item.y + menu_item_height + menu_item_gap,
-                           new_item.w, menu_item_height};
+    const rect delete_item{.x = new_item.x,
+                           .y = new_item.y + menu_item_height + menu_item_gap,
+                           .w = new_item.w,
+                           .h = menu_item_height};
 
     data::map *target = &map_data;
 
-    frame.popups.push_back([&frame, &game, &editor, target, box, new_item,
-                            delete_item, has_delete, open, opacity] {
+    frame.popups.emplace_back([&frame, &game, &editor, target, box, new_item,
+                               delete_item, has_delete, open, opacity] {
         std::optional<input_block> menu_guard;
 
         if (!open) {
@@ -281,13 +284,13 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
         if (item(widget_key("menu-new-scene"), new_item,
                  tr(engine::i18n::key::mapNewScene))) {
-            const int index =
-                target->scene_add(std::string{tr(engine::i18n::key::sceneNew)},
+            const int index = target->scene_add(
+                std::string{tr(engine::i18n::key::sceneNew)},
 
-                                  {{editor.context_world_x, editor.floor_y,
-                                    editor.context_world_z},
+                {.position = {editor.context_world_x, editor.floor_y,
+                              editor.context_world_z},
 
-                                   0.0f});
+                 .yaw = 0.0f});
 
             if (index >= 0) {
                 game.data->map_save(*target);

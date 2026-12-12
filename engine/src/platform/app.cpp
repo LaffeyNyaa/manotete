@@ -119,7 +119,6 @@ void prefer_discrete_gpu() {
         core::log_info(i18n::key::logPreferNvidiaPrime);
     } else if (amd_count > 0 && card_count > 1) {
         setenv("DRI_PRIME", "1", 1);
-
         core::log_info(i18n::key::logPreferAmdPrime);
     }
 }
@@ -260,7 +259,11 @@ void app::run(const callbacks &app_callbacks) {
         }
 
         if (app_callbacks.on_draw) {
-            const frame current_frame{width, height, pixel_width, pixel_height};
+            const frame current_frame{.width = width,
+                                      .height = height,
+                                      .pixel_width = pixel_width,
+                                      .pixel_height = pixel_height};
+
             app_callbacks.on_draw(current_frame);
         }
     }

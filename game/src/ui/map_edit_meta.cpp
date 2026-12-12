@@ -86,7 +86,6 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
 
     if (value == map_data.name && value == map_data.id) {
         store_text(view.name.data(), view.name.size(), map_data.name);
-
         return;
     }
 
@@ -191,8 +190,11 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
         content_height += row_gap + message_height;
     }
 
-    return {background_box_height, background_top, content_height, message_top,
-            message_height};
+    return {.background_box_height = background_box_height,
+            .background_top = background_top,
+            .content_height = content_height,
+            .message_top = message_top,
+            .message_height = message_height};
 }
 
 /** The name field, which commits on submit or focus loss so a rejected rename
@@ -230,18 +232,19 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
     const float upload_width = button_width(frame, upload);
 
     if (engine::ui::button(frame, widget_key("map-thumb-upload"),
-
-                           {thumb_row.control.x, thumb_row.control.y,
-                            upload_width, engine::ui::row_height},
-
+                           {.x = thumb_row.control.x,
+                            .y = thumb_row.control.y,
+                            .w = upload_width,
+                            .h = engine::ui::row_height},
                            upload)) {
         core::open_dialog(game, core::dialog_kind::MapThumbnail,
                           engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
-    const rect thumb{area.x, top + meta_thumb_top,
-                     thumb_size + engine::ui::theme::stroke * 2.0f,
-                     thumb_size + engine::ui::theme::stroke * 2.0f};
+    const rect thumb{.x = area.x,
+                     .y = top + meta_thumb_top,
+                     .w = thumb_size + engine::ui::theme::stroke * 2.0f,
+                     .h = thumb_size + engine::ui::theme::stroke * 2.0f};
 
     frame.draw->fill_rounded(
         thumb, engine::ui::theme::surface,
@@ -250,7 +253,6 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
     frame.draw->stroke(
         thumb, engine::ui::theme::border,
         engine::ui::uniform_corners(engine::ui::theme::card_radius),
-
         engine::ui::theme::stroke);
 
     if (!assets_ready) {
@@ -282,11 +284,10 @@ void draw_music_block(frame_state &frame, core::map_editor_state &editor,
     const float manage_width = button_width(frame, manage);
 
     if (engine::ui::button(frame, widget_key("map-music-manage"),
-
-                           {music_row.control.right() - manage_width,
-                            music_row.control.y, manage_width,
-                            engine::ui::row_height},
-
+                           {.x = music_row.control.right() - manage_width,
+                            .y = music_row.control.y,
+                            .w = manage_width,
+                            .h = engine::ui::row_height},
                            manage)) {
         editor.music_modal_open = true;
     }
@@ -299,11 +300,11 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
                       const rect &area, float top, float muted_height) {
     if (map_data.scenes.empty()) {
         label(frame,
-
-              {area.x,
-               top + meta_music_top + engine::ui::row_height + meta_empty_gap,
-               area.w, muted_height},
-
+              {.x = area.x,
+               .y = top + meta_music_top + engine::ui::row_height +
+                    meta_empty_gap,
+               .w = area.w,
+               .h = muted_height},
               tr(engine::i18n::key::mapNoScenes), engine::ui::theme::body_size,
               engine::ui::theme::secondary, text_align::Left);
 
@@ -336,7 +337,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
 
     covered.cover(view.spawn_open, spawn_row.control, options.size());
 
-    dropdown_state spawn{view.spawn_open, selected};
+    dropdown_state spawn{.open = view.spawn_open, .selected = selected};
 
     const int picked =
         dropdown_animated(frame, spawn_id, spawn_row.control, options, spawn);
@@ -366,13 +367,17 @@ void draw_background_block(core::state &game, frame_state &frame,
     }
 
     field_label(frame,
-                {area.x, top + background_top, area.w, engine::ui::row_height},
-
+                {.x = area.x,
+                 .y = top + background_top,
+                 .w = area.w,
+                 .h = engine::ui::row_height},
                 tr(engine::i18n::key::mapBackground));
 
-    const rect background_box{area.x,
-                              top + background_top + engine::ui::row_height,
-                              area.w, box_height};
+    const rect background_box{.x = area.x,
+                              .y =
+                                  top + background_top + engine::ui::row_height,
+                              .w = area.w,
+                              .h = box_height};
 
     std::string &background_value = view.background_edit_text;
 
@@ -421,7 +426,6 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
     frame.draw->stroke(
         layout.meta, engine::ui::theme::border,
         engine::ui::uniform_corners(engine::ui::theme::panel_radius),
-
         engine::ui::theme::stroke);
 
     const float offset =
@@ -451,15 +455,16 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
         message_style.wrap = true;
 
-        frame.text->draw(
-            *frame.draw, shown_message,
-            {area.x, top + heights.message_top, area.w, heights.message_height},
-
-            message_style);
+        frame.text->draw(*frame.draw, shown_message,
+                         {.x = area.x,
+                          .y = top + heights.message_top,
+                          .w = area.w,
+                          .h = heights.message_height},
+                         message_style);
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("map-meta"),
-                                layout.meta_scroll,
-                                {heights.content_height, offset});
+    engine::ui::scroll_area_end(
+        frame, widget_key("map-meta"), layout.meta_scroll,
+        {.content_height = heights.content_height, .offset = offset});
 }
 } // namespace manotete::game::ui

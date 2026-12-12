@@ -104,15 +104,13 @@ struct capture_journal::impl {
         try {
             queued = workers->submit(
                 [this, ticket, work = std::move(work)]() mutable {
-                    const settle_guard guard{this, ticket};
+                    const settle_guard guard{.owner = this, .ticket = ticket};
                     work();
                 },
-
                 [this, ticket]() {
                     if (!ticket->settled.load(std::memory_order_acquire)) {
                         report_failure(localized(keys::errSaveFailed));
                     }
-
                     settle(ticket);
                 });
         } catch (const std::exception &) {
@@ -129,7 +127,7 @@ struct capture_journal::impl {
 
     void append_character(character_definition value) {
         {
-            const std::lock_guard<std::mutex> lock(characters_mutex);
+            const std::scoped_lock lock(characters_mutex);
             pending_characters.push_back(std::move(value));
 
             if (characters_in_flight) {
@@ -144,7 +142,7 @@ struct capture_journal::impl {
         }
 
         {
-            const std::lock_guard<std::mutex> lock(characters_mutex);
+            const std::scoped_lock lock(characters_mutex);
             pending_characters.clear();
             characters_in_flight = false;
         }
@@ -161,7 +159,7 @@ struct capture_journal::impl {
             std::vector<character_definition> batch;
 
             {
-                const std::lock_guard<std::mutex> lock(characters_mutex);
+                const std::scoped_lock lock(characters_mutex);
                 batch = std::move(pending_characters);
                 pending_characters.clear();
 
@@ -198,7 +196,7 @@ struct capture_journal::impl {
                 ++character_attempts >= max_character_write_attempts;
 
             {
-                const std::lock_guard<std::mutex> lock(characters_mutex);
+                const std::scoped_lock lock(characters_mutex);
 
                 if (exhausted) {
                     pending_characters.clear();
@@ -255,7 +253,7 @@ struct capture_journal::impl {
         result.time_ms = value.time_ms;
         result.voice = std::move(value.voice);
 
-        const std::lock_guard<std::mutex> lock(results_mutex);
+        const std::scoped_lock lock(results_mutex);
         results.push_back(std::move(result));
     }
 
@@ -331,7 +329,7 @@ struct capture_journal::impl {
         std::string line = encode_event(value);
         const std::size_t size = line.size();
 
-        out.push_back({time_ms, std::move(line)});
+        out.push_back({.time_ms = time_ms, .line = std::move(line)});
         return size;
     }
 
@@ -341,7 +339,7 @@ struct capture_journal::impl {
         std::deque<worker_result> batch;
 
         {
-            const std::lock_guard<std::mutex> lock(results_mutex);
+            const std::scoped_lock lock(results_mutex);
             batch.swap(results);
         }
 
@@ -385,8 +383,8 @@ struct capture_journal::impl {
                 for (journal_line &line : *snapshot) {
                     lines.push_back(std::move(line.line));
                 }
-
                 worker_result result;
+
                 result.type = worker_result::kind::Flush;
                 result.ok = append_events(events_path, lines);
                 push_result(std::move(result));
@@ -405,7 +403,7 @@ struct capture_journal::impl {
     }
 
     void push_result(worker_result result) {
-        const std::lock_guard<std::mutex> lock(results_mutex);
+        const std::scoped_lock lock(results_mutex);
         results.push_back(std::move(result));
     }
 

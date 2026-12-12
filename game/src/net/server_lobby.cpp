@@ -41,7 +41,7 @@ join_admission mark_joined(server_state &state, server_peer &peer) {
 void deny_claim(server_state &state, server_peer &peer,
                 std::string_view character_id) {
     message_role_denied denied{};
-    wire_copy(denied.character_id, sizeof(denied.character_id), character_id);
+    wire_copy(denied.character_id, character_id);
     state.send(peer.id, msg::RoleDenied, &denied, sizeof(denied));
 
     engine::core::log_warning(engine::i18n::key::logRoleDenied,
@@ -59,11 +59,9 @@ bool claim_room_role(server_state &state, server_peer &peer,
         return false;
     }
 
-    wire_copy(peer.info.character_id, sizeof(peer.info.character_id),
-              role->character_id);
+    wire_copy(peer.info.character_id, role->character_id);
 
-    wire_copy(peer.info.character_name, sizeof(peer.info.character_name),
-              role->name);
+    wire_copy(peer.info.character_name, role->name);
 
     peer.info.color[0] = role->color[0];
     peer.info.color[1] = role->color[1];
@@ -113,16 +111,16 @@ void handle_hello(server_state &state, server_peer &peer,
     peer.info.synced = 0;
     peer.info.expression = 0;
     peer.info.stand = 0;
-    const std::string_view nickname = wire_text(hello.nickname, name_capacity);
+    const std::string_view nickname = wire_text(hello.nickname);
 
-    wire_copy(peer.info.nickname, sizeof(peer.info.nickname),
+    wire_copy(peer.info.nickname,
               nickname.empty()
                   ? engine::i18n::tr(engine::i18n::key::defaultNickname)
                   : nickname);
 
-    wire_copy(peer.info.character_id, sizeof(peer.info.character_id), {});
+    wire_copy(peer.info.character_id, {});
 
-    wire_copy(peer.info.character_name, sizeof(peer.info.character_name), {});
+    wire_copy(peer.info.character_name, {});
 
     message_welcome welcome{};
     welcome.player_id = peer.id;
@@ -140,17 +138,14 @@ void handle_hello(server_state &state, server_peer &peer,
                                     state.owner->voice_backend.mt_online);
 
     if (state.has_thumbnail) {
-        std::copy(state.thumbnail_hash.begin(), state.thumbnail_hash.end(),
-                  welcome.thumbnail);
+        std::ranges::copy(state.thumbnail_hash, welcome.thumbnail.begin());
     }
 
-    wire_copy(welcome.room_name, sizeof(welcome.room_name),
-              state.owner->room_name);
+    wire_copy(welcome.room_name, state.owner->room_name);
 
-    wire_copy(welcome.map_id, sizeof(welcome.map_id), state.owner->map_id);
+    wire_copy(welcome.map_id, state.owner->map_id);
 
-    wire_copy(welcome.map_name, sizeof(welcome.map_name),
-              state.owner->map_name);
+    wire_copy(welcome.map_name, state.owner->map_name);
 
     state.send(peer.id, msg::Welcome, &welcome, sizeof(welcome));
 
@@ -199,18 +194,16 @@ void handle_enter(server_state &state, server_peer &peer,
         return;
     }
 
-    const std::string character_id{wire_text(claim.character_id, id_capacity)};
+    const std::string character_id{wire_text(claim.character_id)};
 
     if (state.host_characters) {
         if (!claim_room_role(state, peer, character_id)) {
             return;
         }
     } else {
-        wire_copy(peer.info.character_id, sizeof(peer.info.character_id),
-                  character_id);
+        wire_copy(peer.info.character_id, character_id);
 
-        wire_copy(peer.info.character_name, sizeof(peer.info.character_name),
-                  wire_text(claim.character_name, name_capacity));
+        wire_copy(peer.info.character_name, wire_text(claim.character_name));
 
         peer.info.color[0] = claim.color[0];
         peer.info.color[1] = claim.color[1];

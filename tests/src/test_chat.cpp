@@ -35,7 +35,6 @@ std::string frames(std::initializer_list<std::string> values) {
 
 std::string completed_stream() {
     return frames(
-
         {frame(
              R"({"choices":[{"delta":{"reasoning_content":"Thinking..."}}]})"),
          frame(R"({"choices":[{"delta":{"content":"Hello world"}}]})"),
@@ -111,7 +110,6 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
 
         REQUIRE_THROWS_AS(
             client.complete(options, {}, {}, [] { return false; }, {}, {}),
-
             std::invalid_argument);
     }
 }

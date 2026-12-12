@@ -27,7 +27,7 @@ using engine::gpu::texture_none;
 using engine::ui::image_style;
 using engine::ui::rect;
 
-constexpr engine::ui::color sprite_tint{255, 255, 255, 255};
+constexpr engine::ui::color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /** A missing expression falls back to the character's first one, so a renamed
     sprite never blanks the stage. */
@@ -102,7 +102,9 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         target.humanoid = character->humanoid;
 
         target.center = play::standing_x(
-            {members, play::script_actor_slot({members, actor.position})});
+            {.members = members,
+             .slot = play::script_actor_slot(
+                 {.members = members, .position = actor.position})});
 
         const texture_id texture = resolve(game, expression->sprite);
 
@@ -121,10 +123,10 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
             }
         }
 
-        auto found = std::find_if(targets.begin(), targets.end(),
-                                  [&target](const stage_target &item) {
-                                      return item.slot == target.slot;
-                                  });
+        auto found =
+            std::ranges::find_if(targets, [&target](const stage_target &item) {
+                return item.slot == target.slot;
+            });
 
         if (found != targets.end()) {
             *found = target;
@@ -142,10 +144,10 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
 void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
                             const std::vector<stage_target> &targets) {
     for (const stage_target &target : targets) {
-        auto found = std::find_if(actors.begin(), actors.end(),
-                                  [&target](const script_stage_actor &item) {
-                                      return item.slot == target.slot;
-                                  });
+        auto found = std::ranges::find_if(
+            actors, [&target](const script_stage_actor &item) {
+                return item.slot == target.slot;
+            });
 
         if (found == actors.end()) {
             if (!target.resolved) {
@@ -204,10 +206,10 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
     }
 
     for (script_stage_actor &actor : actors) {
-        const bool present = std::any_of(targets.begin(), targets.end(),
-                                         [&actor](const stage_target &item) {
-                                             return item.slot == actor.slot;
-                                         });
+        const bool present =
+            std::ranges::any_of(targets, [&actor](const stage_target &item) {
+                return item.slot == actor.slot;
+            });
 
         if (!present) {
             actor.target_alpha = 0.0f;
@@ -227,8 +229,10 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
                 std::max(actor.target_alpha, actor.alpha - alpha_step);
         }
 
-        actor.x = spring_step(actor.x, actor.x_velocity, actor.target_x,
-                              {dt, play::stage_motion::sprite_slide_omega});
+        actor.x =
+            spring_step(actor.x, actor.x_velocity, actor.target_x,
+                        {.delta_time = dt,
+                         .omega = play::stage_motion::sprite_slide_omega});
 
         if (actor.previous_valid) {
             actor.expression_fade +=
@@ -361,20 +365,21 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                 previous_opacity > play::stage_motion::sprite_minimum_opacity) {
                 draw_stage_sprite(
                     frame, actor.previous_texture,
-
-                    {actor.x, sprite_aspect(actor.previous_width,
-                                            actor.previous_height)},
-
-                    {actor.x, previous_opacity}, actor.previous_humanoid);
+                    {.center_x = actor.x,
+                     .aspect = sprite_aspect(actor.previous_width,
+                                             actor.previous_height)},
+                    {.center_x = actor.x, .opacity = previous_opacity},
+                    actor.previous_humanoid);
             }
         }
 
         if (show_current) {
             draw_stage_sprite(
                 frame, actor.texture,
-                {actor.x, sprite_aspect(actor.width, actor.height)},
-
-                {actor.x, current_opacity}, actor.humanoid);
+                {.center_x = actor.x,
+                 .aspect = sprite_aspect(actor.width, actor.height)},
+                {.center_x = actor.x, .opacity = current_opacity},
+                actor.humanoid);
         }
     }
 }

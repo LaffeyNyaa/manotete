@@ -22,7 +22,6 @@ std::size_t bot_entry_bytes(const bot_context_entry &entry) {
 void bot_trim_context(server_bot &bot) {
     std::size_t bytes =
         std::accumulate(bot.context.begin(), bot.context.end(), std::size_t{0},
-
                         [](std::size_t total, const bot_context_entry &entry) {
                             return total + bot_entry_bytes(entry);
                         });
@@ -142,7 +141,6 @@ void bot_cap_unfolded(server_bot &bot) {
     std::size_t bytes = std::accumulate(
         bot.context.begin() + static_cast<std::ptrdiff_t>(unfolded),
         bot.context.end(), std::size_t{0},
-
         [](std::size_t total, const bot_context_entry &entry) {
             return total + bot_entry_bytes(entry);
         });

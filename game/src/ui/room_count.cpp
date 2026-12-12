@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <utility>
 
 namespace manotete::game::ui {
 std::size_t format_room_count(char *buffer, std::size_t capacity,
@@ -15,12 +16,10 @@ std::size_t format_room_count(char *buffer, std::size_t capacity,
 
     if (written <= 0) {
         buffer[0] = '\0';
-
         return 0;
     }
 
-    return written < static_cast<int>(capacity)
-               ? static_cast<std::size_t>(written)
-               : capacity - 1;
+    return std::cmp_less(written, capacity) ? static_cast<std::size_t>(written)
+                                            : capacity - 1;
 }
 } // namespace manotete::game::ui

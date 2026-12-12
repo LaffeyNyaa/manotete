@@ -25,16 +25,16 @@ class bpe_vocab {
     bpe_vocab(const bpe_vocab &) = delete;
     bpe_vocab &operator=(const bpe_vocab &) = delete;
 
-    std::uint32_t size() const;
+    [[nodiscard]] std::uint32_t size() const;
 
     /** Text of a token, empty when out of range. */
-    std::string_view text(std::uint32_t id) const;
+    [[nodiscard]] std::string_view text(std::uint32_t id) const;
 
     /** Whether a token is reserved for control or unknown content. */
-    bool is_control(std::uint32_t id) const;
+    [[nodiscard]] bool is_control(std::uint32_t id) const;
 
     /** Special token ids, ordered by descending text length. */
-    const std::vector<std::uint32_t> &specials() const;
+    [[nodiscard]] const std::vector<std::uint32_t> &specials() const;
 
     /** Encodes one word and appends its token ids to out, never clearing it. */
     void encode_word(const char *text, std::uint64_t offset,

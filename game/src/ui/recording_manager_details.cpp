@@ -103,8 +103,8 @@ void draw_details(frame_state &frame, const rect &area,
         const float top = area.y + static_cast<float>(labels.size()) *
                                        (engine::ui::row_height + row_gap);
 
-        label(frame, {area.x, top, area.w, recovered_height},
-
+        label(frame,
+              {.x = area.x, .y = top, .w = area.w, .h = recovered_height},
               engine::i18n::tr(key::recordingRecovered), 16,
               theme::secondary.scaled_alpha(alpha));
     }
@@ -133,9 +133,11 @@ void draw_details_column(core::state &game, frame_state &frame,
 
     const float play_width = button_width(frame, play_label);
 
-    const rect play_box{boxes.right_content.right() - play_width,
-                        boxes.right_content.bottom() - engine::ui::row_height,
-                        play_width, engine::ui::row_height};
+    const rect play_box{.x = boxes.right_content.right() - play_width,
+                        .y = boxes.right_content.bottom() -
+                             engine::ui::row_height,
+                        .w = play_width,
+                        .h = engine::ui::row_height};
 
     const float alpha = std::clamp(state.details_fade.current, 0.0f, 1.0f);
 
@@ -147,19 +149,22 @@ void draw_details_column(core::state &game, frame_state &frame,
         const float available =
             boxes.right_content.h - engine::ui::row_height - thumbnail_gap;
 
-        const float size = std::min(thumbnail_size,
-                                    std::min(boxes.right_content.w, available));
+        const float size =
+            std::min({thumbnail_size, boxes.right_content.w, available});
 
-        const rect thumbnail{boxes.right_content.x, boxes.right_content.y, size,
-                             size};
+        const rect thumbnail{.x = boxes.right_content.x,
+                             .y = boxes.right_content.y,
+                             .w = size,
+                             .h = size};
 
         draw_thumbnail(game, frame, thumbnail, thumbnail_path(entry),
                        alpha * state.thumbnail_fade.current);
 
-        const rect details{boxes.right_content.x,
-                           thumbnail.bottom() + thumbnail_gap,
-                           boxes.right_content.w,
-                           play_box.y - thumbnail_gap - thumbnail.bottom()};
+        const rect details{.x = boxes.right_content.x,
+                           .y = thumbnail.bottom() + thumbnail_gap,
+                           .w = boxes.right_content.w,
+                           .h =
+                               play_box.y - thumbnail_gap - thumbnail.bottom()};
 
         draw_details(frame, details, entry, alpha);
 

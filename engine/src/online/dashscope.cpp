@@ -34,19 +34,16 @@ std::string resolve_api_key(const std::string &provider,
 
     if (provider == tokenhub_provider_id) {
         const char *env_key = std::getenv("TOKENHUB_API_KEY");
-
         return env_key != nullptr ? std::string(env_key) : std::string();
     }
 
     if (provider == fishaudio_provider_id) {
         const char *env_key = std::getenv("FISH_API_KEY");
-
         return env_key != nullptr ? std::string(env_key) : std::string();
     }
 
     if (provider == deepseek_provider_id) {
         const char *env_key = std::getenv("DEEPSEEK_API_KEY");
-
         return env_key != nullptr ? std::string(env_key) : std::string();
     }
 
@@ -175,9 +172,7 @@ nlohmann::json customization_post(const http_client &http,
     const http_result result = http.post(
         request_detail::json_request(
             {.base_url = base_url, .path = customization_path}, api_key, body),
-
         [] { return false; },
-
         [&response](std::string_view bytes) { response.append(bytes); });
 
     if (!result.completed || result.cancelled) {
@@ -290,7 +285,7 @@ bool dashscope_client::tts_stream(
                 return;
             }
 
-            const std::string &audio_data =
+            const auto &audio_data =
                 audio["data"].get_ref<const std::string &>();
 
             if (audio_data.empty()) {
@@ -333,14 +328,12 @@ bool dashscope_client::tts_stream(
         };
 
         const http_result result = impl_->http.post(
-
             dashscope_tts_request({.api_key = api_key,
                                    .model = model,
                                    .text = text,
                                    .voice = voice,
                                    .language_hint = language_hint,
                                    .instruction = instruction}),
-
             check_cancelled, on_bytes);
 
         if (aborted || result.cancelled) {
@@ -405,7 +398,6 @@ bool dashscope_client::translate(const translation_call &call,
                 impl_->http,
                 request_detail::json_request(
                     {.base_url = base_url, .path = translation_path},
-
                     call.api_key, body),
                 cancelled);
 
@@ -520,7 +512,6 @@ dashscope_client::voice_list(const std::string &api_key,
                 voice_list | std::views::filter([](const nlohmann::json &item) {
                     return item.is_object();
                 }) | std::views::transform(voice_entry_of),
-
                 std::back_inserter(entries));
         }
 

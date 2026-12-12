@@ -129,7 +129,6 @@ std::int32_t room::current_scene() const {
 
 std::uint32_t room::people_count() const {
     const auto count = std::ranges::count_if(players, listed);
-
     return static_cast<std::uint32_t>(count);
 }
 
@@ -169,7 +168,6 @@ std::size_t room::group_size(std::uint32_t key) const {
     return static_cast<std::size_t>(
         std::ranges::count_if(players, [this, key](const player &member) {
             std::uint32_t member_key = 0;
-
             return group_key(member, &member_key) && member_key == key;
         }));
 }
@@ -177,7 +175,7 @@ std::size_t room::group_size(std::uint32_t key) const {
 std::uint32_t room::cooldown_remaining(std::uint64_t now_ms) const {
     const std::int32_t scene = current_scene();
 
-    if (scene < 0 || static_cast<std::size_t>(scene) >= net::max_scenes) {
+    if (scene < 0 || std::cmp_greater_equal(scene, net::max_scenes)) {
         return 0;
     }
 
@@ -207,8 +205,8 @@ bool audible(const room &target, std::int32_t source_scene,
 
     const std::size_t scene_count = target.map.scenes.size();
 
-    if (static_cast<std::size_t>(source_scene) >= scene_count ||
-        static_cast<std::size_t>(listener_scene) >= scene_count) {
+    if (std::cmp_greater_equal(source_scene, scene_count) ||
+        std::cmp_greater_equal(listener_scene, scene_count)) {
         return false;
     }
 
@@ -241,8 +239,8 @@ bool floor_separated(const room &target, std::int32_t source_scene,
 
     const std::size_t scene_count = target.map.scenes.size();
 
-    if (static_cast<std::size_t>(source_scene) >= scene_count ||
-        static_cast<std::size_t>(listener_scene) >= scene_count) {
+    if (std::cmp_greater_equal(source_scene, scene_count) ||
+        std::cmp_greater_equal(listener_scene, scene_count)) {
         return false;
     }
 
@@ -258,13 +256,11 @@ bool floor_separated(const room &target, std::int32_t source_scene,
 std::vector<player> apply_room_state(room &target,
                                      const net::message_room_state &state,
                                      bool playing) {
-    target.room_name =
-        std::string(net::wire_text(state.room_name, net::name_capacity));
+    target.room_name = std::string(net::wire_text(state.room_name));
 
-    target.map_id = std::string(net::wire_text(state.map_id, net::id_capacity));
+    target.map_id = std::string(net::wire_text(state.map_id));
 
-    target.map_name =
-        std::string(net::wire_text(state.map_name, net::name_capacity));
+    target.map_name = std::string(net::wire_text(state.map_name));
 
     target.capacity = state.capacity;
     target.voice_synthesis = state.voice_synthesis != 0;
@@ -290,7 +286,9 @@ std::vector<player> apply_room_state(room &target,
         const std::int32_t local_scene =
             local_scene_of(updated, target.self_id);
 
-        emit_room_notices(target, {target.players, updated}, local_scene);
+        emit_room_notices(target,
+                          {.previous = target.players, .updated = updated},
+                          local_scene);
     }
 
     std::vector<player> removed = removed_players(target, updated);
@@ -350,7 +348,10 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
         std::uint32_t key = 0;
 
         if (target.group_key(*source, &key)) {
-            target.shown = {true, key, source->info.scene, listener_scene};
+            target.shown = {.active = true,
+                            .anchor = key,
+                            .scene = source->info.scene,
+                            .self_scene = listener_scene};
         }
     }
 }
@@ -395,7 +396,7 @@ void update_sprite_targets(room &target) {
             continue;
         }
 
-        const float position = standing_x({members, slot});
+        const float position = standing_x({.members = members, .slot = slot});
 
         if (member.alpha <= 0.05f) {
             member.x = position;
@@ -422,7 +423,7 @@ void update_animations(room &target, float delta) {
 
         member.x = engine::core::spring_step(
             member.x, member.x_velocity, member.target_x,
-            {delta, stage_motion::sprite_slide_omega});
+            {.delta_time = delta, .omega = stage_motion::sprite_slide_omega});
 
         if (member.previous_valid) {
             member.expression_fade +=

@@ -110,7 +110,8 @@ void draw_role_rows(frame_state &frame, play_state &state,
     for (std::size_t index = 0; index < roles.size(); ++index) {
         const net::playable_role &role = roles[index];
 
-        const rect row_box{inner.x, y, row_width, engine::ui::row_height};
+        const rect row_box{
+            .x = inner.x, .y = y, .w = row_width, .h = engine::ui::row_height};
 
         const widget_id row_id = widget_key("play-bots-add-row", index);
 
@@ -125,15 +126,18 @@ void draw_role_rows(frame_state &frame, play_state &state,
             driver->submit_bot_add(role);
         }
 
-        const rect dot{row_box.x + bots_text_padding,
-                       row_box.y +
-                           (engine::ui::row_height - bots_dot_size) * 0.5f,
-                       bots_dot_size, bots_dot_size};
+        const rect dot{.x = row_box.x + bots_text_padding,
+                       .y = row_box.y +
+                            (engine::ui::row_height - bots_dot_size) * 0.5f,
+                       .w = bots_dot_size,
+                       .h = bots_dot_size};
 
         frame.draw->fill_rounded(
             dot,
-            engine::ui::color{role.color[0], role.color[1], role.color[2], 255}
-
+            engine::ui::color{.r = role.color[0],
+                              .g = role.color[1],
+                              .b = role.color[2],
+                              .a = 255}
                 .scaled_alpha(opacity),
             engine::ui::uniform_corners(theme::control_radius));
 
@@ -150,16 +154,17 @@ void draw_role_rows(frame_state &frame, play_state &state,
         const float text_width =
             row_box.right() - bots_text_padding - text_left;
 
-        frame.text->draw(*frame.draw, role.name,
-                         {text_left, row_box.y, text_width, row_box.h},
-
-                         name_style);
+        frame.text->draw(
+            *frame.draw, role.name,
+            {.x = text_left, .y = row_box.y, .w = text_width, .h = row_box.h},
+            name_style);
 
         y += stride;
     }
 
-    engine::ui::scroll_area_end(frame, list_scroll, inner,
-                                {list_content, offset}, opacity);
+    engine::ui::scroll_area_end(
+        frame, list_scroll, inner,
+        {.content_height = list_content, .offset = offset}, opacity);
 }
 
 /** The Close button of the add window, so its footer reads like the one the
@@ -169,8 +174,7 @@ void draw_add_footer(frame_state &frame, play_state &state, const rect &footer,
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
     const rect close_box = button_box(
-        frame, {footer.x, footer.y}, close_label,
-
+        frame, {.x = footer.x, .y = footer.y}, close_label,
         {.size = theme::body_size, .height = theme::modal_footer_height});
 
     button_style close_style;
@@ -194,9 +198,12 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect box{
-        (static_cast<float>(frame.dp_width) - bots_add_window_width) * 0.5f,
-        (static_cast<float>(frame.dp_height) - bots_add_window_height) * 0.5f,
-        bots_add_window_width, bots_add_window_height};
+        .x =
+            (static_cast<float>(frame.dp_width) - bots_add_window_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - bots_add_window_height) *
+             0.5f,
+        .w = bots_add_window_width,
+        .h = bots_add_window_height};
 
     const rect area =
         dialog_panel(frame, box, engine::i18n::tr(key::botsAddTitle), opacity);
@@ -215,14 +222,19 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     const float footer_y = area.y + area.h - theme::modal_footer_height;
 
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = footer_y,
+                      .w = area.w,
+                      .h = theme::modal_footer_height};
 
     /** The body starts under the accent line, so the framed role list never
         touches it, and ends one footer gap above the Close button. */
     const float body_top = area.y + bots_window_top_gap;
 
-    const rect body{area.x, body_top, area.w,
-                    footer.y - bots_footer_gap - body_top};
+    const rect body{.x = area.x,
+                    .y = body_top,
+                    .w = area.w,
+                    .h = footer.y - bots_footer_gap - body_top};
 
     const std::string_view denial = bot_denial_label(state.bots_denial);
 
@@ -244,16 +256,17 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
     const float denial_block =
         denial.empty() ? 0.0f : denial_height + bots_list_denial_gap;
 
-    const rect list_box{body.x, body.y, body.w, body.h - denial_block};
+    const rect list_box{
+        .x = body.x, .y = body.y, .w = body.w, .h = body.h - denial_block};
 
     draw_role_rows(frame, state, roles, driver, list_box, ready, opacity);
 
     if (!denial.empty()) {
         frame.text->draw(*frame.draw, denial,
-
-                         {body.x, list_box.bottom() + bots_list_denial_gap,
-                          body.w, denial_height},
-
+                         {.x = body.x,
+                          .y = list_box.bottom() + bots_list_denial_gap,
+                          .w = body.w,
+                          .h = denial_height},
                          denial_style);
     }
 

@@ -171,7 +171,6 @@ bool script_add(server_state &state, std::string_view name) {
 
     entry.lines = static_cast<std::uint32_t>(std::accumulate(
         script->scenes.begin(), script->scenes.end(), std::size_t{0},
-
         [](std::size_t total, const data::script_scene_entry &scene_entry) {
             return total + scene_entry.lines.size();
         }));
@@ -228,8 +227,7 @@ bool script_add(server_state &state, std::string_view name) {
                             const engine::core::sha256_digest digest =
                                 engine::core::sha256_file(file.path);
 
-                            std::copy(digest.begin(), digest.end(),
-                                      file.digest.begin());
+                            std::ranges::copy(digest, file.digest.begin());
 
                             file.size = static_cast<std::uint32_t>(*size);
                             file.ok = true;
@@ -243,8 +241,7 @@ bool script_add(server_state &state, std::string_view name) {
                     }
                 }
 
-                const std::lock_guard<std::mutex> lock(
-                    room->script_publish_mutex);
+                const std::scoped_lock lock(room->script_publish_mutex);
 
                 room->script_publish_done.push_back(std::move(*batch));
             } catch (...) {
@@ -285,7 +282,7 @@ void collect_script_publishes(server_state &state) {
     std::deque<script_publish_batch> done;
 
     {
-        const std::lock_guard<std::mutex> lock(state.script_publish_mutex);
+        const std::scoped_lock lock(state.script_publish_mutex);
         done.swap(state.script_publish_done);
     }
 

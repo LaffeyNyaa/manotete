@@ -107,8 +107,7 @@ void handle_bot_list(session &session_data, const message_bot_list &list) {
         row.context_tokens = bot.context_tokens;
         row.cache_permille = bot.cache_permille;
 
-        row.character_name =
-            std::string(wire_text(bot.character_name, name_capacity));
+        row.character_name = std::string(wire_text(bot.character_name));
 
         bots.push_back(std::move(row));
     }
@@ -121,13 +120,12 @@ void handle_bot_state(session &session_data, const message_bot_state &bot) {
         return;
     }
 
-    const bot_status status = static_cast<bot_status>(bot.status);
+    const auto status = static_cast<bot_status>(bot.status);
 
-    const auto found =
-        std::find_if(session_data.bots.begin(), session_data.bots.end(),
-                     [id = bot.player_id](const bot_info &row) {
-                         return row.player_id == id;
-                     });
+    const auto found = std::ranges::find_if(
+        session_data.bots, [id = bot.player_id](const bot_info &row) {
+            return row.player_id == id;
+        });
 
     if (status == bot_status::Removed) {
         if (found != session_data.bots.end()) {
@@ -136,11 +134,13 @@ void handle_bot_state(session &session_data, const message_bot_state &bot) {
 
         /** A removed bot leaves nothing behind: its conversation would
             describe a player the list can no longer show. */
-        const auto log_end = std::remove_if(
-            session_data.bot_log.begin(), session_data.bot_log.end(),
-            [id = bot.player_id](const bot_log_entry &entry) {
-                return entry.player_id == id;
-            });
+        const auto log_end =
+            std::ranges::remove_if(
+                session_data.bot_log,
+                [id = bot.player_id](const bot_log_entry &entry) {
+                    return entry.player_id == id;
+                })
+                .begin();
 
         session_data.bot_log.erase(log_end, session_data.bot_log.end());
         return;
@@ -160,8 +160,7 @@ void handle_bot_state(session &session_data, const message_bot_state &bot) {
     stored.context_tokens = bot.context_tokens;
     stored.cache_permille = bot.cache_permille;
 
-    stored.character_name =
-        std::string(wire_text(bot.character_name, name_capacity));
+    stored.character_name = std::string(wire_text(bot.character_name));
 }
 
 void handle_bot_entry(session &session_data, const message_bot_entry &entry) {
@@ -176,8 +175,8 @@ void handle_bot_entry(session &session_data, const message_bot_entry &entry) {
     line.player_id = entry.player_id;
     line.ordinal = entry.ordinal;
     line.kind = static_cast<bot_entry_kind>(entry.kind);
-    line.speaker = std::string(wire_text(entry.speaker, name_capacity));
-    line.text = std::string(wire_text(entry.text, bot_entry_capacity));
+    line.speaker = std::string(wire_text(entry.speaker));
+    line.text = std::string(wire_text(entry.text));
 
     if (session_data.bot_log.size() >= bot_log_limit) {
         session_data.bot_log.erase(session_data.bot_log.begin());

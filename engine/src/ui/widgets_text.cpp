@@ -262,9 +262,10 @@ void paint_selection(frame_state &frame, const widget_state &state,
     const float to = frame.text->caret_offset(
         shown, style, shown_offset(password, text, span.end));
 
-    frame.draw->fill({content.x + from - state.scroll, content.y - 2.0f,
-                      to - from, content.h + 4.0f},
-
+    frame.draw->fill({.x = content.x + from - state.scroll,
+                      .y = content.y - 2.0f,
+                      .w = to - from,
+                      .h = content.h + 4.0f},
                      theme::accent.scaled_alpha(alpha));
 }
 
@@ -327,21 +328,24 @@ void draw_field(frame_state &frame, widget_id id, const rect &box,
     visible.tint = theme::body_text.scaled_alpha(alpha);
 
     frame.text->draw(*frame.draw, shown,
-
-                     {content.x - state.scroll, content.y,
-                      content.w + state.scroll, content.h},
-
+                     {.x = content.x - state.scroll,
+                      .y = content.y,
+                      .w = content.w + state.scroll,
+                      .h = content.h},
                      visible);
 
     // A password must not reveal the input method's provisional text.
     if (!frame.composition.empty() && !password) {
         frame.text->draw(*frame.draw, frame.composition,
-                         {content.x + caret, content.y, content.w, content.h},
-
+                         {.x = content.x + caret,
+                          .y = content.y,
+                          .w = content.w,
+                          .h = content.h},
                          visible);
     }
 
-    const rect caret_box{content.x + caret, content.y, 1.0f, content.h};
+    const rect caret_box{
+        .x = content.x + caret, .y = content.y, .w = 1.0f, .h = content.h};
 
     if (focused) {
         publish_text_focus(frame, id, box, caret_box);
@@ -371,7 +375,7 @@ bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
         return false;
     }
 
-    const std::size_t begin = std::min(std::min(caret, anchor), text.size());
+    const std::size_t begin = std::min({caret, anchor, text.size()});
     const std::size_t end = std::min(std::max(caret, anchor), text.size());
     const std::size_t remaining = text.size() - (end - begin);
 

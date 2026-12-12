@@ -40,7 +40,7 @@ bool background_task_set::start(job work) {
 
     auto mark = std::make_shared<worker_mark>();
 
-    const std::lock_guard<std::mutex> lock(impl_->guard);
+    const std::scoped_lock lock(impl_->guard);
 
     try {
         impl_->entries.reserve(impl_->entries.size() + 1U);
@@ -68,12 +68,10 @@ bool background_task_set::start(job work) {
             } catch (...) {
                 log_warning(i18n::key::logUnexpectedErrorUnknown);
             }
-
             mark->finished.store(true, std::memory_order_release);
         });
     } catch (...) {
         impl_->entries.pop_back();
-
         return false;
     }
 
@@ -86,7 +84,7 @@ void background_task_set::reap() {
     std::vector<impl::entry> finished;
 
     {
-        const std::lock_guard<std::mutex> lock(impl_->guard);
+        const std::scoped_lock lock(impl_->guard);
 
         std::size_t kept = 0;
 
@@ -96,7 +94,6 @@ void background_task_set::reap() {
             if (item.mark != nullptr &&
                 item.mark->finished.load(std::memory_order_acquire)) {
                 finished.push_back(std::move(item));
-
                 continue;
             }
 
@@ -123,8 +120,7 @@ void background_task_set::join_all() {
     std::vector<impl::entry> pending;
 
     {
-        const std::lock_guard<std::mutex> lock(impl_->guard);
-
+        const std::scoped_lock lock(impl_->guard);
         pending.swap(impl_->entries);
     }
 
@@ -136,8 +132,7 @@ void background_task_set::join_all() {
 }
 
 std::size_t background_task_set::size() const {
-    const std::lock_guard<std::mutex> lock(impl_->guard);
-
+    const std::scoped_lock lock(impl_->guard);
     return impl_->entries.size();
 }
 } // namespace manotete::engine::core

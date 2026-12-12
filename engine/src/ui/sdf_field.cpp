@@ -48,14 +48,14 @@ void transform_line(std::vector<float> &values, const line_stride &line,
     state.bounds[1] = far_away;
 
     for (std::size_t cursor = 1; cursor < count; ++cursor) {
-        const float position = static_cast<float>(cursor);
+        const auto position = static_cast<float>(cursor);
 
         const float candidate = state.line[cursor] + position * position;
 
         float boundary = 0.0f;
 
         while (true) {
-            const float anchor = static_cast<float>(state.hull[last]);
+            const auto anchor = static_cast<float>(state.hull[last]);
 
             boundary =
                 (candidate - (state.line[state.hull[last]] + anchor * anchor)) /
@@ -77,7 +77,7 @@ void transform_line(std::vector<float> &values, const line_stride &line,
     last = 0;
 
     for (std::size_t cursor = 0; cursor < count; ++cursor) {
-        const float position = static_cast<float>(cursor);
+        const auto position = static_cast<float>(cursor);
 
         while (state.bounds[last + 1] < position) {
             ++last;
@@ -94,22 +94,19 @@ void transform_plane(std::vector<float> &values, int width, int height) {
     edit_scratch state;
 
     for (int row = 0; row < height; ++row) {
-        transform_line(
-            values,
-
-            {static_cast<std::size_t>(row) * static_cast<std::size_t>(width),
-             1u, static_cast<std::size_t>(width)},
-
-            state);
+        transform_line(values,
+                       {.from = static_cast<std::size_t>(row) *
+                                static_cast<std::size_t>(width),
+                        .step = 1u,
+                        .count = static_cast<std::size_t>(width)},
+                       state);
     }
 
     for (int column = 0; column < width; ++column) {
         transform_line(values,
-
-                       {static_cast<std::size_t>(column),
-                        static_cast<std::size_t>(width),
-                        static_cast<std::size_t>(height)},
-
+                       {.from = static_cast<std::size_t>(column),
+                        .step = static_cast<std::size_t>(width),
+                        .count = static_cast<std::size_t>(height)},
                        state);
     }
 }

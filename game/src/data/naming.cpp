@@ -1,6 +1,7 @@
 #include "manotete/game/data/naming.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 
 #include "manotete/engine/core/utf8.h"
@@ -12,10 +13,10 @@ namespace manotete::game::data {
 namespace {
 constexpr std::string_view forbidden = "/\\:*?\"<>|";
 
-std::string_view device_names[] = {
-    "con",  "prn",  "aux",  "nul",  "com1", "com2", "com3", "com4",
-    "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3",
-    "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"};
+constexpr std::array device_names = std::to_array<std::string_view>(
+    {"con",  "prn",  "aux",  "nul",  "com1", "com2", "com3", "com4",
+     "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3",
+     "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"});
 
 /** Windows reserves a device name whatever extension follows its base. */
 bool reserved_device(std::string_view name) {

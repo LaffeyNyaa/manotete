@@ -69,8 +69,10 @@ void draw_persona_field(core::state &game, frame_state &frame,
     field_label(frame, row.label,
                 engine::i18n::tr(engine::i18n::key::characterPersona));
 
-    const rect box{row.control.x, metrics.persona_top, row.control.w,
-                   persona_box_height(frame)};
+    const rect box{.x = row.control.x,
+                   .y = metrics.persona_top,
+                   .w = row.control.w,
+                   .h = persona_box_height(frame)};
 
     if (engine::ui::text_area(frame, widget_key("char-persona"), box,
                               entry.persona, persona_capacity)
@@ -190,7 +192,8 @@ void draw_character_edit(core::state &game) {
         view.tts_open = false;
     }
 
-    const page_boxes boxes = page_panel_boxes(frame, {list_gap, list_padding});
+    const page_boxes boxes =
+        page_panel_boxes(frame, {.gap = list_gap, .padding = list_padding});
 
     const edit_metrics metrics = measure_edit(
         frame, boxes, entry->expressions.size(), editor.message[0] != '\0');
@@ -270,9 +273,9 @@ void draw_character_edit(core::state &game) {
         draw_voice_sample(game, frame, *entry, content, shifted);
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("char-edit-scroll"),
-                                boxes.scroll,
-                                {metrics.content_height, scroll_offset});
+    engine::ui::scroll_area_end(
+        frame, widget_key("char-edit-scroll"), boxes.scroll,
+        {.content_height = metrics.content_height, .offset = scroll_offset});
 
     guard.reset();
 

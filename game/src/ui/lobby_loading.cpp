@@ -42,7 +42,8 @@ void draw_progress(frame_state &frame, const net::session &current) {
     const float height = title_height + track_gap + track_height + detail_gap +
                          detail_height + sync_detail_height + error_height;
 
-    const rect panel = lobby_panel_box(frame, {height, loading_padding});
+    const rect panel = lobby_panel_box(
+        frame, {.content_height = height, .padding = loading_padding});
 
     draw_lobby_panel(frame, panel, 1.0f);
 
@@ -54,22 +55,25 @@ void draw_progress(frame_state &frame, const net::session &current) {
             loading_title_size, theme::body_text, text_align::Center,
             title_height, engine::ui::font_face::Title);
 
-        frame.text->draw(*frame.draw, current.loading_title,
-                         {content.x, top, content.w, title_height}, style);
+        frame.text->draw(
+            *frame.draw, current.loading_title,
+            {.x = content.x, .y = top, .w = content.w, .h = title_height},
+            style);
 
         top += title_height;
     }
 
     top += track_gap;
 
-    engine::ui::progress_bar(frame, {content.x, top, content.w, track_height},
-                             current.progress_shown);
+    engine::ui::progress_bar(
+        frame, {.x = content.x, .y = top, .w = content.w, .h = track_height},
+        current.progress_shown);
 
     top += track_height + detail_gap;
 
     if (detail_height > 0.0f) {
-        label(frame, {content.x, top, content.w, detail_height},
-
+        label(frame,
+              {.x = content.x, .y = top, .w = content.w, .h = detail_height},
               current.loading_detail, theme::body_size, theme::secondary,
               text_align::Center);
 
@@ -77,10 +81,11 @@ void draw_progress(frame_state &frame, const net::session &current) {
     }
 
     if (sync_detail_height > 0.0f) {
-        label(frame, {content.x, top, content.w, sync_detail_height},
-
-              current.loading_sync_detail, theme::body_size, theme::secondary,
-              text_align::Center);
+        label(
+            frame,
+            {.x = content.x, .y = top, .w = content.w, .h = sync_detail_height},
+            current.loading_sync_detail, theme::body_size, theme::secondary,
+            text_align::Center);
 
         top += sync_detail_height;
     }
@@ -91,8 +96,10 @@ void draw_progress(frame_state &frame, const net::session &current) {
 
         style.wrap = true;
 
-        frame.text->draw(*frame.draw, current.loading_error,
-                         {content.x, top, content.w, error_height}, style);
+        frame.text->draw(
+            *frame.draw, current.loading_error,
+            {.x = content.x, .y = top, .w = content.w, .h = error_height},
+            style);
     }
 }
 
@@ -107,8 +114,8 @@ void draw_closed(frame_state &frame, const net::session &current) {
     const rect center = lobby_center_area(frame);
     const float top = center.y + (center.h - line_height) * 0.5f;
 
-    label(frame, {center.x, top, center.w, line_height}, text, theme::body_size,
-          theme::error, text_align::Center);
+    label(frame, {.x = center.x, .y = top, .w = center.w, .h = line_height},
+          text, theme::body_size, theme::error, text_align::Center);
 }
 } // namespace
 
@@ -121,7 +128,6 @@ void draw_loading(core::state &game) {
 
     if (current == nullptr) {
         core::set_screen(game, core::screen::Menu);
-
         return;
     }
 
@@ -150,7 +156,6 @@ void draw_loading(core::state &game) {
 
     if (current->current_stage == net::stage::Closed) {
         draw_closed(frame, *current);
-
         return;
     }
 

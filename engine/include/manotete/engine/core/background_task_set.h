@@ -41,7 +41,7 @@ class background_task_set {
     void join_all();
 
     /** The number of workers neither reaped nor joined yet. */
-    std::size_t size() const;
+    [[nodiscard]] std::size_t size() const;
 
   private:
     struct impl;

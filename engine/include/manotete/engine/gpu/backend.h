@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -88,7 +89,7 @@ class backend {
     virtual void use_pipeline(state &frame_state, pipeline kind,
                               int pixel_width, int pixel_height) = 0;
 
-    virtual void set_clip(state &frame_state, const float clip[4]) = 0;
+    virtual void set_clip(state &frame_state, std::span<const float> clip) = 0;
 
     /** Selects whether the next geometry samples distance fields as glyph
         coverage or textures as premultiplied images. */

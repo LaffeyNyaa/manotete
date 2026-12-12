@@ -17,11 +17,9 @@ using manotete::engine::online::http_request;
 
 bool has_header(const http_request &request, std::string_view name,
                 std::string_view value) {
-    return std::find(request.headers.begin(), request.headers.end(),
-
-                     std::pair<std::string, std::string>{std::string(name),
-                                                         std::string(value)}) !=
-
+    return std::ranges::find(request.headers,
+                             std::pair<std::string, std::string>{
+                                 std::string(name), std::string(value)}) !=
            request.headers.end();
 }
 

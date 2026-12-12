@@ -37,8 +37,7 @@ bool write_resource(server_state &state, server_resource &resource) {
 }
 
 bool transfer_recent_match(const server_sent_transfer &sent,
-                           const std::uint8_t hash[hash_size],
-                           std::uint64_t now) {
+                           const std::uint8_t *hash, std::uint64_t now) {
     return hash_equals(sent.hash.data(), hash) &&
            now - sent.ticks < server_need_grace_ms;
 }
@@ -55,7 +54,7 @@ void server_state::drop_incoming(server_resource &resource) {
 }
 
 void server_state::remember_transfer(server_peer &peer,
-                                     const std::uint8_t hash[hash_size],
+                                     const std::uint8_t *hash,
                                      std::uint64_t now) {
     server_sent_transfer &sent =
         peer.recent_transfers[peer.recent_transfer_cursor];
@@ -68,13 +67,12 @@ void server_state::remember_transfer(server_peer &peer,
 }
 
 bool server_state::transfer_recent(const server_peer &peer,
-                                   const std::uint8_t hash[hash_size],
+                                   const std::uint8_t *hash,
                                    std::uint64_t now) const {
-    return std::any_of(peer.recent_transfers.begin(),
-                       peer.recent_transfers.end(),
-                       [hash, now](const server_sent_transfer &sent) {
-                           return transfer_recent_match(sent, hash, now);
-                       });
+    return std::ranges::any_of(
+        peer.recent_transfers, [hash, now](const server_sent_transfer &sent) {
+            return transfer_recent_match(sent, hash, now);
+        });
 }
 
 void server_state::reclaim_resources() {
@@ -84,7 +82,6 @@ void server_state::reclaim_resources() {
         if (resource.uploading_peer != 0 || !resource.incoming.empty()) {
             return false;
         }
-
         const std::uint8_t *hash = resource.hash.data();
 
         for (const server_catalog_entry &entry : catalog) {
@@ -92,7 +89,6 @@ void server_state::reclaim_resources() {
                 return false;
             }
         }
-
         for (const server_peer &peer : peers) {
             if (hash_equals(peer.pending_hash.data(), hash) ||
                 hash_equals(peer.uploading_hash.data(), hash)) {
@@ -105,13 +101,11 @@ void server_state::reclaim_resources() {
                 }
             }
         }
-
         for (const std::shared_ptr<resource_read> &job : reads_running) {
             if (hash_equals(job->hash.data(), hash)) {
                 return false;
             }
         }
-
         return true;
     });
 
@@ -138,7 +132,6 @@ void server_state::log_memory() {
     if (owner != nullptr && owner->server != nullptr) {
         outbound = std::accumulate(
             peers.begin(), peers.end(), std::size_t{0},
-
             [this](std::size_t total, const server_peer &peer) {
                 return total + owner->server->queued_bytes(peer.id);
             });

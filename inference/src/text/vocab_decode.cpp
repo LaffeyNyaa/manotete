@@ -1,5 +1,7 @@
+#include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "manotete/inference/text/tokenizer_state.h"
 #include "manotete/inference/text/vocab_state.h"
@@ -38,14 +40,15 @@ void vocab_append_piece(const vocab_state &state, std::uint32_t id,
                 continue;
             }
 
-            char utf8[4];
+            std::array<char, 4> utf8{};
 
-            const std::uint64_t utf8_length = unicode_cpt_to_utf8(cpt, utf8);
+            const std::uint64_t utf8_length =
+                unicode_cpt_to_utf8(cpt, utf8.data());
 
             out.append("[UNK_BYTE_0x");
 
             for (std::uint64_t i = 0; i < utf8_length; i++) {
-                static constexpr char hex[] = "0123456789abcdef";
+                static constexpr std::string_view hex = "0123456789abcdef";
 
                 out.push_back(hex[static_cast<std::uint32_t>(
                                       static_cast<std::uint8_t>(utf8[i])) >>

@@ -1,6 +1,7 @@
 #include "manotete/game/ui/lobby_list.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -65,11 +66,12 @@ std::string players_text(const net::server_probe_status &status) {
         return unknown_value();
     }
 
-    char buffer[32];
+    std::array<char, 32> buffer;
 
-    format_room_count(buffer, sizeof(buffer), status.players, status.capacity);
+    format_room_count(buffer.data(), buffer.size(), status.players,
+                      status.capacity);
 
-    return buffer;
+    return buffer.data();
 }
 
 std::string latency_text(const net::server_probe_status &status) {
@@ -142,18 +144,26 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
         std::max(48.0f, right_edge - latency_column - players_column -
                             column_gap * 2.0f - (box.x + row_padding));
 
-    const rect name_box{box.x + row_padding, box.y + row_padding_y, text_width,
-                        name_height};
+    const rect name_box{.x = box.x + row_padding,
+                        .y = box.y + row_padding_y,
+                        .w = text_width,
+                        .h = name_height};
 
-    const rect detail_box{name_box.x, name_box.bottom() + detail_gap,
-                          text_width, detail_height};
+    const rect detail_box{.x = name_box.x,
+                          .y = name_box.bottom() + detail_gap,
+                          .w = text_width,
+                          .h = detail_height};
 
-    const rect latency_box{right_edge - latency_column, name_box.y,
-                           latency_column, name_height};
+    const rect latency_box{.x = right_edge - latency_column,
+                           .y = name_box.y,
+                           .w = latency_column,
+                           .h = name_height};
 
-    const rect players_box{right_edge - latency_column - column_gap -
-                               players_column,
-                           detail_box.y, players_column, detail_height};
+    const rect players_box{.x = right_edge - latency_column - column_gap -
+                                players_column,
+                           .y = detail_box.y,
+                           .w = players_column,
+                           .h = detail_height};
 
     const engine::ui::text_style name_style = engine::ui::make_text_style(
         theme::body_size, theme::body_text.scaled_alpha(opacity),
@@ -252,8 +262,10 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
 
     auto draw_action = [&](widget_id id, std::string_view label, bool primary,
                            bool danger, bool disabled) {
-        const float width = button_width(frame, label, {theme::body_size});
-        const rect box{x, top, width, toolbar_height};
+        const float width =
+            button_width(frame, label, {.size = theme::body_size});
+
+        const rect box{.x = x, .y = top, .w = width, .h = toolbar_height};
 
         engine::ui::button_style style;
         style.primary = primary;
@@ -293,7 +305,7 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
         engine::i18n::tr(engine::i18n::key::serverJoin);
 
     const float join_width =
-        button_width(frame, join_label, {theme::body_size});
+        button_width(frame, join_label, {.size = theme::body_size});
 
     const bool incompatible =
         !empty && net::probe_status(
@@ -335,18 +347,22 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
     rect list_area = content;
 
     if (game.lobby.message[0] != '\0') {
-        label(frame, {content.x, content.y, content.w, message_line},
-
-              game.lobby.message.data(), theme::body_size,
-              theme::error.scaled_alpha(opacity));
+        label(
+            frame,
+            {.x = content.x, .y = content.y, .w = content.w, .h = message_line},
+            game.lobby.message.data(), theme::body_size,
+            theme::error.scaled_alpha(opacity));
 
         list_area.y += message_line + message_gap;
         list_area.h -= message_line + message_gap;
     }
 
     if (servers.empty()) {
-        label(frame, {list_area.x, list_area.y, list_area.w, empty_line},
-
+        label(frame,
+              {.x = list_area.x,
+               .y = list_area.y,
+               .w = list_area.w,
+               .h = empty_line},
               engine::i18n::tr(engine::i18n::key::serverListEmpty),
               theme::body_size, theme::secondary.scaled_alpha(opacity));
     } else {
@@ -368,10 +384,11 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
         for (std::size_t position = 0; position < order.size(); ++position) {
             const std::size_t index = order[position];
 
-            const rect row{list_area.x,
-                           list_area.y + 1.0f - offset +
-                               static_cast<float>(position) * step,
-                           list_area.w, row_height};
+            const rect row{.x = list_area.x,
+                           .y = list_area.y + 1.0f - offset +
+                                static_cast<float>(position) * step,
+                           .w = list_area.w,
+                           .h = row_height};
 
             if (row.bottom() < viewport.y || row.y > viewport.bottom()) {
                 continue;
@@ -384,10 +401,10 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
             const bool pressed = row_pressed(
                 frame, widget_key("join-server", index), row,
-
-                {entry_label(game, index, status), entry.address,
-                 players_text(status), latency_text(status)},
-
+                {.name = entry_label(game, index, status),
+                 .address = entry.address,
+                 .players = players_text(status),
+                 .latency = latency_text(status)},
                 view.selected == index,
                 status.reach == net::server_reach::Incompatible, opacity);
 
@@ -405,8 +422,9 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
             }
         }
 
-        engine::ui::scroll_area_end(frame, widget_key("join-server-scroll"),
-                                    list_area, {list_height, offset}, opacity);
+        engine::ui::scroll_area_end(
+            frame, widget_key("join-server-scroll"), list_area,
+            {.content_height = list_height, .offset = offset}, opacity);
     }
 
     draw_toolbar(game, area, opacity, interactive);

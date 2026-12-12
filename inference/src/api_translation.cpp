@@ -206,7 +206,6 @@ void manotete_inference_unload_translation(manotete_inference *inference) {
         // failure and the pinned enum carries no unload stage that would log
         // a truthful sentence, which is why the record is dropped here.
         const std::exception_ptr dropped = std::current_exception();
-
         (void)dropped;
     }
 }
@@ -246,7 +245,8 @@ bool manotete_inference_translate(manotete_inference *inference,
         term_views.reserve(term_count);
 
         for (std::size_t index = 0; index < term_count; ++index) {
-            term_views.push_back({terms[index].source, terms[index].target});
+            term_views.push_back({.source = terms[index].source.data(),
+                                  .target = terms[index].target.data()});
         }
 
         const std::string result = inference->translation->translate(
@@ -256,7 +256,6 @@ bool manotete_inference_translate(manotete_inference *inference,
                 .source_language = "",
                 .target_language =
                     target_language != nullptr ? target_language : ""},
-
             term_views, nullptr, [cancelled, cancelled_userdata] {
                 return cancelled != nullptr && cancelled(cancelled_userdata);
             });

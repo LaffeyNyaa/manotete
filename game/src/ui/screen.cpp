@@ -31,16 +31,20 @@ constexpr float header_action_height = 38.0f;
 } // namespace
 
 rect page_area(const frame_state &frame) {
-    return rect{page_padding_x, page_padding_y,
-                static_cast<float>(frame.dp_width) - page_padding_x * 2.0f,
-                static_cast<float>(frame.dp_height) - page_padding_y * 2.0f};
+    return rect{.x = page_padding_x,
+                .y = page_padding_y,
+                .w = static_cast<float>(frame.dp_width) - page_padding_x * 2.0f,
+                .h = static_cast<float>(frame.dp_height) -
+                     page_padding_y * 2.0f};
 }
 
 rect page_body(const frame_state &frame, float gap) {
     const rect area = page_area(frame);
 
-    return {area.x, area.y + header_height + gap, area.w,
-            area.h - header_height - gap};
+    return {.x = area.x,
+            .y = area.y + header_height + gap,
+            .w = area.w,
+            .h = area.h - header_height - gap};
 }
 
 page_boxes page_panel_boxes(const frame_state &frame,
@@ -49,16 +53,21 @@ page_boxes page_panel_boxes(const frame_state &frame,
     const rect panel = page_body(frame, insets.gap);
     const rect scroll = panel.inset(engine::ui::theme::stroke);
 
-    return {panel,
-            scroll,
+    return {.panel = panel,
+            .scroll = scroll,
 
-            {scroll.x + padding, scroll.y + padding, scroll.w - padding * 2.0f,
-             scroll.h - padding * 2.0f}};
+            .content = {.x = scroll.x + padding,
+                        .y = scroll.y + padding,
+                        .w = scroll.w - padding * 2.0f,
+                        .h = scroll.h - padding * 2.0f}};
 }
 
 rect header_action_box(const frame_state &frame, float width) {
-    return {static_cast<float>(frame.dp_width) - header_action_margin - width,
-            page_padding_y, width, header_action_height};
+    return {.x = static_cast<float>(frame.dp_width) - header_action_margin -
+                 width,
+            .y = page_padding_y,
+            .w = width,
+            .h = header_action_height};
 }
 
 void page_panel(frame_state &frame, const rect &box) {
@@ -84,8 +93,7 @@ float button_width(const frame_state &frame, std::string_view text,
 rect button_box(const frame_state &frame, engine::ui::point at,
                 std::string_view text, const button_metrics &metrics) {
     const float width = button_width(frame, text, metrics);
-
-    return rect{at.x, at.y, width, metrics.height};
+    return rect{.x = at.x, .y = at.y, .w = width, .h = metrics.height};
 }
 
 bool draw_header_action(frame_state &frame, widget_id id,
@@ -105,7 +113,8 @@ bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
     const float back_width =
         std::max(back_minimum_width, button_width(frame, back));
 
-    const rect back_box{body.x, body.y, back_width, header_height};
+    const rect back_box{
+        .x = body.x, .y = body.y, .w = back_width, .h = header_height};
 
     engine::ui::button_style style;
     style.disabled = !back_enabled;
@@ -131,7 +140,10 @@ bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
     const float title_left = back_box.right() + title_gap;
     const float text_left = title_left + title_padding + title_bar_width;
 
-    frame.draw->fill({title_left, body.y, title_bar_width, header_height},
+    frame.draw->fill({.x = title_left,
+                      .y = body.y,
+                      .w = title_bar_width,
+                      .h = header_height},
                      engine::ui::theme::accent.scaled_alpha(opacity));
 
     engine::ui::text_style title_style = engine::ui::make_text_style(
@@ -140,11 +152,12 @@ bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
         engine::ui::text_align::Left, header_height,
         engine::ui::font_face::Title);
 
-    frame.text->draw(
-        *frame.draw, title,
-        {text_left, body.y, body.right() - text_left, header_height},
-
-        title_style);
+    frame.text->draw(*frame.draw, title,
+                     {.x = text_left,
+                      .y = body.y,
+                      .w = body.right() - text_left,
+                      .h = header_height},
+                     title_style);
 
     return pressed;
 }
@@ -160,8 +173,7 @@ float label(frame_state &frame, const rect &box, std::string_view text,
 
 void field_label(frame_state &frame, const rect &box, std::string_view text,
                  float alpha, float shift) {
-    label(frame, {box.x, box.y + shift, box.w, box.h}, text,
-
+    label(frame, {.x = box.x, .y = box.y + shift, .w = box.w, .h = box.h}, text,
           static_cast<int>(engine::ui::theme::small_size),
           engine::ui::theme::secondary.scaled_alpha(alpha));
 }
@@ -208,7 +220,7 @@ std::string buffer_text(const char *data, std::size_t capacity) {
         return {};
     }
 
-    return std::string(data, buffer_length(data, capacity));
+    return {data, buffer_length(data, capacity)};
 }
 
 std::string &field_text(std::unordered_map<widget_id, std::string> &texts,

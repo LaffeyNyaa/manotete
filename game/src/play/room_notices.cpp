@@ -18,15 +18,14 @@ constexpr std::size_t notice_queue_limit = 64;
     itself before it picked one, so no notice ever appears without a name. */
 std::string notice_name(const net::message_player &info, bool character) {
     if (character) {
-        const std::string name{
-            net::wire_text(info.character_name, net::name_capacity)};
+        const std::string name{net::wire_text(info.character_name)};
 
         if (!name.empty()) {
             return name;
         }
     }
 
-    return std::string(net::wire_text(info.nickname, net::name_capacity));
+    return std::string(net::wire_text(info.nickname));
 }
 
 /** The display name of a scene, empty when the index names no scene of the
@@ -127,7 +126,6 @@ void push_notice(room &target, std::string text) {
 void presence_notice(room &target, const net::message_player &info,
                      std::string_view key, bool character) {
     const std::string name = notice_name(info, character);
-
     push_notice(target, engine::i18n::format(key, name.c_str()));
 }
 

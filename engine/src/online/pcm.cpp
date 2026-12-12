@@ -1,5 +1,6 @@
 #include "manotete/engine/online/pcm.h"
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -16,10 +17,12 @@ std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
     std::size_t offset = 0;
 
     if (state.has_pending && !bytes.empty()) {
-        const std::uint8_t pair[] = {state.pending,
-                                     static_cast<std::uint8_t>(bytes.front())};
+        const std::array<std::uint8_t, 2> pair = {
+            state.pending, static_cast<std::uint8_t>(bytes.front())};
 
-        samples.push_back(std::bit_cast<std::int16_t>(core::get_u16_le(pair)));
+        samples.push_back(
+            std::bit_cast<std::int16_t>(core::get_u16_le(pair.data())));
+
         state.has_pending = false;
         offset = 1;
     }

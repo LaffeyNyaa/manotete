@@ -3,10 +3,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <string_view>
 
 namespace manotete::engine::core {
 namespace {
-constexpr char ascii_space_chars[] = " \t\n\r\v\f";
+constexpr std::string_view ascii_space_chars = " \t\n\r\v\f";
 } // namespace
 
 std::size_t utf8_next(std::string_view text, std::size_t offset) {
@@ -83,11 +84,11 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
         code = lead & 0x07u;
         length = 4;
     } else {
-        return {U'\uFFFD', 1};
+        return {.code = U'\uFFFD', .length = 1};
     }
 
     if (offset + length > text.size()) {
-        return {U'\uFFFD', 1};
+        return {.code = U'\uFFFD', .length = 1};
     }
 
     for (std::size_t index = 1; index < length; ++index) {
@@ -95,7 +96,7 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
             static_cast<unsigned char>(text[offset + index]);
 
         if ((continuation & 0xC0u) != 0x80u) {
-            return {U'\uFFFD', 1};
+            return {.code = U'\uFFFD', .length = 1};
         }
 
         code = (code << 6u) | (continuation & 0x3Fu);
@@ -106,10 +107,10 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
 
     if ((length > 1 && code < minimum) || code > 0x10FFFFu ||
         (code >= 0xD800u && code <= 0xDFFFu)) {
-        return {U'\uFFFD', 1};
+        return {.code = U'\uFFFD', .length = 1};
     }
 
-    return {code, length};
+    return {.code = code, .length = length};
 }
 
 std::size_t utf8_count(const char *text) {

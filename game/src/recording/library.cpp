@@ -139,7 +139,6 @@ struct library::impl {
 
                 engine::core::log_warning(keys::logUnexpectedErrorUnknown);
             }
-
             job->finished.store(true, std::memory_order_release);
         });
 
@@ -178,7 +177,6 @@ struct library::impl {
 
                 engine::core::log_warning(keys::logUnexpectedErrorUnknown);
             }
-
             job->finished.store(true, std::memory_order_release);
         });
 

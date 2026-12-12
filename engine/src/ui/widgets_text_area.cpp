@@ -130,7 +130,9 @@ void text_area_record(text_area_session &session) {
         state.undo.erase(state.undo.begin());
     }
 
-    state.undo.push_back({session.text, state.caret, state.anchor});
+    state.undo.push_back(
+        {.text = session.text, .caret = state.caret, .anchor = state.anchor});
+
     state.redo.clear();
 }
 
@@ -182,7 +184,8 @@ void text_area_replay(text_area_session &session, bool forward) {
 
     std::vector<text_edit_snapshot> &to = forward ? state.redo : state.undo;
 
-    to.push_back({session.text, state.caret, state.anchor});
+    to.push_back(
+        {.text = session.text, .caret = state.caret, .anchor = state.anchor});
 
     if (to.size() > undo_limit) {
         to.erase(to.begin());
@@ -342,7 +345,8 @@ void handle_text_area_scroll(text_area_session &session,
     if (session.focused && maximum > 0.0f) {
         const rect box = session.box;
 
-        frame.popups.push_back([&frame, box] { frame.text_scroll_area = box; });
+        frame.popups.emplace_back(
+            [&frame, box] { frame.text_scroll_area = box; });
     }
 
     if (session.focused && session.moved) {
@@ -427,21 +431,23 @@ void draw_text_area_rows(text_area_session &session,
             }
 
             if (to > from) {
-                frame.draw->fill(
-                    {content.x + from, row_top, to - from, session.row_step},
-
-                    theme::accent.scaled_alpha(session.alpha));
+                frame.draw->fill({.x = content.x + from,
+                                  .y = row_top,
+                                  .w = to - from,
+                                  .h = session.row_step},
+                                 theme::accent.scaled_alpha(session.alpha));
             }
 
             row_top += session.row_step;
         }
     }
 
-    frame.text->draw(
-        *frame.draw, session.text,
-        {content.x, content.y - state.scroll_shown, content.w, layout->height},
-
-        text_area_visible_style(session));
+    frame.text->draw(*frame.draw, session.text,
+                     {.x = content.x,
+                      .y = content.y - state.scroll_shown,
+                      .w = content.w,
+                      .h = layout->height},
+                     text_area_visible_style(session));
 }
 
 /** Paints the input method's provisional text and the caret, and publishes the
@@ -453,19 +459,25 @@ void draw_text_area_overlay(text_area_session &session,
     const widget_state &state = session.state;
     const rect &content = session.content;
 
-    const caret_spot spot = caret_spot_of(
-        *frame.text, *layout, session.text, session.style,
-        {content.y - state.scroll_shown, session.row_step}, state.caret);
+    const caret_spot spot =
+        caret_spot_of(*frame.text, *layout, session.text, session.style,
+                      {.first_top = content.y - state.scroll_shown,
+                       .row_step = session.row_step},
+                      state.caret);
 
     if (!frame.composition.empty()) {
-        frame.text->draw(
-            *frame.draw, frame.composition,
-            {content.x + spot.x, spot.top, content.w - spot.x, session.line},
-
-            text_area_visible_style(session));
+        frame.text->draw(*frame.draw, frame.composition,
+                         {.x = content.x + spot.x,
+                          .y = spot.top,
+                          .w = content.w - spot.x,
+                          .h = session.line},
+                         text_area_visible_style(session));
     }
 
-    const rect caret_box{content.x + spot.x, spot.top, 1.0f, session.row_step};
+    const rect caret_box{.x = content.x + spot.x,
+                         .y = spot.top,
+                         .w = 1.0f,
+                         .h = session.row_step};
 
     if (session.focused) {
         publish_text_focus(frame, session.id, session.box, caret_box);
@@ -478,8 +490,12 @@ void draw_text_area_overlay(text_area_session &session,
 text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                             std::string &text, std::size_t max_length,
                             bool enabled, float opacity) {
-    text_area_session session{frame,           id,         text,
-                              frame.state(id), max_length, enabled};
+    text_area_session session{.frame = frame,
+                              .id = id,
+                              .text = text,
+                              .state = frame.state(id),
+                              .max_length = max_length,
+                              .enabled = enabled};
 
     session.box = box;
 

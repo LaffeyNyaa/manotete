@@ -365,10 +365,9 @@ std::vector<byte_span> pretokenize(pre mode, const char *text,
     spans.reserve(chunks.starts.size());
 
     for (std::size_t i = 0; i < chunks.starts.size(); i++) {
-        spans.push_back(
-
-            byte_span{offsets[chunks.starts[i]],
-                      offsets[chunks.ends[i]] - offsets[chunks.starts[i]]});
+        spans.push_back(byte_span{.offset = offsets[chunks.starts[i]],
+                                  .length = offsets[chunks.ends[i]] -
+                                            offsets[chunks.starts[i]]});
     }
 
     return spans;

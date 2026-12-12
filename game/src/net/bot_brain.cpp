@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -83,12 +84,12 @@ struct tone_token_entry {
 };
 
 constexpr std::array<tone_token_entry, 6> tone_tokens{{
-    {"happy", data::tts_tone::Happy},
-    {"sad", data::tts_tone::Sad},
-    {"angry", data::tts_tone::Angry},
-    {"gentle", data::tts_tone::Gentle},
-    {"excited", data::tts_tone::Excited},
-    {"fearful", data::tts_tone::Fearful},
+    {.token = "happy", .tone = data::tts_tone::Happy},
+    {.token = "sad", .tone = data::tts_tone::Sad},
+    {.token = "angry", .tone = data::tts_tone::Angry},
+    {.token = "gentle", .tone = data::tts_tone::Gentle},
+    {.token = "excited", .tone = data::tts_tone::Excited},
+    {.token = "fearful", .tone = data::tts_tone::Fearful},
 }};
 
 std::string tone_token_list() {
@@ -261,7 +262,6 @@ std::string bot_tool_argument(std::string_view arguments,
 
 data::tts_tone bot_tone_from_token(std::string_view token) {
     const tone_token_entry *entry = tone_token_find(token);
-
     return entry != nullptr ? entry->tone : data::tts_tone::Default;
 }
 
@@ -294,7 +294,7 @@ std::string path_names(const data::map &map_data,
             names += ", ";
         }
 
-        const std::size_t step = static_cast<std::size_t>(path[index]);
+        const auto step = static_cast<std::size_t>(path[index]);
 
         names += map_data.scenes[step].name;
     }
@@ -351,7 +351,7 @@ void apply_path_call(bot_action &action, const data::map &map_data,
         return;
     }
 
-    if (target == static_cast<std::size_t>(scene)) {
+    if (std::cmp_equal(target, scene)) {
         record_param(
             action, "You are already in " + map_data.scenes[target].name + ".",
             bot_tool_result_kind::AlreadyThere, map_data.scenes[target].name);
@@ -384,8 +384,7 @@ void apply_expression_call(bot_action &action,
     const std::string requested =
         string_argument(call_data.arguments, "expression");
 
-    const auto found =
-        std::find(expressions.begin(), expressions.end(), requested);
+    const auto found = std::ranges::find(expressions, requested);
 
     if (found == expressions.end()) {
         record_kind(action, "Unknown expression.",
@@ -465,7 +464,7 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
 
         if (call_data.name == "do_nothing") {
             action.noop = true;
-            action.results.push_back("You do nothing.");
+            action.results.emplace_back("You do nothing.");
             action.result_kinds.push_back(bot_tool_result_kind::Nothing);
             continue;
         }
@@ -483,8 +482,8 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
     const std::size_t count = map_data.scenes.size();
 
     if (from < 0 || to < 0 || from == to ||
-        static_cast<std::size_t>(from) >= count ||
-        static_cast<std::size_t>(to) >= count) {
+        std::cmp_greater_equal(from, count) ||
+        std::cmp_greater_equal(to, count)) {
         return {};
     }
 
@@ -498,14 +497,14 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
     for (std::size_t head = 0;
          head < queue.size() && !visited[static_cast<std::size_t>(to)];
          ++head) {
-        const std::size_t current = static_cast<std::size_t>(queue[head]);
+        const auto current = static_cast<std::size_t>(queue[head]);
 
         for (int next : map_data.scenes[current].adjacent) {
-            if (next < 0 || static_cast<std::size_t>(next) >= count) {
+            if (next < 0 || std::cmp_greater_equal(next, count)) {
                 continue;
             }
 
-            const std::size_t neighbor = static_cast<std::size_t>(next);
+            const auto neighbor = static_cast<std::size_t>(next);
 
             if (visited[neighbor]) {
                 continue;
@@ -528,7 +527,7 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
         path.push_back(step);
     }
 
-    std::reverse(path.begin(), path.end());
+    std::ranges::reverse(path);
 
     return path;
 }

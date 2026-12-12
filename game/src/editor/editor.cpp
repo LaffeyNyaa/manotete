@@ -1,6 +1,7 @@
 #include "manotete/game/editor/editor.h"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -213,8 +214,8 @@ void execute_delete(core::state &game) {
 
         const bool referenced = same_image > 1;
 
-        const bool removed =
-            game.data->map_scene_remove({game.map_editor.map_index, index});
+        const bool removed = game.data->map_scene_remove(
+            {.map = game.map_editor.map_index, .scene = index});
 
         if (!removed) {
             break;
@@ -249,12 +250,13 @@ std::string unique_file(const std::string &directory,
     }
 
     for (std::size_t index = 1; index < 100000; ++index) {
-        char name[96];
+        std::array<char, 96> name;
 
-        SDL_snprintf(name, sizeof(name), "%s_%03zu.%s", parts.prefix, index,
-                     parts.extension);
+        SDL_snprintf(name.data(), name.size(), "%s_%03zu.%s", parts.prefix,
+                     index, parts.extension);
 
-        const std::string path = engine::platform::file::join(directory, name);
+        const std::string path =
+            engine::platform::file::join(directory, name.data());
 
         if (!engine::platform::file::exists(path)) {
             return path;
@@ -266,12 +268,12 @@ std::string unique_file(const std::string &directory,
 
 std::string relative_path(const char *category, const char *id,
                           const char *absolute) {
-    char buffer[data::path_capacity];
+    std::array<char, data::path_capacity> buffer;
 
-    SDL_snprintf(buffer, sizeof(buffer), "%s/%s/%s", category, id,
+    SDL_snprintf(buffer.data(), buffer.size(), "%s/%s/%s", category, id,
                  base_name(absolute));
 
-    return buffer;
+    return buffer.data();
 }
 
 void enter_character_list(core::state &game) {

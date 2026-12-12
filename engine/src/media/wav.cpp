@@ -33,7 +33,7 @@ std::uint16_t encode_mono16(float sample) {
 
 std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
                                             int sample_rate) {
-    const std::uint32_t data_size =
+    const auto data_size =
         static_cast<std::uint32_t>(samples.size() * sizeof(std::int16_t));
 
     const std::uint32_t padded_size = (data_size + 1U) & ~1U;
@@ -49,7 +49,7 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
     core::put_u16_le(header + 20, 1U);
     core::put_u16_le(header + 22, 1U);
 
-    const std::uint32_t rate = static_cast<std::uint32_t>(sample_rate);
+    const auto rate = static_cast<std::uint32_t>(sample_rate);
     core::put_u32_le(header + 24, rate);
     core::put_u32_le(header + 28, rate * 2U);
     core::put_u16_le(header + 32, 2U);

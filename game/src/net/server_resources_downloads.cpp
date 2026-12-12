@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -17,9 +18,11 @@ namespace {
     finished. */
 bool send_transfer_chunk(server_state &state, server_peer &peer,
                          server_transfer &transfer, std::uint8_t *buffer) {
-    const resource_part_span span = frame_resource_part(
-        buffer, transfer.hash.data(),
-        {transfer.index, transfer.chunk_count, transfer.size});
+    const resource_part_span span =
+        frame_resource_part(buffer, transfer.hash.data(),
+                            {.chunk_index = transfer.index,
+                             .chunk_count = transfer.chunk_count,
+                             .total_size = transfer.size});
 
     if (!state.stream_handles.contains(transfer.path)) {
         state.stream_handles.emplace(
@@ -110,7 +113,8 @@ void send_peer_transfers(server_state &state, server_peer &peer,
 
 void server_state::update_downloads() {
     alignas(message_resource_part)
-        std::uint8_t buffer[sizeof(message_resource_part) + chunk_size];
+        std::array<std::uint8_t, sizeof(message_resource_part) + chunk_size>
+            buffer;
 
     const std::uint64_t now = SDL_GetTicks();
 
@@ -127,7 +131,7 @@ void server_state::update_downloads() {
             continue;
         }
 
-        send_peer_transfers(*this, peer, now, buffer);
+        send_peer_transfers(*this, peer, now, buffer.data());
     }
 }
 } // namespace manotete::game::net

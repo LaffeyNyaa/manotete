@@ -8,6 +8,7 @@
 #include <memory>
 #include <random>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace manotete::inference::ops {
@@ -84,7 +85,7 @@ sampler &sampler::operator=(sampler &&other) noexcept = default;
 
 void sampler::reset() {
     impl &chain = *impl_;
-    std::fill(chain.counts.begin(), chain.counts.end(), 0u);
+    std::ranges::fill(chain.counts, 0u);
     chain.ring_head = 0;
     chain.ring_count = 0;
     chain.selected = -1;
@@ -102,7 +103,7 @@ double sampler::impl::uniform() {
 
 void sampler::impl::apply_penalties() {
     if (++stamp_epoch == 0u) {
-        std::fill(stamps.begin(), stamps.end(), 0u);
+        std::ranges::fill(stamps, 0u);
         stamp_epoch = 1u;
     }
 
@@ -110,7 +111,7 @@ void sampler::impl::apply_penalties() {
 
     for (std::size_t i = 0; i < ring_count; ++i) {
         const std::int32_t token = ring[(ring_head + i) % capacity];
-        const std::size_t index = static_cast<std::size_t>(token);
+        const auto index = static_cast<std::size_t>(token);
 
         if (stamps[index] == stamp_epoch) {
             continue;
@@ -137,23 +138,24 @@ void sampler::impl::apply_top_k(const float *logits) {
 
     if (params.top_k <= 0) {
         for (std::uint32_t i = 0; i < vocab_size; ++i) {
-            candidates[i] =
-                candidate{static_cast<std::int32_t>(i), logits[i], 0.0f};
+            candidates[i] = candidate{.id = static_cast<std::int32_t>(i),
+                                      .logit = logits[i],
+                                      .p = 0.0f};
         }
 
         size = vocab_size;
         return;
     }
 
-    std::uint32_t k = static_cast<std::uint32_t>(params.top_k);
+    auto k = static_cast<std::uint32_t>(params.top_k);
 
     if (k > vocab_size) {
         k = vocab_size;
     }
 
     for (std::uint32_t i = 0; i < k; ++i) {
-        candidates[i] =
-            candidate{static_cast<std::int32_t>(i), logits[i], 0.0f};
+        candidates[i] = candidate{
+            .id = static_cast<std::int32_t>(i), .logit = logits[i], .p = 0.0f};
     }
 
     candidate *begin = candidates.data();
@@ -162,7 +164,8 @@ void sampler::impl::apply_top_k(const float *logits) {
     std::make_heap(begin, end, compare_candidate<candidate>);
 
     for (std::uint32_t i = k; i < vocab_size; ++i) {
-        const candidate next{static_cast<std::int32_t>(i), logits[i], 0.0f};
+        const candidate next{
+            .id = static_cast<std::int32_t>(i), .logit = logits[i], .p = 0.0f};
 
         if (compare_candidate(next, *begin)) {
             std::pop_heap(begin, end, compare_candidate<candidate>);
@@ -343,12 +346,11 @@ void sampler::accept(std::int32_t token) {
     impl &chain = *impl_;
 
     if (chain.params.penalty_last_n == 0 || token < 0 ||
-        static_cast<std::uint32_t>(token) >= chain.params.vocab_size) {
+        std::cmp_greater_equal(token, chain.params.vocab_size)) {
         return;
     }
 
-    const std::size_t capacity =
-        static_cast<std::size_t>(chain.params.penalty_last_n);
+    const auto capacity = static_cast<std::size_t>(chain.params.penalty_last_n);
 
     if (chain.ring_count >= capacity) {
         const std::int32_t old = chain.ring[chain.ring_head];

@@ -126,7 +126,7 @@ void softmax(float *x, int count) {
         sum += static_cast<double>(x[i]);
     }
 
-    const float inv = static_cast<float>(1.0 / sum);
+    const auto inv = static_cast<float>(1.0 / sum);
 
     for (int i = 0; i < count; ++i) {
         x[i] *= inv;
@@ -143,7 +143,7 @@ void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
             sum += static_cast<double>(row[i] * row[i]);
         }
 
-        const float mean = static_cast<float>(sum / shape.dim);
+        const auto mean = static_cast<float>(sum / shape.dim);
         const float scale = 1.0f / std::sqrt(mean + shape.eps);
         float *dst = out + static_cast<std::size_t>(r) * shape.dim;
 
@@ -163,7 +163,7 @@ void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
             sum += static_cast<double>(row[i]);
         }
 
-        const float mean = static_cast<float>(sum / shape.dim);
+        const auto mean = static_cast<float>(sum / shape.dim);
         double sum_sq = 0.0;
 
         for (int i = 0; i < shape.dim; ++i) {
@@ -171,7 +171,7 @@ void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
             sum_sq += static_cast<double>(v * v);
         }
 
-        const float variance = static_cast<float>(sum_sq / shape.dim);
+        const auto variance = static_cast<float>(sum_sq / shape.dim);
         const float scale = 1.0f / std::sqrt(variance + shape.eps);
         float *dst = out + static_cast<std::size_t>(r) * shape.dim;
 

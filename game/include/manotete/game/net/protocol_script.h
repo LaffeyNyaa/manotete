@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "manotete/game/net/protocol_core.h"
@@ -11,10 +12,10 @@ namespace manotete::game::net {
     to the file its content cache already holds, so staging a line never needs
     the script or its bound map on the client. */
 struct message_script_actor {
-    char sprite[rel_capacity];
+    std::array<char, rel_capacity> sprite;
     std::uint32_t position;
     std::uint8_t humanoid;
-    std::uint8_t padding[3];
+    std::array<std::uint8_t, 3> padding;
 };
 
 static_assert(sizeof(message_script_actor) == 520);
@@ -24,9 +25,9 @@ static_assert(sizeof(message_script_actor) == 520);
     once. `name` is the playing script's display name. */
 struct message_script_state {
     std::uint8_t active;
-    std::uint8_t padding[3];
+    std::array<std::uint8_t, 3> padding;
     std::uint32_t total_lines;
-    char name[name_capacity];
+    std::array<char, name_capacity> name;
 };
 
 static_assert(sizeof(message_script_state) == 72);
@@ -46,13 +47,13 @@ struct message_script_line {
     std::int32_t scene;
     std::uint8_t voiced;
     std::uint8_t preset_voiced;
-    std::uint8_t padding[2];
-    char background[rel_capacity];
-    char text[chat_capacity];
-    char name[name_capacity];
-    std::uint8_t color[3];
-    std::uint8_t padding2[1];
-    message_script_actor actors[max_script_actors];
+    std::array<std::uint8_t, 2> padding;
+    std::array<char, rel_capacity> background;
+    std::array<char, chat_capacity> text;
+    std::array<char, name_capacity> name;
+    std::array<std::uint8_t, 3> color;
+    std::array<std::uint8_t, 1> padding2;
+    std::array<message_script_actor, max_script_actors> actors;
 };
 
 static_assert(sizeof(message_script_line) == 2680);

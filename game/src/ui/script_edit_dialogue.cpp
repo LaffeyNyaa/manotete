@@ -25,7 +25,10 @@ engine::ui::color character_tint(const data::character *speaker) {
         return engine::ui::theme::accent;
     }
 
-    return {speaker->color[0], speaker->color[1], speaker->color[2], 255};
+    return {.r = speaker->color[0],
+            .g = speaker->color[1],
+            .b = speaker->color[2],
+            .a = 255};
 }
 } // namespace
 
@@ -36,8 +39,8 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
         return;
     }
 
-    const float width = static_cast<float>(frame.dp_width);
-    const float height = static_cast<float>(frame.dp_height);
+    const auto width = static_cast<float>(frame.dp_width);
+    const auto height = static_cast<float>(frame.dp_height);
 
     const data::character *speaker =
         line->speaker.empty() ? nullptr : character_by_id(game, line->speaker);
@@ -63,10 +66,11 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
     style.border = engine::ui::theme::border_strong;
     style.speaker_tint = character_tint(speaker);
 
-    const engine::ui::rect box{width * dialogue_left,
-                               height * (1.0f - dialogue_bottom) -
-                                   dialogue_height,
-                               width * dialogue_width, dialogue_height};
+    const engine::ui::rect box{.x = width * dialogue_left,
+                               .y = height * (1.0f - dialogue_bottom) -
+                                    dialogue_height,
+                               .w = width * dialogue_width,
+                               .h = dialogue_height};
 
     const engine::ui::rect content = dialogue_panel(frame, box, style);
 

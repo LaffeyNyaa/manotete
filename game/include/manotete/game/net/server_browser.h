@@ -65,11 +65,12 @@ class server_browser {
     void cancel();
 
     /** Whether a probe is running or still queued. */
-    bool active() const;
+    [[nodiscard]] bool active() const;
 
     /** The last answer for one saved address, or a default status when the
         address was not probed in the current set. */
-    const server_probe_status &status(std::string_view address) const;
+    [[nodiscard]] const server_probe_status &
+    status(std::string_view address) const;
 
   private:
     struct impl;

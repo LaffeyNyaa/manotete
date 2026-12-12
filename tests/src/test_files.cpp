@@ -38,6 +38,6 @@ void write_binary(const std::string &path,
 }
 
 std::vector<std::uint8_t> to_bytes(std::string_view text) {
-    return std::vector<std::uint8_t>(text.begin(), text.end());
+    return {text.begin(), text.end()};
 }
 } // namespace manotete::tests

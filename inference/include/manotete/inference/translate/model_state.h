@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,12 +35,12 @@ struct model_state {
     std::int32_t sampling_top_k = 0;
     ops::packed_weight token_embd{};
     ops::packed_weight output{};
-    std::unique_ptr<float[]> output_norm = nullptr;
-    std::unique_ptr<model::transformer_block[]> layers = nullptr;
-    std::unique_ptr<ops::kv_cache[]> caches = nullptr;
+    std::vector<float> output_norm;
+    std::vector<model::transformer_block> layers;
+    std::vector<ops::kv_cache> caches;
     ops::arena arena;
-    std::unique_ptr<unsigned char[]> arena_buffer = nullptr;
-    std::unique_ptr<float[]> logits = nullptr;
+    std::vector<unsigned char> arena_buffer;
+    std::vector<float> logits;
     std::size_t n_past = 0;
     std::vector<std::uint32_t> cached_tokens;
     gpu_state gpu;
@@ -51,7 +50,7 @@ void model_release(model_state &state);
 
 void model_load(model_state &state, const std::string &path);
 
-model_view model_device_view(const model_state &state);
+model_view model_device_view(model_state &state);
 
 ops::sampler_params model_default_params(const model_state &state);
 

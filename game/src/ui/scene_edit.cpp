@@ -74,9 +74,10 @@ scene_layout measure_layout(const frame_state &frame) {
     layout.content_w = layout.inner.w - panel_padding * 2.0f - scrollbar_width;
     layout.content_top = layout.inner.y + panel_padding;
 
-    layout.scroll = {layout.content_x, layout.inner.y - 2.0f,
-                     layout.inner.right() - layout.content_x,
-                     layout.inner.h + 1.0f};
+    layout.scroll = {.x = layout.content_x,
+                     .y = layout.inner.y - 2.0f,
+                     .w = layout.inner.right() - layout.content_x,
+                     .h = layout.inner.h + 1.0f};
 
     return layout;
 }
@@ -227,8 +228,8 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
     const float aspect =
         static_cast<float>(image_width) / static_cast<float>(image_height);
 
-    const float fit_width = static_cast<float>(image_width);
-    const float fit_height = static_cast<float>(image_height);
+    const auto fit_width = static_cast<float>(image_width);
+    const auto fit_height = static_cast<float>(image_height);
 
     const float scale = std::min(preview_fit_width / fit_width,
                                  preview_fit_height / fit_height);
@@ -236,17 +237,19 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
     const float image_w = std::max(1.0f, std::round(fit_width * scale));
     const float image_h = std::max(1.0f, std::round(fit_height * scale));
 
-    const rect target{inner.x + std::round((inner.w - image_w) * 0.5f),
-                      inner.y + std::round((inner.h - image_h) * 0.5f), image_w,
-                      image_h};
+    const rect target{.x = inner.x + std::round((inner.w - image_w) * 0.5f),
+                      .y = inner.y + std::round((inner.h - image_h) * 0.5f),
+                      .w = image_w,
+                      .h = image_h};
 
     engine::ui::image_style style;
     style.cover = false;
 
-    style.tint =
-
-        color{255, 255, 255,
-              static_cast<std::uint8_t>(view.preview_fade.current * 255.0f)};
+    style.tint = color{
+        .r = 255,
+        .g = 255,
+        .b = 255,
+        .a = static_cast<std::uint8_t>(view.preview_fade.current * 255.0f)};
 
     frame.draw->image(texture, target, style, aspect);
 }
@@ -273,7 +276,8 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
     const std::shared_ptr<const std::vector<std::string>> labels =
         cached_music_labels(view, map_data);
 
-    dropdown_state state{view.music_open, music_selected(map_data, item)};
+    dropdown_state state{.open = view.music_open,
+                         .selected = music_selected(map_data, item)};
 
     covered.cover(state.open, row.control, labels->size());
 
@@ -297,7 +301,9 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
     field_label(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho), 1.0f,
                 field_caption_shift);
 
-    const rect row_box{area.x, top, area.w, engine::ui::row_height};
+    const rect row_box{
+        .x = area.x, .y = top, .w = area.w, .h = engine::ui::row_height};
+
     const widget_id row_id = widget_key("scene-indoor-echo-row");
 
     if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
@@ -306,9 +312,10 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
         game.data->map_save(map_data);
     }
 
-    const rect box{row.control.x,
-                   row.control.y + (row.control.h - checkbox_size) * 0.5f,
-                   checkbox_size, checkbox_size};
+    const rect box{.x = row.control.x,
+                   .y = row.control.y + (row.control.h - checkbox_size) * 0.5f,
+                   .w = checkbox_size,
+                   .h = checkbox_size};
 
     engine::ui::checkbox(frame, widget_key("scene-indoor-echo"), box,
                          item.indoor_echo);
@@ -407,7 +414,6 @@ void draw_scene_edit(core::state &game) {
     frame.draw->stroke(
         layout.panel, engine::ui::theme::border,
         engine::ui::uniform_corners(engine::ui::theme::panel_radius),
-
         engine::ui::theme::stroke);
 
     std::optional<input_block> outside;
@@ -461,7 +467,9 @@ void draw_scene_edit(core::state &game) {
     const float offset = engine::ui::scroll_area(
         frame, widget_key("scene-scroll"), layout.scroll, content_height);
 
-    const rect area{layout.content_x, 0.0f, layout.content_w, 0.0f};
+    const rect area{
+        .x = layout.content_x, .y = 0.0f, .w = layout.content_w, .h = 0.0f};
+
     const float origin = layout.content_top - offset;
 
     const row_boxes name_row = split_row(area, origin + name_top);
@@ -486,14 +494,18 @@ void draw_scene_edit(core::state &game) {
     section_title(frame, area, origin + image_section_top,
                   tr(engine::i18n::key::sceneImage));
 
-    const rect preview_box{layout.content_x, origin + preview_top,
-                           preview_width + engine::ui::theme::stroke * 2.0f,
-                           preview_box_height};
+    const rect preview_box{.x = layout.content_x,
+                           .y = origin + preview_top,
+                           .w =
+                               preview_width + engine::ui::theme::stroke * 2.0f,
+                           .h = preview_box_height};
 
     draw_preview(game, frame, view, preview_box, *item);
 
-    const rect import_box{layout.content_x, origin + import_top, preview_width,
-                          import_height};
+    const rect import_box{.x = layout.content_x,
+                          .y = origin + import_top,
+                          .w = preview_width,
+                          .h = import_height};
 
     if (engine::ui::button(frame, widget_key("scene-import"), import_box,
                            tr(engine::i18n::key::importImage))) {
@@ -512,8 +524,10 @@ void draw_scene_edit(core::state &game) {
 
     if (!position_valid) {
         label(frame,
-              {area.x, origin + position_section_top, area.w, section_height},
-
+              {.x = area.x,
+               .y = origin + position_section_top,
+               .w = area.w,
+               .h = section_height},
               tr(engine::i18n::key::scenePositionInvalid), 16,
               engine::ui::theme::error, text_align::Right);
     }
@@ -582,8 +596,9 @@ void draw_scene_edit(core::state &game) {
                             origin + adjacent_section_top);
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("scene-scroll"),
-                                layout.scroll, {content_height, offset});
+    engine::ui::scroll_area_end(
+        frame, widget_key("scene-scroll"), layout.scroll,
+        {.content_height = content_height, .offset = offset});
 
     outside.reset();
     guard.reset();

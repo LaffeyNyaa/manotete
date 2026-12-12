@@ -40,8 +40,7 @@ void upload_block(gpu_state &state, const model_view &model,
     const std::uint32_t q_rows = model.n_head * model.head_dim;
     const std::uint32_t kv_rows = model.n_kv_head * model.head_dim;
 
-    const std::uint32_t kv_bytes =
-        static_cast<std::uint32_t>(kv_cache_bytes(model));
+    const auto kv_bytes = static_cast<std::uint32_t>(kv_cache_bytes(model));
 
     if (layer.attn_norm.type != ops::weight_type::F32 ||
         layer.ffn_norm.type != ops::weight_type::F32) {
@@ -53,12 +52,12 @@ void upload_block(gpu_state &state, const model_view &model,
                                       gpu::buffer_kind::Storage);
 
     gpu_layer.attn_q_norm =
-        push_buffer(device, layer.attn_q_norm.get(),
+        push_buffer(device, layer.attn_q_norm.data(),
                     static_cast<std::size_t>(model.head_dim) * 4u,
                     gpu::buffer_kind::Storage);
 
     gpu_layer.attn_k_norm =
-        push_buffer(device, layer.attn_k_norm.get(),
+        push_buffer(device, layer.attn_k_norm.data(),
                     static_cast<std::size_t>(model.head_dim) * 4u,
                     gpu::buffer_kind::Storage);
 

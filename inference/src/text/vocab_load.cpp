@@ -84,8 +84,7 @@ void vocab_table_insert(vocab_state &state, const token_entry &entry) {
 }
 
 std::uint32_t merge_arena_append(vocab_state &state, const merge_pair &pair) {
-    const std::uint32_t offset =
-        static_cast<std::uint32_t>(state.merge_arena.size());
+    const auto offset = static_cast<std::uint32_t>(state.merge_arena.size());
 
     state.merge_arena.insert(state.merge_arena.end(), pair.left,
                              pair.left + pair.left_length);
@@ -187,7 +186,6 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
 
         vocab_table_insert(
             state,
-
             token_entry{.text = token.text.data(),
                         .length = static_cast<std::uint32_t>(token.text.size()),
                         .id = static_cast<std::uint32_t>(i)});
@@ -210,12 +208,10 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
 
         merge_table_insert(
             state,
-
             merge_pair{.left = merge.data(),
                        .left_length = separator,
                        .right = merge.data() + separator + 1,
                        .right_length = merge.size() - separator - 1},
-
             static_cast<std::int32_t>(i));
     }
 
@@ -227,15 +223,15 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
         }
     }
 
-    std::sort(state.special_ids.begin(), state.special_ids.end(),
-              [&state](std::uint32_t a, std::uint32_t b) {
-                  const std::uint32_t a_length =
-                      static_cast<std::uint32_t>(state.tokens[a].text.size());
+    std::ranges::sort(
+        state.special_ids, [&state](std::uint32_t a, std::uint32_t b) {
+            const auto a_length =
+                static_cast<std::uint32_t>(state.tokens[a].text.size());
 
-                  const std::uint32_t b_length =
-                      static_cast<std::uint32_t>(state.tokens[b].text.size());
+            const auto b_length =
+                static_cast<std::uint32_t>(state.tokens[b].text.size());
 
-                  return a_length > b_length || (a_length == b_length && a < b);
-              });
+            return a_length > b_length || (a_length == b_length && a < b);
+        });
 }
 } // namespace manotete::inference::text

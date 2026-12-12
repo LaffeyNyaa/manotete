@@ -113,8 +113,10 @@ void draw_text_row(frame_state &frame, const rect &area, float top,
     const row_boxes boxes = split_row(area, top);
 
     field_label(frame,
-                {boxes.label.x, top, boxes.label.w, engine::ui::row_height},
-
+                {.x = boxes.label.x,
+                 .y = top,
+                 .w = boxes.label.w,
+                 .h = engine::ui::row_height},
                 label_text);
 
     if (masked) {
@@ -150,11 +152,15 @@ void draw_voice_row(frame_state &frame, core::state &game,
                     float top) {
     const float label_width = area.w * wide_label_share;
 
-    field_label(frame, {area.x, top, label_width, engine::ui::row_height},
-                texts.label);
+    field_label(
+        frame,
+        {.x = area.x, .y = top, .w = label_width, .h = engine::ui::row_height},
+        texts.label);
 
-    const rect main_box{area.x + main_x, top + checkbox_inset, checkbox_size,
-                        checkbox_size};
+    const rect main_box{.x = area.x + main_x,
+                        .y = top + checkbox_inset,
+                        .w = checkbox_size,
+                        .h = checkbox_size};
 
     if (engine::ui::checkbox(frame, widgets.main_id, main_box, checked,
                              primary_enabled) != checked) {
@@ -164,9 +170,10 @@ void draw_voice_row(frame_state &frame, core::state &game,
     const float online_left = main_x + checkbox_size + control_gap;
 
     const rect online_label{
-        area.x + online_left, top,
-        std::max(0.0f, label_width - online_left - control_gap),
-        engine::ui::row_height};
+        .x = area.x + online_left,
+        .y = top,
+        .w = std::max(0.0f, label_width - online_left - control_gap),
+        .h = engine::ui::row_height};
 
     if (online_label.w > 0.0f) {
         frame.text->draw(*frame.draw, texts.online, online_label,
@@ -175,8 +182,10 @@ void draw_voice_row(frame_state &frame, core::state &game,
                              text_align::Right, engine::ui::row_height));
     }
 
-    const rect online_box{area.x + label_width, top + checkbox_inset,
-                          checkbox_size, checkbox_size};
+    const rect online_box{.x = area.x + label_width,
+                          .y = top + checkbox_inset,
+                          .w = checkbox_size,
+                          .h = checkbox_size};
 
     if (engine::ui::checkbox(frame, widgets.online_id, online_box,
                              online_checked,
@@ -188,9 +197,11 @@ void draw_voice_row(frame_state &frame, core::state &game,
     const float config_available = std::max(0.0f, area.right() - config_x);
     const float config_padding_total = (config_padding + theme::stroke) * 2.0f;
 
-    const int config_size = fitted_font_size(
-        frame, texts.config,
-        {config_available, theme::small_size, config_padding + theme::stroke});
+    const int config_size =
+        fitted_font_size(frame, texts.config,
+                         {.width = config_available,
+                          .preferred = theme::small_size,
+                          .padding = config_padding + theme::stroke});
 
     const text_style config_style =
         engine::ui::make_text_style(config_size, theme::body_text,
@@ -205,10 +216,10 @@ void draw_voice_row(frame_state &frame, core::state &game,
     style.font_size = config_size;
 
     if (engine::ui::button(frame, widgets.config_id,
-
-                           {config_x, top, std::max(1.0f, config_width),
-                            engine::ui::row_height},
-
+                           {.x = config_x,
+                            .y = top,
+                            .w = std::max(1.0f, config_width),
+                            .h = engine::ui::row_height},
                            texts.config, style)) {
         open_online_config(game, state, dialog);
     }
@@ -273,52 +284,47 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     const float voice_main_x =
         std::max({tts_label_width, mt_label_width, bots_label_width}) +
-
         control_gap;
 
-    draw_voice_row(
-        frame, game, state, online_config_dialog::Tts, rows.tts_checked,
-        rows.tts_online_checked, rows.tts_online_enabled,
-        rows.tts_config_enabled, true, voice_main_x,
-
-        {i18n::tr(i18n::key::roomTts), i18n::tr(i18n::key::roomUseOnlineApi),
-         i18n::tr(i18n::key::roomConfigureOnlineApi)},
-
-        {widget_key("new-voice"), widget_key("new-voice-online"),
-         widget_key("new-voice-config")},
-
-        inner, top);
-
-    top += engine::ui::row_height + row_gap;
-
-    draw_voice_row(
-        frame, game, state, online_config_dialog::Mt, rows.mt_checked,
-        rows.mt_online_checked, rows.mt_online_enabled, rows.mt_config_enabled,
-        rows.mt_enabled, voice_main_x,
-
-        {i18n::tr(i18n::key::roomTtsAutoTranslate),
-         i18n::tr(i18n::key::roomUseOnlineApi),
-         i18n::tr(i18n::key::roomConfigureOnlineApi)},
-
-        {widget_key("new-translation"), widget_key("new-translation-online"),
-         widget_key("new-translation-config")},
-
-        inner, top);
+    draw_voice_row(frame, game, state, online_config_dialog::Tts,
+                   rows.tts_checked, rows.tts_online_checked,
+                   rows.tts_online_enabled, rows.tts_config_enabled, true,
+                   voice_main_x,
+                   {.label = i18n::tr(i18n::key::roomTts),
+                    .online = i18n::tr(i18n::key::roomUseOnlineApi),
+                    .config = i18n::tr(i18n::key::roomConfigureOnlineApi)},
+                   {.main_id = widget_key("new-voice"),
+                    .online_id = widget_key("new-voice-online"),
+                    .config_id = widget_key("new-voice-config")},
+                   inner, top);
 
     top += engine::ui::row_height + row_gap;
 
-    draw_voice_row(
-        frame, game, state, online_config_dialog::Bots, rows.bots_checked,
-        rows.bots_online_checked, rows.bots_online_enabled,
-        rows.bots_config_enabled, true, voice_main_x,
+    draw_voice_row(frame, game, state, online_config_dialog::Mt,
+                   rows.mt_checked, rows.mt_online_checked,
+                   rows.mt_online_enabled, rows.mt_config_enabled,
+                   rows.mt_enabled, voice_main_x,
+                   {.label = i18n::tr(i18n::key::roomTtsAutoTranslate),
+                    .online = i18n::tr(i18n::key::roomUseOnlineApi),
+                    .config = i18n::tr(i18n::key::roomConfigureOnlineApi)},
+                   {.main_id = widget_key("new-translation"),
+                    .online_id = widget_key("new-translation-online"),
+                    .config_id = widget_key("new-translation-config")},
+                   inner, top);
 
-        {i18n::tr(i18n::key::roomBots), i18n::tr(i18n::key::roomUseOnlineApi),
-         i18n::tr(i18n::key::roomConfigureOnlineApi)},
+    top += engine::ui::row_height + row_gap;
 
-        {widget_key("new-bots"), widget_key("new-bots-online"),
-         widget_key("new-bots-config")},
-
-        inner, top);
+    draw_voice_row(frame, game, state, online_config_dialog::Bots,
+                   rows.bots_checked, rows.bots_online_checked,
+                   rows.bots_online_enabled, rows.bots_config_enabled, true,
+                   voice_main_x,
+                   {.label = i18n::tr(i18n::key::roomBots),
+                    .online = i18n::tr(i18n::key::roomUseOnlineApi),
+                    .config = i18n::tr(i18n::key::roomConfigureOnlineApi)},
+                   {.main_id = widget_key("new-bots"),
+                    .online_id = widget_key("new-bots-online"),
+                    .config_id = widget_key("new-bots-config")},
+                   inner, top);
 
     top += engine::ui::row_height + row_gap;
 
@@ -332,11 +338,15 @@ void draw_host_form(frame_state &frame, core::state &game,
         frame.text->measure(i18n::tr(i18n::key::roomRoleList), button_text) +
         (wide_button_padding + theme::stroke) * 2.0f;
 
-    field_label(frame, {inner.x, top, label_width, engine::ui::row_height},
-                i18n::tr(i18n::key::roomHostRoles));
+    field_label(
+        frame,
+        {.x = inner.x, .y = top, .w = label_width, .h = engine::ui::row_height},
+        i18n::tr(i18n::key::roomHostRoles));
 
-    const rect roles_box{inner.x + label_width, top + checkbox_inset,
-                         checkbox_size, checkbox_size};
+    const rect roles_box{.x = inner.x + label_width,
+                         .y = top + checkbox_inset,
+                         .w = checkbox_size,
+                         .h = checkbox_size};
 
     game.lobby.host_roles = engine::ui::checkbox(
         frame, widget_key("new-host-roles"), roles_box, game.lobby.host_roles);
@@ -345,17 +355,19 @@ void draw_host_form(frame_state &frame, core::state &game,
     list_style.disabled = !game.lobby.host_roles;
     list_style.font_size = theme::small_size;
 
-    if (engine::ui::button(frame, widget_key("new-role-list"),
-
-                           {inner.x + label_width + checkbox_size + control_gap,
-                            top, list_width, engine::ui::row_height},
-
-                           i18n::tr(i18n::key::roomRoleList), list_style)) {
+    if (engine::ui::button(
+            frame, widget_key("new-role-list"),
+            {.x = inner.x + label_width + checkbox_size + control_gap,
+             .y = top,
+             .w = list_width,
+             .h = engine::ui::row_height},
+            i18n::tr(i18n::key::roomRoleList), list_style)) {
         open_role_modal(game, state);
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("new-form"), interior,
-                                {scroll_height, offset});
+    engine::ui::scroll_area_end(
+        frame, widget_key("new-form"), interior,
+        {.content_height = scroll_height, .offset = offset});
 }
 
 void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
@@ -391,21 +403,26 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
     const float hint_top = inner.y + section_height + map_grid_gap - offset;
 
     if (maps.empty()) {
-        field_label(frame, {inner.x, hint_top, inner.w, map_empty_height},
-                    i18n::tr(i18n::key::hintCreateMapFirst));
+        field_label(
+            frame,
+            {.x = inner.x, .y = hint_top, .w = inner.w, .h = map_empty_height},
+            i18n::tr(i18n::key::hintCreateMapFirst));
     } else if (!assets_ready) {
-        field_label(frame, {inner.x, hint_top, inner.w, map_empty_height},
-                    i18n::tr(i18n::key::loadingTitle));
+        field_label(
+            frame,
+            {.x = inner.x, .y = hint_top, .w = inner.w, .h = map_empty_height},
+            i18n::tr(i18n::key::loadingTitle));
     } else {
         for (std::size_t index = 0; index < maps.size(); ++index) {
             const std::size_t column = index % columns;
             const std::size_t row = index / columns;
 
-            const rect box{inner.x + static_cast<float>(column) *
-                                         (map_card_size + map_card_gap),
-                           hint_top + static_cast<float>(row) *
-                                          (map_card_size + map_card_gap),
-                           map_card_size, map_card_size};
+            const rect box{.x = inner.x + static_cast<float>(column) *
+                                              (map_card_size + map_card_gap),
+                           .y = hint_top + static_cast<float>(row) *
+                                               (map_card_size + map_card_gap),
+                           .w = map_card_size,
+                           .h = map_card_size};
 
             const image cover = load_image(game, maps[index].thumbnail);
 
@@ -428,8 +445,9 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
         }
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("new-maps"), interior,
-                                {content_height, offset});
+    engine::ui::scroll_area_end(
+        frame, widget_key("new-maps"), interior,
+        {.content_height = content_height, .offset = offset});
 }
 
 void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
@@ -472,8 +490,10 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
         message = game.lobby.message.data();
     }
 
-    const rect hint_box{footer.x, footer.y,
-                        footer.w - start_width - content_gap, footer.h};
+    const rect hint_box{.x = footer.x,
+                        .y = footer.y,
+                        .w = footer.w - start_width - content_gap,
+                        .h = footer.h};
 
     if (!message.empty()) {
         label(frame, hint_box, message, theme::body_size, theme::error);
@@ -487,8 +507,10 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
     style.disabled = !ready;
     style.font_size = theme::body_size;
 
-    const rect start{footer.right() - start_width, footer.y, start_width,
-                     theme::modal_footer_height};
+    const rect start{.x = footer.right() - start_width,
+                     .y = footer.y,
+                     .w = start_width,
+                     .h = theme::modal_footer_height};
 
     if (engine::ui::button(frame, widget_key("new-start"), start,
                            i18n::tr(i18n::key::commonStart), style)) {
@@ -541,19 +563,16 @@ void handle_escape(frame_state &frame, core::state &game,
 
     if (state.role_add_open) {
         close_role_add_modal(state);
-
         return;
     }
 
     if (game.lobby.role_list_open) {
         cancel_role_modal(game);
-
         return;
     }
 
     if (online_api_dialog::is_open(state.online)) {
         online_api_dialog::close(state.online);
-
         return;
     }
 
@@ -636,10 +655,14 @@ void draw_new(core::state &game) {
         const float footer_top = body.bottom() - theme::modal_footer_height;
         const float panels_height = footer_top - content_gap - panels_top;
         const float left_width = body.w * left_share;
-        const rect left_panel{body.x, panels_top, left_width, panels_height};
 
-        const rect right_panel{body.x + left_width + panel_gap, panels_top,
-                               body.w - left_width - panel_gap, panels_height};
+        const rect left_panel{
+            .x = body.x, .y = panels_top, .w = left_width, .h = panels_height};
+
+        const rect right_panel{.x = body.x + left_width + panel_gap,
+                               .y = panels_top,
+                               .w = body.w - left_width - panel_gap,
+                               .h = panels_height};
 
         draw_panel(frame, left_panel, theme::surface);
         draw_panel(frame, right_panel, theme::panel);
@@ -650,8 +673,10 @@ void draw_new(core::state &game) {
                        state.maps_fade.current);
 
         draw_footer(frame, game,
-                    {body.x, footer_top, body.w, theme::modal_footer_height},
-
+                    {.x = body.x,
+                     .y = footer_top,
+                     .w = body.w,
+                     .h = theme::modal_footer_height},
                     map_selected, map_has_scenes, ready);
     }
 

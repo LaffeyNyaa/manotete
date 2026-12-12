@@ -6,7 +6,7 @@
 
 namespace manotete::engine::online {
 namespace {
-constexpr char alphabet[] =
+constexpr std::string_view alphabet =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 int decode_value(char character) {

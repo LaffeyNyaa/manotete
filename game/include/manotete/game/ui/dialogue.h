@@ -26,7 +26,7 @@ struct typewriter {
 
     void finish();
 
-    bool complete() const;
+    [[nodiscard]] bool complete() const;
 };
 
 /** The played game's dialogue box geometry. Hud labels around the box anchor

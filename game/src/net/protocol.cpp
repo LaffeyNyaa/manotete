@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string_view>
 
 namespace manotete::game::net {
@@ -80,7 +81,7 @@ std::uint32_t chunk_count_of(std::uint64_t total_size) {
 }
 
 resource_part_span frame_resource_part(std::uint8_t *buffer,
-                                       const std::uint8_t hash[hash_size],
+                                       const std::uint8_t *hash,
                                        const resource_chunk_header &part) {
     const std::uint32_t offset =
         part.chunk_index * static_cast<std::uint32_t>(chunk_size);
@@ -91,13 +92,13 @@ resource_part_span frame_resource_part(std::uint8_t *buffer,
     auto *header = reinterpret_cast<message_resource_part *>(buffer);
 
     std::memset(header, 0, sizeof(*header));
-    std::memcpy(header->hash, hash, hash_size);
+    std::memcpy(header->hash.data(), hash, hash_size);
     header->chunk_index = part.chunk_index;
     header->chunk_count = part.chunk_count;
     header->total_size = part.total_size;
     header->bytes = static_cast<std::uint16_t>(bytes);
 
-    return resource_part_span{offset, bytes};
+    return resource_part_span{.offset = offset, .bytes = bytes};
 }
 
 std::size_t message_min_size(msg type) {
@@ -110,6 +111,10 @@ std::size_t message_min_size(msg type) {
     return message_min_sizes[index];
 }
 
+std::string_view wire_text(std::span<const char> field) {
+    return wire_text(field.data(), field.size());
+}
+
 std::string_view wire_text(const char *field, std::size_t capacity) {
     if (field == nullptr || capacity == 0) {
         return {};
@@ -118,14 +123,17 @@ std::string_view wire_text(const char *field, std::size_t capacity) {
     const char *end =
         static_cast<const char *>(std::memchr(field, 0, capacity));
 
-    return std::string_view(field, end != nullptr
-                                       ? static_cast<std::size_t>(end - field)
-                                       : capacity);
+    return {field,
+            end != nullptr ? static_cast<std::size_t>(end - field) : capacity};
 }
 
 bool game_version_matches(const message_hello &hello,
                           std::string_view expected) {
-    return wire_text(hello.game_version, game_version_capacity) == expected;
+    return wire_text(hello.game_version) == expected;
+}
+
+void wire_copy(std::span<char> field, std::string_view text) {
+    wire_copy(field.data(), field.size(), text);
 }
 
 void wire_copy(char *field, std::size_t capacity, std::string_view text) {

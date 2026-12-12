@@ -59,16 +59,16 @@ class d3d11_output {
 
     /** The device and immediate context, valid from a successful create() until
         release_device(); neither is owned here. */
-    ID3D11Device *device() const;
+    [[nodiscard]] ID3D11Device *device() const;
 
-    ID3D11DeviceContext *context() const;
+    [[nodiscard]] ID3D11DeviceContext *context() const;
 
     /** The framebuffers of the current frame: the capture target while a
         capture frame is bound, otherwise the swap chain back buffer. Both are
         null while the swap chain is being resized and when that failed. */
-    ID3D11RenderTargetView *render_target() const;
+    [[nodiscard]] ID3D11RenderTargetView *render_target() const;
 
-    ID3D11DepthStencilView *depth_stencil_view() const;
+    [[nodiscard]] ID3D11DepthStencilView *depth_stencil_view() const;
 
     /** Pixel size of the current render target: the capture target while a
         capture frame is bound, otherwise the swap chain back buffer. */

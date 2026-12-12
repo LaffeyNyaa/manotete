@@ -279,24 +279,27 @@ struct room {
     std::uint64_t moderation_notice_ticks = 0;
 
     player *player_by_id(std::uint32_t id);
-    const player *player_by_id(std::uint32_t id) const;
+    [[nodiscard]] const player *player_by_id(std::uint32_t id) const;
     player *self();
-    const player *self() const;
+    [[nodiscard]] const player *self() const;
 
     /** The scene the local listener is in; -1 while it has none. */
-    std::int32_t current_scene() const;
+    [[nodiscard]] std::int32_t current_scene() const;
 
     /** How many real people the room holds: everybody who joined, whether
         playing, watching or still choosing. The room-owned presence of an
         unplayed role is not a person, so it never pads this count. */
-    std::uint32_t people_count() const;
+    [[nodiscard]] std::uint32_t people_count() const;
 
     /** Resolves a scene image, empty for an invalid scene. */
-    const char *scene_image(int scene_index) const;
+    [[nodiscard]] const char *scene_image(int scene_index) const;
 
     bool group_key(const player &member, std::uint32_t *out_key) const;
-    bool same_group(const player &first, const player &second) const;
-    std::size_t group_size(std::uint32_t key) const;
-    std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
+
+    [[nodiscard]] bool same_group(const player &first,
+                                  const player &second) const;
+
+    [[nodiscard]] std::size_t group_size(std::uint32_t key) const;
+    [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
 };
 } // namespace manotete::game::play

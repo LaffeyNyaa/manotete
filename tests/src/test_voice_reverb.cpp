@@ -32,7 +32,7 @@ std::vector<float> render(voice_reverb &reverb, std::size_t frames) {
     std::ranges::generate(wet, [&reverb] {
         float left = 0.0f;
         float right = 0.0f;
-        reverb.frame({left, right});
+        reverb.frame({.left = left, .right = right});
         return left;
     });
 
@@ -49,7 +49,6 @@ double energy(const std::vector<float> &wet, std::size_t begin,
     return std::transform_reduce(
         wet.begin() + offset(begin), wet.begin() + offset(end), 0.0,
         std::plus{},
-
         [](float sample) { return static_cast<double>(sample) * sample; });
 }
 } // namespace
@@ -136,6 +135,7 @@ TEST_CASE("the voice rule chooses a send from two scenes", "[voice_reverb]") {
     SECTION("a voice through a wall keeps the speaking scene's echo") {
         REQUIRE(select_reverb({1, true}, {0, false}) ==
                 reverb_send::WallIndoor);
+
         REQUIRE(select_reverb({1, false}, {0, true}) == reverb_send::Wall);
     }
 
@@ -145,7 +145,7 @@ TEST_CASE("the voice rule chooses a send from two scenes", "[voice_reverb]") {
     }
 
     SECTION("the packed token carries the unknown sentinel back") {
-        const voice_context unknown = {-1, true};
+        const voice_context unknown = {.scene = -1, .indoor_echo = true};
         const std::uint64_t packed = pack_voice_context(unknown);
 
         REQUIRE(unpack_voice_context(packed).scene == unknown.scene);
@@ -155,12 +155,12 @@ TEST_CASE("the voice rule chooses a send from two scenes", "[voice_reverb]") {
     SECTION("a blocked voice loses its gains but not its scene") {
         const voice_pose source = {
             .position = {0.0f, 1.6f, 0.0f},
-            .context = pack_voice_context({1, false}),
+            .context = pack_voice_context({.scene = 1, .indoor_echo = false}),
         };
 
         const voice_listener listener = {
             .position = {0.0f, 0.0f, 0.0f},
-            .context = pack_voice_context({0, false}),
+            .context = pack_voice_context({.scene = 0, .indoor_echo = false}),
         };
 
         const voice_acoustics through_a_ceiling =

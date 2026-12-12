@@ -63,9 +63,9 @@ bool dialog_released(const fade &value);
 
 /** The fps hud and the import dialogs drawn over every screen. */
 struct overlay_state {
-    fade busy{0.0f, 0.0f, 9.0f};
-    fade error{0.0f, 0.0f, 9.0f};
-    fade hud_fade{0.0f, 0.0f, 8.0f};
+    fade busy{.current = 0.0f, .target = 0.0f, .speed = 9.0f};
+    fade error{.current = 0.0f, .target = 0.0f, .speed = 9.0f};
+    fade hud_fade{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
 
     /** The job kind the busy panel is showing, frozen when it opened. */
     bool busy_open = false;

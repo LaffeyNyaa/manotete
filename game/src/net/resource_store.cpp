@@ -130,7 +130,7 @@ struct resource_store::impl {
         store stays its only owner. */
     std::vector<resource_entry> entries;
 
-    std::string cache_path(const std::uint8_t hash[hash_size],
+    std::string cache_path(const std::uint8_t *hash,
                            std::string_view rel) const {
         if (!is_safe_rel(rel)) {
             return {};
@@ -172,7 +172,7 @@ int resource_store::find(std::uint32_t owner, std::string_view rel) const {
     return -1;
 }
 
-int resource_store::find_hash(const std::uint8_t hash[hash_size]) const {
+int resource_store::find_hash(const std::uint8_t *hash) const {
     for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
         if (hash_equals(impl_->entries[index].hash.data(), hash)) {
             return static_cast<int>(index);
@@ -193,7 +193,7 @@ const resource_entry *resource_store::find_rel(std::uint32_t owner,
     return nullptr;
 }
 
-int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
+int resource_store::add(const std::uint8_t *hash, std::uint32_t size,
                         resource_kind kind, std::uint32_t owner,
                         std::string_view rel) {
     if (hash == nullptr || !is_safe_rel(rel) ||
@@ -201,7 +201,7 @@ int resource_store::add(const std::uint8_t hash[hash_size], std::uint32_t size,
         return -1;
     }
 
-    const std::uint8_t wire_kind = static_cast<std::uint8_t>(kind);
+    const auto wire_kind = static_cast<std::uint8_t>(kind);
     const int existing = find(owner, rel);
 
     if (existing >= 0) {
@@ -260,13 +260,13 @@ std::span<const resource_entry> resource_store::entries() const {
     return impl_->entries;
 }
 
-std::string resource_store::cache_file(const std::uint8_t hash[hash_size],
+std::string resource_store::cache_file(const std::uint8_t *hash,
                                        std::string_view rel) const {
     return impl_->cache_path(hash, rel);
 }
 
-bool resource_store::cache_hit(const std::uint8_t hash[hash_size],
-                               std::string_view rel, std::uint32_t size) {
+bool resource_store::cache_hit(const std::uint8_t *hash, std::string_view rel,
+                               std::uint32_t size) {
     const std::string path = impl_->cache_path(hash, rel);
 
     if (path.empty()) {
@@ -324,7 +324,7 @@ bool resource_store::cache_hit(const std::uint8_t hash[hash_size],
                 check.valid = false;
             }
 
-            const std::lock_guard<std::mutex> lock(sink->mutex);
+            const std::scoped_lock lock(sink->mutex);
             sink->done.push_back(std::move(check));
         } catch (...) {
             check.valid = false;
@@ -343,7 +343,7 @@ void resource_store::pump() {
     std::vector<cache_check> done;
 
     {
-        const std::lock_guard<std::mutex> lock(api.sink->mutex);
+        const std::scoped_lock lock(api.sink->mutex);
         done.swap(api.sink->done);
     }
 
@@ -395,7 +395,7 @@ void resource_store::pump() {
 
 bool resource_store::checking() const { return !impl_->pending.empty(); }
 
-bool resource_store::cache_check_pending(const std::uint8_t hash[hash_size],
+bool resource_store::cache_check_pending(const std::uint8_t *hash,
                                          std::string_view rel) const {
     const std::string path = impl_->cache_path(hash, rel);
     return !path.empty() && impl_->pending.contains(path);
@@ -426,7 +426,7 @@ void resource_store::reset_download(int index) {
     entry.incoming_bytes = 0;
 }
 
-void resource_store::note_verified(const std::uint8_t hash[hash_size],
+void resource_store::note_verified(const std::uint8_t *hash,
                                    std::string_view rel, std::uint32_t size) {
     const std::string path = impl_->cache_path(hash, rel);
 
@@ -444,8 +444,7 @@ void resource_store::note_verified(const std::uint8_t hash[hash_size],
 }
 
 std::string
-resource_store::store_verified(const std::uint8_t hash[hash_size],
-                               std::string_view rel,
+resource_store::store_verified(const std::uint8_t *hash, std::string_view rel,
                                const std::vector<std::uint8_t> &bytes) {
     const std::string path = impl_->cache_path(hash, rel);
 
@@ -467,7 +466,6 @@ resource_store::store_verified(const std::uint8_t hash[hash_size],
 
     if (!engine::platform::file::write(path, bytes.data(), bytes.size())) {
         engine::platform::file::remove(path);
-
         return {};
     }
 
@@ -522,7 +520,6 @@ std::uint32_t resource_store::missing_count() const {
 std::uint64_t resource_store::total_bytes() const {
     return std::accumulate(
         impl_->entries.begin(), impl_->entries.end(), std::uint64_t{0},
-
         [](std::uint64_t total, const resource_entry &entry) {
             return total + entry.size;
         });
@@ -531,7 +528,6 @@ std::uint64_t resource_store::total_bytes() const {
 std::uint64_t resource_store::available_bytes() const {
     return std::accumulate(
         impl_->entries.begin(), impl_->entries.end(), std::uint64_t{0},
-
         [](std::uint64_t total, const resource_entry &entry) {
             return entry.available ? total + entry.size : total;
         });
@@ -540,7 +536,6 @@ std::uint64_t resource_store::available_bytes() const {
 std::uint64_t resource_store::received_bytes() const {
     return std::accumulate(
         impl_->entries.begin(), impl_->entries.end(), std::uint64_t{0},
-
         [](std::uint64_t total, const resource_entry &entry) {
             return total +
                    (entry.available ? entry.size : entry.incoming_bytes);

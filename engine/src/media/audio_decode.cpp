@@ -43,7 +43,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
         throw std::runtime_error("cannot decode wav data");
     }
 
-    const std::unique_ptr<std::uint8_t[], wav_buffer_closer> wav_data(decoded);
+    const std::unique_ptr<std::uint8_t, wav_buffer_closer> wav_data(decoded);
 
     if (spec.channels <= 0 || spec.freq <= 0) {
         throw std::runtime_error("unsupported wav format");
@@ -57,7 +57,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
             (sizeof(float) * static_cast<std::size_t>(spec.channels));
 
         samples.resize(frames);
-        const float *source = reinterpret_cast<const float *>(wav_data.get());
+        const auto *source = reinterpret_cast<const float *>(wav_data.get());
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
             float value = 0.0f;
@@ -77,7 +77,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
 
         samples.resize(frames);
 
-        const std::int16_t *source =
+        const auto *source =
             reinterpret_cast<const std::int16_t *>(wav_data.get());
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
@@ -102,9 +102,10 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
             float value = 0.0f;
 
             for (int channel = 0; channel < spec.channels; ++channel) {
-                const float sample = static_cast<float>(
-                    wav_data[frame * static_cast<std::size_t>(spec.channels) +
-                             static_cast<std::size_t>(channel)]);
+                const auto sample = static_cast<float>(
+                    wav_data
+                        .get()[frame * static_cast<std::size_t>(spec.channels) +
+                               static_cast<std::size_t>(channel)]);
 
                 value += (sample - 128.0f) / 128.0f;
             }

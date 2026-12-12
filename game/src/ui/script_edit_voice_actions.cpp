@@ -27,12 +27,12 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
     const bool can_audition =
         has_line && !busy && line->voice_ready && !line->voice.empty();
 
-    if (chrome_button(frame, engine::ui::widget_key("voice-audition"),
-                      {content.x, top, content.w, row_height},
-
-                      tr(auditioning ? key::scriptVoiceAuditionStop
-                                     : key::scriptVoiceAudition),
-                      alpha, false, false, can_audition || auditioning)) {
+    if (chrome_button(
+            frame, engine::ui::widget_key("voice-audition"),
+            {.x = content.x, .y = top, .w = content.w, .h = row_height},
+            tr(auditioning ? key::scriptVoiceAuditionStop
+                           : key::scriptVoiceAudition),
+            alpha, false, false, can_audition || auditioning)) {
         if (line != nullptr) {
             if (auditioning) {
                 stop_voice_preview(game, state);
@@ -75,7 +75,8 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
 
     const float y = top + row_height + 13.0f;
 
-    frame.text->draw(*frame.draw, status, {content.x, y, content.w, 22.0f},
+    frame.text->draw(*frame.draw, status,
+                     {.x = content.x, .y = y, .w = content.w, .h = 22.0f},
                      muted_style);
 }
 } // namespace manotete::game::ui::script_edit

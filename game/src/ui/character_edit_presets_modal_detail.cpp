@@ -53,7 +53,6 @@ float detail_label_share(frame_state &frame, const rect &pane) {
 
 std::string_view file_name(std::string_view path) {
     const std::size_t slash = path.find_last_of("/\\");
-
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
@@ -100,21 +99,31 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
     const float row_left = control.x;
     const float row_right = control.right();
 
-    const rect remove_box{row_right - remove_width, voice_top, remove_width,
-                          engine::ui::row_height};
+    const rect remove_box{.x = row_right - remove_width,
+                          .y = voice_top,
+                          .w = remove_width,
+                          .h = engine::ui::row_height};
 
-    const rect import_box{remove_box.x - voice_button_gap - import_width,
-                          voice_top, import_width, engine::ui::row_height};
+    const rect import_box{.x = remove_box.x - voice_button_gap - import_width,
+                          .y = voice_top,
+                          .w = import_width,
+                          .h = engine::ui::row_height};
 
-    const rect play_box{import_box.x - voice_button_gap - play_width, voice_top,
-                        play_width, engine::ui::row_height};
+    const rect play_box{.x = import_box.x - voice_button_gap - play_width,
+                        .y = voice_top,
+                        .w = play_width,
+                        .h = engine::ui::row_height};
 
     const rect display_box{
-        row_left, voice_top,
-        std::max(0.0f, play_box.x - row_left - voice_button_gap),
-        engine::ui::row_height};
+        .x = row_left,
+        .y = voice_top,
+        .w = std::max(0.0f, play_box.x - row_left - voice_button_gap),
+        .h = engine::ui::row_height};
 
-    return {play_box, import_box, remove_box, display_box};
+    return {.play = play_box,
+            .import = import_box,
+            .remove = remove_box,
+            .display = display_box};
 }
 
 void draw_preset_voice_display(frame_state &frame, const rect &display_box,
@@ -224,16 +233,18 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     const float speech_caption_top =
         pane.y + engine::ui::row_height + caption_gap;
 
-    label(frame, {pane.x, speech_caption_top, pane.w, line},
-
+    label(frame, {.x = pane.x, .y = speech_caption_top, .w = pane.w, .h = line},
           engine::i18n::tr(engine::i18n::key::presetsSpeech), caption_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
     const float voice_top = body_bottom - engine::ui::row_height;
     const float speech_top = speech_caption_top + line + field_gap;
 
-    const rect speech_box{pane.x, speech_top, pane.w,
-                          std::max(0.0f, voice_top - speech_top - voice_gap)};
+    const rect speech_box{
+        .x = pane.x,
+        .y = speech_top,
+        .w = pane.w,
+        .h = std::max(0.0f, voice_top - speech_top - voice_gap)};
 
     if (engine::ui::text_area(frame, widget_key("preset-speech"), speech_box,
                               item.text, data::preset_text_capacity, ready,

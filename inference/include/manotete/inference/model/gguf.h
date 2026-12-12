@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -83,7 +84,7 @@ struct gguf_value {
 struct gguf_tensor {
     std::string name;
     std::uint32_t dim_count;
-    std::uint64_t dims[4];
+    std::array<std::uint64_t, 4> dims;
     std::uint32_t type;
     std::uint64_t offset;
     std::uint64_t byte_size;
@@ -108,34 +109,48 @@ class gguf {
     gguf(const gguf &) = delete;
     gguf &operator=(const gguf &) = delete;
 
-    std::optional<std::uint32_t> get_u32(std::string_view key) const;
-    std::optional<std::uint64_t> get_u64(std::string_view key) const;
-    std::optional<std::int32_t> get_i32(std::string_view key) const;
-    std::optional<std::int64_t> get_i64(std::string_view key) const;
-    std::optional<float> get_f32(std::string_view key) const;
-    std::optional<double> get_f64(std::string_view key) const;
-    std::optional<bool> get_bool(std::string_view key) const;
+    [[nodiscard]] std::optional<std::uint32_t>
+    get_u32(std::string_view key) const;
+
+    [[nodiscard]] std::optional<std::uint64_t>
+    get_u64(std::string_view key) const;
+
+    [[nodiscard]] std::optional<std::int32_t>
+    get_i32(std::string_view key) const;
+
+    [[nodiscard]] std::optional<std::int64_t>
+    get_i64(std::string_view key) const;
+
+    [[nodiscard]] std::optional<float> get_f32(std::string_view key) const;
+
+    [[nodiscard]] std::optional<double> get_f64(std::string_view key) const;
+
+    [[nodiscard]] std::optional<bool> get_bool(std::string_view key) const;
 
     /** The view points into the parsed metadata and stays valid while the
         container lives. */
-    std::optional<std::string_view> get_string(std::string_view key) const;
+    [[nodiscard]] std::optional<std::string_view>
+    get_string(std::string_view key) const;
 
-    std::optional<std::vector<std::string_view>>
+    [[nodiscard]] std::optional<std::vector<std::string_view>>
     get_string_array(std::string_view key) const;
 
-    std::optional<std::vector<std::int32_t>>
+    [[nodiscard]] std::optional<std::vector<std::int32_t>>
     get_i32_array(std::string_view key) const;
 
-    std::optional<std::vector<float>> get_f32_array(std::string_view key) const;
-    const gguf_tensor &tensor(std::uint64_t index) const;
-    std::optional<std::uint64_t> find_tensor(std::string_view name) const;
+    [[nodiscard]] std::optional<std::vector<float>>
+    get_f32_array(std::string_view key) const;
 
-    /** Reads the raw bytes of a tensor into buffer, which must hold byte_size
-        bytes. */
+    [[nodiscard]] const gguf_tensor &tensor(std::uint64_t index) const;
+
+    [[nodiscard]] std::optional<std::uint64_t>
+    find_tensor(std::string_view name) const; /** Reads the raw bytes of a
+     tensor into buffer, which must hold byte_size bytes. */
     void read_tensor(const gguf_tensor &tensor, void *buffer) const;
 
     /** Dequantizes a tensor into a new float array. */
-    std::vector<float> read_tensor_float(const gguf_tensor &tensor) const;
+    [[nodiscard]] std::vector<float>
+    read_tensor_float(const gguf_tensor &tensor) const;
 
     static std::optional<ggml_type_info> tensor_type_info(std::uint32_t type);
 

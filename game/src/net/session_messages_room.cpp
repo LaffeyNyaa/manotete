@@ -47,12 +47,12 @@ play::script_line staged_script_line(const session &session_data,
                                      const message_script_line &message) {
     play::script_line line;
 
-    line.background = script_asset_path(
-        session_data, wire_text(message.background, rel_capacity));
+    line.background =
+        script_asset_path(session_data, wire_text(message.background));
 
-    line.name = std::string(wire_text(message.name, name_capacity));
+    line.name = std::string(wire_text(message.name));
     line.color = {message.color[0], message.color[1], message.color[2]};
-    line.text = std::string(wire_text(message.text, chat_capacity));
+    line.text = std::string(wire_text(message.text));
     line.line = message.line;
     line.total_lines = message.total_lines;
     line.utterance = message.utterance;
@@ -65,14 +65,14 @@ play::script_line staged_script_line(const session &session_data,
     line.actors.reserve(actors);
 
     std::ranges::transform(
-        std::views::counted(message.actors,
+        std::views::counted(message.actors.begin(),
                             static_cast<std::ptrdiff_t>(actors)),
         std::back_inserter(line.actors),
         [&session_data](const message_script_actor &source) {
             play::script_actor actor;
 
-            actor.sprite = script_asset_path(
-                session_data, wire_text(source.sprite, rel_capacity));
+            actor.sprite =
+                script_asset_path(session_data, wire_text(source.sprite));
 
             actor.position = source.position;
             actor.humanoid = source.humanoid != 0;
@@ -96,8 +96,8 @@ void apply_roles(session &session_data, const message_roles &payload) {
         const message_role_entry &entry = payload.roles[index];
 
         playable_role role;
-        role.id = std::string(wire_text(entry.character_id, id_capacity));
-        role.name = std::string(wire_text(entry.character_name, name_capacity));
+        role.id = std::string(wire_text(entry.character_id));
+        role.name = std::string(wire_text(entry.character_name));
 
         role.color = {entry.color[0], entry.color[1], entry.color[2]};
 
@@ -105,7 +105,9 @@ void apply_roles(session &session_data, const message_roles &payload) {
         role.taken = entry.taken != 0;
 
         if (entry.has_preview != 0) {
-            std::memcpy(role.preview_hash.data(), entry.preview, hash_size);
+            std::memcpy(role.preview_hash.data(), entry.preview.data(),
+                        hash_size);
+
             role.has_preview_hash = true;
         }
 
@@ -137,13 +139,11 @@ void apply_roles(session &session_data, const message_roles &payload) {
 void apply_welcome(session &session_data, const message_welcome &welcome) {
     session_data.self_id = welcome.player_id;
 
-    session_data.room_name =
-        std::string(wire_text(welcome.room_name, name_capacity));
+    session_data.room_name = std::string(wire_text(welcome.room_name));
 
-    session_data.map_id = std::string(wire_text(welcome.map_id, id_capacity));
+    session_data.map_id = std::string(wire_text(welcome.map_id));
 
-    session_data.map_name =
-        std::string(wire_text(welcome.map_name, name_capacity));
+    session_data.map_name = std::string(wire_text(welcome.map_name));
 
     session_data.capacity = welcome.capacity;
     session_data.voice_synthesis = welcome.voice_synthesis != 0;
@@ -156,8 +156,8 @@ void apply_welcome(session &session_data, const message_welcome &welcome) {
     session_data.has_thumbnail_hash = welcome.has_thumbnail != 0;
 
     if (session_data.has_thumbnail_hash) {
-        std::memcpy(session_data.thumbnail_hash.data(), welcome.thumbnail,
-                    hash_size);
+        std::memcpy(session_data.thumbnail_hash.data(),
+                    welcome.thumbnail.data(), hash_size);
     }
 
     if (session_data.host) {
@@ -168,13 +168,13 @@ void apply_welcome(session &session_data, const message_welcome &welcome) {
 }
 
 void apply_reject(session &session_data, const message_reject &reject) {
-    set_error(session_data, wire_text(reject.reason, reason_capacity));
+    set_error(session_data, wire_text(reject.reason));
 }
 
 void apply_room_closed(session &session_data,
                        const message_room_closed &closed) {
     session_data.joined = false;
-    set_error(session_data, wire_text(closed.reason, reason_capacity));
+    set_error(session_data, wire_text(closed.reason));
 }
 
 void apply_room_state_message(session &session_data,
@@ -266,8 +266,7 @@ void apply_script_state_message(session &session_data,
     if (status.active == 0) {
         play::apply_script_state(session_data, false, std::string_view{}, 0);
     } else {
-        play::apply_script_state(session_data, true,
-                                 wire_text(status.name, name_capacity),
+        play::apply_script_state(session_data, true, wire_text(status.name),
                                  status.total_lines);
     }
 }
@@ -289,8 +288,7 @@ void apply_chat_rejected_message(session &session_data,
 }
 
 void apply_cooldown(session &session_data, const message_cooldown &cooldown) {
-    if (cooldown.scene >= 0 &&
-        cooldown.scene < static_cast<std::int32_t>(max_scenes)) {
+    if (cooldown.scene >= 0 && std::cmp_less(cooldown.scene, max_scenes)) {
         const std::uint64_t remaining =
             SDL_min(cooldown.remaining_ms, server_chat_cooldown_ms);
 
@@ -324,45 +322,61 @@ void apply_bot_result(session &session_data, const message_bot_result &result) {
     acknowledgements only the serving room reads. Iteration order is irrelevant
     because each value appears once. */
 constexpr std::array<room_route, 21> room_routes = {{
-    {msg::Welcome, room_trampoline<message_welcome, apply_welcome>},
-    {msg::Reject, room_trampoline<message_reject, apply_reject>},
+    {.type = msg::Welcome,
+     .handler = room_trampoline<message_welcome, apply_welcome>},
+    {.type = msg::Reject,
+     .handler = room_trampoline<message_reject, apply_reject>},
 
-    {msg::RoomState,
-     room_trampoline<message_room_state, apply_room_state_message>},
+    {.type = msg::RoomState,
+     .handler = room_trampoline<message_room_state, apply_room_state_message>},
 
-    {msg::Roles, room_trampoline<message_roles, apply_roles_message>},
-    {msg::RoleDenied, room_trampoline<message_role_denied, apply_role_denied>},
-    {msg::RoleHistory, room_trampoline<message_history, apply_role_history>},
+    {.type = msg::Roles,
+     .handler = room_trampoline<message_roles, apply_roles_message>},
+    {.type = msg::RoleDenied,
+     .handler = room_trampoline<message_role_denied, apply_role_denied>},
+    {.type = msg::RoleHistory,
+     .handler = room_trampoline<message_history, apply_role_history>},
 
-    {msg::EnterAccepted,
-     room_trampoline<message_enter_accepted, apply_enter_accepted>},
+    {.type = msg::EnterAccepted,
+     .handler = room_trampoline<message_enter_accepted, apply_enter_accepted>},
 
-    {msg::WaitStatus, room_trampoline<message_wait_status, apply_wait_status>},
+    {.type = msg::WaitStatus,
+     .handler = room_trampoline<message_wait_status, apply_wait_status>},
 
-    {msg::AdminResult,
-     room_trampoline<message_admin_result, apply_admin_result>},
+    {.type = msg::AdminResult,
+     .handler = room_trampoline<message_admin_result, apply_admin_result>},
 
-    {msg::Kicked, apply_kicked},
-    {msg::Ping, room_trampoline<message_ping, apply_ping>},
+    {.type = msg::Kicked, .handler = apply_kicked},
+    {.type = msg::Ping, .handler = room_trampoline<message_ping, apply_ping>},
 
-    {msg::ScriptState,
-     room_trampoline<message_script_state, apply_script_state_message>},
+    {.type = msg::ScriptState,
+     .handler =
+         room_trampoline<message_script_state, apply_script_state_message>},
 
-    {msg::ScriptLine,
-     room_trampoline<message_script_line, apply_script_line_message>},
+    {.type = msg::ScriptLine,
+     .handler =
+         room_trampoline<message_script_line, apply_script_line_message>},
 
-    {msg::GlobalMusic,
-     room_trampoline<message_global_music, apply_global_music_message>},
+    {.type = msg::GlobalMusic,
+     .handler =
+         room_trampoline<message_global_music, apply_global_music_message>},
 
-    {msg::ChatRejected,
-     room_trampoline<message_chat_rejected, apply_chat_rejected_message>},
+    {.type = msg::ChatRejected,
+     .handler =
+         room_trampoline<message_chat_rejected, apply_chat_rejected_message>},
 
-    {msg::Cooldown, room_trampoline<message_cooldown, apply_cooldown>},
-    {msg::BotList, room_trampoline<message_bot_list, apply_bot_list>},
-    {msg::BotState, room_trampoline<message_bot_state, apply_bot_state>},
-    {msg::BotEntry, room_trampoline<message_bot_entry, apply_bot_entry>},
-    {msg::BotResult, room_trampoline<message_bot_result, apply_bot_result>},
-    {msg::RoomClosed, room_trampoline<message_room_closed, apply_room_closed>},
+    {.type = msg::Cooldown,
+     .handler = room_trampoline<message_cooldown, apply_cooldown>},
+    {.type = msg::BotList,
+     .handler = room_trampoline<message_bot_list, apply_bot_list>},
+    {.type = msg::BotState,
+     .handler = room_trampoline<message_bot_state, apply_bot_state>},
+    {.type = msg::BotEntry,
+     .handler = room_trampoline<message_bot_entry, apply_bot_entry>},
+    {.type = msg::BotResult,
+     .handler = room_trampoline<message_bot_result, apply_bot_result>},
+    {.type = msg::RoomClosed,
+     .handler = room_trampoline<message_room_closed, apply_room_closed>},
 }};
 
 /** The handler for one wire value, or none when this client does not apply it.

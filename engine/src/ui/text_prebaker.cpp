@@ -86,7 +86,7 @@ struct text_prebaker::impl {
                 }
             }
 
-            std::lock_guard<std::mutex> lock(mutex);
+            std::scoped_lock lock(mutex);
 
             queued.erase(glyph_key(next.face, next.codepoint));
             results.push_back(std::move(baked));
@@ -95,7 +95,7 @@ struct text_prebaker::impl {
 
     void stop() {
         {
-            std::lock_guard<std::mutex> lock(mutex);
+            std::scoped_lock lock(mutex);
             stopping = true;
         }
 
@@ -127,20 +127,21 @@ text_prebaker::~text_prebaker() = default;
 
 void text_prebaker::request(font_face face, std::uint32_t codepoint) {
     {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
+        std::scoped_lock lock(impl_->mutex);
 
         if (!impl_->queued.insert(glyph_key(face, codepoint)).second) {
             return;
         }
 
-        impl_->requests.push_back(bake_request{face, codepoint});
+        impl_->requests.push_back(
+            bake_request{.face = face, .codepoint = codepoint});
     }
 
     impl_->wake.notify_one();
 }
 
 bool text_prebaker::take(baked_glyph &out) {
-    std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::scoped_lock lock(impl_->mutex);
 
     if (impl_->results.empty()) {
         return false;

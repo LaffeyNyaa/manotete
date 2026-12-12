@@ -1,5 +1,6 @@
 #include "manotete/inference/translate/gpu_pipeline.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -46,8 +47,11 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
         params.dim = model.n_embd;
         params.flags = static_cast<std::uint32_t>(model.token_embd.type);
 
-        const gpu::binding bindings[] = {
-            {1, state.token_embd}, {2, tokens_buf}, {5, pass.x[0]}};
+        const auto bindings = std::to_array<gpu::binding>({
+            gpu::binding{.slot = 1, .buffer = state.token_embd},
+            gpu::binding{.slot = 2, .buffer = tokens_buf},
+            gpu::binding{.slot = 5, .buffer = pass.x[0]},
+        });
 
         device.dispatch("gather", groups(model.n_embd), rows, 1u, params,
                         bindings);
@@ -165,7 +169,6 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
                                gpu::buffer_owner::Translation);
 
         norm(device, pass.x[pass.x_current], state.output_norm, normed,
-
              norm_launch{.rows = 1u,
                          .dim = n_embd,
                          .eps = model.rms_eps,
@@ -178,7 +181,6 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
         matmul(device, normed, state.output, model.token_embd.type,
                matmul_shape{
                    .rows = 1u, .in_dim = n_embd, .out_dim = model.vocab_size},
-
                logits);
 
         device.buffer_download(

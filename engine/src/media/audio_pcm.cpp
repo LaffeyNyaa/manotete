@@ -21,7 +21,7 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
 
     const std::size_t frames = samples.size() / channels;
 
-    const std::size_t count = static_cast<std::size_t>(
+    const auto count = static_cast<std::size_t>(
         static_cast<double>(frames) * static_cast<double>(target_rate) /
         static_cast<double>(rate));
 
@@ -36,7 +36,7 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
 
     for (std::size_t index = 0; index < count; ++index) {
         const double source = static_cast<double>(index) * step;
-        const std::size_t first = static_cast<std::size_t>(source);
+        const auto first = static_cast<std::size_t>(source);
 
         const std::size_t second = first + 1 < frames ? first + 1 : first;
 

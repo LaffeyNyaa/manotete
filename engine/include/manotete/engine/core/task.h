@@ -31,7 +31,7 @@ class task_pool {
         and a full drain frees every finished job while answering nothing. */
     bool poll();
 
-    std::size_t pending() const;
+    [[nodiscard]] std::size_t pending() const;
 
   private:
     struct impl;

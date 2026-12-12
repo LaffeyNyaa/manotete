@@ -41,8 +41,8 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
             const json body = json::parse(request.body);
             const std::pair<std::string, std::string> header{"model", model};
 
-            REQUIRE(std::find(request.headers.begin(), request.headers.end(),
-                              header) != request.headers.end());
+            REQUIRE(std::ranges::find(request.headers, header) !=
+                    request.headers.end());
 
             framed = framed && request.url == "https://api.fish.audio/v1/tts" &&
                      body["reference_id"] == voice && body["format"] == "pcm" &&

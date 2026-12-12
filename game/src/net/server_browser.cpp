@@ -1,6 +1,7 @@
 #include "manotete/game/net/server_browser.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -42,7 +43,6 @@ std::uint32_t reach_group(server_reach reach) {
 
 const server_probe_status &unknown_status() {
     static const server_probe_status status;
-
     return status;
 }
 
@@ -89,7 +89,7 @@ struct server_browser::impl {
 
     void update();
     void cancel();
-    bool active() const;
+    [[nodiscard]] bool active() const;
 };
 
 void server_browser::impl::retire(probe_record &record) {
@@ -104,15 +104,15 @@ void server_browser::impl::retire(probe_record &record) {
 
 bool server_browser::impl::start(probe_record &record,
                                  const std::string &address) {
-    char host[server_address_capacity] = {};
+    std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 
-    if (!parse_server_address(address, host, sizeof(host), port)) {
+    if (!parse_server_address(address, host.data(), host.size(), port)) {
         mark_offline(record);
         return false;
     }
 
-    record.host = host;
+    record.host = host.data();
     record.port = port;
     record.connected = false;
     record.peer = 0;
@@ -179,7 +179,6 @@ void server_browser::impl::on_event(probe_record &record,
 
         const bool sent = record.client->send(
             {.peer = peer, .type = static_cast<std::uint32_t>(msg::Query)},
-
             &query, sizeof(query), 0);
 
         if (!sent) {
@@ -226,8 +225,7 @@ void server_browser::impl::on_reply(probe_record &record,
         return;
     }
 
-    if (wire_text(reply.game_version, game_version_capacity) !=
-        MANOTETE_PROJECT_VERSION) {
+    if (wire_text(reply.game_version) != MANOTETE_PROJECT_VERSION) {
         record.status.reach = server_reach::Incompatible;
         record.status.protocol_mismatch = false;
         record.status.latency_ms = 0;
@@ -238,7 +236,7 @@ void server_browser::impl::on_reply(probe_record &record,
     record.status.protocol_mismatch = false;
     record.status.players = reply.players;
     record.status.capacity = reply.capacity;
-    record.status.name = std::string(wire_text(reply.room_name, name_capacity));
+    record.status.name = std::string(wire_text(reply.room_name));
     record.status.latency_ms = next_latency(now, record.sent_ticks);
 }
 
@@ -282,7 +280,7 @@ void server_browser::impl::update() {
         retire(record);
     }
 
-    std::size_t live = static_cast<std::size_t>(
+    auto live = static_cast<std::size_t>(
         std::ranges::count_if(probes, [](const auto &entry) {
             return entry.second.client != nullptr;
         }));
@@ -389,22 +387,19 @@ rank_server_rows(const std::vector<server_rank> &rows) {
 
     std::iota(order.begin(), order.end(), std::size_t{0});
 
-    std::stable_sort(
-        order.begin(), order.end(),
-        [&rows](std::size_t left, std::size_t right) {
+    std::ranges::stable_sort(
+        order, [&rows](std::size_t left, std::size_t right) {
             const std::uint32_t left_group = reach_group(rows[left].reach);
             const std::uint32_t right_group = reach_group(rows[right].reach);
 
             if (left_group != right_group) {
                 return left_group < right_group;
             }
-
             if (rows[left].reach == server_reach::Online &&
                 rows[right].reach == server_reach::Online &&
                 rows[left].latency_ms != rows[right].latency_ms) {
                 return rows[left].latency_ms < rows[right].latency_ms;
             }
-
             return false;
         });
 
@@ -421,7 +416,6 @@ void refresh_saved_servers(core::state &game) {
             std::views::filter([](const core::lobby_server &entry) {
                 return !entry.address.empty();
             }),
-
         std::back_inserter(addresses),
         [](const core::lobby_server &entry) { return entry.address; });
 
@@ -491,7 +485,9 @@ std::vector<std::size_t> server_display_order(const core::state &game) {
         const server_probe_status status =
             probe_status(game, game.settings.lobby_servers[index].address);
 
-        rows.push_back({index, status.reach, status.latency_ms});
+        rows.push_back({.index = index,
+                        .reach = status.reach,
+                        .latency_ms = status.latency_ms});
     }
 
     return rank_server_rows(rows);
@@ -534,7 +530,9 @@ server_edit add_saved_server(core::state &game, std::string_view address) {
         return server_edit::Full;
     }
 
-    game.settings.lobby_servers.push_back({canonical, std::string()});
+    game.settings.lobby_servers.push_back(
+        {.address = canonical, .name = std::string()});
+
     core::save_settings(game);
     return server_edit::Ok;
 }

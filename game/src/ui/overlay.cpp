@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -63,17 +64,20 @@ void draw_hud(core::state &game, overlay_state &state) {
         return;
     }
 
-    char text[64] = {};
+    std::array<char, 64> text{};
     const int fps = static_cast<int>(std::lround(game.fps));
 
     const std::string format{engine::i18n::tr(engine::i18n::key::hudFps)};
 
-    SDL_snprintf(text, sizeof(text), format.c_str(), fps);
+    SDL_snprintf(text.data(), text.size(), format.c_str(), fps);
 
-    const rect box{static_cast<float>(frame.dp_width) - hud_margin - hud_width,
-                   hud_top, hud_width, static_cast<float>(hud_size) * 1.3f};
+    const rect box{.x = static_cast<float>(frame.dp_width) - hud_margin -
+                        hud_width,
+                   .y = hud_top,
+                   .w = hud_width,
+                   .h = static_cast<float>(hud_size) * 1.3f};
 
-    label(frame, box, text, hud_size,
+    label(frame, box, text.data(), hud_size,
           engine::ui::theme::body_text.scaled_alpha(state.hud_fade.current),
           text_align::Right);
 }
@@ -84,11 +88,13 @@ rect modal_panel(const frame_state &frame, float body_height) {
     const float height = dialog_content_top + body_height + dialog_padding +
                          engine::ui::theme::stroke;
 
-    const float width = static_cast<float>(frame.dp_width);
-    const float screen_height = static_cast<float>(frame.dp_height);
+    const auto width = static_cast<float>(frame.dp_width);
+    const auto screen_height = static_cast<float>(frame.dp_height);
 
-    return {(width - panel_width) * 0.5f, (screen_height - height) * 0.5f,
-            panel_width, height};
+    return {.x = (width - panel_width) * 0.5f,
+            .y = (screen_height - height) * 0.5f,
+            .w = panel_width,
+            .h = height};
 }
 
 void draw_busy(core::state &game, overlay_state &state) {
@@ -113,13 +119,16 @@ void draw_busy(core::state &game, overlay_state &state) {
 
     const rect content = dialog_panel(frame, panel, title, alpha);
 
-    const rect text_box{content.x, content.y, content.w, modal_text_line};
+    const rect text_box{
+        .x = content.x, .y = content.y, .w = content.w, .h = modal_text_line};
 
     label(frame, text_box, hint, engine::ui::theme::body_size,
           engine::ui::theme::body_text.scaled_alpha(alpha));
 
-    const rect track{content.x, content.y + modal_text_line + track_gap,
-                     content.w, track_height};
+    const rect track{.x = content.x,
+                     .y = content.y + modal_text_line + track_gap,
+                     .w = content.w,
+                     .h = track_height};
 
     const corners radius =
         engine::ui::uniform_corners(engine::ui::theme::input_radius);
@@ -136,8 +145,10 @@ void draw_busy(core::state &game, overlay_state &state) {
     const float sweep = 1.0f - std::fabs(1.0f - 2.0f * game.import_phase);
     const float bar_width = track.w * import_flow_fraction;
 
-    const rect bar{track.x + sweep * (track.w - bar_width), track.y, bar_width,
-                   track.h};
+    const rect bar{.x = track.x + sweep * (track.w - bar_width),
+                   .y = track.y,
+                   .w = bar_width,
+                   .h = track.h};
 
     frame.draw->push_clip(track);
 
@@ -173,13 +184,15 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 
     const rect content = dialog_panel(frame, panel, state.error_title, alpha);
 
-    const rect text_box{content.x, content.y, content.w, text_height};
+    const rect text_box{
+        .x = content.x, .y = content.y, .w = content.w, .h = text_height};
 
     frame.text->draw(*frame.draw, state.error_message, text_box, style);
 
-    const rect button_box{content.x,
-                          content.y + text_height + modal_buttons_gap,
-                          content.w, engine::ui::theme::modal_footer_height};
+    const rect button_box{.x = content.x,
+                          .y = content.y + text_height + modal_buttons_gap,
+                          .w = content.w,
+                          .h = engine::ui::theme::modal_footer_height};
 
     engine::ui::button_style button;
     button.alpha = alpha;
@@ -221,11 +234,11 @@ void draw_overlays(core::state &game) {
 
     frame_state &frame = game.ui->frame();
 
-    frame.readouts.push_back([&game, &state]() { draw_hud(game, state); });
+    frame.readouts.emplace_back([&game, &state]() { draw_hud(game, state); });
 
     if (game.menu_background != nullptr &&
         game.current_screen != core::screen::Replay) {
-        frame.readouts.push_back([&game]() {
+        frame.readouts.emplace_back([&game]() {
             draw_menu_subtitle(game.ui->frame(),
                                game.menu_background->subtitle());
         });
@@ -258,16 +271,17 @@ void draw_overlays(core::state &game) {
     }
 
     if (state.busy.current > 0.0f) {
-        frame.popups.push_back([&game, &state]() { draw_busy(game, state); });
+        frame.popups.emplace_back(
+            [&game, &state]() { draw_busy(game, state); });
     } else if (state.error.current > 0.0f) {
-        frame.popups.push_back([&game, &state, interactive = error]() {
+        frame.popups.emplace_back([&game, &state, interactive = error]() {
             draw_error(game, state, interactive);
         });
     }
 
     if (game.script_view != nullptr &&
         game.script_view->video_export.job != nullptr) {
-        frame.popups.push_back(
+        frame.popups.emplace_back(
             [&game]() { script_export::draw_progress(game); });
     }
 }

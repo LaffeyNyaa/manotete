@@ -122,8 +122,10 @@ bool render_frame(export_job_state &state, core::state &game) {
             engine::ui::context &ui = *game.ui;
             const float delta = 1.0f / static_cast<float>(state.frame_rate);
 
-            ui.begin_frame({state.capture_width, state.capture_height},
-                           {state.capture_width, state.capture_height}, delta);
+            ui.begin_frame(
+                {.width = state.capture_width, .height = state.capture_height},
+                {.width = state.capture_width, .height = state.capture_height},
+                delta);
 
             engine::ui::frame_state &frame = ui.frame();
             frame.interactive = false;
@@ -151,9 +153,9 @@ bool render_frame(export_job_state &state, core::state &game) {
         if (ok && (state.capture_width != state.output_width ||
                    state.capture_height != state.output_height)) {
             state.captured = downscale(
-                state.captured, {state.capture_width, state.capture_height},
-
-                {state.output_width, state.output_height});
+                state.captured,
+                {.width = state.capture_width, .height = state.capture_height},
+                {.width = state.output_width, .height = state.output_height});
         }
     } catch (const std::exception &) {
         ok = false;

@@ -323,7 +323,7 @@ def _blank_run_deletions(
     blocks: format.model._Blocks,
     rules: format.model._Rules,
 ) -> set[int]:
-    """Remove the blanks wedged between a control block's edge and its content."""
+    """Remove the blanks inside a statement's continuation or at a control edge."""
     deletes: set[int] = set()
     index = 0
 
@@ -349,12 +349,24 @@ def _blank_run_deletions(
         if protected or _locked_between(state, previous, following):
             continue
 
-        if rules.open_edge(state, blocks, previous) or rules.close_edge(
-            state, blocks, following
+        if (
+            previous in blocks.continuations
+            or rules.open_edge(state, blocks, previous)
+            or rules.close_edge(state, blocks, following)
+            or _in_two_statement_body(blocks, previous, following)
         ):
             deletes.update(run)
 
     return deletes
+
+
+def _in_two_statement_body(
+    blocks: format.model._Blocks, previous: int, following: int
+) -> bool:
+    """Return True when the blank sits inside a body that must stay tight."""
+    return any(
+        start < previous and following < end for start, end in blocks.tight.items()
+    )
 
 
 def _terminal_blank(lines: list[str]) -> str:

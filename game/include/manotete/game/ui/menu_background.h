@@ -36,23 +36,23 @@ class menu_background {
     void draw(engine::ui::frame_state &frame);
 
     /** True once the recording and its first random position are ready. */
-    bool ready() const;
+    [[nodiscard]] bool ready() const;
 
     /** True once the recording cannot serve as a backdrop: it failed to open
         or holds less than the start margin the backdrop seeks past. */
-    bool failed() const;
+    [[nodiscard]] bool failed() const;
 
     /** True once the recording played to its end. */
-    bool ended() const;
+    [[nodiscard]] bool ended() const;
 
     /** The loaded recording, so the rotation can tell which directory is
         playing and drop it from the bag even while its successor is still
         loading. */
-    const std::string &directory() const;
+    [[nodiscard]] const std::string &directory() const;
 
     /** The line the watched recording is saying, so the overlay can draw the
         subtitle on the readout layer above every screen. */
-    const menu_subtitle &subtitle() const;
+    [[nodiscard]] const menu_subtitle &subtitle() const;
 
   private:
     struct impl;

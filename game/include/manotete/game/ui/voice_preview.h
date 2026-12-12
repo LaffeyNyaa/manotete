@@ -35,10 +35,10 @@ class voice_preview {
     void stop();
 
     /** Whether the preview is decoding or still audible. */
-    bool active() const;
+    [[nodiscard]] bool active() const;
 
     /** The item the running preview belongs to; empty while idle. */
-    const std::string &source() const;
+    [[nodiscard]] const std::string &source() const;
 
     /** Whether the last decode produced nothing playable; clears the flag. */
     bool failed();

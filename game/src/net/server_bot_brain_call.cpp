@@ -87,7 +87,6 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
         presences | std::views::filter([&bot](const bot_presence &presence) {
             return presence.perceives && presence.scene == bot.info.scene;
         }),
-
         std::back_inserter(present_names), [](const bot_presence &presence) {
             return bot_present_label(presence.name, presence.gender);
         });
@@ -96,7 +95,6 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
         presences | std::views::filter([&bot](const bot_presence &presence) {
             return presence.perceives && presence.scene != bot.info.scene;
         }),
-
         std::back_inserter(nearby_scenes),
         [](const bot_presence &presence) { return presence.scene; });
 
@@ -112,7 +110,7 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
         present_names, nearby_listeners);
 
     bot_push_entry(state, bot, bot_entry_kind::Situational,
-                   {std::string_view{}, situational});
+                   {.speaker = std::string_view{}, .text = situational});
 
     bot_fold_entries(bot);
 
@@ -127,11 +125,11 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
     bool tone_available = false;
 
     if (state.owner != nullptr) {
-        tone_available = state.owner->voice_synthesis &&
-                         assets::tts_supports_tone(
-
-                             {state.owner->voice_backend.online.tts_provider,
-                              state.owner->voice_backend.online.tts_model});
+        tone_available =
+            state.owner->voice_synthesis &&
+            assets::tts_supports_tone(
+                {.provider = state.owner->voice_backend.online.tts_provider,
+                 .model = state.owner->voice_backend.online.tts_model});
     }
 
     std::vector<std::string> adjacent_scenes;
@@ -148,10 +146,8 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
                 return next >= 0 &&
                        static_cast<std::size_t>(next) < map_data->scenes.size();
             }),
-
             std::back_inserter(adjacent_scenes), [map_data](int next) {
-                const std::size_t index = static_cast<std::size_t>(next);
-
+                const auto index = static_cast<std::size_t>(next);
                 return map_data->scenes[index].name;
             });
     }
@@ -380,7 +376,8 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
         bot.messages.push_back(std::move(tool_message));
 
         bot_push_entry(state, bot, bot_entry_kind::ToolCall,
-                       {std::string_view{}, bot_call_display_text(call)});
+                       {.speaker = std::string_view{},
+                        .text = bot_call_display_text(call)});
     }
 
     for (std::size_t index = 0; index < action.results.size(); ++index) {
@@ -389,12 +386,13 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
                                      : action.results[index];
 
         bot_push_entry(state, bot, bot_entry_kind::ToolResult,
-                       {std::string_view{}, text});
+                       {.speaker = std::string_view{}, .text = text});
     }
 
     if (!result.result.content.empty()) {
-        bot_push_entry(state, bot, bot_entry_kind::Reply,
-                       {bot.character_name, result.result.content});
+        bot_push_entry(
+            state, bot, bot_entry_kind::Reply,
+            {.speaker = bot.character_name, .text = result.result.content});
     }
 }
 
@@ -509,8 +507,9 @@ void bot_finish_compression(server_state &state, server_bot &bot,
     std::ranges::move(old.begin() + static_cast<std::ptrdiff_t>(first),
                       old.end(), std::back_inserter(bot.messages));
 
-    bot_push_entry(state, bot, bot_entry_kind::Notice,
-                   {std::string_view{}, "botsNoticeCompressed"});
+    bot_push_entry(
+        state, bot, bot_entry_kind::Notice,
+        {.speaker = std::string_view{}, .text = "botsNoticeCompressed"});
 
     /* The compression notice stays admin-window-only: the fold skips notices
         other than the undelivered ones, so it never reaches the provider

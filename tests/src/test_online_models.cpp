@@ -20,22 +20,23 @@ TEST_CASE("online config model menus list every model and round-trip",
         };
 
         const std::vector<menu_case> cases{
-            {fields::stage::Tts,
-             "dashscope-cn-beijing",
-             &fields::tts_model_ids,
+            {.stage = fields::stage::Tts,
+             .provider = "dashscope-cn-beijing",
+             .ids = &fields::tts_model_ids,
 
-             {"cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash",
-              "qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-flash"}},
+             .expected = {"cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash",
+                          "qwen-audio-3.1-tts-plus",
+                          "qwen-audio-3.1-tts-flash"}},
 
-            {fields::stage::Mt,
-             "dashscope-cn-beijing",
-             &fields::mt_model_ids,
-             {"qwen-mt-plus", "qwen-mt-flash", "qwen-mt-lite"}},
+            {.stage = fields::stage::Mt,
+             .provider = "dashscope-cn-beijing",
+             .ids = &fields::mt_model_ids,
+             .expected = {"qwen-mt-plus", "qwen-mt-flash", "qwen-mt-lite"}},
 
-            {fields::stage::Mt,
-             "tokenhub-cn-guangzhou",
-             &fields::mt_model_ids,
-             {"hy-mt3-lite", "hy-mt3-plus", "hy-mt3-pro"}}};
+            {.stage = fields::stage::Mt,
+             .provider = "tokenhub-cn-guangzhou",
+             .ids = &fields::mt_model_ids,
+             .expected = {"hy-mt3-lite", "hy-mt3-plus", "hy-mt3-pro"}}};
 
         for (const menu_case &data : cases) {
             const int provider =

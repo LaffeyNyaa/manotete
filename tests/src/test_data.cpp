@@ -11,8 +11,8 @@ using namespace manotete::game::data;
 
 map two_scene_map() {
     map value;
-    value.scene_add("a", {{0.0f, 0.0f, 0.0f}, 0.0f});
-    value.scene_add("b", {{0.0f, 0.0f, 0.0f}, 0.0f});
+    value.scene_add("a", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+    value.scene_add("b", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
     return value;
 }
 } // namespace
@@ -26,8 +26,9 @@ TEST_CASE("a character keeps its expression, term and preset lists", "[data]") {
         REQUIRE(entry.expressions.size() == 1);
         REQUIRE(entry.expressions[0].name == "笑");
 
-        entry.expressions = {
-            {"普通", "a.webp"}, {"笑", "b.webp"}, {"哭", "c.webp"}};
+        entry.expressions = {{.name = "普通", .sprite = "a.webp"},
+                             {.name = "笑", .sprite = "b.webp"},
+                             {.name = "哭", .sprite = "c.webp"}};
 
         entry.expression_move(0, 2);
 

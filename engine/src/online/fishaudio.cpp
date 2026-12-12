@@ -94,7 +94,6 @@ bool fishaudio_client::tts_stream(
                 if (!audio || (cancelled && cancelled())) {
                     return;
                 }
-
                 const std::vector<std::int16_t> samples =
                     pcm16_feed(decoder, bytes);
 

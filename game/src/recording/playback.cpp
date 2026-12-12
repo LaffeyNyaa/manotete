@@ -93,7 +93,7 @@ struct playback::impl {
 
     bool music_playing_last = false;
 
-    std::uint64_t position_ms() const;
+    [[nodiscard]] std::uint64_t position_ms() const;
 
     void update();
     void accept_derive(replay_derive_result &result);
@@ -121,7 +121,7 @@ void playback::impl::update() {
     std::deque<std::shared_ptr<replay_derive_result>> results;
 
     {
-        const std::lock_guard<std::mutex> lock(sink->mutex);
+        const std::scoped_lock lock(sink->mutex);
         results.swap(sink->results);
     }
 
@@ -230,7 +230,6 @@ void playback::impl::adopt_room(replay_derive_result &result,
 
     if (!paused) {
         sync_music(room.global_music_index, true);
-
         voices->resume(room, playhead_ms, result.voices);
     } else {
         resume_on_unpause = true;
@@ -324,8 +323,8 @@ void playback::impl::apply_listener() {
         const play::scene &entry =
             room.map.scenes[static_cast<std::size_t>(camera_scene)];
 
-        const std::uint64_t context =
-            play::pack_voice_context({camera_scene, entry.indoor_echo});
+        const std::uint64_t context = play::pack_voice_context(
+            {.scene = camera_scene, .indoor_echo = entry.indoor_echo});
 
         const engine::media::voice_listener listener = {
             .position = entry.position,
@@ -342,7 +341,8 @@ void playback::impl::apply_listener() {
 
     const engine::media::voice_listener listener = {
         .position = origin,
-        .context = play::pack_voice_context({-1, false}),
+        .context =
+            play::pack_voice_context({.scene = -1, .indoor_echo = false}),
     };
 
     game->audio->set_listener(listener);
@@ -425,7 +425,8 @@ void playback::impl::seek_to(double seconds) {
         return;
     }
 
-    const std::uint64_t target = seek_time_ms({seconds, duration_ms});
+    const std::uint64_t target =
+        seek_time_ms({.seconds = seconds, .duration_ms = duration_ms});
 
     position = static_cast<double>(target) / 1000.0;
     ended = false;
@@ -489,7 +490,6 @@ void playback::impl::set_paused(bool value) {
         // here as well would play a spanning utterance twice.
         if (resume_voices_now && !derive_running && !derive_pending) {
             const std::uint64_t now = position_ms();
-
             voices->resume(room, now, voices_at(source->events, now));
         }
     }

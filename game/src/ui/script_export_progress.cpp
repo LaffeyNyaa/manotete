@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -72,7 +73,6 @@ class export_detail_cache {
 
 const std::string &progress_detail(const video::export_job::settings &chosen) {
     static export_detail_cache instance;
-
     return instance.text(chosen);
 }
 
@@ -92,9 +92,9 @@ void faded_progress_bar(frame_state &frame, const rect &box,
 
     const std::string format{engine::i18n::tr(key::videoExportPercent)};
 
-    char percent[16] = {};
+    std::array<char, 16> percent{};
 
-    SDL_snprintf(percent, sizeof(percent), format.c_str(),
+    SDL_snprintf(percent.data(), percent.size(), format.c_str(),
                  static_cast<int>(std::lround(amount * 100.0f)));
 
     engine::ui::widget_detail::progress_bar_style style;
@@ -107,7 +107,7 @@ void faded_progress_bar(frame_state &frame, const rect &box,
     style.label_inset = engine::ui::theme::stroke;
     style.fill_floor = style.radius.top_left;
     style.opacity = fade.opacity;
-    style.percent_text = percent;
+    style.percent_text = percent.data();
 
     engine::ui::widget_detail::draw_progress_bar(*frame.draw, *frame.text, box,
                                                  amount, style);
@@ -165,7 +165,7 @@ progress_state sync_progress(video_export_session &session,
         session.shown = 1.0f;
     }
 
-    return {phase, terminal};
+    return {.phase = phase, .terminal = terminal};
 }
 
 /** Keeps one title for the whole fade out of a terminal state, so a finished
@@ -204,8 +204,10 @@ void draw_progress_cancel(frame_state &frame, video_export_session &session,
     const float cancel_gap = 8.0f;
     const float cancel_width = (footer.w - cancel_gap) * 0.5f;
 
-    const rect cancel_box{footer.x + cancel_width + cancel_gap, footer.y,
-                          cancel_width, footer.h};
+    const rect cancel_box{.x = footer.x + cancel_width + cancel_gap,
+                          .y = footer.y,
+                          .w = cancel_width,
+                          .h = footer.h};
 
     engine::ui::button_style cancel_style;
 
@@ -252,9 +254,10 @@ void draw_progress(core::state &game) {
     sync_progress_title(session, current.phase, current.terminal);
 
     const rect panel{
-        (static_cast<float>(frame.dp_width) - progress_width) * 0.5f,
-        (static_cast<float>(frame.dp_height) - progress_height) * 0.5f,
-        progress_width, progress_height};
+        .x = (static_cast<float>(frame.dp_width) - progress_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - progress_height) * 0.5f,
+        .w = progress_width,
+        .h = progress_height};
 
     engine::ui::modal_backdrop(frame, opacity);
 
@@ -267,20 +270,26 @@ void draw_progress(core::state &game) {
         16, engine::ui::theme::secondary.scaled_alpha(opacity),
         engine::ui::text_align::Left, engine::ui::row_height);
 
-    const rect detail_box{content.x, content.y + row_gap, content.w,
-                          engine::ui::row_height};
+    const rect detail_box{.x = content.x,
+                          .y = content.y + row_gap,
+                          .w = content.w,
+                          .h = engine::ui::row_height};
 
     frame.text->draw(*frame.draw, progress_detail(chosen), detail_box, style);
 
-    const rect progress_box{content.x, detail_box.bottom() + row_gap, content.w,
-                            engine::ui::row_height};
+    const rect progress_box{.x = content.x,
+                            .y = detail_box.bottom() + row_gap,
+                            .w = content.w,
+                            .h = engine::ui::row_height};
 
-    faded_progress_bar(frame, progress_box, {session.shown, opacity});
+    faded_progress_bar(frame, progress_box,
+                       {.fraction = session.shown, .opacity = opacity});
 
-    const rect footer{content.x,
-                      content.y + content.h -
-                          engine::ui::theme::modal_footer_height,
-                      content.w, engine::ui::theme::modal_footer_height};
+    const rect footer{.x = content.x,
+                      .y = content.y + content.h -
+                           engine::ui::theme::modal_footer_height,
+                      .w = content.w,
+                      .h = engine::ui::theme::modal_footer_height};
 
     draw_progress_cancel(frame, session, footer, opacity, current.terminal);
 }

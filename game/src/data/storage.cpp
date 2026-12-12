@@ -304,7 +304,7 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
                     ? scene_name->get<std::string>()
                     : std::string(
                           engine::i18n::tr(engine::i18n::key::labelScene)),
-                {{0.0f, 0.0f, 0.0f}, 0.0f});
+                {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
             if (scene_index < 0) {
                 continue;
@@ -351,7 +351,8 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
                     }
 
                     edges.push_back(
-                        {static_cast<std::size_t>(scene_index), other_index});
+                        {.scene_index = static_cast<std::size_t>(scene_index),
+                         .other_index = other_index});
                 }
             }
 

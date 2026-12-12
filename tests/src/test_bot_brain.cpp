@@ -27,9 +27,11 @@ chat_tool_call tool_call(std::string name, std::string arguments) {
 
 map test_map() {
     map level;
+
     for (const char *name : {"a", "b", "c", "d"}) {
-        level.scene_add(name, {{0.0f, 0.0f, 0.0f}, 0.0f});
+        level.scene_add(name, {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
     }
+
     level.scene_add_adjacent(0, 1);
     level.scene_add_adjacent(1, 2);
     return level;
@@ -39,7 +41,6 @@ bot_action apply(std::string name, std::string arguments, const map &level,
                  std::vector<std::string> expressions = {}) {
     return bot_apply_tool_calls(
         {tool_call(std::move(name), std::move(arguments))}, level, 0,
-
         std::move(expressions));
 }
 } // namespace
@@ -64,8 +65,10 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
     SECTION("the situational prompt names the scene and the company") {
         REQUIRE(bot_situational_prompt("Hall", {}) ==
                 "Current scene: Hall. You are alone.");
+
         REQUIRE(bot_situational_prompt("Hall", {"Alice", "Bob"}) ==
                 "Current scene: Hall. Present here: Alice, Bob.");
+
         REQUIRE(bot_situational_prompt("Hall", {}, true) ==
                 "Current scene: Hall. Nobody is in this scene, but people "
                 "nearby can hear you.");
@@ -81,16 +84,15 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
 
         REQUIRE(apply("switch_expression", R"({"expression":"Sad"})", level,
                       {"Happy"})
-
                     .result_kinds == kinds{rk::UnknownExpression});
+
         REQUIRE(apply("do_nothing", "{}", level).noop);
 
         const bot_action composed = bot_apply_tool_calls(
-
             {tool_call(move, R"({"scene":"b"})"),
              tool_call("switch_expression", R"({"expression":"Angry"})")},
-
             level, 0, {"Happy", "Angry"});
+
         REQUIRE(composed.expression_index == 1);
         REQUIRE(composed.result_kinds == kinds{rk::Moved, rk::ExpressionSet});
     }
@@ -112,7 +114,12 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
         REQUIRE(bot_thinking_budget("qwen4-max") == 0);
         REQUIRE(bot_thinking_budget("deepseek-chat") == 200000);
         REQUIRE(bot_context_needs_compression(chat_usage{0, 0, 200001}));
-        const chat_message heard{"user", "hi", {}, {}};
+
+        const chat_message heard{.role = "user",
+                                 .content = "hi",
+                                 .tool_call_id = {},
+                                 .tool_calls = {}};
+
         REQUIRE(bot_transcript_text({heard}) == "hi");
     }
 }

@@ -75,10 +75,12 @@ class driver {
     virtual ~driver() = default;
 
     /** The local player watches without playing a character. */
-    virtual bool observer_mode() const = 0;
+    [[nodiscard]] virtual bool observer_mode() const = 0;
 
-    virtual bool can_speak() const = 0;
-    virtual std::uint32_t cooldown_remaining(std::uint64_t now_ms) const = 0;
+    [[nodiscard]] virtual bool can_speak() const = 0;
+
+    [[nodiscard]] virtual std::uint32_t
+    cooldown_remaining(std::uint64_t now_ms) const = 0;
 
     /** Speaks one line with the expressive delivery the player picked; a driver
         that cannot synthesize speech, such as a replay, ignores the tone. */
@@ -96,7 +98,7 @@ class driver {
     virtual void submit_teleport(std::uint32_t target) = 0;
 
     /** Whether the driver supports the server panel's admin controls. */
-    virtual bool admin_available() const = 0;
+    [[nodiscard]] virtual bool admin_available() const = 0;
 
     virtual void submit_admin_login(std::string_view password) = 0;
     virtual void submit_kick(std::uint32_t target) = 0;
@@ -107,7 +109,7 @@ class driver {
 
     /** Whether the room runs computer players, so the admin panel offers
         their window; a driver without a live room reports false. */
-    virtual bool bots_available() const { return false; }
+    [[nodiscard]] virtual bool bots_available() const { return false; }
 
     /** Asks the room to push its computer players and their conversations; a
         driver without a live room ignores it. */
@@ -125,7 +127,8 @@ class driver {
 
     /** Whether one history utterance still has playable audio here; a restored
         line carries no utterance id, so none of its utterances has any. */
-    virtual bool history_voice_available(std::uint32_t utterance) const = 0;
+    [[nodiscard]] virtual bool
+    history_voice_available(std::uint32_t utterance) const = 0;
 
     /** Sounds one history utterance, replacing the one this driver already
         plays. */
@@ -136,30 +139,35 @@ class driver {
     virtual void stop_history_voice() = 0;
 
     /** True while a history utterance sounds or waits for its clip. */
-    virtual bool history_voice_playing() const = 0;
+    [[nodiscard]] virtual bool history_voice_playing() const = 0;
 
     /** Whether this driver owns the room's script playback controls; only the
         host does, because scripts are read from its own libraries. A replay or
         a client that joined a room reports false. */
-    virtual bool script_available() const { return false; }
+    [[nodiscard]] virtual bool script_available() const { return false; }
 
     /** Every script of the host library, so the window can offer them. */
-    virtual std::vector<std::string> script_library() const { return {}; }
+    [[nodiscard]] virtual std::vector<std::string> script_library() const {
+        return {};
+    }
 
     /** The scripts the room holds, with what their sync reached so far. */
-    virtual std::vector<script_entry> script_added() const { return {}; }
+    [[nodiscard]] virtual std::vector<script_entry> script_added() const {
+        return {};
+    }
 
     /** The room map's scene names, which the teleport dropdown offers. */
-    virtual std::vector<std::string> script_teleport_scenes() const {
+    [[nodiscard]] virtual std::vector<std::string>
+    script_teleport_scenes() const {
         return {};
     }
 
     /** Whether a script plays right now, so the window offers Stop instead. */
-    virtual bool script_playing() const { return false; }
+    [[nodiscard]] virtual bool script_playing() const { return false; }
 
     /** The script playing now, empty while none: the window marks its row and
         keeps Play for the other scripts ambiguous without it. */
-    virtual std::string script_playing_name() const { return {}; }
+    [[nodiscard]] virtual std::string script_playing_name() const { return {}; }
 
     /** Adds one host-library script to the room and syncs its assets. */
     virtual void submit_script_add(std::string_view name) { (void)name; }

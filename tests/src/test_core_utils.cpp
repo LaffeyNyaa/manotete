@@ -42,11 +42,11 @@ TEST_CASE("utf8 text advances by whole code points", "[core]") {
         REQUIRE(utf8_decode("\xE4\xB8", 0).length == 1);
         REQUIRE(utf8_count("a\xC3\xA9\xE4\xB8\xAD") == 3);
         REQUIRE(utf8_count(nullptr) == 0);
-        char out[8] = {};
+        std::array<char, 8> out{};
 
-        utf8_prefix("a\xC3\xA9\xE4\xB8\xAD", 3, out, 4);
+        utf8_prefix("a\xC3\xA9\xE4\xB8\xAD", 3, out.data(), 4);
 
-        REQUIRE(std::string_view{out} == "a\xC3\xA9");
+        REQUIRE(std::string_view{out.data()} == "a\xC3\xA9");
         REQUIRE(trim_ascii(" \xC3\xA9 ") == "\xC3\xA9");
         REQUIRE(ascii_lower("AB") == "ab");
     }
@@ -94,7 +94,8 @@ TEST_CASE("approach and ease converge without overshooting", "[core]") {
         bool monotonic = true;
 
         for (int step = 0; step < 100 && value != 7.5f; ++step) {
-            const float next = approach(value, {7.5f, 60.0f}, 0.016f);
+            const float next =
+                approach(value, {.target = 7.5f, .speed = 60.0f}, 0.016f);
 
             monotonic = monotonic && next >= value && next <= 7.5f;
             value = next;

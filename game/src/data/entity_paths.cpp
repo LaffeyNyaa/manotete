@@ -31,7 +31,7 @@ std::string mapped_id(std::string_view current,
 void rewrite_character_paths(character &target, const id_pair &rename) {
     const std::string from = folder_prefix("characters", rename.first);
     const std::string to = folder_prefix("characters", rename.second);
-    const path_prefix_pair prefixes{from, to};
+    const path_prefix_pair prefixes{.from = from, .to = to};
 
     target.voice = rewrite_path_prefix(target.voice, prefixes);
 
@@ -47,7 +47,7 @@ void rewrite_character_paths(character &target, const id_pair &rename) {
 void rewrite_map_paths(map &target, const id_pair &rename) {
     const std::string from = folder_prefix("maps", rename.first);
     const std::string to = folder_prefix("maps", rename.second);
-    const path_prefix_pair prefixes{from, to};
+    const path_prefix_pair prefixes{.from = from, .to = to};
 
     target.thumbnail = rewrite_path_prefix(target.thumbnail, prefixes);
 
@@ -64,7 +64,7 @@ void rewrite_script_voice_paths(script_document &target,
                                 const id_pair &rename) {
     const std::string from = folder_prefix("scripts", rename.first);
     const std::string to = folder_prefix("scripts", rename.second);
-    const path_prefix_pair prefixes{from, to};
+    const path_prefix_pair prefixes{.from = from, .to = to};
 
     std::ranges::for_each(
         target.scenes, [&prefixes](script_scene_entry &scene_entry) {

@@ -1,6 +1,7 @@
 #include "manotete/game/data/model.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <iterator>
@@ -15,16 +16,16 @@
 
 namespace manotete::game::data {
 namespace {
-constexpr const char *tts_codes[] = {
+constexpr std::array<const char *, 11> tts_codes = {
     "", "zh", "en", "de", "it", "pt", "es", "ja", "ko", "fr", "ru",
 };
 
-constexpr const char *tts_names[] = {
+constexpr std::array<const char *, 11> tts_names = {
     nullptr,   "Chinese",  "English", "German", "Italian", "Portuguese",
     "Spanish", "Japanese", "Korean",  "French", "Russian",
 };
 
-const std::string_view tts_labels[] = {
+const std::array<std::string_view, 11> tts_labels = {
     engine::i18n::key::langOriginal, engine::i18n::key::langChinese,
     engine::i18n::key::langEnglish,  engine::i18n::key::langGerman,
     engine::i18n::key::langItalian,  engine::i18n::key::langPortuguese,
@@ -33,7 +34,7 @@ const std::string_view tts_labels[] = {
     engine::i18n::key::langRussian,
 };
 
-const std::string_view tts_tone_labels[] = {
+const std::array<std::string_view, 7> tts_tone_labels = {
     engine::i18n::key::toneDefault, engine::i18n::key::toneHappy,
     engine::i18n::key::toneSad,     engine::i18n::key::toneAngry,
     engine::i18n::key::toneGentle,  engine::i18n::key::toneExcited,
@@ -43,7 +44,9 @@ const std::string_view tts_tone_labels[] = {
 
 expression &character::expression_add(const std::string &expression_name,
                                       const std::string &expression_sprite) {
-    expressions.push_back(expression{expression_name, expression_sprite});
+    expressions.push_back(
+        expression{.name = expression_name, .sprite = expression_sprite});
+
     return expressions.back();
 }
 
@@ -113,7 +116,6 @@ void scene::add_adjacent(std::size_t other) {
 
 void scene::remove_adjacent(std::size_t other) {
     const int value = static_cast<int>(other);
-
     std::erase_if(adjacent, [value](int index) { return index == value; });
 }
 
@@ -129,7 +131,6 @@ void scene::move_adjacent(std::size_t from, std::size_t to) {
 
 bool scene::is_adjacent(std::size_t other) const {
     const int value = static_cast<int>(other);
-
     return std::ranges::find(adjacent, value) != adjacent.end();
 }
 
@@ -155,19 +156,19 @@ void map::scene_remove(std::size_t index) {
         kept.reserve(scene_data.adjacent.size());
 
         for (int other : scene_data.adjacent) {
-            if (static_cast<std::size_t>(other) == index) {
+            if (std::cmp_equal(other, index)) {
                 continue;
             }
 
-            kept.push_back(other > static_cast<int>(index) ? other - 1 : other);
+            kept.push_back(std::cmp_greater(other, index) ? other - 1 : other);
         }
 
         scene_data.adjacent = std::move(kept);
     }
 
-    if (spawn_scene == static_cast<int>(index)) {
+    if (std::cmp_equal(spawn_scene, index)) {
         spawn_scene = !scenes.empty() ? 0 : -1;
-    } else if (spawn_scene > static_cast<int>(index)) {
+    } else if (std::cmp_greater(spawn_scene, index)) {
         --spawn_scene;
     }
 
@@ -181,7 +182,7 @@ void map::scene_remove(std::size_t index) {
 const char *tts_code(tts_language lang) {
     const auto index = static_cast<std::size_t>(lang);
 
-    if (index >= sizeof(tts_codes) / sizeof(tts_codes[0])) {
+    if (index >= tts_codes.size()) {
         return nullptr;
     }
 
@@ -191,7 +192,7 @@ const char *tts_code(tts_language lang) {
 const char *tts_name(tts_language lang) {
     const auto index = static_cast<std::size_t>(lang);
 
-    if (index >= sizeof(tts_names) / sizeof(tts_names[0])) {
+    if (index >= tts_names.size()) {
         return nullptr;
     }
 
@@ -249,8 +250,8 @@ std::vector<float> map::floors() const {
                 std::lround(scene_data.position[1] / floor_height));
         });
 
-    std::sort(levels.begin(), levels.end());
-    levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
+    std::ranges::sort(levels);
+    levels.erase(std::ranges::unique(levels).begin(), levels.end());
 
     std::vector<float> floors;
     floors.reserve(levels.size());

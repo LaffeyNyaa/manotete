@@ -75,9 +75,8 @@ struct cache::impl {
         the mutex and queue they push into are still alive. */
     std::unique_ptr<engine::core::task_pool> tasks;
 
-    const asset_entry *find(const std::string &path) const {
+    [[nodiscard]] const asset_entry *find(const std::string &path) const {
         const auto found = std::ranges::find(entries, path, &asset_entry::path);
-
         return found != entries.end() ? &*found : nullptr;
     }
 
@@ -177,7 +176,7 @@ void cache::pump() {
         asset_job_ptr job;
 
         {
-            std::lock_guard<std::mutex> lock(impl_->done_mutex);
+            std::scoped_lock lock(impl_->done_mutex);
             job = std::move(impl_->done.front());
             impl_->done.pop_front();
         }
@@ -222,11 +221,10 @@ void cache::pump() {
                     // behind makes pump() take another job off the empty queue.
                     captured->ok = false;
                 }
+                std::scoped_lock lock(impl_->done_mutex);
 
-                std::lock_guard<std::mutex> lock(impl_->done_mutex);
                 impl_->done.push_back(captured);
             },
-
             []() {});
 
         if (submitted) {

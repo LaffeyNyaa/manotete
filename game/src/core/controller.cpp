@@ -242,9 +242,12 @@ void controller::update(int width, int height, int pixel_width,
                         .scenes[static_cast<std::size_t>(self->info.scene)];
 
                 const std::uint64_t context = play::pack_voice_context(
-                    {self->info.scene, scene.indoor_echo});
+                    {.scene = self->info.scene,
+                     .indoor_echo = scene.indoor_echo});
 
-                game.audio->set_listener({scene.position, scene.yaw, context});
+                game.audio->set_listener({.position = scene.position,
+                                          .yaw = scene.yaw,
+                                          .context = context});
             }
 
             if (game.audio != nullptr && game.music != nullptr) {
@@ -297,7 +300,9 @@ void controller::update(int width, int height, int pixel_width,
 
     game.last_frame_ns = frame_ns;
 
-    game.ui->begin_frame({width, height}, {pixel_width, pixel_height}, delta);
+    game.ui->begin_frame({.width = width, .height = height},
+                         {.width = pixel_width, .height = pixel_height}, delta);
+
     core::update_recording_flow(game);
     update_transition(game);
     release_pending_assets(game);

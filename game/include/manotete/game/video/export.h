@@ -65,24 +65,24 @@ class export_job {
   */
     void cancel();
 
-    export_phase phase() const;
+    [[nodiscard]] export_phase phase() const;
 
     /** 0 to 1 while rendering and finishing. */
-    float progress() const;
+    [[nodiscard]] float progress() const;
 
     /** Fraction of the soundtrack preparation completed, 0 to 1; the progress
         dialog reads it while the job prepares and it stays 1 afterwards. */
-    float audio_progress() const;
+    [[nodiscard]] float audio_progress() const;
 
-    const settings &chosen() const;
-    export_error error() const;
+    [[nodiscard]] const settings &chosen() const;
+    [[nodiscard]] export_error error() const;
 
     /** The output path the failure belongs to; empty until `start`. */
-    const std::string &error_path() const;
+    [[nodiscard]] const std::string &error_path() const;
 
     /** Worker detail recorded with the failure, empty when the reason has no
         platform text to add. */
-    const std::string &error_detail() const;
+    [[nodiscard]] const std::string &error_detail() const;
 
   private:
     struct impl;

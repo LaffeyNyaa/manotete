@@ -92,10 +92,8 @@ void submit_package_probe(core::state &game) {
                 raw->probe_error = std::string(
                     engine::i18n::tr(engine::i18n::key::packageErrorFormat));
             }
-
             raw->finished.store(true, std::memory_order_release);
         },
-
         []() {});
 
     if (!submitted) {
@@ -136,10 +134,8 @@ void submit_package_import(core::state &game) {
                 raw->import_error = std::string(
                     engine::i18n::tr(engine::i18n::key::packageErrorImport));
             }
-
             raw->finished.store(true, std::memory_order_release);
         },
-
         []() {});
 
     if (!submitted) {
@@ -441,10 +437,8 @@ void do_package_export(core::state &game, const std::string &path,
                 raw->error = std::string(
                     engine::i18n::tr(engine::i18n::key::packageErrorSave));
             }
-
             raw->finished.store(true, std::memory_order_release);
         },
-
         []() {});
 
     if (!submitted) {

@@ -42,7 +42,7 @@ void push_history_entry(room &target, history_line entry) {
 
 std::array<std::uint8_t, 3> player_color_of(const player &target) {
     if (!target.character.loaded ||
-        target.character.id != target.info.character_id) {
+        target.character.id != net::wire_text(target.info.character_id)) {
         return {target.info.color[0], target.info.color[1],
                 target.info.color[2]};
     }
@@ -52,9 +52,8 @@ std::array<std::uint8_t, 3> player_color_of(const player &target) {
 
 std::string player_name_of(const player &target) {
     if (!target.character.loaded ||
-        target.character.id != target.info.character_id) {
-        return std::string(
-            net::wire_text(target.info.character_name, net::name_capacity));
+        target.character.id != net::wire_text(target.info.character_id)) {
+        return std::string(net::wire_text(target.info.character_name));
     }
 
     return target.character.name;
@@ -178,13 +177,13 @@ void restore_history(room &target, const net::message_history_line *lines,
     for (std::size_t index = 0; index < count; ++index) {
         const net::message_history_line &line = lines[index];
 
-        const std::string text{net::wire_text(line.text, net::chat_capacity)};
+        const std::string text{net::wire_text(line.text)};
 
         if (text.empty()) {
             continue;
         }
 
-        const std::string name{net::wire_text(line.name, net::name_capacity)};
+        const std::string name{net::wire_text(line.name)};
         const bool voiced = line.voiced != 0;
         const bool preset_voiced = line.preset_voiced != 0;
 

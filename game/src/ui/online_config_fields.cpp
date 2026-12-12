@@ -63,15 +63,14 @@ struct voice_completion {
 class voice_completion_queue {
   public:
     void post(voice_completion completion) {
-        const std::lock_guard<std::mutex> lock(mutex_);
-
+        const std::scoped_lock lock(mutex_);
         completions_.push_back(std::move(completion));
     }
 
     std::vector<voice_completion> take(std::string_view screen) {
         std::vector<voice_completion> taken;
 
-        const std::lock_guard<std::mutex> lock(mutex_);
+        const std::scoped_lock lock(mutex_);
 
         for (std::size_t index = 0; index < completions_.size();) {
             if (completions_[index].screen == screen) {
@@ -94,7 +93,6 @@ class voice_completion_queue {
 
 voice_completion_queue &completion_queue() {
     static voice_completion_queue instance;
-
     return instance;
 }
 
@@ -222,11 +220,14 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
 }
 
 void queue_list(core::state &game, voices value) {
-    submit_voice_job(
-        game, value,
-        {value.api_key, "", false, false, value.screen, value.session},
-
-        i18n::key::roomClonedVoiceListFailed);
+    submit_voice_job(game, value,
+                     {.api_key = value.api_key,
+                      .voice_id = "",
+                      .delete_operation = false,
+                      .delete_all_operation = false,
+                      .screen = value.screen,
+                      .session = value.session},
+                     i18n::key::roomClonedVoiceListFailed);
 }
 
 rect model_box(const rect &content, float top, trailing_space model_trailing) {
@@ -366,10 +367,10 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     covered.cover(value.model_open, model_control, models.size());
 
     field_label(frame,
-
-                {provider_row.label.x, top, provider_row.label.w,
-                 engine::ui::row_height},
-
+                {.x = provider_row.label.x,
+                 .y = top,
+                 .w = provider_row.label.w,
+                 .h = engine::ui::row_height},
                 i18n::tr(provider_label_key(which)), opacity);
 
     if (!providers.empty() &&
@@ -382,10 +383,10 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     }
 
     field_label(frame,
-
-                {model_row.label.x, model_top, model_row.label.w,
-                 engine::ui::row_height},
-
+                {.x = model_row.label.x,
+                 .y = model_top,
+                 .w = model_row.label.w,
+                 .h = engine::ui::row_height},
                 i18n::tr(model_label_key(which)), opacity);
 
     if (!models.empty() &&
@@ -397,11 +398,12 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
         drawn.result.model_pressed = true;
     }
 
-    field_label(
-        frame,
-        {key_row.label.x, key_top, key_row.label.w, engine::ui::row_height},
-
-        i18n::tr(key_label_key(which)), opacity);
+    field_label(frame,
+                {.x = key_row.label.x,
+                 .y = key_top,
+                 .w = key_row.label.w,
+                 .h = engine::ui::row_height},
+                i18n::tr(key_label_key(which)), opacity);
 
     const engine::ui::text_input_result typed = password_field(
         frame, key_id(which), key_row.control, value.key, 0, opacity);
@@ -426,7 +428,8 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
     form_result result;
     const int previous_provider = value.provider_index;
 
-    dropdown_state provider{value.provider_open, value.provider_index};
+    dropdown_state provider{.open = value.provider_open,
+                            .selected = value.provider_index};
 
     result.provider_picked =
         dropdown_animated(frame, provider_id(which), provider_row.control,
@@ -445,7 +448,8 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
         return result;
     }
 
-    dropdown_state model{value.model_open, value.model_index};
+    dropdown_state model{.open = value.model_open,
+                         .selected = value.model_index};
 
     result.model_picked =
         dropdown_animated(frame, model_id(which), model_control, models, model,
@@ -492,10 +496,12 @@ void remove(core::state &game, voices value, std::size_t index) {
     }
 
     submit_voice_job(game, value,
-
-                     {value.api_key, value.ids[index], true, false,
-                      value.screen, value.session},
-
+                     {.api_key = value.api_key,
+                      .voice_id = value.ids[index],
+                      .delete_operation = true,
+                      .delete_all_operation = false,
+                      .screen = value.screen,
+                      .session = value.session},
                      i18n::key::roomClonedVoiceDeleteFailed);
 }
 
@@ -504,11 +510,14 @@ void remove_all(core::state &game, voices value) {
         return;
     }
 
-    submit_voice_job(
-        game, value,
-        {value.api_key, "", true, true, value.screen, value.session},
-
-        i18n::key::roomClonedVoiceDeleteFailed);
+    submit_voice_job(game, value,
+                     {.api_key = value.api_key,
+                      .voice_id = "",
+                      .delete_operation = true,
+                      .delete_all_operation = true,
+                      .screen = value.screen,
+                      .session = value.session},
+                     i18n::key::roomClonedVoiceDeleteFailed);
 }
 
 void cancel(voices value) {
@@ -576,15 +585,16 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         engine::ui::scroll_area(frame, scroll_id, box, rows_height);
 
     if (value.ids.empty()) {
-        field_label(frame, {box.x, box.y, box.w, voice_empty_height},
+        field_label(
+            frame,
+            {.x = box.x, .y = box.y, .w = box.w, .h = voice_empty_height},
+            i18n::tr(fetching(value) ? i18n::key::roomClonedVoicesFetching
+                                     : i18n::key::roomClonedVoicesEmpty),
+            alpha);
 
-                    i18n::tr(fetching(value)
-                                 ? i18n::key::roomClonedVoicesFetching
-                                 : i18n::key::roomClonedVoicesEmpty),
-                    alpha);
-
-        engine::ui::scroll_area_end(frame, scroll_id, box,
-                                    {rows_height, offset}, alpha);
+        engine::ui::scroll_area_end(
+            frame, scroll_id, box,
+            {.content_height = rows_height, .offset = offset}, alpha);
 
         return;
     }
@@ -610,20 +620,25 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
     std::size_t removed = SIZE_MAX;
 
     for (std::size_t index = 0; index < value.ids.size(); ++index) {
-        const rect row{
-            box.x, box.y - offset + voice_row_pitch * static_cast<float>(index),
-            box.w, voice_row_height};
+        const rect row{.x = box.x,
+                       .y = box.y - offset +
+                            voice_row_pitch * static_cast<float>(index),
+                       .w = box.w,
+                       .h = voice_row_height};
 
         if (frame.hot(row)) {
             frame.draw->fill(row, theme::control_hover.scaled_alpha(alpha));
         }
 
-        frame.text->draw(*frame.draw, value.ids[index],
-                         {row.x, row.y, row.w, voice_row_height}, voice_style);
+        frame.text->draw(
+            *frame.draw, value.ids[index],
+            {.x = row.x, .y = row.y, .w = row.w, .h = voice_row_height},
+            voice_style);
 
-        const rect delete_box{row.right() - delete_width,
-                              row.y + (voice_row_height - 26.0f) * 0.5f,
-                              delete_width, 26.0f};
+        const rect delete_box{.x = row.right() - delete_width,
+                              .y = row.y + (voice_row_height - 26.0f) * 0.5f,
+                              .w = delete_width,
+                              .h = 26.0f};
 
         if (engine::ui::button(frame, widget_key(names.remove, index),
                                delete_box, delete_text, style)) {
@@ -631,8 +646,9 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         }
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, box, {rows_height, offset},
-                                alpha);
+    engine::ui::scroll_area_end(
+        frame, scroll_id, box,
+        {.content_height = rows_height, .offset = offset}, alpha);
 
     if (removed != SIZE_MAX) {
         remove(game, value, removed);

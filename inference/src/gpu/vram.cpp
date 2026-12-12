@@ -111,7 +111,7 @@ std::optional<vram> probe_vram() {
 
     adapter->Release();
 
-    return vram{free_bytes, total_bytes};
+    return vram{.free_bytes = free_bytes, .total_bytes = total_bytes};
 }
 
 #else

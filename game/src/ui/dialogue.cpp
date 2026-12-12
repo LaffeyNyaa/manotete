@@ -20,7 +20,7 @@ void typewriter::reset(std::size_t codepoints) {
 }
 
 void typewriter::advance(float delta) {
-    const float end = static_cast<float>(length);
+    const auto end = static_cast<float>(length);
 
     if (shown < end) {
         shown = std::min(end, shown + dialogue_typing_speed * delta);
@@ -34,11 +34,11 @@ bool typewriter::complete() const {
 }
 
 engine::ui::rect play_dialogue_box(const engine::ui::frame_state &frame) {
-    return {play_dialogue_side,
-            static_cast<float>(frame.dp_height) - play_dialogue_bottom -
-                play_dialogue_height,
-            static_cast<float>(frame.dp_width) - play_dialogue_side * 2.0f,
-            play_dialogue_height};
+    return {.x = play_dialogue_side,
+            .y = static_cast<float>(frame.dp_height) - play_dialogue_bottom -
+                 play_dialogue_height,
+            .w = static_cast<float>(frame.dp_width) - play_dialogue_side * 2.0f,
+            .h = play_dialogue_height};
 }
 
 engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
@@ -58,10 +58,11 @@ engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
                            engine::ui::uniform_corners(style.radius), stroke);
     }
 
-    return {box.x + style.padding_x + stroke,
-            box.y + style.padding_top + stroke,
-            box.w - (style.padding_x + stroke) * 2.0f,
-            box.h - style.padding_top - style.padding_bottom - stroke * 2.0f};
+    return {.x = box.x + style.padding_x + stroke,
+            .y = box.y + style.padding_top + stroke,
+            .w = box.w - (style.padding_x + stroke) * 2.0f,
+            .h = box.h - style.padding_top - style.padding_bottom -
+                 stroke * 2.0f};
 }
 
 void dialogue_body(engine::ui::frame_state &frame,
@@ -88,8 +89,8 @@ void dialogue_body(engine::ui::frame_state &frame,
         name_height =
             frame.text->measure_height(speaker, name_style, content.w);
 
-        const engine::ui::rect name_box{content.x, content.y, content.w,
-                                        name_height};
+        const engine::ui::rect name_box{
+            .x = content.x, .y = content.y, .w = content.w, .h = name_height};
 
         frame.text->draw(*frame.draw, speaker, name_box, name_style);
 
@@ -115,19 +116,25 @@ void dialogue_body(engine::ui::frame_state &frame,
     const float text_height =
         frame.text->measure_height(text, body_style, text_width);
 
-    const engine::ui::rect body{content.x, text_top, content.w,
-                                std::max(1.0f, body_bottom - text_top)};
+    const engine::ui::rect body{.x = content.x,
+                                .y = text_top,
+                                .w = content.w,
+                                .h = std::max(1.0f, body_bottom - text_top)};
 
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, body, text_height);
 
     if (!text.empty()) {
-        const engine::ui::rect text_box{body.x, body.y - offset, text_width,
-                                        text_height};
+        const engine::ui::rect text_box{.x = body.x,
+                                        .y = body.y - offset,
+                                        .w = text_width,
+                                        .h = text_height};
 
         frame.text->draw(*frame.draw, text, text_box, body_style);
     }
 
-    engine::ui::scroll_area_end(frame, scroll_id, body, {text_height, offset});
+    engine::ui::scroll_area_end(
+        frame, scroll_id, body,
+        {.content_height = text_height, .offset = offset});
 }
 } // namespace manotete::game::ui

@@ -62,10 +62,12 @@ TEST_CASE("script_actor_slot names the side a script position stands on",
 TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
           "[play]") {
     SECTION("a humanoid sprite fills the stage height at its ratio") {
-        const rect viewport{0.0f, 0.0f, 1920.0f, 1080.0f};
+        const rect viewport{.x = 0.0f, .y = 0.0f, .w = 1920.0f, .h = 1080.0f};
 
         for (const float ratio : {0.5f, 2.0f}) {
-            const rect box = stage_sprite_box(viewport, {0.5f, ratio}, true);
+            const rect box = stage_sprite_box(
+                viewport, {.center_x = 0.5f, .aspect = ratio}, true);
+
             REQUIRE(box.h == Approx(1080.0f * sprite_scale));
             REQUIRE(box.y == Approx(1080.0f * sprite_top_gap));
             REQUIRE(box.w == Approx(box.h * ratio));
@@ -74,8 +76,11 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
     }
 
     SECTION("a narrow sprite is fitted instead of filling the stage") {
-        const rect viewport{0.0f, 0.0f, 1920.0f, 1080.0f};
-        const rect narrow = stage_sprite_box(viewport, {0.5f, 0.4f}, false);
+        const rect viewport{.x = 0.0f, .y = 0.0f, .w = 1920.0f, .h = 1080.0f};
+
+        const rect narrow = stage_sprite_box(
+            viewport, {.center_x = 0.5f, .aspect = 0.4f}, false);
+
         const float fitted = 1080.0f * sprite_non_humanoid_height;
         REQUIRE(narrow.h == Approx(fitted));
         REQUIRE(narrow.w == Approx(fitted * 0.4f));
@@ -84,8 +89,11 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
     }
 
     SECTION("a wide sprite is bounded by the stage width") {
-        const rect viewport{0.0f, 0.0f, 1920.0f, 1080.0f};
-        const rect wide = stage_sprite_box(viewport, {0.5f, 4.0f}, false);
+        const rect viewport{.x = 0.0f, .y = 0.0f, .w = 1920.0f, .h = 1080.0f};
+
+        const rect wide = stage_sprite_box(
+            viewport, {.center_x = 0.5f, .aspect = 4.0f}, false);
+
         REQUIRE(wide.w == Approx(1920.0f * sprite_non_humanoid_width));
         REQUIRE(wide.h == Approx(wide.w / 4.0f));
         REQUIRE(wide.y == Approx((1080.0f - wide.h) * 0.5f));

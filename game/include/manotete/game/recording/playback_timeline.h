@@ -61,10 +61,10 @@ class replay_timeline {
     void stop();
 
     /** True while a seek still waits for a clip it must start. */
-    bool busy() const;
+    [[nodiscard]] bool busy() const;
 
     /** True while the playhead is inside a voice's recorded window. */
-    bool active(std::uint64_t time_ms) const;
+    [[nodiscard]] bool active(std::uint64_t time_ms) const;
 
   private:
     struct impl;

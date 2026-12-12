@@ -26,13 +26,13 @@ class cache {
     void pump();
 
     /** Textures that are still being decoded or uploaded. */
-    std::uint32_t pending() const;
+    [[nodiscard]] std::uint32_t pending() const;
 
-    bool loaded(const std::string &path) const;
+    [[nodiscard]] bool loaded(const std::string &path) const;
 
     /** True once the asset is uploaded or has permanently failed; false while
         it is queued, decoding or waiting for a retry. */
-    bool settled(const std::string &path) const;
+    [[nodiscard]] bool settled(const std::string &path) const;
 
     /** Marks the asset at a path for reloading; the texture in view stays until
         the new one is ready. */

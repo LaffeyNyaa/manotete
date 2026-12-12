@@ -35,7 +35,6 @@ class temp_name_counter {
 
 temp_name_counter &temp_names() {
     static temp_name_counter instance;
-
     return instance;
 }
 

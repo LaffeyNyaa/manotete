@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <string>
@@ -30,13 +31,13 @@ constexpr float volume_max = 1.0f;
 constexpr float checkbox_size = 24.0f;
 constexpr std::size_t volume_text_capacity = 96;
 
-const std::string_view tab_keys[tab_count] = {
+const std::array<std::string_view, 3> tab_keys = {
     engine::i18n::key::tabVideo,
     engine::i18n::key::tabAudio,
     engine::i18n::key::menuSettings,
 };
 
-const std::string_view display_mode_keys[display_mode_count] = {
+const std::array<std::string_view, 2> display_mode_keys = {
     engine::i18n::key::settingsFullscreen,
     engine::i18n::key::settingsWindowed,
 };
@@ -89,36 +90,36 @@ class dropdown_label_cache {
 
 const localized_labels &dropdown_labels() {
     static dropdown_label_cache instance;
-
     return instance.labels();
 }
 
 std::string volume_label(std::string_view key, float value) {
-    char text[volume_text_capacity] = {};
+    std::array<char, volume_text_capacity> text{};
 
     const std::string format{
         engine::i18n::tr(engine::i18n::key::settingsVolumeValue)};
 
     const std::string name{engine::i18n::tr(key)};
 
-    SDL_snprintf(text, sizeof(text), format.c_str(), name.c_str(),
+    SDL_snprintf(text.data(), text.size(), format.c_str(), name.c_str(),
                  static_cast<double>(value * 100.0f));
 
-    return text;
+    return text.data();
 }
 
 rect tab_row_box(const frame_state &frame) {
     const rect body = page_body(frame, tab_row_gap);
-
-    return {body.x, body.y, body.w, header_height};
+    return {.x = body.x, .y = body.y, .w = body.w, .h = header_height};
 }
 
 rect tab_box(const frame_state &frame, int index) {
     const rect row = tab_row_box(frame);
     const float width = (row.w - tab_gap * (tab_count - 1)) / tab_count;
 
-    return {row.x + static_cast<float>(index) * (width + tab_gap), row.y, width,
-            row.h};
+    return {.x = row.x + static_cast<float>(index) * (width + tab_gap),
+            .y = row.y,
+            .w = width,
+            .h = row.h};
 }
 
 /** The area a tab page draws its rows into. */
@@ -126,8 +127,10 @@ rect content_box(const frame_state &frame) {
     const rect row = tab_row_box(frame);
     const rect body = page_body(frame, tab_row_gap);
 
-    return {row.x, row.bottom() + content_gap, row.w,
-            body.bottom() - row.bottom() - content_gap};
+    return {.x = row.x,
+            .y = row.bottom() + content_gap,
+            .w = row.w,
+            .h = body.bottom() - row.bottom() - content_gap};
 }
 
 void draw_tabs(core::state &game, settings_state &state, bool enabled) {
@@ -170,9 +173,9 @@ void draw_video(core::state &game, settings_state &state, const rect &content,
 
     const std::vector<std::string> &labels = dropdown_labels().display_modes;
 
-    dropdown_state view{
-        state.display_open,
-        std::clamp(game.settings.display_mode, 0, display_mode_count - 1)};
+    dropdown_state view{.open = state.display_open,
+                        .selected = std::clamp(game.settings.display_mode, 0,
+                                               display_mode_count - 1)};
 
     panels.cover(view.open, row.control, labels.size());
 
@@ -191,12 +194,11 @@ void draw_video(core::state &game, settings_state &state, const rect &content,
             if (index == game.settings.display_mode) {
                 return;
             }
-
             game.settings.display_mode = index;
+
             core::apply_display_mode(game, index);
             core::save_settings(game);
         },
-
         enabled);
 
     state.display_open = view.open;
@@ -259,7 +261,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
 
     const std::vector<std::string> &labels = dropdown_labels().languages;
 
-    dropdown_state view{state.language_open, 0};
+    dropdown_state view{.open = state.language_open, .selected = 0};
 
     for (std::size_t index = 0; index < languages.size(); ++index) {
         if (languages[index].code == game.settings.language) {
@@ -281,8 +283,10 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
 
     const widget_id row_id = widget_key("settings-fps-row");
 
-    const rect row_box{content.x, rows.fps.label.y, content.w,
-                       rows.fps.label.h};
+    const rect row_box{.x = content.x,
+                       .y = rows.fps.label.y,
+                       .w = content.w,
+                       .h = rows.fps.label.h};
 
     if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
                               true)) {
@@ -290,10 +294,11 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
         core::save_settings(game);
     }
 
-    const rect box{rows.fps.control.x,
-                   rows.fps.control.y +
-                       (rows.fps.control.h - checkbox_size) * 0.5f,
-                   checkbox_size, checkbox_size};
+    const rect box{.x = rows.fps.control.x,
+                   .y = rows.fps.control.y +
+                        (rows.fps.control.h - checkbox_size) * 0.5f,
+                   .w = checkbox_size,
+                   .h = checkbox_size};
 
     engine::ui::checkbox(frame, widget_key("settings-fps"), box,
                          game.settings.show_fps);
@@ -311,15 +316,14 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
                 static_cast<std::size_t>(index) >= options.size()) {
                 return;
             }
-
             const std::string &code =
                 options[static_cast<std::size_t>(index)].code;
 
             if (code == game.settings.language) {
                 return;
             }
-
             game.settings.language = code;
+
             engine::i18n::set_language(code);
             core::apply_title(game);
             core::save_settings(game);

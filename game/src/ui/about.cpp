@@ -1,12 +1,14 @@
 #include "manotete/game/ui/about.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
@@ -85,26 +87,47 @@ struct license_row {
     this project's own prose, folded only while it is drawn. Build-time tools
     never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
     alone. */
-const license_row license_rows[] = {
-    {i18n::key::aboutManotete, "AGPL-3.0-or-later", "LICENSE.txt"},
-    {i18n::key::aboutSourceOffer, "", "SOURCE_OFFER.md", true},
-    {i18n::key::aboutSdl, "Zlib AND BSD-3-Clause AND SunPro", "sdl.txt"},
-    {i18n::key::aboutFreetype, "FTL OR GPL-2.0-or-later", "freetype.txt"},
-    {i18n::key::aboutZlib, "Zlib", "zlib.txt"},
-    {i18n::key::aboutWebp, "BSD-3-Clause", "libwebp.txt"},
-    {i18n::key::aboutLame, "LGPL-2.0-only", "lame.txt"},
-    {i18n::key::aboutMinimp3, "CC0-1.0", "minimp3.txt"},
-    {i18n::key::aboutVorbis, "BSD-3-Clause", "libvorbis.txt"},
-    {i18n::key::aboutOgg, "BSD-3-Clause", "libogg.txt"},
-    {i18n::key::aboutEnet, "MIT", "enet.txt"},
-    {i18n::key::aboutCurl, "curl AND ISC", "libcurl.txt"},
-    {i18n::key::aboutMbedtls, "Apache-2.0 OR GPL-2.0-or-later", "mbedtls.txt"},
-    {i18n::key::aboutOpenssl, "Apache-2.0", "openssl.txt"},
-    {i18n::key::aboutJson, "MIT", "nlohmann-json.txt"},
-    {i18n::key::aboutStb, "MIT OR Unlicense", "stb.txt"},
-    {i18n::key::aboutOcticons, "MIT", "octicons.txt"},
-    {i18n::key::aboutHunyuanMt, "Apache-2.0", "hy-mt2.txt"},
-};
+const std::array<license_row, 18> license_rows = {{
+    {.key = i18n::key::aboutManotete,
+     .spdx = "AGPL-3.0-or-later",
+     .file = "LICENSE.txt"},
+    {.key = i18n::key::aboutSourceOffer,
+     .spdx = "",
+     .file = "SOURCE_OFFER.md",
+     .markdown = true},
+    {.key = i18n::key::aboutSdl,
+     .spdx = "Zlib AND BSD-3-Clause AND SunPro",
+     .file = "sdl.txt"},
+    {.key = i18n::key::aboutFreetype,
+     .spdx = "FTL OR GPL-2.0-or-later",
+     .file = "freetype.txt"},
+    {.key = i18n::key::aboutZlib, .spdx = "Zlib", .file = "zlib.txt"},
+    {.key = i18n::key::aboutWebp,
+     .spdx = "BSD-3-Clause",
+     .file = "libwebp.txt"},
+    {.key = i18n::key::aboutLame, .spdx = "LGPL-2.0-only", .file = "lame.txt"},
+    {.key = i18n::key::aboutMinimp3, .spdx = "CC0-1.0", .file = "minimp3.txt"},
+    {.key = i18n::key::aboutVorbis,
+     .spdx = "BSD-3-Clause",
+     .file = "libvorbis.txt"},
+    {.key = i18n::key::aboutOgg, .spdx = "BSD-3-Clause", .file = "libogg.txt"},
+    {.key = i18n::key::aboutEnet, .spdx = "MIT", .file = "enet.txt"},
+    {.key = i18n::key::aboutCurl,
+     .spdx = "curl AND ISC",
+     .file = "libcurl.txt"},
+    {.key = i18n::key::aboutMbedtls,
+     .spdx = "Apache-2.0 OR GPL-2.0-or-later",
+     .file = "mbedtls.txt"},
+    {.key = i18n::key::aboutOpenssl,
+     .spdx = "Apache-2.0",
+     .file = "openssl.txt"},
+    {.key = i18n::key::aboutJson, .spdx = "MIT", .file = "nlohmann-json.txt"},
+    {.key = i18n::key::aboutStb, .spdx = "MIT OR Unlicense", .file = "stb.txt"},
+    {.key = i18n::key::aboutOcticons, .spdx = "MIT", .file = "octicons.txt"},
+    {.key = i18n::key::aboutHunyuanMt,
+     .spdx = "Apache-2.0",
+     .file = "hy-mt2.txt"},
+}};
 
 std::string_view license_body(std::string_view file) {
     const std::span<const about::embedded_license> licenses{
@@ -184,8 +207,10 @@ void draw_version(frame_state &frame, const rect &box,
 
     const float shift = frame.text->measure(label, style) + version_label_gap;
 
-    frame.text->draw(*frame.draw, version,
-                     {box.x + shift, box.y, box.w - shift, box.h}, style);
+    frame.text->draw(
+        *frame.draw, version,
+        {.x = box.x + shift, .y = box.y, .w = box.w - shift, .h = box.h},
+        style);
 }
 
 /** Routes the transition between documents: the pane fades out first, the
@@ -269,13 +294,15 @@ void draw_document_header(frame_state &frame, const rect &box,
     const float name_width = std::max(box.w - spdx_width - gap, 0.0f);
 
     frame.text->draw(*frame.draw, i18n::tr(row.key),
-                     {box.x, box.y, name_width, box.h}, name_style);
+                     {.x = box.x, .y = box.y, .w = name_width, .h = box.h},
+                     name_style);
 
     if (spdx_width <= 0.0f) {
         return;
     }
 
-    const rect spdx_box{box.x + name_width + gap, box.y, spdx_width, box.h};
+    const rect spdx_box{
+        .x = box.x + name_width + gap, .y = box.y, .w = spdx_width, .h = box.h};
 
     frame.text->draw(*frame.draw, row.spdx, spdx_box, spdx_style);
 }
@@ -306,13 +333,17 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
         engine::ui::scroll_area(frame, widget_key("about-text"), box, height);
 
     if (alpha > 0.0f) {
-        const rect text_box{box.x, box.y - state.text_scroll, width, height};
+        const rect text_box{.x = box.x,
+                            .y = box.y - state.text_scroll,
+                            .w = width,
+                            .h = height};
 
         frame.text->draw(*frame.draw, text, text_box, style);
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("about-text"), box,
-                                {height, state.text_scroll}, alpha);
+    engine::ui::scroll_area_end(
+        frame, widget_key("about-text"), box,
+        {.content_height = height, .offset = state.text_scroll}, alpha);
 }
 } // namespace
 
@@ -332,11 +363,12 @@ void draw_about(core::state &game) {
 
     const float left_width = std::round(body.w * left_share);
 
-    const rect left_panel{body.x, top, left_width, height};
+    const rect left_panel{.x = body.x, .y = top, .w = left_width, .h = height};
 
-    const rect right_panel{left_panel.right() + column_gap, top,
-                           body.right() - left_panel.right() - column_gap,
-                           height};
+    const rect right_panel{.x = left_panel.right() + column_gap,
+                           .y = top,
+                           .w = body.right() - left_panel.right() - column_gap,
+                           .h = height};
 
     page_panel(frame, left_panel);
     page_panel(frame, right_panel);
@@ -346,19 +378,22 @@ void draw_about(core::state &game) {
 
     const std::size_t count = std::size(license_rows);
 
-    if (state.selected < 0 ||
-        static_cast<std::size_t>(state.selected) >= count) {
+    if (state.selected < 0 || std::cmp_greater_equal(state.selected, count)) {
         state.selected = 0;
     }
 
     const float list_width = content_width(left_inner);
 
-    const rect version_box{left_inner.x, left_inner.bottom() - version_height,
-                           list_width, version_height};
+    const rect version_box{.x = left_inner.x,
+                           .y = left_inner.bottom() - version_height,
+                           .w = list_width,
+                           .h = version_height};
 
     const rect list_region{
-        left_inner.x, left_inner.y, left_inner.w,
-        std::max(0.0f, version_box.y - version_gap - left_inner.y)};
+        .x = left_inner.x,
+        .y = left_inner.y,
+        .w = left_inner.w,
+        .h = std::max(0.0f, version_box.y - version_gap - left_inner.y)};
 
     const float pitch = row_height + list_row_gap;
 
@@ -368,10 +403,11 @@ void draw_about(core::state &game) {
                                                 list_region, list_height);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect row{list_region.x,
-                       list_region.y - state.list_scroll +
-                           static_cast<float>(index) * pitch,
-                       list_width, row_height};
+        const rect row{.x = list_region.x,
+                       .y = list_region.y - state.list_scroll +
+                            static_cast<float>(index) * pitch,
+                       .w = list_width,
+                       .h = row_height};
 
         if (row.bottom() < list_region.y || row.y > list_region.bottom()) {
             continue;
@@ -379,13 +415,14 @@ void draw_about(core::state &game) {
 
         if (draw_row(frame, widget_key("about-row", index), row,
                      i18n::tr(license_rows[index].key),
-                     index == static_cast<std::size_t>(state.selected))) {
+                     std::cmp_equal(index, state.selected))) {
             state.selected = static_cast<int>(index);
         }
     }
 
-    engine::ui::scroll_area_end(frame, widget_key("about-list"), list_region,
-                                {list_height, state.list_scroll});
+    engine::ui::scroll_area_end(
+        frame, widget_key("about-list"), list_region,
+        {.content_height = list_height, .offset = state.list_scroll});
 
     draw_version(frame, version_box, game.version);
 
@@ -404,21 +441,29 @@ void draw_about(core::state &game) {
 
     const float document_width = content_width(right_inner);
 
-    const rect title_box{right_inner.x, right_inner.y, document_width,
-                         document_title_height};
+    const rect title_box{.x = right_inner.x,
+                         .y = right_inner.y,
+                         .w = document_width,
+                         .h = document_title_height};
 
     draw_document_header(frame, title_box, row, alpha);
 
     const float rule_y = title_box.bottom() + document_rule_gap;
 
-    const rect rule{right_inner.x, rule_y, document_width, document_rule_width};
+    const rect rule{.x = right_inner.x,
+                    .y = rule_y,
+                    .w = document_width,
+                    .h = document_rule_width};
 
     frame.draw->fill(rule, theme::border.scaled_alpha(alpha));
 
     const float body_top = rule_y + document_rule_width + document_title_gap;
 
-    const rect document_region{right_inner.x, body_top, right_inner.w,
-                               std::max(0.0f, right_inner.bottom() - body_top)};
+    const rect document_region{
+        .x = right_inner.x,
+        .y = body_top,
+        .w = right_inner.w,
+        .h = std::max(0.0f, right_inner.bottom() - body_top)};
 
     draw_document_body(frame, document_region, state, alpha);
 }

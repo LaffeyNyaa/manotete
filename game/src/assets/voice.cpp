@@ -21,17 +21,15 @@
 namespace manotete::game::assets {
 namespace {
 bool holds(voice_detail::voice_runtime &runtime, const std::string &path) {
-    const std::lock_guard<std::mutex> lock(runtime.mutex);
-
-    return std::find(runtime.settled.begin(), runtime.settled.end(), path) !=
-           runtime.settled.end();
+    const std::scoped_lock lock(runtime.mutex);
+    return std::ranges::find(runtime.settled, path) != runtime.settled.end();
 }
 
 void run_loader(voice_detail::voice_runtime &runtime) {
     std::unique_ptr<engine::inference::bridge> loaded;
 
     {
-        std::lock_guard<std::mutex> lock(runtime.mutex);
+        std::scoped_lock lock(runtime.mutex);
         runtime.phase = voice_phase::Translation;
     }
 
@@ -51,7 +49,7 @@ void run_loader(voice_detail::voice_runtime &runtime) {
     }
 
     {
-        std::lock_guard<std::mutex> lock(runtime.mutex);
+        std::scoped_lock lock(runtime.mutex);
 
         runtime.local_loading = false;
 
@@ -139,7 +137,7 @@ void run_worker(voice_detail::voice_runtime &runtime) {
         }
 
         if (prepare) {
-            const std::lock_guard<std::mutex> lock(runtime.mutex);
+            const std::scoped_lock lock(runtime.mutex);
             runtime.preparing = false;
         } else {
             voice_detail::emit_status(runtime, request, voice_status::Clear);
@@ -172,7 +170,7 @@ voice::~voice() {
 void voice::start(bool translation, const voice_backend &backend) {
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
     if (runtime.running || runtime.stopping) {
         return;
@@ -223,7 +221,7 @@ void voice::stop() {
     runtime.cancelled.store(true);
 
     {
-        std::lock_guard<std::mutex> lock(runtime.mutex);
+        std::scoped_lock lock(runtime.mutex);
 
         if (runtime.stopping) {
             return;
@@ -243,12 +241,12 @@ void voice::stop() {
 }
 
 voice_state voice::state() const {
-    std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
+    std::scoped_lock lock(impl_->runtime.mutex);
     return impl_->runtime.state;
 }
 
 voice_phase voice::phase() const {
-    std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
+    std::scoped_lock lock(impl_->runtime.mutex);
     return impl_->runtime.phase;
 }
 
@@ -261,11 +259,11 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
 
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
-    if (!voice_source_available({runtime.online_config.tts_provider,
-                                 submission.speaker_path,
-                                 submission.reference_id})) {
+    if (!voice_source_available({.provider = runtime.online_config.tts_provider,
+                                 .sample = submission.speaker_path,
+                                 .reference_id = submission.reference_id})) {
         return 0;
     }
 
@@ -296,8 +294,8 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
             request.terms.reserve(submission.terms.size());
 
             for (const data::term &entry : submission.terms) {
-                request.terms.push_back(
-                    engine::inference::term{entry.source, entry.target});
+                request.terms.push_back(engine::inference::term{
+                    .source = entry.source, .target = entry.target});
             }
         }
     }
@@ -314,7 +312,7 @@ void voice::prepare(const std::string &speaker_path) {
 
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
     if (runtime.online_config.tts_provider ==
         engine::online::fishaudio_provider_id) {
@@ -332,14 +330,14 @@ void voice::prepare(const std::string &speaker_path) {
 std::size_t voice::prepare_pending() const {
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
     return runtime.prepares.size() + (runtime.preparing ? 1U : 0U);
 }
 
 bool voice::prepared(const std::string &speaker_path) const {
     {
-        const std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
+        const std::scoped_lock lock(impl_->runtime.mutex);
 
         if (impl_->runtime.online_config.tts_provider ==
             engine::online::fishaudio_provider_id) {
@@ -351,21 +349,19 @@ bool voice::prepared(const std::string &speaker_path) const {
 }
 
 std::string voice::failure() const {
-    const std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
-
+    const std::scoped_lock lock(impl_->runtime.mutex);
     return impl_->runtime.failure_reason;
 }
 
 std::size_t voice::failure_count() const {
-    const std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
-
+    const std::scoped_lock lock(impl_->runtime.mutex);
     return impl_->runtime.failures.size();
 }
 
 bool voice::poll(voice_chunk &out) {
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
     if (runtime.results.empty()) {
         return false;
@@ -379,7 +375,7 @@ bool voice::poll(voice_chunk &out) {
 bool voice::poll_status(voice_status_event &out) {
     voice_detail::voice_runtime &runtime = impl_->runtime;
 
-    std::lock_guard<std::mutex> lock(runtime.mutex);
+    std::scoped_lock lock(runtime.mutex);
 
     if (runtime.statuses.empty()) {
         return false;

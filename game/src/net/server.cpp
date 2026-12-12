@@ -50,9 +50,10 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
         return;
     }
 
-    server_detail::voice_stream_note_chunk(state, {utterance, speaker, scene},
-                                           {sample_rate, frame_count, last},
-                                           SDL_GetTicks());
+    server_detail::voice_stream_note_chunk(
+        state, {.utterance = utterance, .speaker = speaker, .scene = scene},
+        {.sample_rate = sample_rate, .frame_count = frame_count, .last = last},
+        SDL_GetTicks());
 
     const std::size_t payload =
         static_cast<std::size_t>(frame_count) * sizeof(std::int16_t);
@@ -151,7 +152,6 @@ void server_state::send(std::uint32_t peer, msg type, const void *data,
                         std::size_t size) {
     owner->server->send(
         {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
-
         0);
 }
 
@@ -159,7 +159,6 @@ void server_state::send_bulk(std::uint32_t peer, msg type, const void *data,
                              std::size_t size) {
     owner->server->send(
         {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
-
         1);
 }
 
@@ -354,7 +353,7 @@ void close_room(server_state &state, std::string_view reason_key) {
         reason in its own language. */
     message_room_closed closed{};
 
-    wire_copy(closed.reason, sizeof(closed.reason), reason_key);
+    wire_copy(closed.reason, reason_key);
 
     state.broadcast(msg::RoomClosed, &closed, sizeof(closed), false);
 
@@ -367,14 +366,13 @@ void close_room(server_state &state, std::string_view reason_key) {
 
 namespace server_detail {
 std::string presence_name(const message_player &info) {
-    const std::string_view character =
-        wire_text(info.character_name, name_capacity);
+    const std::string_view character = wire_text(info.character_name);
 
     if (!character.empty()) {
         return std::string{character};
     }
 
-    return std::string{wire_text(info.nickname, name_capacity)};
+    return std::string{wire_text(info.nickname)};
 }
 
 std::uint8_t online_flag(bool enabled, bool online) {
@@ -409,9 +407,9 @@ const data::map *server_map(const server_state &state) {
 message_room_state room_snapshot(const session &session_data,
                                  const server_state &state) {
     message_room_state room{};
-    wire_copy(room.room_name, sizeof(room.room_name), session_data.room_name);
-    wire_copy(room.map_id, sizeof(room.map_id), session_data.map_id);
-    wire_copy(room.map_name, sizeof(room.map_name), session_data.map_name);
+    wire_copy(room.room_name, session_data.room_name);
+    wire_copy(room.map_id, session_data.map_id);
+    wire_copy(room.map_name, session_data.map_name);
     room.capacity = session_data.capacity;
     room.global_music_index = session_data.global_music_index;
     room.voice_synthesis = session_data.voice_synthesis ? 1 : 0;
@@ -432,9 +430,8 @@ message_room_state room_snapshot(const session &session_data,
     const bool tone_online =
         session_data.voice_synthesis &&
         assets::tts_supports_tone(
-
-            {session_data.voice_backend.online.tts_provider,
-             session_data.voice_backend.online.tts_model});
+            {.provider = session_data.voice_backend.online.tts_provider,
+             .model = session_data.voice_backend.online.tts_model});
 
     room.voice_tone = tone_online ? 1 : 0;
 

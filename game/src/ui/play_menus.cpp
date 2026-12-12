@@ -47,8 +47,10 @@ void draw_text_shadow(frame_state &frame, std::string_view text,
     text_style shadow = style;
     shadow.tint = engine::ui::theme::backdrop.scaled_alpha(alpha);
 
-    const rect offset{box.x + text_shadow_offset, box.y + text_shadow_offset,
-                      box.w, box.h};
+    const rect offset{.x = box.x + text_shadow_offset,
+                      .y = box.y + text_shadow_offset,
+                      .w = box.w,
+                      .h = box.h};
 
     frame.text->draw(*frame.draw, text, offset, shadow);
 }
@@ -75,12 +77,12 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
                               engine::i18n::tr(
                                   replay ? engine::i18n::key::commonBack
                                          : engine::i18n::key::commonBackToMenu),
-                              {hud_size}));
+                              {.size = hud_size}));
 
     state.hud.admin = std::max(
         hud_top_minimum,
         button_width(frame, engine::i18n::tr(engine::i18n::key::adminPanel),
-                     {hud_size}));
+                     {.size = hud_size}));
 
     const std::array<std::string_view, 5> actions{
         engine::i18n::tr(engine::i18n::key::playButtonServer),
@@ -94,20 +96,20 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
     std::ranges::transform(
         actions, state.hud.actions.begin(), [&frame](std::string_view label) {
             return std::max(hud_action_minimum,
-                            button_width(frame, label, {hud_size}));
+                            button_width(frame, label, {.size = hud_size}));
         });
 
     state.hud.pause[0] = std::max(
         hud_height * 2.0f,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonPause),
-                     {hud_size}));
+                     {.size = hud_size}));
 
     state.hud.pause[1] = std::max(
         hud_height * 2.0f,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonResume),
-                     {hud_size}));
+                     {.size = hud_size}));
 
     state.hud_measured = true;
 }
@@ -122,7 +124,8 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         engine::i18n::tr(replay ? engine::i18n::key::commonBack
                                 : engine::i18n::key::commonBackToMenu);
 
-    const rect back_box{hud_side, hud_top, state.hud.back, hud_height};
+    const rect back_box{
+        .x = hud_side, .y = hud_top, .w = state.hud.back, .h = hud_height};
 
     if (engine::ui::button(frame, widget_key("play-back"), back_box, back,
                            hud_button_style())) {
@@ -131,8 +134,10 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     }
 
     if (core::active_play_driver(game)->admin_available()) {
-        const rect admin_box{back_box.right() + hud_gap, hud_top,
-                             state.hud.admin, hud_height};
+        const rect admin_box{.x = back_box.right() + hud_gap,
+                             .y = hud_top,
+                             .w = state.hud.admin,
+                             .h = hud_height};
 
         const std::string_view admin =
             engine::i18n::tr(engine::i18n::key::adminPanel);
@@ -160,23 +165,29 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     };
 
     const std::array<hud_action, 5> actions = {
-        hud_action{action_kind::Server, "play-server",
-                   engine::i18n::key::playButtonServer},
+        hud_action{.kind = action_kind::Server,
+                   .id = "play-server",
+                   .key = engine::i18n::key::playButtonServer},
 
-        hud_action{action_kind::Characters, "play-characters",
-                   engine::i18n::key::playButtonCharacters},
+        hud_action{.kind = action_kind::Characters,
+                   .id = "play-characters",
+                   .key = engine::i18n::key::playButtonCharacters},
 
-        hud_action{action_kind::History, "play-history",
-                   engine::i18n::key::playButtonHistory},
+        hud_action{.kind = action_kind::History,
+                   .id = "play-history",
+                   .key = engine::i18n::key::playButtonHistory},
 
-        observer ? hud_action{action_kind::Teleport, "play-teleport",
-                              engine::i18n::key::playButtonTeleport}
+        observer ? hud_action{.kind = action_kind::Teleport,
+                              .id = "play-teleport",
+                              .key = engine::i18n::key::playButtonTeleport}
 
-                 : hud_action{action_kind::Stand, "play-stand",
-                              engine::i18n::key::playButtonStanding},
+                 : hud_action{.kind = action_kind::Stand,
+                              .id = "play-stand",
+                              .key = engine::i18n::key::playButtonStanding},
 
-        hud_action{action_kind::Move, "play-move",
-                   engine::i18n::key::playButtonMove}};
+        hud_action{.kind = action_kind::Move,
+                   .id = "play-move",
+                   .key = engine::i18n::key::playButtonMove}};
 
     const float total = std::accumulate(
         state.hud.actions.begin(), state.hud.actions.end(),
@@ -190,7 +201,9 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
 
     for (std::size_t index = 0; index < actions.size(); ++index) {
         const hud_action &action = actions[index];
-        const rect box{x, y, state.hud.actions[index], hud_height};
+
+        const rect box{
+            .x = x, .y = y, .w = state.hud.actions[index], .h = hud_height};
 
         if (engine::ui::button(frame, widget_key(action.id), box,
                                engine::i18n::tr(action.key),
@@ -229,8 +242,10 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     const float timeline_row_height = 30.0f;
     const float timeline_top = y - hud_gap - timeline_row_height;
 
-    const rect row{dialog_box.x, timeline_top, dialog_box.w,
-                   timeline_row_height};
+    const rect row{.x = dialog_box.x,
+                   .y = timeline_top,
+                   .w = dialog_box.w,
+                   .h = timeline_row_height};
 
     const std::string_view pause_label =
         game.play_paused ? engine::i18n::tr(engine::i18n::key::playButtonResume)
@@ -241,19 +256,20 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     button_style pause_style;
     pause_style.font_size = hud_size;
 
-    if (engine::ui::button(frame, widget_key("play-pause"),
-                           {row.x, row.y, pause_width, row.h}, pause_label,
-
-                           pause_style)) {
+    if (engine::ui::button(
+            frame, widget_key("play-pause"),
+            {.x = row.x, .y = row.y, .w = pause_width, .h = row.h}, pause_label,
+            pause_style)) {
         core::request_replay_pause_toggle(game);
     }
 
     const float time_width = 150.0f;
 
     const rect bar{
-        row.x + pause_width + hud_gap, row.y + row.h * 0.5f - 4.0f,
-        std::max(1.0f, row.w - pause_width - time_width - hud_gap * 2.0f),
-        8.0f};
+        .x = row.x + pause_width + hud_gap,
+        .y = row.y + row.h * 0.5f - 4.0f,
+        .w = std::max(1.0f, row.w - pause_width - time_width - hud_gap * 2.0f),
+        .h = 8.0f};
 
     const double duration = game.play_duration;
 
@@ -270,10 +286,12 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
                              engine::ui::uniform_corners(4.0f));
 
     if (fraction > 0.0f) {
-        frame.draw->fill_rounded(
-            {bar.x, bar.y, std::max(2.0f, bar.w * fraction), bar.h},
-
-            engine::ui::theme::accent, engine::ui::uniform_corners(4.0f));
+        frame.draw->fill_rounded({.x = bar.x,
+                                  .y = bar.y,
+                                  .w = std::max(2.0f, bar.w * fraction),
+                                  .h = bar.h},
+                                 engine::ui::theme::accent,
+                                 engine::ui::uniform_corners(4.0f));
     }
 
     const bool hot = frame.hot(bar);
@@ -292,10 +310,12 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         const float pointer_fraction = std::clamp(
             (frame.mouse.x - bar.x) / std::max(1.0f, bar.w), 0.0f, 1.0f);
 
-        frame.draw->fill_rounded(
-            {bar.x, bar.y, std::max(2.0f, bar.w * pointer_fraction), bar.h},
-
-            engine::ui::theme::accent_hover, engine::ui::uniform_corners(4.0f));
+        frame.draw->fill_rounded({.x = bar.x,
+                                  .y = bar.y,
+                                  .w = std::max(2.0f, bar.w * pointer_fraction),
+                                  .h = bar.h},
+                                 engine::ui::theme::accent_hover,
+                                 engine::ui::uniform_corners(4.0f));
 
         core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
                                             duration);
@@ -309,10 +329,10 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         }
     }
 
-    char time_text[64] = {};
+    std::array<char, 64> time_text{};
     const std::string format{engine::i18n::tr(engine::i18n::key::playTimeline)};
 
-    SDL_snprintf(time_text, sizeof(time_text), format.c_str(),
+    SDL_snprintf(time_text.data(), time_text.size(), format.c_str(),
                  static_cast<int>(game.play_position),
                  static_cast<int>(duration));
 
@@ -322,11 +342,13 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     time_style.align = text_align::Right;
     time_style.line_height = row.h;
 
-    const rect time_box{row.right() - time_width, row.y, time_width, row.h};
+    const rect time_box{
+        .x = row.right() - time_width, .y = row.y, .w = time_width, .h = row.h};
 
-    draw_text_shadow(frame, time_text, time_box, time_style, time_shadow_alpha);
+    draw_text_shadow(frame, time_text.data(), time_box, time_style,
+                     time_shadow_alpha);
 
-    frame.text->draw(*frame.draw, time_text, time_box, time_style);
+    frame.text->draw(*frame.draw, time_text.data(), time_box, time_style);
 }
 } // namespace
 

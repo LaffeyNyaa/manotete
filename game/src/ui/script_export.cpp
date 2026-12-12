@@ -171,7 +171,6 @@ class option_label_cache {
 
 const option_labels &labels() {
     static option_label_cache instance;
-
     return instance.labels();
 }
 
@@ -242,7 +241,7 @@ void draw_choice_row(frame_state &frame, panel_block &block,
     const int shown =
         std::clamp(choice.selected, 0, static_cast<int>(options.size()) - 1);
 
-    dropdown_state state{choice.open, shown};
+    dropdown_state state{.open = choice.open, .selected = shown};
 
     dropdown_field(
         frame, id, row.control, options, state,
@@ -257,13 +256,17 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
     const std::string_view browse = engine::i18n::tr(key::videoExportBrowse);
 
     const float browse_width =
-        std::max(96.0f, button_width(frame, browse, {16}));
+        std::max(96.0f, button_width(frame, browse, {.size = 16}));
 
-    const rect browse_box{control.x + control.w - browse_width, control.y,
-                          browse_width, control.h};
+    const rect browse_box{.x = control.x + control.w - browse_width,
+                          .y = control.y,
+                          .w = browse_width,
+                          .h = control.h};
 
-    const rect path_box{control.x, control.y,
-                        control.w - browse_width - path_gap, control.h};
+    const rect path_box{.x = control.x,
+                        .y = control.y,
+                        .w = control.w - browse_width - path_gap,
+                        .h = control.h};
 
     const float radius = engine::ui::theme::input_radius;
 
@@ -285,10 +288,10 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
                       shown, engine::ui::elide_side::Start);
 
     frame.text->draw(*frame.draw, shown,
-
-                     {path_box.x + path_text_inset, path_box.y,
-                      path_box.w - path_text_inset * 2.0f, path_box.h},
-
+                     {.x = path_box.x + path_text_inset,
+                      .y = path_box.y,
+                      .w = path_box.w - path_text_inset * 2.0f,
+                      .h = path_box.h},
                      style);
 
     engine::ui::button_style button_look;
@@ -309,7 +312,8 @@ void draw_setting_rows(frame_state &frame, core::state &game,
 
     const row_boxes resolution_row = split_row(content, top);
 
-    dropdown_state resolution{session.resolution_open, session.resolution};
+    dropdown_state resolution{.open = session.resolution_open,
+                              .selected = session.resolution};
 
     draw_choice_row(frame, block, resolution_row,
                     engine::i18n::tr(key::videoExportResolution),
@@ -323,7 +327,8 @@ void draw_setting_rows(frame_state &frame, core::state &game,
 
     const row_boxes frame_rate_row = split_row(content, top);
 
-    dropdown_state frame_rate{session.frame_rate_open, session.frame_rate};
+    dropdown_state frame_rate{.open = session.frame_rate_open,
+                              .selected = session.frame_rate};
 
     draw_choice_row(frame, block, frame_rate_row,
                     engine::i18n::tr(key::videoExportFrameRate),
@@ -365,19 +370,19 @@ void advance_export_dialogs(video_export_session &session, frame_state &frame) {
 void draw_settings_footer(core::state &game, video_export_session &session,
                           frame_state &frame, const rect &content,
                           float opacity) {
-    const rect footer{content.x,
-                      content.y + content.h -
-                          engine::ui::theme::modal_footer_height,
-                      content.w, engine::ui::theme::modal_footer_height};
+    const rect footer{.x = content.x,
+                      .y = content.y + content.h -
+                           engine::ui::theme::modal_footer_height,
+                      .w = content.w,
+                      .h = engine::ui::theme::modal_footer_height};
 
     const dialog_action action =
         dialog_footer(frame, footer,
-
-                      {engine::i18n::tr(key::videoExportStart),
-                       engine::i18n::tr(key::commonCancel)},
-
-                      {true, !session.path.empty(), opacity},
-
+                      {.confirm = engine::i18n::tr(key::videoExportStart),
+                       .cancel = engine::i18n::tr(key::commonCancel)},
+                      {.confirm_primary = true,
+                       .confirm_enabled = !session.path.empty(),
+                       .opacity = opacity},
                       widget_key("export-dialog-confirm"),
                       widget_key("export-dialog-cancel"));
 
@@ -448,7 +453,7 @@ void open_settings(core::state &game) {
     session.frame_rate_open = false;
     session.cancelling = false;
     session.overwrite_pending = false;
-    session.overwrite = {0.0f, 0.0f, 8.0f};
+    session.overwrite = {.current = 0.0f, .target = 0.0f, .speed = 8.0f};
     session.settings.current = 0.0f;
     session.settings.target = 1.0f;
     session.settings_open = true;
@@ -502,9 +507,10 @@ void draw_settings(core::state &game) {
                              session.settings.target > 0.0f && !prompt_shown;
 
     const rect panel{
-        (static_cast<float>(frame.dp_width) - settings_width) * 0.5f,
-        (static_cast<float>(frame.dp_height) - settings_height) * 0.5f,
-        settings_width, settings_height};
+        .x = (static_cast<float>(frame.dp_width) - settings_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - settings_height) * 0.5f,
+        .w = settings_width,
+        .h = settings_height};
 
     engine::ui::modal_backdrop(frame, opacity);
 

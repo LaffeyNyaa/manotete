@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -63,36 +64,37 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
     }
 
     SECTION("text and copy helpers stay inside their buffers") {
-        char terminated[8] = {'a', 'b', 'c', '\0', '\0', '\0', '\0', '\0'};
-        REQUIRE(wire_text(terminated, sizeof(terminated)) == "abc");
-        char field[8];
-        std::memcpy(field, "12345678", sizeof(field));
-        REQUIRE(wire_text(field, sizeof(field)) == "12345678");
-        REQUIRE(wire_text(field, 0).empty());
-        REQUIRE(wire_text(nullptr, sizeof(field)).empty());
-        wire_copy(field, sizeof(field), "hi");
-        REQUIRE(wire_text(field, sizeof(field)) == "hi");
-        wire_copy(field, sizeof(field), "1234567890");
-        REQUIRE(wire_text(field, sizeof(field)) == "1234567");
+        std::array<char, 8> terminated{'a',  'b',  'c',  '\0',
+                                       '\0', '\0', '\0', '\0'};
+
+        REQUIRE(wire_text(terminated) == "abc");
+        std::array<char, 8> field{};
+        std::memcpy(field.data(), "12345678", field.size());
+        REQUIRE(wire_text(field) == "12345678");
+        REQUIRE(wire_text(std::span<char>(field.data(), 0)).empty());
+        REQUIRE(wire_text(std::span<const char>{}).empty());
+        wire_copy(field, "hi");
+        REQUIRE(wire_text(field) == "hi");
+        wire_copy(field, "1234567890");
+        REQUIRE(wire_text(field) == "1234567");
     }
 
     SECTION("version and field lengths are validated against capacity") {
         message_hello hello{};
-        wire_copy(hello.game_version, game_version_capacity, "0.1.0");
+        wire_copy(hello.game_version, "0.1.0");
         REQUIRE(game_version_matches(hello, "0.1.0"));
         REQUIRE_FALSE(game_version_matches(hello, "0.1.0-rc1"));
         const std::string oversized(game_version_capacity + 8, '9');
-        wire_copy(hello.game_version, game_version_capacity, oversized);
+        wire_copy(hello.game_version, oversized);
         REQUIRE_FALSE(game_version_matches(hello, oversized));
         playable_role role;
         role.id = std::string(id_capacity + 8, 'a');
         role.name = std::string(name_capacity + 8, 'b');
         const message_claim truncated = claim_of(role);
 
-        REQUIRE(wire_text(truncated.character_id, id_capacity).size() ==
-                id_capacity - 1);
+        REQUIRE(wire_text(truncated.character_id).size() == id_capacity - 1);
 
-        REQUIRE(wire_text(truncated.character_name, name_capacity).size() ==
+        REQUIRE(wire_text(truncated.character_name).size() ==
                 name_capacity - 1);
 
         REQUIRE(claim_empty(claim_of(playable_role{})));

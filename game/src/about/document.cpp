@@ -1,6 +1,7 @@
 #include "manotete/game/about/document.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -15,21 +16,27 @@ struct glyph_fold {
     std::string_view to;
 };
 
-constexpr glyph_fold glyph_folds[] = {
-    {U'\u00A0', " "},  {U'\u00A7', "Sec. "}, {U'\u00A9', "(c)"},
-    {U'\u00AB', "\""}, {U'\u00AE', "(r)"},   {U'\u00B0', "deg"},
-    {U'\u00B7', "*"},  {U'\u00BB', "\""},    {U'\u00D7', "x"},
-    {U'\u2002', " "},  {U'\u2003', " "},     {U'\u2007', " "},
-    {U'\u2008', " "},  {U'\u2009', " "},     {U'\u200A', " "},
-    {U'\u200B', ""},   {U'\u200C', ""},      {U'\u200D', ""},
-    {U'\u2010', "-"},  {U'\u2011', "-"},     {U'\u2012', "-"},
-    {U'\u2013', "-"},  {U'\u2014', " - "},   {U'\u2015', "-"},
-    {U'\u2018', "'"},  {U'\u2019', "'"},     {U'\u201A', ","},
-    {U'\u201B', "'"},  {U'\u201C', "\""},    {U'\u201D', "\""},
-    {U'\u201E', "\""}, {U'\u2026', "..."},   {U'\u202F', " "},
-    {U'\u205F', " "},  {U'\u2060', ""},      {U'\u2122', "(tm)"},
-    {U'\u2212', "-"},  {U'\uFEFF', ""},
-};
+constexpr std::array glyph_folds = std::to_array<glyph_fold>({
+    {.from = U'\u00A0', .to = " "},   {.from = U'\u00A7', .to = "Sec. "},
+    {.from = U'\u00A9', .to = "(c)"}, {.from = U'\u00AB', .to = "\""},
+    {.from = U'\u00AE', .to = "(r)"}, {.from = U'\u00B0', .to = "deg"},
+    {.from = U'\u00B7', .to = "*"},   {.from = U'\u00BB', .to = "\""},
+    {.from = U'\u00D7', .to = "x"},   {.from = U'\u2002', .to = " "},
+    {.from = U'\u2003', .to = " "},   {.from = U'\u2007', .to = " "},
+    {.from = U'\u2008', .to = " "},   {.from = U'\u2009', .to = " "},
+    {.from = U'\u200A', .to = " "},   {.from = U'\u200B', .to = ""},
+    {.from = U'\u200C', .to = ""},    {.from = U'\u200D', .to = ""},
+    {.from = U'\u2010', .to = "-"},   {.from = U'\u2011', .to = "-"},
+    {.from = U'\u2012', .to = "-"},   {.from = U'\u2013', .to = "-"},
+    {.from = U'\u2014', .to = " - "}, {.from = U'\u2015', .to = "-"},
+    {.from = U'\u2018', .to = "'"},   {.from = U'\u2019', .to = "'"},
+    {.from = U'\u201A', .to = ","},   {.from = U'\u201B', .to = "'"},
+    {.from = U'\u201C', .to = "\""},  {.from = U'\u201D', .to = "\""},
+    {.from = U'\u201E', .to = "\""},  {.from = U'\u2026', .to = "..."},
+    {.from = U'\u202F', .to = " "},   {.from = U'\u205F', .to = " "},
+    {.from = U'\u2060', .to = ""},    {.from = U'\u2122', .to = "(tm)"},
+    {.from = U'\u2212', .to = "-"},   {.from = U'\uFEFF', .to = ""},
+});
 
 /** Decodes the code point at `offset` and returns the offset just past it, so
     the caller always advances; a truncated sequence yields its leading byte. */
@@ -53,7 +60,6 @@ std::size_t decode_codepoint(std::string_view text, std::size_t offset,
 
     if (offset + length > text.size()) {
         codepoint = lead;
-
         return offset + 1;
     }
 
@@ -62,7 +68,6 @@ std::size_t decode_codepoint(std::string_view text, std::size_t offset,
 
         if ((byte & 0xC0u) != 0x80u) {
             codepoint = lead;
-
             return offset + 1;
         }
 

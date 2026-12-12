@@ -24,7 +24,7 @@ using engine::ui::rect;
 
 using play::stage_motion::sprite_minimum_opacity;
 
-constexpr color sprite_tint{255, 255, 255, 255};
+constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /** Resolves the image into `image`, asking the GPU for its size only when the
     texture changed; reports whether the image can be drawn. */
@@ -53,8 +53,9 @@ bool resolve_image(core::state &game, const std::string &path,
         return false;
     }
 
-    image = {texture, static_cast<float>(size.first),
-             static_cast<float>(size.second)};
+    image = {.texture = texture,
+             .width = static_cast<float>(size.first),
+             .height = static_cast<float>(size.second)};
 
     return true;
 }
@@ -78,7 +79,6 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
 
     if (!resolve_image(game, images.background_path, images.background)) {
         frame.draw->fill(frame.viewport, play_stage_fill);
-
         return;
     }
 
@@ -92,7 +92,9 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
 void draw_sprite(engine::ui::frame_state &frame, const stage_image &image,
                  const sprite_paint &paint, bool humanoid) {
     const rect box = stage_sprite_box(
-        frame.viewport, {paint.center_x, image.width / image.height}, humanoid);
+        frame.viewport,
+        {.center_x = paint.center_x, .aspect = image.width / image.height},
+        humanoid);
 
     image_style style;
     style.tint = sprite_tint.scaled_alpha(paint.opacity);
@@ -137,13 +139,15 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             const float previous_opacity = member.alpha;
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, slots[1], {member.x, previous_opacity},
+                draw_sprite(frame, slots[1],
+                            {.center_x = member.x, .opacity = previous_opacity},
                             member.character.humanoid);
             }
         }
 
         if (show_current) {
-            draw_sprite(frame, slots[0], {member.x, current_opacity},
+            draw_sprite(frame, slots[0],
+                        {.center_x = member.x, .opacity = current_opacity},
                         member.character.humanoid);
         }
     }
@@ -164,8 +168,10 @@ void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {
         return;
     }
 
-    frame.draw->fill(
-        frame.viewport,
-        color{0, 0, 0, static_cast<std::uint8_t>(clamped * 255.0f)});
+    frame.draw->fill(frame.viewport,
+                     color{.r = 0,
+                           .g = 0,
+                           .b = 0,
+                           .a = static_cast<std::uint8_t>(clamped * 255.0f)});
 }
 } // namespace manotete::game::ui

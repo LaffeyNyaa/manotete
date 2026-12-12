@@ -36,7 +36,6 @@ using engine::ui::widget_state;
 bool presets_valid(core::state &game, const data::character &entry) {
     if (entry.presets.size() > data::max_presets) {
         set_presets_message(game, engine::i18n::key::presetsErrorLimit);
-
         return false;
     }
 
@@ -48,13 +47,11 @@ bool presets_valid(core::state &game, const data::character &entry) {
 
         if (trimmed_name.empty()) {
             set_presets_message(game, engine::i18n::key::presetsErrorNameEmpty);
-
             return false;
         }
 
         if (trimmed_name.size() > data::preset_name_capacity) {
             set_presets_message(game, engine::i18n::key::presetsErrorNameLong);
-
             return false;
         }
 
@@ -62,7 +59,6 @@ bool presets_valid(core::state &game, const data::character &entry) {
 
         if (std::ranges::find(names, folded) != names.end()) {
             set_presets_message(game, engine::i18n::key::presetsErrorNameTaken);
-
             return false;
         }
 
@@ -153,11 +149,12 @@ void draw_presets_field(core::state &game, frame_state &frame,
         button_width(frame, engine::i18n::tr(engine::i18n::key::presetsTitle)) +
         presets_side_button_extra;
 
-    if (engine::ui::button(
-            frame, widget_key("char-presets"),
-            {row.control.x, metrics.presets_top, width, engine::ui::row_height},
-
-            engine::i18n::tr(engine::i18n::key::presetsTitle))) {
+    if (engine::ui::button(frame, widget_key("char-presets"),
+                           {.x = row.control.x,
+                            .y = metrics.presets_top,
+                            .w = width,
+                            .h = engine::ui::row_height},
+                           engine::i18n::tr(engine::i18n::key::presetsTitle))) {
         open_presets_modal(game, frame);
     }
 }
@@ -218,7 +215,6 @@ void confirm_presets_modal(core::state &game) {
 
     if (!game.data->character_save(*entry)) {
         set_presets_message(game, engine::i18n::key::errSaveFailed);
-
         return;
     }
 

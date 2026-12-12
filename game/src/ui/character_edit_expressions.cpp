@@ -129,11 +129,13 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
-    const float dp_width = static_cast<float>(frame.dp_width);
-    const float dp_height = static_cast<float>(frame.dp_height);
+    const auto dp_width = static_cast<float>(frame.dp_width);
+    const auto dp_height = static_cast<float>(frame.dp_height);
 
-    const rect box{(dp_width - expression_panel_width) * 0.5f,
-                   (dp_height - height) * 0.5f, expression_panel_width, height};
+    const rect box{.x = (dp_width - expression_panel_width) * 0.5f,
+                   .y = (dp_height - height) * 0.5f,
+                   .w = expression_panel_width,
+                   .h = height};
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -156,8 +158,10 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                editor.expression_name, editor.expression_name.size() - 1,
                alpha);
 
-    const rect preview{content.x, row_top + engine::ui::row_height + body_gap,
-                       content.w, preview_height};
+    const rect preview{.x = content.x,
+                       .y = row_top + engine::ui::row_height + body_gap,
+                       .w = content.w,
+                       .h = preview_height};
 
     if (editor.expression_sprite[0] != '\0') {
         const engine::gpu::texture_id texture =
@@ -176,16 +180,21 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                 engine::ui::image_style style;
                 style.cover = false;
 
-                style.tint = color{255, 255, 255,
-                                   static_cast<std::uint8_t>(alpha * 255.0f)};
+                style.tint =
+                    color{.r = 255,
+                          .g = 255,
+                          .b = 255,
+                          .a = static_cast<std::uint8_t>(alpha * 255.0f)};
 
                 frame.draw->image(texture, target, style, aspect);
             }
         }
     }
 
-    const rect import_box{content.x, preview.bottom() + body_gap, content.w,
-                          engine::ui::row_height};
+    const rect import_box{.x = content.x,
+                          .y = preview.bottom() + body_gap,
+                          .w = content.w,
+                          .h = engine::ui::row_height};
 
     engine::ui::button_style import_style;
     import_style.alpha = alpha;
@@ -201,8 +210,10 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     float footer_top = import_box.bottom() + message_gap;
 
     if (has_message) {
-        const rect message_box{content.x, import_box.bottom() + body_gap,
-                               content.w, message_line};
+        const rect message_box{.x = content.x,
+                               .y = import_box.bottom() + body_gap,
+                               .w = content.w,
+                               .h = message_line};
 
         label(frame, message_box, editor.message.data(), 18,
               engine::ui::theme::error.scaled_alpha(alpha));
@@ -212,14 +223,14 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
 
     const dialog_action action = dialog_footer(
         frame,
-
-        {content.x, footer_top, content.w,
-         engine::ui::theme::modal_footer_height},
-
-        {engine::i18n::tr(engine::i18n::key::commonOk),
-         engine::i18n::tr(engine::i18n::key::commonCancel)},
-
-        {false, true, alpha}, widget_key("expressions-dialog-confirm"),
+        {.x = content.x,
+         .y = footer_top,
+         .w = content.w,
+         .h = engine::ui::theme::modal_footer_height},
+        {.confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {.confirm_primary = false, .confirm_enabled = true, .opacity = alpha},
+        widget_key("expressions-dialog-confirm"),
         widget_key("expressions-dialog-cancel"));
 
     if (!ready) {
@@ -240,8 +251,10 @@ void draw_expressions(core::state &game, frame_state &frame,
     section_title(frame, content, metrics.section_top,
                   engine::i18n::tr(engine::i18n::key::characterExpressions));
 
-    const rect grid_area{content.x, metrics.grid_top, content.w,
-                         metrics.grid_height};
+    const rect grid_area{.x = content.x,
+                         .y = metrics.grid_top,
+                         .w = content.w,
+                         .h = metrics.grid_height};
 
     if (!assets_ready) {
         view.expressions_fade.current = 0.0f;
@@ -257,10 +270,10 @@ void draw_expressions(core::state &game, frame_state &frame,
             engine::ui::make_text_style(18, engine::ui::theme::body_text));
 
         label(frame,
-
-              {grid_area.x + 24.0f, grid_area.y + 24.0f, grid_area.w - 48.0f,
-               line},
-
+              {.x = grid_area.x + 24.0f,
+               .y = grid_area.y + 24.0f,
+               .w = grid_area.w - 48.0f,
+               .h = line},
               engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
               engine::ui::theme::secondary, text_align::Center);
     } else {
@@ -278,7 +291,6 @@ void draw_expressions(core::state &game, frame_state &frame,
                 const auto [width, height] =
                     texture == engine::gpu::texture_none
                         ? std::pair{0, 0}
-
                         : game.gpu->texture_size(texture);
 
                 card_view card;
@@ -299,7 +311,6 @@ void draw_expressions(core::state &game, frame_state &frame,
         const card_grid_result result = draw_card_grid(
             frame, "expr-card", grid_area, cards,
             engine::i18n::tr(engine::i18n::key::expressionNew), {},
-
             &view.expressions, view.expressions_fade.current);
 
         if (result.moved_from != no_card && result.moved_to != no_card) {

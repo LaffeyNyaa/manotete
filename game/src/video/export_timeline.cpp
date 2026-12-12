@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
@@ -95,7 +96,7 @@ build_export_timeline(const export_plan &plan,
         }
 
         if (fade == fade_state::None && shown_valid &&
-            static_cast<std::size_t>(scene) != shown_scene) {
+            std::cmp_not_equal(scene, shown_scene)) {
             fade = fade_state::In;
             line_fade_frames = 0;
         }
@@ -153,8 +154,10 @@ build_export_timeline(const export_plan &plan,
             }
 
             timeline.lines.push_back(timeline_line{
-                line_index, frame,
-                static_cast<double>(frame) * seconds_per_frame, voice});
+                .index = line_index,
+                .start_frame = frame,
+                .start = static_cast<double>(frame) * seconds_per_frame,
+                .voice = voice});
 
             if (voice > 0.0) {
                 voice_mode = true;

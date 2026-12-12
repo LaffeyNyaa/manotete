@@ -179,7 +179,7 @@ std::string generate(translator &model, text::tokenizer &tok,
     }
 
     const std::string prompt = prompt_build(text, target_language, terms);
-    const message prompt_message{"user", prompt};
+    const message prompt_message{.role = "user", .content = prompt};
 
     const std::string chatml =
         chat_template(hunyuan_name, std::span(&prompt_message, 1));

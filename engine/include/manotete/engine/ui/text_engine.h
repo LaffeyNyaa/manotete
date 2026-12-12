@@ -37,23 +37,25 @@ class text_engine {
         their distance fields scale to any density. */
     void set_scale(float pixels_per_dp);
 
-    float scale() const;
+    [[nodiscard]] float scale() const;
 
     /** Height of one line of the given style in dp. */
-    float line_height(const text_style &style) const;
+    [[nodiscard]] float line_height(const text_style &style) const;
 
     /** Width of the text laid out on a single line, in dp. */
-    float measure(std::string_view text, const text_style &style) const;
+    [[nodiscard]] float measure(std::string_view text,
+                                const text_style &style) const;
 
     /** Height the text would occupy inside a box of the given width, in dp. */
-    float measure_height(std::string_view text, const text_style &style,
-                         float width) const;
+    [[nodiscard]] float measure_height(std::string_view text,
+                                       const text_style &style,
+                                       float width) const;
 
     /** The visual rows the text wraps into inside a box of the given width,
        with each row's source start, so a multi-line editor maps its caret and
         selection through the same rows it draws. The shared owner keeps the
         layout alive even after the cache evicts its entry. */
-    std::shared_ptr<const text_detail::text_layout>
+    [[nodiscard]] std::shared_ptr<const text_detail::text_layout>
     layout(std::string_view text, const text_style &style, float width) const;
 
     /** Lays the text out inside a box and adds its glyphs to the draw list;
@@ -89,10 +91,10 @@ class text_engine {
     void begin_prebake(std::span<const std::uint32_t> codepoints);
 
     /** Fraction of the queued glyphs already packed into the atlas, 0 to 1. */
-    float prebake_progress() const;
+    [[nodiscard]] float prebake_progress() const;
 
     /** Whether queued glyphs are still being baked or packed. */
-    bool prebake_pending() const;
+    [[nodiscard]] bool prebake_pending() const;
 
     /** Packs finished glyphs into the atlas for about the given time. */
     void advance_prebake(std::uint64_t budget_microseconds);

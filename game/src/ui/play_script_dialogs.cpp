@@ -50,9 +50,10 @@ rect script_dialog_box(const frame_state &frame, float width, float height) {
         std::min(height, static_cast<float>(frame.dp_height) -
                              script_window_margin * 2.0f);
 
-    return {(static_cast<float>(frame.dp_width) - fit_width) * 0.5f,
-            (static_cast<float>(frame.dp_height) - fit_height) * 0.5f,
-            fit_width, fit_height};
+    return {.x = (static_cast<float>(frame.dp_width) - fit_width) * 0.5f,
+            .y = (static_cast<float>(frame.dp_height) - fit_height) * 0.5f,
+            .w = fit_width,
+            .h = fit_height};
 }
 
 /** Fills `view::script_library_options` from the host library, so the add
@@ -132,7 +133,8 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
         }
     }
 
-    const rect dropdown_row{area.x, area.y, area.w, engine::ui::row_height};
+    const rect dropdown_row{
+        .x = area.x, .y = area.y, .w = area.w, .h = engine::ui::row_height};
 
     dropdown_state dropdown;
 
@@ -170,19 +172,23 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
 
     const float footer_y = area.y + area.h - theme::modal_footer_height;
 
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = footer_y,
+                      .w = area.w,
+                      .h = theme::modal_footer_height};
 
     const bool addable =
         !state.script_add_choice.empty() && !library_options.empty();
 
-    const dialog_action action = dialog_footer(
-        frame, footer,
-
-        {engine::i18n::tr(key::commonConfirm),
-         engine::i18n::tr(key::commonCancel)},
-
-        {true, addable, opacity}, widget_key("play-script-add-confirm"),
-        widget_key("play-script-add-cancel"));
+    const dialog_action action =
+        dialog_footer(frame, footer,
+                      {.confirm = engine::i18n::tr(key::commonConfirm),
+                       .cancel = engine::i18n::tr(key::commonCancel)},
+                      {.confirm_primary = true,
+                       .confirm_enabled = addable,
+                       .opacity = opacity},
+                      widget_key("play-script-add-confirm"),
+                      widget_key("play-script-add-cancel"));
 
     const bool confirmed =
         dialog_confirmed(frame, action == dialog_action::Confirm);
@@ -242,25 +248,29 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
     const float question_height =
         frame.text->measure_height(question, question_style, area.w);
 
-    frame.text->draw(*frame.draw, question,
-                     {area.x, area.y, area.w, question_height},
-
-                     question_style);
+    frame.text->draw(
+        *frame.draw, question,
+        {.x = area.x, .y = area.y, .w = area.w, .h = question_height},
+        question_style);
 
     const float footer_y = area.y + area.h - theme::modal_footer_height;
 
-    const rect footer{area.x, footer_y, area.w, theme::modal_footer_height};
+    const rect footer{.x = area.x,
+                      .y = footer_y,
+                      .w = area.w,
+                      .h = theme::modal_footer_height};
 
     const bool removable = !state.script_selected.empty();
 
-    const dialog_action action = dialog_footer(
-        frame, footer,
-
-        {engine::i18n::tr(key::commonDelete),
-         engine::i18n::tr(key::commonCancel)},
-
-        {false, removable, opacity}, widget_key("play-script-delete-confirm"),
-        widget_key("play-script-delete-cancel"));
+    const dialog_action action =
+        dialog_footer(frame, footer,
+                      {.confirm = engine::i18n::tr(key::commonDelete),
+                       .cancel = engine::i18n::tr(key::commonCancel)},
+                      {.confirm_primary = false,
+                       .confirm_enabled = removable,
+                       .opacity = opacity},
+                      widget_key("play-script-delete-confirm"),
+                      widget_key("play-script-delete-cancel"));
 
     const bool cancelled =
         dialog_cancelled(frame, action == dialog_action::Cancel);

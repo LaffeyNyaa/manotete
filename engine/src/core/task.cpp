@@ -97,7 +97,6 @@ struct task_pool::impl {
 
             run_guarded({.failed = i18n::key::logQueuedTaskFailed,
                          .unknown = i18n::key::logQueuedTaskFailedUnknown},
-
                         node.work);
 
             SDL_LockMutex(state->mutex);
@@ -117,7 +116,6 @@ void drain(std::deque<task_node> &nodes, std::size_t *count) {
     for (task_node &node : nodes) {
         run_guarded({.failed = i18n::key::logDiscardedTaskFailed,
                      .unknown = i18n::key::logDiscardedTaskFailedUnknown},
-
                     node.discard);
     }
 
@@ -203,7 +201,8 @@ bool task_pool::submit(job work, job discard) {
     }
 
     try {
-        impl_->queue.push_back(task_node{std::move(work), std::move(discard)});
+        impl_->queue.push_back(
+            task_node{.work = std::move(work), .discard = std::move(discard)});
     } catch (...) {
         SDL_UnlockMutex(impl_->mutex);
         throw;
