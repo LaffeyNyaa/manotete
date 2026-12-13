@@ -27,7 +27,7 @@ data::character *current_character(core::state &game) {
         return nullptr;
     }
 
-    return &game.data->characters()[index];
+    return &game.data->characters().at(index);
 }
 
 data::map *current_map(core::state &game) {
@@ -37,7 +37,7 @@ data::map *current_map(core::state &game) {
         return nullptr;
     }
 
-    return &game.data->maps()[index];
+    return &game.data->maps().at(index);
 }
 
 data::scene *current_scene(core::state &game) {
@@ -48,12 +48,12 @@ data::scene *current_scene(core::state &game) {
         return nullptr;
     }
 
-    return &map_data->scenes[game.map_editor.scene_index];
+    return &map_data->scenes.at(game.map_editor.scene_index);
 }
 
 engine::gpu::texture_id resolve_texture(core::state &game,
                                         const char *relative) {
-    if (relative == nullptr || relative[0] == '\0') {
+    if (relative == nullptr || *relative == '\0') {
         return engine::gpu::texture_none;
     }
 
@@ -83,9 +83,9 @@ std::optional<float> parse_finite_float(std::string_view text) {
     errno = 0;
 
     const float value = std::strtof(owned.c_str(), &end);
+    const auto consumed = static_cast<std::size_t>(end - owned.c_str());
 
-    if (errno == ERANGE || end != owned.c_str() + owned.size() ||
-        !std::isfinite(value)) {
+    if (errno == ERANGE || consumed != owned.size() || !std::isfinite(value)) {
         return std::nullopt;
     }
 
@@ -127,16 +127,18 @@ std::size_t preset_index_by_name(const data::character &character,
 }
 
 namespace {
-const char *base_name(const char *path) {
-    const char *base = path;
+std::string_view base_name(std::string_view path) {
+    std::size_t base = 0;
 
-    for (const char *cursor = path; *cursor != '\0'; ++cursor) {
-        if (*cursor == '/' || *cursor == '\\') {
-            base = cursor + 1;
+    for (std::size_t index = 0; index != path.size(); ++index) {
+        const char character = path.at(index);
+
+        if (character == '/' || character == '\\') {
+            base = index + 1;
         }
     }
 
-    return base;
+    return path.substr(base);
 }
 } // namespace
 
@@ -149,7 +151,7 @@ void execute_delete(core::state &game) {
             break;
         }
 
-        data::character &character_data = game.data->characters()[index];
+        data::character &character_data = game.data->characters().at(index);
 
         for (const data::expression &expression_data :
              character_data.expressions) {
@@ -168,7 +170,7 @@ void execute_delete(core::state &game) {
             break;
         }
 
-        data::map &map_data = game.data->maps()[index];
+        data::map &map_data = game.data->maps().at(index);
         forget_texture(game, map_data.thumbnail);
 
         for (const data::scene &scene_data : map_data.scenes) {
@@ -189,8 +191,8 @@ void execute_delete(core::state &game) {
             break;
         }
 
-        forget_texture(game,
-                       character_data->expressions[game.delete_index].sprite);
+        forget_texture(
+            game, character_data->expressions.at(game.delete_index).sprite);
 
         data::expression_delete(*game.data, *character_data, game.delete_index);
         std::ignore = game.data->character_save(*character_data);
@@ -206,7 +208,7 @@ void execute_delete(core::state &game) {
         }
 
         const std::size_t index = game.delete_index;
-        const std::string image = map_data->scenes[index].image;
+        const std::string image = map_data->scenes.at(index).image;
 
         const auto same_image = std::ranges::count_if(
             map_data->scenes, [&image](const data::scene &scene_data) {
@@ -251,13 +253,10 @@ std::string unique_file(const std::string &directory,
     }
 
     for (std::size_t index = 1; index < 100000; ++index) {
-        std::array<char, 96> name;
+        const std::string name =
+            std::format("{}_{:03}.{}", parts.prefix, index, parts.extension);
 
-        SDL_snprintf(name.data(), name.size(), "%s_%03zu.%s", parts.prefix,
-                     index, parts.extension);
-
-        const std::string path =
-            engine::platform::file::join(directory, name.data());
+        const std::string path = engine::platform::file::join(directory, name);
 
         if (!engine::platform::file::exists(path)) {
             return path;
@@ -269,12 +268,8 @@ std::string unique_file(const std::string &directory,
 
 std::string relative_path(const char *category, const char *id,
                           const char *absolute) {
-    std::array<char, data::path_capacity> buffer;
-
-    SDL_snprintf(buffer.data(), buffer.size(), "%s/%s/%s", category, id,
-                 base_name(absolute));
-
-    return buffer.data();
+    return std::format("{}/{}/{}", category, id,
+                       base_name(std::string_view{absolute}));
 }
 
 void enter_character_list(core::state &game) {

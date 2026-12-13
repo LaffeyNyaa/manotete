@@ -138,7 +138,7 @@ const char *room::scene_image(int scene_index) const {
         return "";
     }
 
-    return map.scenes[static_cast<std::size_t>(scene_index)].image.c_str();
+    return map.scenes.at(static_cast<std::size_t>(scene_index)).image.c_str();
 }
 
 bool room::group_key(const player &member, std::uint32_t *out_key) {
@@ -179,7 +179,8 @@ std::uint32_t room::cooldown_remaining(std::uint64_t now_ms) const {
         return 0;
     }
 
-    const std::uint64_t until = cooldown_until[static_cast<std::size_t>(scene)];
+    const std::uint64_t until =
+        cooldown_until.at(static_cast<std::size_t>(scene));
 
     if (until <= now_ms) {
         return 0;
@@ -211,10 +212,10 @@ bool audible(const room &target, std::int32_t source_scene,
     }
 
     const scene &source =
-        target.map.scenes[static_cast<std::size_t>(source_scene)];
+        target.map.scenes.at(static_cast<std::size_t>(source_scene));
 
     const scene &listener =
-        target.map.scenes[static_cast<std::size_t>(listener_scene)];
+        target.map.scenes.at(static_cast<std::size_t>(listener_scene));
 
     const engine::media::voice_listener at_listener = {
         .position = listener.position,
@@ -245,10 +246,10 @@ bool floor_separated(const room &target, std::int32_t source_scene,
     }
 
     const scene &source =
-        target.map.scenes[static_cast<std::size_t>(source_scene)];
+        target.map.scenes.at(static_cast<std::size_t>(source_scene));
 
     const scene &listener =
-        target.map.scenes[static_cast<std::size_t>(listener_scene)];
+        target.map.scenes.at(static_cast<std::size_t>(listener_scene));
 
     return voice_floor_blocked(source.position, listener.position);
 }
@@ -275,7 +276,7 @@ std::vector<player> apply_room_state(room &target,
     std::vector<player> updated(count);
 
     for (std::size_t index = 0; index < count; ++index) {
-        updated[index].info = state.players[index];
+        updated.at(index).info = state.players.at(index);
     }
 
     for (player &member : updated) {

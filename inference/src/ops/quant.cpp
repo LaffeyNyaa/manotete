@@ -1,25 +1,24 @@
 #include "manotete/inference/ops/quant.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <span>
 
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
 namespace {
 float quant_fp32_from_bits(std::uint32_t bits) {
-    float value;
-    std::memcpy(&value, &bits, sizeof(value));
-    return value;
+    return std::bit_cast<float>(bits);
 }
 
 std::uint32_t quant_fp32_to_bits(float value) {
-    std::uint32_t bits;
-    std::memcpy(&bits, &value, sizeof(bits));
-    return bits;
+    return std::bit_cast<std::uint32_t>(value);
 }
 } // namespace
 
@@ -74,13 +73,22 @@ std::uint16_t fp32_to_fp16(float value) {
 
 void quant_scale_min_k4(int index, const std::uint8_t *scales,
                         const k4_scale_pair &out) {
+    const auto offset = static_cast<std::ptrdiff_t>(index);
+
     if (index < 4) {
-        *out.scale = static_cast<std::uint8_t>(scales[index] & 63u);
-        *out.min = static_cast<std::uint8_t>(scales[index + 4] & 63u);
+        *out.scale =
+            static_cast<std::uint8_t>(*std::next(scales, offset) & 63u);
+
+        *out.min =
+            static_cast<std::uint8_t>(*std::next(scales, offset + 4) & 63u);
     } else {
-        const auto cur = static_cast<std::uint32_t>(scales[index]);
-        const auto prev = static_cast<std::uint32_t>(scales[index - 4]);
-        const auto next = static_cast<std::uint32_t>(scales[index + 4]);
+        const auto cur = static_cast<std::uint32_t>(*std::next(scales, offset));
+
+        const auto prev =
+            static_cast<std::uint32_t>(*std::next(scales, offset - 4));
+
+        const auto next =
+            static_cast<std::uint32_t>(*std::next(scales, offset + 4));
 
         *out.scale =
             static_cast<std::uint8_t>((next & 0xFu) | ((prev >> 6u) << 4u));
@@ -112,12 +120,19 @@ int dequantize_f16(const void *data, std::uint64_t element_count, float *out) {
         return -1;
     }
 
-    const auto *src = static_cast<const std::uint8_t *>(data);
+    const auto count = static_cast<std::size_t>(element_count);
 
-    for (std::uint64_t i = 0; i < element_count; ++i) {
+    const std::span<const std::uint8_t> source{
+        static_cast<const std::uint8_t *>(data), count * sizeof(std::uint16_t)};
+
+    const std::span<float> result{out, count};
+    auto in = source.begin();
+
+    for (float &value : result) {
         std::uint16_t bits = 0;
-        std::memcpy(&bits, src + (i * sizeof(std::uint16_t)), sizeof(bits));
-        out[i] = fp16_to_fp32(bits);
+        std::memcpy(&bits, &*in, sizeof(bits));
+        in += 2;
+        value = fp16_to_fp32(bits);
     }
 
     return 0;
@@ -130,20 +145,30 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
         return -1;
     }
 
-    const auto *src = static_cast<const std::uint8_t *>(blocks);
-    const std::uint64_t nb = element_count / quant_group_size;
+    const auto count = static_cast<std::size_t>(element_count);
 
-    for (std::uint64_t i = 0; i < nb; i++) {
+    const std::span<const std::uint8_t> source{
+        static_cast<const std::uint8_t *>(blocks),
+        static_cast<std::size_t>(element_count / quant_group_size) *
+            sizeof(q4_k_block)};
+
+    const std::span<float> result{out, count};
+    auto block_cursor = source.begin();
+    auto out_cursor = result.begin();
+
+    for (std::uint64_t i = 0; i != element_count / quant_group_size; ++i) {
         q4_k_block block{};
-        std::memcpy(&block, src + (i * sizeof(q4_k_block)), sizeof(block));
-        const std::uint8_t *q = block.qs.data();
+        std::memcpy(&block, &*block_cursor, sizeof(block));
+        block_cursor += sizeof(q4_k_block);
+
+        const std::span<const std::uint8_t> q{block.qs};
 
         const float d = fp16_to_fp32(block.d);
         const float min = fp16_to_fp32(block.dmin);
 
         int is = 0;
-        std::uint8_t sc;
-        std::uint8_t m;
+        std::uint8_t sc = 0;
+        std::uint8_t m = 0;
 
         for (int j = 0; j < quant_group_size; j += 64) {
             quant_scale_min_k4(is + 0, block.scales.data(),
@@ -158,15 +183,16 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
             const float d2 = d * static_cast<float>(sc);
             const float m2 = min * static_cast<float>(m);
 
-            for (int l = 0; l < 32; ++l) {
-                *out++ = (d1 * static_cast<float>(q[l] & 0xFu)) - m1;
+            const std::size_t nibbles = static_cast<std::size_t>(j / 64) * 32u;
+
+            for (const std::uint8_t byte : q.subspan(nibbles, 32u)) {
+                *out_cursor++ = (d1 * static_cast<float>(byte & 0xFu)) - m1;
             }
 
-            for (int l = 0; l < 32; ++l) {
-                *out++ = (d2 * static_cast<float>(q[l] >> 4u)) - m2;
+            for (const std::uint8_t byte : q.subspan(nibbles, 32u)) {
+                *out_cursor++ = (d2 * static_cast<float>(byte >> 4u)) - m2;
             }
 
-            q += 32;
             is += 2;
         }
     }
@@ -181,25 +207,54 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
         return -1;
     }
 
-    const auto *src = static_cast<const std::uint8_t *>(blocks);
-    const std::uint64_t nb = element_count / quant_group_size;
+    const auto count = static_cast<std::size_t>(element_count);
 
-    for (std::uint64_t i = 0; i < nb; i++) {
+    const std::span<const std::uint8_t> source{
+        static_cast<const std::uint8_t *>(blocks),
+        static_cast<std::size_t>(element_count / quant_group_size) *
+            sizeof(q6_k_block)};
+
+    const std::span<float> result{out, count};
+    auto block_cursor = source.begin();
+
+    for (std::uint64_t i = 0; i != element_count / quant_group_size; ++i) {
         q6_k_block block{};
-        std::memcpy(&block, src + (i * sizeof(q6_k_block)), sizeof(block));
+        std::memcpy(&block, &*block_cursor, sizeof(block));
+        block_cursor += sizeof(q6_k_block);
+
         const float d = fp16_to_fp32(block.d);
 
-        const std::uint8_t *ql = block.ql.data();
-        const std::uint8_t *qh = block.qh.data();
-        const std::int8_t *sc = block.scales.data();
+        const std::span<const std::uint8_t> ql{block.ql};
+        const std::span<const std::uint8_t> qh{block.qh};
+        const std::span<const std::int8_t> sc{block.scales};
 
-        for (int n = 0; n < quant_group_size; n += 128) {
-            for (int l = 0; l < 32; ++l) {
-                int is = l / 16;
+        for (std::size_t n = 0; n != static_cast<std::size_t>(quant_group_size);
+             n += 128u) {
+            const std::span<const std::uint8_t> lo = ql.subspan(n / 2u, 32u);
 
-                const auto q0 = static_cast<std::uint32_t>(ql[l]);
-                const auto q32 = static_cast<std::uint32_t>(ql[l + 32]);
-                const auto h = static_cast<std::uint32_t>(qh[l]);
+            const std::span<const std::uint8_t> hi =
+                ql.subspan((n / 2u) + 32u, 32u);
+
+            const std::span<const std::uint8_t> nib = qh.subspan(n / 4u, 32u);
+            const std::span<const std::int8_t> scales = sc.subspan(n / 16u, 8u);
+            const std::span<float> o = result.subspan(n, 128u);
+
+            auto o0 = o.begin();
+            auto o1 = o.subspan(32u, 32u).begin();
+            auto o2 = o.subspan(64u, 32u).begin();
+            auto o3 = o.subspan(96u, 32u).begin();
+
+            for (std::size_t l = 0; l != 32u; ++l) {
+                const std::size_t is = l / 16u;
+
+                const auto q0 =
+                    static_cast<std::uint32_t>(lo.subspan(l, 1u).front());
+
+                const auto q32 =
+                    static_cast<std::uint32_t>(hi.subspan(l, 1u).front());
+
+                const auto h =
+                    static_cast<std::uint32_t>(nib.subspan(l, 1u).front());
 
                 const std::uint32_t u1 = (q0 & 0xFu) | ((h & 3u) << 4u);
 
@@ -215,21 +270,26 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
                 const int q3 = static_cast<int>(u3) - 32;
                 const int q4 = static_cast<int>(u4) - 32;
 
-                const float c0 = d * static_cast<float>(sc[is + 0]);
-                const float c2 = d * static_cast<float>(sc[is + 2]);
-                const float c4 = d * static_cast<float>(sc[is + 4]);
-                const float c6 = d * static_cast<float>(sc[is + 6]);
+                const float c0 =
+                    d * static_cast<float>(scales.subspan(is * 2u, 1u).front());
 
-                out[l + 0] = c0 * static_cast<float>(q1);
-                out[l + 32] = c2 * static_cast<float>(q2);
-                out[l + 64] = c4 * static_cast<float>(q3);
-                out[l + 96] = c6 * static_cast<float>(q4);
+                const float c2 =
+                    d * static_cast<float>(
+                            scales.subspan((is * 2u) + 1u, 1u).front());
+
+                const float c4 =
+                    d * static_cast<float>(
+                            scales.subspan((is * 2u) + 2u, 1u).front());
+
+                const float c6 =
+                    d * static_cast<float>(
+                            scales.subspan((is * 2u) + 3u, 1u).front());
+
+                *o0++ = c0 * static_cast<float>(q1);
+                *o1++ = c2 * static_cast<float>(q2);
+                *o2++ = c4 * static_cast<float>(q3);
+                *o3++ = c6 * static_cast<float>(q4);
             }
-
-            out += 128;
-            ql += 64;
-            qh += 32;
-            sc += 8;
         }
     }
 

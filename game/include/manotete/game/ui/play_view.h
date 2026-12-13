@@ -386,7 +386,7 @@ struct play_state {
     bool bots_add_pending = false;
 
     /** The formatted ping readout of the server table and the kick dialog,
-        reused so no row formats its own string every frame. */
-    std::array<char, 32> ping_text{};
+        reused so no row allocates its own string every frame. */
+    std::string ping_text;
 };
 } // namespace manotete::game::ui

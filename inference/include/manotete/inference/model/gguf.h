@@ -58,6 +58,9 @@ enum class ggml_type : std::uint8_t {
 
 /** A GGUF metadata value. Multi-byte array elements keep the little-endian byte
  * order of the file. */
+// The tagged scalar storage of the file format. gguf_type names the active
+// member.
+// NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
 struct gguf_value {
     gguf_type type = gguf_type::Uint8;
     union {
@@ -73,6 +76,7 @@ struct gguf_value {
         std::int64_t i64;
         double f64;
     } scalar = {};
+    // NOLINTEND(cppcoreguidelines-pro-type-union-access)
     gguf_type elem_type = gguf_type::Uint8;
     std::string string;
     std::vector<std::string> strings;
@@ -83,12 +87,12 @@ struct gguf_value {
 /** Tensor directory entry. */
 struct gguf_tensor {
     std::string name;
-    std::uint32_t dim_count;
-    std::array<std::uint64_t, 4> dims;
-    std::uint32_t type;
-    std::uint64_t offset;
-    std::uint64_t byte_size;
-    std::uint64_t element_count;
+    std::uint32_t dim_count = 0;
+    std::array<std::uint64_t, 4> dims{};
+    std::uint32_t type = 0;
+    std::uint64_t offset = 0;
+    std::uint64_t byte_size = 0;
+    std::uint64_t element_count = 0;
 };
 
 struct ggml_type_info {
@@ -108,6 +112,8 @@ class gguf {
 
     gguf(const gguf &) = delete;
     gguf &operator=(const gguf &) = delete;
+    gguf(gguf &&) = delete;
+    gguf &operator=(gguf &&) = delete;
 
     [[nodiscard]] std::optional<std::uint32_t>
     get_u32(std::string_view key) const;

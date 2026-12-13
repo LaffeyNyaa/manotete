@@ -138,9 +138,9 @@ bool owner_for_thumbnail(core::state &game, import_job &job,
         return false;
     }
 
-    owner.relative = &game.data->maps()[job.owner_index].thumbnail;
+    owner.relative = &game.data->maps().at(job.owner_index).thumbnail;
     owner.category = "maps";
-    owner.id = game.data->maps()[job.owner_index].id.c_str();
+    owner.id = game.data->maps().at(job.owner_index).id.c_str();
     owner.save_map = true;
     owner.forget = true;
     return true;
@@ -162,7 +162,7 @@ bool owner_for_scene_image(core::state &game, import_job &job,
         return false;
     }
 
-    owner.relative = &owner.map_data->scenes[job.slot_index].image;
+    owner.relative = &owner.map_data->scenes.at(job.slot_index).image;
     owner.category = "maps";
     owner.id = owner.map_data->id.c_str();
     owner.save_map = true;
@@ -177,11 +177,11 @@ bool owner_for_script_voice(core::state &game, import_job &job,
         return false;
     }
 
-    owner.script_data = &game.data->scripts()[job.script_index];
+    owner.script_data = &game.data->scripts().at(job.script_index);
 
     if (job.owner_index >= owner.script_data->scenes.size() ||
         job.slot_index >=
-            owner.script_data->scenes[job.owner_index].lines.size()) {
+            owner.script_data->scenes.at(job.owner_index).lines.size()) {
         return false;
     }
 
@@ -255,7 +255,7 @@ void apply_import_result(core::state &game, import_job &job,
                                        owner.character_data->id + "/presets/" +
                                        file_name(job.target);
 
-        owner.character_data->presets[job.slot_index].voice = voice_path;
+        owner.character_data->presets.at(job.slot_index).voice = voice_path;
         game.character_editor.presets_created_voices.push_back(voice_path);
     } else if (owner.music) {
         data::music_track track;
@@ -269,8 +269,8 @@ void apply_import_result(core::state &game, import_job &job,
         track.global = false;
         owner.map_data->music_add(track);
     } else if (owner.save_script && owner.script_data != nullptr) {
-        data::script_line &line =
-            owner.script_data->scenes[job.owner_index].lines[job.slot_index];
+        data::script_line &line = owner.script_data->scenes.at(job.owner_index)
+                                      .lines.at(job.slot_index);
 
         line.voice = "scripts/" + owner.script_data->id + "/voices/" +
                      data::script_voice_name(job.owner_index, job.slot_index);
@@ -353,7 +353,7 @@ bool resolve_import_target(core::state &game, import_job &job,
             return false;
         }
 
-        editor.message[0] = '\0';
+        editor.message.at(0) = '\0';
         spec.directory = game.data->character_dir(*character_data);
         job.owner_index = editor.character_index;
         spec.prefix = "sprite";
@@ -367,7 +367,7 @@ bool resolve_import_target(core::state &game, import_job &job,
             return false;
         }
 
-        editor.message[0] = '\0';
+        editor.message.at(0) = '\0';
         spec.directory = game.data->character_dir(*character_data);
         job.owner_index = editor.character_index;
         spec.name = "voice.mp3";
@@ -383,7 +383,7 @@ bool resolve_import_target(core::state &game, import_job &job,
             return false;
         }
 
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
 
         spec.directory = engine::platform::file::join(
             game.data->character_dir(*character_data), "presets");
@@ -402,12 +402,12 @@ bool resolve_import_target(core::state &game, import_job &job,
         }
 
         const std::size_t script_index = game.script_editor.script_index;
-        data::script_document &script = game.data->scripts()[script_index];
+        data::script_document &script = game.data->scripts().at(script_index);
         const std::size_t scene_index = game.script_view->scene_index;
         const std::size_t line_index = game.script_view->line_index;
 
         if (scene_index >= script.scenes.size() ||
-            line_index >= script.scenes[scene_index].lines.size()) {
+            line_index >= script.scenes.at(scene_index).lines.size()) {
             return false;
         }
 
@@ -430,7 +430,7 @@ bool resolve_import_target(core::state &game, import_job &job,
             return false;
         }
 
-        map_editor.message[0] = '\0';
+        map_editor.message.at(0) = '\0';
         spec.directory = game.data->map_dir(*map_data);
         job.owner_index = map_editor.map_index;
         spec.name = "thumbnail.webp";
@@ -444,7 +444,7 @@ bool resolve_import_target(core::state &game, import_job &job,
             return false;
         }
 
-        map_editor.message[0] = '\0';
+        map_editor.message.at(0) = '\0';
         spec.directory = game.data->map_dir(*map_data);
         job.owner_index = map_editor.map_index;
         job.slot_index = map_editor.scene_index;
@@ -459,7 +459,7 @@ bool resolve_import_target(core::state &game, import_job &job,
             return false;
         }
 
-        map_editor.message[0] = '\0';
+        map_editor.message.at(0) = '\0';
 
         spec.directory = engine::platform::file::join(
             game.data->map_dir(*map_data), "music");

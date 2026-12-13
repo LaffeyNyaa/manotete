@@ -1,11 +1,12 @@
 #include "manotete/inference/gpu/kernel_cache.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
+#include <format>
+#include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,17 +51,12 @@ bool kernel_cache::load(std::uint64_t fingerprint) {
         return false;
     }
 
-    std::array<char, 64> expected{};
-
-    (void)std::snprintf(expected.data(), sizeof(expected), "%s %016llx\n",
-                        shader_cache_format,
-                        static_cast<unsigned long long>(fingerprint));
-
-    const std::size_t expected_size = std::strlen(expected.data());
+    const std::string expected =
+        std::format("{} {:016x}\n", shader_cache_format, fingerprint);
 
     impl_->valid =
-        meta.size() == expected_size &&
-        std::memcmp(meta.data(), expected.data(), expected_size) == 0;
+        meta.size() == expected.size() &&
+        std::memcmp(meta.data(), expected.data(), expected.size()) == 0;
 
     return impl_->valid;
 }
@@ -88,42 +84,41 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
                 continue;
             }
 
-            const auto *raw = static_cast<unsigned char *>(exported);
-            const std::vector<unsigned char> blob(raw, raw + blob_size);
-            delete[] raw;
+            // std::unique_ptr<unsigned char[]> is the owning array form here.
+            // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+            const auto owned = std::unique_ptr<unsigned char[]>{
+                static_cast<unsigned char *>(exported)};
 
-            std::array<char, 192> file_name{};
+            const std::span<const unsigned char> cells{owned.get(), blob_size};
 
-            (void)std::snprintf(file_name.data(), sizeof(file_name),
-                                "k_%.*s.bin",
-                                static_cast<int>(entry.shader->name.size()),
-                                entry.shader->name.data());
+            const std::vector<unsigned char> blob(cells.begin(), cells.end());
 
-            const std::string path =
-                cache_join(impl_->directory, file_name.data());
+            const std::string path = cache_join(
+                impl_->directory, std::format("k_{}.bin", entry.shader->name));
 
             const std::size_t total = sizeof(kernel_blob) + blob_size;
             std::vector<unsigned char> buffer(total);
-            kernel_blob header;
+            kernel_blob header{};
             header.magic = blob_magic;
             header.version = blob_version;
             header.format = format;
             header.size = static_cast<std::uint32_t>(blob_size);
             std::memcpy(buffer.data(), &header, sizeof(header));
-            std::memcpy(buffer.data() + sizeof(header), blob.data(), blob_size);
+
+            std::memcpy(std::next(buffer.data(),
+                                  static_cast<std::ptrdiff_t>(sizeof(header))),
+                        blob.data(), blob_size);
+
             cache_write(path, buffer.data(), total);
         }
     }
 
-    std::array<char, 64> meta{};
-
-    (void)std::snprintf(meta.data(), sizeof(meta), "%s %016llx\n",
-                        shader_cache_format,
-                        static_cast<unsigned long long>(fingerprint));
+    const std::string meta =
+        std::format("{} {:016x}\n", shader_cache_format, fingerprint);
 
     const std::string meta_path = cache_join(impl_->directory, meta_name);
 
-    cache_write(meta_path, meta.data(), std::strlen(meta.data()));
+    cache_write(meta_path, meta.data(), meta.size());
 }
 
 void *kernel_cache::import(backend_state &state, std::string_view name) {
@@ -132,12 +127,9 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
         return nullptr;
     }
 
-    std::array<char, 192> file_name{};
+    const std::string path =
+        cache_join(impl_->directory, std::format("k_{}.bin", name));
 
-    (void)std::snprintf(file_name.data(), sizeof(file_name), "k_%.*s.bin",
-                        static_cast<int>(name.size()), name.data());
-
-    const std::string path = cache_join(impl_->directory, file_name.data());
     std::vector<std::uint8_t> data;
     void *kernel = nullptr;
 
@@ -148,9 +140,11 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
 
         if (header.magic == blob_magic && header.version == blob_version &&
             header.size == data.size() - sizeof header) {
-            backend_ops.kernel_binary_import(&state, header.format,
-                                             data.data() + sizeof header,
-                                             header.size, &kernel);
+            backend_ops.kernel_binary_import(
+                &state, header.format,
+                std::next(data.data(),
+                          static_cast<std::ptrdiff_t>(sizeof header)),
+                header.size, &kernel);
         }
     }
 

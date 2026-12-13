@@ -87,7 +87,7 @@ struct license_row {
     this project's own prose, folded only while it is drawn. Build-time tools
     never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
     alone. */
-const std::array<license_row, 18> license_rows = {
+constexpr std::array<license_row, 18> license_rows = {
     {
         {
             .key = i18n::key::aboutManotete,
@@ -192,7 +192,8 @@ const std::array<license_row, 18> license_rows = {
 
 std::string_view license_body(std::string_view file) {
     const std::span<const about::embedded_license> licenses{
-        about::embedded_licenses, about::embedded_license_count};
+        static_cast<const about::embedded_license *>(about::embedded_licenses),
+        about::embedded_license_count};
 
     const auto entry = std::ranges::find_if(
         licenses, [file](const about::embedded_license &item) {
@@ -315,7 +316,7 @@ void update_document(about_state &state) {
 
 void build_document(about_state &state) {
     const license_row &row =
-        license_rows[static_cast<std::size_t>(state.document)];
+        license_rows.at(static_cast<std::size_t>(state.document));
 
     const std::string_view body = license_body(row.file);
 
@@ -489,7 +490,7 @@ void draw_about(core::state &game) {
         }
 
         if (draw_row(frame, widget_key("about-row", index), row,
-                     i18n::tr(license_rows[index].key),
+                     i18n::tr(license_rows.at(index).key),
                      std::cmp_equal(index, state.selected))) {
             state.selected = static_cast<int>(index);
         }
@@ -512,7 +513,7 @@ void draw_about(core::state &game) {
     const float alpha = std::clamp(state.document_fade.current, 0.0f, 1.0f);
 
     const license_row &row =
-        license_rows[static_cast<std::size_t>(state.document)];
+        license_rows.at(static_cast<std::size_t>(state.document));
 
     const float document_width = content_width(right_inner);
 

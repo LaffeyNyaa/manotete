@@ -48,6 +48,8 @@ class host {
     ~host();
     host(const host &) = delete;
     host &operator=(const host &) = delete;
+    host(host &&) = delete;
+    host &operator=(host &&) = delete;
 
     /** Starts a server; returns false on failure. */
     bool listen(listen_limits limits);

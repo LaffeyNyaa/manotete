@@ -40,8 +40,8 @@ void check_one(sse_decoder &decoder, const feed_case &expect,
                std::string_view event = {}) {
     const std::vector<sse_event> events = feed(decoder, expect.bytes);
     REQUIRE(events.size() == 1);
-    REQUIRE(events[0].event == event);
-    REQUIRE(events[0].data == expect.data);
+    REQUIRE(events.at(0).event == event);
+    REQUIRE(events.at(0).data == expect.data);
 }
 } // namespace
 
@@ -64,8 +64,8 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
             feed(decoder, "data:a\n\ndata:b\n\n");
 
         REQUIRE(events.size() == 2);
-        REQUIRE(events[0].data == "a");
-        REQUIRE(events[1].data == "b");
+        REQUIRE(events.at(0).data == "a");
+        REQUIRE(events.at(1).data == "b");
     }
 
     SECTION("bytes split at arbitrary boundaries") {
@@ -75,8 +75,8 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
             feed_byte_by_byte(decoder, "id:1\nevent:result\ndata:xyz\n\n");
 
         REQUIRE(events.size() == 1);
-        REQUIRE(events[0].event == "result");
-        REQUIRE(events[0].data == "xyz");
+        REQUIRE(events.at(0).event == "result");
+        REQUIRE(events.at(0).data == "xyz");
     }
 
     SECTION("crlf and lone carriage return line breaks") {

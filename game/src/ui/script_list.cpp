@@ -95,7 +95,7 @@ void duplicate_script(core::state &game) {
         return;
     }
 
-    const data::script_document source = scripts[index];
+    const data::script_document source = scripts.at(index);
     const std::string trimmed = data::name_trim(source.name);
 
     const std::string base =
@@ -163,7 +163,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
         };
 
         if (!engine::ui::button(frame, widget_key("script-action", index), box,
-                                labels[index], style)) {
+                                labels.at(index), style)) {
             continue;
         }
 
@@ -195,7 +195,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
 
             if (game.script_editor.script_index < game.data->scripts().size()) {
                 const data::script_document &entry =
-                    game.data->scripts()[game.script_editor.script_index];
+                    game.data->scripts().at(game.script_editor.script_index);
 
                 suggested = core::package_export_filename(
                     entry.name, entry.id, script::script_package_extension);
@@ -294,7 +294,7 @@ void draw_script_list(core::state &game) {
             const bool selected = index == game.script_editor.script_index;
 
             if (list_row(frame, widget_key("script-row", index), row,
-                         scripts[index].name, selected)) {
+                         scripts.at(index).name, selected)) {
                 game.script_editor.script_index = index;
             }
         }

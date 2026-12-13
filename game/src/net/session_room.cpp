@@ -48,7 +48,7 @@ int mirrored_index(const session &session_data,
         return -1;
     }
 
-    const resource_entry &local = mirrored[index];
+    const resource_entry &local = mirrored.subspan(index, 1).front();
 
     if (local.owner != entry.owner || local.rel != entry.rel ||
         local.size != entry.size || local.kind != entry.kind ||

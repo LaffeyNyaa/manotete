@@ -246,16 +246,14 @@ void draw_preview(core::state &game, join_state &view,
         .h = info_height,
     };
 
-    std::array<char, 32> players_text{};
-
-    format_room_count(players_text.data(), players_text.size(),
-                      static_cast<unsigned>(current.people_count()),
-                      static_cast<unsigned>(current.capacity));
+    const std::string players_text =
+        format_room_count(static_cast<unsigned>(current.people_count()),
+                          static_cast<unsigned>(current.capacity));
 
     const std::array<std::string_view, preview_row_count> values = {
         current.room_name,
         current.map_name,
-        players_text.data(),
+        players_text,
     };
 
     const std::array<std::string_view, preview_row_count> keys = {
@@ -271,9 +269,10 @@ void draw_preview(core::state &game, join_state &view,
 
         const row_boxes row = split_row(info, top);
 
-        field_label(frame, row.label, engine::i18n::tr(keys[index]), opacity);
+        field_label(frame, row.label, engine::i18n::tr(keys.at(index)),
+                    opacity);
 
-        label(frame, row.control, values[index], theme::body_size,
+        label(frame, row.control, values.at(index), theme::body_size,
               theme::body_text.scaled_alpha(opacity));
     }
 
@@ -322,7 +321,7 @@ void advance_join_view(core::state &game, frame_state &frame, join_state &view,
 
     if (view.leave_pending && view.fade.current <= 0.0f) {
         net::lobby_leave(game);
-        game.lobby.message[0] = '\0';
+        game.lobby.message.at(0) = '\0';
         view.leave_pending = false;
         view.variant = static_cast<int>(join_variant::Form);
         view.fade.current = 0.0f;

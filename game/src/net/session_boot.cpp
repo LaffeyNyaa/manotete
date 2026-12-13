@@ -56,7 +56,8 @@ std::vector<std::string> snapshot_boot_paths(const session &session_data) {
     core::state &game = *session_data.game;
 
     if (session_data.map_index < game.data->maps().size()) {
-        const data::map &map_data = game.data->maps()[session_data.map_index];
+        const data::map &map_data =
+            game.data->maps().at(session_data.map_index);
 
         if (!map_data.thumbnail.empty()) {
             paths.push_back(game.data->path(map_data.thumbnail));

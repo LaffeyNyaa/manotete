@@ -70,14 +70,14 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         REQUIRE(character_rename(data, 1, " yuki ") ==
                 i18n_keys::errNameDuplicateCharacter);
 
-        auto *greeting = data.characters()[0].preset_add();
+        auto *greeting = data.characters().at(0).preset_add();
         greeting->name = "hello";
         greeting->voice = "characters/Yuki/presets/hello.mp3";
-        REQUIRE(data.character_save(data.characters()[0]));
+        REQUIRE(data.character_save(data.characters().at(0)));
         write_file(data.path("characters/Yuki/presets/hello.mp3"), "voice");
         REQUIRE(character_rename(data, 0, "Hina").empty());
 
-        REQUIRE(data.characters()[0].presets[0].voice ==
+        REQUIRE(data.characters().at(0).presets.at(0).voice ==
                 "characters/Hina/presets/hello.mp3");
 
         REQUIRE_FALSE(
@@ -87,10 +87,10 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         REQUIRE(map_rename(data, 1, "SALA") == i18n_keys::errNameDuplicateMap);
 
         REQUIRE_FALSE(
-            data.character_name_taken("hina", data.characters()[0].id));
+            data.character_name_taken("hina", data.characters().at(0).id));
 
         REQUIRE(data.character_name_taken("hina", "someone else"));
-        REQUIRE_FALSE(data.map_name_taken("sala", data.maps()[0].id));
+        REQUIRE_FALSE(data.map_name_taken("sala", data.maps().at(0).id));
     }
 
     SECTION("package imports resolve display names") {

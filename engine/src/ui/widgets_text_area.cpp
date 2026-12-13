@@ -87,12 +87,12 @@ std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
 
     for (std::size_t row = 0; row < spans.size(); ++row) {
         const std::size_t source = std::min(row, rows - 1);
-        const std::string &line = layout.lines[source];
-        const std::size_t start = layout.line_starts[source];
+        const std::string &line = layout.lines.at(source);
+        const std::size_t start = layout.line_starts.at(source);
 
-        spans[row].begin = walk_to(start);
+        spans.at(row).begin = walk_to(start);
 
-        spans[row].end =
+        spans.at(row).end =
             walk_to(start + utf8_codepoints_before(line, line.size()));
     }
 
@@ -104,8 +104,8 @@ std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
     engine's cache so the painter and the hit test see identical rows. */
 std::shared_ptr<const text_detail::text_layout>
 text_area_layout(const text_area_session &session) {
-    return session.frame.text->layout(session.text, session.style,
-                                      session.content.w);
+    return session.frame->text->layout((*session.text), session.style,
+                                       session.content.w);
 }
 
 /** Snapshots at most one undo step per frame however many edits the frame
@@ -119,9 +119,9 @@ void text_area_record(text_area_session &session) {
 
     session.recorded = true;
 
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
 
-    if (state.history_text_valid && state.history_text != session.text) {
+    if (state.history_text_valid && state.history_text != (*session.text)) {
         state.undo.clear();
         state.redo.clear();
     }
@@ -130,8 +130,11 @@ void text_area_record(text_area_session &session) {
         state.undo.erase(state.undo.begin());
     }
 
-    state.undo.push_back(
-        {.text = session.text, .caret = state.caret, .anchor = state.anchor});
+    state.undo.push_back({
+        .text = (*session.text),
+        .caret = state.caret,
+        .anchor = state.anchor,
+    });
 
     state.redo.clear();
 }
@@ -139,9 +142,9 @@ void text_area_record(text_area_session &session) {
 /** Applies an insertion on a copy, so a refused edit records no undo step and
     leaves the buffer and the selection bit for bit untouched. */
 bool text_area_insert(text_area_session &session, std::string_view incoming) {
-    std::string edited = session.text;
-    std::size_t caret = session.state.caret;
-    std::size_t anchor = session.state.anchor;
+    std::string edited = (*session.text);
+    std::size_t caret = session.state->caret;
+    std::size_t anchor = session.state->anchor;
 
     if (!text_insert(edited, caret, anchor, incoming, session.max_length,
                      text_charset::Any)) {
@@ -150,9 +153,9 @@ bool text_area_insert(text_area_session &session, std::string_view incoming) {
 
     text_area_record(session);
 
-    session.text = std::move(edited);
-    session.state.caret = caret;
-    session.state.anchor = anchor;
+    (*session.text) = std::move(edited);
+    session.state->caret = caret;
+    session.state->anchor = anchor;
 
     return true;
 }
@@ -160,14 +163,14 @@ bool text_area_insert(text_area_session &session, std::string_view incoming) {
 /** Cutting, Backspace and Delete all replace the selection the same way, so the
     undo snapshot, the caret fold and the change report live once. */
 bool text_area_erase_selection(text_area_session &session) {
-    if (session.state.caret == session.state.anchor) {
+    if (session.state->caret == session.state->anchor) {
         return false;
     }
 
     text_area_record(session);
 
-    erase_selected_text(session.text, session.state.caret,
-                        session.state.anchor);
+    erase_selected_text((*session.text), session.state->caret,
+                        session.state->anchor);
 
     session.result.changed = true;
     session.moved = true;
@@ -179,13 +182,16 @@ bool text_area_erase_selection(text_area_session &session) {
     restored snapshot carries the selection that belonged to it. `forward` picks
     the pair's direction so the two stacks can never be passed swapped. */
 void text_area_replay(text_area_session &session, bool forward) {
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
     std::vector<text_edit_snapshot> &from = forward ? state.undo : state.redo;
 
     std::vector<text_edit_snapshot> &to = forward ? state.redo : state.undo;
 
-    to.push_back(
-        {.text = session.text, .caret = state.caret, .anchor = state.anchor});
+    to.push_back({
+        .text = (*session.text),
+        .caret = state.caret,
+        .anchor = state.anchor,
+    });
 
     if (to.size() > undo_limit) {
         to.erase(to.begin());
@@ -195,7 +201,7 @@ void text_area_replay(text_area_session &session, bool forward) {
 
     from.pop_back();
 
-    session.text = std::move(snapshot.text);
+    (*session.text) = std::move(snapshot.text);
     state.caret = snapshot.caret;
     state.anchor = snapshot.anchor;
     session.result.changed = true;
@@ -206,15 +212,15 @@ void text_area_replay(text_area_session &session, bool forward) {
     used, so an idle frame never scans and copies a large text just to notice
     the screen swapped it. */
 bool text_area_history_synced(text_area_session &session) {
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
 
-    if (state.history_text_valid && state.history_text == session.text) {
+    if (state.history_text_valid && state.history_text == (*session.text)) {
         return true;
     }
 
     state.undo.clear();
     state.redo.clear();
-    state.history_text = session.text;
+    state.history_text = (*session.text);
     state.history_text_valid = true;
 
     return false;
@@ -224,10 +230,10 @@ bool text_area_history_synced(text_area_session &session) {
     every move makes the frame keep the caret in view. */
 void text_area_move_to(text_area_session &session, std::size_t offset,
                        bool extend) {
-    session.state.caret = offset;
+    session.state->caret = offset;
 
     if (!extend) {
-        session.state.anchor = offset;
+        session.state->anchor = offset;
     }
 
     session.moved = true;
@@ -238,8 +244,8 @@ namespace {
     area; a disabled area must lose the focus it had, or the input method would
     stay parked on a field that ignores every key. */
 void prepare_text_area(text_area_session &session) {
-    frame_state &frame = session.frame;
-    widget_state &state = session.state;
+    frame_state &frame = (*session.frame);
+    widget_state &state = (*session.state);
 
     session.hot = frame.hot(session.box);
 
@@ -268,8 +274,8 @@ void prepare_text_area(text_area_session &session) {
     the drag is latched only once the pointer leaves where it went down, both
     axes counting so a purely vertical drag extends a wrapped selection. */
 void handle_text_area_pointer(text_area_session &session) {
-    frame_state &frame = session.frame;
-    widget_state &state = session.state;
+    frame_state &frame = (*session.frame);
+    widget_state &state = (*session.state);
 
     if (session.enabled && session.hot && frame.mouse_pressed &&
         frame.pressed_id == 0) {
@@ -288,14 +294,15 @@ void handle_text_area_pointer(text_area_session &session) {
                 *frame.text, *layout, session.style, session.content,
                 state.scroll_shown, session.row_step, frame.mouse);
 
-            const auto [begin, end] = word_at(*layout, session.text, position);
+            const auto [begin, end] =
+                word_at(*layout, (*session.text), position);
 
             state.anchor = begin;
             state.caret = end;
         } else {
-            state.caret = offset_at_pointer(*frame.text, *layout, session.text,
-                                            session.style, session.content,
-                                            state.scroll_shown,
+            state.caret = offset_at_pointer(*frame.text, *layout,
+                                            (*session.text), session.style,
+                                            session.content, state.scroll_shown,
                                             session.row_step, frame.mouse);
 
             state.anchor = state.caret;
@@ -311,8 +318,8 @@ void handle_text_area_pointer(text_area_session &session) {
         const auto layout = text_area_layout(session);
 
         state.caret = offset_at_pointer(
-            *frame.text, *layout, session.text, session.style, session.content,
-            state.scroll_shown, session.row_step, frame.mouse);
+            *frame.text, *layout, (*session.text), session.style,
+            session.content, state.scroll_shown, session.row_step, frame.mouse);
 
         session.moved = true;
     }
@@ -326,8 +333,8 @@ void handle_text_area_pointer(text_area_session &session) {
     scroll region through the popup pass the region reads on the next frame. */
 void handle_text_area_scroll(text_area_session &session,
                              const std::shared_ptr<const text_layout> &layout) {
-    frame_state &frame = session.frame;
-    widget_state &state = session.state;
+    frame_state &frame = (*session.frame);
+    widget_state &state = (*session.state);
 
     const float maximum = std::max(0.0f, layout->height - session.content.h);
 
@@ -351,7 +358,7 @@ void handle_text_area_scroll(text_area_session &session,
 
     if (session.focused && session.moved) {
         const std::size_t row =
-            text_row_at(*layout, session.text, state.caret).row;
+            text_row_at(*layout, (*session.text), state.caret).row;
 
         const float top = static_cast<float>(row) * session.row_step;
 
@@ -389,8 +396,8 @@ text_style text_area_visible_style(const text_area_session &session) {
 void draw_text_area_rows(text_area_session &session,
                          const std::shared_ptr<const text_layout> &layout,
                          const caret_paint &paint) {
-    frame_state &frame = session.frame;
-    const widget_state &state = session.state;
+    frame_state &frame = (*session.frame);
+    const widget_state &state = (*session.state);
     const rect &content = session.content;
 
     if (paint.selecting) {
@@ -400,15 +407,15 @@ void draw_text_area_rows(text_area_session &session,
         const std::size_t end = span.end;
 
         const std::vector<row_byte_span> spans =
-            row_byte_spans(*layout, session.text);
+            row_byte_spans(*layout, (*session.text));
 
         float row_top = content.y - state.scroll_shown;
 
         for (std::size_t row = 0; row < layout->lines.size(); ++row) {
-            const std::string &row_text = layout->lines[row];
+            const std::string &row_text = layout->lines.at(row);
 
-            const std::size_t row_begin = spans[row].begin;
-            const std::size_t row_end = spans[row].end;
+            const std::size_t row_begin = spans.at(row).begin;
+            const std::size_t row_end = spans.at(row).end;
 
             float from = 0.0f;
 
@@ -445,7 +452,7 @@ void draw_text_area_rows(text_area_session &session,
         }
     }
 
-    frame.text->draw(*frame.draw, session.text,
+    frame.text->draw(*frame.draw, (*session.text),
                      {
                          .x = content.x,
                          .y = content.y - state.scroll_shown,
@@ -460,12 +467,12 @@ void draw_text_area_rows(text_area_session &session,
 void draw_text_area_overlay(text_area_session &session,
                             const std::shared_ptr<const text_layout> &layout,
                             const caret_paint &paint) {
-    frame_state &frame = session.frame;
-    const widget_state &state = session.state;
+    frame_state &frame = (*session.frame);
+    const widget_state &state = (*session.state);
     const rect &content = session.content;
 
     const caret_spot spot =
-        caret_spot_of(*frame.text, *layout, session.text, session.style,
+        caret_spot_of(*frame.text, *layout, (*session.text), session.style,
                       {
                           .first_top = content.y - state.scroll_shown,
                           .row_step = session.row_step,
@@ -502,10 +509,10 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                             std::string &text, std::size_t max_length,
                             bool enabled, float opacity) {
     text_area_session session{
-        .frame = frame,
+        .frame = &frame,
         .id = id,
-        .text = text,
-        .state = frame.state(id),
+        .text = &text,
+        .state = &frame.state(id),
         .max_length = max_length,
         .enabled = enabled,
     };
@@ -518,10 +525,10 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     session.style.wrap = true;
     session.alpha = std::clamp(opacity, 0.0f, 1.0f);
 
-    session.state.click_timer =
-        std::max(0.0f, session.state.click_timer - frame.dt);
+    session.state->click_timer =
+        std::max(0.0f, session.state->click_timer - frame.dt);
 
-    clamp_text_offsets(text, session.state);
+    clamp_text_offsets(text, (*session.state));
 
     prepare_text_area(session);
 
@@ -534,10 +541,11 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     handle_text_area_scroll(session, layout);
 
-    const caret_paint paint = caret_paint_of(
-        frame, session.state, session.focused, session.clicked, session.typed);
+    const caret_paint paint =
+        caret_paint_of(frame, (*session.state), session.focused,
+                       session.clicked, session.typed);
 
-    text_field_frame(frame, box, session.state, session.focused,
+    text_field_frame(frame, box, (*session.state), session.focused,
                      session.enabled, session.alpha);
 
     frame.draw->push_clip(session.content);
@@ -548,8 +556,8 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     frame.draw->pop_clip();
 
     if (session.result.changed) {
-        session.state.history_text = text;
-        session.state.history_text_valid = true;
+        session.state->history_text = text;
+        session.state->history_text_valid = true;
     }
 
     return session.result;

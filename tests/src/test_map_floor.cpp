@@ -16,7 +16,7 @@ TEST_CASE("map floors remember the editor storey and empty scene by scene",
           "[data]") {
     SECTION("remembered_floor_index picks the storey the editor opens on") {
         const std::vector<float> floors = {-floor_height, 0.0f, floor_height};
-        REQUIRE(remembered_floor_index(floors, floors[2]) == 2);
+        REQUIRE(remembered_floor_index(floors, floors.at(2)) == 2);
         REQUIRE(remembered_floor_index(floors, 2.6f) == 2);
         REQUIRE(remembered_floor_index(floors, -0.4f) == 1);
         REQUIRE(remembered_floor_index(floors, 9.0f) == 0);

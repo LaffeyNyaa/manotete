@@ -3741,14 +3741,14 @@ std::uint16_t unicode_cpt_flags(std::uint32_t cpt) {
     std::uint64_t hi = std::size(unicode_ranges) - 1;
     std::uint64_t index = 0;
 
-    if (cpt >= unicode_ranges[hi].first) {
+    if (cpt >= unicode_ranges.at(hi).first) {
         return unicode_flag_undefined;
     }
 
     while (lo <= hi) {
         std::uint64_t mid = (lo + hi) / 2;
 
-        if (unicode_ranges[mid].first <= cpt) {
+        if (unicode_ranges.at(mid).first <= cpt) {
             index = mid;
             lo = mid + 1;
         } else {
@@ -3756,7 +3756,7 @@ std::uint16_t unicode_cpt_flags(std::uint32_t cpt) {
         }
     }
 
-    std::uint16_t flags = unicode_ranges[index].flags;
+    std::uint16_t flags = unicode_ranges.at(index).flags;
     std::uint64_t wlo = 0;
 
     std::uint64_t whi = std::size(unicode_whitespace);
@@ -3764,9 +3764,9 @@ std::uint16_t unicode_cpt_flags(std::uint32_t cpt) {
     while (wlo < whi) {
         std::uint64_t mid = (wlo + whi) / 2;
 
-        if (unicode_whitespace[mid] < cpt) {
+        if (unicode_whitespace.at(mid) < cpt) {
             wlo = mid + 1;
-        } else if (unicode_whitespace[mid] > cpt) {
+        } else if (unicode_whitespace.at(mid) > cpt) {
             whi = mid;
         } else {
             return static_cast<std::uint16_t>(flags | unicode_flag_whitespace);
@@ -3783,12 +3783,12 @@ std::uint32_t unicode_tolower(std::uint32_t cpt) {
     while (lo < hi) {
         std::uint64_t mid = (lo + hi) / 2;
 
-        if (unicode_lowercase[mid].first < cpt) {
+        if (unicode_lowercase.at(mid).first < cpt) {
             lo = mid + 1;
-        } else if (unicode_lowercase[mid].first > cpt) {
+        } else if (unicode_lowercase.at(mid).first > cpt) {
             hi = mid;
         } else {
-            return unicode_lowercase[mid].second;
+            return unicode_lowercase.at(mid).second;
         }
     }
 

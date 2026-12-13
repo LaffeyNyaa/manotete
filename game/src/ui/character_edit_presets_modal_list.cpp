@@ -62,7 +62,7 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
                            add_style) &&
         entry.preset_add() != nullptr) {
         view.preset_index = entry.presets.size() - 1;
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
     }
 
     const float delete_width =
@@ -85,7 +85,7 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
                            delete_style) &&
         view.preset_index < count) {
         entry.preset_remove(view.preset_index);
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
     }
 
     return delete_box;
@@ -239,7 +239,7 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         };
 
         if (draw_preset_row(frame, list_box, row, index,
-                            entry.presets[index].name,
+                            entry.presets.at(index).name,
                             index == view.preset_index, alpha, ready)) {
             pressed = index;
         }

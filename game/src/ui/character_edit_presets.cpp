@@ -125,7 +125,7 @@ void open_presets_modal(core::state &game, frame_state &frame) {
 
     editor.presets_snapshot = entry->presets;
     editor.presets_created_voices.clear();
-    editor.presets_message[0] = '\0';
+    editor.presets_message.at(0) = '\0';
     editor.presets_modal_open = true;
 
     if (game.character_view != nullptr) {

@@ -29,6 +29,8 @@ class context {
     ~context();
     context(const context &) = delete;
     context &operator=(const context &) = delete;
+    context(context &&) = delete;
+    context &operator=(context &&) = delete;
 
     /** Queues one platform event for the next frame. */
     void handle_event(const SDL_Event &event);

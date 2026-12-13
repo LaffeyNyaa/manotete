@@ -21,6 +21,7 @@ bool safe_relative(const std::string &value) {
         return false;
     }
 
+    const std::string_view whole{value};
     std::size_t start = 0;
 
     while (start <= value.size()) {
@@ -29,7 +30,7 @@ bool safe_relative(const std::string &value) {
         const std::size_t end =
             slash == std::string::npos ? value.size() : slash;
 
-        const std::string_view part(value.data() + start, end - start);
+        const std::string_view part = whole.substr(start, end - start);
 
         if (part.empty() || part == "." || part == ".." ||
             part.find(':') != std::string_view::npos) {

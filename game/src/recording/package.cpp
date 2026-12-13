@@ -1,6 +1,7 @@
 #include "manotete/game/recording/package.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -51,6 +52,8 @@ class temp_file {
 
     temp_file(const temp_file &) = delete;
     temp_file &operator=(const temp_file &) = delete;
+    temp_file(temp_file &&) = delete;
+    temp_file &operator=(temp_file &&) = delete;
 
     void set(std::string path) { path_ = std::move(path); }
 
@@ -76,6 +79,8 @@ class temp_directory {
 
     temp_directory(const temp_directory &) = delete;
     temp_directory &operator=(const temp_directory &) = delete;
+    temp_directory(temp_directory &&) = delete;
+    temp_directory &operator=(temp_directory &&) = delete;
 
     /** Keeps the staged directory at `path_`, which a successful rename moved
         away. */
@@ -94,7 +99,7 @@ std::string temporary_path(std::string_view prefix) {
 
 std::string path_text(const fs::path &path) {
     const std::u8string text = path.generic_u8string();
-    return {reinterpret_cast<const char *>(text.data()), text.size()};
+    return {text.begin(), text.end()};
 }
 
 std::string relative_entry_name(const fs::path &path, const fs::path &base) {
@@ -298,7 +303,8 @@ bool extract_file(const archive_entry &item, const std::string &target) {
         return false;
     }
 
-    stream.write(reinterpret_cast<const char *>(item.bytes.data()),
+    stream.write(std::bit_cast<const char *>(
+                     std::bit_cast<std::uintptr_t>(item.bytes.data())),
                  static_cast<std::streamsize>(item.bytes.size()));
 
     if (!stream) {

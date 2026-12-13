@@ -42,7 +42,7 @@ struct flat_place {
 bool flat_line_location(const data::script_document &script, std::size_t index,
                         flat_place &place) {
     for (std::size_t current = 0; current < script.scenes.size(); ++current) {
-        const std::size_t count = script.scenes[current].lines.size();
+        const std::size_t count = script.scenes.at(current).lines.size();
 
         if (index < count) {
             place.scene = current;
@@ -60,11 +60,11 @@ bool flat_line_location(const data::script_document &script, std::size_t index,
 const data::script_line *line_at(const data::script_document &script,
                                  std::size_t scene, std::size_t line) {
     if (scene >= script.scenes.size() ||
-        line >= script.scenes[scene].lines.size()) {
+        line >= script.scenes.at(scene).lines.size()) {
         return nullptr;
     }
 
-    return &script.scenes[scene].lines[line];
+    return &script.scenes.at(scene).lines.at(line);
 }
 
 /** What the stage should show this frame: the scene, line and map image. */
@@ -104,14 +104,14 @@ const std::string *target_image(const data::map *map,
         return nullptr;
     }
 
-    const data::script_scene_entry &entry = script.scenes[scene];
+    const data::script_scene_entry &entry = script.scenes.at(scene);
 
     if (map == nullptr || entry.map_scene < 0 ||
         static_cast<std::size_t>(entry.map_scene) >= map->scenes.size()) {
         return nullptr;
     }
 
-    return &map->scenes[static_cast<std::size_t>(entry.map_scene)].image;
+    return &map->scenes.at(static_cast<std::size_t>(entry.map_scene)).image;
 }
 
 /** Starts the cross-fade when the scene or background shown has changed. */

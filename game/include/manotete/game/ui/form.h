@@ -112,7 +112,7 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
     }
 
     if (reveal > 0.0f) {
-        queued(reveal);
+        std::forward<Queue>(queued)(reveal);
     }
 
     return picked;

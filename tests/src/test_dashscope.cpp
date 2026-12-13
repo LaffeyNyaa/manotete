@@ -1,4 +1,4 @@
-#include <algorithm>
+﻿#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,7 +36,7 @@ nlohmann::json request_input(const std::string &language_hint,
 
     const std::string body = dashscope_tts_request(speech).body;
 
-    return nlohmann::json::parse(body)["input"];
+    return nlohmann::json::parse(body).at("input");
 }
 } // namespace
 
@@ -61,18 +61,20 @@ TEST_CASE("the DashScope speech request keeps the native SSE PCM contract",
 
         const nlohmann::json body = nlohmann::json::parse(request.body);
 
-        REQUIRE(body["model"] == "cosyvoice-v3.5-plus");
-        REQUIRE(body["input"]["voice"] == "voice-id");
-        REQUIRE(body["input"]["format"] == "pcm");
-        REQUIRE(body["input"]["sample_rate"] == 48000);
+        REQUIRE(body.at("model") == "cosyvoice-v3.5-plus");
+        REQUIRE(body.at("input").at("voice") == "voice-id");
+        REQUIRE(body.at("input").at("format") == "pcm");
+        REQUIRE(body.at("input").at("sample_rate") == 48000);
     }
 
     SECTION("a language hint only for a supported translated target") {
         for (const std::string_view code : dashscope_tts_language_hints) {
             const nlohmann::json input = request_input(std::string(code));
 
-            REQUIRE(input["language_hints"].size() == 1);
-            REQUIRE(input["language_hints"][0].get<std::string>() == code);
+            REQUIRE(input.at("language_hints").size() == 1);
+
+            REQUIRE(input.at("language_hints").at(0).get<std::string>() ==
+                    code);
         }
 
         for (const std::string &hint : {"", "xx", "en-US", "Chinese", "ZH"}) {
@@ -81,7 +83,7 @@ TEST_CASE("the DashScope speech request keeps the native SSE PCM contract",
     }
 
     SECTION("a tone prompt only when one is asked for") {
-        REQUIRE(request_input("en", "speak happily")["instruction"] ==
+        REQUIRE(request_input("en", "speak happily").at("instruction") ==
                 "speak happily");
 
         REQUIRE_FALSE(request_input("en", "").contains("instruction"));

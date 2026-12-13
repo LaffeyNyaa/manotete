@@ -18,6 +18,8 @@ class panel_block {
 
     panel_block(const panel_block &) = delete;
     panel_block &operator=(const panel_block &) = delete;
+    panel_block(panel_block &&) = delete;
+    panel_block &operator=(panel_block &&) = delete;
 
     /** Blocks input while the panel of an open dropdown covers the mouse. */
     void cover(bool open, const engine::ui::rect &value_box,

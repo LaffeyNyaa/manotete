@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -292,7 +293,7 @@ void update_preset_voices(server_state &state) {
 
     for (std::size_t index = 0; index < state.preset_streams.size();) {
         const std::shared_ptr<preset_voice> &voice =
-            state.preset_streams[index];
+            state.preset_streams.at(index);
 
         if (peer_find(state, voice->speaker) == nullptr) {
             stop_preset_stream(state, *voice);
@@ -315,9 +316,14 @@ void update_preset_voices(server_state &state) {
 
             const bool last = offset + count >= voice->samples.size();
 
-            broadcast_voice_pcm(
-                state, voice->speaker, voice->scene, voice->sample_rate,
-                voice->samples.data() + offset, count, voice->utterance, last);
+            const std::span<const std::int16_t> samples{voice->samples};
+
+            const std::span<const std::int16_t> chunk =
+                samples.subspan(offset, count);
+
+            broadcast_voice_pcm(state, voice->speaker, voice->scene,
+                                voice->sample_rate, chunk.data(), count,
+                                voice->utterance, last);
 
             voice->next_frame += count;
             voice->next_ticks += preset_voice_chunk_ms;

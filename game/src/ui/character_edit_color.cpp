@@ -52,28 +52,28 @@ void draw_color_channels(core::state &game, frame_state &frame,
                          character_state &view, data::character &entry,
                          const rect &control, float top) {
     struct channel {
-        std::array<char, 4> &buffer;
-        std::uint8_t &value;
+        std::array<char, 4> *buffer = nullptr;
+        std::uint8_t *value = nullptr;
         std::string_view label_key;
     };
 
     const std::array<channel, 3> channels{
         {
             {
-                .buffer = view.red,
-                .value = entry.color[0],
+                .buffer = &view.red,
+                .value = &entry.color.at(0),
                 .label_key = engine::i18n::key::colorRed,
             },
 
             {
-                .buffer = view.green,
-                .value = entry.color[1],
+                .buffer = &view.green,
+                .value = &entry.color.at(1),
                 .label_key = engine::i18n::key::colorGreen,
             },
 
             {
-                .buffer = view.blue,
-                .value = entry.color[2],
+                .buffer = &view.blue,
+                .value = &entry.color.at(2),
                 .label_key = engine::i18n::key::colorBlue,
             },
         },
@@ -83,7 +83,7 @@ void draw_color_channels(core::state &game, frame_state &frame,
     bool color_changed = false;
 
     for (std::size_t index = 0; index < channels.size(); ++index) {
-        const channel &item = channels[index];
+        const channel &item = channels.at(index);
 
         const bool changed =
             text_field(frame, widget_key("char-channel", index),
@@ -93,13 +93,13 @@ void draw_color_channels(core::state &game, frame_state &frame,
                            .w = channel_input_width,
                            .h = engine::ui::row_height,
                        },
-                       game.field_texts, item.buffer, item.buffer.size() - 1,
+                       game.field_texts, *item.buffer, item.buffer->size() - 1,
                        1.0f, engine::ui::text_charset::Digits)
                 .changed;
 
         if (changed) {
             const std::optional<int> value =
-                editor::parse_channel_value(item.buffer.data());
+                editor::parse_channel_value(item.buffer->data());
 
             if (!value.has_value()) {
                 const std::string invalid{
@@ -113,11 +113,11 @@ void draw_color_channels(core::state &game, frame_state &frame,
 
                 if (std::string_view(game.character_editor.message.data()) ==
                     color_error) {
-                    game.character_editor.message[0] = '\0';
+                    game.character_editor.message.at(0) = '\0';
                 }
 
-                if (std::cmp_not_equal(item.value, *value)) {
-                    item.value = static_cast<std::uint8_t>(*value);
+                if (std::cmp_not_equal(*item.value, *value)) {
+                    *item.value = static_cast<std::uint8_t>(*value);
                     color_changed = true;
                 }
             }

@@ -40,12 +40,18 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
 
         {
             store data(user_dir);
-            REQUIRE(data.characters()[0].voice == "characters/雪乃/voice.mp3");
-            REQUIRE(data.maps()[0].thumbnail == "maps/校园/thumb.webp");
-            const script_line &line = data.scripts()[0].scenes[0].lines[0];
-            REQUIRE(data.scripts()[0].map_id == "校园");
+
+            REQUIRE(data.characters().at(0).voice ==
+                    "characters/雪乃/voice.mp3");
+
+            REQUIRE(data.maps().at(0).thumbnail == "maps/校园/thumb.webp");
+
+            const script_line &line =
+                data.scripts().at(0).scenes.at(0).lines.at(0);
+
+            REQUIRE(data.scripts().at(0).map_id == "校园");
             REQUIRE(line.voice == "scripts/序章/voices/s001_l001.mp3");
-            REQUIRE(line.actors[0].character_id == "雪乃");
+            REQUIRE(line.actors.at(0).character_id == "雪乃");
             REQUIRE(file::exists(data.path("maps/校园/map.json")));
             REQUIRE_FALSE(file::exists(data.path("characters/c_1")));
             REQUIRE_FALSE(file::exists(data.path("scripts/s_1")));
@@ -65,7 +71,7 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
                    R"({"id": "x2", "name": "alice"})");
 
         store data(user_dir);
-        REQUIRE(data.characters()[1].id == "alice 2");
+        REQUIRE(data.characters().at(1).id == "alice 2");
 
         REQUIRE(data.load_renames().characters ==
                 std::vector<rename_pair>{{"x1", "Alice"}, {"x2", "alice 2"}});
@@ -79,8 +85,8 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
                    R"({"id": "b", "name": "A"})");
 
         store data(user_dir);
-        REQUIRE(data.characters()[0].id == "B");
-        REQUIRE(data.characters()[1].id == "A");
+        REQUIRE(data.characters().at(0).id == "B");
+        REQUIRE(data.characters().at(1).id == "A");
         REQUIRE_FALSE(file::exists(data.path("characters/a")));
         REQUIRE_FALSE(file::exists(data.path("characters/b")));
     }
@@ -96,7 +102,7 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
             script.map_id = "Campus";
             REQUIRE(script.scene_add("hall", 0) == 0);
             REQUIRE(script.line_add(0, "hi") == 0);
-            script_line &line = script.scenes[0].lines[0];
+            script_line &line = script.scenes.at(0).lines.at(0);
             line.voice = "scripts/Story/voices/s001_l001.mp3";
 
             line.actors.push_back(
@@ -108,8 +114,11 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
         {
             store data(user_dir);
             REQUIRE(character_rename(data, 0, "Hana").empty());
-            const script_line &line = data.scripts()[0].scenes[0].lines[0];
-            REQUIRE(line.actors[0].character_id == "Hana");
+
+            const script_line &line =
+                data.scripts().at(0).scenes.at(0).lines.at(0);
+
+            REQUIRE(line.actors.at(0).character_id == "Hana");
             REQUIRE(map_rename(data, 0, "School").empty());
             REQUIRE(script_rename(data, 0, "Prologue").empty());
             REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.mp3");

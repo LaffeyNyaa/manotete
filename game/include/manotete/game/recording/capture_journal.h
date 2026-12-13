@@ -46,6 +46,8 @@ class capture_journal {
 
     capture_journal(const capture_journal &) = delete;
     capture_journal &operator=(const capture_journal &) = delete;
+    capture_journal(capture_journal &&) = delete;
+    capture_journal &operator=(capture_journal &&) = delete;
 
     /** Queues background work; false when the pool cannot queue it. */
     bool submit(std::function<void()> work);

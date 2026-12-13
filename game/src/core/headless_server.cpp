@@ -39,7 +39,7 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
     std::ranges::copy_if(
         std::views::iota(std::size_t{0}, maps.size()),
         std::back_inserter(named), [&maps, &folded](std::size_t index) {
-            return data::name_folded(maps[index].name) == folded;
+            return data::name_folded(maps.at(index).name) == folded;
         });
 
     if (named.size() == 1) {
@@ -50,19 +50,19 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
         std::size_t chosen = named.front();
 
         for (const std::size_t index : named) {
-            if (maps[index].id == query) {
+            if (maps.at(index).id == query) {
                 chosen = index;
                 break;
             }
 
-            if (maps[index].id < maps[chosen].id) {
+            if (maps.at(index).id < maps.at(chosen).id) {
                 chosen = index;
             }
         }
 
         engine::core::log_warning(engine::i18n::key::cliMapAmbiguous,
                                   std::string(query).c_str(),
-                                  maps[chosen].id.c_str());
+                                  maps.at(chosen).id.c_str());
 
         return chosen;
     }
@@ -80,7 +80,7 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
     the new game screen would have passed to the room it started. */
 void fill_room(state &game, std::size_t map_index) {
     lobby_state &lobby = game.lobby;
-    const data::map &map_data = game.data->maps()[map_index];
+    const data::map &map_data = game.data->maps().at(map_index);
 
     const std::string room_name = game.settings.lobby_room_name.empty()
                                       ? map_data.name
@@ -207,7 +207,7 @@ bool headless_server::open(std::string_view map_query) {
         return false;
     }
 
-    const data::map &map_data = game.data->maps()[*map_index];
+    const data::map &map_data = game.data->maps().at(*map_index);
 
     if (map_data.scenes.empty()) {
         engine::core::log_error(engine::i18n::key::cliMapNoScenes,

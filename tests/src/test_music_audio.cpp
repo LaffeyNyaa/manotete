@@ -37,10 +37,10 @@ std::vector<float> make_sine(const stereo_hz &hz) {
         const double phase =
             2.0 * std::numbers::pi * static_cast<double>(frame) / rate;
 
-        samples[frame * 2u] =
+        samples.at(frame * 2u) =
             static_cast<float>(0.5 * std::sin(phase * hz.left));
 
-        samples[(frame * 2u) + 1u] =
+        samples.at((frame * 2u) + 1u) =
             static_cast<float>(0.5 * std::sin(phase * hz.right));
     }
 
@@ -55,8 +55,8 @@ double correlation(const stereo_clip &decoded,
     double source_energy = 0.0;
 
     for (std::size_t frame = 0; frame < count; ++frame) {
-        const double decoded_value = decoded.samples[frame * 2u];
-        const double source_value = source[frame * 2u];
+        const double decoded_value = decoded.samples.at(frame * 2u);
+        const double source_value = source.at(frame * 2u);
         product += decoded_value * source_value;
         decoded_energy += decoded_value * decoded_value;
         source_energy += source_value * source_value;
@@ -105,8 +105,8 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         double difference = 0.0;
 
         for (std::size_t frame = 0; frame < count; ++frame) {
-            difference += std::fabs(decoded.samples[frame * 2u] -
-                                    decoded.samples[(frame * 2u) + 1u]);
+            difference += std::fabs(decoded.samples.at(frame * 2u) -
+                                    decoded.samples.at((frame * 2u) + 1u));
         }
 
         REQUIRE(difference / static_cast<double>(count) > 0.01);

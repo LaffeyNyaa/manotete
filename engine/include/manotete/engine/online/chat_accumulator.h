@@ -17,6 +17,11 @@ class chat_accumulator {
 
     ~chat_accumulator();
 
+    chat_accumulator(const chat_accumulator &) = delete;
+    chat_accumulator &operator=(const chat_accumulator &) = delete;
+    chat_accumulator(chat_accumulator &&) = delete;
+    chat_accumulator &operator=(chat_accumulator &&) = delete;
+
     /** Feeds raw stream bytes; a chunk boundary may fall anywhere, so a
         split inside a token or an event is safe. Throws std::runtime_error
         when a data frame reports a provider error. */

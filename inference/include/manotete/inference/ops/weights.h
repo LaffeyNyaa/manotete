@@ -8,8 +8,8 @@
 namespace manotete::inference::ops {
 /** A packed weight tensor in its stored form. */
 struct packed_weight {
-    void *data;
-    weight_type type;
+    void *data = nullptr;
+    weight_type type = weight_type::F32;
 };
 
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems);

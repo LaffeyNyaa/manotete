@@ -204,7 +204,7 @@ net::message_room_state initial_room_state(const net::session &session) {
             break;
         }
 
-        snapshot.players[snapshot.count++] = member.info;
+        snapshot.players.at(snapshot.count++) = member.info;
     }
 
     return snapshot;

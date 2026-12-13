@@ -18,6 +18,8 @@ class kernel_cache {
 
     kernel_cache(const kernel_cache &) = delete;
     kernel_cache &operator=(const kernel_cache &) = delete;
+    kernel_cache(kernel_cache &&) = delete;
+    kernel_cache &operator=(kernel_cache &&) = delete;
 
     /** Reads the metadata and reports whether it names this fingerprint. */
     bool load(std::uint64_t fingerprint);

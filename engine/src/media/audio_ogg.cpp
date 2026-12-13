@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -32,6 +33,8 @@ template <typename Cleanup> class scope_guard {
 
     scope_guard(const scope_guard &) = delete;
     scope_guard &operator=(const scope_guard &) = delete;
+    scope_guard(scope_guard &&) = delete;
+    scope_guard &operator=(scope_guard &&) = delete;
 
   private:
     Cleanup cleanup_;
@@ -56,7 +59,12 @@ std::size_t read_ogg_memory(void *destination, std::size_t size,
     const std::size_t read = std::min(requested, available);
 
     if (read > 0) {
-        std::memcpy(destination, file.data.data() + file.position, read);
+        const std::span<const std::uint8_t> contents{file.data};
+
+        const std::span<const std::uint8_t> rest =
+            contents.subspan(file.position, read);
+
+        std::memcpy(destination, rest.data(), read);
         file.position += read;
     }
 
@@ -128,6 +136,8 @@ class ogg_stream {
 
     ogg_stream(const ogg_stream &) = delete;
     ogg_stream &operator=(const ogg_stream &) = delete;
+    ogg_stream(ogg_stream &&) = delete;
+    ogg_stream &operator=(ogg_stream &&) = delete;
 
     /** The first logical stream's format, or null when the file has none. */
     vorbis_info *info() { return ov_info(&file_, -1); }
@@ -170,6 +180,7 @@ template <typename Consumer>
 ogg_stream_info read_ogg_stereo(const std::string &path,
                                 std::size_t *reserve_frames,
                                 Consumer &&consume) {
+    Consumer sink = std::forward<Consumer>(consume);
     ogg_stream stream(path);
 
     vorbis_info *info = stream.info();
@@ -212,8 +223,15 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
 
         const auto count = static_cast<std::size_t>(read);
 
-        consume(ogg_planes{.left = planes[0], .right = planes[right_channel]},
-                count);
+        const std::span<float *> rows{planes,
+                                      static_cast<std::size_t>(info->channels)};
+
+        sink(
+            ogg_planes{
+                .left = rows.front(),
+                .right = rows.subspan(right_channel, 1).front(),
+            },
+            count);
 
         frames += count;
     }
@@ -241,9 +259,14 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
 
             samples.resize(start + (count * 2u));
 
+            const std::span<const float> left{planes.left, count};
+            const std::span<const float> right{planes.right, count};
+
             for (std::size_t frame = 0; frame < count; ++frame) {
-                samples[start + (frame * 2u)] = planes.left[frame];
-                samples[start + (frame * 2u) + 1u] = planes.right[frame];
+                samples.at(start + (frame * 2u)) =
+                    left.subspan(frame, 1).front();
+                samples.at(start + (frame * 2u) + 1u) =
+                    right.subspan(frame, 1).front();
             }
         });
 
@@ -264,9 +287,12 @@ float ogg_loudness_gain(const std::string &path) {
 
     read_ogg_stereo(
         path, nullptr, [&](const ogg_planes &planes, std::size_t frames) {
+            const std::span<const float> left{planes.left, frames};
+            const std::span<const float> right{planes.right, frames};
+
             for (std::size_t frame = 0; frame < frames; ++frame) {
-                const double left_value = planes.left[frame];
-                const double right_value = planes.right[frame];
+                const double left_value = left.subspan(frame, 1).front();
+                const double right_value = right.subspan(frame, 1).front();
                 sum += (left_value * left_value) + (right_value * right_value);
             }
             count += frames * 2u;
@@ -300,8 +326,14 @@ double music_length_seconds(const std::string &path) {
 
 namespace {
 void append_ogg_page(std::vector<unsigned char> &output, const ogg_page &page) {
-    output.insert(output.end(), page.header, page.header + page.header_len);
-    output.insert(output.end(), page.body, page.body + page.body_len);
+    const std::span<const std::uint8_t> header{
+        page.header, static_cast<std::size_t>(page.header_len)};
+
+    const std::span<const std::uint8_t> body{
+        page.body, static_cast<std::size_t>(page.body_len)};
+
+    output.insert(output.end(), header.begin(), header.end());
+    output.insert(output.end(), body.begin(), body.end());
 }
 
 /** Pumps every finished Vorbis block through the bitrate and the Ogg stream,
@@ -409,12 +441,21 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
             throw std::runtime_error("ogg encoding failed");
         }
 
-        for (int frame = 0; frame < count; ++frame) {
-            const std::size_t base =
-                (offset + static_cast<std::size_t>(frame)) * 2u;
+        const std::span<float *> rows{buffer, 2u};
 
-            buffer[0][frame] = source.samples[base];
-            buffer[1][frame] = source.samples[base + 1u];
+        const std::span<float> left{rows.front(),
+                                    static_cast<std::size_t>(count)};
+
+        const std::span<float> right{rows.back(),
+                                     static_cast<std::size_t>(count)};
+
+        const auto frames = static_cast<std::size_t>(count);
+
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            const std::size_t base = (offset + frame) * 2u;
+
+            left.subspan(frame, 1).front() = source.samples.at(base);
+            right.subspan(frame, 1).front() = source.samples.at(base + 1u);
         }
 
         if (vorbis_analysis_wrote(&dsp, count) != 0) {
@@ -504,12 +545,20 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
             break;
         }
 
+        const std::span<float *> rows{planes,
+                                      static_cast<std::size_t>(info->channels)};
+
+        const std::span<const float> left{rows.front(), count};
+
+        const std::span<const float> right{
+            rows.subspan(right_channel, 1).front(), count};
+
         for (std::size_t frame = 0; frame < count; ++frame) {
             const auto slot =
                 static_cast<std::size_t>((write + frame) % capacity);
 
-            stream->data[slot * 2u] = planes[0][frame];
-            stream->data[(slot * 2u) + 1u] = planes[right_channel][frame];
+            stream->data.at(slot * 2u) = left.subspan(frame, 1).front();
+            stream->data.at((slot * 2u) + 1u) = right.subspan(frame, 1).front();
         }
 
         write += count;

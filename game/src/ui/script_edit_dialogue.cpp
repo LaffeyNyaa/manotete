@@ -26,9 +26,9 @@ engine::ui::color character_tint(const data::character *speaker) {
     }
 
     return {
-        .r = speaker->color[0],
-        .g = speaker->color[1],
-        .b = speaker->color[2],
+        .r = speaker->color.at(0),
+        .g = speaker->color.at(1),
+        .b = speaker->color.at(2),
         .a = 255,
     };
 }

@@ -57,7 +57,7 @@ void server_state::remember_transfer(server_peer &peer,
                                      const std::uint8_t *hash,
                                      std::uint64_t now) {
     server_sent_transfer &sent =
-        peer.recent_transfers[peer.recent_transfer_cursor];
+        peer.recent_transfers.at(peer.recent_transfer_cursor);
 
     std::memcpy(sent.hash.data(), hash, hash_size);
     sent.ticks = now;

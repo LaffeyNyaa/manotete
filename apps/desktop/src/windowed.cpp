@@ -34,10 +34,11 @@ int run_windowed(const command_line &args) {
     const auto app =
         std::make_unique<manotete::engine::platform::app>(app_config);
 
-    manotete::engine::gpu::renderer::config gpu_config;
-    gpu_config.window = app->window();
-    gpu_config.vsync = app_config.vsync;
-    gpu_config.clear_shader_cache = args.clear_shader_cache;
+    const manotete::engine::gpu::renderer::config gpu_config{
+        .window = app->window(),
+        .vsync = app_config.vsync,
+        .clear_shader_cache = args.clear_shader_cache,
+    };
 
     const auto gpu =
         std::make_unique<manotete::engine::gpu::renderer>(gpu_config);

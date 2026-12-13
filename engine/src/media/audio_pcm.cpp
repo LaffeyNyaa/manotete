@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -43,10 +45,10 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
         const double fraction = source - static_cast<double>(first);
 
         for (std::size_t channel = 0; channel < channels; ++channel) {
-            const double before = samples[(first * channels) + channel];
-            const double after = samples[(second * channels) + channel];
+            const double before = samples.at((first * channels) + channel);
+            const double after = samples.at((second * channels) + channel);
 
-            out[(index * channels) + channel] = static_cast<float>(
+            out.at((index * channels) + channel) = static_cast<float>(
                 (before * (1.0 - fraction)) + (after * fraction));
         }
     }
@@ -60,7 +62,8 @@ std::vector<float> downmix_stereo(const std::vector<float> &samples) {
     std::vector<float> out(frames);
 
     for (std::size_t index = 0; index < frames; ++index) {
-        out[index] = (samples[index * 2u] + samples[(index * 2u) + 1u]) * 0.5f;
+        out.at(index) =
+            (samples.at(index * 2u) + samples.at((index * 2u) + 1u)) * 0.5f;
     }
 
     return out;
@@ -88,9 +91,9 @@ float loudness_gain(const float *samples, std::size_t count) {
     }
 
     double sum = 0.0;
+    const std::span<const float> input{samples, count};
 
-    for (std::size_t index = 0; index < count; ++index) {
-        const double value = samples[index];
+    for (const float value : input) {
         sum += value * value;
     }
 
@@ -107,10 +110,12 @@ clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
     clip result;
     result.samples.resize(frame_count);
 
-    std::transform(samples, samples + frame_count, result.samples.begin(),
-                   [](std::int16_t value) {
-                       return static_cast<float>(value) / 32768.0f;
-                   });
+    const std::span<const std::int16_t> input{samples, frame_count};
+
+    std::ranges::transform(input, result.samples.begin(),
+                           [](std::int16_t value) {
+                               return static_cast<float>(value) / 32768.0f;
+                           });
 
     result.sample_rate = sample_rate;
     return result;
@@ -121,17 +126,13 @@ void to_pcm16(const float *samples, std::size_t count, std::int16_t *out) {
         return;
     }
 
-    for (std::size_t index = 0; index < count; ++index) {
-        float value = samples[index];
+    const std::span<const float> input{samples, count};
+    const std::span<std::int16_t> output{out, count};
 
-        if (value > 1.0f) {
-            value = 1.0f;
-        } else if (value < -1.0f) {
-            value = -1.0f;
-        }
-
-        out[index] = static_cast<std::int16_t>(value * 32767.0f);
-    }
+    std::ranges::transform(input, output.begin(), [](float value) {
+        const float clamped = std::clamp(value, -1.0f, 1.0f);
+        return static_cast<std::int16_t>(clamped * 32767.0f);
+    });
 }
 
 std::vector<std::int16_t> to_pcm16(const clip &source) {

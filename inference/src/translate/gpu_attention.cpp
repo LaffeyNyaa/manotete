@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
@@ -27,7 +28,7 @@ attention_projection attention_project(gpu::device &device,
     const gpu::buffer_id normed =
         device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
 
-    norm(device, pass.x[pass.x_current], gpu_layer.attn_norm, normed,
+    norm(device, pass.x.at(pass.x_current), gpu_layer.attn_norm, normed,
          norm_launch{
              .rows = seq,
              .dim = n_embd,
@@ -143,7 +144,8 @@ void attention_mix(gpu::device &device, const model_view &model,
     const std::size_t x_bytes =
         static_cast<std::size_t>(rows) * n_embd * sizeof(float);
 
-    ops::kv_cache &cache = model.caches[index];
+    const std::span<ops::kv_cache> caches{model.caches, model.n_layer};
+    ops::kv_cache &cache = caches.subspan(index, 1).front();
     const auto n_kv = static_cast<std::uint32_t>(cache.n_kv());
 
     {
@@ -215,7 +217,7 @@ void attention_mix(gpu::device &device, const model_view &model,
 
         const gpu::buffer_id x_next = x_slot(device, pass, next, rows, n_embd);
 
-        add(device, pass.x[pass.x_current], attn_delta,
+        add(device, pass.x.at(pass.x_current), attn_delta,
             elementwise_write{.out = x_next, .count = rows * n_embd});
 
         pass.x_current = next;

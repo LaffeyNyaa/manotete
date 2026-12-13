@@ -99,35 +99,34 @@ class folder_moves {
 
 class transaction {
   public:
-    transaction(store &data)
-        : data_(data), characters_(data.characters()), maps_(data.maps()),
+    explicit transaction(store &data)
+        : characters_(data.characters()), maps_(data.maps()),
           scripts_(data.scripts()) {}
 
     folder_moves &folders() { return folders_; }
 
     /** Restores the pre-migration memory, folders and documents. */
-    void rollback() {
+    void rollback(store &data) {
         folders_.rollback();
 
-        data_.characters() = std::move(characters_);
-        data_.maps() = std::move(maps_);
-        data_.scripts() = std::move(scripts_);
+        data.characters() = std::move(characters_);
+        data.maps() = std::move(maps_);
+        data.scripts() = std::move(scripts_);
 
-        for (const character &item : data_.characters()) {
-            std::ignore = data_.character_save(item);
+        for (const character &item : data.characters()) {
+            std::ignore = data.character_save(item);
         }
 
-        for (const map &item : data_.maps()) {
-            std::ignore = data_.map_save(item);
+        for (const map &item : data.maps()) {
+            std::ignore = data.map_save(item);
         }
 
-        for (const script_document &item : data_.scripts()) {
-            std::ignore = data_.script_save(item);
+        for (const script_document &item : data.scripts()) {
+            std::ignore = data.script_save(item);
         }
     }
 
   private:
-    store &data_;
     std::vector<character> characters_;
     std::vector<map> maps_;
     std::vector<script_document> scripts_;
@@ -153,8 +152,9 @@ rename_plan plan_names(const std::vector<entity> &items,
     }
 
     for (std::size_t index = 0; index < items.size(); ++index) {
-        if (plan.desired[index] != items[index].id) {
-            plan.changed.emplace_back(items[index].id, plan.desired[index]);
+        if (plan.desired.at(index) != items.at(index).id) {
+            plan.changed.emplace_back(items.at(index).id,
+                                      plan.desired.at(index));
         }
     }
 
@@ -170,7 +170,7 @@ template <typename entity>
 bool any_dirty(const std::vector<entity> &items,
                const std::vector<std::string> &desired) {
     for (std::size_t index = 0; index < items.size(); ++index) {
-        if (name_dirty(items[index], desired[index])) {
+        if (name_dirty(items.at(index), desired.at(index))) {
             return true;
         }
     }
@@ -186,15 +186,16 @@ bool stage_folder_moves(store &data, transaction &journal,
                         const std::vector<std::string> &desired,
                         const std::string &category) {
     for (std::size_t index = 0; index < items.size(); ++index) {
-        const entity &item = items[index];
+        const entity &item = items.at(index);
 
-        if (!name_dirty(item, desired[index]) || item.id == desired[index]) {
+        if (!name_dirty(item, desired.at(index)) ||
+            item.id == desired.at(index)) {
             continue;
         }
 
         if (!folders.stage(data.path(category + "/" + item.id),
-                           data.path(category + "/" + desired[index]))) {
-            journal.rollback();
+                           data.path(category + "/" + desired.at(index)))) {
+            journal.rollback(data);
             return false;
         }
     }
@@ -208,11 +209,11 @@ bool apply_renames(std::vector<entity> &items,
     bool saved = true;
 
     for (std::size_t index = 0; index < items.size(); ++index) {
-        if (!name_dirty(items[index], desired[index])) {
+        if (!name_dirty(items.at(index), desired.at(index))) {
             continue;
         }
 
-        saved = rename(items[index], desired[index]) && saved;
+        saved = rename(items.at(index), desired.at(index)) && saved;
     }
 
     return saved;
@@ -295,7 +296,7 @@ startup_renames migrate_store(store &data) {
     }
 
     if (!folders.commit()) {
-        journal.rollback();
+        journal.rollback(data);
         return {};
     }
 
@@ -312,15 +313,15 @@ startup_renames migrate_store(store &data) {
 
     // Reference rewrites run over every script, not only the renamed ones.
     for (std::size_t index = 0; index < data.scripts().size(); ++index) {
-        script_document &item = data.scripts()[index];
+        script_document &item = data.scripts().at(index);
 
-        saved = rename_script(data, item, script_plan.desired[index],
+        saved = rename_script(data, item, script_plan.desired.at(index),
                               character_plan.changed, map_plan.changed) &&
                 saved;
     }
 
     if (!saved) {
-        journal.rollback();
+        journal.rollback(data);
         return {};
     }
 

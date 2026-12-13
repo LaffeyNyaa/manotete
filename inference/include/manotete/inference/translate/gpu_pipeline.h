@@ -47,29 +47,29 @@ struct gpu_state {
 };
 
 struct model_view {
-    std::uint32_t n_embd;
-    std::uint32_t n_layer;
-    std::uint32_t n_head;
-    std::uint32_t n_kv_head;
-    std::uint32_t head_dim;
-    std::uint32_t n_ff;
-    std::uint32_t context_size;
-    std::uint32_t vocab_size;
-    float rms_eps;
-    float rope_freq_base;
+    std::uint32_t n_embd = 0;
+    std::uint32_t n_layer = 0;
+    std::uint32_t n_head = 0;
+    std::uint32_t n_kv_head = 0;
+    std::uint32_t head_dim = 0;
+    std::uint32_t n_ff = 0;
+    std::uint32_t context_size = 0;
+    std::uint32_t vocab_size = 0;
+    float rms_eps = 0.0f;
+    float rope_freq_base = 0.0f;
     ops::packed_weight token_embd;
     ops::packed_weight output;
-    const float *output_norm;
-    const model::transformer_block *layers;
-    ops::kv_cache *caches;
-    float *logits;
+    const float *output_norm = nullptr;
+    const model::transformer_block *layers = nullptr;
+    ops::kv_cache *caches = nullptr;
+    float *logits = nullptr;
 };
 
 struct pass_state {
-    bool x_on_gpu;
-    std::uint32_t x_current;
-    gpu::buffer_id positions;
-    std::array<gpu::buffer_id, 2> x;
+    bool x_on_gpu = false;
+    std::uint32_t x_current = 0;
+    gpu::buffer_id positions = 0;
+    std::array<gpu::buffer_id, 2> x{};
 };
 
 /** Device bytes the weights and caches outside the layers require. */

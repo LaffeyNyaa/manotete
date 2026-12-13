@@ -48,14 +48,14 @@ void snapshot_plan(export_job_state &state, core::state &game) {
 
     for (std::size_t scene_index = 0; scene_index < script->scenes.size();
          ++scene_index) {
-        const data::script_scene_entry &scene = script->scenes[scene_index];
+        const data::script_scene_entry &scene = script->scenes.at(scene_index);
 
         const bool map_scene_valid =
             map != nullptr && scene.map_scene >= 0 &&
             static_cast<std::size_t>(scene.map_scene) < map->scenes.size();
 
         const bool indoor_echo =
-            map_scene_valid && map->scenes[scene.map_scene].indoor_echo;
+            map_scene_valid && map->scenes.at(scene.map_scene).indoor_echo;
 
         for (const data::script_line &line : scene.lines) {
             export_line out;
@@ -72,17 +72,17 @@ void snapshot_plan(export_job_state &state, core::state &game) {
                 const std::size_t music = map->music_index(line.music_id);
 
                 if (music != SIZE_MAX) {
-                    if (!music_resolved[music]) {
-                        music_resolved[music] = true;
+                    if (!music_resolved.at(music)) {
+                        music_resolved.at(music) = true;
 
-                        music_paths[music] =
-                            game.data->path(map->musics[music].rel);
+                        music_paths.at(music) =
+                            game.data->path(map->musics.at(music).rel);
 
-                        music_gains[music] = map->musics[music].gain;
+                        music_gains.at(music) = map->musics.at(music).gain;
                     }
 
-                    out.music_path = music_paths[music];
-                    out.music_gain = music_gains[music];
+                    out.music_path = music_paths.at(music);
+                    out.music_gain = music_gains.at(music);
                 }
             }
 

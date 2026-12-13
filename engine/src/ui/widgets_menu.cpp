@@ -302,7 +302,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
         }
 
         label_centered(frame, row.inset(12.0f, 0.0f, 12.0f, 0.0f),
-                       options[index], 18,
+                       options.at(index), 18,
                        fade(hot ? theme::body_text_hover : theme::body_text));
     }
 

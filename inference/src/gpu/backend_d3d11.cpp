@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <span>
 
 #include "manotete/inference/gpu/backend.h"
 
@@ -21,17 +22,17 @@ struct d3d11_buffer {
 };
 
 struct d3d11 {
-    ID3D11Device *device;
-    ID3D11DeviceContext *context;
-    ID3D11Buffer *params;
-    ID3D11Buffer *staging;
-    std::size_t staging_bytes;
-    std::size_t adapter_total;
+    ID3D11Device *device = nullptr;
+    ID3D11DeviceContext *context = nullptr;
+    ID3D11Buffer *params = nullptr;
+    ID3D11Buffer *staging = nullptr;
+    std::size_t staging_bytes = 0;
+    std::size_t adapter_total = 0;
     std::array<char, 128> adapter_description{};
-    UINT adapter_vendor;
-    UINT adapter_device;
-    UINT adapter_revision;
-    unsigned long long adapter_memory;
+    UINT adapter_vendor = 0;
+    UINT adapter_device = 0;
+    UINT adapter_revision = 0;
+    unsigned long long adapter_memory = 0;
 };
 
 constexpr std::array<D3D_FEATURE_LEVEL, 1> feature_levels = {
@@ -68,10 +69,14 @@ bool snapshot_adapter(d3d11 *d3d) {
     std::memset(&desc, 0, sizeof(desc));
 
     if (SUCCEEDED(d3d->device->QueryInterface(
-            iid_of<IDXGIDevice>(), reinterpret_cast<void **>(&device))) &&
+            iid_of<IDXGIDevice>(),
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+            reinterpret_cast<void **>(&device))) &&
         SUCCEEDED(device->GetAdapter(&adapter)) &&
         SUCCEEDED(adapter->QueryInterface(
-            iid_of<IDXGIAdapter1>(), reinterpret_cast<void **>(&adapter1))) &&
+            iid_of<IDXGIAdapter1>(),
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+            reinterpret_cast<void **>(&adapter1))) &&
         SUCCEEDED(adapter1->GetDesc1(&desc))) {
         d3d->adapter_total = desc.DedicatedVideoMemory;
         d3d->adapter_vendor = desc.VendorId;
@@ -79,12 +84,13 @@ bool snapshot_adapter(d3d11 *d3d) {
         d3d->adapter_revision = desc.Revision;
         d3d->adapter_memory = desc.DedicatedVideoMemory;
 
-        WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1,
+        WideCharToMultiByte(CP_UTF8, 0,
+                            std::span<WCHAR>{desc.Description}.data(), -1,
                             d3d->adapter_description.data(),
                             static_cast<int>(sizeof(d3d->adapter_description)),
                             nullptr, nullptr);
 
-        d3d->adapter_description[d3d->adapter_description.size() - 1] = '\0';
+        d3d->adapter_description.at(d3d->adapter_description.size() - 1) = '\0';
     }
 
     release(adapter1);
@@ -131,8 +137,10 @@ bool create_context(d3d11 *d3d) {
     auto granted = D3D_FEATURE_LEVEL_11_1;
     bool ok = false;
 
-    if (SUCCEEDED(CreateDXGIFactory1(iid_of<IDXGIFactory1>(),
-                                     reinterpret_cast<void **>(&factory))) &&
+    if (SUCCEEDED(CreateDXGIFactory1(
+            iid_of<IDXGIFactory1>(),
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+            reinterpret_cast<void **>(&factory))) &&
         pick_adapter(factory, &adapter) &&
         SUCCEEDED(D3D11CreateDevice(
             adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, feature_levels.data(),
@@ -233,9 +241,12 @@ bool make_uav(d3d11 *d3d, ID3D11Buffer *resource, UINT num_elements,
     std::memset(&view, 0, sizeof(view));
     view.Format = DXGI_FORMAT_R32_TYPELESS;
     view.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access) the D3D11 descriptor
+    // exposes the buffer members through a union selected by ViewDimension
     view.Buffer.FirstElement = 0;
     view.Buffer.NumElements = num_elements;
     view.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+    // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
     return SUCCEEDED(
         d3d->device->CreateUnorderedAccessView(resource, &view, out));
@@ -247,9 +258,12 @@ bool make_srv(d3d11 *d3d, ID3D11Buffer *resource, UINT num_elements,
     std::memset(&view, 0, sizeof(view));
     view.Format = DXGI_FORMAT_R32_TYPELESS;
     view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access) the D3D11 descriptor
+    // exposes the buffer members through a union selected by ViewDimension
     view.BufferEx.FirstElement = 0;
     view.BufferEx.NumElements = num_elements;
     view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+    // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
     return SUCCEEDED(
         d3d->device->CreateShaderResourceView(resource, &view, out));
@@ -490,16 +504,18 @@ bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
     d3d->context->Unmap(d3d->params, 0);
     d3d->context->CSSetConstantBuffers(0, 1, &d3d->params);
 
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto *buffer =
-            static_cast<const d3d11_buffer *>(refs[i].buffer->backend);
+    const std::span<const binding_ref> bound{refs, count};
 
-        if (refs[i].buffer->weight) {
-            d3d->context->CSSetShaderResources(refs[i].slot, 1, &buffer->srv);
+    for (const binding_ref &entry : bound) {
+        const auto *buffer =
+            static_cast<const d3d11_buffer *>(entry.buffer->backend);
+
+        if (entry.buffer->weight) {
+            d3d->context->CSSetShaderResources(entry.slot, 1, &buffer->srv);
         } else {
             ID3D11UnorderedAccessView *uav = buffer->uav;
 
-            d3d->context->CSSetUnorderedAccessViews(refs[i].slot, 1, &uav,
+            d3d->context->CSSetUnorderedAccessViews(entry.slot, 1, &uav,
                                                     null_counts.data());
         }
     }

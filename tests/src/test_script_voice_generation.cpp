@@ -65,7 +65,7 @@ TEST_CASE("script voices generate, normalize and quantize", "[script_voice]") {
         std::vector<float> peaked(4800u, 0.05f);
 
         for (std::size_t index = 0; index < peaked.size(); index += 100u) {
-            peaked[index] = 1.0f;
+            peaked.at(index) = 1.0f;
         }
 
         normalize_voice_clip(peaked.data(), peaked.size());

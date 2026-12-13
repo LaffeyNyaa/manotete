@@ -154,7 +154,7 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
 
     if (state.selected < entries.size()) {
         body = engine::i18n::format(key::recordingDeleteBody,
-                                    entries[state.selected].name.c_str());
+                                    entries.at(state.selected).name.c_str());
     }
 
     const card_dialog_action action =

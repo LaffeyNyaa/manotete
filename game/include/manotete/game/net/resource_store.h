@@ -45,6 +45,8 @@ class resource_store {
     ~resource_store();
     resource_store(const resource_store &) = delete;
     resource_store &operator=(const resource_store &) = delete;
+    resource_store(resource_store &&) = delete;
+    resource_store &operator=(resource_store &&) = delete;
 
     int add(const std::uint8_t *hash, std::uint32_t size, resource_kind kind,
             std::uint32_t owner, std::string_view rel);

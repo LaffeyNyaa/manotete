@@ -48,7 +48,7 @@ std::vector<playable_role> playable_roles(core::state &game) {
     const std::uint32_t owner = game.session ? game.session->self_id : 0;
 
     for (std::size_t index = 0; index < characters.size(); ++index) {
-        const data::character &character_data = characters[index];
+        const data::character &character_data = characters.at(index);
 
         playable_role role;
         role.id = character_data.id;

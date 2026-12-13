@@ -62,7 +62,7 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         std::vector<recording::event> events;
         REQUIRE(recording::read_events(path, events, error));
         REQUIRE(events.size() == 3);
-        REQUIRE(events[2].kind == recording::event_kind::Unknown);
+        REQUIRE(events.at(2).kind == recording::event_kind::Unknown);
         append_text(path, "\n{\"t\":1700,\"k\":\"chat\",\"text\":\"torn");
         events.clear();
         REQUIRE(recording::read_events(path, events, error));
@@ -110,7 +110,7 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
 
         REQUIRE(recording::read_character_definitions(root, characters, error));
 
-        REQUIRE(characters[0].expressions[0].rel == smile.rel);
+        REQUIRE(characters.at(0).expressions.at(0).rel == smile.rel);
 
         append_text(file::join(root, "characters.jsonl"), R"({"id":"torn)");
 

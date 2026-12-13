@@ -38,7 +38,7 @@ text_row_position pointer_position(text_engine &engine,
     return {
         .row = row,
         .column =
-            engine.caret_index(layout.lines[row], style, at.x - content.x),
+            engine.caret_index(layout.lines.at(row), style, at.x - content.x),
     };
 }
 
@@ -106,7 +106,7 @@ std::pair<std::size_t, std::size_t> word_bounds(std::string_view line,
 std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
                                             std::string_view run,
                                             const text_row_position &position) {
-    const std::string_view line = layout.lines[position.row];
+    const std::string_view line = layout.lines.at(position.row);
     const std::size_t empty = text_offset_at(layout, run, position.row, 0);
 
     if (line.empty()) {
@@ -128,8 +128,8 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
                          const row_grid &grid, std::size_t offset) {
     const text_row_position position = text_row_at(layout, run, offset);
 
-    const float x =
-        engine.caret_offset(layout.lines[position.row], style, position.column);
+    const float x = engine.caret_offset(layout.lines.at(position.row), style,
+                                        position.column);
 
     const float top =
         grid.first_top + (static_cast<float>(position.row) * grid.row_step);

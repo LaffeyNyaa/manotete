@@ -1,12 +1,11 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
+#include <exception>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
 
@@ -37,14 +36,17 @@ void log_close();
 void log_message(log_level level, std::string_view key);
 
 /** Writes the localized text of `key` at `level`. Each argument must be
-    printf-compatible with that text; sizes go to `unsigned long long`. */
+    format-compatible with that text. */
 template <typename... Args>
 void log_message(log_level level, std::string_view key, const Args &...args) {
     const std::string text(i18n::tr(key));
-    std::array<char, 2048> buffer;
 
-    SDL_snprintf(buffer.data(), sizeof(buffer), text.c_str(), args...);
-    log_write(level, buffer.data());
+    try {
+        log_write(level,
+                  std::vformat(text, std::make_format_args(args...)).c_str());
+    } catch (const std::exception &) {
+        log_write(level, text.c_str());
+    }
 }
 
 template <typename... Args>

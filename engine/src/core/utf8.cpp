@@ -2,12 +2,44 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstring>
+#include <ranges>
+#include <span>
 #include <string_view>
 
 namespace manotete::engine::core {
 namespace {
 constexpr std::string_view ascii_space_chars = " \t\n\r\v\f";
+
+std::size_t step_view(std::string_view stream) {
+    if (stream.empty()) {
+        return 1;
+    }
+
+    const auto lead = static_cast<unsigned char>(stream.front());
+    std::size_t length = 1;
+
+    if (lead >= 0xF0u) {
+        length = 4;
+    } else if (lead >= 0xE0u) {
+        length = 3;
+    } else if (lead >= 0xC0u) {
+        length = 2;
+    }
+
+    const std::string_view tail = stream.substr(1, length - 1);
+
+    if (tail.size() < length - 1) {
+        return 1;
+    }
+
+    for (const char unit : tail) {
+        if ((static_cast<unsigned char>(unit) & 0xC0u) != 0x80u) {
+            return 1;
+        }
+    }
+
+    return length;
+}
 } // namespace
 
 std::size_t utf8_next(std::string_view text, std::size_t offset) {
@@ -18,7 +50,7 @@ std::size_t utf8_next(std::string_view text, std::size_t offset) {
     ++offset;
 
     while (offset < text.size() &&
-           (static_cast<unsigned char>(text[offset]) & 0xC0u) == 0x80u) {
+           (static_cast<unsigned char>(text.at(offset)) & 0xC0u) == 0x80u) {
         ++offset;
     }
 
@@ -33,7 +65,7 @@ std::size_t utf8_previous(std::string_view text, std::size_t offset) {
     --offset;
 
     while (offset > 0 &&
-           (static_cast<unsigned char>(text[offset]) & 0xC0u) == 0x80u) {
+           (static_cast<unsigned char>(text.at(offset)) & 0xC0u) == 0x80u) {
         --offset;
     }
 
@@ -41,25 +73,7 @@ std::size_t utf8_previous(std::string_view text, std::size_t offset) {
 }
 
 std::size_t utf8_step(const char *text) {
-    const auto lead = static_cast<unsigned char>(text[0]);
-    std::size_t length = 1;
-
-    if (lead >= 0xF0u) {
-        length = 4;
-    } else if (lead >= 0xE0u) {
-        length = 3;
-    } else if (lead >= 0xC0u) {
-        length = 2;
-    }
-
-    for (std::size_t index = 1; index < length; ++index) {
-        if (text[index] == '\0' ||
-            (static_cast<unsigned char>(text[index]) & 0xC0u) != 0x80u) {
-            return 1;
-        }
-    }
-
-    return length;
+    return step_view(std::string_view{text});
 }
 
 utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
@@ -67,7 +81,7 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
         return {};
     }
 
-    const auto lead = static_cast<unsigned char>(text[offset]);
+    const auto lead = static_cast<unsigned char>(text.at(offset));
     std::size_t length = 0;
     char32_t code = 0;
 
@@ -93,7 +107,7 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
 
     for (std::size_t index = 1; index < length; ++index) {
         const auto continuation =
-            static_cast<unsigned char>(text[offset + index]);
+            static_cast<unsigned char>(text.at(offset + index));
 
         if ((continuation & 0xC0u) != 0x80u) {
             return {.code = U'\uFFFD', .length = 1};
@@ -124,10 +138,10 @@ std::size_t utf8_count(const char *text) {
     }
 
     std::size_t count = 0;
-    std::size_t offset = 0;
+    std::string_view stream{text};
 
-    while (text[offset] != '\0') {
-        offset += utf8_step(text + offset);
+    while (!stream.empty()) {
+        stream = stream.substr(step_view(stream));
         ++count;
     }
 
@@ -140,7 +154,8 @@ void utf8_prefix(const char *text, std::size_t count, char *out,
         return;
     }
 
-    out[0] = '\0';
+    std::span<char> destination{out, capacity};
+    destination.front() = '\0';
 
     if (text == nullptr) {
         return;
@@ -148,20 +163,24 @@ void utf8_prefix(const char *text, std::size_t count, char *out,
 
     std::size_t written = 0;
     std::size_t index = 0;
+    std::string_view stream{text};
 
-    while (index < count && text[written] != '\0') {
-        const std::size_t step = utf8_step(text + written);
+    while (index < count && !stream.empty()) {
+        const std::size_t step = step_view(stream);
 
         if (written + step >= capacity) {
             break;
         }
 
         written += step;
+        stream = stream.substr(step);
         ++index;
     }
 
-    std::memcpy(out, text, written);
-    out[written] = '\0';
+    const std::string_view source{text, written};
+
+    std::ranges::copy(source, destination.begin());
+    destination.subspan(written).front() = '\0';
 }
 
 std::size_t utf8_byte_at(std::string_view text, std::size_t index) {

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <exception>
 #include <memory>
+#include <utility>
 
 #include "manotete/inference/cancel.h"
 #include "manotete/inference/log.h"
@@ -17,7 +18,7 @@ result_type guard_boundary(body_type &&body, manotete_log_stage cancelled_stage,
                            manotete_log_stage failed_stage,
                            result_type failure) {
     try {
-        return body();
+        return std::forward<body_type>(body)();
     } catch (const manotete::inference::cancelled_error &) {
         manotete::inference::log_record(manotete_log_level::Info,
                                         cancelled_stage);
@@ -42,7 +43,7 @@ template <typename result_type, typename body_type>
 result_type guard_boundary(body_type &&body, manotete_log_stage failed_stage,
                            result_type failure) {
     try {
-        return body();
+        return std::forward<body_type>(body)();
     } catch (const std::exception &) {
         manotete::inference::log_record(manotete_log_level::Error,
                                         failed_stage);
@@ -71,4 +72,7 @@ void manotete_inference_destroy(manotete_inference *inference) {
     }
 }
 
+// The dll hands malloc-ed buffers out through its C ABI, so this entry
+// releases them across the module boundary.
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory,cppcoreguidelines-no-malloc)
 void manotete_inference_free(void *memory) { std::free(memory); }

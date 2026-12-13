@@ -84,6 +84,8 @@ class stream {
 
     stream(const stream &) = delete;
     stream &operator=(const stream &) = delete;
+    stream(stream &&) = delete;
+    stream &operator=(stream &&) = delete;
 
     /** Reads `size` bytes at `offset`; false on a short or failed read, and the
         handle stays usable for another offset afterwards. */

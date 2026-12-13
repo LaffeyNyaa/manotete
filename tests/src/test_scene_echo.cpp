@@ -37,13 +37,13 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
             created.scene_add("hall",
                               {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
-            created.scenes[0].indoor_echo = true;
+            created.scenes.at(0).indoor_echo = true;
             std::ignore = user_store.map_save(created);
         }
 
         store user_store(temp.path());
-        REQUIRE(user_store.maps()[0].scenes[0].indoor_echo);
-        REQUIRE_FALSE(user_store.maps()[0].scenes[1].indoor_echo);
+        REQUIRE(user_store.maps().at(0).scenes.at(0).indoor_echo);
+        REQUIRE_FALSE(user_store.maps().at(0).scenes.at(1).indoor_echo);
     }
 
     SECTION("a map json without indoor_echo defaults it to false") {
@@ -56,8 +56,8 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
                    R"({"name":"大厅","indoor_echo":true}]})");
 
         store user_store(temp.path());
-        REQUIRE_FALSE(user_store.maps()[0].scenes[0].indoor_echo);
-        REQUIRE(user_store.maps()[0].scenes[1].indoor_echo);
+        REQUIRE_FALSE(user_store.maps().at(0).scenes.at(0).indoor_echo);
+        REQUIRE(user_store.maps().at(0).scenes.at(1).indoor_echo);
     }
 
     SECTION("a map package carries indoor_echo") {
@@ -77,7 +77,7 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
             level.scene_add("hall",
                             {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
-            level.scenes[0].indoor_echo = true;
+            level.scenes.at(0).indoor_echo = true;
             std::ignore = source.map_save(level);
             REQUIRE(export_map(source, level, package_path).ok);
         }
@@ -87,7 +87,7 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
         REQUIRE(import_map(target, package_path, false, imported_id).ok);
         const auto index = target.map_reload(imported_id);
         REQUIRE(index != SIZE_MAX);
-        REQUIRE(target.maps()[index].scenes[0].indoor_echo);
-        REQUIRE_FALSE(target.maps()[index].scenes[1].indoor_echo);
+        REQUIRE(target.maps().at(index).scenes.at(0).indoor_echo);
+        REQUIRE_FALSE(target.maps().at(index).scenes.at(1).indoor_echo);
     }
 }

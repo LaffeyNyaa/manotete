@@ -51,6 +51,8 @@ class export_job {
 
     export_job(const export_job &) = delete;
     export_job &operator=(const export_job &) = delete;
+    export_job(export_job &&) = delete;
+    export_job &operator=(export_job &&) = delete;
 
     /** Snapshot the script data and start the audio worker and the offscreen
         preview; call once when the user confirms the settings. */

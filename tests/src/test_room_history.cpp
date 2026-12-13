@@ -90,9 +90,9 @@ TEST_CASE("room history merges a run and splits it on a marker change",
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 2);
-        REQUIRE_FALSE(target.history[0].bot);
-        REQUIRE(target.history[1].voiced);
-        REQUIRE(target.history[1].utterances.empty());
+        REQUIRE_FALSE(target.history.at(0).bot);
+        REQUIRE(target.history.at(1).voiced);
+        REQUIRE(target.history.at(1).utterances.empty());
     }
 
     SECTION("live voiced utterances merge and keep every id") {
@@ -115,7 +115,7 @@ TEST_CASE("room history merges a run and splits it on a marker change",
         handle_chat(target, 2, "spoken", 7);
         handle_chat(target, 2, "silent");
         REQUIRE(target.history.size() == 2);
-        REQUIRE_FALSE(target.history[1].voiced);
+        REQUIRE_FALSE(target.history.at(1).voiced);
         REQUIRE(target.dialog_bot);
         handle_chat(target, 1, "welcome");
         REQUIRE_FALSE(target.dialog_bot);

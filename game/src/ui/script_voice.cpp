@@ -71,7 +71,7 @@ make_job(core::state &game, const data::script_document &script,
          std::size_t scene_index, std::size_t line_index,
          const std::shared_ptr<std::atomic<bool>> &cancelled) {
     const data::script_line &line =
-        script.scenes[scene_index].lines[line_index];
+        script.scenes.at(scene_index).lines.at(line_index);
 
     const std::string voice_name =
         data::script_voice_name(scene_index, line_index);
@@ -213,13 +213,13 @@ bool store_finished_line(data::script_document *script, const voice_job &job) {
     }
 
     std::vector<data::script_line> &lines =
-        script->scenes[job.scene_index].lines;
+        script->scenes.at(job.scene_index).lines;
 
     if (job.line_index >= lines.size() || job.error != failure::None) {
         return false;
     }
 
-    data::script_line &line = lines[job.line_index];
+    data::script_line &line = lines.at(job.line_index);
 
     line.voice = job.voice_rel;
     line.voice_ready = true;
@@ -259,7 +259,7 @@ void collect_finished(core::state &game, job_manager &state,
     const std::size_t index = current_script(game);
 
     data::script_document *script = index < game.data->scripts().size()
-                                        ? &game.data->scripts()[index]
+                                        ? &game.data->scripts().at(index)
                                         : nullptr;
 
     bool changed = false;
@@ -298,10 +298,10 @@ void generate(core::state &game, const script_line_target &target) {
         return;
     }
 
-    const data::script_document &script = game.data->scripts()[index];
+    const data::script_document &script = game.data->scripts().at(index);
 
     if (scene_index >= script.scenes.size() ||
-        line_index >= script.scenes[scene_index].lines.size()) {
+        line_index >= script.scenes.at(scene_index).lines.size()) {
         return;
     }
 
@@ -321,17 +321,17 @@ void generate_all(core::state &game) {
         return;
     }
 
-    const data::script_document &script = game.data->scripts()[index];
+    const data::script_document &script = game.data->scripts().at(index);
     std::vector<std::pair<std::size_t, std::size_t>> pending;
 
     for (std::size_t scene_index = 0; scene_index < script.scenes.size();
          ++scene_index) {
         const std::vector<data::script_line> &lines =
-            script.scenes[scene_index].lines;
+            script.scenes.at(scene_index).lines;
 
         for (std::size_t line_index = 0; line_index < lines.size();
              ++line_index) {
-            if (line_can_generate(game, lines[line_index])) {
+            if (line_can_generate(game, lines.at(line_index))) {
                 pending.emplace_back(scene_index, line_index);
             }
         }
@@ -360,14 +360,16 @@ void remove(core::state &game, const script_line_target &target) {
         return;
     }
 
-    data::script_document &script = game.data->scripts()[index];
+    data::script_document &script = game.data->scripts().at(index);
 
     if (scene_index >= script.scenes.size() ||
-        line_index >= script.scenes[scene_index].lines.size()) {
+        line_index >= script.scenes.at(scene_index).lines.size()) {
         return;
     }
 
-    data::script_line &line = script.scenes[scene_index].lines[line_index];
+    data::script_line &line =
+        script.scenes.at(scene_index).lines.at(line_index);
+
     const std::string voice = line.voice;
 
     line.voice.clear();

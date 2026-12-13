@@ -23,8 +23,10 @@ template <typename Interface> const IID &iid_of() {
 bool vram_adapter(IDXGIAdapter1 **out_adapter) {
     IDXGIFactory1 *factory = nullptr;
 
-    if (CreateDXGIFactory1(iid_of<IDXGIFactory1>(),
-                           reinterpret_cast<void **>(&factory)) != S_OK) {
+    if (CreateDXGIFactory1(
+            iid_of<IDXGIFactory1>(),
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+            reinterpret_cast<void **>(&factory)) != S_OK) {
         return false;
     }
 
@@ -92,8 +94,10 @@ std::optional<vram> probe_vram() {
     std::size_t free_bytes = total_bytes;
     IDXGIAdapter3 *adapter3 = nullptr;
 
-    if (adapter->QueryInterface(iid_of<IDXGIAdapter3>(),
-                                reinterpret_cast<void **>(&adapter3)) == S_OK) {
+    if (adapter->QueryInterface(
+            iid_of<IDXGIAdapter3>(),
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+            reinterpret_cast<void **>(&adapter3)) == S_OK) {
         DXGI_QUERY_VIDEO_MEMORY_INFO info;
 
         if (adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL,

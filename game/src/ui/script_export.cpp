@@ -57,6 +57,8 @@ struct interactivity_scope {
 
     interactivity_scope(const interactivity_scope &) = delete;
     interactivity_scope &operator=(const interactivity_scope &) = delete;
+    interactivity_scope(interactivity_scope &&) = delete;
+    interactivity_scope &operator=(interactivity_scope &&) = delete;
 };
 
 constexpr int resolution_count = 6;
@@ -105,7 +107,7 @@ std::string sanitize_name(std::string_view name) {
 std::string export_root(core::state &game) {
     const char *videos = SDL_GetUserFolder(SDL_FOLDER_VIDEOS);
 
-    if (videos != nullptr && videos[0] != '\0') {
+    if (videos != nullptr && *videos != '\0') {
         return videos;
     }
 
@@ -151,12 +153,12 @@ class option_label_cache {
         cached_.resolutions.reserve(resolution_count);
         cached_.frame_rates.reserve(frame_rate_count);
 
-        std::ranges::transform(resolutions,
-                               std::back_inserter(cached_.resolutions),
-                               [](const std::array<int, 2> &size) {
-                                   return engine::i18n::format(
-                                       key::videoExportSize, size[0], size[1]);
-                               });
+        std::ranges::transform(
+            resolutions, std::back_inserter(cached_.resolutions),
+            [](const std::array<int, 2> &size) {
+                return engine::i18n::format(key::videoExportSize, size.at(0),
+                                            size.at(1));
+            });
 
         std::ranges::transform(
             frame_rates, std::back_inserter(cached_.frame_rates),
@@ -202,9 +204,9 @@ void start_export(core::state &game, video_export_session &session) {
 
     video::export_job::settings chosen;
     chosen.path = session.path;
-    chosen.width = resolutions[resolution_index][0];
-    chosen.height = resolutions[resolution_index][1];
-    chosen.frame_rate = frame_rates[frame_rate_index];
+    chosen.width = resolutions.at(resolution_index).at(0);
+    chosen.height = resolutions.at(resolution_index).at(1);
+    chosen.frame_rate = frame_rates.at(frame_rate_index);
     dismiss_settings(session);
     session.progress.current = 0.0f;
     session.progress.target = 1.0f;

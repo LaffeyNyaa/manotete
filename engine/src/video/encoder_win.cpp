@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <ranges>
+#include <span>
 #include <string>
 
 #include "manotete/engine/video/encoder_platform.h"
@@ -39,6 +42,8 @@ template <typename type> class com_ptr {
     com_ptr() = default;
     com_ptr(const com_ptr &) = delete;
     com_ptr &operator=(const com_ptr &) = delete;
+    com_ptr(com_ptr &&) = delete;
+    com_ptr &operator=(com_ptr &&) = delete;
 
     ~com_ptr() { reset(); }
 
@@ -64,16 +69,27 @@ template <typename type> class com_ptr {
     type *pointer_ = nullptr;
 };
 
-std::once_flag mf_start_flag;
-HRESULT mf_start_status = E_FAIL;
+/** Media Foundation startup is process-wide, so its one-shot status lives in a
+    state class rather than a file-scope variable. */
+class foundation_state {
+  public:
+    static foundation_state &instance() {
+        static foundation_state state;
+        return state;
+    }
 
-bool media_foundation_ready() {
-    std::call_once(mf_start_flag, [] {
-        mf_start_status = MFStartup(MF_VERSION, MFSTARTUP_FULL);
-    });
+    bool ready() {
+        std::call_once(start_flag_, [this] {
+            start_status_ = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+        });
 
-    return SUCCEEDED(mf_start_status);
-}
+        return SUCCEEDED(start_status_);
+    }
+
+  private:
+    std::once_flag start_flag_;
+    HRESULT start_status_ = E_FAIL;
+};
 
 /** Media Foundation needs COM on the calling thread, which is a worker thread
     the game creates and the encoder does not own. */
@@ -89,6 +105,8 @@ class com_apartment {
 
     com_apartment(const com_apartment &) = delete;
     com_apartment &operator=(const com_apartment &) = delete;
+    com_apartment(com_apartment &&) = delete;
+    com_apartment &operator=(com_apartment &&) = delete;
 
     [[nodiscard]] bool usable() const {
         return SUCCEEDED(result_) || result_ == RPC_E_CHANGED_MODE;
@@ -169,11 +187,18 @@ bool write_timed_sample(IMFSinkWriter *writer, DWORD stream, IMFSample *sample,
 
 class windows_encoder final : public platform_encoder {
   public:
+    windows_encoder() = default;
+
     ~windows_encoder() override {
         if (!finished_ && !cancelled_) {
             cancel();
         }
     }
+
+    windows_encoder(const windows_encoder &) = delete;
+    windows_encoder &operator=(const windows_encoder &) = delete;
+    windows_encoder(windows_encoder &&) = delete;
+    windows_encoder &operator=(windows_encoder &&) = delete;
 
     bool open(const encoder::config &settings) override;
     bool write_video(const std::uint8_t *rgba) override;
@@ -217,7 +242,7 @@ bool windows_encoder::open(const encoder::config &settings) {
     frame_rate_ = settings.frame_rate;
     path_ = settings.path;
 
-    if (!com_ready() || !media_foundation_ready()) {
+    if (!com_ready() || !foundation_state::instance().ready()) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -251,11 +276,21 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
         return fail(encoder_error::VideoFailed);
     }
 
-    for (std::size_t index = 0; index < pixel_count; ++index) {
-        destination[(index * 4) + 0] = rgba[(index * 4) + 2];
-        destination[(index * 4) + 1] = rgba[(index * 4) + 1];
-        destination[(index * 4) + 2] = rgba[(index * 4) + 0];
-        destination[(index * 4) + 3] = rgba[(index * 4) + 3];
+    const std::span<const std::uint8_t> source{rgba, pixel_count * 4};
+    const std::span<std::uint8_t> target{destination, pixel_count * 4};
+
+    for (std::size_t pixel = 0; pixel < pixel_count; ++pixel) {
+        std::array<std::uint8_t, 4> texel{};
+        std::ranges::copy(source.subspan(pixel * 4, 4), texel.begin());
+
+        const std::array swapped = {
+            texel.at(2),
+            texel.at(1),
+            texel.at(0),
+            texel.at(3),
+        };
+
+        std::ranges::copy(swapped, target.subspan(pixel * 4, 4).begin());
     }
 
     com_ptr<IMFSample> sample;
@@ -290,6 +325,7 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
     }
 
     std::size_t offset = 0;
+    const std::span<const std::int16_t> samples{pcm, frames};
 
     while (offset < frames) {
         const std::size_t chunk = std::min(frames - offset, audio_chunk_frames);
@@ -304,7 +340,10 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
             return fail(encoder_error::AudioFailed);
         }
 
-        std::memcpy(destination, pcm + (offset * audio_channels), byte_count);
+        const std::span chunk_samples =
+            samples.subspan(offset * audio_channels);
+
+        std::memcpy(destination, chunk_samples.data(), byte_count);
 
         com_ptr<IMFSample> sample;
 

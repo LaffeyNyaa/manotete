@@ -15,11 +15,18 @@ namespace manotete::engine::gpu {
     that draws the UI onto them. */
 class d3d11_backend final : public backend {
   public:
+    d3d11_backend() = default;
+
     ~d3d11_backend() override {
         output_.unbind_frame();
         states_.shutdown();
         output_.release_device();
     }
+
+    d3d11_backend(const d3d11_backend &) = delete;
+    d3d11_backend &operator=(const d3d11_backend &) = delete;
+    d3d11_backend(d3d11_backend &&) = delete;
+    d3d11_backend &operator=(d3d11_backend &&) = delete;
 
     bool create(state &frame_state, SDL_Window *window, bool vsync) override {
         if (!output_.create(window, vsync)) {

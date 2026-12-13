@@ -2,7 +2,7 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdio>
+#include <format>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -139,10 +139,11 @@ void store_text(char *data, std::size_t capacity, std::string_view value);
 template <typename... Args>
 void store_formatted(char *data, std::size_t capacity, std::string_view format,
                      Args... args) {
-    const std::string pattern{format};
-
-    if (std::snprintf(data, capacity, pattern.c_str(), args...) < 0) {
-        data[0] = '\0';
+    try {
+        store_text(data, capacity,
+                   std::vformat(format, std::make_format_args(args...)));
+    } catch (const std::format_error &) {
+        *data = '\0';
     }
 }
 

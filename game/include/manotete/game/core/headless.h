@@ -37,6 +37,8 @@ class headless_server {
 
     headless_server(const headless_server &) = delete;
     headless_server &operator=(const headless_server &) = delete;
+    headless_server(headless_server &&) = delete;
+    headless_server &operator=(headless_server &&) = delete;
 
     /** Resolves the saved options and the requested map, then starts the room;
         false after logging the localized reason when it cannot start. */

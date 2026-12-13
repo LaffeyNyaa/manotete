@@ -15,6 +15,8 @@ class tokenizer {
 
     tokenizer(const tokenizer &) = delete;
     tokenizer &operator=(const tokenizer &) = delete;
+    tokenizer(tokenizer &&) = delete;
+    tokenizer &operator=(tokenizer &&) = delete;
 
     [[nodiscard]] std::uint32_t vocab_size() const;
     [[nodiscard]] std::int64_t bos_id() const;

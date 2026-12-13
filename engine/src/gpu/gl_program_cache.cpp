@@ -1,10 +1,10 @@
 #include "manotete/engine/gpu/gl_program_cache.h"
 
-#include <cinttypes>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -22,6 +22,31 @@
 namespace manotete::engine::gpu {
 namespace {
 constexpr const char *shader_cache_format = "manoteteglsl2";
+
+/** Reads one whitespace-separated integer from the front of `source`, advancing
+    it past the consumed digits; the cache metadata is machine-written, so a
+    malformed line is simply treated as a miss. */
+template <typename Number>
+bool read_number(std::string_view &source, Number &value, int base) {
+    const std::size_t start = source.find_first_not_of(" \t\n\r");
+
+    if (start == std::string_view::npos) {
+        return false;
+    }
+
+    const char *const first = source.data() + start;
+    const char *const last = source.data() + source.size();
+    const auto result = std::from_chars(first, last, value, base);
+
+    if (result.ec != std::errc{}) {
+        return false;
+    }
+
+    source = std::string_view(result.ptr,
+                              static_cast<std::size_t>(last - result.ptr));
+
+    return true;
+}
 } // namespace
 
 struct gl_program_cache::impl {
@@ -75,11 +100,17 @@ bool gl_program_cache::impl::read_meta(std::uint64_t identity,
 
     std::uint64_t stored = 0;
 
-    const std::string pattern =
-        std::string(shader_cache_format) + " %" SCNx64 " %u %d";
+    std::string_view rest{meta};
+    const std::string_view marker{shader_cache_format};
 
-    if (std::sscanf(meta.c_str(), pattern.c_str(), &stored, &format, &length) !=
-        3) {
+    if (!rest.starts_with(marker)) {
+        return false;
+    }
+
+    rest = rest.substr(marker.size());
+
+    if (!read_number(rest, stored, 16) || !read_number(rest, format, 10) ||
+        !read_number(rest, length, 10)) {
         return false;
     }
 
@@ -171,11 +202,9 @@ void gl_program_cache::impl::store(gl::functions &api, std::uint32_t program) {
         return;
     }
 
-    char meta[128];
-
-    std::snprintf(meta, sizeof(meta), "%s %016llx %u %d\n", shader_cache_format,
-                  static_cast<unsigned long long>(fingerprint(api)), format,
-                  written);
+    const std::string meta =
+        std::format("{} {:016x} {} {}\n", shader_cache_format, fingerprint(api),
+                    format, written);
 
     platform::file::write_text(platform::file::join(directory, "program.meta"),
                                meta);

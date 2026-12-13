@@ -143,12 +143,12 @@ void swiglu(gpu::device &device, gpu::buffer_id gate, gpu::buffer_id up,
 
 gpu::buffer_id x_slot(gpu::device &device, pass_state &pass, std::uint32_t slot,
                       std::uint32_t rows, std::uint32_t n_embd) {
-    if (pass.x[slot] == 0) {
-        pass.x[slot] = device.arena_alloc(static_cast<std::size_t>(rows) *
-                                              n_embd * sizeof(float),
-                                          gpu::buffer_owner::Translation);
+    if (pass.x.at(slot) == 0) {
+        pass.x.at(slot) = device.arena_alloc(static_cast<std::size_t>(rows) *
+                                                 n_embd * sizeof(float),
+                                             gpu::buffer_owner::Translation);
     }
 
-    return pass.x[slot];
+    return pass.x.at(slot);
 }
 } // namespace manotete::inference::translate

@@ -26,31 +26,37 @@ constexpr const char *kind_unknown = "unknown";
 
 json player_to_json(const net::message_player &player) {
     json item;
-    item["id"] = player.id;
-    item["resource_owner"] = player.resource_owner;
-    item["stand"] = player.stand;
-    item["expression"] = player.expression;
-    item["scene"] = player.scene;
-    item["ping"] = player.ping;
-    item["in_game"] = static_cast<int>(player.in_game);
-    item["joined"] = static_cast<int>(player.joined);
-    item["synced"] = static_cast<int>(player.synced);
+    item.update({{"id", player.id}});
+    item.update({{"resource_owner", player.resource_owner}});
+    item.update({{"stand", player.stand}});
+    item.update({{"expression", player.expression}});
+    item.update({{"scene", player.scene}});
+    item.update({{"ping", player.ping}});
+    item.update({{"in_game", static_cast<int>(player.in_game)}});
+    item.update({{"joined", static_cast<int>(player.joined)}});
+    item.update({{"synced", static_cast<int>(player.synced)}});
 
-    item["nickname"] = std::string(net::wire_text(player.nickname));
+    item.update({{"nickname", std::string(net::wire_text(player.nickname))}});
 
-    item["character_id"] = std::string(net::wire_text(player.character_id));
+    item.update(
+        {{"character_id", std::string(net::wire_text(player.character_id))}});
 
-    item["character_name"] = std::string(net::wire_text(player.character_name));
+    const std::string character_name =
+        std::string(net::wire_text(player.character_name));
 
-    item["color"] = json::array({
-        static_cast<int>(player.color[0]),
-        static_cast<int>(player.color[1]),
-        static_cast<int>(player.color[2]),
+    item.update({{"character_name", character_name}});
+
+    const json color = json::array({
+        static_cast<int>(player.color.at(0)),
+        static_cast<int>(player.color.at(1)),
+        static_cast<int>(player.color.at(2)),
     });
 
-    item["virtual_role"] = static_cast<int>(player.virtual_role);
-    item["observer"] = static_cast<int>(player.observer);
-    item["bot"] = static_cast<int>(player.bot);
+    item.update({{"color", color}});
+
+    item.update({{"virtual_role", static_cast<int>(player.virtual_role)}});
+    item.update({{"observer", static_cast<int>(player.observer)}});
+    item.update({{"bot", static_cast<int>(player.bot)}});
     return item;
 }
 
@@ -88,7 +94,7 @@ bool player_from_json(const json &value, net::message_player &out) {
         color != value.end() && color->is_array()) {
         for (std::size_t channel = 0; channel < 3 && channel < color->size();
              ++channel) {
-            player.color[channel] = fields::byte_value((*color)[channel]);
+            player.color.at(channel) = fields::byte_value((*color).at(channel));
         }
     }
 
@@ -105,16 +111,16 @@ json room_to_json(const room_event &value) {
 
     json root;
 
-    root["room_name"] = std::string(net::wire_text(state.room_name));
+    root.update({{"room_name", std::string(net::wire_text(state.room_name))}});
 
-    root["map_id"] = std::string(net::wire_text(state.map_id));
+    root.update({{"map_id", std::string(net::wire_text(state.map_id))}});
 
-    root["map_name"] = std::string(net::wire_text(state.map_name));
+    root.update({{"map_name", std::string(net::wire_text(state.map_name))}});
 
-    root["capacity"] = state.capacity;
-    root["count"] = state.count;
-    root["voice_synthesis"] = state.voice_synthesis != 0;
-    root["voice_translation"] = state.voice_translation != 0;
+    root.update({{"capacity", state.capacity}});
+    root.update({{"count", state.count}});
+    root.update({{"voice_synthesis", state.voice_synthesis != 0}});
+    root.update({{"voice_translation", state.voice_translation != 0}});
 
     const std::size_t count = static_cast<std::size_t>(std::min<std::uint64_t>(
         state.count, static_cast<std::uint64_t>(net::max_players)));
@@ -122,14 +128,14 @@ json room_to_json(const room_event &value) {
     json players = json::array();
 
     for (std::size_t index = 0; index < count; ++index) {
-        players.push_back(player_to_json(state.players[index]));
+        players.push_back(player_to_json(state.players.at(index)));
     }
 
-    root["players"] = std::move(players);
-    root["voice_online"] = state.voice_online != 0;
-    root["mt_online"] = state.mt_online != 0;
-    root["voice_fish"] = state.voice_fish != 0;
-    root["voice_tone"] = state.voice_tone != 0;
+    root.update({{"players", std::move(players)}});
+    root.update({{"voice_online", state.voice_online != 0}});
+    root.update({{"mt_online", state.mt_online != 0}});
+    root.update({{"voice_fish", state.voice_fish != 0}});
+    root.update({{"voice_tone", state.voice_tone != 0}});
     return root;
 }
 
@@ -189,7 +195,7 @@ bool room_from_json(const json &root, room_event &out) {
     const std::size_t encoded = std::min(array->size(), players);
 
     for (std::size_t index = 0; index < encoded; ++index) {
-        if (!player_from_json((*array)[index], state.players[index])) {
+        if (!player_from_json((*array).at(index), state.players.at(index))) {
             return false;
         }
     }
@@ -255,52 +261,52 @@ bool voice_status_from_json(const json &root, voice_status_event &out) {
 
 std::string encode_event(const event &value) {
     json root;
-    root["t"] = value.time_ms;
+    root.update({{"t", value.time_ms}});
 
     switch (value.kind) {
     case event_kind::Room: {
-        root["k"] = kind_room;
+        root.update({{"k", kind_room}});
         root.update(room_to_json(value.room));
         break;
     }
 
     case event_kind::Chat: {
-        root["k"] = kind_chat;
-        root["speaker"] = value.chat.speaker;
-        root["scene"] = value.chat.scene;
-        root["utterance"] = value.chat.utterance;
-        root["preset_voiced"] = value.chat.preset_voiced;
-        root["text"] = value.chat.text;
+        root.update({{"k", kind_chat}});
+        root.update({{"speaker", value.chat.speaker}});
+        root.update({{"scene", value.chat.scene}});
+        root.update({{"utterance", value.chat.utterance}});
+        root.update({{"preset_voiced", value.chat.preset_voiced}});
+        root.update({{"text", value.chat.text}});
         break;
     }
 
     case event_kind::Voice: {
-        root["k"] = kind_voice;
-        root["speaker"] = value.voice.speaker;
-        root["scene"] = value.voice.scene;
-        root["utterance"] = value.voice.utterance;
-        root["start_ms"] = value.voice.start_ms;
-        root["duration_ms"] = value.voice.duration_ms;
-        root["file"] = value.voice.file;
+        root.update({{"k", kind_voice}});
+        root.update({{"speaker", value.voice.speaker}});
+        root.update({{"scene", value.voice.scene}});
+        root.update({{"utterance", value.voice.utterance}});
+        root.update({{"start_ms", value.voice.start_ms}});
+        root.update({{"duration_ms", value.voice.duration_ms}});
+        root.update({{"file", value.voice.file}});
         break;
     }
 
     case event_kind::VoiceStatus: {
-        root["k"] = kind_voice_status;
-        root["speaker"] = value.status.speaker;
-        root["scene"] = value.status.scene;
-        root["phase"] = value.status.phase;
+        root.update({{"k", kind_voice_status}});
+        root.update({{"speaker", value.status.speaker}});
+        root.update({{"scene", value.status.scene}});
+        root.update({{"phase", value.status.phase}});
         break;
     }
 
     case event_kind::Music: {
-        root["k"] = kind_music;
-        root["index"] = value.music.index;
+        root.update({{"k", kind_music}});
+        root.update({{"index", value.music.index}});
         break;
     }
 
     case event_kind::Unknown: {
-        root["k"] = kind_unknown;
+        root.update({{"k", kind_unknown}});
         break;
     }
     }

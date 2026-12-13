@@ -18,7 +18,7 @@ void copy_term_text(std::span<char> destination, const std::string &text) {
     const std::size_t length = std::min(text.size(), destination.size() - 1);
 
     std::memcpy(destination.data(), text.data(), length);
-    destination[length] = '\0';
+    destination.subspan(length, 1).front() = '\0';
 }
 
 void log_trampoline([[maybe_unused]] void *userdata, manotete_log_level level,
@@ -34,9 +34,7 @@ bool cancel_trampoline(void *userdata) {
     return cancelled != nullptr ? (*cancelled)() : false;
 }
 
-void *cancel_userdata(const std::function<bool()> &cancelled) {
-    return const_cast<std::function<bool()> *>(&cancelled);
-}
+void *cancel_userdata(std::function<bool()> &cancelled) { return &cancelled; }
 
 std::string locate(const char *relative) {
     const char *base = SDL_GetBasePath();

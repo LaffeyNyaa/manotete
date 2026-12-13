@@ -1,4 +1,4 @@
-#include <algorithm>
+﻿#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <string>
@@ -73,11 +73,11 @@ package_result write_package(const std::string &output_path,
     }
 
     json manifest;
-    manifest["version"] = package_detail::version;
-    manifest["kind"] = identity.kind_text;
-    manifest["id"] = identity.id;
-    manifest["name"] = identity.name;
-    manifest["assets"] = std::move(listed);
+    manifest.update({{"version", package_detail::version}});
+    manifest.update({{"kind", identity.kind_text}});
+    manifest.update({{"id", identity.id}});
+    manifest.update({{"name", identity.name}});
+    manifest.update({{"assets", std::move(listed)}});
 
     entries.insert(entries.begin(),
                    {

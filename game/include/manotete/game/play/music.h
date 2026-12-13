@@ -28,6 +28,8 @@ class music_director {
     ~music_director();
     music_director(const music_director &) = delete;
     music_director &operator=(const music_director &) = delete;
+    music_director(music_director &&) = delete;
+    music_director &operator=(music_director &&) = delete;
 
     /** Reconciles the scene and the authoritative global index with playback.
         `scene` may be negative; `advance_at_end` is set only where this machine

@@ -1,6 +1,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <span>
 
 #include "manotete/inference/ops/attention.h"
 #include "manotete/inference/ops/matmul.h"
@@ -19,7 +21,9 @@ int final_cpu(model_state &state, const float *x, std::size_t rows) {
 
     ops::rms_norm(
         ops::rms_norm_inputs{
-            .x = x + ((rows - 1) * state.n_embd),
+            .x = std::next(
+                x, static_cast<std::ptrdiff_t>(
+                       (rows - 1) * static_cast<std::size_t>(state.n_embd))),
             .weight = state.output_norm.data(),
         },
         ops::norm_shape{
@@ -94,8 +98,8 @@ forward_scratch alloc_scratch(ops::arena &memory, std::uint32_t rows,
 
 /** Block inputs that stay the same while every layer runs. */
 struct block_inputs {
-    const forward_scratch &scratch;
-    const std::array<std::int32_t, batch_tokens> &positions;
+    const forward_scratch *scratch;
+    const std::array<std::int32_t, batch_tokens> *positions;
     std::uint32_t rows;
     std::uint32_t kv_dim;
 };
@@ -104,9 +108,9 @@ struct block_inputs {
 int forward_block_cpu(model_state &state, const block_inputs &in,
                       std::uint32_t l) {
     ops::arena &memory = state.arena;
-    const forward_scratch &scratch = in.scratch;
+    const forward_scratch &scratch = *in.scratch;
     const std::uint32_t rows = in.rows;
-    const model::transformer_block &layer = state.layers[l];
+    const model::transformer_block &layer = state.layers.at(l);
 
     ops::rms_norm(
         ops::rms_norm_inputs{
@@ -157,11 +161,11 @@ int forward_block_cpu(model_state &state, const block_inputs &in,
                      },
                      scratch.v);
 
-    if (ops::rope_1d(scratch.q, in.positions.data(),
+    if (ops::rope_1d(scratch.q, in.positions->data(),
                      static_cast<int>(state.n_head), static_cast<int>(rows),
                      static_cast<int>(state.head_dim), state.rope_freq_base,
                      memory) != 0 ||
-        ops::rope_1d(scratch.k, in.positions.data(),
+        ops::rope_1d(scratch.k, in.positions->data(),
                      static_cast<int>(state.n_kv_head), static_cast<int>(rows),
                      static_cast<int>(state.head_dim), state.rope_freq_base,
                      memory) != 0) {
@@ -192,13 +196,13 @@ int forward_block_cpu(model_state &state, const block_inputs &in,
         },
         scratch.kn);
 
-    if (state.caches[l].append(scratch.kn, scratch.v, static_cast<int>(rows)) !=
-        0) {
+    if (state.caches.at(l).append(scratch.kn, scratch.v,
+                                  static_cast<int>(rows)) != 0) {
         return -2;
     }
 
     if (ops::attention_kv(
-            state.caches[l], scratch.qn, static_cast<int>(state.n_head),
+            state.caches.at(l), scratch.qn, static_cast<int>(state.n_head),
             static_cast<int>(rows), scratch.attended, memory) != 0) {
         return -4;
     }
@@ -218,8 +222,8 @@ int forward_block_cpu(model_state &state, const block_inputs &in,
         return -4;
     }
 
-    ops::add(scratch.x, scratch.delta, static_cast<int>(rows * state.n_embd),
-             scratch.x);
+    ops::add(ops::pair_inputs{.a = scratch.x, .b = scratch.delta},
+             static_cast<int>(rows * state.n_embd), scratch.x);
 
     ops::rms_norm(
         ops::rms_norm_inputs{
@@ -252,8 +256,8 @@ int forward_block_cpu(model_state &state, const block_inputs &in,
         return -4;
     }
 
-    ops::add(scratch.x, scratch.delta, static_cast<int>(rows * state.n_embd),
-             scratch.x);
+    ops::add(ops::pair_inputs{.a = scratch.x, .b = scratch.delta},
+             static_cast<int>(rows * state.n_embd), scratch.x);
 
     return 0;
 }
@@ -264,7 +268,7 @@ int forward_layers(model_state &state, const model_view &view, pass_state &pass,
     for (std::uint32_t l = 0; l < state.n_layer; ++l) {
         if (state.gpu.device != nullptr && l < state.gpu.layer_count) {
             if (translate::layer(state.gpu, view, pass, l, in.rows,
-                                 in.scratch.x) != 0) {
+                                 in.scratch->x) != 0) {
                 return -4;
             }
 
@@ -273,7 +277,7 @@ int forward_layers(model_state &state, const model_view &view, pass_state &pass,
 
         if (state.gpu.device != nullptr) {
             const int sync = translate::sync_host(state.gpu, view, pass,
-                                                  in.rows, in.scratch.x);
+                                                  in.rows, in.scratch->x);
 
             if (sync != 0) {
                 return sync;
@@ -293,11 +297,24 @@ int forward_layers(model_state &state, const model_view &view, pass_state &pass,
 /** Gathers token embeddings on the CPU for the layers that are not resident. */
 int embed_tokens(model_state &state, const forward_scratch &scratch,
                  const std::uint32_t *tokens, std::size_t seq) {
-    for (std::size_t t = 0; t < seq; ++t) {
+    const std::span<const std::uint32_t> token_cells{tokens, seq};
+
+    const std::span<float> x_cells{
+        scratch.x,
+        seq * static_cast<std::size_t>(state.n_embd),
+    };
+
+    for (std::size_t t = 0; t != seq; ++t) {
         if (ops::weight_dequant_rows(
                 state.token_embd.data, state.token_embd.type, state.n_embd,
-                ops::row_window{.row_begin = tokens[t], .row_count = 1},
-                scratch.x + (t * state.n_embd)) != 0) {
+                ops::row_window{
+                    .row_begin = token_cells.subspan(t, 1).front(),
+                    .row_count = 1,
+                },
+                x_cells
+                    .subspan(t * static_cast<std::size_t>(state.n_embd),
+                             static_cast<std::size_t>(state.n_embd))
+                    .data()) != 0) {
             return -3;
         }
     }
@@ -326,12 +343,12 @@ int model_forward(model_state &state, const std::uint32_t *tokens,
     std::array<std::int32_t, batch_tokens> positions{};
 
     for (std::size_t t = 0; t < seq; ++t) {
-        positions[t] = static_cast<std::int32_t>(state.n_past + t);
+        positions.at(t) = static_cast<std::int32_t>(state.n_past + t);
     }
 
     const block_inputs in{
-        .scratch = scratch,
-        .positions = positions,
+        .scratch = &scratch,
+        .positions = &positions,
         .rows = rows,
         .kv_dim = state.n_kv_head * state.head_dim,
     };

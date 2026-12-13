@@ -96,13 +96,13 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         library.refresh();
         settle(library);
         REQUIRE(library.entries().size() == 3);
-        REQUIRE(library.entries()[0].name == "alpha");
-        REQUIRE_FALSE(library.entries()[1].playable);
+        REQUIRE(library.entries().at(0).name == "alpha");
+        REQUIRE_FALSE(library.entries().at(1).playable);
 
-        REQUIRE(library.entries()[1].error ==
+        REQUIRE(library.entries().at(1).error ==
                 localized(keys::recordingErrorVersion));
 
-        REQUIRE(library.entries()[2].meta.duration_ms == 7000);
+        REQUIRE(library.entries().at(2).meta.duration_ms == 7000);
         library.rename(0, "  ");
         REQUIRE(settle(library).message == localized(keys::errNameEmpty));
         library.rename(0, "gamma");
@@ -128,10 +128,10 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         }
 
         recording::prune_recordings(root, many.back());
-        REQUIRE_FALSE(file::is_directory(many[1]));
+        REQUIRE_FALSE(file::is_directory(many.at(1)));
         library.prune_short({many.back()});
         settle(library);
-        REQUIRE_FALSE(file::is_directory(many[3]));
+        REQUIRE_FALSE(file::is_directory(many.at(3)));
         REQUIRE(file::is_directory(many.back()));
     }
 }

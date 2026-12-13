@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -89,7 +90,8 @@ resource_part_span frame_resource_part(std::uint8_t *buffer,
     const std::uint32_t bytes = std::min<std::uint32_t>(
         static_cast<std::uint32_t>(chunk_size), part.total_size - offset);
 
-    auto *header = reinterpret_cast<message_resource_part *>(buffer);
+    auto *header = std::bit_cast<message_resource_part *>(
+        std::bit_cast<std::uintptr_t>(buffer));
 
     std::memset(header, 0, sizeof(*header));
     std::memcpy(header->hash.data(), hash, hash_size);
@@ -108,7 +110,7 @@ std::size_t message_min_size(msg type) {
         return 0;
     }
 
-    return message_min_sizes[index];
+    return message_min_sizes.at(index);
 }
 
 msg msg_from_wire(std::uint32_t type) {
@@ -153,10 +155,12 @@ void wire_copy(char *field, std::size_t capacity, std::string_view text) {
     const std::size_t length =
         text.size() < capacity - 1 ? text.size() : capacity - 1;
 
+    const std::span<char> out{field, capacity};
+
     if (length > 0) {
-        std::memcpy(field, text.data(), length);
+        std::memcpy(out.data(), text.data(), length);
     }
 
-    field[length] = '\0';
+    out.subspan(length, 1).front() = '\0';
 }
 } // namespace manotete::game::net

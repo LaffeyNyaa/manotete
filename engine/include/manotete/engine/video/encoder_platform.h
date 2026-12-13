@@ -11,7 +11,13 @@ namespace manotete::engine::video::video_detail {
     Foundation and MediaCodec code stays out of the shared source file. */
 class platform_encoder {
   public:
+    platform_encoder() = default;
     virtual ~platform_encoder() = default;
+
+    platform_encoder(const platform_encoder &) = delete;
+    platform_encoder &operator=(const platform_encoder &) = delete;
+    platform_encoder(platform_encoder &&) = delete;
+    platform_encoder &operator=(platform_encoder &&) = delete;
 
     virtual bool open(const encoder::config &settings) = 0;
     virtual bool write_video(const std::uint8_t *rgba) = 0;

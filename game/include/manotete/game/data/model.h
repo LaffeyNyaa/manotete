@@ -234,6 +234,8 @@ class store {
 
     store(const store &) = delete;
     store &operator=(const store &) = delete;
+    store(store &&) = delete;
+    store &operator=(store &&) = delete;
 
     [[nodiscard]] const std::string &user_dir() const;
 

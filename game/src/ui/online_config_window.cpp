@@ -42,10 +42,10 @@ fields::stage stage_of(online_config_dialog dialog) {
 
 fields::labels labels_of(online_api_state &state) {
     return {
-        .language = state.label_language,
-        .tts_providers = state.tts_provider_labels,
-        .mt_providers = state.mt_provider_labels,
-        .bots_providers = state.bots_provider_labels,
+        .language = &state.label_language,
+        .tts_providers = &state.tts_provider_labels,
+        .mt_providers = &state.mt_provider_labels,
+        .bots_providers = &state.bots_provider_labels,
     };
 }
 
@@ -53,11 +53,11 @@ fields::form form_of(online_api_state &state, online_config_dialog dialog) {
     online_config_modal &modal = config_modal(state, dialog);
 
     return {
-        .provider_open = modal.provider_open,
-        .provider_index = modal.provider_index,
-        .model_open = modal.model_open,
-        .model_index = modal.model_index,
-        .key = modal.key,
+        .provider_open = &modal.provider_open,
+        .provider_index = &modal.provider_index,
+        .model_open = &modal.model_open,
+        .model_index = &modal.model_index,
+        .key = &modal.key,
     };
 }
 
@@ -299,13 +299,13 @@ void draw_config_window(frame_state &frame, core::state &game,
             const std::vector<std::string> &providers =
                 fields::providers_of(options, which);
 
-            panels.cover(value.provider_open, drawn.provider_box,
+            panels.cover((*value.provider_open), drawn.provider_box,
                          providers.size());
 
             const std::size_t model_count =
                 fields::model_ids(which, modal.provider_index).size();
 
-            panels.cover(value.model_open, drawn.model_box, model_count);
+            panels.cover((*value.model_open), drawn.model_box, model_count);
 
             if (cloned_voices) {
                 draw_voices_button(game, frame, state, modal, voices_box,

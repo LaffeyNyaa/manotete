@@ -320,7 +320,7 @@ void playback::impl::apply_listener() {
     if (camera_scene >= 0 &&
         static_cast<std::size_t>(camera_scene) < room.map.scenes.size()) {
         const play::scene &entry =
-            room.map.scenes[static_cast<std::size_t>(camera_scene)];
+            room.map.scenes.at(static_cast<std::size_t>(camera_scene));
 
         const std::uint64_t context = play::pack_voice_context(
             {.scene = camera_scene, .indoor_echo = entry.indoor_echo});

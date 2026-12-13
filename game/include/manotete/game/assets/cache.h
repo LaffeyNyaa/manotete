@@ -13,6 +13,8 @@ class cache {
     ~cache();
     cache(const cache &) = delete;
     cache &operator=(const cache &) = delete;
+    cache(cache &&) = delete;
+    cache &operator=(cache &&) = delete;
 
     /** Unknown paths decode on a worker thread and upload on the main thread,
         so this returns no texture until that finishes. */

@@ -155,10 +155,11 @@ build_segments(const std::vector<link_route> &routes) {
 
     for (const link_route &route : routes) {
         for (std::size_t i = 1; i < route.points.size(); ++i) {
-            const std::optional<leg_rect> rect = leg_rectangle(
-                rounded(route.points[i - 1].x), rounded(route.points[i - 1].y),
-                rounded(route.points[i].x), rounded(route.points[i].y),
-                route.faint);
+            const std::optional<leg_rect> rect =
+                leg_rectangle(rounded(route.points.at(i - 1).x),
+                              rounded(route.points.at(i - 1).y),
+                              rounded(route.points.at(i).x),
+                              rounded(route.points.at(i).y), route.faint);
 
             if (!rect) {
                 continue;
@@ -181,8 +182,8 @@ build_segments(const std::vector<link_route> &routes) {
     std::map<run_key, std::vector<row_span>> grouped;
 
     for (std::size_t i = 0; i + 1 < boundaries.size(); ++i) {
-        const int first = boundaries[i];
-        const int last = boundaries[i + 1];
+        const int first = boundaries.at(i);
+        const int last = boundaries.at(i + 1);
         std::vector<span> solid;
         std::vector<span> faint;
 

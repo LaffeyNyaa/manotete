@@ -90,12 +90,9 @@ void faded_progress_bar(frame_state &frame, const rect &box,
                         const bar_fade &fade) {
     const float amount = std::clamp(fade.fraction, 0.0f, 1.0f);
 
-    const std::string format{engine::i18n::tr(key::videoExportPercent)};
-
-    std::array<char, 16> percent{};
-
-    SDL_snprintf(percent.data(), percent.size(), format.c_str(),
-                 static_cast<int>(std::lround(amount * 100.0f)));
+    const std::string percent =
+        engine::i18n::format(key::videoExportPercent,
+                             static_cast<int>(std::lround(amount * 100.0f)));
 
     engine::ui::widget_detail::progress_bar_style style;
     style.radius = engine::ui::uniform_corners(box.h * 0.5f);
@@ -107,7 +104,7 @@ void faded_progress_bar(frame_state &frame, const rect &box,
     style.label_inset = engine::ui::theme::stroke;
     style.fill_floor = style.radius.top_left;
     style.opacity = fade.opacity;
-    style.percent_text = percent.data();
+    style.percent_text = percent;
 
     engine::ui::widget_detail::draw_progress_bar(*frame.draw, *frame.text, box,
                                                  amount, style);

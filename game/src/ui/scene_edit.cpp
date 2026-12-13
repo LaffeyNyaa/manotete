@@ -94,16 +94,16 @@ void sync_fields(scene_state &view, const data::scene &item) {
     engine::core::utf8_prefix(item.name.c_str(), data::name_capacity,
                               view.name.data(), view.name.size());
 
-    store_formatted(view.x.data(), view.x.size(), "%.2f",
-                    static_cast<double>(item.position[0]));
+    store_formatted(view.x.data(), view.x.size(), "{:.2f}",
+                    static_cast<double>(item.position.at(0)));
 
-    store_formatted(view.y.data(), view.y.size(), "%.2f",
-                    static_cast<double>(item.position[1]));
+    store_formatted(view.y.data(), view.y.size(), "{:.2f}",
+                    static_cast<double>(item.position.at(1)));
 
-    store_formatted(view.z.data(), view.z.size(), "%.2f",
-                    static_cast<double>(item.position[2]));
+    store_formatted(view.z.data(), view.z.size(), "{:.2f}",
+                    static_cast<double>(item.position.at(2)));
 
-    store_formatted(view.yaw.data(), view.yaw.size(), "%.1f",
+    store_formatted(view.yaw.data(), view.yaw.size(), "{:.1f}",
                     static_cast<double>(item.yaw * 180.0f / pi));
 }
 
@@ -112,11 +112,11 @@ void apply_position(core::state &game, data::map &map_data, data::scene &item,
     const std::optional<float> value = editor::parse_finite_float(text);
 
     if (!value.has_value() ||
-        !(std::fabs(*value - item.position[axis]) > 0.0001f)) {
+        !(std::fabs(*value - item.position.at(axis)) > 0.0001f)) {
         return;
     }
 
-    item.position[axis] = *value;
+    item.position.at(axis) = *value;
     std::ignore = game.data->map_save(map_data);
     game.map_editor.has_floor = false;
 }
@@ -188,7 +188,7 @@ std::string_view music_label(const data::map &map_data,
         return tr(engine::i18n::key::musicGlobal);
     }
 
-    return map_data.musics[index].name;
+    return map_data.musics.at(index).name;
 }
 
 std::string music_id(const data::map &map_data, int picked) {
@@ -197,7 +197,7 @@ std::string music_id(const data::map &map_data, int picked) {
         return {};
     }
 
-    return map_data.musics[static_cast<std::size_t>(picked) - 1].id;
+    return map_data.musics.at(static_cast<std::size_t>(picked) - 1).id;
 }
 
 void draw_preview(core::state &game, frame_state &frame, scene_state &view,

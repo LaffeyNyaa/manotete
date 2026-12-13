@@ -38,7 +38,7 @@ bool read_lines(const std::string &path, std::vector<std::string> &out) {
 
 std::size_t last_content_line(const std::vector<std::string> &lines) {
     for (std::size_t index = lines.size(); index > 0; --index) {
-        if (!lines[index - 1].empty()) {
+        if (!lines.at(index - 1).empty()) {
             return index - 1;
         }
     }

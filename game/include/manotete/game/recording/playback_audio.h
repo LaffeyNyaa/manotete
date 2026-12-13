@@ -36,6 +36,8 @@ class playback_audio {
 
     playback_audio(const playback_audio &) = delete;
     playback_audio &operator=(const playback_audio &) = delete;
+    playback_audio(playback_audio &&) = delete;
+    playback_audio &operator=(playback_audio &&) = delete;
 
     /** Hands over the loaded recording; from then on the voices follow the
         start times the recording stored, never a later journal stamp. */

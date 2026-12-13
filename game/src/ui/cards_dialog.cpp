@@ -182,14 +182,14 @@ std::string delete_confirm_text(core::state &game) {
     switch (game.delete_type) {
     case core::delete_kind::Character:
         if (game.delete_index < game.data->characters().size()) {
-            name = game.data->characters()[game.delete_index].name.c_str();
+            name = game.data->characters().at(game.delete_index).name.c_str();
             key = engine::i18n::key::dialogDeleteCharacter;
         }
 
         break;
     case core::delete_kind::Map:
         if (game.delete_index < game.data->maps().size()) {
-            name = game.data->maps()[game.delete_index].name.c_str();
+            name = game.data->maps().at(game.delete_index).name.c_str();
             key = engine::i18n::key::dialogDeleteMap;
         }
 
@@ -199,7 +199,7 @@ std::string delete_confirm_text(core::state &game) {
         const data::character *entry = editor::current_character(game);
 
         if (entry != nullptr && game.delete_index < entry->expressions.size()) {
-            name = entry->expressions[game.delete_index].name.c_str();
+            name = entry->expressions.at(game.delete_index).name.c_str();
             key = engine::i18n::key::dialogDeleteExpression;
         }
 
@@ -210,7 +210,7 @@ std::string delete_confirm_text(core::state &game) {
         const data::map *entry = editor::current_map(game);
 
         if (entry != nullptr && game.delete_index < entry->scenes.size()) {
-            name = entry->scenes[game.delete_index].name.c_str();
+            name = entry->scenes.at(game.delete_index).name.c_str();
             key = engine::i18n::key::dialogDeleteScene;
         }
 

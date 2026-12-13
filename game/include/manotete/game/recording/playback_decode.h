@@ -26,6 +26,8 @@ class voice_clip_cache {
 
     voice_clip_cache(const voice_clip_cache &) = delete;
     voice_clip_cache &operator=(const voice_clip_cache &) = delete;
+    voice_clip_cache(voice_clip_cache &&) = delete;
+    voice_clip_cache &operator=(voice_clip_cache &&) = delete;
 
     std::shared_ptr<const engine::media::clip> find(const std::string &path);
 

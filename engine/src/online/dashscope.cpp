@@ -7,6 +7,7 @@
 #include <functional>
 #include <iterator>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -79,33 +80,33 @@ constexpr std::size_t voice_list_page_size = 100;
 constexpr std::size_t voice_list_page_limit = 20;
 
 std::string message_of(const nlohmann::json &body) {
-    if (body.contains("message") && body["message"].is_string()) {
-        return body["message"].get<std::string>();
+    if (body.contains("message") && body.at("message").is_string()) {
+        return body.at("message").get<std::string>();
     }
 
-    if (!body.contains("output") || !body["output"].is_object()) {
+    if (!body.contains("output") || !body.at("output").is_object()) {
         return {};
     }
 
-    const nlohmann::json &output = body["output"];
+    const nlohmann::json &output = body.at("output");
 
-    if (output.contains("message") && output["message"].is_string()) {
-        return output["message"].get<std::string>();
+    if (output.contains("message") && output.at("message").is_string()) {
+        return output.at("message").get<std::string>();
     }
 
     if (!output.contains("error")) {
         return {};
     }
 
-    const nlohmann::json &error = output["error"];
+    const nlohmann::json &error = output.at("error");
 
     if (error.is_string()) {
         return error.get<std::string>();
     }
 
     if (error.is_object() && error.contains("message") &&
-        error["message"].is_string()) {
-        return error["message"].get<std::string>();
+        error.at("message").is_string()) {
+        return error.at("message").get<std::string>();
     }
 
     return {};
@@ -117,14 +118,14 @@ bool service_failed(const nlohmann::json &body, std::string &out_message) {
         return true;
     }
 
-    if (!body.contains("output") || !body["output"].is_object()) {
+    if (!body.contains("output") || !body.at("output").is_object()) {
         return false;
     }
 
-    const nlohmann::json &output = body["output"];
+    const nlohmann::json &output = body.at("output");
 
-    if (output.contains("success") && output["success"].is_boolean() &&
-        !output["success"].get<bool>()) {
+    if (output.contains("success") && output.at("success").is_boolean() &&
+        !output.at("success").get<bool>()) {
         out_message = message_of(body);
         return true;
     }
@@ -145,8 +146,8 @@ bool supported_language_hint(const std::string &hint) {
 
 void assign_string_field(const nlohmann::json &object, const char *key,
                          std::string &out) {
-    if (object.contains(key) && object[key].is_string()) {
-        out = object[key].get<std::string>();
+    if (object.contains(key) && object.at(key).is_string()) {
+        out = object.at(key).get<std::string>();
     }
 }
 
@@ -164,8 +165,8 @@ nlohmann::json customization_post(const http_client &http,
                                   const std::string &api_key,
                                   nlohmann::json input) {
     nlohmann::json body;
-    body["model"] = enrollment_model;
-    body["input"] = std::move(input);
+    body.update({{"model", enrollment_model}});
+    body.update({{"input", std::move(input)}});
 
     std::string response;
 
@@ -237,23 +238,23 @@ void tts_relay::handle_event(
         return;
     }
 
-    if (!parsed.contains("output") || !parsed["output"].is_object()) {
+    if (!parsed.contains("output") || !parsed.at("output").is_object()) {
         return;
     }
 
-    const nlohmann::json &output = parsed["output"];
+    const nlohmann::json &output = parsed.at("output");
 
-    if (!output.contains("audio") || !output["audio"].is_object()) {
+    if (!output.contains("audio") || !output.at("audio").is_object()) {
         return;
     }
 
-    const nlohmann::json &audio = output["audio"];
+    const nlohmann::json &audio = output.at("audio");
 
-    if (!audio.contains("data") || !audio["data"].is_string()) {
+    if (!audio.contains("data") || !audio.at("data").is_string()) {
         return;
     }
 
-    const auto &audio_data = audio["data"].get_ref<const std::string &>();
+    const auto &audio_data = audio.at("data").get_ref<const std::string &>();
 
     if (audio_data.empty()) {
         return;
@@ -276,24 +277,25 @@ void tts_relay::handle_event(
 
 http_request dashscope_tts_request(const dashscope_speech &speech) {
     nlohmann::json body;
-    body["model"] = speech.model;
+    body.update({{"model", speech.model}});
 
     nlohmann::json input;
-    input["text"] = speech.text;
-    input["voice"] = speech.voice;
-    input["format"] = "pcm";
-    input["sample_rate"] = tts_sample_rate;
-    input["volume"] = tts_volume;
+    input.update({{"text", speech.text}});
+    input.update({{"voice", speech.voice}});
+    input.update({{"format", "pcm"}});
+    input.update({{"sample_rate", tts_sample_rate}});
+    input.update({{"volume", tts_volume}});
 
     if (!speech.instruction.empty()) {
-        input["instruction"] = speech.instruction;
+        input.update({{"instruction", speech.instruction}});
     }
 
     if (supported_language_hint(speech.language_hint)) {
-        input["language_hints"] = nlohmann::json::array({speech.language_hint});
+        const auto hints = nlohmann::json::array({speech.language_hint});
+        input.update({{"language_hints", hints}});
     }
 
-    body["input"] = std::move(input);
+    body.update({{"input", std::move(input)}});
 
     return request_detail::json_request(
         {.base_url = base_url, .path = tts_path}, speech.api_key, body, true);
@@ -376,37 +378,38 @@ bool dashscope_client::translate(const translation_call &call,
                                  std::string &out_text) const {
     try {
         nlohmann::json body;
-        body["model"] = call.model;
+        body.update({{"model", call.model}});
 
         nlohmann::json message;
-        message["role"] = "user";
-        message["content"] = call.text;
+        message.update({{"role", "user"}});
+        message.update({{"content", call.text}});
 
         nlohmann::json input;
-        input["messages"] = nlohmann::json::array({message});
-        body["input"] = std::move(input);
+        input.update({{"messages", nlohmann::json::array({message})}});
+        body.update({{"input", std::move(input)}});
 
         nlohmann::json options;
-        options["source_lang"] = "auto";
-        options["target_lang"] = call.target_language;
+        options.update({{"source_lang", "auto"}});
+        options.update({{"target_lang", call.target_language}});
 
         if (terms != nullptr && term_count > 0) {
             nlohmann::json term_list = nlohmann::json::array();
+            const std::span term_view{terms, term_count};
 
-            for (std::size_t index = 0; index < term_count; ++index) {
+            for (const auto &term : term_view) {
                 nlohmann::json term_item;
-                term_item["source"] = terms[index].source;
-                term_item["target"] = terms[index].target;
+                term_item.update({{"source", term.source}});
+                term_item.update({{"target", term.target}});
                 term_list.push_back(std::move(term_item));
             }
 
-            options["terms"] = std::move(term_list);
+            options.update({{"terms", std::move(term_list)}});
         }
 
         nlohmann::json parameters;
-        parameters["translation_options"] = std::move(options);
-        parameters["result_format"] = "message";
-        body["parameters"] = std::move(parameters);
+        parameters.update({{"translation_options", std::move(options)}});
+        parameters.update({{"result_format", "message"}});
+        body.update({{"parameters", std::move(parameters)}});
 
         const request_detail::json_exchange exchange =
             request_detail::exchange_json(
@@ -429,19 +432,19 @@ bool dashscope_client::translate(const translation_call &call,
         const nlohmann::json *choices = nullptr;
 
         if (exchange.body.contains("choices") &&
-            exchange.body["choices"].is_array()) {
-            choices = &exchange.body["choices"];
+            exchange.body.at("choices").is_array()) {
+            choices = &exchange.body.at("choices");
         } else if (exchange.body.contains("output") &&
-                   exchange.body["output"].is_object()) {
-            const nlohmann::json &output = exchange.body["output"];
+                   exchange.body.at("output").is_object()) {
+            const nlohmann::json &output = exchange.body.at("output");
 
-            if (output.contains("text") && output["text"].is_string()) {
-                out_text = output["text"].get<std::string>();
+            if (output.contains("text") && output.at("text").is_string()) {
+                out_text = output.at("text").get<std::string>();
                 return true;
             }
 
-            if (output.contains("choices") && output["choices"].is_array()) {
-                choices = &output["choices"];
+            if (output.contains("choices") && output.at("choices").is_array()) {
+                choices = &output.at("choices");
             }
         }
 
@@ -449,20 +452,20 @@ bool dashscope_client::translate(const translation_call &call,
             return false;
         }
 
-        const nlohmann::json &choice = (*choices)[0];
+        const nlohmann::json &choice = (*choices).at(0);
 
         if (!choice.is_object() || !choice.contains("message") ||
-            !choice["message"].is_object()) {
+            !choice.at("message").is_object()) {
             return false;
         }
 
-        const nlohmann::json &reply = choice["message"];
+        const nlohmann::json &reply = choice.at("message");
 
-        if (!reply.contains("content") || !reply["content"].is_string()) {
+        if (!reply.contains("content") || !reply.at("content").is_string()) {
             return false;
         }
 
-        out_text = reply["content"].get<std::string>();
+        out_text = reply.at("content").get<std::string>();
         return true;
     } catch (const std::exception &error) {
         request_detail::log_unexpected(error);
@@ -477,23 +480,25 @@ std::string dashscope_client::voice_create(const std::string &api_key,
                                            const voice_enrollment &enrollment,
                                            std::string_view wav_bytes) const {
     nlohmann::json input;
-    input["action"] = "create_voice";
-    input["target_model"] = enrollment.target_model;
-    input["prefix"] = enrollment.prefix;
+    input.update({{"action", "create_voice"}});
+    input.update({{"target_model", enrollment.target_model}});
+    input.update({{"prefix", enrollment.prefix}});
 
-    input["audio"] =
+    std::string audio =
         std::string("data:audio/wav;base64,") + base64_encode(wav_bytes);
+
+    input.update({{"audio", std::move(audio)}});
 
     const nlohmann::json parsed =
         customization_post(impl_->http, api_key, std::move(input));
 
-    if (!parsed.contains("output") || !parsed["output"].is_object() ||
-        !parsed["output"].contains("voice_id") ||
-        !parsed["output"]["voice_id"].is_string()) {
+    if (!parsed.contains("output") || !parsed.at("output").is_object() ||
+        !parsed.at("output").contains("voice_id") ||
+        !parsed.at("output").at("voice_id").is_string()) {
         throw std::runtime_error("DashScope returned no voice id");
     }
 
-    return parsed["output"]["voice_id"].get<std::string>();
+    return parsed.at("output").at("voice_id").get<std::string>();
 }
 
 std::vector<dashscope_voice_entry>
@@ -505,23 +510,24 @@ dashscope_client::voice_list(const std::string &api_key,
     for (std::size_t page_index = 0; page_index < voice_list_page_limit;
          ++page_index) {
         nlohmann::json input;
-        input["action"] = "list_voice";
-        input["prefix"] = prefix_filter;
-        input["page_size"] = voice_list_page_size;
-        input["page_index"] = page_index;
+        input.update({{"action", "list_voice"}});
+        input.update({{"prefix", prefix_filter}});
+        input.update({{"page_size", voice_list_page_size}});
+        input.update({{"page_index", page_index}});
 
         const nlohmann::json parsed =
             customization_post(impl_->http, api_key, std::move(input));
 
-        if (!parsed.contains("output") || !parsed["output"].is_object()) {
+        if (!parsed.contains("output") || !parsed.at("output").is_object()) {
             throw std::runtime_error(
                 "DashScope voice list response is missing output");
         }
 
-        const nlohmann::json &output = parsed["output"];
+        const nlohmann::json &output = parsed.at("output");
 
-        if (output.contains("voice_list") && output["voice_list"].is_array()) {
-            const nlohmann::json &voice_list = output["voice_list"];
+        if (output.contains("voice_list") &&
+            output.at("voice_list").is_array()) {
+            const nlohmann::json &voice_list = output.at("voice_list");
 
             std::ranges::copy(
                 voice_list | std::views::filter([](const nlohmann::json &item) {
@@ -533,8 +539,8 @@ dashscope_client::voice_list(const std::string &api_key,
         bool more_pages = false;
 
         if (output.contains("total_count") &&
-            output["total_count"].is_number()) {
-            const long long total = output["total_count"].get<long long>();
+            output.at("total_count").is_number()) {
+            const long long total = output.at("total_count").get<long long>();
 
             more_pages =
                 total >= 0 && entries.size() < static_cast<std::size_t>(total);
@@ -551,8 +557,8 @@ dashscope_client::voice_list(const std::string &api_key,
 void dashscope_client::voice_delete(const std::string &api_key,
                                     std::string_view voice_id) const {
     nlohmann::json input;
-    input["action"] = "delete_voice";
-    input["voice_id"] = std::string(voice_id);
+    input.update({{"action", "delete_voice"}});
+    input.update({{"voice_id", std::string(voice_id)}});
 
     customization_post(impl_->http, api_key, std::move(input));
 }

@@ -36,6 +36,8 @@ class cancel_scope {
 
     cancel_scope(const cancel_scope &) = delete;
     cancel_scope &operator=(const cancel_scope &) = delete;
+    cancel_scope(cancel_scope &&) = delete;
+    cancel_scope &operator=(cancel_scope &&) = delete;
 
     ~cancel_scope() { set_cancel_callback(nullptr, nullptr); }
 };

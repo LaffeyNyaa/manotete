@@ -268,7 +268,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         engine::ui::text_input(
             frame, widget_key("term-source", index),
             {.x = row.x, .y = row.y, .w = input_width, .h = row.h},
-            entry->terms[index].source, 0, false, alpha);
+            entry->terms.at(index).source, 0, false, alpha);
 
         engine::ui::text_input(frame, widget_key("term-target", index),
                                {
@@ -277,7 +277,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                                    .w = input_width,
                                    .h = row.h,
                                },
-                               entry->terms[index].target, 0, false, alpha);
+                               entry->terms.at(index).target, 0, false, alpha);
 
         const rect remove_box{
             .x = row.x + ((input_width + body_gap) * 2.0f),

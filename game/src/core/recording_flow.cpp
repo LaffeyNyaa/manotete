@@ -125,7 +125,7 @@ const recording::recording_info *take_queued_recording(state &game) {
         const std::size_t index = draw(rotation_random_engine().engine());
 
         const std::string directory =
-            std::move(game.menu_background_queue[index]);
+            std::move(game.menu_background_queue.at(index));
 
         game.menu_background_queue.erase(game.menu_background_queue.begin() +
                                          static_cast<std::ptrdiff_t>(index));

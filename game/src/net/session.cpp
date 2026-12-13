@@ -293,34 +293,25 @@ void session::flush() const {
 }
 
 session::session(core::state &game_state, const session_config &config)
-    : game(&game_state), host(config.host), map_index(config.map_index) {
+    : game(&game_state), host(config.host),
+      serve_only(host && config.serve_only), map_index(config.map_index),
+      connect_started(static_cast<std::uint64_t>(SDL_GetTicks())),
+      listen_port(config.port), join_host(config.join_host),
+      join_port(config.join_port), voice_backend(config.voice_backend),
+      host_roles(config.host_roles), bots_allowed(config.bots),
+      bots_provider(config.bots_provider), bots_model(config.bots_model),
+      bots_key(config.bots_key), admin_password(config.admin_password),
+      last_reported_missing(0xFFFFFFFFu), current_stage(stage::Connecting),
+      last_ticks(connect_started), speed_ticks(connect_started) {
     capacity = static_cast<std::uint32_t>(
         SDL_clamp(config.capacity, 1, static_cast<int>(max_players)));
 
     voice_synthesis = config.voice_synthesis;
     voice_translation = config.voice_synthesis && config.voice_translation;
-    voice_backend = config.voice_backend;
     room_name = config.room_name;
-    admin_password = config.admin_password;
-    host_roles = config.host_roles;
-    bots_allowed = config.bots;
-    bots_provider = config.bots_provider;
-    bots_model = config.bots_model;
-    bots_key = config.bots_key;
-    serve_only = host && config.serve_only;
-    listen_port = config.port;
-    join_host = config.join_host;
-    join_port = config.join_port;
-    current_stage = stage::Connecting;
-    loading_step = loading_phase::StartServer;
-    boot = boot_step::BindServer;
-    connect_started = static_cast<std::uint64_t>(SDL_GetTicks());
-    last_ticks = connect_started;
-    last_reported_missing = 0xFFFFFFFFu;
-    speed_ticks = connect_started;
 
     if (host && map_index < game_state.data->maps().size()) {
-        const auto &source_map = game_state.data->maps()[map_index];
+        const auto &source_map = game_state.data->maps().at(map_index);
         map_id = source_map.id;
         map_name = source_map.name;
     }

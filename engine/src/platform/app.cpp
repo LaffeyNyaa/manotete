@@ -8,7 +8,10 @@
 #include <stdexcept>
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
+#include <array>
 #include <cstdlib>
+#include <format>
+#include <string>
 
 #include <dirent.h>
 #endif
@@ -53,18 +56,22 @@ bool configure_gl_attributes() {
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
 unsigned int drm_vendor(const char *name) {
-    char path[256];
-    std::snprintf(path, sizeof(path), "/sys/class/drm/%s/device/vendor", name);
-    FILE *file = std::fopen(path, "r");
+    const std::string path =
+        std::format("/sys/class/drm/{}/device/vendor", name);
+
+    FILE *file = std::fopen(path.c_str(), "r");
 
     if (file == nullptr) {
         return 0;
     }
 
+    std::array<char, 32> text{};
     unsigned int vendor = 0;
 
-    if (std::fscanf(file, "%x", &vendor) != 1) {
-        vendor = 0;
+    if (std::fgets(text.data(), static_cast<int>(text.size()), file) !=
+        nullptr) {
+        vendor =
+            static_cast<unsigned int>(std::strtoul(text.data(), nullptr, 16));
     }
 
     std::fclose(file);
@@ -166,13 +173,13 @@ app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
     SDL_SetWindowPosition(impl_->window, SDL_WINDOWPOS_CENTERED,
                           SDL_WINDOWPOS_CENTERED);
 
-    const std::optional<media::image> icon =
-        media::image::decode(window_256_png, window_256_png_size);
+    std::optional<media::image> icon = media::image::decode(
+        static_cast<const std::uint8_t *>(window_256_png), window_256_png_size);
 
     if (icon) {
         SDL_Surface *surface = SDL_CreateSurfaceFrom(
             icon->width, icon->height, SDL_PIXELFORMAT_RGBA32,
-            const_cast<std::uint8_t *>(icon->pixels.data()), icon->width * 4);
+            icon->pixels.data(), icon->width * 4);
 
         if (surface != nullptr) {
             SDL_SetWindowIcon(impl_->window, surface);

@@ -45,7 +45,7 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     const std::uint64_t now = SDL_GetTicks();
     const auto slot = static_cast<std::size_t>(scene);
 
-    if (state.cooldown_until[slot] > now) {
+    if (state.cooldown_until.at(slot) > now) {
         return chat_pipeline::Cooldown;
     }
 
@@ -74,7 +74,7 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
         return chat_pipeline::Blocked;
     }
 
-    state.cooldown_until[slot] = now + server_chat_cooldown_ms;
+    state.cooldown_until.at(slot) = now + server_chat_cooldown_ms;
 
     cancel_preset_voice(state, speaker_id);
 
@@ -189,7 +189,7 @@ void handle_chat(server_state &state, server_peer &peer,
             return;
         }
 
-        preset = &speaker->character.presets[index];
+        preset = &speaker->character.presets.at(index);
         preset_field = chat.preset;
         spoken_text = preset->text;
     }

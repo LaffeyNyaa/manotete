@@ -24,53 +24,86 @@ struct guard_slot {
     bool busy = false;
 };
 
-/** Only one thread draws the interface, so these slots need no lock. They are
-    static because the storage must outlive the guard's own heap block while the
-    header keeps its single-TU pimpl and never names this type. */
-std::array<guard_slot, slot_count> guard_slots;
-
-guard_slot *guard_slot_of(void *pointer) {
-    auto *address = static_cast<std::byte *>(pointer);
-
-    for (guard_slot &slot : guard_slots) {
-        if (slot.storage.data() == address) {
-            return &slot;
-        }
+/** Only one thread draws the interface, so these slots need no lock. The pool
+    lives in a state class because the storage must outlive the guard's own heap
+    block while the header keeps its single-TU pimpl and never names this type;
+    the slots are trivially destructible, so exit order never matters. */
+class guard_pool {
+  public:
+    static guard_pool &instance() {
+        static guard_pool pool;
+        return pool;
     }
 
-    return nullptr;
-}
+    guard_pool(const guard_pool &) = delete;
+    guard_pool &operator=(const guard_pool &) = delete;
+    guard_pool(guard_pool &&) = delete;
+    guard_pool &operator=(guard_pool &&) = delete;
+    ~guard_pool() = default;
+
+    guard_slot *acquire(std::size_t size) {
+        if (size > slot_bytes) {
+            return nullptr;
+        }
+
+        for (guard_slot &slot : slots_) {
+            if (!slot.busy) {
+                slot.busy = true;
+                return &slot;
+            }
+        }
+
+        return nullptr;
+    }
+
+    bool release(void *pointer) {
+        auto *address = static_cast<std::byte *>(pointer);
+
+        for (guard_slot &slot : slots_) {
+            if (slot.storage.data() == address) {
+                slot.busy = false;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+  private:
+    guard_pool() = default;
+
+    std::array<guard_slot, slot_count> slots_;
+};
 } // namespace
 
 struct input_block::impl {
-    engine::ui::frame_state &frame;
+    engine::ui::frame_state *frame;
     bool saved;
 
     explicit impl(engine::ui::frame_state &target)
-        : frame(target), saved(target.interactive) {
-        frame.interactive = false;
+        : frame(&target), saved(target.interactive) {
+        frame->interactive = false;
     }
 
-    ~impl() { frame.interactive = saved; }
+    ~impl() { frame->interactive = saved; }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     static void *operator new(std::size_t size) {
-        if (size <= slot_bytes) {
-            for (guard_slot &slot : guard_slots) {
-                if (!slot.busy) {
-                    slot.busy = true;
-                    return slot.storage.data();
-                }
-            }
+        guard_slot *slot = guard_pool::instance().acquire(size);
+
+        if (slot != nullptr) {
+            return slot->storage.data();
         }
 
         return ::operator new(size);
     }
 
     static void operator delete(void *pointer) noexcept {
-        guard_slot *slot = guard_slot_of(pointer);
-
-        if (slot != nullptr) {
-            slot->busy = false;
+        if (guard_pool::instance().release(pointer)) {
             return;
         }
 

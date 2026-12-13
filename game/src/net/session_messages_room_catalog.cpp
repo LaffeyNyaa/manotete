@@ -104,7 +104,7 @@ int chunk_target(const session &session_data, const std::uint8_t *hash) {
         session_data.resources->entries();
 
     for (std::size_t index = 0; index < catalog.size(); ++index) {
-        const resource_entry &entry = catalog[index];
+        const resource_entry &entry = catalog.subspan(index, 1).front();
 
         if (!hash_equals(entry.hash.data(), hash)) {
             continue;

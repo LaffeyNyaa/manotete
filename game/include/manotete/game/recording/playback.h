@@ -28,6 +28,8 @@ class playback : public play::driver {
 
     playback(const playback &) = delete;
     playback &operator=(const playback &) = delete;
+    playback(playback &&) = delete;
+    playback &operator=(playback &&) = delete;
 
     void update();
 

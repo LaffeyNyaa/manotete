@@ -1,5 +1,6 @@
 #include "manotete/game/net/server.h"
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -66,7 +67,9 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
 
     buffer.resize(sizeof(message_voice) + payload);
 
-    auto *message = reinterpret_cast<message_voice *>(buffer.data());
+    auto *message = std::bit_cast<message_voice *>(
+        std::bit_cast<std::uintptr_t>(buffer.data()));
+
     message->speaker = speaker;
     message->scene = scene;
     message->sample_rate = sample_rate;
@@ -75,8 +78,10 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
     message->flags = last ? voice_flag_last : 0u;
 
     if (payload > 0) {
-        std::memcpy(buffer.data() + sizeof(message_voice), samples.data(),
-                    payload);
+        std::memcpy(std::span<std::uint8_t>{buffer}
+                        .subspan(sizeof(message_voice), payload)
+                        .data(),
+                    samples.data(), payload);
     }
 
     state.broadcast(msg::Voice, buffer.data(), buffer.size(), true);
@@ -190,7 +195,7 @@ void client_connected(server_state &state, std::uint32_t peer_id) {
 
 void client_disconnected(server_state &state, std::uint32_t peer_id) {
     for (std::size_t index = 0; index < state.peers.size(); ++index) {
-        if (state.peers[index].id == peer_id) {
+        if (state.peers.at(index).id == peer_id) {
             remove_peer(state, index);
             return;
         }
@@ -417,7 +422,7 @@ const data::map *server_map(const server_state &state) {
         return nullptr;
     }
 
-    return &session_data.game->data->maps()[session_data.map_index];
+    return &session_data.game->data->maps().at(session_data.map_index);
 }
 
 message_room_state room_snapshot(const session &session_data,
@@ -457,7 +462,7 @@ message_room_state room_snapshot(const session &session_data,
             continue;
         }
 
-        room.players[room.count++] = peer.info;
+        room.players.at(room.count++) = peer.info;
     }
 
     roles_fill_room(state, room);
@@ -472,7 +477,7 @@ void broadcast_room(server_state &state) {
 }
 
 void remove_peer(server_state &state, std::size_t index) {
-    server_peer &peer = state.peers[index];
+    server_peer &peer = state.peers.at(index);
     const std::uint32_t id = peer.id;
 
     /** Only a peer standing in the map was one the bots could perceive, so a

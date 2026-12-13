@@ -26,6 +26,8 @@ class bridge {
     ~bridge();
     bridge(const bridge &) = delete;
     bridge &operator=(const bridge &) = delete;
+    bridge(bridge &&) = delete;
+    bridge &operator=(bridge &&) = delete;
 
     /** Loads the translation model; returns false when cancelled or on
         failure. */

@@ -147,7 +147,7 @@ struct menu_background::impl {
             std::uniform_int_distribution<std::size_t> distribution(
                 0, starts.size() - 1);
 
-            seek_seconds = starts[distribution(random)];
+            seek_seconds = starts.at(distribution(random));
         } else if (earliest >= 0.0) {
             seek_seconds = earliest;
         }
@@ -351,7 +351,7 @@ struct menu_background::impl {
 
         const char *image = state.scene_image(scene);
 
-        if (image != nullptr && image[0] != '\0') {
+        if (image != nullptr && *image != '\0') {
             game->assets->prefetch(image);
         }
 
@@ -383,7 +383,7 @@ struct menu_background::impl {
 
         const char *image = state.scene_image(scene);
 
-        if (image[0] != '\0' && !game->assets->settled(image)) {
+        if (*image != '\0' && !game->assets->settled(image)) {
             return false;
         }
 

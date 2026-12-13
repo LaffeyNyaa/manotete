@@ -64,7 +64,7 @@ std::string preset_preview_key(const data::character &entry,
         return {};
     }
 
-    return std::to_string(index) + '\n' + entry.presets[index].voice;
+    return std::to_string(index) + '\n' + entry.presets.at(index).voice;
 }
 
 /** The four controls of the voice row, laid out from the right so the three
@@ -189,7 +189,7 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
             frame, widget_key("preset-voice-import"), boxes.import,
             engine::i18n::tr(engine::i18n::key::commonImport), import_style)) {
         editor.preset_voice_target = item.name;
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
 
         core::open_dialog(game, core::dialog_kind::CharacterPresetVoice,
                           engine::i18n::key::filterAudio, "wav;mp3;ogg");
@@ -204,7 +204,7 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
             engine::i18n::tr(engine::i18n::key::scriptVoiceDelete),
             remove_style)) {
         item.voice.clear();
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
 
         if (preview != nullptr) {
             preview->stop();
@@ -220,7 +220,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
                         const rect &pane, float body_bottom, bool ready,
                         float alpha) {
     core::character_editor_state &editor = game.character_editor;
-    data::preset &item = entry.presets[view.preset_index];
+    data::preset &item = entry.presets.at(view.preset_index);
 
     const float label_share = detail_label_share(frame, pane);
 
@@ -233,7 +233,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
                                name_row.control, item.name,
                                data::preset_name_capacity, false, alpha)
             .changed) {
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
     }
 
     const float line = frame.text->line_height(engine::ui::make_text_style(
@@ -260,7 +260,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
                               item.text, data::preset_text_capacity, ready,
                               alpha)
             .changed) {
-        editor.presets_message[0] = '\0';
+        editor.presets_message.at(0) = '\0';
     }
 
     const std::string_view voice_caption =

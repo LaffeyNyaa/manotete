@@ -47,7 +47,7 @@ struct music_director::impl {
         then the new one in, so a switch never cuts the sound. */
     void start(const play::map &map, std::size_t index, bool scene, bool loop,
                engine::media::audio &audio, std::uint32_t global_index) {
-        const play::music &track = map.musics[index];
+        const play::music &track = map.musics.at(index);
 
         try {
             audio.play_music(track.path, track.gain, loop);
@@ -135,7 +135,7 @@ struct music_director::impl {
             return false;
         }
 
-        const play::music &track = map.musics[scene_index];
+        const play::music &track = map.musics.at(scene_index);
 
         if (current_id == track.id) {
             if (failed_now) {
@@ -188,15 +188,15 @@ struct music_director::impl {
                         bool ended, bool failed_now) const {
         return position != no_index && !scene_track && ended && !failed_now &&
                current_global == global_index &&
-               current_index == playlist[position] &&
-               current_id == map.musics[playlist[position]].id;
+               current_index == playlist.at(position) &&
+               current_id == map.musics.at(playlist.at(position)).id;
     }
 
     [[nodiscard]] bool usable_track(const play::map &map,
                                     std::size_t candidate) const {
         return candidate < map.musics.size() &&
-               !map.musics[candidate].path.empty() &&
-               map.musics[candidate].id != failed_id;
+               !map.musics.at(candidate).path.empty() &&
+               map.musics.at(candidate).id != failed_id;
     }
 
     /** The track to play for `position`, falling forward through the playlist
@@ -208,25 +208,25 @@ struct music_director::impl {
         if (position == no_index) {
             for (std::size_t ordinal = 0; ordinal < playlist.size();
                  ++ordinal) {
-                if (usable_track(map, playlist[ordinal])) {
+                if (usable_track(map, playlist.at(ordinal))) {
                     index = static_cast<std::uint32_t>(ordinal);
-                    return playlist[ordinal];
+                    return playlist.at(ordinal);
                 }
             }
 
             return no_index;
         }
 
-        if (usable_track(map, playlist[position])) {
-            return playlist[position];
+        if (usable_track(map, playlist.at(position))) {
+            return playlist.at(position);
         }
 
         for (std::size_t offset = 1; offset < playlist.size(); ++offset) {
             const std::size_t ordinal = (position + offset) % playlist.size();
 
-            if (usable_track(map, playlist[ordinal])) {
+            if (usable_track(map, playlist.at(ordinal))) {
                 index = static_cast<std::uint32_t>(ordinal);
-                return playlist[ordinal];
+                return playlist.at(ordinal);
             }
         }
 
@@ -240,7 +240,7 @@ struct music_director::impl {
                             engine::media::audio &audio,
                             std::uint32_t global_index) {
         const bool same =
-            current_index == track && current_id == map.musics[track].id;
+            current_index == track && current_id == map.musics.at(track).id;
 
         if (!same || failed_now) {
             start(map, track, false, loop, audio, global_index);
@@ -361,7 +361,7 @@ std::vector<std::size_t> global_playlist(const play::map &map) {
     std::vector<std::size_t> result;
 
     for (std::size_t index = 0; index < map.musics.size(); ++index) {
-        if (map.musics[index].global) {
+        if (map.musics.at(index).global) {
             result.push_back(index);
         }
     }
@@ -375,14 +375,15 @@ std::size_t track_for_scene(const play::map &map, int scene) {
     }
 
     const std::string &id =
-        map.scenes[static_cast<std::size_t>(scene)].music_id;
+        map.scenes.at(static_cast<std::size_t>(scene)).music_id;
 
     if (id.empty()) {
         return no_index;
     }
 
     for (std::size_t index = 0; index < map.musics.size(); ++index) {
-        if (map.musics[index].id == id && !map.musics[index].path.empty()) {
+        if (map.musics.at(index).id == id &&
+            !map.musics.at(index).path.empty()) {
             return index;
         }
     }

@@ -5,8 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
+#include <iterator>
 #include <memory>
 #include <new>
+#include <span>
 
 #include "manotete/inference/log.h"
 
@@ -55,7 +58,8 @@ void *arena::alloc(std::size_t size) {
     }
 
     memory.used = used + size;
-    return memory.data + used;
+
+    return std::next(memory.data, static_cast<std::ptrdiff_t>(used));
 }
 
 void arena::reset() { impl_->used = 0; }
@@ -71,40 +75,55 @@ void copy(const float *src, int count, float *dst) {
 }
 
 void fill(float *dst, const fill_request &request) {
-    for (int i = 0; i < request.count; ++i) {
-        dst[i] = request.value;
-    }
+    const std::span<float> cells{dst, static_cast<std::size_t>(request.count)};
+    std::ranges::fill(cells, request.value);
 }
 
-void add(const float *a, const float *b, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        out[i] = a[i] + b[i];
-    }
+void add(const pair_inputs &inputs, int count, float *out) {
+    const auto size = static_cast<std::size_t>(count);
+    const std::span<const float> lhs{inputs.a, size};
+    const std::span<const float> rhs{inputs.b, size};
+    const std::span<float> result{out, size};
+
+    std::ranges::transform(lhs, rhs, result.begin(), std::plus<float>{});
 }
 
-void mul(const float *a, const float *b, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        out[i] = a[i] * b[i];
-    }
+void mul(const pair_inputs &inputs, int count, float *out) {
+    const auto size = static_cast<std::size_t>(count);
+    const std::span<const float> lhs{inputs.a, size};
+    const std::span<const float> rhs{inputs.b, size};
+    const std::span<float> result{out, size};
+
+    std::ranges::transform(lhs, rhs, result.begin(), std::multiplies<float>{});
 }
 
 void silu(const float *x, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        out[i] = x[i] / (1.0f + std::exp(-x[i]));
-    }
+    const std::span<const float> source{x, static_cast<std::size_t>(count)};
+    const std::span<float> result{out, static_cast<std::size_t>(count)};
+
+    std::ranges::transform(source, result.begin(), [](float value) {
+        return value / (1.0f + std::exp(-value));
+    });
 }
 
 void sigmoid(const float *x, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        out[i] = 1.0f / (1.0f + std::exp(-x[i]));
-    }
+    const std::span<const float> source{x, static_cast<std::size_t>(count)};
+    const std::span<float> result{out, static_cast<std::size_t>(count)};
+
+    std::ranges::transform(source, result.begin(), [](float value) {
+        return 1.0f / (1.0f + std::exp(-value));
+    });
 }
 
 void swiglu(const swiglu_inputs &inputs, int count, float *out) {
-    for (int i = 0; i < count; ++i) {
-        const float g = inputs.gate[i];
-        out[i] = (g / (1.0f + std::exp(-g))) * inputs.up[i];
-    }
+    const auto size = static_cast<std::size_t>(count);
+    const std::span<const float> gate{inputs.gate, size};
+    const std::span<const float> up{inputs.up, size};
+    const std::span<float> result{out, size};
+
+    std::ranges::transform(gate, up, result.begin(), [](float g, float u) {
+        return (g / (1.0f + std::exp(-g))) * u;
+    });
 }
 
 void softmax(float *x, int count) {
@@ -112,81 +131,98 @@ void softmax(float *x, int count) {
         return;
     }
 
-    float max = x[0];
-
-    for (int i = 1; i < count; ++i) {
-        max = std::max(max, x[i]);
-    }
+    const std::span<float> cells{x, static_cast<std::size_t>(count)};
+    const float max = *std::ranges::max_element(cells);
 
     double sum = 0.0;
 
-    for (int i = 0; i < count; ++i) {
-        x[i] = std::exp(x[i] - max);
-        sum += static_cast<double>(x[i]);
+    for (float &value : cells) {
+        value = std::exp(value - max);
+        sum += static_cast<double>(value);
     }
 
     const auto inv = static_cast<float>(1.0 / sum);
 
-    for (int i = 0; i < count; ++i) {
-        x[i] *= inv;
+    for (float &value : cells) {
+        value *= inv;
     }
 }
 
 void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
               float *out) {
-    for (int r = 0; r < shape.rows; ++r) {
-        const float *row = inputs.x + (static_cast<std::size_t>(r) * shape.dim);
+    const auto dim = static_cast<std::size_t>(shape.dim);
+    const auto rows = static_cast<std::size_t>(shape.rows);
+    const std::span<const float> source{inputs.x, rows * dim};
+    const std::span<const float> weight{inputs.weight, dim};
+    const std::span<float> result{out, rows * dim};
+
+    for (std::size_t r = 0; r != rows; ++r) {
+        const std::span<const float> row = source.subspan(r * dim, dim);
         double sum = 0.0;
 
-        for (int i = 0; i < shape.dim; ++i) {
-            sum += static_cast<double>(row[i] * row[i]);
+        for (const float value : row) {
+            sum += static_cast<double>(value * value);
         }
 
         const auto mean = static_cast<float>(sum / shape.dim);
         const float scale = 1.0f / std::sqrt(mean + shape.eps);
-        float *dst = out + (static_cast<std::size_t>(r) * shape.dim);
+        const std::span<float> dst = result.subspan(r * dim, dim);
+        auto wc = weight.begin();
+        auto dc = dst.begin();
 
-        for (int i = 0; i < shape.dim; ++i) {
-            dst[i] = row[i] * scale * inputs.weight[i];
+        for (const float value : row) {
+            *dc++ = value * scale * *wc++;
         }
     }
 }
 
 void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
                 float *out) {
-    for (int r = 0; r < shape.rows; ++r) {
-        const float *row = inputs.x + (static_cast<std::size_t>(r) * shape.dim);
+    const auto dim = static_cast<std::size_t>(shape.dim);
+    const auto rows = static_cast<std::size_t>(shape.rows);
+    const std::span<const float> source{inputs.x, rows * dim};
+
+    const std::span<const float> weight{inputs.weight,
+                                        inputs.weight != nullptr ? dim : 0};
+
+    const std::span<const float> bias{inputs.bias,
+                                      inputs.bias != nullptr ? dim : 0};
+
+    const std::span<float> result{out, rows * dim};
+
+    for (std::size_t r = 0; r != rows; ++r) {
+        const std::span<const float> row = source.subspan(r * dim, dim);
         double sum = 0.0;
 
-        for (int i = 0; i < shape.dim; ++i) {
-            sum += static_cast<double>(row[i]);
+        for (const float value : row) {
+            sum += static_cast<double>(value);
         }
 
         const auto mean = static_cast<float>(sum / shape.dim);
         double sum_sq = 0.0;
 
-        for (int i = 0; i < shape.dim; ++i) {
-            const float v = row[i] - mean;
+        for (const float value : row) {
+            const float v = value - mean;
             sum_sq += static_cast<double>(v * v);
         }
 
         const auto variance = static_cast<float>(sum_sq / shape.dim);
         const float scale = 1.0f / std::sqrt(variance + shape.eps);
-        float *dst = out + (static_cast<std::size_t>(r) * shape.dim);
+        const std::span<float> dst = result.subspan(r * dim, dim);
 
-        for (int i = 0; i < shape.dim; ++i) {
-            const float v = row[i] - mean;
+        for (std::size_t i = 0; i != dim; ++i) {
+            const float v = row.subspan(i, 1).front() - mean;
             float y = v * scale;
 
             if (inputs.weight != nullptr) {
-                y *= inputs.weight[i];
+                y *= weight.subspan(i, 1).front();
             }
 
             if (inputs.bias != nullptr) {
-                y += inputs.bias[i];
+                y += bias.subspan(i, 1).front();
             }
 
-            dst[i] = y;
+            dst.subspan(i, 1).front() = y;
         }
     }
 }
@@ -196,12 +232,22 @@ void split_heads(const float *src, const head_layout &layout, float *dst) {
 
     for (int h = 0; h < layout.n_head; ++h) {
         for (int t = 0; t < layout.seq; ++t) {
-            std::memcpy(
-                dst + (((static_cast<std::size_t>(h) * layout.seq) + t) *
-                       layout.head_dim),
-                src + (static_cast<std::size_t>(t) * hidden) +
-                    (static_cast<std::size_t>(h) * layout.head_dim),
-                static_cast<std::size_t>(layout.head_dim) * sizeof(float));
+            const std::size_t dst_index =
+                ((static_cast<std::size_t>(h) *
+                  static_cast<std::size_t>(layout.seq)) +
+                 static_cast<std::size_t>(t)) *
+                static_cast<std::size_t>(layout.head_dim);
+
+            const std::size_t src_index =
+                (static_cast<std::size_t>(t) *
+                 static_cast<std::size_t>(hidden)) +
+                (static_cast<std::size_t>(h) *
+                 static_cast<std::size_t>(layout.head_dim));
+
+            std::memcpy(std::next(dst, static_cast<std::ptrdiff_t>(dst_index)),
+                        std::next(src, static_cast<std::ptrdiff_t>(src_index)),
+                        static_cast<std::size_t>(layout.head_dim) *
+                            sizeof(float));
         }
     }
 }
@@ -211,12 +257,22 @@ void merge_heads(const float *src, const head_layout &layout, float *dst) {
 
     for (int h = 0; h < layout.n_head; ++h) {
         for (int t = 0; t < layout.seq; ++t) {
-            std::memcpy(
-                dst + (static_cast<std::size_t>(t) * hidden) +
-                    (static_cast<std::size_t>(h) * layout.head_dim),
-                src + (((static_cast<std::size_t>(h) * layout.seq) + t) *
-                       layout.head_dim),
-                static_cast<std::size_t>(layout.head_dim) * sizeof(float));
+            const std::size_t src_index =
+                ((static_cast<std::size_t>(h) *
+                  static_cast<std::size_t>(layout.seq)) +
+                 static_cast<std::size_t>(t)) *
+                static_cast<std::size_t>(layout.head_dim);
+
+            const std::size_t dst_index =
+                (static_cast<std::size_t>(t) *
+                 static_cast<std::size_t>(hidden)) +
+                (static_cast<std::size_t>(h) *
+                 static_cast<std::size_t>(layout.head_dim));
+
+            std::memcpy(std::next(dst, static_cast<std::ptrdiff_t>(dst_index)),
+                        std::next(src, static_cast<std::ptrdiff_t>(src_index)),
+                        static_cast<std::size_t>(layout.head_dim) *
+                            sizeof(float));
         }
     }
 }

@@ -1,4 +1,4 @@
-#include "manotete/game/script/package.h"
+﻿#include "manotete/game/script/package.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -36,7 +36,7 @@ package_result fail(std::string_view key) {
     return result;
 }
 
-/** Fills the single `%s` of a localized message with an entity name. */
+/** Fills the single `{}` of a localized message with an entity name. */
 package_result fail_named(std::string_view key, const std::string &name) {
     package_result result;
     result.error = engine::i18n::format(key, name.c_str());
@@ -84,10 +84,10 @@ package_result export_script(const data::store &data,
     }
 
     json manifest;
-    manifest["version"] = package_version;
-    manifest["script"] = script_to_json(script);
-    manifest["map"] = map_to_json(find_map(data, script.map_id));
-    manifest["assets"] = std::move(asset_list);
+    manifest.update({{"version", package_version}});
+    manifest.update({{"script", script_to_json(script)}});
+    manifest.update({{"map", map_to_json(find_map(data, script.map_id))}});
+    manifest.update({{"assets", std::move(asset_list)}});
 
     const std::string manifest_text = manifest.dump(4);
 

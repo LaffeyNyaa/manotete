@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 #include <SDL3/SDL.h>
 
@@ -199,8 +201,14 @@ void server_state::handle_upload_part(server_peer &peer,
         return;
     }
 
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(&part + 1);
-    std::memcpy(resource->incoming.data() + offset, bytes, payload);
+    const std::span<const std::uint8_t, std::dynamic_extent> raw{
+        std::bit_cast<const std::uint8_t *>(
+            std::bit_cast<std::uintptr_t>(&part) + sizeof(part)),
+        payload};
+
+    const std::span<std::uint8_t> room{resource->incoming};
+
+    std::memcpy(room.subspan(offset, payload).data(), raw.data(), payload);
     ++resource->incoming_chunks;
     peer.upload_progress_ticks = SDL_GetTicks();
 

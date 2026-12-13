@@ -127,7 +127,7 @@ void draw_presets_body(core::state &game, frame_state &frame,
     if (const std::optional<std::size_t> picked = draw_preset_names(
             game, frame, entry, view, list_area, body_bottom, ready, alpha)) {
         view.preset_index = *picked;
-        game.character_editor.presets_message[0] = '\0';
+        game.character_editor.presets_message.at(0) = '\0';
     }
 
     clamp_preset_index(entry, view);
@@ -149,7 +149,7 @@ struct footer_place {
 void draw_presets_footer(core::state &game, frame_state &frame,
                          const char *message, const rect &content,
                          const footer_place &place, float alpha, bool ready) {
-    if (message[0] != '\0') {
+    if (*message != '\0') {
         label(frame,
               {
                   .x = content.x,
@@ -247,8 +247,9 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     draw_presets_body(game, frame, *entry, view, content,
                       content.y + dialog_body_gap, body_bottom, alpha, ready);
 
-    const char *message =
-        editor.presets_message[0] != '\0' ? editor.presets_message.data() : "";
+    const char *message = editor.presets_message.at(0) != '\0'
+                              ? editor.presets_message.data()
+                              : "";
 
     draw_presets_footer(
         game, frame, message, content,

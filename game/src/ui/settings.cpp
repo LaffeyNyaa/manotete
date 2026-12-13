@@ -29,15 +29,14 @@ constexpr float content_gap = 28.0f;
 constexpr float tab_fade_speed = 9.0f;
 constexpr float volume_max = 1.0f;
 constexpr float checkbox_size = 24.0f;
-constexpr std::size_t volume_text_capacity = 96;
 
-const std::array<std::string_view, 3> tab_keys = {
+constexpr std::array<std::string_view, 3> tab_keys = {
     engine::i18n::key::tabVideo,
     engine::i18n::key::tabAudio,
     engine::i18n::key::menuSettings,
 };
 
-const std::array<std::string_view, 2> display_mode_keys = {
+constexpr std::array<std::string_view, 2> display_mode_keys = {
     engine::i18n::key::settingsFullscreen,
     engine::i18n::key::settingsWindowed,
 };
@@ -94,17 +93,9 @@ const localized_labels &dropdown_labels() {
 }
 
 std::string volume_label(std::string_view key, float value) {
-    std::array<char, volume_text_capacity> text{};
-
-    const std::string format{
-        engine::i18n::tr(engine::i18n::key::settingsVolumeValue)};
-
-    const std::string name{engine::i18n::tr(key)};
-
-    SDL_snprintf(text.data(), text.size(), format.c_str(), name.c_str(),
-                 static_cast<double>(value * 100.0f));
-
-    return text.data();
+    return engine::i18n::format(engine::i18n::key::settingsVolumeValue,
+                                engine::i18n::tr(key),
+                                static_cast<int>(std::lround(value * 100.0f)));
 }
 
 rect tab_row_box(const frame_state &frame) {
@@ -145,7 +136,7 @@ void draw_tabs(core::state &game, settings_state &state, bool enabled) {
 
         if (engine::ui::tab(frame, widget_key("settings-tab", index),
                             tab_box(frame, index),
-                            engine::i18n::tr(tab_keys[index]), selected) &&
+                            engine::i18n::tr(tab_keys.at(index)), selected) &&
             !selected && enabled) {
             state.pending_tab = index;
             state.display_open = false;
@@ -270,7 +261,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
     dropdown_state view{.open = state.language_open, .selected = 0};
 
     for (std::size_t index = 0; index < languages.size(); ++index) {
-        if (languages[index].code == game.settings.language) {
+        if (languages.at(index).code == game.settings.language) {
             view.selected = static_cast<int>(index);
             break;
         }
@@ -326,7 +317,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
                 return;
             }
             const std::string &code =
-                options[static_cast<std::size_t>(index)].code;
+                options.at(static_cast<std::size_t>(index)).code;
 
             if (code == game.settings.language) {
                 return;

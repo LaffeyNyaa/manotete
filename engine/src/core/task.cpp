@@ -54,6 +54,12 @@ struct task_pool::impl {
     std::size_t done = 0;
     bool stopping = false;
 
+    impl() = default;
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
+
     /** Stopping and joining here, not in the task_pool destructor, is what
         makes a constructor that throws after starting some workers safe: the
         workers hold a pointer to this impl, so it must join on the way out. */

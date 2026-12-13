@@ -1,5 +1,7 @@
 #include <array>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -26,6 +28,13 @@ using manotete::game::play::voice_floor_blocked;
 using position = std::array<float, 3>;
 const float centre = std::sqrt(0.5f);
 position make_position(float x, float y, float z) { return {x, y, z}; }
+
+/** The mixer only null-checks the stream handle, so the state's own address
+    stands in for a real SDL_AudioStream. */
+SDL_AudioStream *fake_stream(audio_state &state) {
+    return std::bit_cast<SDL_AudioStream *>(
+        std::bit_cast<std::uintptr_t>(&state));
+}
 } // namespace
 
 TEST_CASE("the voice rule mixes volume, distance, floor and pan",
@@ -110,7 +119,7 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
 
     SECTION("a voice chunk without a sample rate is rejected") {
         audio_state s;
-        s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
+        s.stream = fake_stream(s);
         const void *owner = &s;
         const voice_pose origin = {.position = listener};
         clip chunk;
@@ -140,7 +149,7 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
 
     SECTION("a mixer with no rule installed sounds centered and dry") {
         audio_state s;
-        s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
+        s.stream = fake_stream(s);
         s.voice_volume = 0.5f;
         clip chunk;
         chunk.sample_rate = 48000;
@@ -157,7 +166,7 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
 
     SECTION("the installed rule answers once for gains and send") {
         audio_state s;
-        s.stream = reinterpret_cast<SDL_AudioStream *>(&s);
+        s.stream = fake_stream(s);
         s.rule = manotete::game::play::make_voice_rule();
 
         const voice_pose upstairs = {

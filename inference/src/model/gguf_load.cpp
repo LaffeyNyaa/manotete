@@ -34,6 +34,8 @@ std::uint64_t file_length(std::FILE *handle) {
 } // namespace
 
 void gguf_open(gguf_state &state, const std::string &path) {
+    // The handle goes straight into the owning unique_ptr.
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
     state.file.reset(fopen(path.c_str(), "rb"));
 
     if (state.file == nullptr) {
@@ -75,6 +77,8 @@ void gguf_open(gguf_state &state, const std::string &path) {
             throw std::runtime_error("gguf: invalid alignment");
         }
 
+        // The tagged scalar of the file format.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
         state.alignment = alignment_value->scalar.u32;
     }
 

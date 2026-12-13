@@ -67,7 +67,7 @@ std::uint64_t meta_source_hash(core::state &game, const data::map &map_data) {
         hash = engine::core::fnv1a(item.name, hash);
 
         const auto floor = static_cast<std::uint32_t>(
-            std::lround(item.position[1] / data::floor_height));
+            std::lround(item.position.at(1) / data::floor_height));
 
         hash = engine::core::fnv1a_bytes(&floor, sizeof(floor), {hash});
     }
@@ -86,7 +86,7 @@ std::uint64_t floor_source_hash(const data::map &map_data) {
 
     for (const data::scene &item : map_data.scenes) {
         const auto floor = static_cast<std::uint32_t>(
-            std::lround(item.position[1] / data::floor_height));
+            std::lround(item.position.at(1) / data::floor_height));
 
         hash = engine::core::fnv1a_bytes(&floor, sizeof(floor), {hash});
     }
@@ -103,28 +103,30 @@ void mark_ghosts(const data::map &map_data, float floor_y,
     ghosts.assign(count, false);
 
     for (std::size_t index = 0; index < count; ++index) {
-        if (!same_floor(map_data.scenes[index].position[1], floor_y)) {
+        if (!same_floor(map_data.scenes.at(index).position.at(1), floor_y)) {
             continue;
         }
 
-        for (const std::size_t adjacent : map_data.scenes[index].adjacent) {
+        for (const std::size_t adjacent : map_data.scenes.at(index).adjacent) {
             if (adjacent < count &&
-                !same_floor(map_data.scenes[adjacent].position[1], floor_y)) {
-                ghosts[adjacent] = true;
+                !same_floor(map_data.scenes.at(adjacent).position.at(1),
+                            floor_y)) {
+                ghosts.at(adjacent) = true;
             }
         }
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        if (ghosts[index] ||
-            same_floor(map_data.scenes[index].position[1], floor_y)) {
+        if (ghosts.at(index) ||
+            same_floor(map_data.scenes.at(index).position.at(1), floor_y)) {
             continue;
         }
 
-        for (const std::size_t adjacent : map_data.scenes[index].adjacent) {
+        for (const std::size_t adjacent : map_data.scenes.at(index).adjacent) {
             if (adjacent < count &&
-                same_floor(map_data.scenes[adjacent].position[1], floor_y)) {
-                ghosts[index] = true;
+                same_floor(map_data.scenes.at(adjacent).position.at(1),
+                           floor_y)) {
+                ghosts.at(index) = true;
                 break;
             }
         }
@@ -203,12 +205,13 @@ void sync_lines(frame_state &frame, map_state &view,
         bool found = false;
 
         for (std::size_t index = 0; index < segments.size(); ++index) {
-            if (matched[index] || !same_segment(line.shape, segments[index])) {
+            if (matched.at(index) ||
+                !same_segment(line.shape, segments.at(index))) {
                 continue;
             }
 
-            matched[index] = true;
-            line.shape = segments[index];
+            matched.at(index) = true;
+            line.shape = segments.at(index);
             line.value.target = 1.0f;
             found = true;
 
@@ -227,12 +230,12 @@ void sync_lines(frame_state &frame, map_state &view,
     });
 
     for (std::size_t index = 0; index < segments.size(); ++index) {
-        if (matched[index]) {
+        if (matched.at(index)) {
             continue;
         }
 
         map_state::link_fade line;
-        line.shape = segments[index];
+        line.shape = segments.at(index);
         line.value = fade{.current = 0.0f, .target = 1.0f, .speed = 5.0f};
         view.lines.push_back(line);
     }
@@ -430,7 +433,7 @@ void sync_meta(core::state &game, map_state &view,
         return;
     }
 
-    editor.floor_y = view.floors[static_cast<std::size_t>(shown)];
+    editor.floor_y = view.floors.at(static_cast<std::size_t>(shown));
     editor.has_floor = true;
 }
 
@@ -445,17 +448,17 @@ void sync_canvas(frame_state &frame, map_state &view,
     view.places.resize(map_data.scenes.size());
 
     for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
-        const data::scene &item = map_data.scenes[index];
-        link_card &place = view.places[index];
+        const data::scene &item = map_data.scenes.at(index);
+        link_card &place = view.places.at(index);
 
-        place.x = item.position[0] * layout_unit;
-        place.y = -item.position[2] * layout_unit;
+        place.x = item.position.at(0) * layout_unit;
+        place.y = -item.position.at(2) * layout_unit;
         place.width = card_width;
         place.height = card_height;
-        place.ghost = view.ghosts[index];
+        place.ghost = view.ghosts.at(index);
 
         place.visible =
-            place.ghost || same_floor(item.position[1], editor.floor_y);
+            place.ghost || same_floor(item.position.at(1), editor.floor_y);
     }
 
     const std::vector<link_request> links =
@@ -467,9 +470,9 @@ void sync_canvas(frame_state &frame, map_state &view,
     view.cards.resize(view.places.size());
 
     for (std::size_t index = 0; index < view.places.size(); ++index) {
-        map_state::card_fade &card = view.cards[index];
+        map_state::card_fade &card = view.cards.at(index);
 
-        card.place = view.places[index];
+        card.place = view.places.at(index);
 
         card.value.target = card_target_alpha(card.place);
 
@@ -519,14 +522,14 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
                 });
 
             const float opacity =
-                view.cards[index].value.current * camera.opacity;
+                view.cards.at(index).value.current * camera.opacity;
 
             if (opacity <= 0.0f) {
                 continue;
             }
 
-            draw_scene_card(game, frame, map_data.scenes[index],
-                            view.cards[index].place, camera, opacity,
+            draw_scene_card(game, frame, map_data.scenes.at(index),
+                            view.cards.at(index).place, camera, opacity,
                             interaction);
         }
     }

@@ -39,6 +39,8 @@ struct interactivity_scope {
 
     interactivity_scope(const interactivity_scope &) = delete;
     interactivity_scope &operator=(const interactivity_scope &) = delete;
+    interactivity_scope(interactivity_scope &&) = delete;
+    interactivity_scope &operator=(interactivity_scope &&) = delete;
 };
 
 constexpr float hud_margin = 16.0f;
@@ -64,12 +66,10 @@ void draw_hud(core::state &game, overlay_state &state) {
         return;
     }
 
-    std::array<char, 64> text{};
     const int fps = static_cast<int>(std::lround(game.fps));
 
-    const std::string format{engine::i18n::tr(engine::i18n::key::hudFps)};
-
-    SDL_snprintf(text.data(), text.size(), format.c_str(), fps);
+    const std::string text =
+        engine::i18n::format(engine::i18n::key::hudFps, fps);
 
     const rect box{
         .x = static_cast<float>(frame.dp_width) - hud_margin - hud_width,
@@ -78,7 +78,7 @@ void draw_hud(core::state &game, overlay_state &state) {
         .h = static_cast<float>(hud_size) * 1.3f,
     };
 
-    label(frame, box, text.data(), hud_size,
+    label(frame, box, text, hud_size,
           engine::ui::theme::body_text.scaled_alpha(state.hud_fade.current),
           text_align::Right);
 }

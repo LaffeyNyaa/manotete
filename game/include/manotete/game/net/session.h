@@ -192,6 +192,10 @@ struct session : public play::room, public play::driver {
     session(core::state &game_state, const session_config &config);
 
     ~session() override;
+    session(const session &) = delete;
+    session &operator=(const session &) = delete;
+    session(session &&) = delete;
+    session &operator=(session &&) = delete;
 
     void update();
     void flush() const;

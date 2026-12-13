@@ -1,47 +1,75 @@
 #include "manotete/engine/core/bytes.h"
 
+#include <array>
 #include <cstddef>
+#include <ranges>
+#include <span>
 
 namespace manotete::engine::core {
 void put_u16_le(std::uint8_t *out, std::uint16_t value) {
     const std::uint32_t word = value;
 
-    out[0] = static_cast<std::uint8_t>(word & 0xFFu);
-    out[1] = static_cast<std::uint8_t>((word >> 8u) & 0xFFu);
+    const std::array<std::uint8_t, 2> bytes = {
+        static_cast<std::uint8_t>(word & 0xFFu),
+        static_cast<std::uint8_t>((word >> 8u) & 0xFFu),
+    };
+
+    std::ranges::copy(bytes,
+                      std::ranges::begin(std::span<std::uint8_t, 2>(out, 2)));
 }
 
 void put_u32_le(std::uint8_t *out, std::uint32_t value) {
-    out[0] = static_cast<std::uint8_t>(value & 0xFFu);
-    out[1] = static_cast<std::uint8_t>((value >> 8u) & 0xFFu);
-    out[2] = static_cast<std::uint8_t>((value >> 16u) & 0xFFu);
-    out[3] = static_cast<std::uint8_t>((value >> 24u) & 0xFFu);
+    const std::array<std::uint8_t, 4> bytes = {
+        static_cast<std::uint8_t>(value & 0xFFu),
+        static_cast<std::uint8_t>((value >> 8u) & 0xFFu),
+        static_cast<std::uint8_t>((value >> 16u) & 0xFFu),
+        static_cast<std::uint8_t>((value >> 24u) & 0xFFu),
+    };
+
+    std::ranges::copy(bytes,
+                      std::ranges::begin(std::span<std::uint8_t, 4>(out, 4)));
 }
 
 void put_u64_le(std::uint8_t *out, std::uint64_t value) {
-    for (std::size_t index = 0; index < 8; ++index) {
-        out[index] = static_cast<std::uint8_t>((value >> (index * 8u)) & 0xFFu);
+    std::size_t index = 0;
+
+    for (std::uint8_t &byte : std::span<std::uint8_t, 8>(out, 8)) {
+        byte = static_cast<std::uint8_t>((value >> (index * 8u)) & 0xFFu);
+        ++index;
     }
 }
 
 std::uint16_t get_u16_le(const std::uint8_t *in) {
-    const std::uint32_t low = in[0];
-    const std::uint32_t high = in[1];
+    std::uint32_t value = 0;
+    std::size_t index = 0;
 
-    return static_cast<std::uint16_t>(low | (high << 8u));
+    for (const std::uint8_t byte : std::span<const std::uint8_t, 2>(in, 2)) {
+        value |= static_cast<std::uint32_t>(byte) << (index * 8u);
+        ++index;
+    }
+
+    return static_cast<std::uint16_t>(value);
 }
 
 std::uint32_t get_u32_le(const std::uint8_t *in) {
-    return static_cast<std::uint32_t>(in[0]) |
-           static_cast<std::uint32_t>(in[1]) << 8u |
-           static_cast<std::uint32_t>(in[2]) << 16u |
-           static_cast<std::uint32_t>(in[3]) << 24u;
+    std::uint32_t value = 0;
+    std::size_t index = 0;
+
+    for (const std::uint8_t byte : std::span<const std::uint8_t, 4>(in, 4)) {
+        value |= static_cast<std::uint32_t>(byte) << (index * 8u);
+        ++index;
+    }
+
+    return value;
 }
 
 std::uint64_t get_u64_le(const std::uint8_t *in) {
     std::uint64_t value = 0;
+    std::size_t index = 0;
 
-    for (std::size_t index = 0; index < 8; ++index) {
-        value |= static_cast<std::uint64_t>(in[index]) << (index * 8u);
+    for (const std::uint8_t byte : std::span<const std::uint8_t, 8>(in, 8)) {
+        value |= static_cast<std::uint64_t>(byte) << (index * 8u);
+        ++index;
     }
 
     return value;

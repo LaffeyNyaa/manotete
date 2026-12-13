@@ -44,11 +44,11 @@ bool read_float_array(const json &object, const char *key,
     }
 
     for (std::size_t index = 0; index < out.size(); ++index) {
-        if (!(*value)[index].is_number()) {
+        if (!(*value).at(index).is_number()) {
             return false;
         }
 
-        out[index] = static_cast<float>((*value)[index].get<double>());
+        out.at(index) = static_cast<float>((*value).at(index).get<double>());
     }
 
     return true;
@@ -81,26 +81,31 @@ bool read_int_array(const json &object, const char *key,
 
 json scene_to_json(const scene_definition &value) {
     json item;
-    item["name"] = value.name;
-    item["image"] = value.image;
+    item.update({{"name", value.name}});
+    item.update({{"image", value.image}});
 
-    item["position"] =
-        json::array({value.position[0], value.position[1], value.position[2]});
+    const json position = json::array({
+        value.position.at(0),
+        value.position.at(1),
+        value.position.at(2),
+    });
 
-    item["yaw"] = value.yaw;
-    item["indoor_echo"] = value.indoor_echo;
-    item["adjacent"] = value.adjacent;
-    item["music_id"] = value.music_id;
+    item.update({{"position", position}});
+
+    item.update({{"yaw", value.yaw}});
+    item.update({{"indoor_echo", value.indoor_echo}});
+    item.update({{"adjacent", value.adjacent}});
+    item.update({{"music_id", value.music_id}});
     return item;
 }
 
 json music_to_json(const music_definition &value) {
     json item;
-    item["id"] = value.id;
-    item["name"] = value.name;
-    item["rel"] = value.rel;
-    item["gain"] = value.gain;
-    item["global"] = value.global;
+    item.update({{"id", value.id}});
+    item.update({{"name", value.name}});
+    item.update({{"rel", value.rel}});
+    item.update({{"gain", value.gain}});
+    item.update({{"global", value.global}});
     return item;
 }
 
@@ -168,7 +173,8 @@ bool character_from_line(std::string_view line, character_definition &out) {
         for (std::size_t channel = 0;
              channel < result.color.size() && channel < color->size();
              ++channel) {
-            result.color[channel] = fields::clamped_byte((*color)[channel]);
+            result.color.at(channel) =
+                fields::clamped_byte((*color).at(channel));
         }
     }
 
@@ -298,24 +304,24 @@ bool write_map_definition(const std::string &directory,
     error.clear();
 
     json root;
-    root["id"] = value.id;
-    root["name"] = value.name;
-    root["thumbnail"] = value.thumbnail;
-    root["spawn_scene"] = value.spawn_scene;
+    root.update({{"id", value.id}});
+    root.update({{"name", value.name}});
+    root.update({{"thumbnail", value.thumbnail}});
+    root.update({{"spawn_scene", value.spawn_scene}});
 
     json scenes = json::array();
 
     std::ranges::transform(value.scenes, std::back_inserter(scenes),
                            scene_to_json);
 
-    root["scenes"] = std::move(scenes);
+    root.update({{"scenes", std::move(scenes)}});
 
     json musics = json::array();
 
     std::ranges::transform(value.musics, std::back_inserter(musics),
                            music_to_json);
 
-    root["musics"] = std::move(musics);
+    root.update({{"musics", std::move(musics)}});
 
     std::error_code code;
 
@@ -343,28 +349,30 @@ bool append_character_definition(const std::string &directory,
     error.clear();
 
     json root;
-    root["id"] = value.id;
-    root["name"] = value.name;
+    root.update({{"id", value.id}});
+    root.update({{"name", value.name}});
 
-    root["color"] = json::array({
-        static_cast<int>(value.color[0]),
-        static_cast<int>(value.color[1]),
-        static_cast<int>(value.color[2]),
+    const json color = json::array({
+        static_cast<int>(value.color.at(0)),
+        static_cast<int>(value.color.at(1)),
+        static_cast<int>(value.color.at(2)),
     });
 
-    root["humanoid"] = value.humanoid;
+    root.update({{"color", color}});
+
+    root.update({{"humanoid", value.humanoid}});
 
     json expressions = json::array();
 
     std::ranges::transform(value.expressions, std::back_inserter(expressions),
                            [](const play::expression &expression_data) {
                                json item;
-                               item["name"] = expression_data.name;
-                               item["sprite"] = expression_data.rel;
+                               item.update({{"name", expression_data.name}});
+                               item.update({{"sprite", expression_data.rel}});
                                return item;
                            });
 
-    root["expressions"] = std::move(expressions);
+    root.update({{"expressions", std::move(expressions)}});
 
     std::error_code code;
 
@@ -408,13 +416,13 @@ bool read_character_definitions(const std::string &directory,
     std::vector<character_definition> result;
 
     for (std::size_t index = 0; index < lines.size(); ++index) {
-        if (lines[index].empty()) {
+        if (lines.at(index).empty()) {
             continue;
         }
 
         character_definition definition;
 
-        if (!character_from_line(lines[index], definition)) {
+        if (!character_from_line(lines.at(index), definition)) {
             if (index == final_line) {
                 break;
             }

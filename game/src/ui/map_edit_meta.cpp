@@ -64,7 +64,7 @@ constexpr float meta_empty_gap = 8.0f;
     rejected text would point at text the player can no longer see. */
 void report_name_error(core::state &game, std::string_view reason,
                        const std::string &name) {
-    game.map_editor.message[0] = '\0';
+    game.map_editor.message.at(0) = '\0';
 
     const std::string title(tr(engine::i18n::key::mapEdit));
 
@@ -103,7 +103,7 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
         return;
     }
 
-    game.map_editor.message[0] = '\0';
+    game.map_editor.message.at(0) = '\0';
 
     if (old_id != map_data.id) {
         const auto remembered = game.map_editor.floor_memory.find(old_id);
@@ -333,7 +333,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
 
     engine::ui::dropdown_button(
         frame, spawn_id, spawn_row.control,
-        map_data.scenes[static_cast<std::size_t>(selected)].name,
+        map_data.scenes.at(static_cast<std::size_t>(selected)).name,
         view.spawn_open);
 
     if (!view.spawn_open && frame.state(spawn_id).reveal <= 0.0f) {

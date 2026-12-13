@@ -16,13 +16,52 @@ namespace {
    shutdown has to fit inside it. */
 constexpr DWORD shutdown_grace_milliseconds = 1500;
 
-std::atomic<bool> exit_requested{false};
-HANDLE shutdown_completed = nullptr;
+/** The shutdown handshake between a closing terminal and the game loop. A
+    terminal only waits a bounded grace for the process to end, and the two
+    flags below are the process-wide state of that handshake, so they live in
+    a state class reached through `instance` rather than as file-scope
+    variables. */
+class console_state {
+  public:
+    static console_state &instance() {
+        static console_state state;
+        return state;
+    }
+
+    /** False when an earlier control event already asked to quit. */
+    bool request_exit() { return !exit_requested_.exchange(true); }
+
+    bool interrupted() const { return exit_requested_.load(); }
+
+    void create_shutdown_event() {
+        shutdown_completed_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    }
+
+    /** Waits the grace period for the game loop to signal it is done. */
+    void wait_shutdown() const {
+        if (shutdown_completed_ != nullptr) {
+            WaitForSingleObject(shutdown_completed_,
+                                shutdown_grace_milliseconds);
+        }
+    }
+
+    void signal_shutdown() const {
+        if (shutdown_completed_ != nullptr) {
+            SetEvent(shutdown_completed_);
+        }
+    }
+
+  private:
+    console_state() = default;
+
+    std::atomic<bool> exit_requested_{false};
+    HANDLE shutdown_completed_ = nullptr;
+};
 
 /** Control events arrive on the handler thread, so the quit goes through SDL's
     event queue; a pre-init push fails and `interrupted()` covers it. */
 void request_exit() {
-    if (exit_requested.exchange(true)) {
+    if (!console_state::instance().request_exit()) {
         return;
     }
 
@@ -46,10 +85,7 @@ BOOL WINAPI handle_control_event(DWORD type) {
     case CTRL_SHUTDOWN_EVENT:
         request_exit();
 
-        if (shutdown_completed != nullptr) {
-            WaitForSingleObject(shutdown_completed,
-                                shutdown_grace_milliseconds);
-        }
+        console_state::instance().wait_shutdown();
 
         return TRUE;
 
@@ -142,7 +178,7 @@ void bind_stream(DWORD index, bool has_console) {
 } // namespace
 
 void attach() {
-    shutdown_completed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    console_state::instance().create_shutdown_event();
 
     const bool has_console = AttachConsole(ATTACH_PARENT_PROCESS) != FALSE;
 
@@ -157,11 +193,7 @@ void attach() {
     SetConsoleCtrlHandler(handle_control_event, TRUE);
 }
 
-bool interrupted() { return exit_requested.load(); }
+bool interrupted() { return console_state::instance().interrupted(); }
 
-void finish_shutdown() {
-    if (shutdown_completed != nullptr) {
-        SetEvent(shutdown_completed);
-    }
-}
+void finish_shutdown() { console_state::instance().signal_shutdown(); }
 } // namespace manotete::apps::console

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <type_traits>
 
 #include "manotete/game/net/protocol.h"
@@ -44,9 +45,13 @@ void dispatch_one(session &session_data, const void *data, std::size_t size,
     if constexpr (std::is_invocable_v<handler_type, session &,
                                       const message_type &,
                                       const std::uint8_t *, std::size_t>) {
-        handler(session_data, *message,
-                static_cast<const std::uint8_t *>(data) + sizeof(message_type),
-                size - sizeof(message_type));
+        const std::span<const std::uint8_t> tail =
+            std::span<const std::uint8_t>{
+                static_cast<const std::uint8_t *>(data), size}
+
+                .subspan(sizeof(message_type));
+
+        handler(session_data, *message, tail.data(), tail.size());
     } else {
         handler(session_data, *message);
     }

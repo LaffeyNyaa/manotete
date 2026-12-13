@@ -146,6 +146,8 @@ class audio {
     ~audio();
     audio(const audio &) = delete;
     audio &operator=(const audio &) = delete;
+    audio(audio &&) = delete;
+    audio &operator=(audio &&) = delete;
 
     void set_music_volume(float volume);
     void set_voice_volume(float volume);

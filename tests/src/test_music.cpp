@@ -29,7 +29,7 @@ TEST_CASE("music resolves, orders and is owned", "[music]") {
 
         const std::vector<std::size_t> playlist = play::global_playlist(map);
         REQUIRE(playlist.size() == 2);
-        REQUIRE(map.musics[playlist[0]].id == "global-a");
+        REQUIRE(map.musics.at(playlist.at(0)).id == "global-a");
     }
 
     SECTION("scene music resolves by stable id and needs a file") {
@@ -39,10 +39,10 @@ TEST_CASE("music resolves, orders and is owned", "[music]") {
         music.path = "cached.mp3";
         map.musics.push_back(music);
         map.scenes.resize(2);
-        map.scenes[0].music_id = "theme";
+        map.scenes.at(0).music_id = "theme";
         REQUIRE(play::track_for_scene(map, 0) == 0);
         REQUIRE(play::track_for_scene(map, -1) == SIZE_MAX);
-        map.musics[0].path.clear();
+        map.musics.at(0).path.clear();
         REQUIRE(play::track_for_scene(map, 0) == SIZE_MAX);
     }
 

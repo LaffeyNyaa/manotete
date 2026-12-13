@@ -26,6 +26,8 @@ class background_task_set {
 
     background_task_set(const background_task_set &) = delete;
     background_task_set &operator=(const background_task_set &) = delete;
+    background_task_set(background_task_set &&) = delete;
+    background_task_set &operator=(background_task_set &&) = delete;
 
     /** Starts `work` on its own thread; returns false when the thread cannot be
         created, in which case `work` never runs. */

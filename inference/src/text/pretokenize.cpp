@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "manotete/inference/text/tokenizer_state.h"
@@ -17,13 +18,22 @@ void chunk_list_push(chunk_list &list, std::uint64_t start, std::uint64_t end) {
     list.ends.push_back(end);
 }
 
-std::uint16_t cpt_flags_at(const std::uint32_t *cpts, std::uint64_t count,
+std::uint16_t cpt_flags_at(std::span<const std::uint32_t> cpts,
                            std::uint64_t pos) {
-    if (pos >= count) {
+    if (pos >= cpts.size()) {
         return 0;
     }
 
-    return unicode_cpt_flags(cpts[pos]);
+    return unicode_cpt_flags(
+        cpts.subspan(static_cast<std::size_t>(pos), 1).front());
+}
+
+std::uint32_t cpt_at(std::span<const std::uint32_t> cpts, std::uint64_t pos) {
+    if (pos >= cpts.size()) {
+        return 0;
+    }
+
+    return cpts.subspan(static_cast<std::size_t>(pos), 1).front();
 }
 
 /**
@@ -32,29 +42,30 @@ std::uint16_t cpt_flags_at(const std::uint32_t *cpts, std::uint64_t count,
  * bundling them also keeps an index from being exchanged with a flag word.
  */
 struct qwen2_step {
-    const std::uint32_t *cpts;
-    std::uint64_t count;
-    std::uint64_t pos;
-    std::uint32_t cpt;
-    std::uint16_t flags;
+    std::span<const std::uint32_t> cpts;
+    std::uint64_t pos = 0;
+    std::uint32_t cpt = 0;
+    std::uint16_t flags = 0;
 };
 
 std::uint16_t qwen2_flags_at(const qwen2_step &step, std::uint64_t at) {
-    return cpt_flags_at(step.cpts, step.count, at);
+    return cpt_flags_at(step.cpts, at);
 }
 
 /** Contraction: `'s`, `'t`, ... end after two code points, `'re` after three.
  */
 std::optional<std::uint64_t> qwen2_apostrophe(const qwen2_step &step) {
-    if (step.cpt != '\'' || step.pos + 1 >= step.count) {
+    if (step.cpt != '\'' || step.pos + 1 >= step.cpts.size()) {
         return std::nullopt;
     }
 
-    const std::uint32_t cpt_next = unicode_tolower(step.cpts[step.pos + 1]);
+    const std::uint32_t cpt_next =
+        unicode_tolower(cpt_at(step.cpts, step.pos + 1));
 
     const std::uint32_t cpt_next_next =
-        step.pos + 2 < step.count ? unicode_tolower(step.cpts[step.pos + 2])
-                                  : 0;
+        step.pos + 2 < step.cpts.size()
+            ? unicode_tolower(cpt_at(step.cpts, step.pos + 2))
+            : 0;
 
     if (cpt_next == 's' || cpt_next == 't' || cpt_next == 'm' ||
         cpt_next == 'd') {
@@ -119,8 +130,8 @@ std::optional<std::uint64_t> qwen2_symbol_run(const qwen2_step &step) {
         flags2 = qwen2_flags_at(step, pos);
     }
 
-    while (pos < step.count &&
-           (step.cpts[pos] == '\r' || step.cpts[pos] == '\n')) {
+    while (pos < step.cpts.size() &&
+           (cpt_at(step.cpts, pos) == '\r' || cpt_at(step.cpts, pos) == '\n')) {
         pos++;
     }
 
@@ -137,7 +148,8 @@ std::optional<std::uint64_t> qwen2_newline_run(const qwen2_step &step) {
 
     while ((qwen2_flags_at(step, step.pos + num_whitespaces) &
             unicode_flag_whitespace) != 0) {
-        const std::uint32_t cpt2 = step.cpts[step.pos + num_whitespaces];
+        const std::uint32_t cpt2 =
+            cpt_at(step.cpts, step.pos + num_whitespaces);
 
         if (cpt2 == '\r' || cpt2 == '\n') {
             last_end_r_or_n = step.pos + num_whitespaces + 1;
@@ -150,7 +162,7 @@ std::optional<std::uint64_t> qwen2_newline_run(const qwen2_step &step) {
         return last_end_r_or_n;
     }
 
-    if (num_whitespaces > 1 && step.pos + num_whitespaces < step.count) {
+    if (num_whitespaces > 1 && step.pos + num_whitespaces < step.cpts.size()) {
         return step.pos + num_whitespaces - 1;
     }
 
@@ -161,17 +173,16 @@ std::optional<std::uint64_t> qwen2_newline_run(const qwen2_step &step) {
     return std::nullopt;
 }
 
-void pretokenize_qwen2(const std::uint32_t *cpts, std::uint64_t count,
+void pretokenize_qwen2(std::span<const std::uint32_t> cpts,
                        chunk_list &chunks) {
     std::uint64_t pos = 0;
 
-    while (pos < count) {
+    while (pos < cpts.size()) {
         const qwen2_step step{
             .cpts = cpts,
-            .count = count,
             .pos = pos,
-            .cpt = cpts[pos],
-            .flags = unicode_cpt_flags(cpts[pos]),
+            .cpt = cpt_at(cpts, pos),
+            .flags = unicode_cpt_flags(cpt_at(cpts, pos)),
         };
 
         std::optional<std::uint64_t> end = qwen2_apostrophe(step);
@@ -214,42 +225,42 @@ bool is_hy_cjk(std::uint32_t cpt) {
 
 /** Position plus the values read from it, as the qwen2 scanner does. */
 struct hy_step {
-    const std::uint32_t *cpts;
-    std::uint64_t end;
-    std::uint64_t pos;
-    std::uint32_t cpt;
-    std::uint16_t flags;
+    std::span<const std::uint32_t> cpts;
+    std::uint64_t end = 0;
+    std::uint64_t pos = 0;
+    std::uint32_t cpt = 0;
+    std::uint16_t flags = 0;
 };
 
 std::uint16_t hy_flags_at(const hy_step &step, std::uint64_t at) {
-    return at < step.end ? unicode_cpt_flags(step.cpts[at]) : 0;
+    return at < step.end ? unicode_cpt_flags(cpt_at(step.cpts, at)) : 0;
 }
 
-std::uint64_t hy_match_numbers(const std::uint32_t *cpts, std::uint64_t end,
-                               std::uint64_t pos) {
-    if ((unicode_cpt_flags(cpts[pos]) & unicode_flag_number) == 0) {
+std::uint64_t hy_match_numbers(std::span<const std::uint32_t> cpts,
+                               std::uint64_t end, std::uint64_t pos) {
+    if ((unicode_cpt_flags(cpt_at(cpts, pos)) & unicode_flag_number) == 0) {
         return 0;
     }
 
     std::uint64_t j = pos + 1;
 
     while (j < end && j - pos < 3 &&
-           (unicode_cpt_flags(cpts[j]) & unicode_flag_number) != 0) {
+           (unicode_cpt_flags(cpt_at(cpts, j)) & unicode_flag_number) != 0) {
         j++;
     }
 
     return j - pos;
 }
 
-std::uint64_t hy_match_cjk(const std::uint32_t *cpts, std::uint64_t end,
-                           std::uint64_t pos) {
-    if (!is_hy_cjk(cpts[pos])) {
+std::uint64_t hy_match_cjk(std::span<const std::uint32_t> cpts,
+                           std::uint64_t end, std::uint64_t pos) {
+    if (!is_hy_cjk(cpt_at(cpts, pos))) {
         return 0;
     }
 
     std::uint64_t j = pos + 1;
 
-    while (j < end && is_hy_cjk(cpts[j])) {
+    while (j < end && is_hy_cjk(cpt_at(cpts, j))) {
         j++;
     }
 
@@ -264,7 +275,7 @@ std::uint64_t hy_punct_word(const hy_step &step) {
 
     std::uint64_t j = step.pos + 1;
 
-    while (j < step.end && is_ascii_letter(step.cpts[j])) {
+    while (j < step.end && is_ascii_letter(cpt_at(step.cpts, j))) {
         j++;
     }
 
@@ -332,7 +343,8 @@ std::uint64_t hy_symbol_run(const hy_step &step) {
         j++;
     }
 
-    while (j < step.end && (step.cpts[j] == '\r' || step.cpts[j] == '\n')) {
+    while (j < step.end &&
+           (cpt_at(step.cpts, j) == '\r' || cpt_at(step.cpts, j) == '\n')) {
         j++;
     }
 
@@ -352,11 +364,11 @@ std::uint64_t hy_newline_run(const hy_step &step) {
     }
 
     for (std::uint64_t m = ws_end; m-- > step.pos;) {
-        if (step.cpts[m] == '\r' || step.cpts[m] == '\n') {
+        if (cpt_at(step.cpts, m) == '\r' || cpt_at(step.cpts, m) == '\n') {
             std::uint64_t j = m;
 
-            while (j < step.end &&
-                   (step.cpts[j] == '\r' || step.cpts[j] == '\n')) {
+            while (j < step.end && (cpt_at(step.cpts, j) == '\r' ||
+                                    cpt_at(step.cpts, j) == '\n')) {
                 j++;
             }
 
@@ -379,14 +391,16 @@ std::uint64_t hy_newline_run(const hy_step &step) {
     return 0;
 }
 
-std::uint64_t hy_match_main(const std::uint32_t *cpts, std::uint64_t end,
-                            std::uint64_t pos) {
+std::uint64_t hy_match_main(std::span<const std::uint32_t> cpts,
+                            std::uint64_t end, std::uint64_t pos) {
+    const std::uint32_t cpt = cpt_at(cpts, pos);
+
     const hy_step step{
         .cpts = cpts,
         .end = end,
         .pos = pos,
-        .cpt = cpts[pos],
-        .flags = unicode_cpt_flags(cpts[pos]),
+        .cpt = cpt,
+        .flags = unicode_cpt_flags(cpt),
     };
 
     std::uint64_t length = hy_punct_word(step);
@@ -410,14 +424,14 @@ std::uint64_t hy_match_main(const std::uint32_t *cpts, std::uint64_t end,
     return length;
 }
 
-using hy_match_fn = std::uint64_t (*)(const std::uint32_t *cpts,
+using hy_match_fn = std::uint64_t (*)(std::span<const std::uint32_t> cpts,
                                       std::uint64_t end, std::uint64_t pos);
 
-void hy_split_pass(chunk_list &out, const std::uint32_t *cpts,
+void hy_split_pass(chunk_list &out, std::span<const std::uint32_t> cpts,
                    const chunk_list &in, hy_match_fn match) {
     for (std::uint64_t r = 0; r < in.starts.size(); r++) {
-        const std::uint64_t region_start = in.starts[r];
-        const std::uint64_t region_end = in.ends[r];
+        const std::uint64_t region_start = in.starts.at(r);
+        const std::uint64_t region_end = in.ends.at(r);
         std::uint64_t gap = region_start;
         std::uint64_t pos = region_start;
 
@@ -461,33 +475,37 @@ std::vector<byte_span> pretokenize(pre mode, const char *text,
         std::uint32_t cpt = 0xFFFDu;
         const std::uint64_t start = byte_pos;
         unicode_cpt_from_utf8(text, offset + length, &byte_pos, &cpt);
-        offsets[count] = start;
-        cpts[count] = cpt;
+        offsets.at(count) = start;
+        cpts.at(count) = cpt;
         count++;
     }
 
-    offsets[count] = byte_pos;
+    offsets.at(count) = byte_pos;
+
+    const std::span<const std::uint32_t> cpt_view{
+        cpts.data(), static_cast<std::size_t>(count)};
 
     chunk_list chunks;
 
     if (mode == pre::Qwen2) {
-        pretokenize_qwen2(cpts.data(), count, chunks);
+        pretokenize_qwen2(cpt_view, chunks);
     } else {
         chunk_list pass1;
         chunk_list pass2;
         chunk_list pass3;
         chunk_list_push(pass1, 0, count);
-        hy_split_pass(pass2, cpts.data(), pass1, hy_match_numbers);
-        hy_split_pass(pass3, cpts.data(), pass2, hy_match_cjk);
-        hy_split_pass(chunks, cpts.data(), pass3, hy_match_main);
+        hy_split_pass(pass2, cpt_view, pass1, hy_match_numbers);
+        hy_split_pass(pass3, cpt_view, pass2, hy_match_cjk);
+        hy_split_pass(chunks, cpt_view, pass3, hy_match_main);
     }
 
     spans.reserve(chunks.starts.size());
 
     for (std::size_t i = 0; i < chunks.starts.size(); i++) {
         spans.push_back(byte_span{
-            .offset = offsets[chunks.starts[i]],
-            .length = offsets[chunks.ends[i]] - offsets[chunks.starts[i]],
+            .offset = offsets.at(chunks.starts.at(i)),
+            .length =
+                offsets.at(chunks.ends.at(i)) - offsets.at(chunks.starts.at(i)),
         });
     }
 

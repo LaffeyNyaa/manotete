@@ -20,6 +20,8 @@ class paths {
     ~paths();
     paths(const paths &) = delete;
     paths &operator=(const paths &) = delete;
+    paths(paths &&) = delete;
+    paths &operator=(paths &&) = delete;
 
     /** Writable directory for saves, settings and caches. */
     [[nodiscard]] const std::string &user() const;

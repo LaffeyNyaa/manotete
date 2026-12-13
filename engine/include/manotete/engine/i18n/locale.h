@@ -1,7 +1,8 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
+#include <exception>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,27 +40,17 @@ std::vector<std::uint32_t> codepoints();
 /** Every code point `text` contains, sorted and unique. */
 std::vector<std::uint32_t> codepoints_of(std::string_view text);
 
-/** Formats the localized template of `key` with printf-style arguments. The key
-    owns the template, so code never holds a visible format string, and the
-    result is sized exactly, so a long nickname cannot truncate the line. */
+/** Formats the localized template of `template_id` with `std::format`-style
+   arguments. The id owns the template, so code never holds a visible format
+   string. */
 template <typename... Args>
-std::string format(std::string_view key, Args... args) {
-    std::string text{tr(key)};
-    const int needed = std::snprintf(nullptr, 0, text.c_str(), args...);
+std::string format(std::string_view template_id, const Args &...args) {
+    std::string text{tr(template_id)};
 
-    if (needed <= 0) {
+    try {
+        return std::vformat(text, std::make_format_args(args...));
+    } catch (const std::exception &) {
         return text;
     }
-
-    std::vector<char> buffer(static_cast<std::size_t>(needed) + 1, '\0');
-
-    const int written =
-        std::snprintf(buffer.data(), buffer.size(), text.c_str(), args...);
-
-    if (written != needed) {
-        return text;
-    }
-
-    return std::string{buffer.data(), static_cast<std::size_t>(needed)};
 }
 } // namespace manotete::engine::i18n

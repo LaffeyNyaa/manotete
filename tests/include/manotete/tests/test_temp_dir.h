@@ -15,6 +15,8 @@ class temp_dir {
 
     temp_dir(const temp_dir &) = delete;
     temp_dir &operator=(const temp_dir &) = delete;
+    temp_dir(temp_dir &&) = delete;
+    temp_dir &operator=(temp_dir &&) = delete;
 
     /** The UTF-8 path of the created directory. */
     [[nodiscard]] const std::string &path() const;

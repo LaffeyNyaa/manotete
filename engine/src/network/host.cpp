@@ -34,8 +34,8 @@ constexpr std::uint32_t socket_buffer_bytes = 4u * 1024u * 1024u;
 constexpr std::uint32_t throttle_interval_ms = 5000;
 
 struct message_header {
-    std::uint32_t type;
-    std::uint32_t size;
+    std::uint32_t type = 0;
+    std::uint32_t size = 0;
 };
 
 /** Pairs enet initialization and deinitialization through a reference count. */
@@ -196,12 +196,19 @@ ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
 
         return peer.data != nullptr &&
                static_cast<std::uint32_t>(
-                   reinterpret_cast<std::uintptr_t>(peer.data)) == peer_id;
+                   std::bit_cast<std::uintptr_t>(peer.data)) == peer_id;
     };
 
     const auto matched = std::ranges::find_if(peers, live);
 
     return matched == std::ranges::end(peers) ? nullptr : &*matched;
+}
+
+/** ENet's intrusive list keeps the command's list node as the first member, so
+    the walk recovers the owner from the node pointer through its C ABI. */
+ENetOutgoingCommand *command_at(ENetListIterator iterator) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast) -- ENet ABI
+    return reinterpret_cast<ENetOutgoingCommand *>(iterator);
 }
 
 std::size_t queued_command_bytes(ENetList &commands) {
@@ -210,10 +217,7 @@ std::size_t queued_command_bytes(ENetList &commands) {
     for (ENetListIterator iterator = enet_list_begin(&commands);
          iterator != enet_list_end(&commands);
          iterator = enet_list_next(iterator)) {
-        const ENetOutgoingCommand *command =
-            reinterpret_cast<ENetOutgoingCommand *>(iterator);
-
-        total += command->fragmentLength;
+        total += command_at(iterator)->fragmentLength;
     }
 
     return total;
@@ -221,27 +225,28 @@ std::size_t queued_command_bytes(ENetList &commands) {
 
 void handle_receive(const event_fn &on_event, ENetPeer *peer,
                     ENetPacket *packet) {
-    const auto peer_id = static_cast<std::uint32_t>(
-        reinterpret_cast<std::uintptr_t>(peer->data));
+    const auto peer_id =
+        static_cast<std::uint32_t>(std::bit_cast<std::uintptr_t>(peer->data));
 
-    if (packet->dataLength < sizeof(message_header)) {
+    const std::span bytes{static_cast<const std::uint8_t *>(packet->data),
+                          packet->dataLength};
+
+    if (bytes.size() < sizeof(message_header)) {
         return;
     }
 
     message_header header;
-    std::memcpy(&header, packet->data, sizeof(header));
+    std::memcpy(&header, bytes.data(), sizeof(header));
 
     if (header.size > max_packet_payload ||
-        static_cast<std::size_t>(header.size) >
-            packet->dataLength - sizeof(header)) {
+        static_cast<std::size_t>(header.size) > bytes.size() - sizeof(header)) {
         return;
     }
 
-    const std::uint8_t *payload =
-        static_cast<const std::uint8_t *>(packet->data) + sizeof(header);
+    const std::span payload = bytes.subspan(sizeof(header));
 
     if (on_event) {
-        on_event(event_kind::Receive, peer_id, header.type, payload,
+        on_event(event_kind::Receive, peer_id, header.type, payload.data(),
                  header.size);
     }
 }
@@ -261,8 +266,8 @@ void handle_connect(const event_fn &on_event, std::uint32_t &next_peer_id,
         connected = true;
     }
 
-    const auto peer_id = static_cast<std::uint32_t>(
-        reinterpret_cast<std::uintptr_t>(peer->data));
+    const auto peer_id =
+        static_cast<std::uint32_t>(std::bit_cast<std::uintptr_t>(peer->data));
 
     enet_peer_throttle_configure(peer, throttle_interval_ms, 0, 0);
     tune_peer(peer);
@@ -274,8 +279,8 @@ void handle_connect(const event_fn &on_event, std::uint32_t &next_peer_id,
 
 void handle_disconnect(const event_fn &on_event, ENetPeer *peer, bool is_server,
                        bool &connected) {
-    const auto peer_id = static_cast<std::uint32_t>(
-        reinterpret_cast<std::uintptr_t>(peer->data));
+    const auto peer_id =
+        static_cast<std::uint32_t>(std::bit_cast<std::uintptr_t>(peer->data));
 
     const bool failed = !is_server && !connected;
 
@@ -370,9 +375,11 @@ bool host::send(message_target target, const void *data, std::size_t size,
     header.size = static_cast<std::uint32_t>(size);
     std::memcpy(packet->data, &header, sizeof(header));
 
+    const std::span packet_bytes{static_cast<std::uint8_t *>(packet->data),
+                                 total};
+
     if (size > 0) {
-        std::memcpy(static_cast<std::uint8_t *>(packet->data) + sizeof(header),
-                    data, size);
+        std::memcpy(packet_bytes.subspan(sizeof(header)).data(), data, size);
     }
 
     if (enet_peer_send(peer, static_cast<enet_uint8>(channel), packet) != 0) {

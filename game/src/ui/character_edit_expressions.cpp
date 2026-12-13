@@ -47,17 +47,17 @@ void open_expression_modal(core::state &game, character_state &view,
     editor.expression_modal_open = true;
     editor.expression_is_new = is_new;
     editor.expression_index = index;
-    editor.expression_name[0] = '\0';
-    editor.expression_sprite[0] = '\0';
-    editor.message[0] = '\0';
+    editor.expression_name.at(0) = '\0';
+    editor.expression_sprite.at(0) = '\0';
+    editor.message.at(0) = '\0';
 
     if (!is_new && entry != nullptr && index < entry->expressions.size()) {
         store_text(editor.expression_name.data(), editor.expression_name.size(),
-                   entry->expressions[index].name);
+                   entry->expressions.at(index).name);
 
         store_text(editor.expression_sprite.data(),
                    editor.expression_sprite.size(),
-                   entry->expressions[index].sprite);
+                   entry->expressions.at(index).sprite);
     }
 
     view.gender_open = false;
@@ -76,7 +76,7 @@ void apply_expression_modal(core::state &game) {
         return;
     }
 
-    if (editor.expression_name[0] == '\0') {
+    if (editor.expression_name.at(0) == '\0') {
         const std::string empty_text{
             engine::i18n::tr(engine::i18n::key::errNameEmpty)};
 
@@ -85,7 +85,7 @@ void apply_expression_modal(core::state &game) {
         return;
     }
 
-    if (editor.expression_sprite[0] == '\0') {
+    if (editor.expression_sprite.at(0) == '\0') {
         const std::string sprite_hint{
             engine::i18n::tr(engine::i18n::key::hintImportSpriteFirst)};
 
@@ -98,7 +98,7 @@ void apply_expression_modal(core::state &game) {
         entry->expression_add(editor.expression_name.data(),
                               editor.expression_sprite.data());
     } else if (editor.expression_index < entry->expressions.size()) {
-        data::expression &item = entry->expressions[editor.expression_index];
+        data::expression &item = entry->expressions.at(editor.expression_index);
         item.name = editor.expression_name.data();
         item.sprite = editor.expression_sprite.data();
     }
@@ -111,7 +111,7 @@ void apply_expression_modal(core::state &game) {
 void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                            bool interactive) {
     core::character_editor_state &editor = game.character_editor;
-    const bool has_message = editor.message[0] != '\0';
+    const bool has_message = editor.message.at(0) != '\0';
 
     const engine::ui::text_style message_style =
         engine::ui::make_text_style(18, engine::ui::theme::body_text);
@@ -168,7 +168,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         .h = preview_height,
     };
 
-    if (editor.expression_sprite[0] != '\0') {
+    if (editor.expression_sprite.at(0) != '\0') {
         const engine::gpu::texture_id texture =
             editor::resolve_texture(game, editor.expression_sprite.data());
 

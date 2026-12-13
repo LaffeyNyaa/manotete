@@ -157,7 +157,7 @@ void invalidate_package_assets(core::state &game, bool is_map,
             return;
         }
 
-        const data::map &entry = game.data->maps()[index];
+        const data::map &entry = game.data->maps().at(index);
 
         if (!entry.thumbnail.empty()) {
             game.assets->invalidate(game.data->path(entry.thumbnail));
@@ -176,7 +176,7 @@ void invalidate_package_assets(core::state &game, bool is_map,
         return;
     }
 
-    const data::character &entry = game.data->characters()[index];
+    const data::character &entry = game.data->characters().at(index);
 
     for (const data::expression &item : entry.expressions) {
         if (!item.sprite.empty()) {

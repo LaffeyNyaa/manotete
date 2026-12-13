@@ -93,7 +93,7 @@ void draw_details(frame_state &frame, const rect &area,
 
         const row_boxes row = split_row(area, top);
 
-        field_label(frame, row.label, labels[index], alpha);
+        field_label(frame, row.label, labels.at(index), alpha);
 
         engine::ui::text_style style = engine::ui::make_text_style(
             18, theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -101,7 +101,7 @@ void draw_details(frame_state &frame, const rect &area,
 
         style.ellipsis = true;
 
-        frame.text->draw(*frame.draw, values[index], row.control, style);
+        frame.text->draw(*frame.draw, values.at(index), row.control, style);
     }
 
     if (entry.meta.recovered) {
@@ -183,12 +183,13 @@ void draw_details_column(core::state &game, frame_state &frame,
     engine::ui::button_style style;
     style.primary = true;
     style.alpha = alpha;
-    style.disabled = !selected || busy || !entries[state.selected].playable;
+    style.disabled = !selected || busy || !entries.at(state.selected).playable;
 
     if (engine::ui::button(frame, widget_key("recording-play"), play_box,
                            play_label, style) &&
-        selected && !busy && entries[state.selected].playable) {
-        core::start_recording_playback(game, entries[state.selected].directory);
+        selected && !busy && entries.at(state.selected).playable) {
+        core::start_recording_playback(game,
+                                       entries.at(state.selected).directory);
     }
 }
 } // namespace manotete::game::ui

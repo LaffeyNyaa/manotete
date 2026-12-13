@@ -190,11 +190,11 @@ actor_expression_options(script_state &view, const data::character *character) {
 
     const std::size_t replaced = lists.expression_turn;
 
-    lists.expressions[replaced].first = key;
-    lists.expressions[replaced].second = std::move(options);
+    lists.expressions.at(replaced).first = key;
+    lists.expressions.at(replaced).second = std::move(options);
     lists.expression_turn = (replaced + 1) % actor_expression_cache_limit;
 
-    return lists.expressions[replaced].second;
+    return lists.expressions.at(replaced).second;
 }
 
 /** Which dropdown of a speaker card is drawn: the field index and how many
@@ -240,7 +240,7 @@ int actor_field_selected(core::state &game, script_state &state,
         int selected = 0;
 
         for (std::size_t index = 0; index < expressions->size(); ++index) {
-            if ((*expressions)[index] == actor.expression) {
+            if ((*expressions).at(index) == actor.expression) {
                 selected = static_cast<int>(index);
             }
         }
@@ -285,9 +285,9 @@ void draw_speaker_field(core::state &game, frame_state &frame,
         .h = card_field_height,
     };
 
-    const float field_label_width = style.field_label_widths[field];
+    const float field_label_width = style.field_label_widths.at(field);
 
-    frame.text->draw(*frame.draw, style.field_labels[field],
+    frame.text->draw(*frame.draw, style.field_labels.at(field),
                      {
                          .x = field_box.x,
                          .y = field_box.y,
@@ -303,7 +303,7 @@ void draw_speaker_field(core::state &game, frame_state &frame,
         .h = card_field_height,
     };
 
-    const data::script_actor &actor = line.actors[row];
+    const data::script_actor &actor = line.actors.at(row);
 
     const std::vector<std::string> *expressions = nullptr;
 
@@ -320,7 +320,7 @@ void draw_speaker_field(core::state &game, frame_state &frame,
 
     const std::vector<std::string> &options = *options_ptr;
 
-    bool &open = state.actor_open[row][field];
+    bool &open = state.actor_open.at(row).at(field);
     const bool was = open;
 
     const bool position_field = field == 2;

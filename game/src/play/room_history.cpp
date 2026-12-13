@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,9 +45,9 @@ std::array<std::uint8_t, 3> player_color_of(const player &target) {
     if (!target.character.loaded ||
         target.character.id != net::wire_text(target.info.character_id)) {
         return {
-            target.info.color[0],
-            target.info.color[1],
-            target.info.color[2],
+            target.info.color.at(0),
+            target.info.color.at(1),
+            target.info.color.at(2),
         };
     }
 
@@ -177,9 +178,8 @@ void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count) {
     bool changed = false;
 
-    for (std::size_t index = 0; index < count; ++index) {
-        const net::message_history_line &line = lines[index];
-
+    for (const net::message_history_line &line :
+         std::span<const net::message_history_line>{lines, count}) {
         const std::string text{net::wire_text(line.text)};
 
         if (text.empty()) {
@@ -211,7 +211,7 @@ void restore_history(room &target, const net::message_history_line *lines,
         history_line entry;
         entry.id = target.history_next_id++;
         entry.name = name;
-        entry.color = {line.color[0], line.color[1], line.color[2]};
+        entry.color = {line.color.at(0), line.color.at(1), line.color.at(2)};
         entry.text = text;
         entry.bot = line.bot != 0;
         entry.voiced = voiced;

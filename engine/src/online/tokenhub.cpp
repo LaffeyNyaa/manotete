@@ -1,10 +1,11 @@
-#include "manotete/engine/online/tokenhub.h"
+﻿#include "manotete/engine/online/tokenhub.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -57,24 +58,24 @@ std::string target_code(std::string_view language) {
 }
 
 bool service_error(const nlohmann::json &body) {
-    return body.contains("error") && !body["error"].is_null();
+    return body.contains("error") && !body.at("error").is_null();
 }
 
 bool read_content(const nlohmann::json &body, std::string &out_text) {
     const nlohmann::json *choices = nullptr;
 
-    if (body.contains("choices") && body["choices"].is_array()) {
-        choices = &body["choices"];
-    } else if (body.contains("output") && body["output"].is_object()) {
-        const nlohmann::json &output = body["output"];
+    if (body.contains("choices") && body.at("choices").is_array()) {
+        choices = &body.at("choices");
+    } else if (body.contains("output") && body.at("output").is_object()) {
+        const nlohmann::json &output = body.at("output");
 
-        if (output.contains("text") && output["text"].is_string()) {
-            out_text = output["text"].get<std::string>();
+        if (output.contains("text") && output.at("text").is_string()) {
+            out_text = output.at("text").get<std::string>();
             return !out_text.empty();
         }
 
-        if (output.contains("choices") && output["choices"].is_array()) {
-            choices = &output["choices"];
+        if (output.contains("choices") && output.at("choices").is_array()) {
+            choices = &output.at("choices");
         }
     }
 
@@ -82,25 +83,25 @@ bool read_content(const nlohmann::json &body, std::string &out_text) {
         return false;
     }
 
-    const nlohmann::json &choice = (*choices)[0];
+    const nlohmann::json &choice = (*choices).at(0);
 
     if (choice.contains("finish_reason") &&
-        choice["finish_reason"].is_string() &&
-        choice["finish_reason"].get<std::string>() == "sensitive") {
+        choice.at("finish_reason").is_string() &&
+        choice.at("finish_reason").get<std::string>() == "sensitive") {
         return false;
     }
 
-    if (!choice.contains("message") || !choice["message"].is_object()) {
+    if (!choice.contains("message") || !choice.at("message").is_object()) {
         return false;
     }
 
-    const nlohmann::json &reply = choice["message"];
+    const nlohmann::json &reply = choice.at("message");
 
-    if (!reply.contains("content") || !reply["content"].is_string()) {
+    if (!reply.contains("content") || !reply.at("content").is_string()) {
         return false;
     }
 
-    out_text = reply["content"].get<std::string>();
+    out_text = reply.at("content").get<std::string>();
     return !out_text.empty();
 }
 } // namespace
@@ -119,24 +120,25 @@ bool tokenhub_client::translate(const translation_call &call,
                                 std::string &out_text) const {
     try {
         nlohmann::json body;
-        body["model"] = call.model;
-        body["text"] = call.text;
-        body["target"] = target_code(call.target_language);
+        body.update({{"model", call.model}});
+        body.update({{"text", call.text}});
+        body.update({{"target", target_code(call.target_language)}});
 
         if (terms != nullptr && term_count > 0) {
             nlohmann::json references = nlohmann::json::array();
 
             const std::size_t count = std::min(term_count, reference_limit);
+            const std::span term_view{terms, count};
 
-            for (std::size_t index = 0; index < count; ++index) {
+            for (const auto &term : term_view) {
                 nlohmann::json reference;
-                reference["type"] = "term";
-                reference["text"] = terms[index].source;
-                reference["translation"] = terms[index].target;
+                reference.update({{"type", "term"}});
+                reference.update({{"text", term.source}});
+                reference.update({{"translation", term.target}});
                 references.push_back(std::move(reference));
             }
 
-            body["references"] = std::move(references);
+            body.update({{"references", std::move(references)}});
         }
 
         const request_detail::json_exchange exchange =

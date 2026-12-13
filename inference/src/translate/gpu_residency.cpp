@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 
 #include "manotete/inference/cancel.h"
@@ -34,8 +35,12 @@ gpu::buffer_id push_buffer(gpu::device &device, const void *data,
 void upload_block(gpu_state &state, const model_view &model,
                   std::uint32_t index) {
     gpu::device &device = *state.device;
-    const transformer_block &layer = model.layers[index];
-    layer_state &gpu_layer = state.layers[index];
+
+    const std::span<const transformer_block> blocks{model.layers,
+                                                    model.n_layer};
+
+    const transformer_block &layer = blocks.subspan(index, 1).front();
+    layer_state &gpu_layer = state.layers.at(index);
     const std::uint32_t in_dim = model.n_embd;
     const std::uint32_t q_rows = model.n_head * model.head_dim;
     const std::uint32_t kv_rows = model.n_kv_head * model.head_dim;
@@ -138,11 +143,15 @@ std::size_t gpu_plan_layers(const model_view &model, std::size_t budget_bytes,
     const std::uint32_t in_dim = model.n_embd;
     const std::uint32_t q_rows = model.n_head * model.head_dim;
     const std::uint32_t kv_rows = model.n_kv_head * model.head_dim;
+
+    const std::span<const transformer_block> blocks{model.layers,
+                                                    model.n_layer};
+
     std::size_t total = 0;
     std::size_t planned = 0;
 
     for (std::uint32_t i = 0; i < model.n_layer; ++i) {
-        const transformer_block &layer = model.layers[i];
+        const transformer_block &layer = blocks.subspan(i, 1).front();
         std::size_t bytes = 0;
         bytes += weight_row_bytes(layer.attn_norm.type, in_dim);
         bytes += weight_row_bytes(layer.ffn_norm.type, in_dim);

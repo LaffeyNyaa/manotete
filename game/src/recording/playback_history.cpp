@@ -140,7 +140,7 @@ void replay_history::play(std::uint32_t utterance) {
     impl_->history.end_ms = 0;
 
     const auto found = impl_->events->find(utterance);
-    const voice_event &voice = impl_->source->events[found->second].voice;
+    const voice_event &voice = impl_->source->events.at(found->second).voice;
     const std::string path = voice_path(impl_->directory, voice.file);
 
     if (const std::shared_ptr<const engine::media::clip> cached =

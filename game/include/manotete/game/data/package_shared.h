@@ -17,7 +17,7 @@ inline constexpr std::string_view asset_prefix = "assets/";
 /** A failed result whose localized text comes from `key`. */
 package_result fail(std::string_view key);
 
-/** A failure whose localized text takes `name` as its `%s`. */
+/** A failure whose localized text takes `name` as its `{}`. */
 package_result fail_named(std::string_view key, const std::string &name);
 
 /** Creates the folders leading to `file_path`; content URIs never reach

@@ -63,9 +63,9 @@ bool claim_room_role(server_state &state, server_peer &peer,
 
     wire_copy(peer.info.character_name, role->name);
 
-    peer.info.color[0] = role->color[0];
-    peer.info.color[1] = role->color[1];
-    peer.info.color[2] = role->color[2];
+    peer.info.color.at(0) = role->color.at(0);
+    peer.info.color.at(1) = role->color.at(1);
+    peer.info.color.at(2) = role->color.at(2);
 
     peer.info.resource_owner = 0;
     peer.entered = true;
@@ -205,9 +205,9 @@ void handle_enter(server_state &state, server_peer &peer,
 
         wire_copy(peer.info.character_name, wire_text(claim.character_name));
 
-        peer.info.color[0] = claim.color[0];
-        peer.info.color[1] = claim.color[1];
-        peer.info.color[2] = claim.color[2];
+        peer.info.color.at(0) = claim.color.at(0);
+        peer.info.color.at(1) = claim.color.at(1);
+        peer.info.color.at(2) = claim.color.at(2);
 
         peer.info.resource_owner = peer.id;
         peer.entered = true;

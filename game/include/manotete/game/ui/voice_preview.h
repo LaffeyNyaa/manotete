@@ -20,6 +20,8 @@ class voice_preview {
 
     voice_preview(const voice_preview &) = delete;
     voice_preview &operator=(const voice_preview &) = delete;
+    voice_preview(voice_preview &&) = delete;
+    voice_preview &operator=(voice_preview &&) = delete;
 
     /** Decodes and then plays the file at `path`, which the caller resolves
         from the stored relative path; `source` names the item the preview

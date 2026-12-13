@@ -38,6 +38,8 @@ class http_client {
     ~http_client();
     http_client(const http_client &) = delete;
     http_client &operator=(const http_client &) = delete;
+    http_client(http_client &&) = delete;
+    http_client &operator=(http_client &&) = delete;
 
     /** Sends the request and streams every response chunk into `on_bytes`.
         Aborts with `cancelled` set once `cancelled()` returns true. */

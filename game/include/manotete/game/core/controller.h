@@ -28,6 +28,8 @@ class controller {
     ~controller();
     controller(const controller &) = delete;
     controller &operator=(const controller &) = delete;
+    controller(controller &&) = delete;
+    controller &operator=(controller &&) = delete;
 
     void handle_event(const SDL_Event &event);
     void update(int width, int height, int pixel_width, int pixel_height);

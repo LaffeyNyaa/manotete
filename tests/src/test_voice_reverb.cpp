@@ -32,7 +32,7 @@ std::vector<float> render(voice_reverb &reverb, std::size_t frames) {
     std::ranges::generate(wet, [&reverb] {
         float left = 0.0f;
         float right = 0.0f;
-        reverb.frame({.left = left, .right = right});
+        reverb.frame({.left = &left, .right = &right});
         return left;
     });
 

@@ -90,7 +90,7 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
 
         for (std::size_t index = 0; index < voice_clip.samples.size();
              ++index) {
-            voice_clip.samples[index] = static_cast<float>(index);
+            voice_clip.samples.at(index) = static_cast<float>(index);
         }
 
         const clip trimmed = recording::trim_voice(voice_clip, 25);
@@ -113,8 +113,8 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
         };
 
         recording::pair_legacy_voice_utterances(events);
-        REQUIRE(events[0].chat.utterance == 7);
-        REQUIRE(events[1].chat.utterance == 20);
-        REQUIRE(events[3].voice.utterance == 9);
+        REQUIRE(events.at(0).chat.utterance == 7);
+        REQUIRE(events.at(1).chat.utterance == 20);
+        REQUIRE(events.at(3).voice.utterance == 9);
     }
 }

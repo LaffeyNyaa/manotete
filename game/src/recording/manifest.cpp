@@ -1,4 +1,4 @@
-#include "manotete/game/recording/manifest.h"
+﻿#include "manotete/game/recording/manifest.h"
 
 #include <cstdint>
 #include <exception>
@@ -126,18 +126,18 @@ bool write_manifest(const std::string &directory, const manifest &value,
     error.clear();
 
     json root;
-    root["format_version"] = value.format_version;
-    root["protocol_version"] = value.protocol_version;
-    root["name"] = value.name;
-    root["room_name"] = value.room_name;
-    root["map_id"] = value.map_id;
-    root["map_name"] = value.map_name;
-    root["start_ms"] = value.start_ms;
-    root["end_ms"] = value.end_ms;
-    root["duration_ms"] = value.duration_ms;
-    root["thumbnail"] = value.thumbnail;
-    root["voice_synthesis"] = value.voice_synthesis;
-    root["recovered"] = value.recovered;
+    root.update({{"format_version", value.format_version}});
+    root.update({{"protocol_version", value.protocol_version}});
+    root.update({{"name", value.name}});
+    root.update({{"room_name", value.room_name}});
+    root.update({{"map_id", value.map_id}});
+    root.update({{"map_name", value.map_name}});
+    root.update({{"start_ms", value.start_ms}});
+    root.update({{"end_ms", value.end_ms}});
+    root.update({{"duration_ms", value.duration_ms}});
+    root.update({{"thumbnail", value.thumbnail}});
+    root.update({{"voice_synthesis", value.voice_synthesis}});
+    root.update({{"recovered", value.recovered}});
 
     std::error_code code;
 

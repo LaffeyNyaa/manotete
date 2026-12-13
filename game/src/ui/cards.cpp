@@ -296,7 +296,7 @@ void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
         cells.resize(cards.size());
 
         for (std::size_t slot = 0; slot < cards.size(); ++slot) {
-            cells[slot] = card_slot(area, slot, columns, style);
+            cells.at(slot) = card_slot(area, slot, columns, style);
         }
 
         for (std::size_t index = 0; index < cards.size(); ++index) {
@@ -306,7 +306,7 @@ void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
 
             const std::size_t slot = drag_list_slot(*reorder, index);
 
-            if (cells[slot].contains(
+            if (cells.at(slot).contains(
                     {.x = frame.mouse.x, .y = frame.mouse.y})) {
                 drag_list_hover(*reorder, slot);
                 break;
@@ -558,10 +558,10 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
             continue;
         }
 
-        const card_view &card = cards[index];
+        const card_view &card = cards.at(index);
 
         const rect box = dragging
-                             ? reorder->slots[index]
+                             ? reorder->slots.at(index)
                              : card_slot(area, index, layout.columns, style);
 
         draw_grid_card(frame, family, index, card, box, reorder, dragging,
@@ -574,7 +574,7 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
     }
 
     if (dragging && dragged < cards.size()) {
-        draw_dragged_card(frame, family, cards[dragged], dragged, *reorder,
+        draw_dragged_card(frame, family, cards.at(dragged), dragged, *reorder,
                           style, opacity);
     }
 

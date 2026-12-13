@@ -170,10 +170,8 @@ set(definitions
 )
 
 foreach(text_key ${common_keys})
-    string(APPEND content "extern const std::string_view ${text_key};\n")
-
-    string(APPEND definitions
-           "const std::string_view ${text_key} = \"${text_key}\";\n")
+    string(APPEND content
+           "inline constexpr std::string_view ${text_key} = \"${text_key}\";\n")
 endforeach()
 
 string(APPEND content "}\n\nnamespace embedded {\n\n")

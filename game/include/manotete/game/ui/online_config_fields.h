@@ -103,10 +103,10 @@ enum class stage : std::uint8_t { Tts, Mt, Bots };
 
 /** The localized dropdown labels of the three stages. */
 struct labels {
-    std::string &language;
-    std::vector<std::string> &tts_providers;
-    std::vector<std::string> &mt_providers;
-    std::vector<std::string> &bots_providers;
+    std::string *language = nullptr;
+    std::vector<std::string> *tts_providers = nullptr;
+    std::vector<std::string> *mt_providers = nullptr;
+    std::vector<std::string> *bots_providers = nullptr;
 };
 
 /** Rebuilds the dropdown labels when the interface language changed, since
@@ -153,14 +153,14 @@ struct model_choice {
 
 std::string model_id_at(stage which, model_choice choice);
 
-/** The option and key state one form edits; every member binds to the state of
-    the screen drawing it, so neither screen keeps a second copy. */
+/** The option and key state one form edits; every member points at the
+    state of the screen drawing it, so neither screen keeps a second copy. */
 struct form {
-    bool &provider_open;
-    int &provider_index;
-    bool &model_open;
-    int &model_index;
-    std::string &key;
+    bool *provider_open = nullptr;
+    int *provider_index = nullptr;
+    bool *model_open = nullptr;
+    int *model_index = nullptr;
+    std::string *key = nullptr;
 };
 
 /** What the form changed in one frame, so each screen applies its own
@@ -218,9 +218,9 @@ form_result draw_panels(engine::ui::frame_state &frame, const labels &options,
     that screen, so a result never applies to another screen's list or to a
     later opening. */
 struct voices {
-    std::vector<std::string> &ids;
-    std::vector<std::unique_ptr<online_voice_job>> &jobs;
-    std::string &api_key;
+    std::vector<std::string> *ids = nullptr;
+    std::vector<std::unique_ptr<online_voice_job>> *jobs = nullptr;
+    std::string *api_key = nullptr;
     std::string_view screen;
     std::uint64_t session = 0;
 };

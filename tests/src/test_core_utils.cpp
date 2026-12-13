@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <string_view>
 
 #include <catch2/catch_approx.hpp>
@@ -59,19 +60,21 @@ TEST_CASE("the byte codecs round trip little-endian fields", "[core]") {
         constexpr std::uint64_t maximum =
             std::numeric_limits<std::uint64_t>::max();
 
-        put_u16_le(buffer.data(), 0x1234u);
-        put_u32_le(buffer.data() + 2, 0x12345678u);
-        put_u64_le(buffer.data() + 6, 0x0123456789ABCDEFull);
+        std::span<std::uint8_t> cells{buffer};
 
-        REQUIRE(buffer[0] == 0x34u);
-        REQUIRE(get_u16_le(buffer.data()) == 0x1234u);
-        REQUIRE(get_u32_le(buffer.data() + 2) == 0x12345678u);
-        REQUIRE(get_u64_le(buffer.data() + 6) == 0x0123456789ABCDEFull);
+        put_u16_le(cells.data(), 0x1234u);
+        put_u32_le(cells.subspan(2).data(), 0x12345678u);
+        put_u64_le(cells.subspan(6).data(), 0x0123456789ABCDEFull);
+
+        REQUIRE(buffer.at(0) == 0x34u);
+        REQUIRE(get_u16_le(cells.data()) == 0x1234u);
+        REQUIRE(get_u32_le(cells.subspan(2).data()) == 0x12345678u);
+        REQUIRE(get_u64_le(cells.subspan(6).data()) == 0x0123456789ABCDEFull);
 
         put_u64_le(buffer.data(), maximum);
 
         REQUIRE(get_u64_le(buffer.data()) == maximum);
-        REQUIRE(buffer[7] == 0xFFu);
+        REQUIRE(buffer.at(7) == 0xFFu);
     }
 }
 

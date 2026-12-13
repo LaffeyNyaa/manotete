@@ -1,14 +1,16 @@
 #include "manotete/engine/core/hash.h"
 
 #include <cstddef>
+#include <ranges>
+#include <span>
 
 namespace manotete::engine::core {
 std::uint64_t fnv1a_bytes(const void *data, std::size_t size, fnv_seed seed) {
     const auto *bytes = static_cast<const std::uint8_t *>(data);
     std::uint64_t hash = seed.value;
 
-    for (std::size_t index = 0; index < size; ++index) {
-        hash ^= bytes[index];
+    for (const std::uint8_t unit : std::span(bytes, size)) {
+        hash ^= unit;
         hash *= fnv1a_prime;
     }
 

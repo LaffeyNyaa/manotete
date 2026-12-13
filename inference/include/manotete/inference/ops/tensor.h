@@ -49,9 +49,15 @@ struct fill_request {
 
 void fill(float *dst, const fill_request &request);
 
-void add(const float *a, const float *b, int count, float *out);
+/** Bundled so add and mul can never exchange their two inputs at a call. */
+struct pair_inputs {
+    const float *a;
+    const float *b;
+};
 
-void mul(const float *a, const float *b, int count, float *out);
+void add(const pair_inputs &inputs, int count, float *out);
+
+void mul(const pair_inputs &inputs, int count, float *out);
 
 void silu(const float *x, int count, float *out);
 

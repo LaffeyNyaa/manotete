@@ -42,7 +42,7 @@ std::string_view character_rename(store &data, std::size_t index,
         return invalid;
     }
 
-    character &target = data.characters()[index];
+    character &target = data.characters().at(index);
     const std::string old_id = target.id;
 
     if (old_id == value && target.name == value) {
@@ -92,7 +92,7 @@ std::string_view character_rename(store &data, std::size_t index,
                          data.path("characters/" + old_id));
     }
 
-    data.characters()[index] = original;
+    data.characters().at(index) = original;
     std::ignore = data.character_save(original);
 
     data.scripts() = scripts;
@@ -118,7 +118,7 @@ std::string_view map_rename(store &data, std::size_t index,
         return invalid;
     }
 
-    map &target = data.maps()[index];
+    map &target = data.maps().at(index);
     const std::string old_id = target.id;
 
     if (old_id == value && target.name == value) {
@@ -168,7 +168,7 @@ std::string_view map_rename(store &data, std::size_t index,
                          data.path("maps/" + old_id));
     }
 
-    data.maps()[index] = original;
+    data.maps().at(index) = original;
     std::ignore = data.map_save(original);
 
     data.scripts() = scripts;
@@ -198,7 +198,7 @@ std::string_view script_rename(store &data, std::size_t index,
         return key::scriptErrorNameTaken;
     }
 
-    script_document &target = data.scripts()[index];
+    script_document &target = data.scripts().at(index);
     const std::string old_id = target.id;
 
     if (old_id == value && target.name == value) {
@@ -229,7 +229,7 @@ std::string_view script_rename(store &data, std::size_t index,
                          data.path("scripts/" + old_id));
     }
 
-    data.scripts()[index] = original;
+    data.scripts().at(index) = original;
     std::ignore = data.script_save(original);
 
     return key::errRenameFailed;

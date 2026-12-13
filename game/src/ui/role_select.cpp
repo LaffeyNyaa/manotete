@@ -53,16 +53,14 @@ engine::ui::text_style summary_style() {
 
 void draw_summary(frame_state &frame, const net::session &current,
                   const engine::ui::point &at) {
-    std::array<char, 32> players_text{};
-
-    format_room_count(players_text.data(), players_text.size(),
-                      static_cast<unsigned>(current.people_count()),
-                      static_cast<unsigned>(current.capacity));
+    const std::string players_text =
+        format_room_count(static_cast<unsigned>(current.people_count()),
+                          static_cast<unsigned>(current.capacity));
 
     const std::array<std::string_view, 3> values = {
         current.room_name,
         current.map_name,
-        players_text.data(),
+        players_text,
     };
 
     const engine::ui::text_style style = summary_style();
@@ -86,9 +84,9 @@ void draw_summary(frame_state &frame, const net::session &current,
 /** The colour a role card tints its name with. */
 engine::ui::color role_tint(const net::playable_role &role) {
     return {
-        .r = role.color[0],
-        .g = role.color[1],
-        .b = role.color[2],
+        .r = role.color.at(0),
+        .g = role.color.at(1),
+        .b = role.color.at(2),
         .a = 255,
     };
 }
@@ -366,7 +364,7 @@ void draw_role_select(core::state &game) {
             continue;
         }
 
-        const net::playable_role &role = roles[index];
+        const net::playable_role &role = roles.at(index);
 
         if (draw_role_card(frame, widget_key("role-card", index), card,
                            role_image(game, role), role.name, role_tint(role),

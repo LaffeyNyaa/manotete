@@ -46,11 +46,11 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
     }
 
     const float scale = 32767.0f;
-
+    const std::span<const std::int16_t> view{samples, count};
     double sum_squares = 0.0;
 
-    for (std::size_t index = 0; index < count; ++index) {
-        const float value = static_cast<float>(samples[index]) / scale;
+    for (const std::int16_t sample : view) {
+        const float value = static_cast<float>(sample) / scale;
         sum_squares += static_cast<double>(value) * value;
     }
 
@@ -87,9 +87,10 @@ void normalize_voice_clip(float *samples, std::size_t count) {
     }
 
     double sum_squares = 0.0;
+    const std::span<float> view{samples, count};
 
-    for (std::size_t index = 0; index < count; ++index) {
-        sum_squares += static_cast<double>(samples[index]) * samples[index];
+    for (const float value : view) {
+        sum_squares += static_cast<double>(value) * value;
     }
 
     const float rms =
@@ -101,8 +102,8 @@ void normalize_voice_clip(float *samples, std::size_t count) {
 
     const float gain = voice_loudness_gain(rms);
 
-    for (std::size_t index = 0; index < count; ++index) {
-        samples[index] = limit_voice_sample(samples[index] * gain);
+    for (float &value : view) {
+        value = limit_voice_sample(value * gain);
     }
 }
 
@@ -144,7 +145,7 @@ voice_acoustics acoustic_for(const audio_state &state, const voice_pose &source,
 }
 
 bool render_voice_frame(audio_state &state, voice_channel &channel,
-                        float *destination) {
+                        std::span<float> destination) {
     while (!channel.utterances.empty()) {
         voice_utterance &utterance = channel.utterances.front();
 
@@ -175,19 +176,20 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
         bool closing = false;
 
         if (source_frame + 1u >= available) {
-            sample = utterance.samples[source_frame];
+            sample = utterance.samples.at(source_frame);
             closing = true;
         } else {
             // Linear interpolation muffled speech resampled from below 48 kHz;
             // cubic is bit-identical at a 1:1 rate and fixes that case.
-            const float s1 = utterance.samples[source_frame];
-            const float s2 = utterance.samples[source_frame + 1u];
+            const float s1 = utterance.samples.at(source_frame);
+            const float s2 = utterance.samples.at(source_frame + 1u);
 
-            const float s0 =
-                source_frame > 0u ? utterance.samples[source_frame - 1u] : s1;
+            const float s0 = source_frame > 0u
+                                 ? utterance.samples.at(source_frame - 1u)
+                                 : s1;
 
             const float s3 = source_frame + 2u < available
-                                 ? utterance.samples[source_frame + 2u]
+                                 ? utterance.samples.at(source_frame + 2u)
                                  : s2;
 
             const auto t = static_cast<float>(
@@ -213,8 +215,8 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
         const float mixed =
             state.reverb.send(sample, mode, utterance.filter, mono_gain);
 
-        destination[0] += mixed * utterance.gain_left;
-        destination[1] += mixed * utterance.gain_right;
+        destination.front() += mixed * utterance.gain_left;
+        destination.subspan(1).front() += mixed * utterance.gain_right;
 
         if (closing) {
             channel.utterances.pop_front();
@@ -400,15 +402,23 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
         }
     }
 
+    const std::span<float> cells{
+        buffer, frames * static_cast<std::size_t>(audio_channels)};
+
+    const auto stride = static_cast<std::size_t>(audio_channels);
+
     for (std::size_t frame = 0; frame < frames; ++frame) {
-        float *destination =
-            buffer + (frame * static_cast<std::size_t>(audio_channels));
+        const std::span<float> destination =
+            cells.subspan(frame * stride, stride);
 
         for (voice_channel &channel : state.channels) {
             render_voice_frame(state, channel, destination);
         }
 
-        state.reverb.frame({.left = destination[0], .right = destination[1]});
+        state.reverb.frame({
+            .left = &destination.front(),
+            .right = &destination.subspan(1).front(),
+        });
     }
 }
 } // namespace audio_detail

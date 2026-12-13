@@ -41,12 +41,13 @@ void translator::prefill_prompt(std::span<const std::uint32_t> tokens) {
             ? 0
             : std::min(model.cached_tokens.size(), tokens.size() - 1);
 
-    while (same < limit && model.cached_tokens[same] == tokens[same]) {
+    while (same < limit &&
+           model.cached_tokens.at(same) == tokens.subspan(same, 1).front()) {
         ++same;
     }
 
     for (std::uint32_t i = 0; i < model.n_layer; ++i) {
-        model.caches[i].set_n_kv(static_cast<int>(same));
+        model.caches.at(i).set_n_kv(static_cast<int>(same));
     }
 
     model.n_past = same;
@@ -59,7 +60,8 @@ void translator::prefill_prompt(std::span<const std::uint32_t> tokens) {
 
         chunk = std::min<std::size_t>(chunk, model.batch_size);
 
-        const int state = model_forward(model, rest.data() + offset, chunk);
+        const int state =
+            model_forward(model, rest.subspan(offset).data(), chunk);
 
         if (state != 0) {
             throw std::runtime_error("translation forward pass failed: " +
@@ -110,7 +112,7 @@ std::string translator::translate(text::tokenizer &tok,
     // ABI gains one.
     (void)request.source_language;
 
-    ops::sampler_params chain_params;
+    ops::sampler_params chain_params{};
 
     if (params != nullptr) {
         chain_params = *params;

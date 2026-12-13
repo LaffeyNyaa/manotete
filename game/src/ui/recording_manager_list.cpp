@@ -148,7 +148,7 @@ void draw_actions(core::state &game, frame_state &frame,
 
     for (std::size_t index = 0; index < labels.size(); ++index) {
         engine::ui::button_style style;
-        style.disabled = !enabled[index];
+        style.disabled = !enabled.at(index);
 
         const rect box{
             .x = x,
@@ -157,19 +157,19 @@ void draw_actions(core::state &game, frame_state &frame,
             .h = engine::ui::row_height,
         };
 
-        const bool pressed =
-            engine::ui::button(frame, ids[index], box, labels[index], style);
+        const bool pressed = engine::ui::button(frame, ids.at(index), box,
+                                                labels.at(index), style);
 
         x += width + action_gap;
 
-        if (!pressed || !enabled[index]) {
+        if (!pressed || !enabled.at(index)) {
             continue;
         }
 
         switch (index) {
         case 0:
             store_text(state.name.data(), state.name.size(),
-                       game.recordings->entries()[state.selected].name);
+                       game.recordings->entries().at(state.selected).name);
 
             state.name_focus = true;
             state.rename_open = true;
@@ -194,7 +194,7 @@ void draw_actions(core::state &game, frame_state &frame,
             core::open_save_dialog(
                 game, core::dialog_kind::RecordingExport, key::recordingFilter,
                 "manoteterecord",
-                game.recordings->entries()[state.selected].name +
+                game.recordings->entries().at(state.selected).name +
                     recording::package_extension);
 
             break;
@@ -257,7 +257,7 @@ void draw_list_column(core::state &game, frame_state &frame,
             }
 
             if (draw_list_row(frame, widget_key("recording-row", index), row,
-                              entries[index], index == state.selected)) {
+                              entries.at(index), index == state.selected)) {
                 state.selected = index;
             }
         }

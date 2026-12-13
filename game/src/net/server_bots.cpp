@@ -98,7 +98,7 @@ void bot_add(server_state &state, const message_claim &claim,
 
         bot.character_name = std::string(wire_text(claim.character_name));
 
-        bot.color = {claim.color[0], claim.color[1], claim.color[2]};
+        bot.color = {claim.color.at(0), claim.color.at(1), claim.color.at(2)};
 
         if (admin_peer == state.owner->self_id &&
             library_character_find(state, bot.character_id) != nullptr) {
@@ -169,7 +169,7 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
     }
 
     if (held_role) {
-        roles_release(state, state.roles[bot->role_index]);
+        roles_release(state, state.roles.at(bot->role_index));
     }
 
     /** The admin windows learn the row is gone the same way they learned it
@@ -202,7 +202,7 @@ void bot_fill_room(const server_state &state, message_room_state &room) {
             continue;
         }
 
-        room.players[room.count++] = bot.info;
+        room.players.at(room.count++) = bot.info;
     }
 }
 

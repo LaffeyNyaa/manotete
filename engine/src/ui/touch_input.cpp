@@ -37,7 +37,7 @@ void remove_finger(state &value, std::size_t index) {
     std::move(begin + 1, end, begin);
 
     --value.count;
-    value.fingers[value.count] = {};
+    value.fingers.at(value.count) = {};
 }
 
 void update_pinch(state &value) {
@@ -48,10 +48,10 @@ void update_pinch(state &value) {
     }
 
     const point center =
-        midpoint(value.fingers[0].position, value.fingers[1].position);
+        midpoint(value.fingers.at(0).position, value.fingers.at(1).position);
 
     const float separation =
-        distance(value.fingers[0].position, value.fingers[1].position);
+        distance(value.fingers.at(0).position, value.fingers.at(1).position);
 
     value.zoom_anchor = center;
 
@@ -84,11 +84,11 @@ void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
 
     if (value.count == 1 && !value.panning && !value.pinching &&
         !value.long_press_fired &&
-        now_ms - value.fingers[0].started_ms >= long_press_ms) {
+        now_ms - value.fingers.at(0).started_ms >= long_press_ms) {
         value.long_press_fired = true;
         value.suppress_click = true;
         output.long_pressed = true;
-        output.long_press_position = value.fingers[0].position;
+        output.long_press_position = value.fingers.at(0).position;
         output.suppress_click = true;
     }
 }
@@ -104,7 +104,7 @@ void down(state &value, std::uint64_t id, point position,
         value = {};
     }
 
-    finger &active = value.fingers[value.count++];
+    finger &active = value.fingers.at(value.count++);
     active.id = id;
     active.position = position;
     active.start = position;
@@ -123,7 +123,7 @@ void move(state &value, std::uint64_t id, point position) {
         return;
     }
 
-    finger &active = value.fingers[index];
+    finger &active = value.fingers.at(index);
     const point previous = active.position;
     active.position = position;
 

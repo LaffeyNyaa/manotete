@@ -51,14 +51,14 @@ void report_probe_failure(const std::string &path) {
     file never arrived would otherwise be selected and heard as silence. */
 bool track_available(const play::map &map_data, std::size_t index) {
     return index < map_data.musics.size() &&
-           !map_data.musics[index].path.empty() &&
-           engine::platform::file::exists(map_data.musics[index].path);
+           !map_data.musics.at(index).path.empty() &&
+           engine::platform::file::exists(map_data.musics.at(index).path);
 }
 
 std::size_t first_available(const std::vector<std::size_t> &playlist,
                             const play::map &map_data) {
     for (std::size_t ordinal = 0; ordinal < playlist.size(); ++ordinal) {
-        if (track_available(map_data, playlist[ordinal])) {
+        if (track_available(map_data, playlist.at(ordinal))) {
             return ordinal;
         }
     }
@@ -74,7 +74,7 @@ std::size_t next_available(const std::vector<std::size_t> &playlist,
     for (std::size_t step = 1; step <= playlist.size(); ++step) {
         const std::size_t ordinal = (after + step) % playlist.size();
 
-        if (track_available(map_data, playlist[ordinal])) {
+        if (track_available(map_data, playlist.at(ordinal))) {
             return ordinal;
         }
     }
@@ -95,7 +95,7 @@ void request_probe(server_state &state, std::size_t map_index) {
     state.music_clock_running = false;
     state.music_probe_token += 1;
 
-    const std::string path = session_data.map.musics[map_index].path;
+    const std::string path = session_data.map.musics.at(map_index).path;
 
     music_length_probe &probe = state.music_probe;
     probe.token = state.music_probe_token;
@@ -165,7 +165,7 @@ void start_room_music(server_state &state) {
 
     state.music_index = static_cast<std::uint32_t>(ordinal);
     broadcast_global_music(session_data, state.music_index);
-    request_probe(state, playlist[ordinal]);
+    request_probe(state, playlist.at(ordinal));
 }
 
 void advance_room_music(server_state &state) {
@@ -240,7 +240,7 @@ void advance_room_music(server_state &state) {
     engine::core::log_info(engine::i18n::key::logGlobalMusicAdvanced,
                            static_cast<unsigned long long>(state.music_index));
 
-    request_probe(state, playlist[ordinal]);
+    request_probe(state, playlist.at(ordinal));
 }
 
 void stop_room_music(server_state &state) {
@@ -269,14 +269,14 @@ void resume_room_music(server_state &state, std::uint32_t index) {
     discard_probe(state);
 
     if (index >= playlist.size() ||
-        !track_available(session_data.map, playlist[index])) {
+        !track_available(session_data.map, playlist.at(index))) {
         state.music_index = no_music_index;
         return;
     }
 
     state.music_index = index;
     broadcast_global_music(session_data, index);
-    request_probe(state, playlist[index]);
+    request_probe(state, playlist.at(index));
 }
 
 void broadcast_global_music(session &session_data, std::uint32_t index) {

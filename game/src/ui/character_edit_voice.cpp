@@ -70,7 +70,7 @@ void draw_voice_sample(core::state &game, frame_state &frame,
                           engine::i18n::key::filterAudio, "wav;mp3");
     }
 
-    if (game.character_editor.message[0] != '\0') {
+    if (game.character_editor.message.at(0) != '\0') {
         const float line = frame.text->line_height(
             engine::ui::make_text_style(18, engine::ui::theme::secondary));
 

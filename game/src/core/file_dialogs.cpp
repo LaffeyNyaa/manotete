@@ -48,10 +48,10 @@ void SDLCALL dialog_callback(void *userdata, const char *const *filelist,
 
     SDL_LockMutex(game->dialog_mutex);
 
-    if (failed || filelist[0] == nullptr) {
+    if (failed || *filelist == nullptr) {
         game->dialog_type = dialog_kind::None;
     } else {
-        game->dialog_path = filelist[0];
+        game->dialog_path = *filelist;
     }
 
     SDL_UnlockMutex(game->dialog_mutex);
@@ -61,7 +61,7 @@ void SDLCALL dialog_callback(void *userdata, const char *const *filelist,
     if (failed) {
         const char *error = SDL_GetError();
 
-        if (error != nullptr && error[0] != '\0') {
+        if (error != nullptr && *error != '\0') {
             engine::core::log_warning(engine::i18n::key::logDialogFailed,
                                       error);
         }

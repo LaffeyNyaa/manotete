@@ -26,12 +26,15 @@ struct gguf_state {
     struct file_closer {
         void operator()(std::FILE *handle) const noexcept {
             if (handle != nullptr) {
+                // This deleter is the owner that releases the handle.
+                // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
                 (void)fclose(handle);
             }
         }
     };
 
     gguf_state() = default;
+    ~gguf_state() = default;
 
     /** The state owns one open handle and the indices built for it, and the
         loader fills it where it lives: relocating it would run the index maps'

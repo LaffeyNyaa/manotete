@@ -42,17 +42,18 @@ std::string base64_encode(std::string_view bytes) {
 
     while (offset + 3 <= bytes.size()) {
         const std::uint32_t group =
-            static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes[offset]))
+            static_cast<std::uint32_t>(
+                static_cast<std::uint8_t>(bytes.at(offset)))
                 << 16u |
             static_cast<std::uint32_t>(
-                static_cast<std::uint8_t>(bytes[offset + 1]))
+                static_cast<std::uint8_t>(bytes.at(offset + 1)))
                 << 8u |
-            static_cast<std::uint8_t>(bytes[offset + 2]);
+            static_cast<std::uint8_t>(bytes.at(offset + 2));
 
-        out.push_back(alphabet[(group >> 18u) & 0x3fu]);
-        out.push_back(alphabet[(group >> 12u) & 0x3fu]);
-        out.push_back(alphabet[(group >> 6u) & 0x3fu]);
-        out.push_back(alphabet[group & 0x3fu]);
+        out.push_back(alphabet.at((group >> 18u) & 0x3fu));
+        out.push_back(alphabet.at((group >> 12u) & 0x3fu));
+        out.push_back(alphabet.at((group >> 6u) & 0x3fu));
+        out.push_back(alphabet.at(group & 0x3fu));
         offset += 3;
     }
 
@@ -60,24 +61,26 @@ std::string base64_encode(std::string_view bytes) {
 
     if (remaining == 1) {
         const std::uint32_t group =
-            static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes[offset]))
+            static_cast<std::uint32_t>(
+                static_cast<std::uint8_t>(bytes.at(offset)))
             << 16u;
 
-        out.push_back(alphabet[(group >> 18u) & 0x3fu]);
-        out.push_back(alphabet[(group >> 12u) & 0x3fu]);
+        out.push_back(alphabet.at((group >> 18u) & 0x3fu));
+        out.push_back(alphabet.at((group >> 12u) & 0x3fu));
         out.push_back('=');
         out.push_back('=');
     } else if (remaining == 2) {
         const std::uint32_t group =
-            static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes[offset]))
+            static_cast<std::uint32_t>(
+                static_cast<std::uint8_t>(bytes.at(offset)))
                 << 16u |
             static_cast<std::uint32_t>(
-                static_cast<std::uint8_t>(bytes[offset + 1]))
+                static_cast<std::uint8_t>(bytes.at(offset + 1)))
                 << 8u;
 
-        out.push_back(alphabet[(group >> 18u) & 0x3fu]);
-        out.push_back(alphabet[(group >> 12u) & 0x3fu]);
-        out.push_back(alphabet[(group >> 6u) & 0x3fu]);
+        out.push_back(alphabet.at((group >> 18u) & 0x3fu));
+        out.push_back(alphabet.at((group >> 12u) & 0x3fu));
+        out.push_back(alphabet.at((group >> 6u) & 0x3fu));
         out.push_back('=');
     }
 

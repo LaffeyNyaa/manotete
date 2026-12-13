@@ -107,9 +107,9 @@ const online_config_modal &config_modal(const online_api_state &state,
 online_config_fields::voices voices_of(online_api_state &state,
                                        std::string_view screen) {
     return {
-        .ids = state.voices.ids,
-        .jobs = state.voices.jobs,
-        .api_key = state.voices.api_key,
+        .ids = &state.voices.ids,
+        .jobs = &state.voices.jobs,
+        .api_key = &state.voices.api_key,
         .screen = screen,
         .session = state.voices.session,
     };

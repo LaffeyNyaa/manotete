@@ -5,11 +5,15 @@
 
 #include "manotete/engine/gpu/renderer.h"
 
+// The COM interfaces are forward-declared for their pointer types; their
+// lifetime is held by AddRef/Release, never by a polymorphic delete.
+// NOLINTBEGIN(cppcoreguidelines-virtual-class-destructor) -- COM ABI
 struct ID3D11DepthStencilView;
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct ID3D11RenderTargetView;
 struct ID3D11Texture2D;
+// NOLINTEND(cppcoreguidelines-virtual-class-destructor)
 
 namespace manotete::engine::gpu::d3d11_detail {
 /** The offscreen framebuffers a capture draws into; they exist from

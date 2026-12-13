@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -22,6 +23,13 @@ struct io_stream_closer {
 struct wav_buffer_closer {
     void operator()(std::uint8_t *buffer) const { SDL_free(buffer); }
 };
+
+/** SDL hands decoded PCM out as untyped bytes, so this is the one seam that
+    re-ties the buffer to the sample type the spec advertises. */
+template <typename Sample> const Sample *pcm_view(const std::uint8_t *bytes) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    return reinterpret_cast<const Sample *>(bytes);
+}
 
 std::vector<float> decode_wav(const void *data, std::size_t size,
                               int *out_rate) {
@@ -50,67 +58,64 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
     }
 
     std::vector<float> samples;
+    const auto channel_count = static_cast<std::size_t>(spec.channels);
 
     if (spec.format == SDL_AUDIO_F32) {
-        const std::size_t frames =
-            wav_size /
-            (sizeof(float) * static_cast<std::size_t>(spec.channels));
+        const std::size_t frames = wav_size / (sizeof(float) * channel_count);
 
         samples.resize(frames);
-        const auto *source = reinterpret_cast<const float *>(wav_data.get());
+
+        const std::span<const float> source{pcm_view<float>(wav_data.get()),
+                                            frames * channel_count};
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
             float value = 0.0f;
 
-            for (int channel = 0; channel < spec.channels; ++channel) {
-                value +=
-                    source[(frame * static_cast<std::size_t>(spec.channels)) +
-                           static_cast<std::size_t>(channel)];
+            for (const float cell :
+                 source.subspan(frame * channel_count, channel_count)) {
+                value += cell;
             }
 
-            samples[frame] = value / static_cast<float>(spec.channels);
+            samples.at(frame) = value / static_cast<float>(spec.channels);
         }
     } else if (spec.format == SDL_AUDIO_S16) {
         const std::size_t frames =
-            wav_size /
-            (sizeof(std::int16_t) * static_cast<std::size_t>(spec.channels));
+            wav_size / (sizeof(std::int16_t) * channel_count);
 
         samples.resize(frames);
 
-        const auto *source =
-            reinterpret_cast<const std::int16_t *>(wav_data.get());
+        const std::span<const std::int16_t> source{
+            pcm_view<std::int16_t>(wav_data.get()), frames * channel_count};
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
             float value = 0.0f;
 
-            for (int channel = 0; channel < spec.channels; ++channel) {
-                value += static_cast<float>(
-                    source[(frame * static_cast<std::size_t>(spec.channels)) +
-                           static_cast<std::size_t>(channel)]);
+            for (const std::int16_t cell :
+                 source.subspan(frame * channel_count, channel_count)) {
+                value += static_cast<float>(cell);
             }
 
-            samples[frame] =
+            samples.at(frame) =
                 value / static_cast<float>(spec.channels) / 32768.0f;
         }
     } else if (spec.format == SDL_AUDIO_U8) {
-        const std::size_t frames =
-            wav_size / static_cast<std::size_t>(spec.channels);
+        const std::size_t frames = wav_size / channel_count;
 
         samples.resize(frames);
+
+        const std::span<const std::uint8_t> source{wav_data.get(),
+                                                   frames * channel_count};
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
             float value = 0.0f;
 
-            for (int channel = 0; channel < spec.channels; ++channel) {
-                const auto sample = static_cast<float>(
-                    wav_data.get()[(frame *
-                                    static_cast<std::size_t>(spec.channels)) +
-                                   static_cast<std::size_t>(channel)]);
-
+            for (const std::uint8_t cell :
+                 source.subspan(frame * channel_count, channel_count)) {
+                const auto sample = static_cast<float>(cell);
                 value += (sample - 128.0f) / 128.0f;
             }
 
-            samples[frame] = value / static_cast<float>(spec.channels);
+            samples.at(frame) = value / static_cast<float>(spec.channels);
         }
     }
 

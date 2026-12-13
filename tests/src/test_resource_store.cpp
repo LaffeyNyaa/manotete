@@ -2,9 +2,11 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -37,11 +39,11 @@ void settle(net::resource_store &store) {
 bool deliver(net::resource_store &store, int idx, const std::string &payload) {
     bool done = false;
     const auto sz = static_cast<std::uint32_t>(payload.size());
-    const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
+    const std::vector<std::uint8_t> bytes(payload.begin(), payload.end());
 
     return store.receive_chunk(
                idx, {.chunk_index = 0, .chunk_count = 1, .total_size = sz}, 0,
-               buf, sz, &done) &&
+               bytes.data(), sz, &done) &&
            done;
 }
 } // namespace
@@ -63,23 +65,28 @@ TEST_CASE("resource accounting, cache trust and index lookups",
 
     REQUIRE_FALSE(store.at(0)->fetchable);
 
-    const std::string payload(net::chunk_size + 512, 'p');
+    const std::vector<std::uint8_t> payload(net::chunk_size + 512, 'p');
     const auto digest = core::sha256(payload.data(), payload.size());
     const auto sz = static_cast<std::uint32_t>(payload.size());
     const auto first = static_cast<std::uint32_t>(net::chunk_size);
-    const auto *buf = reinterpret_cast<const std::uint8_t *>(payload.data());
+    const std::span<const std::uint8_t> cells{payload};
 
     const int idx = store.add(
         digest.data(), sz, static_cast<net::resource_kind>(1), 0, "voice.mp3");
 
     bool done = false;
 
-    REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0, buf, first, &done));
+    REQUIRE(
+        store.receive_chunk(idx, {0, 2, sz}, 0, cells.data(), first, &done));
+
     store.reset_download(idx);
     REQUIRE(store.received_bytes() == 0u);
-    REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0, buf, first, &done));
 
-    REQUIRE(store.receive_chunk(idx, {1, 2, sz}, first, buf + first, sz - first,
+    REQUIRE(
+        store.receive_chunk(idx, {0, 2, sz}, 0, cells.data(), first, &done));
+
+    REQUIRE(store.receive_chunk(idx, {1, 2, sz}, first,
+                                cells.subspan(first).data(), sz - first,
                                 &done));
 
     REQUIRE(done);

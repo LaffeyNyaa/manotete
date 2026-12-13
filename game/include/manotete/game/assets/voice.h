@@ -76,6 +76,8 @@ class voice {
     ~voice();
     voice(const voice &) = delete;
     voice &operator=(const voice &) = delete;
+    voice(voice &&) = delete;
+    voice &operator=(voice &&) = delete;
 
     /** Starts the pipeline; `translation` enables the translation stage.
         Does nothing once loading has started or has been stopped. */

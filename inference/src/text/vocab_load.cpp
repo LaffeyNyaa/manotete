@@ -2,6 +2,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -65,13 +67,14 @@ void vocab_table_insert(vocab_state &state, const token_entry &entry) {
     const std::uint64_t hash = vocab_hash_bytes(entry.text, entry.length);
     std::uint64_t index = hash & mask;
 
-    while (state.vocab_table[index].id != token_id_invalid) {
-        if (state.vocab_table[index].hash == hash) {
-            const token_data &token = state.tokens[state.vocab_table[index].id];
+    while (state.vocab_table.at(index).id != token_id_invalid) {
+        if (state.vocab_table.at(index).hash == hash) {
+            const token_data &token =
+                state.tokens.at(state.vocab_table.at(index).id);
 
             if (token.text.size() == entry.length &&
                 std::memcmp(token.text.data(), entry.text, entry.length) == 0) {
-                state.vocab_table[index].id = entry.id;
+                state.vocab_table.at(index).id = entry.id;
                 return;
             }
         }
@@ -79,20 +82,22 @@ void vocab_table_insert(vocab_state &state, const token_entry &entry) {
         index = (index + 1) & mask;
     }
 
-    state.vocab_table[index].hash = hash;
-    state.vocab_table[index].id = entry.id;
+    state.vocab_table.at(index).hash = hash;
+    state.vocab_table.at(index).id = entry.id;
 }
 
 std::uint32_t merge_arena_append(vocab_state &state, const merge_pair &pair) {
     const auto offset = static_cast<std::uint32_t>(state.merge_arena.size());
 
-    state.merge_arena.insert(state.merge_arena.end(), pair.left,
-                             pair.left + pair.left_length);
+    state.merge_arena.insert(
+        state.merge_arena.end(), pair.left,
+        std::next(pair.left, static_cast<std::ptrdiff_t>(pair.left_length)));
 
     state.merge_arena.push_back('\0');
 
-    state.merge_arena.insert(state.merge_arena.end(), pair.right,
-                             pair.right + pair.right_length);
+    state.merge_arena.insert(
+        state.merge_arena.end(), pair.right,
+        std::next(pair.right, static_cast<std::ptrdiff_t>(pair.right_length)));
 
     state.merge_arena.push_back('\0');
     return offset;
@@ -105,26 +110,28 @@ void merge_table_insert(vocab_state &state, const merge_pair &pair,
     const std::uint64_t total = pair.left_length + 1 + pair.right_length;
     const std::uint64_t mask = state.merge_table.size() - 1;
 
-    const std::uint64_t hash =
-        vocab_hash_bytes(state.merge_arena.data() + offset, total);
+    const std::uint64_t hash = vocab_hash_bytes(
+        std::span<const char>{state.merge_arena}.subspan(offset, total).data(),
+        total);
 
     std::uint64_t index = hash & mask;
 
-    while (state.merge_table[index].text_offset != UINT32_MAX) {
+    while (state.merge_table.at(index).text_offset != UINT32_MAX) {
         index = (index + 1) & mask;
     }
 
-    state.merge_table[index].hash = hash;
-    state.merge_table[index].text_offset = offset;
-    state.merge_table[index].rank = rank;
+    state.merge_table.at(index).hash = hash;
+    state.merge_table.at(index).text_offset = offset;
+    state.merge_table.at(index).rank = rank;
 }
 } // namespace
 
 std::uint64_t vocab_hash_bytes(const char *data, std::uint64_t length) {
     std::uint64_t hash = 14695981039346656037ull;
+    const std::span<const char> cells{data, static_cast<std::size_t>(length)};
 
-    for (std::uint64_t i = 0; i < length; i++) {
-        hash ^= static_cast<std::uint8_t>(data[i]);
+    for (const char byte : cells) {
+        hash ^= static_cast<std::uint8_t>(byte);
         hash *= 1099511628211ull;
     }
 
@@ -168,8 +175,10 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
     state.vocab_table.resize(table_capacity_for(vocab_size));
 
     for (std::uint64_t i = 0; i < vocab_size; i++) {
-        token_data &token = state.tokens[static_cast<std::size_t>(i)];
-        std::string_view source = (*token_strings)[static_cast<std::size_t>(i)];
+        token_data &token = state.tokens.at(static_cast<std::size_t>(i));
+
+        std::string_view source =
+            (*token_strings).at(static_cast<std::size_t>(i));
 
         if (source.empty()) {
             token.text = "[EMPTY_" + std::to_string(i) + "]";
@@ -177,11 +186,11 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
             token.text.assign(source);
         }
 
-        token.score = scores ? (*scores)[static_cast<std::size_t>(i)] : 0.0f;
+        token.score = scores ? (*scores).at(static_cast<std::size_t>(i)) : 0.0f;
 
         token.attr = token_types
                          ? token_type_to_attr(
-                               (*token_types)[static_cast<std::size_t>(i)])
+                               (*token_types).at(static_cast<std::size_t>(i)))
                          : token_attr_normal;
 
         vocab_table_insert(
@@ -195,7 +204,7 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
     state.merge_table.resize(table_capacity_for(merges->size()));
 
     for (std::uint64_t i = 0; i < merges->size(); i++) {
-        std::string_view merge = (*merges)[static_cast<std::size_t>(i)];
+        std::string_view merge = (*merges).at(static_cast<std::size_t>(i));
 
         if (merge.empty()) {
             continue;
@@ -207,18 +216,22 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
             continue;
         }
 
-        merge_table_insert(state,
-                           merge_pair{
-                               .left = merge.data(),
-                               .left_length = separator,
-                               .right = merge.data() + separator + 1,
-                               .right_length = merge.size() - separator - 1,
-                           },
-                           static_cast<std::int32_t>(i));
+        const char *const head = merge.data();
+
+        merge_table_insert(
+            state,
+            merge_pair{
+                .left = head,
+                .left_length = separator,
+                .right =
+                    std::next(head, static_cast<std::ptrdiff_t>(separator + 1)),
+                .right_length = merge.size() - separator - 1,
+            },
+            static_cast<std::int32_t>(i));
     }
 
     for (std::uint32_t i = 0; i < state.vocab_size; i++) {
-        if ((state.tokens[i].attr &
+        if ((state.tokens.at(i).attr &
              (token_attr_control | token_attr_user_defined |
               token_attr_unknown)) != 0) {
             state.special_ids.push_back(i);
@@ -228,10 +241,10 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
     std::ranges::sort(
         state.special_ids, [&state](std::uint32_t a, std::uint32_t b) {
             const auto a_length =
-                static_cast<std::uint32_t>(state.tokens[a].text.size());
+                static_cast<std::uint32_t>(state.tokens.at(a).text.size());
 
             const auto b_length =
-                static_cast<std::uint32_t>(state.tokens[b].text.size());
+                static_cast<std::uint32_t>(state.tokens.at(b).text.size());
 
             return a_length > b_length || (a_length == b_length && a < b);
         });

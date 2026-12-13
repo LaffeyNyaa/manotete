@@ -1,8 +1,11 @@
 #include "manotete/engine/video/yuv420.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
+#include <span>
 
 namespace manotete::engine::video::video_detail {
 std::size_t yuv420_frame_bytes(int width, int height) {
@@ -81,52 +84,99 @@ void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
 
     const auto slice_height = static_cast<std::size_t>(layout.slice_height);
 
-    for (std::size_t row = 0; row < frame_height; ++row) {
-        const std::uint8_t *source = rgba + (row * frame_width * 4);
-        std::uint8_t *luma_row = destination + (row * row_stride);
+    const std::span<const std::uint8_t> source{rgba,
+                                               frame_height * frame_width * 4};
 
-        for (std::size_t column = 0; column < frame_width; ++column) {
-            luma_row[column] =
-                luma(source[column * 4], source[(column * 4) + 1],
-                     source[(column * 4) + 2]);
+    const std::span<std::uint8_t> target{
+        destination, yuv420_layout_bytes(layout, semi_planar)};
+
+    const auto rgb_at = [](std::span<const std::uint8_t> row,
+                           std::size_t column) {
+        std::array<std::uint8_t, 4> pixel{};
+        std::ranges::copy(row.subspan(column * 4, 4), pixel.begin());
+
+        return std::array<std::uint8_t, 3>{
+            pixel.at(0),
+            pixel.at(1),
+            pixel.at(2),
+        };
+    };
+
+    const auto average =
+        [](std::span<const std::array<std::uint8_t, 3>> pixels) {
+            std::array<std::uint8_t, 3> result{};
+
+            for (std::size_t channel = 0; channel < result.size(); ++channel) {
+                unsigned int sum = 2u;
+
+                for (const auto &pixel : pixels) {
+                    sum += pixel.at(channel);
+                }
+
+                result.at(channel) = static_cast<std::uint8_t>(sum / 4u);
+            }
+
+            return result;
+        };
+
+    for (std::size_t row = 0; row < frame_height; ++row) {
+        const std::span row_source =
+            source.subspan(row * frame_width * 4, frame_width * 4);
+
+        const std::span luma_row =
+            target.subspan(row * row_stride, frame_width);
+
+        std::size_t column = 0;
+
+        for (std::uint8_t &cell : luma_row) {
+            const std::array rgb = rgb_at(row_source, column);
+
+            cell = luma(rgb.at(0), rgb.at(1), rgb.at(2));
+            ++column;
         }
     }
 
-    std::uint8_t *chroma = destination + (row_stride * slice_height);
+    const std::span chroma = target.subspan(row_stride * slice_height);
 
     const std::size_t chroma_stride = semi_planar ? row_stride : row_stride / 2;
     const std::size_t chroma_plane = chroma_stride * (slice_height / 2);
 
     for (std::size_t row = 0; row < half_height; ++row) {
-        const std::uint8_t *top = rgba + (row * 2 * frame_width * 4);
-        const std::uint8_t *bottom = top + (frame_width * 4);
-        std::uint8_t *u_row = chroma + (row * chroma_stride);
-        std::uint8_t *v_row = u_row + chroma_plane;
+        const std::span top =
+            source.subspan(row * 2 * frame_width * 4, frame_width * 4);
+
+        const std::span bottom =
+            source.subspan(((row * 2) + 1) * frame_width * 4, frame_width * 4);
+
+        const std::size_t row_base = row * chroma_stride;
 
         for (std::size_t column = 0; column < half_width; ++column) {
-            const std::size_t source = column * 2 * 4;
+            const std::size_t left = column * 2;
 
-            const auto red = static_cast<std::uint8_t>(
-                (top[source] + top[source + 4] + bottom[source] +
-                 bottom[source + 4] + 2u) /
-                4u);
+            const std::array<std::array<std::uint8_t, 3>, 4> quad = {
+                rgb_at(top, left),
+                rgb_at(top, left + 1),
+                rgb_at(bottom, left),
+                rgb_at(bottom, left + 1),
+            };
 
-            const auto green = static_cast<std::uint8_t>(
-                (top[source + 1] + top[source + 5] + bottom[source + 1] +
-                 bottom[source + 5] + 2u) /
-                4u);
-
-            const auto blue = static_cast<std::uint8_t>(
-                (top[source + 2] + top[source + 6] + bottom[source + 2] +
-                 bottom[source + 6] + 2u) /
-                4u);
+            const std::array color = average(quad);
+            const auto red = color.at(0);
+            const auto green = color.at(1);
+            const auto blue = color.at(2);
 
             if (semi_planar) {
-                u_row[column * 2] = chroma_u(red, green, blue);
-                u_row[(column * 2) + 1] = chroma_v(red, green, blue);
+                chroma.subspan(row_base + (column * 2), 1).front() =
+                    chroma_u(red, green, blue);
+
+                chroma.subspan(row_base + (column * 2) + 1, 1).front() =
+                    chroma_v(red, green, blue);
             } else {
-                u_row[column] = chroma_u(red, green, blue);
-                v_row[column] = chroma_v(red, green, blue);
+                chroma.subspan(row_base + column, 1).front() =
+                    chroma_u(red, green, blue);
+
+                chroma.subspan(row_base + chroma_plane + column, 1).front() =
+                    chroma_v(red, green, blue);
             }
         }
     }

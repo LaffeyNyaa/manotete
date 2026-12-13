@@ -40,7 +40,7 @@ void value_read_strings(reader &rd, gguf_value &value, std::uint64_t count) {
     value.strings.resize(static_cast<std::size_t>(count));
 
     for (std::uint64_t i = 0; i < count; ++i) {
-        value.strings[static_cast<std::size_t>(i)] = gguf_read_string(rd);
+        value.strings.at(static_cast<std::size_t>(i)) = gguf_read_string(rd);
     }
 }
 
@@ -53,14 +53,14 @@ void value_read_elements(reader &rd, std::uint32_t depth, gguf_value &value,
     value.elements.resize(static_cast<std::size_t>(count));
 
     for (std::uint64_t i = 0; i < count; ++i) {
-        value.elements[static_cast<std::size_t>(i)] =
+        value.elements.at(static_cast<std::size_t>(i)) =
             value_read(rd, gguf_type::Array, depth + 1);
     }
 }
 
 void value_read_packed(reader &rd, gguf_value &value, std::uint64_t count) {
     const std::uint64_t bytes = gguf_mul_u64(
-        count, scalar_sizes[static_cast<std::size_t>(value.elem_type)]);
+        count, scalar_sizes.at(static_cast<std::size_t>(value.elem_type)));
 
     if (bytes > rd.remaining) {
         throw std::runtime_error("gguf: array length out of range");
@@ -110,7 +110,7 @@ gguf_value value_read(reader &rd, gguf_type type, std::uint32_t depth) {
     }
 
     gguf_read_exact(rd, &value.scalar,
-                    scalar_sizes[static_cast<std::size_t>(type)]);
+                    scalar_sizes.at(static_cast<std::size_t>(type)));
 
     return value;
 }
@@ -124,7 +124,7 @@ const gguf_value *gguf_find_value(const gguf_state &state,
         return nullptr;
     }
 
-    return &state.kvs[found->second].value;
+    return &state.kvs.at(found->second).value;
 }
 
 void gguf_kv_read(gguf_state &state, reader &rd, std::uint64_t count) {

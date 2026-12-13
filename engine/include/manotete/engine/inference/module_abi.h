@@ -76,7 +76,7 @@ bool cancel_trampoline(void *userdata);
 
 /** Hands a cancellation function to the C ABI, which only calls it while the
     surrounding call runs, so the pointer never outlives the caller's. */
-void *cancel_userdata(const std::function<bool()> &cancelled);
+void *cancel_userdata(std::function<bool()> &cancelled);
 
 /** Resolves `relative` against the executable's directory; empty when the file
     is missing. */

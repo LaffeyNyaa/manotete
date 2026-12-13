@@ -1,7 +1,10 @@
 #include "manotete/engine/gpu/d3d11_capture.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <ranges>
+#include <span>
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -173,16 +176,22 @@ bool capture_surface_read(ID3D11DeviceContext *context,
         return false;
     }
 
-    const auto *source = static_cast<const std::uint8_t *>(mapped.pData);
+    const auto row_count = static_cast<std::size_t>(surface.height);
+    const std::size_t frame_bytes = row_bytes * row_count;
+
+    const std::span<const std::uint8_t> source{
+        static_cast<const std::uint8_t *>(mapped.pData),
+        mapped.RowPitch * row_count};
+
+    std::span<std::uint8_t> target{pixels.data(), pixels.size()};
 
     if (mapped.RowPitch == row_bytes) {
-        std::memcpy(pixels.data(), source, row_bytes * surface.height);
+        std::ranges::copy(source.first(frame_bytes), target.begin());
     } else {
-        for (int row = 0; row < surface.height; ++row) {
-            std::memcpy(
-                pixels.data() + (static_cast<std::size_t>(row) * row_bytes),
-                source + (static_cast<std::size_t>(row) * mapped.RowPitch),
-                row_bytes);
+        for (std::size_t row = 0; row < row_count; ++row) {
+            std::ranges::copy(
+                source.subspan(row * mapped.RowPitch, row_bytes),
+                target.subspan(row * row_bytes, row_bytes).begin());
         }
     }
 

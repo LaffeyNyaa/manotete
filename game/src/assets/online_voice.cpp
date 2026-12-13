@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -25,8 +26,8 @@ namespace {
 constexpr std::size_t clone_prefix_length = 10;
 constexpr float clone_min_seconds = 10.0f;
 constexpr std::size_t clone_max_seconds = 20;
-std::chrono::seconds clone_poll_interval(1);
-std::chrono::seconds clone_deploy_limit(15);
+constexpr std::chrono::seconds clone_poll_interval{1};
+constexpr std::chrono::seconds clone_deploy_limit{15};
 
 /** The natural-language delivery prompt of each tone, as the DashScope speech
     models read it from `input.instruction`. Empty means the default delivery.
@@ -66,7 +67,7 @@ std::string tone_prompt(data::tts_tone tone) {
         return {};
     }
 
-    return std::string(tone_instructions[index]);
+    return std::string(tone_instructions.at(index));
 }
 
 std::string tone_tag(data::tts_tone tone) {
@@ -76,7 +77,7 @@ std::string tone_tag(data::tts_tone tone) {
         return {};
     }
 
-    return std::string(tone_tags[index]);
+    return std::string(tone_tags.at(index));
 }
 
 /** Fills `error` with a localized reason, so a failure the loading screen shows
@@ -96,7 +97,9 @@ std::string encode_wav_pcm16(std::span<const float> samples,
         samples.first(std::min(samples.size(), capture.max_samples)),
         capture.sample_rate);
 
-    return {reinterpret_cast<const char *>(wave.data()), wave.size()};
+    return {
+        std::bit_cast<const char *>(std::bit_cast<std::uintptr_t>(wave.data())),
+        wave.size()};
 }
 
 std::string clone_online_voice(const engine::online::dashscope_client &client,
@@ -333,8 +336,10 @@ bool synthesize_online(const engine::online::dashscope_client &client,
             return;
         }
 
+        const std::span<const std::int16_t> incoming{samples, count};
+
         delivered = true;
-        on_pcm(std::vector<std::int16_t>(samples, samples + count), rate);
+        on_pcm({incoming.begin(), incoming.end()}, rate);
     };
 
     const bool toned = tts_supports_tone(

@@ -40,7 +40,7 @@ const std::string &expression_path(const player &target,
         expression_data = static_cast<std::uint32_t>(count - 1);
     }
 
-    return target.character.expressions[expression_data].path;
+    return target.character.expressions.at(expression_data).path;
 }
 
 float standing_x(const standing_layout &group) {

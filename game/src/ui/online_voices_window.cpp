@@ -27,7 +27,7 @@ namespace theme = engine::ui::theme;
 /** Whether the delete-all button may be pressed, so its disabled look and its
     click share one rule. */
 bool delete_all_enabled(const fields::voices &value) {
-    return !fields::busy(value) && !value.ids.empty();
+    return !fields::busy(value) && !value.ids->empty();
 }
 } // namespace
 

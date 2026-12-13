@@ -115,6 +115,7 @@
 - Localization IDs are `lowerCamelCase`; only IDs referenced by code or UI are allowed.
 - Every language must define its own `language`-prefixed label key (`languageZh`, `languageEn`) for the language dropdown; the build enforces their presence.
 - All visible text goes through `i18n::tr(i18n::key::id)`; code never holds visible text or a literal format string.
+- Localization templates use `std::format` placeholder syntax, rendered by `i18n::format`.
 - Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. Two exception groups share a width that fills their column, growing past their share only if a label would clip: the four bottom-left buttons of the recording manager and the admin panel's column buttons. A button is drawn alone in its own row and never inherits the height of a previous row.
 - Buttons, inputs and dropdowns on the same row share one height, and the toolkit centers a button's text in its box; do not give one widget on a row a different height.
 

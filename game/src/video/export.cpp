@@ -1,4 +1,4 @@
-﻿#include "manotete/game/video/export.h"
+#include "manotete/game/video/export.h"
 
 #include <algorithm>
 #include <atomic>
@@ -27,7 +27,13 @@ namespace key = engine::i18n::key;
 struct export_job::impl {
     export_detail::export_job_state state;
 
+    impl() = default;
     ~impl();
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     void start_audio();
 };

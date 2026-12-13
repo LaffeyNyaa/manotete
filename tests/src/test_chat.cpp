@@ -1,4 +1,4 @@
-#include <cstddef>
+﻿#include <cstddef>
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
@@ -60,8 +60,8 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
         REQUIRE(result.content == "Hello world");
         REQUIRE(result.finish_reason == "tool_calls");
         REQUIRE(result.tool_calls.size() == 1);
-        REQUIRE(result.tool_calls[0].name == "roll_dice");
-        REQUIRE(result.tool_calls[0].arguments == "{\"sides\":12}");
+        REQUIRE(result.tool_calls.at(0).name == "roll_dice");
+        REQUIRE(result.tool_calls.at(0).arguments == "{\"sides\":12}");
         REQUIRE(result.usage.total_tokens == 10);
         REQUIRE(accumulator.done());
         chat_accumulator split;
@@ -79,14 +79,19 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
         options.provider = "deepseek";
         options.model = "deepseek-chat";
         const json body = json::parse(chat_request_body(options, {}, {}));
-        REQUIRE(body["model"] == "deepseek-chat");
-        REQUIRE(body["stream_options"]["include_usage"] == true);
+        REQUIRE(body.at("model") == "deepseek-chat");
+        REQUIRE(body.at("stream_options").at("include_usage") == true);
         chat_tool tool;
         tool.name = "roll_dice";
         tool.parameters_json = "not-json";
         const json tooled = json::parse(chat_request_body(options, {}, {tool}));
-        REQUIRE(tooled["tools"][0]["function"]["name"] == "roll_dice");
-        REQUIRE(tooled["tools"][0]["function"]["parameters"].empty());
+
+        REQUIRE(tooled.at("tools").at(0).at("function").at("name") ==
+                "roll_dice");
+
+        REQUIRE(
+            tooled.at("tools").at(0).at("function").at("parameters").empty());
+
         chat_tool_call call;
         call.id = "call_1";
         call.name = "roll_dice";
@@ -95,10 +100,16 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
         turn.role = "assistant";
         turn.tool_calls.push_back(call);
         const json wire = json::parse(chat_request_body(options, {turn}, {}));
-        REQUIRE(wire["messages"][0]["content"].get<std::string>().empty());
 
-        REQUIRE(wire["messages"][0]["tool_calls"][0]["function"]["arguments"] ==
-                "{\"sides\":12}");
+        REQUIRE(
+            wire.at("messages").at(0).at("content").get<std::string>().empty());
+
+        REQUIRE(wire.at("messages")
+                    .at(0)
+                    .at("tool_calls")
+                    .at(0)
+                    .at("function")
+                    .at("arguments") == "{\"sides\":12}");
     }
 
     SECTION("the chat client rejects an unknown provider") {

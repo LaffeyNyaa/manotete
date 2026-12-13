@@ -39,9 +39,9 @@ int typing_frames(std::size_t codepoints, int frame_rate) {
 /** The per-frame walk of the line scheduler: every field is the state one frame
     advances, split so each rule reads on its own. */
 struct timeline_walk {
-    const export_plan &plan;
-    const std::vector<double> &voice_seconds;
-    export_timeline &timeline;
+    const export_plan *plan = nullptr;
+    const std::vector<double> *voice_seconds = nullptr;
+    export_timeline *timeline = nullptr;
 
     int frame_rate = 1;
     double seconds_per_frame = 1.0;
@@ -69,10 +69,10 @@ struct timeline_walk {
 
     /** Runs one frame of the scheduler and returns the final frame count. */
     int run() {
-        while (line_index < plan.lines.size()) {
+        while (line_index < plan->lines.size()) {
             tick_voice();
 
-            const int scene = plan.lines[line_index].script_scene;
+            const int scene = plan->lines.at(line_index).script_scene;
 
             if (typer_line != line_index) {
                 reset_line();
@@ -136,7 +136,7 @@ struct timeline_walk {
     }
 
     void reset_line() {
-        const export_line &line = plan.lines[line_index];
+        const export_line &line = plan->lines.at(line_index);
 
         typer_line = line_index;
         typer_frames = 0;
@@ -200,13 +200,13 @@ struct timeline_walk {
 
         double voice = 0.0;
 
-        if (line_index < voice_seconds.size() &&
-            std::isfinite(voice_seconds[line_index]) &&
-            voice_seconds[line_index] > 0.0) {
-            voice = voice_seconds[line_index];
+        if (line_index < voice_seconds->size() &&
+            std::isfinite(voice_seconds->at(line_index)) &&
+            voice_seconds->at(line_index) > 0.0) {
+            voice = voice_seconds->at(line_index);
         }
 
-        timeline.lines.push_back(timeline_line{
+        timeline->lines.push_back(timeline_line{
             .index = line_index,
             .start_frame = frame,
             .start = static_cast<double>(frame) * seconds_per_frame,
@@ -226,7 +226,7 @@ struct timeline_walk {
             return walk_step::Repeat;
         }
 
-        if (line_index + 1u >= plan.lines.size()) {
+        if (line_index + 1u >= plan->lines.size()) {
             return walk_step::Last;
         }
 
@@ -242,7 +242,7 @@ struct timeline_walk {
             return walk_step::Repeat;
         }
 
-        if (line_index + 1u >= plan.lines.size()) {
+        if (line_index + 1u >= plan->lines.size()) {
             return walk_step::Last;
         }
 
@@ -270,9 +270,9 @@ build_export_timeline(const export_plan &plan,
     const int frame_rate = plan.frame_rate > 0 ? plan.frame_rate : 1;
 
     timeline_walk walk{
-        .plan = plan,
-        .voice_seconds = voice_seconds,
-        .timeline = timeline,
+        .plan = &plan,
+        .voice_seconds = &voice_seconds,
+        .timeline = &timeline,
         .frame_rate = frame_rate,
         .seconds_per_frame = 1.0 / static_cast<double>(frame_rate),
         .fade_in_frames =

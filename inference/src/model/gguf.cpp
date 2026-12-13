@@ -89,6 +89,8 @@ std::optional<bool> gguf::get_bool(std::string_view key) const {
         return std::nullopt;
     }
 
+    // The tagged scalar of the file format.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
     return value->scalar.boolean != 0;
 }
 
@@ -136,7 +138,7 @@ const gguf_tensor &gguf::tensor(std::uint64_t index) const {
         throw std::out_of_range("gguf: tensor index out of range");
     }
 
-    return impl_->state.tensors[static_cast<std::size_t>(index)];
+    return impl_->state.tensors.at(static_cast<std::size_t>(index));
 }
 
 std::optional<std::uint64_t> gguf::find_tensor(std::string_view name) const {

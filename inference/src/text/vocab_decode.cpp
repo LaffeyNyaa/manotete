@@ -21,11 +21,11 @@ void append_unknown_byte_escape(const token_data &token,
     out.append("[UNK_BYTE_0x");
 
     for (std::uint64_t i = 0; i < utf8_length; i++) {
-        const auto raw = static_cast<std::uint8_t>(utf8[i]);
+        const auto raw = static_cast<std::uint8_t>(utf8.at(i));
 
-        out.push_back(hex[static_cast<std::uint32_t>(raw) >> 4u]);
+        out.push_back(hex.at(static_cast<std::uint32_t>(raw) >> 4u));
 
-        out.push_back(hex[raw & 0x0Fu]);
+        out.push_back(hex.at(raw & 0x0Fu));
     }
 
     out.append(token.text);
@@ -77,15 +77,15 @@ std::optional<std::uint32_t> hex_digit(char c) {
 void append_byte_token(const token_data &token, std::string &out) {
     const std::string_view text = token.text;
 
-    if (text.size() < 6 || text[0] != '<' || text[1] != '0' || text[2] != 'x' ||
-        text[5] != '>') {
+    if (text.size() < 6 || text.at(0) != '<' || text.at(1) != '0' ||
+        text.at(2) != 'x' || text.at(5) != '>') {
         return;
     }
 
     std::uint32_t value = 0;
 
     for (int i = 3; i <= 4; i++) {
-        const std::optional<std::uint32_t> digit = hex_digit(text[i]);
+        const std::optional<std::uint32_t> digit = hex_digit(text.at(i));
 
         if (!digit.has_value()) {
             out.push_back('\xFF');
@@ -105,7 +105,7 @@ void vocab_append_piece(const vocab_state &state, std::uint32_t id,
         return;
     }
 
-    const token_data &token = state.tokens[id];
+    const token_data &token = state.tokens.at(id);
     const std::uint32_t reserved = token_attr_unknown | token_attr_control;
 
     if (!special && (token.attr & reserved) != 0) {

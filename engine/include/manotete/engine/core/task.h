@@ -18,6 +18,8 @@ class task_pool {
 
     task_pool(const task_pool &) = delete;
     task_pool &operator=(const task_pool &) = delete;
+    task_pool(task_pool &&) = delete;
+    task_pool &operator=(task_pool &&) = delete;
 
     /** Queues a job. When the job is queued or finished but never collected
         by poll, discard runs instead at shutdown. Returns false when the

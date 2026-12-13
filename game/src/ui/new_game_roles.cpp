@@ -80,7 +80,7 @@ std::vector<std::size_t> role_candidates(core::state &game) {
     std::ranges::copy_if(std::views::iota(std::size_t{0}, characters.size()),
                          std::back_inserter(candidates),
                          [&game, &characters](std::size_t index) {
-                             return !listed_role(game, characters[index].id);
+                             return !listed_role(game, characters.at(index).id);
                          });
 
     return candidates;
@@ -167,13 +167,13 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
     }
 
     const data::character *character =
-        find_character(game, roles[index].character_id);
+        find_character(game, roles.at(index).character_id);
 
     if (character != nullptr) {
         const color tint{
-            .r = character->color[0],
-            .g = character->color[1],
-            .b = character->color[2],
+            .r = character->color.at(0),
+            .g = character->color.at(1),
+            .b = character->color.at(2),
             .a = 255,
         };
 
@@ -198,10 +198,10 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
 
     const bool unique =
         engine::ui::checkbox(frame, widget_key("role-unique", index),
-                             unique_box, roles[index].unique, true, opacity);
+                             unique_box, roles.at(index).unique, true, opacity);
 
-    if (unique != roles[index].unique) {
-        game.lobby.prepared_roles[index].unique = unique;
+    if (unique != roles.at(index).unique) {
+        game.lobby.prepared_roles.at(index).unique = unique;
     }
 
     button_style drop_style;
@@ -487,7 +487,7 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
         std::ranges::transform(candidates, std::back_inserter(labels),
                                [&characters](std::size_t index) {
-                                   return characters[index].name;
+                                   return characters.at(index).name;
                                });
 
         if (state.role_add_index < 0 ||
@@ -496,7 +496,7 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
         }
         engine::ui::dropdown_button(
             frame, widget_key("role-add-choice"), boxes.control,
-            labels[static_cast<std::size_t>(state.role_add_index)],
+            labels.at(static_cast<std::size_t>(state.role_add_index)),
             state.role_add_dropdown_open, true, opacity);
 
         panel_block covered(frame);
@@ -526,11 +526,11 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
         if (ready && action == dialog_action::Confirm &&
             state.role_add_index > 0) {
-            const std::size_t picked =
-                candidates[static_cast<std::size_t>(state.role_add_index - 1)];
+            const std::size_t picked = candidates.at(
+                static_cast<std::size_t>(state.role_add_index - 1));
 
             game.lobby.prepared_roles.push_back(core::host_role{
-                .character_id = characters[picked].id,
+                .character_id = characters.at(picked).id,
                 .unique = false,
             });
 

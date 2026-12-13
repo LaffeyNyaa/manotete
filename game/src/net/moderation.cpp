@@ -216,7 +216,7 @@ bool is_ascii_term(std::string_view term) {
 bool boundary_ok(const std::string &text, std::size_t position,
                  std::size_t length) {
     if (position > 0) {
-        const char before = text[position - 1];
+        const char before = text.at(position - 1);
 
         if (before >= 'a' && before <= 'z') {
             return false;
@@ -226,7 +226,7 @@ bool boundary_ok(const std::string &text, std::size_t position,
     const std::size_t after = position + length;
 
     if (after < text.size()) {
-        const char next = text[after];
+        const char next = text.at(after);
 
         if (next >= 'a' && next <= 'z') {
             return false;
@@ -271,17 +271,17 @@ bool looks_like_phone(std::string_view text) {
     const std::size_t size = text.size();
 
     for (std::size_t start = 0; start < size; ++start) {
-        if (text[start] < '0' || text[start] > '9') {
+        if (text.at(start) < '0' || text.at(start) > '9') {
             continue;
         }
 
-        const char first = text[start];
+        const char first = text.at(start);
         char second = 0;
         std::size_t digits = 0;
         std::size_t index = start;
 
         while (index < size) {
-            const char ch = text[index];
+            const char ch = text.at(index);
 
             if (ch >= '0' && ch <= '9') {
                 if (digits == 1) {
@@ -317,7 +317,7 @@ bool looks_like_email(std::string_view text) {
         std::size_t left = at;
 
         while (left > 0) {
-            const char ch = text[left - 1];
+            const char ch = text.at(left - 1);
 
             const bool allowed =
                 (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
@@ -343,7 +343,7 @@ bool looks_like_email(std::string_view text) {
         std::size_t letters = 0;
 
         for (std::size_t index = dot + 1; index < text.size(); ++index) {
-            const char ch = text[index];
+            const char ch = text.at(index);
 
             if (ch >= 'a' && ch <= 'z') {
                 ++letters;
@@ -376,7 +376,7 @@ bool looks_like_domain(std::string_view text) {
         std::size_t label_length = 0;
 
         while (label > 0) {
-            const char ch = text[label - 1];
+            const char ch = text.at(label - 1);
 
             if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
                 ch == '-') {
@@ -396,7 +396,7 @@ bool looks_like_domain(std::string_view text) {
         std::string_view tld;
 
         while (end < text.size()) {
-            const char ch = text[end];
+            const char ch = text.at(end);
 
             if (ch >= 'a' && ch <= 'z') {
                 ++end;

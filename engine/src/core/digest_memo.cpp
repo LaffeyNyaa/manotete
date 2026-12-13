@@ -8,6 +8,8 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -64,21 +66,22 @@ std::string digest_memo_file_name(const std::string &path) {
 
 std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry) {
     std::vector<std::uint8_t> bytes(record_size, 0);
-    std::uint8_t *cursor = bytes.data();
 
-    std::memcpy(cursor, memo_magic.data(), magic_size);
-    cursor += magic_size;
+    std::ranges::copy(std::span{memo_magic}.first(magic_size),
+                      std::span{bytes}.first(magic_size).begin());
 
-    put_u32_le(cursor, memo_revision);
-    cursor += revision_size;
+    std::span<std::uint8_t> cursor{std::span{bytes}.subspan(magic_size)};
 
-    put_u64_le(cursor, entry.size);
-    cursor += width_size;
+    put_u32_le(cursor.data(), memo_revision);
+    cursor = cursor.subspan(revision_size);
 
-    put_u64_le(cursor, static_cast<std::uint64_t>(entry.modified));
-    cursor += width_size;
+    put_u64_le(cursor.data(), entry.size);
+    cursor = cursor.subspan(width_size);
 
-    std::memcpy(cursor, entry.digest.data(), digest_size);
+    put_u64_le(cursor.data(), static_cast<std::uint64_t>(entry.modified));
+    cursor = cursor.subspan(width_size);
+
+    std::ranges::copy(entry.digest, cursor.first(digest_size).begin());
 
     return bytes;
 }
@@ -89,26 +92,28 @@ std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
         return std::nullopt;
     }
 
-    if (std::memcmp(data, memo_magic.data(), magic_size) != 0) {
+    std::span<const std::uint8_t> cursor{data, size};
+
+    if (std::memcmp(cursor.data(), memo_magic.data(), magic_size) != 0) {
         return std::nullopt;
     }
 
-    const std::uint8_t *cursor = data + magic_size;
+    cursor = cursor.subspan(magic_size);
 
-    if (get_u32_le(cursor) != memo_revision) {
+    if (get_u32_le(cursor.data()) != memo_revision) {
         return std::nullopt;
     }
 
-    cursor += revision_size;
+    cursor = cursor.subspan(revision_size);
 
     digest_memo_entry entry;
-    entry.size = get_u64_le(cursor);
-    cursor += width_size;
+    entry.size = get_u64_le(cursor.data());
+    cursor = cursor.subspan(width_size);
 
-    entry.modified = std::bit_cast<std::int64_t>(get_u64_le(cursor));
-    cursor += width_size;
+    entry.modified = std::bit_cast<std::int64_t>(get_u64_le(cursor.data()));
+    cursor = cursor.subspan(width_size);
 
-    std::memcpy(entry.digest.data(), cursor, digest_size);
+    std::ranges::copy(cursor.first(digest_size), entry.digest.begin());
 
     return entry;
 }

@@ -182,7 +182,7 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     out.voice_schedule.reserve(out.events.size());
 
     for (std::size_t index = 0; index < out.events.size(); ++index) {
-        const event &value = out.events[index];
+        const event &value = out.events.at(index);
 
         if (value.kind != event_kind::Voice) {
             continue;
@@ -204,8 +204,8 @@ bool load_replay_source(const std::string &directory, replay_source &out,
 
     std::ranges::stable_sort(out.voice_schedule,
                              [&out](std::size_t left, std::size_t right) {
-                                 return out.events[left].voice.start_ms <
-                                        out.events[right].voice.start_ms;
+                                 return out.events.at(left).voice.start_ms <
+                                        out.events.at(right).voice.start_ms;
                              });
 
     return true;
@@ -223,9 +223,9 @@ void pair_legacy_voice_utterances(std::vector<event> &events) {
         std::size_t matched = events.size();
 
         for (std::size_t index = 0; index < events.size(); ++index) {
-            const event &candidate = events[index];
+            const event &candidate = events.at(index);
 
-            if (candidate.kind != event_kind::Voice || claimed[index] ||
+            if (candidate.kind != event_kind::Voice || claimed.at(index) ||
                 candidate.voice.speaker != chat.chat.speaker ||
                 candidate.voice.utterance == 0 ||
                 candidate.voice.start_ms < chat.time_ms) {
@@ -233,7 +233,7 @@ void pair_legacy_voice_utterances(std::vector<event> &events) {
             }
 
             if (matched == events.size() ||
-                candidate.voice.start_ms < events[matched].voice.start_ms) {
+                candidate.voice.start_ms < events.at(matched).voice.start_ms) {
                 matched = index;
             }
         }
@@ -242,8 +242,8 @@ void pair_legacy_voice_utterances(std::vector<event> &events) {
             continue;
         }
 
-        claimed[matched] = true;
-        chat.chat.utterance = events[matched].voice.utterance;
+        claimed.at(matched) = true;
+        chat.chat.utterance = events.at(matched).voice.utterance;
     }
 }
 
@@ -342,9 +342,9 @@ void apply_events_up_to(play::room &target, const replay_source &source,
     cursor.next_event = std::min(cursor.next_event, source.events.size());
 
     while (cursor.next_event < source.events.size() &&
-           source.events[cursor.next_event].time_ms <= time_ms) {
+           source.events.at(cursor.next_event).time_ms <= time_ms) {
         const std::size_t index = cursor.next_event;
-        apply_event(target, source.events[index], source.characters, cursor);
+        apply_event(target, source.events.at(index), source.characters, cursor);
         cursor.next_event = index + 1;
     }
 }
@@ -389,7 +389,7 @@ std::vector<std::size_t> voices_at(const std::vector<event> &events,
     std::vector<std::size_t> result;
 
     for (std::size_t index = 0; index < events.size(); ++index) {
-        const event &value = events[index];
+        const event &value = events.at(index);
 
         if (value.kind != event_kind::Voice || time_ms < value.voice.start_ms) {
             continue;

@@ -32,6 +32,11 @@ struct text_atlas::impl {
 
     ~impl() { release_pages(); }
 
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
+
     void release_pages() {
         for (atlas_page &page : pages) {
             if (page.texture != gpu::texture_none) {
@@ -91,7 +96,7 @@ bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
     }
 
     for (std::size_t index = 0; index < impl_->pages.size(); ++index) {
-        atlas_page &candidate = impl_->pages[index];
+        atlas_page &candidate = impl_->pages.at(index);
 
         if (candidate.cursor_x + needed_width > page_size) {
             candidate.cursor_x = 0;
@@ -152,7 +157,7 @@ void text_atlas::upload(const atlas_slot &slot, int width, int height,
     }
 
     impl_->gpu->texture_update_r8(
-        impl_->pages[static_cast<std::size_t>(slot.page)].texture, slot.x,
+        impl_->pages.at(static_cast<std::size_t>(slot.page)).texture, slot.x,
         slot.y, static_cast<std::uint32_t>(width),
         static_cast<std::uint32_t>(height), texels);
 }
@@ -162,7 +167,7 @@ gpu::texture_id text_atlas::texture(int page) const {
         return gpu::texture_none;
     }
 
-    return impl_->pages[static_cast<std::size_t>(page)].texture;
+    return impl_->pages.at(static_cast<std::size_t>(page)).texture;
 }
 
 int text_atlas::page_count() const {

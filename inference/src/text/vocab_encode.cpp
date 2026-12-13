@@ -1,6 +1,9 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <span>
 #include <vector>
 
 #include "manotete/inference/text/tokenizer_state.h"
@@ -34,13 +37,14 @@ std::uint32_t vocab_table_find(const vocab_state &state, const char *text,
     const std::uint64_t hash = vocab_hash_bytes(text, length);
     std::uint64_t index = hash & mask;
 
-    while (state.vocab_table[index].id != token_id_invalid) {
-        if (state.vocab_table[index].hash == hash) {
-            const token_data &token = state.tokens[state.vocab_table[index].id];
+    while (state.vocab_table.at(index).id != token_id_invalid) {
+        if (state.vocab_table.at(index).hash == hash) {
+            const token_data &token =
+                state.tokens.at(state.vocab_table.at(index).id);
 
             if (token.text.size() == length &&
                 std::memcmp(token.text.data(), text, length) == 0) {
-                return state.vocab_table[index].id;
+                return state.vocab_table.at(index).id;
             }
         }
 
@@ -59,28 +63,35 @@ std::int32_t merge_table_find(const vocab_state &state, const char *left,
 
     const std::uint64_t total = left_length + 1 + right_length;
     std::array<char, 512> stack_buffer{};
-    char *buffer = stack_buffer.data();
+    std::span<char> buffer{stack_buffer};
     std::vector<char> heap_buffer;
 
-    if (total + 1 > sizeof(stack_buffer)) {
+    if (total + 1 > buffer.size()) {
         heap_buffer.resize(total + 1);
-        buffer = heap_buffer.data();
+        buffer = std::span<char>{heap_buffer};
     }
 
-    std::memcpy(buffer, left, left_length);
-    buffer[left_length] = '\0';
-    std::memcpy(buffer + left_length + 1, right, right_length);
-    buffer[total] = '\0';
+    const std::span<char> cells = buffer.subspan(0, total + 1);
+
+    std::ranges::copy(std::span<const char>{left, left_length}, cells.begin());
+    cells.subspan(left_length, 1).front() = '\0';
+
+    std::ranges::copy(std::span<const char>{right, right_length},
+                      cells.subspan(left_length + 1, right_length).begin());
+
+    cells.subspan(total, 1).front() = '\0';
     const std::uint64_t mask = state.merge_table.size() - 1;
-    const std::uint64_t hash = vocab_hash_bytes(buffer, total);
+    const std::uint64_t hash = vocab_hash_bytes(cells.data(), total);
     std::uint64_t index = hash & mask;
 
-    while (state.merge_table[index].text_offset != UINT32_MAX) {
-        if (state.merge_table[index].hash == hash &&
-            std::memcmp(state.merge_arena.data() +
-                            state.merge_table[index].text_offset,
-                        buffer, total + 1) == 0) {
-            return state.merge_table[index].rank;
+    while (state.merge_table.at(index).text_offset != UINT32_MAX) {
+        if (state.merge_table.at(index).hash == hash &&
+            std::memcmp(
+                std::span<const char>{state.merge_arena}
+                    .subspan(state.merge_table.at(index).text_offset, total + 1)
+                    .data(),
+                cells.data(), total + 1) == 0) {
+            return state.merge_table.at(index).rank;
         }
 
         index = (index + 1) & mask;
@@ -103,11 +114,11 @@ void heap_push(std::vector<bigram> &heap, const bigram &item) {
 
     while (i > 0) {
         const std::uint64_t parent = (i - 1) / 2;
-        const bigram &p = heap[parent];
+        const bigram &p = heap.at(parent);
 
         if (p.rank > item.rank || (p.rank == item.rank && p.left > item.left)) {
-            heap[i] = heap[parent];
-            heap[parent] = item;
+            heap.at(i) = heap.at(parent);
+            heap.at(parent) = item;
             i = parent;
         } else {
             break;
@@ -116,8 +127,8 @@ void heap_push(std::vector<bigram> &heap, const bigram &item) {
 }
 
 bigram heap_pop(std::vector<bigram> &heap) {
-    const bigram top = heap[0];
-    heap[0] = heap.back();
+    const bigram top = heap.at(0);
+    heap.at(0) = heap.back();
     heap.pop_back();
     std::uint64_t i = 0;
 
@@ -127,8 +138,8 @@ bigram heap_pop(std::vector<bigram> &heap) {
         std::uint64_t best = i;
 
         if (left < heap.size()) {
-            const bigram &a = heap[left];
-            const bigram &b = heap[best];
+            const bigram &a = heap.at(left);
+            const bigram &b = heap.at(best);
 
             if (a.rank < b.rank || (a.rank == b.rank && a.left < b.left)) {
                 best = left;
@@ -136,8 +147,8 @@ bigram heap_pop(std::vector<bigram> &heap) {
         }
 
         if (right < heap.size()) {
-            const bigram &a = heap[right];
-            const bigram &b = heap[best];
+            const bigram &a = heap.at(right);
+            const bigram &b = heap.at(best);
 
             if (a.rank < b.rank || (a.rank == b.rank && a.left < b.left)) {
                 best = right;
@@ -148,9 +159,9 @@ bigram heap_pop(std::vector<bigram> &heap) {
             break;
         }
 
-        const bigram swap = heap[i];
-        heap[i] = heap[best];
-        heap[best] = swap;
+        const bigram swap = heap.at(i);
+        heap.at(i) = heap.at(best);
+        heap.at(best) = swap;
         i = best;
     }
 
@@ -166,20 +177,21 @@ void build_symbols(encode_scratch &scratch, const char *text,
     std::uint64_t encoded_length = 0;
 
     for (std::uint64_t i = 0; i < word.length; i++) {
-        scratch.symbol_offsets[i] = encoded_length;
+        scratch.symbol_offsets.at(i) = encoded_length;
 
-        encoded_length +=
-            unicode_cpt_to_utf8(unicode_byte_to_cpt(static_cast<std::uint8_t>(
-                                    text[word.offset + i])),
-                                scratch.encoded.data() + encoded_length);
+        encoded_length += unicode_cpt_to_utf8(
+            unicode_byte_to_cpt(static_cast<std::uint8_t>(*std::next(
+                text, static_cast<std::ptrdiff_t>(word.offset + i)))),
+            std::next(scratch.encoded.data(),
+                      static_cast<std::ptrdiff_t>(encoded_length)));
     }
 
-    scratch.symbol_offsets[word.length] = encoded_length;
+    scratch.symbol_offsets.at(word.length) = encoded_length;
 
     for (std::uint64_t i = 0; i < word.length; i++) {
-        symbol &sym = scratch.symbols[i];
-        sym.start = scratch.symbol_offsets[i];
-        sym.end = scratch.symbol_offsets[i + 1];
+        symbol &sym = scratch.symbols.at(i);
+        sym.start = scratch.symbol_offsets.at(i);
+        sym.end = scratch.symbol_offsets.at(i + 1);
         sym.prev = i == 0 ? -1 : static_cast<std::int64_t>(i - 1);
         sym.next = i + 1 == word.length ? -1 : static_cast<std::int64_t>(i + 1);
     }
@@ -188,12 +200,15 @@ void build_symbols(encode_scratch &scratch, const char *text,
 /** Queues the merge of two neighbouring symbols the model actually knows. */
 void push_merge(const vocab_state &state, encode_scratch &scratch,
                 std::uint64_t left, std::uint64_t right) {
-    const symbol &a = scratch.symbols[left];
-    const symbol &b = scratch.symbols[right];
+    const symbol &a = scratch.symbols.at(left);
+    const symbol &b = scratch.symbols.at(right);
 
     const std::int32_t rank = merge_table_find(
-        state, scratch.encoded.data() + a.start, a.end - a.start,
-        scratch.encoded.data() + b.start, b.end - b.start);
+        state,
+        std::next(scratch.encoded.data(), static_cast<std::ptrdiff_t>(a.start)),
+        a.end - a.start,
+        std::next(scratch.encoded.data(), static_cast<std::ptrdiff_t>(b.start)),
+        b.end - b.start);
 
     if (rank < 0) {
         return;
@@ -222,8 +237,8 @@ void seed_merges(const vocab_state &state, encode_scratch &scratch) {
 void apply_merges(const vocab_state &state, encode_scratch &scratch) {
     while (!scratch.heap.empty()) {
         const bigram pair = heap_pop(scratch.heap);
-        symbol &left = scratch.symbols[pair.left];
-        symbol &right = scratch.symbols[pair.right];
+        symbol &left = scratch.symbols.at(pair.left);
+        symbol &right = scratch.symbols.at(pair.right);
 
         if (left.end != pair.mid || right.end != pair.end) {
             continue;
@@ -234,7 +249,7 @@ void apply_merges(const vocab_state &state, encode_scratch &scratch) {
         left.next = right.next;
 
         if (right.next >= 0) {
-            scratch.symbols[right.next].prev =
+            scratch.symbols.at(right.next).prev =
                 static_cast<std::int64_t>(pair.left);
         }
 
@@ -257,8 +272,11 @@ void emit_tokens(const vocab_state &state, const encode_scratch &scratch,
             continue;
         }
 
-        const std::uint32_t token = vocab_table_find(
-            state, scratch.encoded.data() + sym.start, sym.end - sym.start);
+        const std::uint32_t token =
+            vocab_table_find(state,
+                             std::next(scratch.encoded.data(),
+                                       static_cast<std::ptrdiff_t>(sym.start)),
+                             sym.end - sym.start);
 
         if (token != token_id_invalid) {
             out.push_back(token);
@@ -267,7 +285,10 @@ void emit_tokens(const vocab_state &state, const encode_scratch &scratch,
 
         for (std::uint64_t j = sym.start; j < sym.end; j++) {
             const std::uint32_t byte_token =
-                vocab_table_find(state, scratch.encoded.data() + j, 1);
+                vocab_table_find(state,
+                                 std::next(scratch.encoded.data(),
+                                           static_cast<std::ptrdiff_t>(j)),
+                                 1);
 
             if (byte_token != token_id_invalid) {
                 out.push_back(byte_token);

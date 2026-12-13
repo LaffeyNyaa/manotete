@@ -26,7 +26,7 @@ std::string scene_candidate_signature(const data::map &map_data,
     signature += '|';
 
     if (scene_index < map_data.scenes.size()) {
-        for (int target : map_data.scenes[scene_index].adjacent) {
+        for (int target : map_data.scenes.at(scene_index).adjacent) {
             signature += std::to_string(target);
             signature += ',';
         }

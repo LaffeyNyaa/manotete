@@ -74,7 +74,7 @@ int remembered_floor_index(const std::vector<float> &floors,
 
         for (std::size_t index = 0; index < floors.size(); ++index) {
             const int stored = static_cast<int>(
-                std::lround(floors[index] / data::floor_height));
+                std::lround(floors.at(index) / data::floor_height));
 
             if (stored == level) {
                 return static_cast<int>(index);

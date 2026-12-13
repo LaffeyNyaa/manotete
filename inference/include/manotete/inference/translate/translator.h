@@ -41,6 +41,8 @@ class translator {
 
     translator(const translator &) = delete;
     translator &operator=(const translator &) = delete;
+    translator(translator &&) = delete;
+    translator &operator=(translator &&) = delete;
 
     /** Teacher forces a prompt after the longest KV prefix shared with the
         previous prompt, so a repeated instruction block is not run again. */

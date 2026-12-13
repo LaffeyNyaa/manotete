@@ -26,7 +26,7 @@ std::size_t scene_index_folded(const data::map &map_data,
     }
 
     for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
-        if (data::name_folded(map_data.scenes[index].name) == folded) {
+        if (data::name_folded(map_data.scenes.at(index).name) == folded) {
             return index;
         }
     }
@@ -61,7 +61,7 @@ std::string join_names(const std::vector<std::string> &names) {
             joined += ", ";
         }
 
-        joined += names[index];
+        joined += names.at(index);
     }
 
     return joined;
@@ -296,9 +296,9 @@ std::string path_names(const data::map &map_data,
             names += ", ";
         }
 
-        const auto step = static_cast<std::size_t>(path[index]);
+        const auto step = static_cast<std::size_t>(path.at(index));
 
-        names += map_data.scenes[step].name;
+        names += map_data.scenes.at(step).name;
     }
 
     return names;
@@ -333,8 +333,9 @@ void apply_move_call(bot_action &action, const data::map &map_data,
     action.move = true;
     action.scene = static_cast<std::int32_t>(target);
 
-    record_param(action, "You moved to " + map_data.scenes[target].name + ".",
-                 bot_tool_result_kind::Moved, map_data.scenes[target].name);
+    record_param(action,
+                 "You moved to " + map_data.scenes.at(target).name + ".",
+                 bot_tool_result_kind::Moved, map_data.scenes.at(target).name);
 }
 
 /** `query_path_to_scene`: a scene the bot already stands in needs no trip, and
@@ -354,9 +355,11 @@ void apply_path_call(bot_action &action, const data::map &map_data,
     }
 
     if (std::cmp_equal(target, scene)) {
-        record_param(
-            action, "You are already in " + map_data.scenes[target].name + ".",
-            bot_tool_result_kind::AlreadyThere, map_data.scenes[target].name);
+        record_param(action,
+                     "You are already in " + map_data.scenes.at(target).name +
+                         ".",
+                     bot_tool_result_kind::AlreadyThere,
+                     map_data.scenes.at(target).name);
 
         return;
     }
@@ -366,8 +369,8 @@ void apply_path_call(bot_action &action, const data::map &map_data,
 
     if (path.empty()) {
         record_param(
-            action, "No path leads to " + map_data.scenes[target].name + ".",
-            bot_tool_result_kind::PathNone, map_data.scenes[target].name);
+            action, "No path leads to " + map_data.scenes.at(target).name + ".",
+            bot_tool_result_kind::PathNone, map_data.scenes.at(target).name);
 
         return;
     }
@@ -494,38 +497,38 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
     std::vector<std::int32_t> queue;
     queue.reserve(count);
     queue.push_back(from);
-    visited[static_cast<std::size_t>(from)] = true;
+    visited.at(static_cast<std::size_t>(from)) = true;
 
     for (std::size_t head = 0;
-         head < queue.size() && !visited[static_cast<std::size_t>(to)];
+         head < queue.size() && !visited.at(static_cast<std::size_t>(to));
          ++head) {
-        const auto current = static_cast<std::size_t>(queue[head]);
+        const auto current = static_cast<std::size_t>(queue.at(head));
 
-        for (int next : map_data.scenes[current].adjacent) {
+        for (int next : map_data.scenes.at(current).adjacent) {
             if (next < 0 || std::cmp_greater_equal(next, count)) {
                 continue;
             }
 
             const auto neighbor = static_cast<std::size_t>(next);
 
-            if (visited[neighbor]) {
+            if (visited.at(neighbor)) {
                 continue;
             }
 
-            visited[neighbor] = true;
-            parent[neighbor] = static_cast<std::int32_t>(current);
+            visited.at(neighbor) = true;
+            parent.at(neighbor) = static_cast<std::int32_t>(current);
             queue.push_back(next);
         }
     }
 
-    if (!visited[static_cast<std::size_t>(to)]) {
+    if (!visited.at(static_cast<std::size_t>(to))) {
         return {};
     }
 
     std::vector<std::int32_t> path;
 
     for (std::int32_t step = to; step != from;
-         step = parent[static_cast<std::size_t>(step)]) {
+         step = parent.at(static_cast<std::size_t>(step))) {
         path.push_back(step);
     }
 

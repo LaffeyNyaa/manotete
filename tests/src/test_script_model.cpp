@@ -35,10 +35,10 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         REQUIRE(script.line_add(0, "l2") == 1);
         script.line_add(0, "l3");
         script.scene_move(0, 2);
-        REQUIRE(script.scenes[0].name == "b");
-        REQUIRE(script.scenes[2].name == "a");
+        REQUIRE(script.scenes.at(0).name == "b");
+        REQUIRE(script.scenes.at(2).name == "a");
         script.line_move({.scene = 2, .line = 0}, 2);
-        REQUIRE(script.scenes[2].lines[0].text == "l2");
+        REQUIRE(script.scenes.at(2).lines.at(0).text == "l2");
     }
 
     SECTION("script_assets collects deduplicated references") {
@@ -51,7 +51,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         const int hall = bound_map.scene_add(
             "hall", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
-        bound_map.scenes[hall].image = "scenes/hall.webp";
+        bound_map.scenes.at(hall).image = "scenes/hall.webp";
 
         bound_map.music_add(
             data::music_track{.id = "bgm", .name = "", .rel = "music/bgm.ogg"});
@@ -61,7 +61,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         const int entry = script.scene_add("entry", hall);
 
         data::script_line &line =
-            script.scenes[entry].lines[script.line_add(entry, "hi")];
+            script.scenes.at(entry).lines.at(script.line_add(entry, "hi"));
 
         line.music_id = "bgm";
         line.voice_ready = true;
@@ -96,20 +96,20 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
 
         data::store parsed(strict.path());
         REQUIRE(parsed.scripts().size() == 1);
-        const data::script_document &script = parsed.scripts()[0];
-        REQUIRE(script.scenes[0].map_scene == -1);
-        REQUIRE(script.scenes[0].lines.size() == 1);
-        REQUIRE(script.scenes[0].lines[0].actors.size() == 3);
-        REQUIRE(script.scenes[0].lines[0].actors[1].position == 0);
+        const data::script_document &script = parsed.scripts().at(0);
+        REQUIRE(script.scenes.at(0).map_scene == -1);
+        REQUIRE(script.scenes.at(0).lines.size() == 1);
+        REQUIRE(script.scenes.at(0).lines.at(0).actors.size() == 3);
+        REQUIRE(script.scenes.at(0).lines.at(0).actors.at(1).position == 0);
         const temp_dir lenient;
 
         write_file(file::join(lenient.path(), "scripts/s_1/script.json"),
                    tones);
 
         data::store toned(lenient.path());
-        const data::script_document &lines = toned.scripts()[0];
-        REQUIRE(lines.scenes[0].lines[1].tone == data::tts_tone::Default);
-        REQUIRE(lines.scenes[0].lines[5].tone == data::tts_tone::Fearful);
+        const data::script_document &lines = toned.scripts().at(0);
+        REQUIRE(lines.scenes.at(0).lines.at(1).tone == data::tts_tone::Default);
+        REQUIRE(lines.scenes.at(0).lines.at(5).tone == data::tts_tone::Fearful);
     }
 
     SECTION("a created script reaches disk on save and keeps its tone") {
@@ -122,11 +122,11 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
 
         created.scene_add("hall", 0);
         created.line_add(0, "hello");
-        created.scenes[0].lines[0].tone = data::tts_tone::Fearful;
+        created.scenes.at(0).lines.at(0).tone = data::tts_tone::Fearful;
         REQUIRE(user_store.script_save(created));
         data::store reopened(temp.path());
 
-        REQUIRE(reopened.scripts()[0].scenes[0].lines[0].tone ==
+        REQUIRE(reopened.scripts().at(0).scenes.at(0).lines.at(0).tone ==
                 data::tts_tone::Fearful);
 
         REQUIRE(reopened.script_delete(0));

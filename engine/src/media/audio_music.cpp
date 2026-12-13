@@ -28,7 +28,7 @@ stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
     const auto value = [&stream, capacity](std::uint64_t index,
                                            std::size_t channel) {
         const auto slot = static_cast<std::size_t>(index % capacity);
-        return stream.data[(slot * 2u) + channel];
+        return stream.data.at((slot * 2u) + channel);
     };
 
     const auto linear = [&value, frame, available,
@@ -232,13 +232,13 @@ std::size_t mix_music_block(audio_state &state, std::span<float> block) {
         const stereo_frame value =
             sample_ring(*ring, source_frame, fraction, available);
 
-        float *destination =
-            block.data() + (frame * static_cast<std::size_t>(audio_channels));
+        const std::span stereo =
+            block.subspan(frame * static_cast<std::size_t>(audio_channels), 2);
 
         const float gain = base_gain * next_fade_gain(state.music_envelope);
 
-        destination[0] += value.left * gain;
-        destination[1] += value.right * gain;
+        stereo.front() += value.left * gain;
+        stereo.subspan(1).front() += value.right * gain;
 
         music.position += ratio;
         last = source_frame;
@@ -471,8 +471,9 @@ void mix_music(audio_state &state, float *buffer, std::size_t frames) {
     const auto channels = static_cast<std::size_t>(audio_channels);
 
     while (offset < frames) {
-        offset += mix_music_block(state, {buffer + (offset * channels),
-                                          (frames - offset) * channels});
+        offset += mix_music_block(
+            state, std::span<float>{buffer, frames * channels}.subspan(
+                       offset * channels));
 
         if (!advance_music_transition(state)) {
             break;

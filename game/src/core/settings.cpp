@@ -1,4 +1,4 @@
-#include "manotete/game/core/settings.h"
+﻿#include "manotete/game/core/settings.h"
 
 #include <algorithm>
 #include <array>
@@ -303,43 +303,46 @@ bool load(settings &target, const std::string &path) {
 bool save(const settings &source, const std::string &path) {
     try {
         json root;
-        root["display_mode"] = source.display_mode;
-        root["music_volume"] = source.music_volume;
-        root["voice_volume"] = source.voice_volume;
-        root["nickname"] = source.nickname;
-        root["show_fps"] = source.show_fps;
-        root["language"] = source.language;
-        root["voice_synthesis"] = source.voice_synthesis;
-        root["voice_translation"] = source.voice_translation;
-        root["lobby_room_name"] = source.lobby_room_name;
-        root["lobby_capacity"] = source.lobby_capacity;
-        root["lobby_admin_password"] = source.lobby_admin_password;
-        root["lobby_port"] = source.lobby_port;
-        root["lobby_character_id"] = source.lobby_character_id;
-        root["lobby_host_roles"] = source.lobby_host_roles;
-        root["online_mt"] = source.online_mt;
-        root["online_tts_provider"] = source.online_tts_provider;
-        root["online_tts_model"] = source.online_tts_model;
-        root["online_tts_key"] = source.online_tts_key;
-        root["online_mt_provider"] = source.online_mt_provider;
-        root["online_mt_model"] = source.online_mt_model;
-        root["online_mt_key"] = source.online_mt_key;
-        root["bots"] = source.bots;
-        root["bots_provider"] = source.bots_provider;
-        root["bots_model"] = source.bots_model;
-        root["bots_key"] = source.bots_key;
+        root.update({{"display_mode", source.display_mode}});
+        root.update({{"music_volume", source.music_volume}});
+        root.update({{"voice_volume", source.voice_volume}});
+        root.update({{"nickname", source.nickname}});
+        root.update({{"show_fps", source.show_fps}});
+        root.update({{"language", source.language}});
+        root.update({{"voice_synthesis", source.voice_synthesis}});
+        root.update({{"voice_translation", source.voice_translation}});
+        root.update({{"lobby_room_name", source.lobby_room_name}});
+        root.update({{"lobby_capacity", source.lobby_capacity}});
+        root.update({{"lobby_admin_password", source.lobby_admin_password}});
+        root.update({{"lobby_port", source.lobby_port}});
+        root.update({{"lobby_character_id", source.lobby_character_id}});
+        root.update({{"lobby_host_roles", source.lobby_host_roles}});
+        root.update({{"online_mt", source.online_mt}});
+        root.update({{"online_tts_provider", source.online_tts_provider}});
+        root.update({{"online_tts_model", source.online_tts_model}});
+        root.update({{"online_tts_key", source.online_tts_key}});
+        root.update({{"online_mt_provider", source.online_mt_provider}});
+        root.update({{"online_mt_model", source.online_mt_model}});
+        root.update({{"online_mt_key", source.online_mt_key}});
+        root.update({{"bots", source.bots}});
+        root.update({{"bots_provider", source.bots_provider}});
+        root.update({{"bots_model", source.bots_model}});
+        root.update({{"bots_key", source.bots_key}});
 
         json roles = json::array();
 
         std::ranges::transform(source.lobby_roles, std::back_inserter(roles),
                                [](const lobby_role &entry) {
                                    json item;
-                                   item["character_id"] = entry.character_id;
-                                   item["unique"] = entry.unique;
+
+                                   item.update(
+                                       {{"character_id", entry.character_id}});
+
+                                   item.update({{"unique", entry.unique}});
                                    return item;
                                });
 
-        root["lobby_roles"] = roles;
+        root.update({{"lobby_roles", roles}});
 
         json servers = json::array();
 
@@ -351,12 +354,12 @@ bool save(const settings &source, const std::string &path) {
             source.lobby_servers | std::views::filter(has_address),
             std::back_inserter(servers), [](const lobby_server &entry) {
                 json item;
-                item["address"] = entry.address;
-                item["name"] = entry.name;
+                item.update({{"address", entry.address}});
+                item.update({{"name", entry.name}});
                 return item;
             });
 
-        root["lobby_servers"] = servers;
+        root.update({{"lobby_servers", servers}});
 
         engine::platform::file::write_atomic_text(path, root.dump(4));
         return true;

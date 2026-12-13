@@ -41,8 +41,8 @@ voice_context unpack_voice_context(std::uint64_t packed) {
 
 bool voice_floor_blocked(const std::array<float, 3> &source_position,
                          const std::array<float, 3> &listener_position) {
-    return std::lroundf(source_position[1] / data::floor_height) !=
-           std::lroundf(listener_position[1] / data::floor_height);
+    return std::lroundf(source_position.at(1) / data::floor_height) !=
+           std::lroundf(listener_position.at(1) / data::floor_height);
 }
 
 voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
@@ -51,9 +51,9 @@ voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
         return voice_gains{};
     }
 
-    const float dx = source_position[0] - listener.position[0];
-    const float dy = source_position[1] - listener.position[1];
-    const float dz = source_position[2] - listener.position[2];
+    const float dx = source_position.at(0) - listener.position.at(0);
+    const float dy = source_position.at(1) - listener.position.at(1);
+    const float dz = source_position.at(2) - listener.position.at(2);
 
     const float sine = std::sin(listener.yaw);
     const float cosine = std::cos(listener.yaw);

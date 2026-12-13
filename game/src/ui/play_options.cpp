@@ -59,7 +59,7 @@ void build_move_rows(const play::room &room,
     if (scene >= 0 &&
         static_cast<std::size_t>(scene) < room.map.scenes.size()) {
         const play::scene &entry =
-            room.map.scenes[static_cast<std::size_t>(scene)];
+            room.map.scenes.at(static_cast<std::size_t>(scene));
 
         const std::size_t scene_count = room.map.scenes.size();
 
@@ -73,7 +73,7 @@ void build_move_rows(const play::room &room,
                 const auto index = static_cast<std::size_t>(target);
 
                 return menu_option_row{
-                    .label = std::string(room.map.scenes[index].name),
+                    .label = std::string(room.map.scenes.at(index).name),
                     .id = widget_key("play-move-option", index),
                     .kind = menu_option_kind::Move,
                     .value = static_cast<std::uint32_t>(target),
@@ -163,7 +163,7 @@ void build_expression_rows(const play::room &room,
         std::views::iota(std::size_t{0}, self->character.expressions.size()),
         std::back_inserter(rows), [self, active](std::size_t index) {
             return menu_option_row{
-                .label = self->character.expressions[index].name,
+                .label = self->character.expressions.at(index).name,
                 .id = widget_key("play-expression-option", index),
                 .kind = menu_option_kind::Expression,
                 .enabled = static_cast<std::uint32_t>(index) != active,
@@ -179,7 +179,7 @@ void build_tone_rows(const play_state &state,
     std::ranges::transform(
         std::views::iota(std::size_t{0}, data::tts_tone_values.size()),
         std::back_inserter(rows), [tone = state.tone](std::size_t index) {
-            const auto value = data::tts_tone_values[index];
+            const auto value = data::tts_tone_values.at(index);
 
             return menu_option_row{
                 .label = std::string(data::tts_tone_label(value)),
@@ -205,7 +205,7 @@ void build_preset_rows(const play::room &room,
         std::views::iota(std::size_t{0}, self->character.presets.size()),
         std::back_inserter(rows), [self](std::size_t index) {
             return menu_option_row{
-                .label = self->character.presets[index].name,
+                .label = self->character.presets.at(index).name,
                 .id = widget_key("play-preset-option", index),
                 .kind = menu_option_kind::Preset,
                 .value = static_cast<std::uint32_t>(index),
@@ -229,16 +229,9 @@ void build_teleport_rows(const play::room &room,
                 ? engine::i18n::tr(engine::i18n::key::roleUnclaimed)
                 : net::wire_text(player.info.nickname);
 
-        std::array<char, net::name_capacity * 2> label{};
-
-        const std::string format{
-            engine::i18n::tr(engine::i18n::key::playTeleportTarget)};
-
-        SDL_snprintf(label.data(), label.size(), format.c_str(),
-                     character.c_str(), std::string(player_label).c_str());
-
         rows.push_back({
-            .label = label.data(),
+            .label = engine::i18n::format(engine::i18n::key::playTeleportTarget,
+                                          character, player_label),
             .id = widget_key("play-teleport-option", player.info.id),
             .kind = menu_option_kind::Teleport,
             .value = player.info.id,

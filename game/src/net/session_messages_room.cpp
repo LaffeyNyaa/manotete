@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -51,7 +52,13 @@ play::script_line staged_script_line(const session &session_data,
         script_asset_path(session_data, wire_text(message.background));
 
     line.name = std::string(wire_text(message.name));
-    line.color = {message.color[0], message.color[1], message.color[2]};
+
+    line.color = {
+        message.color.at(0),
+        message.color.at(1),
+        message.color.at(2),
+    };
+
     line.text = std::string(wire_text(message.text));
     line.line = message.line;
     line.total_lines = message.total_lines;
@@ -93,13 +100,13 @@ void apply_roles(session &session_data, const message_roles &payload) {
         SDL_min(static_cast<std::size_t>(payload.count), max_roles);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const message_role_entry &entry = payload.roles[index];
+        const message_role_entry &entry = payload.roles.at(index);
 
         playable_role role;
         role.id = std::string(wire_text(entry.character_id));
         role.name = std::string(wire_text(entry.character_name));
 
-        role.color = {entry.color[0], entry.color[1], entry.color[2]};
+        role.color = {entry.color.at(0), entry.color.at(1), entry.color.at(2)};
 
         role.unique = entry.unique != 0;
         role.taken = entry.taken != 0;
@@ -113,17 +120,17 @@ void apply_roles(session &session_data, const message_roles &payload) {
 
         if (session_data.host) {
             for (std::size_t local = 0; local < characters.size(); ++local) {
-                if (characters[local].id != role.id) {
+                if (characters.at(local).id != role.id) {
                     continue;
                 }
 
                 role.has_local = true;
                 role.local_index = local;
 
-                if (!characters[local].expressions.empty()) {
+                if (!characters.at(local).expressions.empty()) {
                     role.preview = core::absolute_path(
                         *session_data.game,
-                        characters[local].expressions.front().sprite);
+                        characters.at(local).expressions.front().sprite);
                 }
 
                 break;
@@ -214,7 +221,8 @@ void apply_role_history(session &session_data, const message_history &header,
     }
 
     restore_history(session_data,
-                    reinterpret_cast<const message_history_line *>(body),
+                    std::bit_cast<const message_history_line *>(
+                        std::bit_cast<std::uintptr_t>(body)),
                     count);
 }
 
@@ -294,7 +302,8 @@ void apply_cooldown(session &session_data, const message_cooldown &cooldown) {
         const std::uint64_t remaining =
             SDL_min(cooldown.remaining_ms, server_chat_cooldown_ms);
 
-        session_data.cooldown_until[static_cast<std::size_t>(cooldown.scene)] =
+        session_data.cooldown_until.at(
+            static_cast<std::size_t>(cooldown.scene)) =
             static_cast<std::uint64_t>(SDL_GetTicks()) + remaining;
     }
 

@@ -3,6 +3,7 @@
 #include <exception>
 #include <format>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -28,8 +29,7 @@ void send_bulk(session &session_data, msg type, const void *data,
 }
 
 void send_offer(session &session_data, const offer_job &job) {
-    message_upload_offer offer;
-    std::memset(&offer, 0, sizeof(offer));
+    message_upload_offer offer{};
     std::memcpy(offer.hash.data(), job.hash.data(), hash_size);
     offer.size = job.size;
     offer.owner = job.owner;
@@ -78,7 +78,7 @@ void offer_character(session &session_data) {
     }
 
     offer_character_data(session_data,
-                         characters[session_data.claim.local_index],
+                         characters.at(session_data.claim.local_index),
                          session_data.claim.resource_owner);
 
     session_data.character_offered = true;
@@ -118,7 +118,7 @@ void offer_map(session &session_data) {
     }
 
     const data::map &map_data =
-        session_data.game->data->maps()[session_data.map_index];
+        session_data.game->data->maps().at(session_data.map_index);
 
     queue_offer(session_data, std::format("maps/{}/map.json", map_data.id),
                 resource_kind::MapJson, 0);
@@ -195,7 +195,7 @@ void collect_offer(session &session_data,
                    const std::shared_ptr<offer_job> &job) {
     for (std::size_t index = 0; index < session_data.offer_running.size();
          ++index) {
-        if (session_data.offer_running[index] == job) {
+        if (session_data.offer_running.at(index) == job) {
             session_data.offer_running.erase(
                 session_data.offer_running.begin() + static_cast<long>(index));
 
@@ -275,7 +275,7 @@ void pump_offers(session &session_data) {
 
     if (!session_data.manifest_sent && session_data.offer_queue.empty() &&
         session_data.offer_running.empty()) {
-        message_upload_end end;
+        message_upload_end end{};
         end.count = session_data.offers_sent;
         client_send(session_data, msg::UploadEnd, &end, sizeof(end));
         session_data.manifest_sent = true;
@@ -305,7 +305,7 @@ void send_upload_chunks(session &session_data) {
 
     alignas(message_resource_part)
         std::array<std::uint8_t, sizeof(message_resource_part) + chunk_size>
-            buffer;
+            buffer{};
 
     for (std::size_t sent = 0; sent < sync_chunks_per_frame; ++sent) {
         const std::uint32_t offset =
@@ -323,8 +323,12 @@ void send_upload_chunks(session &session_data) {
                 .total_size = upload_size,
             });
 
-        std::memcpy(buffer.data() + sizeof(message_resource_part),
-                    session_data.upload_data.data() + offset, span.bytes);
+        const std::span<std::uint8_t> bytes{buffer};
+        const std::span<const std::uint8_t> source{session_data.upload_data};
+
+        std::memcpy(
+            bytes.subspan(sizeof(message_resource_part), span.bytes).data(),
+            source.subspan(offset, span.bytes).data(), span.bytes);
 
         send_bulk(session_data, msg::ResourcePart, buffer.data(),
                   sizeof(message_resource_part) + span.bytes);

@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,9 +28,9 @@ message_role_entry role_entry_of(const server_role &role) {
 
     wire_copy(entry.character_name, role.name);
 
-    entry.color[0] = role.color[0];
-    entry.color[1] = role.color[1];
-    entry.color[2] = role.color[2];
+    entry.color.at(0) = role.color.at(0);
+    entry.color.at(1) = role.color.at(1);
+    entry.color.at(2) = role.color.at(2);
 
     entry.unique = role.unique ? 1 : 0;
     entry.taken = role.unique && role.holder != 0 ? 1 : 0;
@@ -68,9 +70,9 @@ message_player presence_of(const server_role &role, std::int32_t scene) {
 
     wire_copy(player.character_name, role.name);
 
-    player.color[0] = role.color[0];
-    player.color[1] = role.color[1];
-    player.color[2] = role.color[2];
+    player.color.at(0) = role.color.at(0);
+    player.color.at(1) = role.color.at(1);
+    player.color.at(2) = role.color.at(2);
 
     return player;
 }
@@ -89,23 +91,30 @@ void history_send(server_state &state, std::uint32_t peer_id,
     std::vector<std::uint8_t> buffer(sizeof(message_history) +
                                      (count * sizeof(message_history_line)));
 
-    auto *header = reinterpret_cast<message_history *>(buffer.data());
+    auto *header = std::bit_cast<message_history *>(
+        std::bit_cast<std::uintptr_t>(buffer.data()));
+
     std::memset(header, 0, sizeof(*header));
     header->count = static_cast<std::uint32_t>(count);
 
-    auto *lines = reinterpret_cast<message_history_line *>(
-        buffer.data() + sizeof(message_history));
+    const std::span<std::uint8_t> body{buffer};
+
+    auto *lines =
+        std::bit_cast<message_history_line *>(std::bit_cast<std::uintptr_t>(
+            body.subspan(sizeof(message_history)).data()));
+
+    const std::span<message_history_line> line_slots{lines, count};
 
     for (std::size_t index = 0; index < count; ++index) {
-        const server_history_line &source = role.history[offset + index];
-        message_history_line &target = lines[index];
+        const server_history_line &source = role.history.at(offset + index);
+        message_history_line &target = line_slots.subspan(index, 1).front();
 
         wire_copy(target.name, source.name);
         wire_copy(target.text, source.text);
 
-        target.color[0] = source.color[0];
-        target.color[1] = source.color[1];
-        target.color[2] = source.color[2];
+        target.color.at(0) = source.color.at(0);
+        target.color.at(1) = source.color.at(1);
+        target.color.at(2) = source.color.at(2);
         target.bot = source.bot ? 1 : 0;
         target.voiced = source.voiced ? 1 : 0;
         target.preset_voiced = source.preset_voiced ? 1 : 0;
@@ -333,7 +342,13 @@ void roles_remember(server_state &state, const server_peer &peer,
     server_history_line line;
     line.name = std::string(wire_text(peer.info.character_name));
     line.text = text;
-    line.color = {peer.info.color[0], peer.info.color[1], peer.info.color[2]};
+
+    line.color = {
+        peer.info.color.at(0),
+        peer.info.color.at(1),
+        peer.info.color.at(2),
+    };
+
     line.bot = peer.info.bot != 0;
     line.voiced = voiced;
     line.preset_voiced = preset_voiced;
@@ -346,7 +361,7 @@ void roles_fill_room(const server_state &state, message_room_state &room) {
             continue;
         }
 
-        room.players[room.count++] = role.info;
+        room.players.at(room.count++) = role.info;
     }
 }
 } // namespace manotete::game::net

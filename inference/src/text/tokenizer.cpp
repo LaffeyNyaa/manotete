@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -51,14 +52,24 @@ const char *find_substring(const char *haystack, std::uint64_t haystack_length,
         return nullptr;
     }
 
-    const char first = needle[0];
+    const std::span<const char> text{haystack,
+                                     static_cast<std::size_t>(haystack_length)};
+
+    const std::span<const char> pattern{
+        needle, static_cast<std::size_t>(needle_length)};
+
+    const char first = pattern.front();
     const std::uint64_t last = haystack_length - needle_length;
 
     for (std::uint64_t i = from; i <= last; i++) {
-        if (haystack[i] == first &&
-            std::memcmp(haystack + i, needle, needle_length) == 0) {
+        const std::span<const char> window =
+            text.subspan(static_cast<std::size_t>(i),
+                         static_cast<std::size_t>(needle_length));
+
+        if (window.front() == first &&
+            std::memcmp(window.data(), needle, needle_length) == 0) {
             *out_pos = i;
-            return haystack + i;
+            return window.data();
         }
     }
 

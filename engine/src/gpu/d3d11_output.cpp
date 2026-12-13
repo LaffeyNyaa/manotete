@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -34,6 +35,7 @@
 
 namespace manotete::engine::gpu {
 namespace {
+using d3d11_detail::com_out;
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
@@ -77,10 +79,12 @@ std::uint64_t d3d11_output::impl::fingerprint() const {
     std::uint64_t hash = core::fnv1a_bytes(shader_cache_format,
                                            std::strlen(shader_cache_format));
 
-    hash = core::fnv1a_bytes(shaders::ui_vert_cso, shaders::ui_vert_cso_size,
-                             {hash});
+    hash = core::fnv1a_bytes(
+        static_cast<const std::uint8_t *>(shaders::ui_vert_cso),
+        shaders::ui_vert_cso_size, {hash});
 
-    hash = core::fnv1a_bytes(shaders::ui_cso, shaders::ui_cso_size, {hash});
+    hash = core::fnv1a_bytes(static_cast<const std::uint8_t *>(shaders::ui_cso),
+                             shaders::ui_cso_size, {hash});
 
     hash = core::fnv1a_bytes(adapter_description.data(),
                              std::strlen(adapter_description.data()), {hash});
@@ -100,8 +104,8 @@ void d3d11_output::impl::snapshot_adapter() {
     IDXGIDevice *dxgi_device = nullptr;
     IDXGIAdapter *adapter = nullptr;
 
-    if (FAILED(device->QueryInterface(
-            iid_of<IDXGIDevice>(), reinterpret_cast<void **>(&dxgi_device))) ||
+    if (FAILED(device->QueryInterface(iid_of<IDXGIDevice>(),
+                                      com_out(&dxgi_device))) ||
         FAILED(dxgi_device->GetAdapter(&adapter))) {
         core::log_warning(i18n::key::logD3dAdapterQueryFailed);
 
@@ -112,7 +116,16 @@ void d3d11_output::impl::snapshot_adapter() {
         return;
     }
 
-    auto *adapter1 = static_cast<IDXGIAdapter1 *>(adapter);
+    IDXGIAdapter1 *adapter1 = nullptr;
+
+    if (FAILED(adapter->QueryInterface(iid_of<IDXGIAdapter1>(),
+                                       com_out(&adapter1)))) {
+        adapter->Release();
+        dxgi_device->Release();
+
+        return;
+    }
+
     DXGI_ADAPTER_DESC1 description;
 
     if (SUCCEEDED(adapter1->GetDesc1(&description))) {
@@ -124,16 +137,18 @@ void d3d11_output::impl::snapshot_adapter() {
             static_cast<unsigned long long>(description.DedicatedVideoMemory);
 
         WideCharToMultiByte(
-            CP_UTF8, 0, description.Description, -1, adapter_description.data(),
+            CP_UTF8, 0, static_cast<LPCWSTR>(description.Description), -1,
+            adapter_description.data(),
             static_cast<int>(sizeof(adapter_description)), nullptr, nullptr);
 
-        adapter_description[sizeof(adapter_description) - 1] = '\0';
+        adapter_description.at(sizeof(adapter_description) - 1) = '\0';
 
         core::log_info(
             i18n::key::logD3dDeviceOn, adapter_description.data(),
             static_cast<unsigned>(adapter_memory / (1024ull * 1024ull)));
     }
 
+    adapter1->Release();
     adapter->Release();
     dxgi_device->Release();
 }
@@ -149,8 +164,8 @@ bool d3d11_output::impl::create_device() {
     IDXGIAdapter1 *best_adapter = nullptr;
     SIZE_T best_memory = 0;
 
-    if (SUCCEEDED(CreateDXGIFactory1(iid_of<IDXGIFactory2>(),
-                                     reinterpret_cast<void **>(&factory)))) {
+    if (SUCCEEDED(
+            CreateDXGIFactory1(iid_of<IDXGIFactory2>(), com_out(&factory)))) {
         for (UINT index = 0;; ++index) {
             IDXGIAdapter1 *adapter = nullptr;
 
@@ -174,9 +189,10 @@ bool d3d11_output::impl::create_device() {
 
                 std::array<char, 128> name{};
 
-                WideCharToMultiByte(CP_UTF8, 0, description.Description, -1,
-                                    name.data(), static_cast<int>(sizeof(name)),
-                                    nullptr, nullptr);
+                WideCharToMultiByte(
+                    CP_UTF8, 0, static_cast<LPCWSTR>(description.Description),
+                    -1, name.data(), static_cast<int>(sizeof(name)), nullptr,
+                    nullptr);
 
                 core::log_info(
                     i18n::key::logD3dPreferringAdapter, name.data(),
@@ -236,11 +252,11 @@ bool d3d11_output::impl::create_swapchain(SDL_Window *window) {
     IDXGIAdapter *adapter = nullptr;
     IDXGIFactory2 *factory = nullptr;
 
-    if (FAILED(device->QueryInterface(
-            iid_of<IDXGIDevice>(), reinterpret_cast<void **>(&dxgi_device))) ||
+    if (FAILED(device->QueryInterface(iid_of<IDXGIDevice>(),
+                                      com_out(&dxgi_device))) ||
         FAILED(dxgi_device->GetAdapter(&adapter)) ||
-        FAILED(adapter->GetParent(iid_of<IDXGIFactory2>(),
-                                  reinterpret_cast<void **>(&factory)))) {
+        FAILED(
+            adapter->GetParent(iid_of<IDXGIFactory2>(), com_out(&factory)))) {
         core::log_error(i18n::key::logDxgiFactoryQueryFailed);
 
         if (factory != nullptr) {
@@ -333,8 +349,8 @@ bool d3d11_output::impl::create_depth_stencil(const pixel_size &size) {
 bool d3d11_output::impl::create_targets() {
     ID3D11Texture2D *texture = nullptr;
 
-    const HRESULT got = swapchain->GetBuffer(
-        0, iid_of<ID3D11Texture2D>(), reinterpret_cast<void **>(&texture));
+    const HRESULT got =
+        swapchain->GetBuffer(0, iid_of<ID3D11Texture2D>(), com_out(&texture));
 
     if (FAILED(got)) {
         core::log_error(i18n::key::logSwapchainGetBufferFailed,
@@ -560,9 +576,13 @@ bool d3d11_output::cache_load() {
     const std::uint64_t fingerprint = impl_->fingerprint();
     const std::size_t separator = meta.find(' ');
 
-    return separator != std::string::npos &&
-           std::strtoull(meta.c_str() + separator + 1, nullptr, 16) ==
-               fingerprint;
+    if (separator == std::string::npos) {
+        return false;
+    }
+
+    const std::string tail = meta.substr(separator + 1);
+
+    return std::strtoull(tail.c_str(), nullptr, 16) == fingerprint;
 }
 
 void d3d11_output::cache_store() {
@@ -570,22 +590,13 @@ void d3d11_output::cache_store() {
         return;
     }
 
-    std::array<char, 64> meta;
-
-    const int written = std::snprintf(
-        meta.data(), sizeof(meta), "%s %016llx\n", shader_cache_format,
-        static_cast<unsigned long long>(impl_->fingerprint()));
-
-    if (written <= 0) {
-        return;
-    }
+    const std::string meta =
+        std::format("{} {:016x}\n", shader_cache_format, impl_->fingerprint());
 
     const std::string meta_path =
         platform::file::join(impl_->cache_directory, "d3d11.meta");
 
-    platform::file::write_text(
-        meta_path,
-        std::string_view{meta.data(), static_cast<std::size_t>(written)});
+    platform::file::write_text(meta_path, std::string_view{meta});
 }
 
 ID3D11Device *d3d11_output::device() const { return impl_->device; }

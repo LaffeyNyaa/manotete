@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -41,20 +42,26 @@ void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
 
     const auto bytes = static_cast<std::size_t>(tensor.byte_size);
 
-    auto *const raw = new unsigned char[bytes];
+    // std::unique_ptr<unsigned char[]> is the owning array form here.
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    auto raw = std::make_unique<unsigned char[]>(bytes);
 
     try {
-        ctx.read_tensor(tensor, raw);
+        ctx.read_tensor(tensor, raw.get());
     } catch (...) {
-        delete[] raw;
+        out.data = nullptr;
         throw;
     }
 
-    out.data = raw;
+    out.data = raw.release();
 }
 
 void weight_destroy(ops::packed_weight &weight) {
-    delete[] static_cast<unsigned char *>(weight.data);
+    // std::unique_ptr<unsigned char[]> is the owning array form here.
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    const auto owned = std::unique_ptr<unsigned char[]>{
+        static_cast<unsigned char *>(weight.data)};
+
     weight.data = nullptr;
 }
 

@@ -23,10 +23,11 @@ enum class reverb_send : std::uint8_t {
 };
 
 /** The two channels of one voice frame the reverb adds its wet output to;
-    bundled because two adjacent float references invite swapping. */
+    bundled because two adjacent same-typed outputs invite swapping, held by
+    pointer because a POD may not carry reference members. */
 struct stereo_frame {
-    float &left;
-    float &right;
+    float *left;
+    float *right;
 };
 
 /** The voice reverberation shared by the live mix and the offline export: a
@@ -41,6 +42,8 @@ class voice_reverb {
 
     voice_reverb(const voice_reverb &) = delete;
     voice_reverb &operator=(const voice_reverb &) = delete;
+    voice_reverb(voice_reverb &&) = delete;
+    voice_reverb &operator=(voice_reverb &&) = delete;
 
     void reset();
 

@@ -1,28 +1,29 @@
 #include "manotete/inference/gpu/shader.h"
 
 #include <cstddef>
+#include <span>
 
 #include "shaders_embedded.h"
 
 namespace manotete::inference::gpu {
 std::size_t shader_count() {
-    return sizeof(shader_list) / sizeof(shader_list[0]);
+    return std::span<const shader>{shader_list}.size();
 }
 
 const shader *shader_at(std::size_t index) {
-    if (index >= shader_count()) {
+    const std::span<const shader> shaders{shader_list};
+
+    if (index >= shaders.size()) {
         return nullptr;
     }
 
-    return &shader_list[index];
+    return shaders.subspan(index, 1).data();
 }
 
 const shader *find_shader(std::string_view name) {
-    const std::size_t count = shader_count();
-
-    for (std::size_t i = 0; i < count; ++i) {
-        if (shader_list[i].name == name) {
-            return &shader_list[i];
+    for (const shader &entry : std::span<const shader>{shader_list}) {
+        if (entry.name == name) {
+            return &entry;
         }
     }
 

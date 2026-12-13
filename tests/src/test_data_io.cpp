@@ -45,13 +45,13 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         std::ignore = user_store.character_save(created);
 
         store reopened(user_dir);
-        const character &loaded = reopened.characters()[0];
+        const character &loaded = reopened.characters().at(0);
         REQUIRE(loaded.id == "雪乃");
         REQUIRE(loaded.color == std::array<std::uint8_t, 3>{140, 160, 255});
         REQUIRE(loaded.persona == persona);
-        REQUIRE(loaded.expressions[0].sprite == "sprites/normal.webp");
+        REQUIRE(loaded.expressions.at(0).sprite == "sprites/normal.webp");
 
-        REQUIRE(loaded.presets[0].voice ==
+        REQUIRE(loaded.presets.at(0).voice ==
                 "characters/雪乃/presets/greeting.mp3");
 
         const std::string fallback = localized(i18n_keys::characterNew);
@@ -72,11 +72,11 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
                  "presets":[{"name":"  Greeting  ","text":"hello","voice":"characters/c_1/presets/greeting.mp3"},{"name":"   ","text":"blank name"},{"name":"NoSpeech","text":"   "},{"name":"NoText"},{"name":"Extra","text":"kept","voice":4},"not an object"]})");
 
         store user_store(user_dir);
-        const character &loaded = user_store.characters()[0];
+        const character &loaded = user_store.characters().at(0);
         REQUIRE(loaded.id == "雪乃");
         REQUIRE(loaded.color == std::array<std::uint8_t, 3>{255, 0, 100});
         REQUIRE(loaded.presets.size() == 2);
-        REQUIRE(loaded.presets[1].voice.empty());
+        REQUIRE(loaded.presets.at(1).voice.empty());
         REQUIRE_FALSE(file::exists(user_store.path("characters/c_1")));
     }
 
@@ -90,12 +90,12 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
                        {"name":"走廊","adjacent":[0]}]})");
 
         store user_store(user_dir);
-        const map &loaded = user_store.maps()[0];
+        const map &loaded = user_store.maps().at(0);
         REQUIRE(loaded.id == "校园");
         REQUIRE(loaded.spawn_scene == 1);
-        REQUIRE(loaded.scenes[0].position[1] == 3.0f);
-        REQUIRE(loaded.scenes[0].yaw == 90.0f);
-        REQUIRE(loaded.scenes[0].adjacent == std::vector<int>{1});
+        REQUIRE(loaded.scenes.at(0).position.at(1) == 3.0f);
+        REQUIRE(loaded.scenes.at(0).yaw == 90.0f);
+        REQUIRE(loaded.scenes.at(0).adjacent == std::vector<int>{1});
         REQUIRE_FALSE(loaded.scene_is_adjacent(0, 0));
     }
 
@@ -114,6 +114,6 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         }
 
         store reopened(user_dir);
-        REQUIRE(reopened.maps()[0].background == written);
+        REQUIRE(reopened.maps().at(0).background == written);
     }
 }

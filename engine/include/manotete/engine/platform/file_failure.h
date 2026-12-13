@@ -16,6 +16,8 @@ class failure_queue {
 
     failure_queue(const failure_queue &) = delete;
     failure_queue &operator=(const failure_queue &) = delete;
+    failure_queue(failure_queue &&) = delete;
+    failure_queue &operator=(failure_queue &&) = delete;
 
     ~failure_queue();
 

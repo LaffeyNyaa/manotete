@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -46,6 +47,8 @@ decoded_mp3 decode_frames(const std::string &path) {
     mp3dec_t decoder;
     mp3dec_init(&decoder);
 
+    const std::span<const std::uint8_t> bytes{data};
+
     std::array<mp3d_sample_t, MINIMP3_MAX_SAMPLES_PER_FRAME * stereo_channels>
         pcm{};
 
@@ -59,8 +62,9 @@ decoded_mp3 decode_frames(const std::string &path) {
 
         mp3dec_frame_info_t info{};
 
-        const int decoded = mp3dec_decode_frame(&decoder, data.data() + offset,
-                                                available, pcm.data(), &info);
+        const int decoded =
+            mp3dec_decode_frame(&decoder, bytes.subspan(offset).data(),
+                                available, pcm.data(), &info);
 
         if (info.frame_bytes <= 0 || info.frame_bytes > available) {
             break;
@@ -88,9 +92,10 @@ decoded_mp3 decode_frames(const std::string &path) {
             const std::size_t base = static_cast<std::size_t>(frame) *
                                      static_cast<std::size_t>(info.channels);
 
-            result.samples.push_back(static_cast<float>(pcm[base]) / 32768.0f);
+            result.samples.push_back(static_cast<float>(pcm.at(base)) /
+                                     32768.0f);
 
-            result.samples.push_back(static_cast<float>(pcm[base + right]) /
+            result.samples.push_back(static_cast<float>(pcm.at(base + right)) /
                                      32768.0f);
         }
     }
@@ -162,6 +167,8 @@ void encode_mp3(const std::string &path, const float *samples,
 
     const std::size_t capacity = (frame_count * 2) + 16384;
     std::vector<unsigned char> output(capacity);
+    const std::span<const float> view{samples, frame_count};
+    const std::span<unsigned char> out{output};
 
     std::size_t written = 0;
     const std::size_t chunk = 4096;
@@ -175,8 +182,9 @@ void encode_mp3(const std::string &path, const float *samples,
         // lame_encode_buffer_float wants the -32768..32767 range and turned the
         // normalized samples into digitally silent voice.
         const int encoded = lame_encode_buffer_ieee_float(
-            flags.get(), samples + offset, samples + offset, count,
-            output.data() + written, static_cast<int>(capacity - written));
+            flags.get(), view.subspan(offset).data(),
+            view.subspan(offset).data(), count, out.subspan(written).data(),
+            static_cast<int>(capacity - written));
 
         if (encoded < 0) {
             throw std::runtime_error("mp3 encoding failed");
@@ -185,8 +193,9 @@ void encode_mp3(const std::string &path, const float *samples,
         written += static_cast<std::size_t>(encoded);
     }
 
-    const int flushed = lame_encode_flush(flags.get(), output.data() + written,
-                                          static_cast<int>(capacity - written));
+    const int flushed =
+        lame_encode_flush(flags.get(), out.subspan(written).data(),
+                          static_cast<int>(capacity - written));
 
     if (flushed < 0) {
         throw std::runtime_error("mp3 encoding failed");

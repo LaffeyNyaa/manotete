@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -44,14 +45,14 @@ gpu::vertex make_shape_vertex(float x, float y, float u, float v,
                               const corners &radius, float stroke) {
     gpu::vertex result = make_vertex(x, y, u, v, tint);
 
-    result.shape[0] = area.x;
-    result.shape[1] = area.y;
-    result.shape[2] = area.right();
-    result.shape[3] = area.bottom();
-    result.radii[0] = radius.top_left;
-    result.radii[1] = radius.top_right;
-    result.radii[2] = radius.bottom_right;
-    result.radii[3] = radius.bottom_left;
+    result.shape.at(0) = area.x;
+    result.shape.at(1) = area.y;
+    result.shape.at(2) = area.right();
+    result.shape.at(3) = area.bottom();
+    result.radii.at(0) = radius.top_left;
+    result.radii.at(1) = radius.top_right;
+    result.radii.at(2) = radius.bottom_right;
+    result.radii.at(3) = radius.bottom_left;
     result.stroke = stroke;
 
     return result;
@@ -409,10 +410,10 @@ void draw_list::scale_recorded_vertices(float scale, float pan) {
     for (gpu::vertex &target : impl_->vertices) {
         target.x *= scale;
         target.y = (target.y - pan) * scale;
-        target.shape[0] *= scale;
-        target.shape[1] = (target.shape[1] - pan) * scale;
-        target.shape[2] *= scale;
-        target.shape[3] = (target.shape[3] - pan) * scale;
+        target.shape.at(0) *= scale;
+        target.shape.at(1) = (target.shape.at(1) - pan) * scale;
+        target.shape.at(2) *= scale;
+        target.shape.at(3) = (target.shape.at(3) - pan) * scale;
 
         for (float &corner : target.radii) {
             corner *= scale;
@@ -433,7 +434,7 @@ void draw_list::gather_chunk() {
 
     while (state.batch_index < state.batches.size() &&
            state.index_total < index_chunk_limit) {
-        const impl::batch &batch = state.batches[state.batch_index];
+        const impl::batch &batch = state.batches.at(state.batch_index);
         const std::size_t end = batch.first + batch.count;
         const std::size_t begin = state.cursor;
         std::size_t stop = begin;
@@ -451,7 +452,7 @@ void draw_list::gather_chunk() {
             std::size_t high = 0;
 
             for (std::size_t item = stop; item < next; ++item) {
-                const std::size_t used = state.indices[item];
+                const std::size_t used = state.indices.at(item);
                 low = std::min(low, used);
                 high = std::max(high, used);
             }
@@ -487,7 +488,7 @@ void draw_list::gather_chunk() {
         ++state.batch_index;
 
         if (state.batch_index < state.batches.size()) {
-            state.cursor = state.batches[state.batch_index].first;
+            state.cursor = state.batches.at(state.batch_index).first;
         }
     }
 }
@@ -513,8 +514,10 @@ bool draw_list::upload_chunk(gpu::renderer &gpu) {
                        });
     }
 
+    const std::span<const gpu::vertex> vertices{state.vertices};
+
     return gpu.draw_ui_upload(
-        state.vertices.data() + state.first_vertex,
+        vertices.subspan(state.first_vertex).data(),
         vertex_count * sizeof(gpu::vertex), state.upload_indices.data(),
         state.upload_indices.size() * sizeof(std::uint32_t));
 }
@@ -527,7 +530,7 @@ void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan) {
     const auto pixel_height = static_cast<float>(state.pixel_height);
 
     for (const impl::chunk_part &part : state.parts) {
-        const impl::batch &batch = state.batches[part.batch];
+        const impl::batch &batch = state.batches.at(part.batch);
 
         const float left =
             std::clamp(std::floor(batch.clip.x * scale), 0.0f, pixel_width);

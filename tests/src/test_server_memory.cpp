@@ -21,7 +21,7 @@ std::array<std::uint8_t, hash_size> seeded_hash(std::uint8_t seed) {
     std::array<std::uint8_t, hash_size> hash{};
 
     for (std::size_t index = 0; index < hash_size; ++index) {
-        hash[index] = static_cast<std::uint8_t>(seed + index);
+        hash.at(index) = static_cast<std::uint8_t>(seed + index);
     }
 
     return hash;

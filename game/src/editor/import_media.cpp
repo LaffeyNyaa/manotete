@@ -165,9 +165,10 @@ void import_voice_custom(import_job &job) {
             clip.samples.resize(frames);
 
             for (std::size_t index = 0; index < frames; ++index) {
-                clip.samples[index] = (stereo.samples[index * 2u] +
-                                       stereo.samples[(index * 2u) + 1u]) *
-                                      0.5f;
+                clip.samples.at(index) =
+                    (stereo.samples.at(index * 2u) +
+                     stereo.samples.at((index * 2u) + 1u)) *
+                    0.5f;
             }
         } else {
             clip = engine::media::decode(job.source);

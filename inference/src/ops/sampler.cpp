@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -110,24 +111,24 @@ void sampler::impl::apply_penalties() {
     const std::size_t capacity = ring.size();
 
     for (std::size_t i = 0; i < ring_count; ++i) {
-        const std::int32_t token = ring[(ring_head + i) % capacity];
+        const std::int32_t token = ring.at((ring_head + i) % capacity);
         const auto index = static_cast<std::size_t>(token);
 
-        if (stamps[index] == stamp_epoch) {
+        if (stamps.at(index) == stamp_epoch) {
             continue;
         }
 
-        stamps[index] = stamp_epoch;
+        stamps.at(index) = stamp_epoch;
 
-        const std::uint32_t count = counts[index];
+        const std::uint32_t count = counts.at(index);
 
-        if (penalized[index] <= 0.0f) {
-            penalized[index] *= params.penalty_repeat;
+        if (penalized.at(index) <= 0.0f) {
+            penalized.at(index) *= params.penalty_repeat;
         } else {
-            penalized[index] /= params.penalty_repeat;
+            penalized.at(index) /= params.penalty_repeat;
         }
 
-        penalized[index] -=
+        penalized.at(index) -=
             (static_cast<float>(count) * params.penalty_freq) +
             (static_cast<float>(count > 0) * params.penalty_present);
     }
@@ -136,11 +137,16 @@ void sampler::impl::apply_penalties() {
 void sampler::impl::apply_top_k(const float *logits) {
     const std::uint32_t vocab_size = params.vocab_size;
 
+    const std::span<const float> cells{logits,
+                                       static_cast<std::size_t>(vocab_size)};
+
     if (params.top_k <= 0) {
+        auto lc = cells.begin();
+
         for (std::uint32_t i = 0; i < vocab_size; ++i) {
-            candidates[i] = candidate{
+            candidates.at(i) = candidate{
                 .id = static_cast<std::int32_t>(i),
-                .logit = logits[i],
+                .logit = *lc++,
                 .p = 0.0f,
             };
         }
@@ -153,29 +159,32 @@ void sampler::impl::apply_top_k(const float *logits) {
 
     k = std::min(k, vocab_size);
 
+    auto lc = cells.begin();
+
     for (std::uint32_t i = 0; i < k; ++i) {
-        candidates[i] = candidate{
+        candidates.at(i) = candidate{
             .id = static_cast<std::int32_t>(i),
-            .logit = logits[i],
+            .logit = *lc++,
             .p = 0.0f,
         };
     }
 
-    candidate *begin = candidates.data();
-    candidate *end = begin + k;
+    const std::span<candidate> heap{candidates.data(), k};
+    auto begin = heap.begin();
+    auto end = heap.end();
 
     std::make_heap(begin, end, compare_candidate<candidate>);
 
     for (std::uint32_t i = k; i < vocab_size; ++i) {
         const candidate next{
             .id = static_cast<std::int32_t>(i),
-            .logit = logits[i],
+            .logit = *lc++,
             .p = 0.0f,
         };
 
         if (compare_candidate(next, *begin)) {
             std::pop_heap(begin, end, compare_candidate<candidate>);
-            end[-1] = next;
+            *(end - 1) = next;
             std::push_heap(begin, end, compare_candidate<candidate>);
         }
     }
@@ -189,38 +198,38 @@ void sampler::impl::apply_top_p() {
         return;
     }
 
-    candidate *chain = candidates.data();
+    const std::span<candidate> chain{candidates.data(), size};
     const std::uint32_t limit = size;
 
-    float max = chain[0].logit;
-
-    for (std::uint32_t i = 1; i < limit; ++i) {
-        max = std::max(max, chain[i].logit);
-    }
+    const float max =
+        std::ranges::max_element(chain, {}, &candidate::logit)->logit;
 
     float cum_sum = 0.0f;
 
-    for (std::uint32_t i = 0; i < limit; ++i) {
-        chain[i].p = std::exp(chain[i].logit - max);
-        cum_sum += chain[i].p;
+    for (candidate &cell : chain) {
+        cell.p = std::exp(cell.logit - max);
+        cum_sum += cell.p;
     }
 
-    for (std::uint32_t i = 0; i < limit; ++i) {
-        chain[i].p /= cum_sum;
+    for (candidate &cell : chain) {
+        cell.p /= cum_sum;
     }
 
-    std::sort(chain, chain + limit, compare_candidate<candidate>);
+    std::ranges::sort(chain, compare_candidate<candidate>);
 
     float sum = 0.0f;
     std::uint32_t last_idx = limit;
+    std::uint32_t kept = 0;
 
-    for (std::uint32_t i = 0; i < limit; ++i) {
-        sum += chain[i].p;
+    for (const candidate &cell : chain) {
+        sum += cell.p;
 
-        if (sum >= params.top_p && i + 1 >= params.top_p_min_keep) {
-            last_idx = i + 1;
+        if (sum >= params.top_p && (kept + 1u) >= params.top_p_min_keep) {
+            last_idx = kept + 1u;
             break;
         }
+
+        ++kept;
     }
 
     size = last_idx;
@@ -229,15 +238,15 @@ void sampler::impl::apply_top_p() {
 void sampler::impl::apply_temp() {
     if (params.temperature <= 0.0f) {
         std::uint32_t max_i = 0;
-        float max_l = candidates[0].logit;
+        float max_l = candidates.at(0).logit;
 
         for (std::uint32_t i = 1; i < size; ++i) {
-            if (candidates[i].logit > max_l) {
-                candidates[max_i].logit = -INFINITY;
+            if (candidates.at(i).logit > max_l) {
+                candidates.at(max_i).logit = -INFINITY;
                 max_i = i;
-                max_l = candidates[i].logit;
+                max_l = candidates.at(i).logit;
             } else {
-                candidates[i].logit = -INFINITY;
+                candidates.at(i).logit = -INFINITY;
             }
         }
 
@@ -245,12 +254,12 @@ void sampler::impl::apply_temp() {
     }
 
     for (std::uint32_t i = 0; i < size; ++i) {
-        candidates[i].logit /= params.temperature;
+        candidates.at(i).logit /= params.temperature;
     }
 }
 
 void sampler::impl::apply_dist() {
-    candidate *chain = candidates.data();
+    const std::span<candidate> chain{candidates.data(), size};
     const std::uint32_t limit = size;
 
     if (limit == 0) {
@@ -264,21 +273,18 @@ void sampler::impl::apply_dist() {
         // The draw is thrown away but keeps the stream aligned with the
         // reference chain, which always draws before it looks at candidates.
         (void)uniform();
-        chain[0].p = 1.0f;
+        chain.front().p = 1.0f;
         return;
     }
 
-    float max_l = chain[0].logit;
-
-    for (std::uint32_t i = 1; i < limit; ++i) {
-        max_l = std::max(max_l, chain[i].logit);
-    }
+    const float max_l =
+        std::ranges::max_element(chain, {}, &candidate::logit)->logit;
 
     double sum_cum = 0.0;
 
-    for (std::uint32_t i = 0; i < limit; ++i) {
-        const float p = std::exp(chain[i].logit - max_l);
-        chain[i].p = p;
+    for (candidate &cell : chain) {
+        const float p = std::exp(cell.logit - max_l);
+        cell.p = p;
         sum_cum += p;
     }
 
@@ -286,11 +292,12 @@ void sampler::impl::apply_dist() {
     const double sum_tgt = sum_cum * rnd;
 
     double sum_run = 0.0;
+    std::uint32_t i = 0;
     bool found = false;
 
-    for (std::uint32_t i = 0; i < limit; ++i) {
+    for (candidate &cell : chain) {
         if (!found) {
-            sum_run += chain[i].p;
+            sum_run += cell.p;
 
             if (sum_run >= sum_tgt) {
                 selected = static_cast<std::int32_t>(i);
@@ -298,8 +305,8 @@ void sampler::impl::apply_dist() {
             }
         }
 
-        chain[i].p =
-            static_cast<float>(static_cast<double>(chain[i].p) / sum_cum);
+        cell.p = static_cast<float>(static_cast<double>(cell.p) / sum_cum);
+        ++i;
     }
 
     if (!found) {
@@ -341,7 +348,7 @@ std::int32_t sampler::token() const {
         return -1;
     }
 
-    return impl_->candidates[impl_->selected].id;
+    return impl_->candidates.at(impl_->selected).id;
 }
 
 void sampler::accept(std::int32_t token) {
@@ -355,14 +362,14 @@ void sampler::accept(std::int32_t token) {
     const auto capacity = static_cast<std::size_t>(chain.params.penalty_last_n);
 
     if (chain.ring_count >= capacity) {
-        const std::int32_t old = chain.ring[chain.ring_head];
-        chain.counts[old]--;
+        const std::int32_t old = chain.ring.at(chain.ring_head);
+        chain.counts.at(old)--;
         chain.ring_head = (chain.ring_head + 1) % capacity;
         chain.ring_count--;
     }
 
-    chain.ring[(chain.ring_head + chain.ring_count) % capacity] = token;
-    chain.counts[token]++;
+    chain.ring.at((chain.ring_head + chain.ring_count) % capacity) = token;
+    chain.counts.at(token)++;
     chain.ring_count++;
 }
 } // namespace manotete::inference::ops

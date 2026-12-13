@@ -40,6 +40,8 @@ class replay_timeline {
 
     replay_timeline(const replay_timeline &) = delete;
     replay_timeline &operator=(const replay_timeline &) = delete;
+    replay_timeline(replay_timeline &&) = delete;
+    replay_timeline &operator=(replay_timeline &&) = delete;
 
     /** Hands over the loaded recording; from then on the voices follow the
         start times the recording stored, never a later journal stamp. */

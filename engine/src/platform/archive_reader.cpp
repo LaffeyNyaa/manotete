@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <fstream>
 #include <ios>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,6 +45,9 @@ class zip_reader {
 
     zip_reader(const zip_reader &) = delete;
     zip_reader &operator=(const zip_reader &) = delete;
+    zip_reader(zip_reader &&) = delete;
+    zip_reader &operator=(zip_reader &&) = delete;
+    ~zip_reader() = default;
 
     [[nodiscard]] bool valid() const { return valid_; }
     [[nodiscard]] std::uint64_t size() const { return size_; }
@@ -89,6 +93,18 @@ class zip_reader {
 
 constexpr std::uint64_t eocd_search_window =
     eocd_length + static_cast<std::uint64_t>(0xFFFFu);
+
+/** Fixed-offset header reads: a span bounds the window so no raw offset
+    arithmetic ever reaches the parsed buffer. */
+std::uint16_t u16_at(const std::span<const std::uint8_t> bytes,
+                     std::size_t offset) {
+    return core::get_u16_le(bytes.subspan(offset, 2).data());
+}
+
+std::uint32_t u32_at(const std::span<const std::uint8_t> bytes,
+                     std::size_t offset) {
+    return core::get_u32_le(bytes.subspan(offset, 4).data());
+}
 
 /** A real package stays far below the 2 GiB that the recording library keeps
     across all recordings, so a legitimate export never approaches this bound.
@@ -144,8 +160,8 @@ void require_chunk(std::vector<std::uint8_t> &buffer) {
     they are the same width and only their mismatch, never a swap, exposes that
     the pair was read in the wrong order. */
 struct entry_sizes {
-    std::uint32_t compressed;
-    std::uint32_t uncompressed;
+    std::uint32_t compressed = 0;
+    std::uint32_t uncompressed = 0;
 };
 
 /** Copies a STORED entry straight through, validating its CRC, for a caller
@@ -277,15 +293,16 @@ bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
         return false;
     }
 
+    const std::span<const std::uint8_t> bytes{tail};
+
     for (std::size_t index = tail.size(); index >= eocd_length; --index) {
         const std::size_t candidate = index - eocd_length;
 
-        if (core::get_u32_le(tail.data() + candidate) != eocd_signature) {
+        if (u32_at(bytes, candidate) != eocd_signature) {
             continue;
         }
 
-        const std::uint16_t comment_length =
-            core::get_u16_le(tail.data() + candidate + 20);
+        const std::uint16_t comment_length = u16_at(bytes, candidate + 20);
 
         if (start + candidate + eocd_length + comment_length == size) {
             eocd_offset = start + candidate;
@@ -331,18 +348,19 @@ bool read_central_entry(zip_reader &reader, central_window window,
         return false;
     }
 
-    const std::uint16_t flags = core::get_u16_le(central.data() + 8);
-    const std::uint16_t name_length = core::get_u16_le(central.data() + 28);
-    const std::uint16_t extra_length = core::get_u16_le(central.data() + 30);
-    const std::uint16_t comment_length = core::get_u16_le(central.data() + 32);
+    const std::span<const std::uint8_t> bytes{central};
+    const std::uint16_t flags = u16_at(bytes, 8);
+    const std::uint16_t name_length = u16_at(bytes, 28);
+    const std::uint16_t extra_length = u16_at(bytes, 30);
+    const std::uint16_t comment_length = u16_at(bytes, 32);
 
-    out.method = core::get_u16_le(central.data() + 10);
-    out.expected_crc = core::get_u32_le(central.data() + 16);
-    out.local_offset = core::get_u32_le(central.data() + 42);
+    out.method = u16_at(bytes, 10);
+    out.expected_crc = u32_at(bytes, 16);
+    out.local_offset = u32_at(bytes, 42);
 
     out.sizes = entry_sizes{
-        .compressed = core::get_u32_le(central.data() + 20),
-        .uncompressed = core::get_u32_le(central.data() + 24),
+        .compressed = u32_at(bytes, 20),
+        .uncompressed = u32_at(bytes, 24),
     };
 
     if ((flags & flag_encrypted) != 0 ||
@@ -389,16 +407,11 @@ bool read_local_and_inflate(zip_reader &reader, central_info &info,
         return false;
     }
 
-    const std::uint16_t local_flags = core::get_u16_le(local_header.data() + 6);
-
-    const std::uint16_t local_method =
-        core::get_u16_le(local_header.data() + 8);
-
-    const std::uint16_t local_name_length =
-        core::get_u16_le(local_header.data() + 26);
-
-    const std::uint16_t local_extra_length =
-        core::get_u16_le(local_header.data() + 28);
+    const std::span<const std::uint8_t> fields{local_header};
+    const std::uint16_t local_flags = u16_at(fields, 6);
+    const std::uint16_t local_method = u16_at(fields, 8);
+    const std::uint16_t local_name_length = u16_at(fields, 26);
+    const std::uint16_t local_extra_length = u16_at(fields, 28);
 
     const std::uint64_t data_offset =
         local + local_header_length + local_name_length + local_extra_length;
@@ -456,12 +469,13 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         return false;
     }
 
-    const std::uint16_t disk = core::get_u16_le(eocd.data() + 4);
-    const std::uint16_t central_disk = core::get_u16_le(eocd.data() + 6);
-    const std::uint16_t entries_on_disk = core::get_u16_le(eocd.data() + 8);
-    const std::uint16_t entries_total = core::get_u16_le(eocd.data() + 10);
-    const std::uint32_t central_size = core::get_u32_le(eocd.data() + 12);
-    const std::uint32_t central_offset = core::get_u32_le(eocd.data() + 16);
+    const std::span<const std::uint8_t> bytes{eocd};
+    const std::uint16_t disk = u16_at(bytes, 4);
+    const std::uint16_t central_disk = u16_at(bytes, 6);
+    const std::uint16_t entries_on_disk = u16_at(bytes, 8);
+    const std::uint16_t entries_total = u16_at(bytes, 10);
+    const std::uint32_t central_size = u32_at(bytes, 12);
+    const std::uint32_t central_offset = u32_at(bytes, 16);
 
     if (disk != 0 || central_disk != 0 || entries_on_disk != entries_total) {
         return false;

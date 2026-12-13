@@ -78,6 +78,8 @@ class renderer {
     ~renderer();
     renderer(const renderer &) = delete;
     renderer &operator=(const renderer &) = delete;
+    renderer(renderer &&) = delete;
+    renderer &operator=(renderer &&) = delete;
 
     [[nodiscard]] SDL_Window *window() const;
 

@@ -64,22 +64,27 @@ struct worker_result {
 } // namespace
 
 struct capture_journal::impl {
-    impl(journal_setup setup)
+    explicit impl(journal_setup setup)
         : directory(std::move(setup.directory)),
           events_path(std::move(setup.events_path)),
           meta(std::move(setup.meta)),
           report_failure(std::move(setup.report_failure)),
           any_failure(std::move(setup.failed)),
+          last_flush_ticks(setup.start_ticks),
           workers(
-              std::make_unique<engine::core::task_pool>(setup.worker_count)) {
-        last_flush_ticks = setup.start_ticks;
-    }
+              std::make_unique<engine::core::task_pool>(setup.worker_count)) {}
 
     /** Runs one job, settles its ticket once the job ends or unwinds, and runs
         the save on the thread that settles the last outstanding job. */
     struct settle_guard {
         impl *owner = nullptr;
         std::shared_ptr<job_ticket> ticket;
+
+        settle_guard() = default;
+        settle_guard(const settle_guard &) = delete;
+        settle_guard &operator=(const settle_guard &) = delete;
+        settle_guard(settle_guard &&) = delete;
+        settle_guard &operator=(settle_guard &&) = delete;
 
         /** Settling may write the journal tail and the manifest, and this runs
            on a pool thread whose unwind has nothing to propagate into. Nothing
@@ -104,7 +109,9 @@ struct capture_journal::impl {
         try {
             queued = workers->submit(
                 [this, ticket, work = std::move(work)]() mutable {
-                    const settle_guard guard{.owner = this, .ticket = ticket};
+                    settle_guard guard;
+                    guard.owner = this;
+                    guard.ticket = ticket;
                     work();
                 },
                 [this, ticket] {
@@ -159,7 +166,8 @@ struct capture_journal::impl {
         for (; written < batch.size(); ++written) {
             std::string error;
 
-            if (append_character_definition(directory, batch[written], error)) {
+            if (append_character_definition(directory, batch.at(written),
+                                            error)) {
                 continue;
             }
 

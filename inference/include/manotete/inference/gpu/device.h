@@ -50,6 +50,8 @@ class device {
 
     device(const device &) = delete;
     device &operator=(const device &) = delete;
+    device(device &&) = delete;
+    device &operator=(device &&) = delete;
 
     /** Allocates a device buffer zero padded to a 16 byte multiple. */
     buffer_id create_buffer(std::size_t bytes, buffer_kind kind,

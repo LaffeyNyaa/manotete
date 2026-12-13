@@ -123,7 +123,7 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                      engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
                                                  text_align::Center, box.h));
 
-    const int picked = animate();
+    const int picked = std::forward<Animate>(animate)();
 
     if (picked >= 0) {
         on_pick(picked);
@@ -153,7 +153,7 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
     const std::string_view shown =
         static_cast<std::size_t>(selected) < options.size()
-            ? std::string_view(options[static_cast<std::size_t>(selected)])
+            ? std::string_view(options.at(static_cast<std::size_t>(selected)))
             : std::string_view();
 
     chrome_dropdown_body(
@@ -186,7 +186,8 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
     const std::string_view shown =
         std::cmp_less(selected, count)
-            ? std::string_view((*options)[static_cast<std::size_t>(selected)])
+            ? std::string_view(
+                  (*options).at(static_cast<std::size_t>(selected)))
             : std::string_view();
 
     chrome_dropdown_body(

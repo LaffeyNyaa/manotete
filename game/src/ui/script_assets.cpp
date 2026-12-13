@@ -54,12 +54,12 @@ void append_scene(core::state &game, const data::script_document &script,
         return;
     }
 
-    const data::script_scene_entry &scene = script.scenes[index];
+    const data::script_scene_entry &scene = script.scenes.at(index);
 
     if (map != nullptr && scene.map_scene >= 0 &&
         static_cast<std::size_t>(scene.map_scene) < map->scenes.size()) {
         append(game, paths,
-               map->scenes[static_cast<std::size_t>(scene.map_scene)].image);
+               map->scenes.at(static_cast<std::size_t>(scene.map_scene)).image);
     }
 
     append_sprites(game, scene, paths);

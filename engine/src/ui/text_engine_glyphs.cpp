@@ -47,7 +47,7 @@ text_engine_state make_text_engine_state(gpu::renderer &target) {
     };
 }
 
-text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
+text_glyph &store_glyph(text_engine_state &state, const baked_glyph &baked) {
     const std::uint64_t key = glyph_key(baked.face, baked.codepoint);
     auto &glyphs = state.glyphs;
     const auto cached = glyphs.find(key);
@@ -155,7 +155,7 @@ text_glyph &bake_glyph_now(text_engine_state &state, font_face face,
         baked.visible = false;
     }
 
-    return store_glyph(state, std::move(baked));
+    return store_glyph(state, baked);
 }
 
 float advance_of(text_engine_state &state, font_face face,
@@ -180,7 +180,7 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds) {
         baked_glyph baked;
 
         while (packed < pack_batch_size && state.prebaker.take(baked)) {
-            store_glyph(state, std::move(baked));
+            store_glyph(state, baked);
 
             if (state.prebake_done < state.prebake_total) {
                 ++state.prebake_done;

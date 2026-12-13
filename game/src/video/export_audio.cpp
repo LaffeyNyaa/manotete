@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -53,7 +54,7 @@ struct soundtrack_mixer {
     asks for another one. */
 void start_line(soundtrack_mixer &mixer, const export_plan &plan,
                 std::size_t index) {
-    const export_line &line = plan.lines[index];
+    const export_line &line = plan.lines.at(index);
 
     mixer.voice_active = false;
     mixer.voice_clip = engine::media::clip{};
@@ -122,10 +123,10 @@ void mix_voice_frame(soundtrack_mixer &mixer,
         return;
     }
 
-    const float first = mixer.voice_clip.samples[source];
+    const float first = mixer.voice_clip.samples.at(source);
 
     const float second = source + 1u < mixer.voice_clip.samples.size()
-                             ? mixer.voice_clip.samples[source + 1u]
+                             ? mixer.voice_clip.samples.at(source + 1u)
                              : first;
 
     const auto fraction =
@@ -138,8 +139,8 @@ void mix_voice_frame(soundtrack_mixer &mixer,
     const float mixed =
         reverb.send(value, mixer.voice_mode, mixer.voice_filter, mono_gain);
 
-    levels.left += mixed * gains.left;
-    levels.right += mixed * gains.right;
+    *levels.left += mixed * gains.left;
+    *levels.right += mixed * gains.right;
     mixer.voice_position += mixer.voice_step;
 }
 
@@ -152,11 +153,12 @@ void mix_music_frame(soundtrack_mixer &mixer,
 
     const std::size_t music_frames = mixer.music_clip.frame_count();
 
-    levels.left +=
-        mixer.music_clip.samples[mixer.music_position * 2u] * mixer.music_gain;
-
-    levels.right += mixer.music_clip.samples[(mixer.music_position * 2u) + 1u] *
+    *levels.left += mixer.music_clip.samples.at(mixer.music_position * 2u) *
                     mixer.music_gain;
+
+    *levels.right +=
+        mixer.music_clip.samples.at((mixer.music_position * 2u) + 1u) *
+        mixer.music_gain;
 
     ++mixer.music_position;
 
@@ -169,9 +171,9 @@ void mix_music_frame(soundtrack_mixer &mixer,
 void quantize_block(const std::vector<float> &mix,
                     std::vector<std::int16_t> &pcm, std::size_t block_samples) {
     for (std::size_t index = 0; index < block_samples; ++index) {
-        const float clamped = std::clamp(mix[index], -1.0f, 1.0f);
+        const float clamped = std::clamp(mix.at(index), -1.0f, 1.0f);
 
-        pcm[index] =
+        pcm.at(index) =
             static_cast<std::int16_t>(std::lround(clamped * export_pcm_scale));
     }
 }
@@ -180,7 +182,7 @@ void write_block(std::ofstream &output, const std::vector<std::int16_t> &pcm,
                  std::size_t block_samples, const std::string &pcm_path,
                  bool &write_failed) {
     output.write(
-        reinterpret_cast<const char *>(pcm.data()),
+        std::bit_cast<const char *>(std::bit_cast<std::uintptr_t>(pcm.data())),
         static_cast<std::streamsize>(block_samples * sizeof(std::int16_t)));
 
     if (output) {
@@ -235,7 +237,7 @@ mix_status mix_soundtrack(const export_plan &plan,
 
             while (mixer.next_line < timeline.lines.size() &&
                    static_cast<std::size_t>(
-                       timeline.lines[mixer.next_line].start_frame) *
+                       timeline.lines.at(mixer.next_line).start_frame) *
                            frames_per_video_frame <=
                        index) {
                 start_line(mixer, plan, mixer.next_line);
@@ -245,15 +247,15 @@ mix_status mix_soundtrack(const export_plan &plan,
             float left = 0.0f;
             float right = 0.0f;
 
-            engine::media::stereo_frame levels{.left = left, .right = right};
+            engine::media::stereo_frame levels{.left = &left, .right = &right};
 
             mix_voice_frame(mixer, gains, reverb, levels);
             mix_music_frame(mixer, levels);
 
             reverb.frame(levels);
 
-            mix[offset * 2u] = levels.left;
-            mix[(offset * 2u) + 1u] = levels.right;
+            mix.at(offset * 2u) = *levels.left;
+            mix.at((offset * 2u) + 1u) = *levels.right;
         }
 
         quantize_block(mix, pcm, block_samples);
@@ -311,7 +313,7 @@ void render_export_audio(const export_plan &plan, audio_result &result,
                     return;
                 }
 
-                const std::string &path = plan.lines[index].voice_path;
+                const std::string &path = plan.lines.at(index).voice_path;
 
                 if (path.empty()) {
                     continue;
@@ -325,7 +327,7 @@ void render_export_audio(const export_plan &plan, audio_result &result,
                         throw std::runtime_error("invalid voice sample rate");
                     }
 
-                    voice_seconds[index] =
+                    voice_seconds.at(index) =
                         static_cast<double>(decoded.frame_count()) /
                         static_cast<double>(decoded.sample_rate);
                 } catch (const std::exception &) {

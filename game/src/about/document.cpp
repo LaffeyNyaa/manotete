@@ -42,7 +42,7 @@ constexpr std::array glyph_folds = std::to_array<glyph_fold>({
     the caller always advances; a truncated sequence yields its leading byte. */
 std::size_t decode_codepoint(std::string_view text, std::size_t offset,
                              char32_t &codepoint) {
-    const auto lead = static_cast<unsigned char>(text[offset]);
+    const auto lead = static_cast<unsigned char>(text.at(offset));
 
     std::size_t length = 1;
     char32_t value = lead;
@@ -64,7 +64,7 @@ std::size_t decode_codepoint(std::string_view text, std::size_t offset,
     }
 
     for (std::size_t index = 1; index < length; ++index) {
-        const auto byte = static_cast<unsigned char>(text[offset + index]);
+        const auto byte = static_cast<unsigned char>(text.at(offset + index));
 
         if ((byte & 0xC0u) != 0x80u) {
             codepoint = lead;
@@ -147,7 +147,7 @@ void append_markup_folded(std::string &out, std::string_view line) {
     std::size_t index = 0;
 
     while (index < line.size()) {
-        const char character = line[index];
+        const char character = line.at(index);
 
         if (character == '`') {
             ++index;
@@ -155,7 +155,7 @@ void append_markup_folded(std::string &out, std::string_view line) {
         }
 
         if (character == '*' && index + 1 < line.size() &&
-            line[index + 1] == '*') {
+            line.at(index + 1) == '*') {
             index += 2;
             continue;
         }
@@ -164,7 +164,7 @@ void append_markup_folded(std::string &out, std::string_view line) {
             const std::size_t close = line.find(']', index + 1);
 
             if (close != std::string_view::npos && close + 1 < line.size() &&
-                line[close + 1] == '(') {
+                line.at(close + 1) == '(') {
                 const std::size_t end = line.find(')', close + 2);
 
                 if (end != std::string_view::npos) {
@@ -195,7 +195,7 @@ void append_markup_folded(std::string &out, std::string_view line) {
 /** Accumulates hard-wrapped lines into one paragraph and separates emitted
     blocks with a blank line, the shape both reflows write. */
 struct paragraph_stream {
-    std::string &out;
+    std::string *out = nullptr;
     std::string paragraph;
     bool started = false;
 
@@ -211,10 +211,10 @@ void paragraph_stream::emit(std::string_view block) {
     }
 
     if (started) {
-        out.append("\n\n");
+        out->append("\n\n");
     }
 
-    out.append(block);
+    out->append(block);
     started = true;
 }
 
@@ -244,7 +244,7 @@ void paragraph_stream::add_markup(std::string_view line) {
     paragraph, the hard wraps inside one are rejoined, and the pane then wraps
     the whole paragraph to its own width. */
 void append_reflowed(std::string &out, std::string_view text) {
-    paragraph_stream stream{.out = out, .paragraph = {}, .started = false};
+    paragraph_stream stream{.out = &out, .paragraph = {}, .started = false};
 
     std::size_t offset = 0;
 
@@ -283,7 +283,7 @@ bool is_bullet_line(std::string_view line) {
     return line.size() >= 2 &&
            (line.front() == '-' || line.front() == '*' ||
             line.front() == '+') &&
-           line[1] == ' ';
+           line.at(1) == ' ';
 }
 
 /** Routes one trimmed Markdown line: a blank line and a heading close the
@@ -300,7 +300,7 @@ void fold_markdown_line(paragraph_stream &stream, std::string_view line) {
 
         std::size_t hashes = 0;
 
-        while (hashes < line.size() && line[hashes] == '#') {
+        while (hashes < line.size() && line.at(hashes) == '#') {
             ++hashes;
         }
 
@@ -338,7 +338,7 @@ void fold_markdown_line(paragraph_stream &stream, std::string_view line) {
     a block of its own, a bullet keeps one line, and a quote merges into its
     paragraph, so the written offer reads like the license pages beside it. */
 void append_markdown_folded(std::string &out, std::string_view text) {
-    paragraph_stream stream{.out = out, .paragraph = {}, .started = false};
+    paragraph_stream stream{.out = &out, .paragraph = {}, .started = false};
 
     std::size_t offset = 0;
 

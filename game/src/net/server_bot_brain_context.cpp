@@ -29,8 +29,8 @@ void bot_trim_context(server_bot &bot) {
     std::size_t first = 0;
 
     while (bytes > bot_context_bytes && first < bot.context.size() &&
-           bot.context[first].ordinal <= bot.folded_ordinal) {
-        bytes -= bot_entry_bytes(bot.context[first]);
+           bot.context.at(first).ordinal <= bot.folded_ordinal) {
+        bytes -= bot_entry_bytes(bot.context.at(first));
         ++first;
     }
 
@@ -134,7 +134,7 @@ void bot_cap_unfolded(server_bot &bot) {
     std::size_t unfolded = bot.context.size();
 
     while (unfolded > 0 &&
-           bot.context[unfolded - 1].ordinal > bot.folded_ordinal) {
+           bot.context.at(unfolded - 1).ordinal > bot.folded_ordinal) {
         --unfolded;
     }
 
@@ -148,7 +148,7 @@ void bot_cap_unfolded(server_bot &bot) {
     std::size_t drop = unfolded;
 
     while (bytes > bot_unfolded_bytes && drop < bot.context.size()) {
-        bytes -= bot_entry_bytes(bot.context[drop]);
+        bytes -= bot_entry_bytes(bot.context.at(drop));
         ++drop;
     }
 

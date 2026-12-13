@@ -17,6 +17,8 @@ class library_index {
 
     library_index(const library_index &) = delete;
     library_index &operator=(const library_index &) = delete;
+    library_index(library_index &&) = delete;
+    library_index &operator=(library_index &&) = delete;
 
     /** Walks the two library folders on the calling thread and hashes the files
         on a worker; the walk only stats, so starting costs about a frame.

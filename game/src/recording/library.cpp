@@ -78,8 +78,8 @@ struct library::impl {
                 return;
             }
 
-            operation.directory = entries[index].directory;
-            operation.name = entries[index].name;
+            operation.directory = entries.at(index).directory;
+            operation.name = entries.at(index).name;
         }
 
         operation.target = std::move(target);

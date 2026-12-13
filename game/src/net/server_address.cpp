@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -12,13 +13,13 @@ namespace {
 std::string_view trim_spaces(std::string_view text) {
     std::size_t begin = 0;
 
-    while (begin < text.size() && text[begin] == ' ') {
+    while (begin < text.size() && text.at(begin) == ' ') {
         ++begin;
     }
 
     std::size_t end = text.size();
 
-    while (end > begin && text[end - 1] == ' ') {
+    while (end > begin && text.at(end - 1) == ' ') {
         --end;
     }
 
@@ -100,9 +101,10 @@ bool parse_server_address(std::string_view text, char *host,
         return false;
     }
 
-    std::ranges::copy(host_text, host);
+    const std::span<char> out{host, server_address_capacity};
 
-    host[host_text.size()] = '\0';
+    std::ranges::copy(host_text, out.begin());
+    out.subspan(host_text.size(), 1).front() = '\0';
     port = parsed_port;
     return true;
 }

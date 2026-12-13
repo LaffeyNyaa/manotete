@@ -71,8 +71,8 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
 
     if (source->color) {
         for (std::size_t channel = 0; channel < 3; ++channel) {
-            if (source->color->present[channel]) {
-                character.color[channel] = source->color->value[channel];
+            if (source->color->present.at(channel)) {
+                character.color.at(channel) = source->color->value.at(channel);
             }
         }
     }
@@ -128,9 +128,9 @@ void bot_refresh_identity(server_bot &bot) {
 
     wire_copy(bot.info.character_name, bot.character_name);
 
-    bot.info.color[0] = bot.color[0];
-    bot.info.color[1] = bot.color[1];
-    bot.info.color[2] = bot.color[2];
+    bot.info.color.at(0) = bot.color.at(0);
+    bot.info.color.at(1) = bot.color.at(1);
+    bot.info.color.at(2) = bot.color.at(2);
 
     wire_copy(bot.info.nickname, bot_display_name(bot));
 }
@@ -140,7 +140,7 @@ server_role *bot_held_role(server_state &state, const server_bot &bot) {
         return nullptr;
     }
 
-    server_role &role = state.roles[bot.role_index];
+    server_role &role = state.roles.at(bot.role_index);
 
     return role.holder == bot.player_id ? &role : nullptr;
 }

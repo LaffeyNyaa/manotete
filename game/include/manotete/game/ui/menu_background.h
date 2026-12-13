@@ -29,6 +29,8 @@ class menu_background {
 
     menu_background(const menu_background &) = delete;
     menu_background &operator=(const menu_background &) = delete;
+    menu_background(menu_background &&) = delete;
+    menu_background &operator=(menu_background &&) = delete;
 
     /** Advances the recording, the camera changes and the subtitle. */
     void update();

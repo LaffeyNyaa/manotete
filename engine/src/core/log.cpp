@@ -1,11 +1,12 @@
 #include "manotete/engine/core/log.h"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <ctime>
+#include <exception>
+#include <format>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -70,14 +71,10 @@ calendar now_calendar() {
 }
 
 std::string log_head(log_level level, const calendar &stamp) {
-    std::array<char, 64> head;
-
-    SDL_snprintf(head.data(), sizeof(head),
-                 "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] ", stamp.year,
-                 stamp.month, stamp.day, stamp.hour, stamp.minute, stamp.second,
-                 stamp.millisecond, log_level_name(level));
-
-    return head.data();
+    return std::format("[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}] [{}] ",
+                       stamp.year, stamp.month, stamp.day, stamp.hour,
+                       stamp.minute, stamp.second, stamp.millisecond,
+                       log_level_name(level));
 }
 
 std::string log_directory() {
@@ -91,13 +88,9 @@ std::string log_directory() {
 }
 
 std::string log_file_name(const calendar &stamp) {
-    std::array<char, 64> name;
-
-    SDL_snprintf(name.data(), sizeof(name), "%04d%02d%02d-%02d%02d%02d.log",
-                 stamp.year, stamp.month, stamp.day, stamp.hour, stamp.minute,
-                 stamp.second);
-
-    return name.data();
+    return std::format("{:04}{:02}{:02}-{:02}{:02}{:02}.log", stamp.year,
+                       stamp.month, stamp.day, stamp.hour, stamp.minute,
+                       stamp.second);
 }
 
 /** Removes every log file older than the newest `max_log_files` of them. */
@@ -151,7 +144,8 @@ void prune_logs(const std::string &directory, const std::string &current) {
 void console_write(log_level level, const std::string &line) {
     std::FILE *out = level == log_level::Info ? stdout : stderr;
 
-    (void)std::fprintf(out, "%s\n", line.c_str());
+    (void)std::fputs(line.c_str(), out);
+    (void)std::fputs("\n", out);
     (void)std::fflush(out);
 }
 
@@ -186,12 +180,9 @@ void SDLCALL sdl_log_output(void *userdata, int category,
         level = log_level::Error;
     }
 
-    std::array<char, 1024> tagged;
+    const std::string tagged = std::format("[SDL:{}] {}", category, message);
 
-    SDL_snprintf(tagged.data(), sizeof(tagged), "[SDL:%d] %s", category,
-                 message);
-
-    log_write(level, tagged.data());
+    log_write(level, tagged.c_str());
 }
 
 class log_state {
@@ -290,14 +281,11 @@ class log_state {
 
         warned_ = true;
 
-        std::array<char, 512> text;
-        const std::string unavailable(i18n::tr(i18n::key::logFileUnavailable));
-
-        SDL_snprintf(text.data(), sizeof(text), unavailable.c_str(),
-                     SDL_GetError());
+        const std::string text =
+            i18n::format(i18n::key::logFileUnavailable, SDL_GetError());
 
         print_console(log_level::Warning,
-                      log_format_lines(log_level::Warning, text.data()));
+                      log_format_lines(log_level::Warning, text));
     }
 
     /** Recursive because a failed log-directory creation is itself logged, so

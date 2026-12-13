@@ -34,6 +34,8 @@ class tokenhub_client {
     ~tokenhub_client();
     tokenhub_client(const tokenhub_client &) = delete;
     tokenhub_client &operator=(const tokenhub_client &) = delete;
+    tokenhub_client(tokenhub_client &&) = delete;
+    tokenhub_client &operator=(tokenhub_client &&) = delete;
 
     /** Translates text with optional glossary terms; returns false when
         cancelled or on failure; never throws. */

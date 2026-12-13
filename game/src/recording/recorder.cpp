@@ -7,6 +7,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -52,7 +53,7 @@ constexpr int worker_count = 2;
 
 /** A shutdown that waits longer than this leaves the directory to the recovery
     pass instead of keeping the player at a frozen window. */
-std::chrono::milliseconds shutdown_wait(30'000);
+constexpr std::chrono::milliseconds shutdown_wait{30'000};
 
 std::int64_t wall_clock_ms() {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
@@ -96,9 +97,7 @@ struct prune_job {
 
 struct recorder::impl {
     impl(core::state &game, net::session &session_data)
-        : session(&session_data) {
-        start_ticks = SDL_GetTicks();
-
+        : session(&session_data), start_ticks(SDL_GetTicks()) {
         const std::int64_t wall_ms = wall_clock_ms();
         const std::string root = recordings_root(game.data->user_dir());
 
@@ -298,8 +297,10 @@ struct recorder::impl {
                 assembly.sample_rate = message.sample_rate;
             }
 
-            assembly.samples.insert(assembly.samples.end(), samples,
-                                    samples + frame_count);
+            const std::span<const std::int16_t> incoming{samples, frame_count};
+
+            assembly.samples.insert(assembly.samples.end(), incoming.begin(),
+                                    incoming.end());
         }
 
         if (!last || found == voice_assemblies.end()) {

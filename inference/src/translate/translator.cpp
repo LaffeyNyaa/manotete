@@ -81,22 +81,22 @@ std::string strip_markers(std::string_view text) {
     std::size_t pos = 0;
 
     while (pos < text.size()) {
-        if (text[pos] == '<') {
+        if (text.at(pos) == '<') {
             std::size_t stop = pos + 1;
 
-            while (stop < text.size() && text[stop] != '>' &&
+            while (stop < text.size() && text.at(stop) != '>' &&
                    stop - pos < marker_bytes) {
                 ++stop;
             }
 
-            if (stop < text.size() && text[stop] == '>' &&
+            if (stop < text.size() && text.at(stop) == '>' &&
                 is_marker(text.substr(pos, stop - pos))) {
                 pos = stop + 1;
                 continue;
             }
         }
 
-        clean.push_back(text[pos]);
+        clean.push_back(text.at(pos));
         ++pos;
     }
 
@@ -111,13 +111,13 @@ bool is_space(char value) {
 std::string trim(std::string_view text) {
     std::size_t begin = 0;
 
-    while (begin < text.size() && is_space(text[begin])) {
+    while (begin < text.size() && is_space(text.at(begin))) {
         ++begin;
     }
 
     std::size_t end = text.size();
 
-    while (end > begin && is_space(text[end - 1])) {
+    while (end > begin && is_space(text.at(end - 1))) {
         --end;
     }
 
@@ -162,7 +162,8 @@ std::string chat_template(std::string_view template_text,
     std::string prompt;
 
     for (std::size_t index = 0; index < messages.size(); ++index) {
-        prompt += apply_chat_template(messages[index], index == 0);
+        prompt +=
+            apply_chat_template(messages.subspan(index, 1).front(), index == 0);
     }
 
     return prompt;

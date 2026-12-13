@@ -64,7 +64,7 @@ void dispatch_screen(core::state &game) {
     const auto index = static_cast<std::size_t>(game.current_screen);
 
     if (index < screen_drawers.size()) {
-        screen_drawers[index](game);
+        screen_drawers.at(index)(game);
     }
 }
 
@@ -78,7 +78,7 @@ void update_play_audio(core::state &game, net::session &session) {
             session.map.scenes.size() &&
         game.audio != nullptr) {
         const net::session_scene &scene =
-            session.map.scenes[static_cast<std::size_t>(self->info.scene)];
+            session.map.scenes.at(static_cast<std::size_t>(self->info.scene));
 
         const std::uint64_t context = play::pack_voice_context({
             .scene = self->info.scene,
@@ -235,7 +235,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     for (std::size_t index = 0; index < game.data->characters().size();
          ++index) {
-        if (game.data->characters()[index].id ==
+        if (game.data->characters().at(index).id ==
             game.settings.lobby_character_id) {
             game.lobby.character_index = index;
             break;

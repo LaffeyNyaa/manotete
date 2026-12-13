@@ -16,23 +16,23 @@ namespace manotete::game::net {
     through the join screen, so a peer still browsing the role cards is not
     counted as a member. */
 struct message_player {
-    std::uint32_t id;
-    std::uint32_t resource_owner;
-    std::uint32_t stand;
-    std::uint32_t expression;
-    std::int32_t scene;
-    std::uint16_t ping;
-    std::uint8_t in_game;
+    std::uint32_t id = 0;
+    std::uint32_t resource_owner = 0;
+    std::uint32_t stand = 0;
+    std::uint32_t expression = 0;
+    std::int32_t scene = 0;
+    std::uint16_t ping = 0;
+    std::uint8_t in_game = 0;
     std::uint8_t joined = 0;
-    std::uint8_t synced;
-    std::array<char, name_capacity> nickname;
-    std::array<char, id_capacity> character_id;
-    std::array<char, name_capacity> character_name;
-    std::array<std::uint8_t, 3> color;
-    std::uint8_t virtual_role;
-    std::uint8_t observer;
-    std::uint8_t bot;
-    std::array<std::uint8_t, 1> padding;
+    std::uint8_t synced = 0;
+    std::array<char, name_capacity> nickname{};
+    std::array<char, id_capacity> character_id{};
+    std::array<char, name_capacity> character_name{};
+    std::array<std::uint8_t, 3> color{};
+    std::uint8_t virtual_role = 0;
+    std::uint8_t observer = 0;
+    std::uint8_t bot = 0;
+    std::array<std::uint8_t, 1> padding{};
 };
 
 static_assert(sizeof(message_player) == 224);
@@ -100,20 +100,20 @@ static_assert(sizeof(message_reject) == 128);
     of an imported sample; `voice_tone` reports that the served speech model
     accepts a delivery prompt. */
 struct message_room_state {
-    std::array<char, name_capacity> room_name;
-    std::array<char, id_capacity> map_id;
-    std::array<char, name_capacity> map_name;
-    std::uint32_t capacity;
-    std::uint32_t count;
-    std::uint8_t voice_synthesis;
-    std::uint8_t voice_translation;
-    std::array<std::uint8_t, 2> padding;
-    std::array<message_player, max_players> players;
-    std::uint8_t voice_online;
-    std::uint8_t mt_online;
-    std::uint8_t voice_fish;
-    std::uint8_t voice_tone;
-    std::uint32_t global_music_index;
+    std::array<char, name_capacity> room_name{};
+    std::array<char, id_capacity> map_id{};
+    std::array<char, name_capacity> map_name{};
+    std::uint32_t capacity = 0;
+    std::uint32_t count = 0;
+    std::uint8_t voice_synthesis = 0;
+    std::uint8_t voice_translation = 0;
+    std::array<std::uint8_t, 2> padding{};
+    std::array<message_player, max_players> players{};
+    std::uint8_t voice_online = 0;
+    std::uint8_t mt_online = 0;
+    std::uint8_t voice_fish = 0;
+    std::uint8_t voice_tone = 0;
+    std::uint32_t global_music_index = 0;
 };
 
 static_assert(sizeof(message_room_state) == 7380);

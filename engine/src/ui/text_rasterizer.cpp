@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <ranges>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -43,6 +45,8 @@ struct text_rasterizer::impl {
     int title = -1;
     int fallback = -1;
 
+    impl() = default;
+
     ~impl() {
         for (slot &entry : slots) {
             if (entry.face != nullptr) {
@@ -54,6 +58,11 @@ struct text_rasterizer::impl {
             FT_Done_FreeType(library);
         }
     }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     int open(const std::shared_ptr<const font_blob> &blob) {
         if (blob == nullptr || library == nullptr) {
@@ -114,15 +123,15 @@ struct text_rasterizer::impl {
             return false;
         }
 
-        out_face = slots[static_cast<std::size_t>(selected)].face;
+        out_face = slots.at(static_cast<std::size_t>(selected)).face;
         out_index = FT_Get_Char_Index(out_face, codepoint);
 
         if (out_index == 0 && fallback >= 0 && fallback != selected) {
             const FT_UInt found = FT_Get_Char_Index(
-                slots[static_cast<std::size_t>(fallback)].face, codepoint);
+                slots.at(static_cast<std::size_t>(fallback)).face, codepoint);
 
             if (found != 0) {
-                out_face = slots[static_cast<std::size_t>(fallback)].face;
+                out_face = slots.at(static_cast<std::size_t>(fallback)).face;
                 out_index = found;
             }
         }
@@ -163,7 +172,7 @@ float text_rasterizer::ascent_em(font_face face) const {
     const int selected = impl_->slot_for(face);
 
     return selected >= 0
-               ? impl_->slots[static_cast<std::size_t>(selected)].ascent
+               ? impl_->slots.at(static_cast<std::size_t>(selected)).ascent
                : 0.0f;
 }
 
@@ -171,7 +180,7 @@ float text_rasterizer::descent_em(font_face face) const {
     const int selected = impl_->slot_for(face);
 
     return selected >= 0
-               ? impl_->slots[static_cast<std::size_t>(selected)].descent
+               ? impl_->slots.at(static_cast<std::size_t>(selected)).descent
                : 0.0f;
 }
 
@@ -246,28 +255,31 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
             static_cast<std::size_t>(padded_height),
         0);
 
+    const std::span<std::uint8_t> surface{coverage};
+
     for (int row = 0; row < height; ++row) {
-        const std::uint8_t *source = nullptr;
+        const auto stride = static_cast<std::size_t>(
+            bitmap.pitch >= 0 ? bitmap.pitch : -bitmap.pitch);
 
-        if (bitmap.pitch >= 0) {
-            source = bitmap.buffer + (static_cast<std::size_t>(row) *
-                                      static_cast<std::size_t>(bitmap.pitch));
-        } else {
-            source =
-                bitmap.buffer + (static_cast<std::size_t>(height - 1 - row) *
-                                 static_cast<std::size_t>(-bitmap.pitch));
-        }
+        const auto source_row = static_cast<std::size_t>(
+            bitmap.pitch >= 0 ? row : height - 1 - row);
 
-        std::uint8_t *target = coverage.data() +
-                               (static_cast<std::size_t>(row + spread_texels) *
-                                static_cast<std::size_t>(padded_width)) +
-                               static_cast<std::size_t>(spread_texels);
+        const std::span<const std::uint8_t> bytes{
+            bitmap.buffer, stride * static_cast<std::size_t>(height)};
 
-        std::copy_n(source, width, target);
+        const std::span<std::uint8_t> target =
+            surface.subspan((static_cast<std::size_t>(row + spread_texels) *
+                             static_cast<std::size_t>(padded_width)) +
+                                static_cast<std::size_t>(spread_texels),
+                            static_cast<std::size_t>(width));
+
+        std::ranges::copy(
+            bytes.subspan(source_row * stride, static_cast<std::size_t>(width)),
+            target.begin());
     }
 
     distance_field field = build_distance_field(
-        coverage.data(), {.width = padded_width, .height = padded_height},
+        coverage, {.width = padded_width, .height = padded_height},
         spread_texels);
 
     out.texel_width = padded_width;

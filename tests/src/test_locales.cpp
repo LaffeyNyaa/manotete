@@ -37,8 +37,8 @@ TEST_CASE("i18n text tables and language selection", "[i18n]") {
         REQUIRE(options.size() == language_count);
 
         for (std::size_t index = 0; index < options.size(); ++index) {
-            REQUIRE(options[index].code == languages[index].code);
-            REQUIRE_FALSE(options[index].name.empty());
+            REQUIRE(options.at(index).code == languages[index].code);
+            REQUIRE_FALSE(options.at(index).name.empty());
         }
 
         i18n::set_language("zh");

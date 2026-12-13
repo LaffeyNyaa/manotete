@@ -262,7 +262,7 @@ void draw_music_row(core::state &game, frame_state &frame, script_state &state,
                 index <= 0 ||
                         static_cast<std::size_t>(index) > map->musics.size()
                     ? std::string()
-                    : map->musics[static_cast<std::size_t>(index) - 1].id;
+                    : map->musics.at(static_cast<std::size_t>(index) - 1).id;
 
             save_script(game);
             play_line_music(game, state, map, current);
@@ -352,7 +352,7 @@ void draw_speaker_row(core::state &game, frame_state &frame,
                 index <= 0 ||
                         static_cast<std::size_t>(index) > characters.size()
                     ? std::string()
-                    : characters[static_cast<std::size_t>(index) - 1].id;
+                    : characters.at(static_cast<std::size_t>(index) - 1).id;
 
             save_script(game);
         },

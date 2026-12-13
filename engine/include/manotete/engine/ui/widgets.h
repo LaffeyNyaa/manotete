@@ -165,6 +165,8 @@ class modal_scope {
 
     modal_scope(const modal_scope &) = delete;
     modal_scope &operator=(const modal_scope &) = delete;
+    modal_scope(modal_scope &&) = delete;
+    modal_scope &operator=(modal_scope &&) = delete;
 
   private:
     struct impl;

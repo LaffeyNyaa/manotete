@@ -43,7 +43,7 @@ std::string_view extension_of(std::string_view rel) {
     }
 
     for (std::size_t index = dot + 1; index < rel.size(); ++index) {
-        if (!is_extension_char(rel[index])) {
+        if (!is_extension_char(rel.at(index))) {
             return {};
         }
     }
@@ -73,7 +73,7 @@ bool is_safe_rel(std::string_view rel) {
         bool all_dots = true;
 
         for (std::size_t index = start; index < start + length; ++index) {
-            const char ch = rel[index];
+            const char ch = rel.at(index);
 
             if (ch == '\\' || ch == ':' || ch == '\0') {
                 return false;
@@ -137,7 +137,7 @@ struct resource_store::impl {
         }
 
         engine::core::sha256_digest sha;
-        std::copy(hash, hash + hash_size, sha.begin());
+        std::copy_n(hash, hash_size, sha.begin());
 
         return std::format("{}/{}{}", cache_dir, engine::core::sha256_hex(sha),
                            extension_of(rel));
@@ -162,7 +162,7 @@ bool hash_equals(const std::uint8_t *left, const std::uint8_t *right) {
 
 int resource_store::find(std::uint32_t owner, std::string_view rel) const {
     for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
-        const resource_entry &entry = impl_->entries[index];
+        const resource_entry &entry = impl_->entries.at(index);
 
         if (entry.owner == owner && entry.rel == rel) {
             return static_cast<int>(index);
@@ -174,7 +174,7 @@ int resource_store::find(std::uint32_t owner, std::string_view rel) const {
 
 int resource_store::find_hash(const std::uint8_t *hash) const {
     for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
-        if (hash_equals(impl_->entries[index].hash.data(), hash)) {
+        if (hash_equals(impl_->entries.at(index).hash.data(), hash)) {
             return static_cast<int>(index);
         }
     }
@@ -206,14 +206,14 @@ int resource_store::add(const std::uint8_t *hash, std::uint32_t size,
 
     if (existing >= 0) {
         resource_entry &entry =
-            impl_->entries[static_cast<std::size_t>(existing)];
+            impl_->entries.at(static_cast<std::size_t>(existing));
 
         if (entry.size == size && entry.kind == wire_kind &&
             hash_equals(entry.hash.data(), hash)) {
             return existing;
         }
 
-        std::copy(hash, hash + hash_size, entry.hash.begin());
+        std::copy_n(hash, hash_size, entry.hash.begin());
         entry.size = size;
         entry.kind = wire_kind;
         entry.available = false;
@@ -233,7 +233,7 @@ int resource_store::add(const std::uint8_t *hash, std::uint32_t size,
     }
 
     resource_entry entry;
-    std::copy(hash, hash + hash_size, entry.hash.begin());
+    std::copy_n(hash, hash_size, entry.hash.begin());
     entry.size = size;
     entry.owner = owner;
     entry.kind = wire_kind;
@@ -253,7 +253,7 @@ resource_entry *resource_store::at(std::size_t index) {
         return nullptr;
     }
 
-    return &impl_->entries[index];
+    return &impl_->entries.at(index);
 }
 
 std::span<const resource_entry> resource_store::entries() const {
@@ -291,7 +291,7 @@ bool resource_store::cache_hit(const std::uint8_t *hash, std::string_view rel,
     }
 
     engine::core::sha256_digest digest;
-    std::copy(hash, hash + hash_size, digest.begin());
+    std::copy_n(hash, hash_size, digest.begin());
 
     auto sink = api.sink;
 
@@ -407,7 +407,7 @@ bool resource_store::downloading(int index) const {
     }
 
     const resource_entry &entry =
-        impl_->entries[static_cast<std::size_t>(index)];
+        impl_->entries.at(static_cast<std::size_t>(index));
 
     return entry.incoming_chunk_count != 0;
 }
@@ -417,7 +417,7 @@ void resource_store::reset_download(int index) {
         return;
     }
 
-    resource_entry &entry = impl_->entries[static_cast<std::size_t>(index)];
+    resource_entry &entry = impl_->entries.at(static_cast<std::size_t>(index));
 
     entry.incoming.clear();
     entry.incoming.shrink_to_fit();
@@ -603,7 +603,10 @@ bool resource_store::receive_chunk(int index,
         return false;
     }
 
-    SDL_memcpy(entry->incoming.data() + begin, data, size);
+    SDL_memcpy(
+        std::span<std::uint8_t>{entry->incoming}.subspan(begin, size).data(),
+        data, size);
+
     ++entry->incoming_chunks;
     entry->incoming_bytes += size;
 

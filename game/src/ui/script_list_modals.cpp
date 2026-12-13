@@ -32,22 +32,14 @@ constexpr float dialog_error_height = 22.0f;
 constexpr float dialog_field_gap = 10.0f;
 constexpr float dialog_footer_gap = 16.0f;
 
-/** The localized message for a key; its `%s` takes `name` when present. */
+/** The localized message for a key; its `{}` takes `name` when present. */
 std::string localized_message(std::string_view key,
                               const std::string &name = {}) {
-    std::string text(engine::i18n::tr(key));
-
     if (name.empty()) {
-        return text;
+        return std::string(engine::i18n::tr(key));
     }
 
-    const std::size_t placeholder = text.find("%s");
-
-    if (placeholder != std::string::npos) {
-        text.replace(placeholder, 2, name);
-    }
-
-    return text;
+    return engine::i18n::format(key, name);
 }
 
 void confirm_create(core::state &game, script_state &state) {
@@ -83,7 +75,7 @@ void confirm_create(core::state &game, script_state &state) {
     data::script_document &created = game.data->script_create(name);
 
     const data::map &bound =
-        maps[static_cast<std::size_t>(state.create_map_index)];
+        maps.at(static_cast<std::size_t>(state.create_map_index));
 
     created.map_id = bound.id;
 
@@ -337,7 +329,7 @@ void request_rename(core::state &game, script_state &state) {
     state.rename_focus = true;
 
     store_text(state.rename_name.data(), state.rename_name.size(),
-               scripts[index].name);
+               scripts.at(index).name);
 
     state.rename_modal.target = 1.0f;
 }

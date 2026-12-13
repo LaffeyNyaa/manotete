@@ -47,7 +47,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             bound_map.scene_add("hall",
                                 {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
-            bound_map.scenes[0].image = "maps/Campus/hall.webp";
+            bound_map.scenes.at(0).image = "maps/Campus/hall.webp";
             music_track track;
             track.id = "bgm";
             track.rel = "maps/Campus/bgm.ogg";
@@ -58,7 +58,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             script.map_id = "Campus";
             script.scene_add("hall", 0);
             script.line_add(0, "hello");
-            script_line &line = script.scenes[0].lines[0];
+            script_line &line = script.scenes.at(0).lines.at(0);
             line.music_id = "bgm";
 
             line.actors.push_back(
@@ -94,10 +94,12 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
         REQUIRE(file::exists(target.path(voice_rel)));
         REQUIRE(file::exists(target.path("characters/Yuki/smile.webp")));
         REQUIRE(file::exists(target.path("maps/Campus/bgm.ogg")));
-        const script_document &loaded = target.scripts()[1];
+        const script_document &loaded = target.scripts().at(1);
         REQUIRE(loaded.map_id == "Campus");
-        REQUIRE(loaded.scenes[0].lines[0].tone == tts_tone::Angry);
-        REQUIRE(loaded.scenes[0].lines[0].actors[0].character_id == "Yuki");
+        REQUIRE(loaded.scenes.at(0).lines.at(0).tone == tts_tone::Angry);
+
+        REQUIRE(loaded.scenes.at(0).lines.at(0).actors.at(0).character_id ==
+                "Yuki");
     }
 
     SECTION("a folded duplicate name is refused before writing") {

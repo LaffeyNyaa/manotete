@@ -35,6 +35,8 @@ class digest_memo {
     ~digest_memo();
     digest_memo(const digest_memo &) = delete;
     digest_memo &operator=(const digest_memo &) = delete;
+    digest_memo(digest_memo &&) = delete;
+    digest_memo &operator=(digest_memo &&) = delete;
 
     /** The digest of `path`; the memo is trusted only while the file keeps the
         size and modification time it was memoized with. Throws

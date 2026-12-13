@@ -66,12 +66,7 @@ std::string players_text(const net::server_probe_status &status) {
         return unknown_value();
     }
 
-    std::array<char, 32> buffer;
-
-    format_room_count(buffer.data(), buffer.size(), status.players,
-                      status.capacity);
-
-    return buffer.data();
+    return format_room_count(status.players, status.capacity);
 }
 
 std::string latency_text(const net::server_probe_status &status) {
@@ -221,7 +216,7 @@ void open_delete_dialog(core::state &game, join_state &view) {
         return;
     }
 
-    const core::lobby_server &entry = servers[view.selected];
+    const core::lobby_server &entry = servers.at(view.selected);
 
     const std::string label = entry_label(
         game, view.selected, net::probe_status(game, entry.address));
@@ -242,7 +237,7 @@ void join_selected(core::state &game, join_state &view) {
         return;
     }
 
-    const core::lobby_server &entry = servers[view.selected];
+    const core::lobby_server &entry = servers.at(view.selected);
 
     if (net::probe_status(game, entry.address).reach ==
         net::server_reach::Incompatible) {
@@ -290,21 +285,21 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
     if (draw_action(widget_key("join-add"),
                     engine::i18n::tr(engine::i18n::key::commonAdd), false,
                     false, false)) {
-        game.lobby.message[0] = '\0';
+        game.lobby.message.at(0) = '\0';
         open_add_dialog(view);
     }
 
     if (draw_action(widget_key("join-refresh"),
                     engine::i18n::tr(engine::i18n::key::commonRefresh), false,
                     false, empty)) {
-        game.lobby.message[0] = '\0';
+        game.lobby.message.at(0) = '\0';
         net::refresh_saved_servers(game);
     }
 
     if (draw_action(widget_key("join-delete"),
                     engine::i18n::tr(engine::i18n::key::commonDelete), false,
                     true, empty)) {
-        game.lobby.message[0] = '\0';
+        game.lobby.message.at(0) = '\0';
         open_delete_dialog(game, view);
     }
 
@@ -315,9 +310,10 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
         button_width(frame, join_label, {.size = theme::body_size});
 
     const bool incompatible =
-        !empty && net::probe_status(
-                      game, game.settings.lobby_servers[view.selected].address)
-                          .reach == net::server_reach::Incompatible;
+        !empty &&
+        net::probe_status(game,
+                          game.settings.lobby_servers.at(view.selected).address)
+                .reach == net::server_reach::Incompatible;
 
     x = area.right() - join_width;
 
@@ -353,7 +349,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
     rect list_area = content;
 
-    if (game.lobby.message[0] != '\0') {
+    if (game.lobby.message.at(0) != '\0') {
         label(
             frame,
             {.x = content.x, .y = content.y, .w = content.w, .h = message_line},
@@ -391,7 +387,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
         const rect viewport = list_area;
 
         for (std::size_t position = 0; position < order.size(); ++position) {
-            const std::size_t index = order[position];
+            const std::size_t index = order.at(position);
 
             const rect row{
                 .x = list_area.x,
@@ -405,7 +401,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
                 continue;
             }
 
-            const core::lobby_server &entry = servers[index];
+            const core::lobby_server &entry = servers.at(index);
 
             const net::server_probe_status &status =
                 net::probe_status(game, entry.address);

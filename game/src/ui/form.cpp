@@ -168,7 +168,7 @@ void dropdown_field(
 
     dropdown_detail::field_value(
         frame, id, value_box,
-        (*options)[static_cast<std::size_t>(state.selected)], state, enabled,
+        (*options).at(static_cast<std::size_t>(state.selected)), state, enabled,
         opacity);
 
     const int picked =
@@ -191,8 +191,9 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
     dropdown_detail::clamp_selected(state, options.size());
 
     dropdown_detail::field_value(
-        frame, id, value_box, options[static_cast<std::size_t>(state.selected)],
-        state, enabled, opacity);
+        frame, id, value_box,
+        options.at(static_cast<std::size_t>(state.selected)), state, enabled,
+        opacity);
 
     const int picked =
         dropdown_animated(frame, id, value_box, options, state, opacity);

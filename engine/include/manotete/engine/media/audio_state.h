@@ -58,6 +58,8 @@ struct state_guard {
 
     state_guard(const state_guard &) = delete;
     state_guard &operator=(const state_guard &) = delete;
+    state_guard(state_guard &&) = delete;
+    state_guard &operator=(state_guard &&) = delete;
 
     SDL_Mutex *lock = nullptr;
 };

@@ -112,7 +112,7 @@ kernel *device::impl::kernel_get(std::string_view name) {
     const auto found = kernel_index.find(name);
 
     if (found != kernel_index.end()) {
-        return &kernels[found->second];
+        return &kernels.at(found->second);
     }
 
     const shader *entry_shader = find_shader(name);
@@ -143,7 +143,7 @@ buffer *device::impl::find_buffer(buffer_id id) {
         return nullptr;
     }
 
-    buffer &entry = buffers[static_cast<std::size_t>(id) - 1u];
+    buffer &entry = buffers.at(static_cast<std::size_t>(id) - 1u);
     return entry.alive ? &entry : nullptr;
 }
 
@@ -236,9 +236,10 @@ void device::destroy_owned(buffer_owner owner) {
     }
 
     impl_->arena_slots.erase(
-        std::remove_if(
-            impl_->arena_slots.begin(), impl_->arena_slots.end(),
-            [this](std::size_t slot) { return !impl_->buffers[slot].alive; }),
+        std::remove_if(impl_->arena_slots.begin(), impl_->arena_slots.end(),
+                       [this](std::size_t slot) {
+                           return !impl_->buffers.at(slot).alive;
+                       }),
         impl_->arena_slots.end());
 }
 
@@ -282,7 +283,9 @@ void device::buffer_upload(buffer_id id, const void *data, std::size_t bytes,
 
     unsigned char *padded = impl_->scratch_at(aligned);
     std::memcpy(padded, data, bytes);
-    std::memset(padded + bytes, 0, aligned - bytes);
+
+    std::memset(std::next(padded, static_cast<std::ptrdiff_t>(bytes)), 0,
+                aligned - bytes);
 
     if (!backend_ops.buffer_upload(&impl_->state, buffer, padded, aligned,
                                    offset)) {
@@ -338,7 +341,7 @@ buffer_id device::arena_alloc(std::size_t bytes, buffer_owner owner) {
     const auto wanted = static_cast<std::uint32_t>(owner);
 
     for (std::size_t slot : impl_->arena_slots) {
-        buffer &buffer = impl_->buffers[slot];
+        buffer &buffer = impl_->buffers.at(slot);
 
         if (buffer.alive && buffer.arena && !buffer.leased &&
             buffer.owner == wanted && buffer.bytes >= bytes) {
@@ -364,7 +367,7 @@ void device::arena_reset(buffer_owner owner) {
     const auto wanted = static_cast<std::uint32_t>(owner);
 
     for (std::size_t slot : impl_->arena_slots) {
-        buffer &buffer = impl_->buffers[slot];
+        buffer &buffer = impl_->buffers.at(slot);
 
         if (buffer.alive && buffer.arena && buffer.owner == wanted) {
             buffer.leased = false;
@@ -397,32 +400,34 @@ void device::dispatch(std::string_view kernel_name, std::uint32_t groups_x,
     std::array<binding_ref, max_binding_slot> refs{};
 
     for (std::size_t i = 0; i < bindings.size(); ++i) {
-        if (bindings[i].slot < 1 || bindings[i].slot > max_binding_slot) {
+        const binding &current = bindings.subspan(i, 1).front();
+
+        if (current.slot < 1 || current.slot > max_binding_slot) {
             throw std::invalid_argument("invalid binding slot");
         }
 
-        buffer *bound = impl_->find_buffer(bindings[i].buffer);
+        buffer *bound = impl_->find_buffer(current.buffer);
 
         if (bound == nullptr) {
             throw std::invalid_argument("invalid binding buffer");
         }
 
         for (std::size_t j = 0; j < i; ++j) {
-            if (refs[j].slot == bindings[i].slot) {
+            if (refs.at(j).slot == current.slot) {
                 throw std::invalid_argument("duplicate binding slot");
             }
         }
 
         if (!backend_ops.supports_slot_alias) {
             for (std::size_t j = 0; j < i; ++j) {
-                if (refs[j].buffer == bound) {
+                if (refs.at(j).buffer == bound) {
                     throw std::invalid_argument("aliased binding buffer");
                 }
             }
         }
 
-        refs[i].slot = bindings[i].slot;
-        refs[i].buffer = bound;
+        refs.at(i).slot = current.slot;
+        refs.at(i).buffer = bound;
     }
 
     if (!backend_ops.dispatch(&impl_->state, entry->backend, groups_x, groups_y,

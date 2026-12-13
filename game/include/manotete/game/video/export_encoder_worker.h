@@ -27,6 +27,8 @@ class encoder_worker {
 
     encoder_worker(const encoder_worker &) = delete;
     encoder_worker &operator=(const encoder_worker &) = delete;
+    encoder_worker(encoder_worker &&) = delete;
+    encoder_worker &operator=(encoder_worker &&) = delete;
 
     /** Opens the encoder and starts the worker thread. */
     bool start(const encode_settings &settings);

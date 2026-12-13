@@ -16,6 +16,8 @@ class input_block {
 
     input_block(const input_block &) = delete;
     input_block &operator=(const input_block &) = delete;
+    input_block(input_block &&) = delete;
+    input_block &operator=(input_block &&) = delete;
 
   private:
     struct impl;

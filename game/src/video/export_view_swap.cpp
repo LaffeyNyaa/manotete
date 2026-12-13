@@ -17,6 +17,11 @@ struct view_swap::impl {
         game.script_view = std::move(owner);
     }
 
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
+
     ~impl() {
         owner = std::move(game.script_view);
         game.script_view = std::move(saved);

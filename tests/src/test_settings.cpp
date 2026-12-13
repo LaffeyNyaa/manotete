@@ -50,8 +50,8 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         REQUIRE(loaded.language == "en");
         REQUIRE(loaded.lobby_port == 23456);
         REQUIRE(loaded.lobby_servers.size() == 2);
-        REQUIRE(loaded.lobby_servers[0].address == "b.example:2");
-        REQUIRE(loaded.lobby_servers[1].address == "a.example:1");
+        REQUIRE(loaded.lobby_servers.at(0).address == "b.example:2");
+        REQUIRE(loaded.lobby_servers.at(1).address == "a.example:1");
     }
 
     SECTION("unlisted fields keep their values and bad types are ignored") {
@@ -100,8 +100,8 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
 
         REQUIRE(load(loaded, path));
         REQUIRE(loaded.lobby_servers.size() == 2);
-        REQUIRE(loaded.lobby_servers[0].address == "ok:1");
-        REQUIRE(loaded.lobby_servers[1].address == "ok:2");
+        REQUIRE(loaded.lobby_servers.at(0).address == "ok:1");
+        REQUIRE(loaded.lobby_servers.at(1).address == "ok:2");
 
         std::string payload;
 

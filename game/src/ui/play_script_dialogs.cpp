@@ -131,7 +131,7 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
 
         if (state.script_add_choice.empty()) {
             state.script_add_choice =
-                library_options[static_cast<std::size_t>(index)];
+                library_options.at(static_cast<std::size_t>(index));
         }
     }
 
@@ -151,9 +151,9 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
     if (!library_options.empty()) {
         engine::ui::dropdown_button(
             frame, widget_key("play-script-library"), dropdown_row,
-            library_options[static_cast<std::size_t>(
+            library_options.at(static_cast<std::size_t>(
                 std::clamp(dropdown.selected, 0,
-                           static_cast<int>(library_options.size()) - 1))],
+                           static_cast<int>(library_options.size()) - 1))),
             dropdown.open, ready, opacity);
 
         const int picked = dropdown_animated(
@@ -162,7 +162,7 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
 
         if (picked >= 0) {
             state.script_add_choice =
-                library_options[static_cast<std::size_t>(picked)];
+                library_options.at(static_cast<std::size_t>(picked));
         }
     } else {
         text_style empty_style = engine::ui::make_text_style(

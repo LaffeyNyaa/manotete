@@ -21,8 +21,10 @@ bool starts_with(const std::vector<std::uint8_t> &bytes, std::size_t offset,
         return false;
     }
 
-    const std::span<const std::uint8_t> window(bytes.data() + offset,
-                                               text.size());
+    const std::span<const std::uint8_t> source{bytes};
+
+    const std::span<const std::uint8_t> window =
+        source.subspan(offset, text.size());
 
     return std::ranges::equal(
         text, window, [](char expected, std::uint8_t actual) {
@@ -67,8 +69,8 @@ audio_format detect_audio_format(const std::string &path) {
     }
 
     if (starts_with(prefix, 0u, "ID3") ||
-        (prefix.size() >= 2u && prefix[0] == 0xFFu &&
-         (prefix[1] & 0xE0u) == 0xE0u)) {
+        (prefix.size() >= 2u && prefix.at(0) == 0xFFu &&
+         (prefix.at(1) & 0xE0u) == 0xE0u)) {
         return audio_format::Mp3;
     }
 

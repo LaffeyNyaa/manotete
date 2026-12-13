@@ -89,7 +89,7 @@ void background_task_set::reap() {
         std::size_t kept = 0;
 
         for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
-            impl::entry &item = impl_->entries[index];
+            impl::entry &item = impl_->entries.at(index);
 
             if (item.mark != nullptr &&
                 item.mark->finished.load(std::memory_order_acquire)) {
@@ -98,7 +98,7 @@ void background_task_set::reap() {
             }
 
             if (kept != index) {
-                impl_->entries[kept] = std::move(item);
+                impl_->entries.at(kept) = std::move(item);
             }
 
             ++kept;

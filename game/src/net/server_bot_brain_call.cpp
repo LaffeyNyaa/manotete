@@ -106,7 +106,7 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
             });
 
     const std::string situational = bot_situational_prompt(
-        map_data->scenes[static_cast<std::size_t>(bot.info.scene)].name,
+        map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).name,
         present_names, nearby_listeners);
 
     bot_push_entry(state, bot, bot_entry_kind::Situational,
@@ -140,7 +140,7 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
     if (map_data != nullptr && bot.info.scene >= 0 &&
         static_cast<std::size_t>(bot.info.scene) < map_data->scenes.size()) {
         const data::scene &current =
-            map_data->scenes[static_cast<std::size_t>(bot.info.scene)];
+            map_data->scenes.at(static_cast<std::size_t>(bot.info.scene));
 
         std::ranges::transform(
             current.adjacent | std::views::filter([map_data](int next) {
@@ -149,7 +149,7 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
             }),
             std::back_inserter(adjacent_scenes), [map_data](int next) {
                 const auto index = static_cast<std::size_t>(next);
-                return map_data->scenes[index].name;
+                return map_data->scenes.at(index).name;
             });
     }
 
@@ -241,36 +241,39 @@ namespace {
     model-facing tool messages keep their English results, so the window's
     language never leaks into the model's transcript. */
 std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
-    using engine::i18n::format;
     namespace key = engine::i18n::key;
     using engine::i18n::tr;
 
     if (call.name == "move_to_adjacent_scene") {
-        return format(key::botsToolCallMove,
-                      bot_tool_argument(call.arguments, "scene").c_str());
+        return engine::i18n::format(
+            key::botsToolCallMove,
+            bot_tool_argument(call.arguments, "scene").c_str());
     }
 
     if (call.name == "query_path_to_scene") {
-        return format(key::botsToolCallPath,
-                      bot_tool_argument(call.arguments, "scene").c_str());
+        return engine::i18n::format(
+            key::botsToolCallPath,
+            bot_tool_argument(call.arguments, "scene").c_str());
     }
 
     if (call.name == "switch_expression") {
-        return format(key::botsToolCallExpression,
-                      bot_tool_argument(call.arguments, "expression").c_str());
+        return engine::i18n::format(
+            key::botsToolCallExpression,
+            bot_tool_argument(call.arguments, "expression").c_str());
     }
 
     if (call.name == "set_delivery_tone") {
-        return format(key::botsToolCallTone,
-                      data::tts_tone_label(bot_tone_from_token(
-                          bot_tool_argument(call.arguments, "tone"))));
+        return engine::i18n::format(
+            key::botsToolCallTone,
+            data::tts_tone_label(bot_tone_from_token(
+                bot_tool_argument(call.arguments, "tone"))));
     }
 
     if (call.name == "do_nothing") {
         return std::string(tr(key::botsToolCallNothing));
     }
 
-    return format(key::botsToolCallUnknown, call.name.c_str());
+    return engine::i18n::format(key::botsToolCallUnknown, call.name.c_str());
 }
 
 /** The localized display text of one tool result in the admin window;
@@ -278,7 +281,6 @@ std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
     empty line instead of a read past the parallel vectors. */
 std::string bot_result_display_text(const bot_action &action,
                                     std::size_t index) {
-    using engine::i18n::format;
     namespace key = engine::i18n::key;
     using engine::i18n::tr;
 
@@ -290,21 +292,22 @@ std::string bot_result_display_text(const bot_action &action,
     }
 
     const std::string param = index < action.result_params.size()
-                                  ? action.result_params[index]
+                                  ? action.result_params.at(index)
                                   : std::string{};
 
-    switch (action.result_kinds[index]) {
+    switch (action.result_kinds.at(index)) {
     case bot_tool_result_kind::Moved:
-        return format(key::botsToolResultMoved, param.c_str());
+        return engine::i18n::format(key::botsToolResultMoved, param.c_str());
 
     case bot_tool_result_kind::PathFound:
-        return format(key::botsToolResultPath, param.c_str());
+        return engine::i18n::format(key::botsToolResultPath, param.c_str());
 
     case bot_tool_result_kind::PathNone:
-        return format(key::botsToolResultPathNone, param.c_str());
+        return engine::i18n::format(key::botsToolResultPathNone, param.c_str());
 
     case bot_tool_result_kind::AlreadyThere:
-        return format(key::botsToolResultAlreadyThere, param.c_str());
+        return engine::i18n::format(key::botsToolResultAlreadyThere,
+                                    param.c_str());
 
     case bot_tool_result_kind::UnknownScene:
         return std::string(tr(key::botsToolResultUnknownScene));
@@ -313,7 +316,8 @@ std::string bot_result_display_text(const bot_action &action,
         return std::string(tr(key::botsToolResultNotAdjacent));
 
     case bot_tool_result_kind::ExpressionSet:
-        return format(key::botsToolResultExpression, param.c_str());
+        return engine::i18n::format(key::botsToolResultExpression,
+                                    param.c_str());
 
     case bot_tool_result_kind::UnknownExpression:
         return std::string(tr(key::botsToolResultUnknownExpression));
@@ -322,11 +326,13 @@ std::string bot_result_display_text(const bot_action &action,
         return std::string(tr(key::botsToolResultNothing));
 
     case bot_tool_result_kind::UnknownTool:
-        return format(key::botsToolResultUnknownTool, param.c_str());
+        return engine::i18n::format(key::botsToolResultUnknownTool,
+                                    param.c_str());
 
     case bot_tool_result_kind::ToneSet:
-        return format(key::botsToolResultTone,
-                      data::tts_tone_label(bot_tone_from_token(param)));
+        return engine::i18n::format(
+            key::botsToolResultTone,
+            data::tts_tone_label(bot_tone_from_token(param)));
 
     case bot_tool_result_kind::ToneCleared:
         return std::string(tr(key::botsToolResultToneOff));
@@ -335,7 +341,7 @@ std::string bot_result_display_text(const bot_action &action,
         return std::string(tr(key::botsToolResultToneUnknown));
     }
 
-    return action.results[index];
+    return action.results.at(index);
 }
 
 /** Folds the context the previous call may have left unfolded and appends the
@@ -367,12 +373,12 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
                                 index < action.results.size();
          ++index) {
         const engine::online::chat_tool_call &call =
-            result.result.tool_calls[index];
+            result.result.tool_calls.at(index);
 
         engine::online::chat_message tool_message;
         tool_message.role = "tool";
         tool_message.tool_call_id = call.id;
-        tool_message.content = action.results[index];
+        tool_message.content = action.results.at(index);
 
         bot.messages.push_back(std::move(tool_message));
 
@@ -386,7 +392,7 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
     for (std::size_t index = 0; index < action.results.size(); ++index) {
         const std::string text = index < action.result_kinds.size()
                                      ? bot_result_display_text(action, index)
-                                     : action.results[index];
+                                     : action.results.at(index);
 
         bot_push_entry(state, bot, bot_entry_kind::ToolResult,
                        {.speaker = std::string_view{}, .text = text});
@@ -404,11 +410,11 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
     did apply, so a reply with calls keeps them and loses only the rejected
     content while a bare utterance disappears whole. */
 void bot_drop_refused_reply(server_bot &bot, std::size_t assistant_index) {
-    if (bot.messages[assistant_index].tool_calls.empty()) {
+    if (bot.messages.at(assistant_index).tool_calls.empty()) {
         bot.messages.erase(bot.messages.begin() +
                            static_cast<long>(assistant_index));
     } else {
-        bot.messages[assistant_index].content.clear();
+        bot.messages.at(assistant_index).content.clear();
     }
 
     if (!bot.context.empty() &&

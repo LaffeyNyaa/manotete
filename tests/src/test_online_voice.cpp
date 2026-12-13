@@ -46,7 +46,7 @@ std::uint32_t read_uint(const std::string &bytes, const uint_field &field) {
 
     for (int index = 0; index < field.width; ++index) {
         value |= static_cast<std::uint32_t>(
-                     static_cast<std::uint8_t>(bytes[field.offset + index]))
+                     static_cast<std::uint8_t>(bytes.at(field.offset + index)))
                  << static_cast<unsigned>(8 * index);
     }
 

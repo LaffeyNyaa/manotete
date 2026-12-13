@@ -25,7 +25,7 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
         std::vector<std::int32_t> positions(rows);
 
         for (std::uint32_t t = 0; t < rows; ++t) {
-            positions[t] = static_cast<std::int32_t>(n_past + t);
+            positions.at(t) = static_cast<std::int32_t>(n_past + t);
         }
 
         pass.positions =
@@ -38,9 +38,9 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
 
         device.buffer_upload(tokens_buf, tokens, ids_bytes, 0);
 
-        pass.x[0] = device.arena_alloc(static_cast<std::size_t>(rows) *
-                                           model.n_embd * sizeof(float),
-                                       gpu::buffer_owner::Translation);
+        pass.x.at(0) = device.arena_alloc(static_cast<std::size_t>(rows) *
+                                              model.n_embd * sizeof(float),
+                                          gpu::buffer_owner::Translation);
 
         gpu::param_block params{};
         params.rows = rows;
@@ -50,7 +50,7 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
         const auto bindings = std::to_array<gpu::binding>({
             gpu::binding{.slot = 1, .buffer = state.token_embd},
             gpu::binding{.slot = 2, .buffer = tokens_buf},
-            gpu::binding{.slot = 5, .buffer = pass.x[0]},
+            gpu::binding{.slot = 5, .buffer = pass.x.at(0)},
         });
 
         device.dispatch("gather", groups(model.n_embd), rows, 1u, params,
@@ -75,7 +75,7 @@ int sync_host(gpu_state &state, const model_view &model, pass_state &pass,
         const std::size_t bytes =
             static_cast<std::size_t>(rows) * model.n_embd * sizeof(float);
 
-        device.buffer_download(pass.x[pass.x_current], x, bytes, 0);
+        device.buffer_download(pass.x.at(pass.x_current), x, bytes, 0);
     } catch (...) {
         return error;
     }
@@ -97,15 +97,15 @@ int layer(gpu_state &state, const model_view &model, pass_state &pass,
         const std::size_t x_bytes =
             static_cast<std::size_t>(rows) * n_embd * sizeof(float);
 
-        const layer_state &gpu_layer = state.layers[index];
+        const layer_state &gpu_layer = state.layers.at(index);
 
         if (!pass.x_on_gpu) {
-            if (pass.x[0] == 0) {
-                pass.x[0] =
+            if (pass.x.at(0) == 0) {
+                pass.x.at(0) =
                     device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
             }
 
-            device.buffer_upload(pass.x[0], x, x_bytes, 0);
+            device.buffer_upload(pass.x.at(0), x, x_bytes, 0);
             pass.x_on_gpu = true;
         }
 
@@ -139,15 +139,15 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
             return sync != 0 ? sync : fallback;
         }
 
-        std::uint32_t src_off;
+        std::uint32_t src_off = 0u;
 
         if (!pass.x_on_gpu) {
             const std::size_t row_bytes =
                 static_cast<std::size_t>(n_embd) * sizeof(float);
 
-            if (pass.x[0] == 0) {
-                pass.x[0] = device.arena_alloc(row_bytes,
-                                               gpu::buffer_owner::Translation);
+            if (pass.x.at(0) == 0) {
+                pass.x.at(0) = device.arena_alloc(
+                    row_bytes, gpu::buffer_owner::Translation);
 
                 src_off = 0u;
             } else {
@@ -155,7 +155,9 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
             }
 
             device.buffer_upload(
-                pass.x[0], x + (static_cast<std::size_t>(last_row) * n_embd),
+                pass.x.at(0),
+                std::next(x, static_cast<std::ptrdiff_t>(
+                                 static_cast<std::size_t>(last_row) * n_embd)),
                 row_bytes, static_cast<std::size_t>(src_off) * sizeof(float));
 
             pass.x_current = 0u;
@@ -168,7 +170,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
             device.arena_alloc(static_cast<std::size_t>(n_embd) * sizeof(float),
                                gpu::buffer_owner::Translation);
 
-        norm(device, pass.x[pass.x_current], state.output_norm, normed,
+        norm(device, pass.x.at(pass.x_current), state.output_norm, normed,
              norm_launch{
                  .rows = 1u,
                  .dim = n_embd,

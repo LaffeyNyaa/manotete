@@ -36,6 +36,8 @@ class fishaudio_client {
     ~fishaudio_client();
     fishaudio_client(const fishaudio_client &) = delete;
     fishaudio_client &operator=(const fishaudio_client &) = delete;
+    fishaudio_client(fishaudio_client &&) = delete;
+    fishaudio_client &operator=(fishaudio_client &&) = delete;
 
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,

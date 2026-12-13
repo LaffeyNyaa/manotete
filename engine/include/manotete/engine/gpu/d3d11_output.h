@@ -8,10 +8,14 @@
 
 #include "manotete/engine/gpu/renderer.h"
 
+// The COM interfaces are forward-declared for their pointer types; their
+// lifetime is held by AddRef/Release, never by a polymorphic delete.
+// NOLINTBEGIN(cppcoreguidelines-virtual-class-destructor) -- COM ABI
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct ID3D11DepthStencilView;
 struct ID3D11RenderTargetView;
+// NOLINTEND(cppcoreguidelines-virtual-class-destructor)
 
 namespace manotete::engine::gpu {
 /** The Direct3D device, the swap chain and the framebuffers of the D3D11
@@ -22,6 +26,8 @@ class d3d11_output {
     ~d3d11_output();
     d3d11_output(const d3d11_output &) = delete;
     d3d11_output &operator=(const d3d11_output &) = delete;
+    d3d11_output(d3d11_output &&) = delete;
+    d3d11_output &operator=(d3d11_output &&) = delete;
 
     bool create(SDL_Window *window, bool vsync);
 

@@ -67,7 +67,7 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
                      menu_stage_images &images) {
     const char *path = room.scene_image(scene);
 
-    if (path[0] == '\0') {
+    if (*path == '\0') {
         images.background = {};
         images.background_path.clear();
         frame.draw->fill(frame.viewport, play_stage_fill);
@@ -118,7 +118,7 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
         const bool current_ready = resolve_image(
             game,
             play::expression_path(member, play::current_expression(member)),
-            slots[0]);
+            slots.at(0));
 
         const bool has_previous =
             member.previous_valid && member.expression_fade < 1.0f;
@@ -133,7 +133,7 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
         if (has_previous) {
             const bool previous_ready = resolve_image(
                 game, play::expression_path(member, member.previous_expression),
-                slots[1]);
+                slots.at(1));
 
             // The previous frame is the same character's earlier expression, so
             // it is held fully opaque underneath while the new one fades in;
@@ -141,14 +141,14 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             const float previous_opacity = member.alpha;
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, slots[1],
+                draw_sprite(frame, slots.at(1),
                             {.center_x = member.x, .opacity = previous_opacity},
                             member.character.humanoid);
             }
         }
 
         if (show_current) {
-            draw_sprite(frame, slots[0],
+            draw_sprite(frame, slots.at(0),
                         {.center_x = member.x, .opacity = current_opacity},
                         member.character.humanoid);
         }

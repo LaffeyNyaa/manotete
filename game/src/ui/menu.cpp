@@ -71,7 +71,7 @@ struct menu_entry {
     void (*action)(core::state &);
 };
 
-const std::array<menu_entry, 5> left_rows = {
+constexpr std::array<menu_entry, 5> left_rows = {
     {
         {
             .id = "menu-new",
@@ -105,7 +105,7 @@ const std::array<menu_entry, 5> left_rows = {
     },
 };
 
-const std::array<menu_entry, 4> right_rows = {
+constexpr std::array<menu_entry, 4> right_rows = {
     {
         {
             .id = "menu-characters",
@@ -138,14 +138,21 @@ float column_top(std::size_t count) {
            first_row_margin;
 }
 
-void draw_column(core::state &game, float x, float top, const menu_entry *rows,
-                 std::size_t count) {
-    frame_state &frame = game.ui->frame();
+/** Where a menu column starts: its left edge and first row's top edge. */
+struct column_place {
+    float x = 0.0f;
+    float top = 0.0f;
+};
 
-    for (std::size_t index = 0; index < count; ++index) {
+void draw_column(core::state &game, column_place place,
+                 std::span<const menu_entry> rows) {
+    frame_state &frame = game.ui->frame();
+    float y = place.top;
+
+    for (const menu_entry &entry : rows) {
         const rect box{
-            .x = x,
-            .y = top + (static_cast<float>(index) * button_step),
+            .x = place.x,
+            .y = y,
             .w = column_width,
             .h = button_height,
         };
@@ -153,10 +160,12 @@ void draw_column(core::state &game, float x, float top, const menu_entry *rows,
         engine::ui::button_style style;
         style.font_size = menu_font;
 
-        if (engine::ui::button(frame, widget_key(rows[index].id), box,
-                               engine::i18n::tr(rows[index].key), style)) {
-            rows[index].action(game);
+        if (engine::ui::button(frame, widget_key(entry.id), box,
+                               engine::i18n::tr(entry.key), style)) {
+            entry.action(game);
         }
+
+        y += button_step;
     }
 }
 
@@ -171,7 +180,8 @@ engine::gpu::texture_id repository_icon(core::state &game) {
         return game.github_icon;
     }
 
-    auto decoded = engine::media::image::decode(github_webp, github_webp_size);
+    auto decoded = engine::media::image::decode(
+        static_cast<const unsigned char *>(github_webp), github_webp_size);
 
     if (!decoded.has_value()) {
         return engine::gpu::texture_none;
@@ -239,11 +249,16 @@ void draw_menu(core::state &game) {
     // The version is fixed for the whole run, so the badge is formatted once.
     static const std::string version = std::format("V{}", game.version);
 
-    draw_column(game, column_margin, column_top(std::size(left_rows)),
-                left_rows.data(), std::size(left_rows));
+    draw_column(game,
+                {.x = column_margin, .top = column_top(std::size(left_rows))},
+                left_rows);
 
-    draw_column(game, width - column_margin - column_width, right_column_top,
-                right_rows.data(), std::size(right_rows));
+    draw_column(game,
+                {
+                    .x = width - column_margin - column_width,
+                    .top = right_column_top,
+                },
+                right_rows);
 
     frame.text->draw(*frame.draw, version,
                      {

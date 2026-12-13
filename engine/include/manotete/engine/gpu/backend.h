@@ -32,7 +32,13 @@ struct state {
 /** Platform-specific rendering backend behind the public renderer. */
 class backend {
   public:
+    backend() = default;
     virtual ~backend() = default;
+
+    backend(const backend &) = delete;
+    backend &operator=(const backend &) = delete;
+    backend(backend &&) = delete;
+    backend &operator=(backend &&) = delete;
 
     virtual bool create(state &frame_state, SDL_Window *window, bool vsync) = 0;
 

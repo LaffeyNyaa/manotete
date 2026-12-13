@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -118,8 +119,9 @@ bool encoder_worker::impl::write_frame(engine::video::encoder &encoder,
     std::size_t read = 0;
 
     if (pcm) {
-        pcm.read(reinterpret_cast<char *>(audio.data()),
-                 static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
+        pcm.read(
+            std::bit_cast<char *>(std::bit_cast<std::uintptr_t>(audio.data())),
+            static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
 
         read = static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
     }
@@ -144,8 +146,9 @@ bool encoder_worker::impl::drain_tail(engine::video::encoder &encoder,
     const std::size_t wanted = frames * 2u;
 
     while (pcm) {
-        pcm.read(reinterpret_cast<char *>(audio.data()),
-                 static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
+        pcm.read(
+            std::bit_cast<char *>(std::bit_cast<std::uintptr_t>(audio.data())),
+            static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
 
         const std::size_t read =
             static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);

@@ -36,7 +36,7 @@ std::string export_level(const level_ref &spec, const std::string &package) {
     REQUIRE(map_rename(source, source.maps().size() - 1, spec.name).empty());
     level.thumbnail = "maps/" + spec.name + "/thumbnail.webp";
     level.scene_add("hall", {.position = {1.0f, 2.0f, 3.0f}, .yaw = 0.5f});
-    level.scenes[0].image = "maps/" + spec.name + "/hall.webp";
+    level.scenes.at(0).image = "maps/" + spec.name + "/hall.webp";
 
     level.music_add(music_track{
         .id = "theme",
@@ -46,7 +46,7 @@ std::string export_level(const level_ref &spec, const std::string &package) {
 
     std::ignore = source.map_save(level);
     write_file(source.path(level.thumbnail), "thumbnail");
-    write_file(source.path(level.scenes[0].image), "scene");
+    write_file(source.path(level.scenes.at(0).image), "scene");
     write_file(source.path(level.musics.back().rel), "music");
     REQUIRE(export_map(source, level, package).ok);
     return package;
@@ -96,17 +96,17 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
         greeting->voice = "characters/Alice/presets/hello.mp3";
         std::ignore = source.character_save(actor);
         write_file(source.path(actor.voice), "voice");
-        write_file(source.path(actor.presets[0].voice), "preset");
+        write_file(source.path(actor.presets.at(0).voice), "preset");
         REQUIRE(export_character(source, actor, path).ok);
 
         store target(target_temp.path());
         REQUIRE(import_character(target, path, false, imported).ok);
         const std::size_t index = target.character_reload(imported);
         REQUIRE(index != SIZE_MAX);
-        const auto &loaded = target.characters()[index];
+        const auto &loaded = target.characters().at(index);
         REQUIRE(loaded.voice == "characters/Alice/voice.mp3");
 
-        REQUIRE(loaded.presets[0].voice ==
+        REQUIRE(loaded.presets.at(0).voice ==
                 "characters/Alice/presets/hello.mp3");
     }
 

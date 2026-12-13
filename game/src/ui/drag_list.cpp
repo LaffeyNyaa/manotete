@@ -94,8 +94,8 @@ void drag_list_animate(reorder_list_view &view, float delta,
     const float amount = 1.0f - std::exp(-slot_follow_speed * delta);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const engine::ui::rect &target = cells[drag_list_slot(view, index)];
-        engine::ui::rect &box = view.slots[index];
+        const engine::ui::rect &target = cells.at(drag_list_slot(view, index));
+        engine::ui::rect &box = view.slots.at(index);
 
         box.x += (target.x - box.x) * amount;
         box.y += (target.y - box.y) * amount;

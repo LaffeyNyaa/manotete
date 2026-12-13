@@ -111,7 +111,7 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
 
     SECTION("a speaker one floor up is imperceptible") {
         board.map.scenes.resize(2);
-        board.map.scenes[1].position = {0.0f, 3.0f, 0.0f};
+        board.map.scenes.at(1).position = {0.0f, 3.0f, 0.0f};
         board.players = upstairs;
         handle_chat(board, 2, "hello");
         REQUIRE_FALSE(board.dialog_active);
@@ -121,7 +121,7 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
 
     SECTION("a speaker through a wall on the same floor is heard") {
         board.map.scenes.resize(2);
-        board.map.scenes[1].position = {2.0f, 0.0f, 0.0f};
+        board.map.scenes.at(1).position = {2.0f, 0.0f, 0.0f};
         board.players = upstairs;
         handle_chat(board, 2, "hello");
         REQUIRE(board.history.size() == 1);

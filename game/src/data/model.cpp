@@ -63,7 +63,7 @@ void character::expression_move(std::size_t from, std::size_t to) {
         return;
     }
 
-    expression moved = expressions[from];
+    expression moved = expressions.at(from);
     expressions.erase(expressions.begin() + static_cast<long>(from));
 
     expressions.insert(expressions.begin() + static_cast<long>(to),
@@ -124,7 +124,7 @@ void scene::move_adjacent(std::size_t from, std::size_t to) {
         return;
     }
 
-    const int moved = adjacent[from];
+    const int moved = adjacent.at(from);
     adjacent.erase(adjacent.begin() + static_cast<long>(from));
     adjacent.insert(adjacent.begin() + static_cast<long>(to), moved);
 }
@@ -186,7 +186,7 @@ const char *tts_code(tts_language lang) {
         return nullptr;
     }
 
-    return tts_codes[index];
+    return tts_codes.at(index);
 }
 
 const char *tts_name(tts_language lang) {
@@ -196,7 +196,7 @@ const char *tts_name(tts_language lang) {
         return nullptr;
     }
 
-    return tts_names[index];
+    return tts_names.at(index);
 }
 
 const char *tts_label(tts_language lang) {
@@ -206,7 +206,7 @@ const char *tts_label(tts_language lang) {
         return "";
     }
 
-    return engine::i18n::tr(tts_labels[index]).data();
+    return engine::i18n::tr(tts_labels.at(index)).data();
 }
 
 const char *tts_tone_label(tts_tone tone) {
@@ -216,7 +216,7 @@ const char *tts_tone_label(tts_tone tone) {
         return "";
     }
 
-    return engine::i18n::tr(tts_tone_labels[index]).data();
+    return engine::i18n::tr(tts_tone_labels.at(index)).data();
 }
 
 std::string floor_label(float y) {
@@ -247,7 +247,7 @@ std::vector<float> map::floors() const {
     std::ranges::transform(
         scenes, std::back_inserter(levels), [](const scene &scene_data) {
             return static_cast<int>(
-                std::lround(scene_data.position[1] / floor_height));
+                std::lround(scene_data.position.at(1) / floor_height));
         });
 
     std::ranges::sort(levels);
@@ -290,7 +290,7 @@ bool map::scene_is_adjacent(std::size_t scene_index,
         return false;
     }
 
-    return scenes[scene_index].is_adjacent(other_index);
+    return scenes.at(scene_index).is_adjacent(other_index);
 }
 
 void map::scene_add_adjacent(std::size_t scene_index, std::size_t other_index) {
@@ -303,8 +303,8 @@ void map::scene_add_adjacent(std::size_t scene_index, std::size_t other_index) {
         return;
     }
 
-    scenes[scene_index].add_adjacent(other_index);
-    scenes[other_index].add_adjacent(scene_index);
+    scenes.at(scene_index).add_adjacent(other_index);
+    scenes.at(other_index).add_adjacent(scene_index);
 }
 
 void map::scene_remove_adjacent(std::size_t scene_index,
@@ -313,10 +313,10 @@ void map::scene_remove_adjacent(std::size_t scene_index,
         return;
     }
 
-    scenes[scene_index].remove_adjacent(other_index);
+    scenes.at(scene_index).remove_adjacent(other_index);
 
     if (other_index < scenes.size()) {
-        scenes[other_index].remove_adjacent(scene_index);
+        scenes.at(other_index).remove_adjacent(scene_index);
     }
 }
 
@@ -326,7 +326,7 @@ void map::scene_move_adjacent(std::size_t scene_index, std::size_t from,
         return;
     }
 
-    scenes[scene_index].move_adjacent(from, to);
+    scenes.at(scene_index).move_adjacent(from, to);
 }
 
 bool expression_delete(store &owner, character &target, std::size_t index) {
@@ -334,7 +334,7 @@ bool expression_delete(store &owner, character &target, std::size_t index) {
         return false;
     }
 
-    const std::string &sprite = target.expressions[index].sprite;
+    const std::string &sprite = target.expressions.at(index).sprite;
 
     if (!sprite.empty()) {
         const auto same = std::ranges::count_if(

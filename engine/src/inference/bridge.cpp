@@ -38,6 +38,9 @@ using detail::unload_translation_fn;
 template <typename Fn>
 Fn load_function(SDL_SharedObject *module, const char *name) {
     const SDL_FunctionPointer address = SDL_LoadFunction(module, name);
+    // SDL hands the symbol back as an object pointer that only a
+    // function-pointer cast can carry across the loader ABI.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     return reinterpret_cast<Fn>(address);
 }
 } // namespace
@@ -56,7 +59,13 @@ struct bridge::impl {
     manotete_inference *handle = nullptr;
     bool translation_loaded = false;
 
+    impl() = default;
     ~impl();
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     void open_module();
 };
@@ -134,9 +143,11 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
         state->set_log(log_trampoline, nullptr);
     }
 
+    std::function<bool()> gate = cancelled;
+
     state->handle = state->create_translation(
         state->translation_path.c_str(), inference_gpu_layers,
-        cancel_trampoline, cancel_userdata(cancelled));
+        cancel_trampoline, cancel_userdata(gate));
 
     if (state->handle == nullptr) {
         throw std::runtime_error("failed to create a translation session");
@@ -162,9 +173,11 @@ bool bridge::load_translation(const std::function<bool()> &cancelled) {
         return true;
     }
 
+    std::function<bool()> gate = cancelled;
+
     api.translation_loaded = api.load_translation(
         api.handle, api.translation_path.c_str(), inference_gpu_layers,
-        cancel_trampoline, cancel_userdata(cancelled));
+        cancel_trampoline, cancel_userdata(gate));
 
     return api.translation_loaded;
 }
@@ -199,10 +212,11 @@ bool bridge::translate(const std::string &text,
     }
 
     char *result = nullptr;
+    std::function<bool()> gate = cancelled;
 
     if (!api.translate(api.handle, text.c_str(), target_language.c_str(),
                        abi_terms.data(), abi_terms.size(), cancel_trampoline,
-                       cancel_userdata(cancelled), &result)) {
+                       cancel_userdata(gate), &result)) {
         return false;
     }
 

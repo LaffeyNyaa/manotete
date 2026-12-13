@@ -93,7 +93,7 @@ void handle_bot_list(session &session_data, const message_bot_list &list) {
 
     for (std::uint32_t index = 0; index < list.count && index < max_players;
          ++index) {
-        const message_bot_state &bot = list.bots[index];
+        const message_bot_state &bot = list.bots.at(index);
 
         /** A row outside the known statuses is skipped rather than dropping
             the whole snapshot, which the rest of the room cannot resend. */

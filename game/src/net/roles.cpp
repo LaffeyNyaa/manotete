@@ -14,9 +14,9 @@ message_claim claim_of(const playable_role &role) {
     wire_copy(claim.character_id, role.id);
     wire_copy(claim.character_name, role.name);
 
-    claim.color[0] = role.color[0];
-    claim.color[1] = role.color[1];
-    claim.color[2] = role.color[2];
+    claim.color.at(0) = role.color.at(0);
+    claim.color.at(1) = role.color.at(1);
+    claim.color.at(2) = role.color.at(2);
 
     return claim;
 }

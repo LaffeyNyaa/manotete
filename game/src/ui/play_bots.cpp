@@ -178,7 +178,7 @@ void draw_bots_list(frame_state &frame, play_state &state,
     float y = inner.y - offset;
 
     for (std::size_t index = 0; index < session_data.bots.size(); ++index) {
-        const net::bot_info &row = session_data.bots[index];
+        const net::bot_info &row = session_data.bots.at(index);
 
         const rect row_box{
             .x = inner.x,

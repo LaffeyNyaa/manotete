@@ -213,10 +213,11 @@ void load_map_scene(session &session_data, const json &item) {
                                                      position->is_array() &&
                                                      position->size() == 3) {
         for (std::size_t axis = 0; axis < 3; ++axis) {
-            const json &value = (*position)[axis];
+            const json &value = (*position).at(axis);
 
             if (value.is_number()) {
-                target.position[axis] = static_cast<float>(value.get<double>());
+                target.position.at(axis) =
+                    static_cast<float>(value.get<double>());
             }
         }
     }
@@ -365,8 +366,8 @@ void apply_parsed_color(const character_json &parsed,
     }
 
     for (std::size_t channel = 0; channel < 3; ++channel) {
-        if (parsed.color->present[channel]) {
-            character_data.color[channel] = parsed.color->value[channel];
+        if (parsed.color->present.at(channel)) {
+            character_data.color.at(channel) = parsed.color->value.at(channel);
         }
     }
 }
@@ -542,16 +543,16 @@ void parse_color_array(const json &color, character_json &parsed) {
     character_color_json parsed_color;
 
     for (std::size_t channel = 0; channel < 3; ++channel) {
-        const json &value = color[channel];
+        const json &value = color.at(channel);
 
         if (!value.is_number()) {
             continue;
         }
 
-        parsed_color.value[channel] = static_cast<std::uint8_t>(
+        parsed_color.value.at(channel) = static_cast<std::uint8_t>(
             SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
 
-        parsed_color.present[channel] = true;
+        parsed_color.present.at(channel) = true;
     }
 
     parsed.color = parsed_color;
@@ -703,7 +704,7 @@ void run_load_task(session &session_data) {
             static_cast<std::size_t>(session_data.load_task) - 1;
 
         if (index < session_data.players.size()) {
-            session_player &player = session_data.players[index];
+            session_player &player = session_data.players.at(index);
 
             const std::string id{wire_text(player.info.character_id)};
 

@@ -76,7 +76,7 @@ map_layout measure_layout(const frame_state &frame) {
 
 int scene_at(const std::vector<link_card> &places, float x, float y) {
     for (std::size_t index = places.size(); index-- > 0;) {
-        const link_card &place = places[index];
+        const link_card &place = places.at(index);
 
         if (place.visible && x >= place.x && x < place.x + place.width &&
             y >= place.y && y < place.y + place.height) {
@@ -426,7 +426,7 @@ void open_scene_at(core::state &game, frame_state &frame, map_state &view,
     editor.adjacent_add_index = 0;
     editor.adjacent_add_open = false;
     editor.music_modal_open = false;
-    editor.message[0] = '\0';
+    editor.message.at(0) = '\0';
     view.floor_open = false;
     view.spawn_open = false;
     stop_music_preview(game);

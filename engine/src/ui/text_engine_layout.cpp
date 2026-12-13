@@ -94,10 +94,10 @@ unit_kind unit_kind_of(std::uint32_t codepoint) {
     re-deriving them at every row boundary, and any re-derivation that rounds or
     recounts differently moves a break. */
 struct line_builder {
-    text_engine_state &state;
-    const text_style &style;
+    text_engine_state *state;
+    const text_style *style;
     std::string_view text;
-    text_layout &out;
+    text_layout *out;
     font_face face;
     float size = 0.0f;
     float limit = 0.0f;
@@ -122,10 +122,10 @@ line_builder make_line_builder(text_engine_state &state, std::string_view text,
     out.height = 0.0f;
 
     line_builder builder{
-        .state = state,
-        .style = style,
+        .state = &state,
+        .style = &style,
         .text = text,
-        .out = out,
+        .out = &out,
         .face = state.rasterizer.canonical_face(style.face),
         .size = static_cast<float>(style.size),
         .limit = width > 0.0f ? width : 0.0f,
@@ -139,12 +139,12 @@ line_builder make_line_builder(text_engine_state &state, std::string_view text,
 /** Appends one row ending at `end` and folds its measured width into the run
     width, which is what every caller of the layout reads as the widest row. */
 void builder_emit_line(line_builder &builder, std::size_t end, float emitted) {
-    builder.out.lines.emplace_back(
+    builder.out->lines.emplace_back(
         builder.text.substr(builder.line_begin, end - builder.line_begin));
 
-    builder.out.line_widths.push_back(emitted);
-    builder.out.line_starts.push_back(builder.line_start);
-    builder.out.width = std::max(builder.out.width, emitted);
+    builder.out->line_widths.push_back(emitted);
+    builder.out->line_starts.push_back(builder.line_start);
+    builder.out->width = std::max(builder.out->width, emitted);
 }
 
 /** Ends the row at a hard line break: the break byte itself is consumed but
@@ -180,7 +180,7 @@ void builder_soft_break(line_builder &builder) {
     builder.line_begin = split;
 
     while (builder.line_begin < builder.text.size() &&
-           builder.text[builder.line_begin] == ' ') {
+           builder.text.at(builder.line_begin) == ' ') {
         ++builder.line_begin;
     }
 
@@ -242,7 +242,7 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
         return false;
     }
 
-    if (builder.text[builder.cursor] == '\n') {
+    if (builder.text.at(builder.cursor) == '\n') {
         unit = line_unit{
             .offset = builder.cursor,
             .length = 1,
@@ -256,7 +256,7 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     const utf8_codepoint decoded = utf8_decode(builder.text, builder.cursor);
 
     const float advance =
-        advance_of(builder.state, builder.face, decoded.code, builder.size);
+        advance_of((*builder.state), builder.face, decoded.code, builder.size);
 
     unit = line_unit{
         .offset = builder.cursor,
@@ -272,9 +272,10 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     zero falls back to the face's natural height, which is the value the
     caller's stack of rows must use to match the glyphs it paints. */
 float builder_line_height(const line_builder &builder) {
-    return builder.style.line_height > 0.0f
-               ? builder.style.line_height
-               : natural_line_height(builder.state, builder.face, builder.size);
+    return builder.style->line_height > 0.0f
+               ? builder.style->line_height
+               : natural_line_height((*builder.state), builder.face,
+                                     builder.size);
 }
 
 /** Closes the run: the trailing row has no terminator, so it is emitted here,
@@ -284,19 +285,20 @@ void builder_finish(line_builder &builder) {
     builder_emit_line(builder, builder.text.size(), builder.line_width);
 
     if (builder.ellipsis && !builder.wrap && builder.limit > 0.0f) {
-        std::string &line = builder.out.lines.back();
+        std::string &line = builder.out->lines.back();
 
-        if (builder.out.line_widths.back() > builder.limit && !line.empty()) {
+        if (builder.out->line_widths.back() > builder.limit && !line.empty()) {
             float visible = 0.0f;
             std::size_t end = 0;
 
-            const float ellipsis_width = advance_of(
-                builder.state, builder.face, ellipsis_codepoint, builder.size);
+            const float ellipsis_width =
+                advance_of((*builder.state), builder.face, ellipsis_codepoint,
+                           builder.size);
 
             while (end < line.size()) {
                 const utf8_codepoint decoded = utf8_decode(line, end);
 
-                const float advance = advance_of(builder.state, builder.face,
+                const float advance = advance_of((*builder.state), builder.face,
                                                  decoded.code, builder.size);
 
                 if (visible + advance + ellipsis_width > builder.limit) {
@@ -312,17 +314,17 @@ void builder_finish(line_builder &builder) {
             std::string shortened = line.substr(0, end);
 
             shortened.append(ellipsis_text);
-            builder.out.lines.back() = std::move(shortened);
-            builder.out.line_widths.back() = shown;
-            builder.out.width = std::min(builder.limit, shown);
+            builder.out->lines.back() = std::move(shortened);
+            builder.out->line_widths.back() = shown;
+            builder.out->width = std::min(builder.limit, shown);
         }
     }
 
     const float line_height = builder_line_height(builder);
-    const float gap = builder.style.line_gap;
-    const auto line_count = static_cast<float>(builder.out.lines.size());
+    const float gap = builder.style->line_gap;
+    const auto line_count = static_cast<float>(builder.out->lines.size());
 
-    builder.out.height =
+    builder.out->height =
         (line_count * line_height) + (gap * std::max(0.0f, line_count - 1.0f));
 }
 
@@ -401,8 +403,8 @@ text_row_position text_row_at(const text_layout &layout, std::string_view text,
 
     const std::size_t row = found_row - 1u;
 
-    const std::string_view line = layout.lines[row];
-    const std::size_t start = layout.line_starts[row];
+    const std::string_view line = layout.lines.at(row);
+    const std::size_t start = layout.line_starts.at(row);
     const std::size_t column_codepoints = index > start ? index - start : 0;
 
     const std::size_t column =
@@ -421,10 +423,10 @@ std::size_t text_offset_at(const text_layout &layout, std::string_view text,
     }
 
     const std::size_t clamped_row = std::min(row, rows - 1);
-    const std::string_view line = layout.lines[clamped_row];
+    const std::string_view line = layout.lines.at(clamped_row);
     const std::size_t clamped_column = std::min(column, line.size());
 
-    const std::size_t index = layout.line_starts[clamped_row] +
+    const std::size_t index = layout.line_starts.at(clamped_row) +
                               utf8_codepoints_before(line, clamped_column);
 
     return std::min(utf8_byte_at(text, index), text.size());

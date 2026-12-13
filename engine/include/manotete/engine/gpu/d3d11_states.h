@@ -7,10 +7,14 @@
 
 #include "manotete/engine/gpu/backend.h"
 
+// The COM interfaces are forward-declared for their pointer types; their
+// lifetime is held by AddRef/Release, never by a polymorphic delete.
+// NOLINTBEGIN(cppcoreguidelines-virtual-class-destructor) -- COM ABI
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct ID3D11DepthStencilView;
 struct ID3D11RenderTargetView;
+// NOLINTEND(cppcoreguidelines-virtual-class-destructor)
 
 namespace manotete::engine::gpu {
 /** One pixel-shader texture binding: the slot it fills and the view handle it
@@ -28,6 +32,8 @@ class d3d11_states {
     ~d3d11_states();
     d3d11_states(const d3d11_states &) = delete;
     d3d11_states &operator=(const d3d11_states &) = delete;
+    d3d11_states(d3d11_states &&) = delete;
+    d3d11_states &operator=(d3d11_states &&) = delete;
 
     /** Creates every render object on `device` and binds the ones the pipeline
         needs on `context`; neither is owned here. */

@@ -44,9 +44,16 @@ struct text_prebaker::impl {
     std::unordered_set<std::uint64_t> queued;
     bool stopping = false;
 
+    impl() = default;
+
     /** Joining here rather than in the text_prebaker destructor is what makes a
         constructor that throws after starting some workers safe. */
     ~impl() { stop(); }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     void run() {
         std::unique_ptr<text_rasterizer> rasterizer;

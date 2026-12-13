@@ -76,7 +76,7 @@ TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {
         REQUIRE_FALSE(sha256_from_hex(hex.substr(0, 63)).has_value());
 
         auto malformed = hex;
-        malformed[0] = 'g';
+        malformed.at(0) = 'g';
         REQUIRE_FALSE(sha256_from_hex(malformed).has_value());
     }
 

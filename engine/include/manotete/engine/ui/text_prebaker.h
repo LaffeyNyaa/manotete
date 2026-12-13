@@ -20,6 +20,8 @@ class text_prebaker {
     ~text_prebaker();
     text_prebaker(const text_prebaker &) = delete;
     text_prebaker &operator=(const text_prebaker &) = delete;
+    text_prebaker(text_prebaker &&) = delete;
+    text_prebaker &operator=(text_prebaker &&) = delete;
 
     /** Queues one glyph; a glyph already queued or being baked is dropped, so
         asking twice never costs a second bake. */

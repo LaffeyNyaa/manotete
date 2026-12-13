@@ -26,6 +26,8 @@ class net_driver : public driver {
 
     net_driver(const net_driver &) = delete;
     net_driver &operator=(const net_driver &) = delete;
+    net_driver(net_driver &&) = delete;
+    net_driver &operator=(net_driver &&) = delete;
 
     /** The session this driver speaks for, so its owner can rebuild the
         adapter when the room is replaced. */

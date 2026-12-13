@@ -39,29 +39,29 @@ void transform_line(std::vector<float> &values, const line_stride &line,
     state.bounds.resize(count + 1);
 
     for (std::size_t index = 0; index < count; ++index) {
-        state.line[index] = values[line.from + (index * line.step)];
+        state.line.at(index) = values.at(line.from + (index * line.step));
     }
 
     int last = 0;
-    state.hull[0] = 0;
-    state.bounds[0] = -far_away;
-    state.bounds[1] = far_away;
+    state.hull.at(0) = 0;
+    state.bounds.at(0) = -far_away;
+    state.bounds.at(1) = far_away;
 
     for (std::size_t cursor = 1; cursor < count; ++cursor) {
         const auto position = static_cast<float>(cursor);
 
-        const float candidate = state.line[cursor] + (position * position);
+        const float candidate = state.line.at(cursor) + (position * position);
 
         float boundary = 0.0f;
 
         while (true) {
-            const auto anchor = static_cast<float>(state.hull[last]);
+            const auto anchor = static_cast<float>(state.hull.at(last));
 
-            boundary = (candidate -
-                        (state.line[state.hull[last]] + (anchor * anchor))) /
+            boundary = (candidate - (state.line.at(state.hull.at(last)) +
+                                     (anchor * anchor))) /
                        ((2.0f * position) - (2.0f * anchor));
 
-            if (boundary > state.bounds[last] || last == 0) {
+            if (boundary > state.bounds.at(last) || last == 0) {
                 break;
             }
 
@@ -69,9 +69,9 @@ void transform_line(std::vector<float> &values, const line_stride &line,
         }
 
         ++last;
-        state.hull[last] = static_cast<int>(cursor);
-        state.bounds[last] = boundary;
-        state.bounds[last + 1] = far_away;
+        state.hull.at(last) = static_cast<int>(cursor);
+        state.bounds.at(last) = boundary;
+        state.bounds.at(last + 1) = far_away;
     }
 
     last = 0;
@@ -79,14 +79,14 @@ void transform_line(std::vector<float> &values, const line_stride &line,
     for (std::size_t cursor = 0; cursor < count; ++cursor) {
         const auto position = static_cast<float>(cursor);
 
-        while (state.bounds[last + 1] < position) {
+        while (state.bounds.at(last + 1) < position) {
             ++last;
         }
 
-        const float delta = position - static_cast<float>(state.hull[last]);
+        const float delta = position - static_cast<float>(state.hull.at(last));
 
-        values[line.from + (cursor * line.step)] =
-            (delta * delta) + state.line[state.hull[last]];
+        values.at(line.from + (cursor * line.step)) =
+            (delta * delta) + state.line.at(state.hull.at(last));
     }
 }
 
@@ -116,8 +116,9 @@ void transform_plane(std::vector<float> &values, int width, int height) {
 }
 } // namespace
 
-distance_field build_distance_field(const std::uint8_t *coverage,
-                                    const pixel_extent &texels, int spread) {
+distance_field
+build_distance_field(const std::span<const std::uint8_t> coverage,
+                     const pixel_extent &texels, int spread) {
     const int width = texels.width;
     const int height = texels.height;
 
@@ -130,7 +131,7 @@ distance_field build_distance_field(const std::uint8_t *coverage,
 
     field.texels.assign(count, 0);
 
-    if (count == 0 || spread <= 0 || coverage == nullptr) {
+    if (count == 0 || spread <= 0 || coverage.size() < count) {
         return field;
     }
 
@@ -138,10 +139,10 @@ distance_field build_distance_field(const std::uint8_t *coverage,
     std::vector<float> to_uncovered(count);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const bool covered = coverage[index] >= 128u;
+        const bool covered = coverage.subspan(index, 1).front() >= 128u;
 
-        to_covered[index] = covered ? 0.0f : far_away;
-        to_uncovered[index] = covered ? far_away : 0.0f;
+        to_covered.at(index) = covered ? 0.0f : far_away;
+        to_uncovered.at(index) = covered ? far_away : 0.0f;
     }
 
     transform_plane(to_covered, width, height);
@@ -150,10 +151,10 @@ distance_field build_distance_field(const std::uint8_t *coverage,
     const float unit = 127.0f / static_cast<float>(spread);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const std::uint8_t value = coverage[index];
+        const std::uint8_t value = coverage.subspan(index, 1).front();
 
-        float distance = value >= 128u ? std::sqrt(to_uncovered[index])
-                                       : -std::sqrt(to_covered[index]);
+        float distance = value >= 128u ? std::sqrt(to_uncovered.at(index))
+                                       : -std::sqrt(to_covered.at(index));
 
         if (value > 0u && value < 255u) {
             // Coverage tells where the outline crosses this texel far more
@@ -166,7 +167,7 @@ distance_field build_distance_field(const std::uint8_t *coverage,
 
         const auto texel = static_cast<std::uint8_t>(std::lround(alpha));
 
-        field.texels[index] = texel;
+        field.texels.at(index) = texel;
     }
 
     return field;

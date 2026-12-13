@@ -27,7 +27,7 @@ void store_lobby_settings(state &game) {
                                return stored;
                            });
 
-    if (game.lobby.room_name[0] == '\0') {
+    if (game.lobby.room_name.at(0) == '\0') {
         return;
     }
 
@@ -38,7 +38,7 @@ void store_lobby_settings(state &game) {
 
     if (game.lobby.character_index < game.data->characters().size()) {
         game.settings.lobby_character_id =
-            game.data->characters()[game.lobby.character_index].id;
+            game.data->characters().at(game.lobby.character_index).id;
     }
 
     game.settings.nickname = game.nickname_buffer.data();

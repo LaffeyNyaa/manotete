@@ -29,15 +29,22 @@ std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
         offset = 1;
     }
 
-    while (offset + 1 < bytes.size()) {
-        samples.push_back(std::bit_cast<std::int16_t>(core::get_u16_le(
-            reinterpret_cast<const std::uint8_t *>(bytes.data() + offset))));
+    std::string_view rest = bytes.substr(offset);
 
-        offset += 2;
+    while (rest.size() >= 2) {
+        const std::array pair = {
+            static_cast<std::uint8_t>(rest.front()),
+            static_cast<std::uint8_t>(rest.at(1)),
+        };
+
+        samples.push_back(
+            std::bit_cast<std::int16_t>(core::get_u16_le(pair.data())));
+
+        rest = rest.substr(2);
     }
 
-    if (offset < bytes.size()) {
-        state.pending = static_cast<std::uint8_t>(bytes[offset]);
+    if (!rest.empty()) {
+        state.pending = static_cast<std::uint8_t>(rest.front());
         state.has_pending = true;
     }
 

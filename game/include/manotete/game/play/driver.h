@@ -72,7 +72,12 @@ struct bot_history_ref {
     is what lets both feed the same screen. */
 class driver {
   public:
+    driver() = default;
     virtual ~driver() = default;
+    driver(const driver &) = delete;
+    driver &operator=(const driver &) = delete;
+    driver(driver &&) = delete;
+    driver &operator=(driver &&) = delete;
 
     /** The local player watches without playing a character. */
     [[nodiscard]] virtual bool observer_mode() const = 0;

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <span>
 
 namespace manotete::inference::ops {
@@ -25,6 +26,12 @@ int rope_apply(float *x, std::span<const std::int32_t *const> pos,
         static_cast<float *>(arena.alloc(rope_workspace_size(head_dim)));
 
     const int half = head_dim / 2;
+    const auto half_size = static_cast<std::size_t>(half);
+    const std::span<float> cos_sin{cache, static_cast<std::size_t>(head_dim)};
+
+    const std::span<float> cells{x, static_cast<std::size_t>(n_head) *
+                                        static_cast<std::size_t>(seq) *
+                                        static_cast<std::size_t>(head_dim)};
 
     const float theta_scale =
         powf(freq_base, -2.0f / static_cast<float>(head_dim));
@@ -33,40 +40,55 @@ int rope_apply(float *x, std::span<const std::int32_t *const> pos,
         std::array<float, 3> theta{};
 
         for (int c = 0; c < 3; ++c) {
-            theta[c] = static_cast<float>(pos[c][t]);
+            theta.at(c) = static_cast<float>(
+                *std::next(pos.subspan(static_cast<std::size_t>(c), 1).front(),
+                           static_cast<std::ptrdiff_t>(t)));
         }
 
+        const int section_x = sections.subspan(0, 1).front();
+        const int section_y = sections.subspan(1, 1).front();
+
         const std::array<int, 3> bounds = {
-            sections[0],
-            sections[0] + sections[1],
+            section_x,
+            section_x + section_y,
             head_dim / 2,
         };
 
         for (int j = 0; j < half; ++j) {
             int c = 0;
 
-            while (j >= bounds[c]) {
+            while (j >= bounds.at(c)) {
                 ++c;
             }
 
             const std::size_t pair = static_cast<std::size_t>(j) * 2u;
-            cache[pair] = cosf(theta[c]);
-            cache[pair + 1u] = sinf(theta[c]);
-            theta[0] *= theta_scale;
-            theta[1] *= theta_scale;
-            theta[2] *= theta_scale;
+            cos_sin.subspan(pair, 1).front() = cosf(theta.at(c));
+            cos_sin.subspan(pair + 1u, 1).front() = sinf(theta.at(c));
+            theta.at(0) *= theta_scale;
+            theta.at(1) *= theta_scale;
+            theta.at(2) *= theta_scale;
         }
 
         for (int h = 0; h < n_head; ++h) {
-            float *row =
-                x + (((static_cast<std::size_t>(h) * seq) + t) * head_dim);
+            const std::span<float> row = cells.subspan(
+                ((static_cast<std::size_t>(h) * static_cast<std::size_t>(seq)) +
+                 static_cast<std::size_t>(t)) *
+                    static_cast<std::size_t>(head_dim),
+                static_cast<std::size_t>(head_dim));
+
+            const std::span<float> lo = row.subspan(0, half_size);
+            const std::span<float> hi = row.subspan(half_size, half_size);
 
             for (int j = 0; j < half; ++j) {
-                const std::size_t pair = static_cast<std::size_t>(j) * 2u;
-                const float x0 = row[j];
-                const float x1 = row[half + j];
-                row[j] = (x0 * cache[pair]) - (x1 * cache[pair + 1u]);
-                row[half + j] = (x0 * cache[pair + 1u]) + (x1 * cache[pair]);
+                const auto idx = static_cast<std::size_t>(j);
+                const std::size_t pair = idx * 2u;
+                const float x0 = lo.subspan(idx, 1).front();
+                const float x1 = hi.subspan(idx, 1).front();
+                const float c0 = cos_sin.subspan(pair, 1).front();
+                const float c1 = cos_sin.subspan(pair + 1u, 1).front();
+
+                lo.subspan(idx, 1).front() = (x0 * c0) - (x1 * c1);
+                hi.subspan(idx, 1).front() = (x0 * c1) + (x1 * c0);
             }
         }
     }

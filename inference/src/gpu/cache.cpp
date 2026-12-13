@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -18,11 +19,13 @@
 
 namespace manotete::inference::gpu {
 std::uint64_t hash(const hash_input &input) {
-    const auto *bytes = static_cast<const unsigned char *>(input.data);
     std::uint64_t value = input.seed;
 
-    for (std::size_t index = 0; index < input.size; ++index) {
-        value ^= bytes[index];
+    const std::span<const unsigned char> bytes{
+        static_cast<const unsigned char *>(input.data), input.size};
+
+    for (const unsigned char unit : bytes) {
+        value ^= unit;
         value *= 0x100000001b3ull;
     }
 
@@ -100,11 +103,11 @@ bool cache_make_directory(const std::string &path) {
     const std::wstring wide = cache_utf16(path);
 
     for (std::size_t index = 1; index < wide.size(); ++index) {
-        if (wide[index] != L'/' && wide[index] != L'\\') {
+        if (wide.at(index) != L'/' && wide.at(index) != L'\\') {
             continue;
         }
 
-        if (index == 2 && wide[1] == L':') {
+        if (index == 2 && wide.at(1) == L':') {
             continue;
         }
 

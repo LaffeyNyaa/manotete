@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -12,14 +13,9 @@
 
 namespace manotete::game::ui {
 namespace {
-std::size_t buffer_length(const char *data, std::size_t capacity) {
-    std::size_t length = 0;
-
-    while (length < capacity && data[length] != '\0') {
-        ++length;
-    }
-
-    return length;
+std::size_t buffer_length(std::string_view buffer) {
+    const std::size_t terminator = buffer.find('\0');
+    return terminator == std::string_view::npos ? buffer.size() : terminator;
 }
 
 constexpr float back_minimum_width = 146.0f;
@@ -238,7 +234,7 @@ std::string buffer_text(const char *data, std::size_t capacity) {
         return {};
     }
 
-    return {data, buffer_length(data, capacity)};
+    return {data, buffer_length({data, capacity})};
 }
 
 std::string &field_text(std::unordered_map<widget_id, std::string> &texts,
@@ -246,7 +242,7 @@ std::string &field_text(std::unordered_map<widget_id, std::string> &texts,
     std::string &text = texts[id];
 
     if (data != nullptr && capacity > 0) {
-        text.assign(data, buffer_length(data, capacity));
+        text.assign(data, buffer_length({data, capacity}));
     } else {
         text.clear();
     }
@@ -260,8 +256,10 @@ void store_text(char *data, std::size_t capacity, std::string_view value) {
     }
 
     const std::size_t length = std::min(value.size(), capacity - 1);
-    std::copy_n(value.begin(), length, data);
-    data[length] = '\0';
+    const std::span<char> buffer{data, capacity};
+
+    std::copy_n(value.begin(), length, buffer.begin());
+    buffer.subspan(length, 1).front() = '\0';
 }
 
 namespace {

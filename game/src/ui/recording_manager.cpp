@@ -164,7 +164,7 @@ void draw_recording_manager(core::state &game) {
         game.recordings->entries();
 
     const recording::recording_info *selected =
-        state.selected < entries.size() ? &entries[state.selected] : nullptr;
+        state.selected < entries.size() ? &entries.at(state.selected) : nullptr;
 
     const std::string selected_directory =
         selected == nullptr ? std::string{} : selected->directory;

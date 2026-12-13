@@ -24,7 +24,7 @@ TEST_CASE("a character keeps its expression, term and preset lists", "[data]") {
         entry.expression_add("笑", "b.webp");
         entry.expression_remove(0);
         REQUIRE(entry.expressions.size() == 1);
-        REQUIRE(entry.expressions[0].name == "笑");
+        REQUIRE(entry.expressions.at(0).name == "笑");
 
         entry.expressions = {
             {.name = "普通", .sprite = "a.webp"},
@@ -34,8 +34,8 @@ TEST_CASE("a character keeps its expression, term and preset lists", "[data]") {
 
         entry.expression_move(0, 2);
 
-        REQUIRE(entry.expressions[0].name == "笑");
-        REQUIRE(entry.expressions[2].name == "普通");
+        REQUIRE(entry.expressions.at(0).name == "笑");
+        REQUIRE(entry.expressions.at(2).name == "普通");
 
         for (std::size_t index = 0; index < term_capacity; ++index) {
             REQUIRE(entry.term_add() != nullptr);
@@ -50,7 +50,7 @@ TEST_CASE("a character keeps its expression, term and preset lists", "[data]") {
         entry.preset_add()->name = "one";
         entry.preset_add()->name = "two";
         entry.preset_remove(0);
-        REQUIRE(entry.presets[0].name == "two");
+        REQUIRE(entry.presets.at(0).name == "two");
         entry.preset_remove(0);
         entry.preset_remove(0);
         REQUIRE(entry.presets.empty());
@@ -80,15 +80,15 @@ TEST_CASE("a map keeps its scene links and its spawn", "[data]") {
         map value = two_scene_map();
         value.scene_add_adjacent(0, 1);
         value.scene_add_adjacent(0, 1);
-        REQUIRE(value.scenes[0].adjacent.size() == 1);
-        REQUIRE(value.scenes[1].adjacent.size() == 1);
+        REQUIRE(value.scenes.at(0).adjacent.size() == 1);
+        REQUIRE(value.scenes.at(1).adjacent.size() == 1);
         REQUIRE(value.scene_is_adjacent(1, 0));
         value.scene_remove_adjacent(0, 1);
-        REQUIRE(value.scenes[0].adjacent.empty());
-        REQUIRE(value.scenes[1].adjacent.empty());
+        REQUIRE(value.scenes.at(0).adjacent.empty());
+        REQUIRE(value.scenes.at(1).adjacent.empty());
         value.scene_add_adjacent(0, 0);
         value.scene_add_adjacent(0, 5);
-        REQUIRE(value.scenes[0].adjacent.empty());
+        REQUIRE(value.scenes.at(0).adjacent.empty());
 
         value = two_scene_map();
         value.scene_add_adjacent(0, 1);
@@ -98,7 +98,7 @@ TEST_CASE("a map keeps its scene links and its spawn", "[data]") {
 
         REQUIRE(value.scenes.size() == 1);
         REQUIRE(value.spawn_scene == 0);
-        REQUIRE(value.scenes[0].adjacent.empty());
+        REQUIRE(value.scenes.at(0).adjacent.empty());
         value.scene_remove(7);
         REQUIRE(value.scenes.size() == 1);
         value.scene_remove(0);

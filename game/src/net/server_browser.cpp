@@ -388,16 +388,16 @@ rank_server_rows(const std::vector<server_rank> &rows) {
 
     std::ranges::stable_sort(
         order, [&rows](std::size_t left, std::size_t right) {
-            const std::uint32_t left_group = reach_group(rows[left].reach);
-            const std::uint32_t right_group = reach_group(rows[right].reach);
+            const std::uint32_t left_group = reach_group(rows.at(left).reach);
+            const std::uint32_t right_group = reach_group(rows.at(right).reach);
 
             if (left_group != right_group) {
                 return left_group < right_group;
             }
-            if (rows[left].reach == server_reach::Online &&
-                rows[right].reach == server_reach::Online &&
-                rows[left].latency_ms != rows[right].latency_ms) {
-                return rows[left].latency_ms < rows[right].latency_ms;
+            if (rows.at(left).reach == server_reach::Online &&
+                rows.at(right).reach == server_reach::Online &&
+                rows.at(left).latency_ms != rows.at(right).latency_ms) {
+                return rows.at(left).latency_ms < rows.at(right).latency_ms;
             }
             return false;
         });
@@ -482,7 +482,7 @@ std::vector<std::size_t> server_display_order(const core::state &game) {
     for (std::size_t index = 0; index < game.settings.lobby_servers.size();
          ++index) {
         const server_probe_status status =
-            probe_status(game, game.settings.lobby_servers[index].address);
+            probe_status(game, game.settings.lobby_servers.at(index).address);
 
         rows.push_back({
             .index = index,
@@ -499,7 +499,7 @@ std::string server_default_name(const core::state &game, std::size_t index) {
         return {};
     }
 
-    const core::lobby_server &entry = game.settings.lobby_servers[index];
+    const core::lobby_server &entry = game.settings.lobby_servers.at(index);
 
     if (!entry.name.empty()) {
         return entry.name;

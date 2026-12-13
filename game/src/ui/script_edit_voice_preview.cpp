@@ -55,7 +55,7 @@ voice_scene scene_of(core::state &game, std::size_t scene_index) {
         return context;
     }
 
-    const int map_scene = script->scenes[scene_index].map_scene;
+    const int map_scene = script->scenes.at(scene_index).map_scene;
 
     if (map_scene < 0 ||
         static_cast<std::size_t>(map_scene) >= map->scenes.size()) {
@@ -65,7 +65,7 @@ voice_scene scene_of(core::state &game, std::size_t scene_index) {
     context.index = static_cast<int>(scene_index);
 
     context.indoor_echo =
-        map->scenes[static_cast<std::size_t>(map_scene)].indoor_echo;
+        map->scenes.at(static_cast<std::size_t>(map_scene)).indoor_echo;
 
     return context;
 }

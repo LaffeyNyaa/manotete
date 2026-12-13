@@ -1,4 +1,4 @@
-#include <algorithm>
+﻿#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -45,8 +45,9 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
                     request.headers.end());
 
             framed = framed && request.url == "https://api.fish.audio/v1/tts" &&
-                     body["reference_id"] == voice && body["format"] == "pcm" &&
-                     body["sample_rate"] == 44100 && !body.contains("model");
+                     body.at("reference_id") == voice &&
+                     body.at("format") == "pcm" &&
+                     body.at("sample_rate") == 44100 && !body.contains("model");
         }
 
         REQUIRE(framed);

@@ -90,12 +90,12 @@ constexpr comb_tuning indoor_tuning{
 };
 
 float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
-    const float delayed = comb.buffer[comb.cursor];
+    const float delayed = comb.buffer.at(comb.cursor);
 
     comb.damped = flush_denormal((comb.damped * tuning.damping) +
                                  (delayed * (1.0f - tuning.damping)));
 
-    comb.buffer[comb.cursor] =
+    comb.buffer.at(comb.cursor) =
         flush_denormal(input + (comb.damped * tuning.feedback));
 
     comb.cursor =
@@ -105,9 +105,9 @@ float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
 }
 
 float process_allpass(allpass_filter &allpass, float input, float feedback) {
-    const float delayed = allpass.buffer[allpass.cursor];
+    const float delayed = allpass.buffer.at(allpass.cursor);
 
-    allpass.buffer[allpass.cursor] =
+    allpass.buffer.at(allpass.cursor) =
         flush_denormal(input + (delayed * feedback));
 
     allpass.cursor =
@@ -194,9 +194,9 @@ struct voice_reverb::impl {
     }
 
     float process_indoor_echo(float input) {
-        const float delayed = indoor_echo_line[indoor_echo_cursor];
+        const float delayed = indoor_echo_line.at(indoor_echo_cursor);
 
-        indoor_echo_line[indoor_echo_cursor] =
+        indoor_echo_line.at(indoor_echo_cursor) =
             flush_denormal(input + (delayed * indoor_echo_feedback));
 
         indoor_echo_cursor = indoor_echo_cursor + 1u == indoor_echo_line.size()
@@ -273,7 +273,7 @@ float voice_reverb::send(float sample, reverb_send mode, wall_filter &filter,
 void voice_reverb::frame(const stereo_frame &stereo) {
     const float wet = impl_->process_wall() + impl_->process_indoor();
 
-    stereo.left += wet;
-    stereo.right += wet;
+    *stereo.left += wet;
+    *stereo.right += wet;
 }
 } // namespace manotete::engine::media

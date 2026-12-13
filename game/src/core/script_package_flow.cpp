@@ -102,7 +102,7 @@ void export_script_package(core::state &game, const std::string &path) {
     script_package_job *raw = job.get();
     const data::store *store = game.data.get();
     raw->path = path;
-    raw->document = game.data->scripts()[index];
+    raw->document = game.data->scripts().at(index);
     game.script_package = std::move(job);
     game.package_export_busy = true;
 

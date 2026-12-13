@@ -123,7 +123,7 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
 
     std::size_t end = context.size();
 
-    while (end > 0 && context[end - 1].ordinal >= request.before_ordinal) {
+    while (end > 0 && context.at(end - 1).ordinal >= request.before_ordinal) {
         --end;
     }
 
@@ -131,7 +131,7 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
     const std::size_t begin = end > count ? end - count : 0;
 
     for (std::size_t index = begin; index < end; ++index) {
-        const bot_context_entry &entry = context[index];
+        const bot_context_entry &entry = context.at(index);
 
         message_bot_entry message{};
         message.player_id = bot->player_id;

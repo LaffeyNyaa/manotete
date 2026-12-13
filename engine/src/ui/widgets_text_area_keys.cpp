@@ -31,8 +31,8 @@ using text_detail::text_row_position;
     length. */
 /** The offset of the word boundary left of the caret. */
 std::size_t left_control_offset(const text_area_session &session) {
-    const std::size_t caret = session.state.caret;
-    const std::string &text = session.text;
+    const std::size_t caret = session.state->caret;
+    const std::string &text = (*session.text);
 
     if (caret == 0) {
         return 0;
@@ -51,20 +51,20 @@ std::size_t left_control_offset(const text_area_session &session) {
 /** The offset one character left, crossing into the row above. */
 std::size_t left_caret_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
-    const std::string &text = session.text;
+    const std::string &text = (*session.text);
 
     const text_row_position position =
-        text_row_at(*layout, text, session.state.caret);
+        text_row_at(*layout, text, session.state->caret);
 
     if (position.column > 0) {
         return text_offset_at(
             *layout, text, position.row,
-            utf8_previous(layout->lines[position.row], position.column));
+            utf8_previous(layout->lines.at(position.row), position.column));
     }
 
     if (position.row > 0) {
         return text_offset_at(*layout, text, position.row - 1,
-                              layout->lines[position.row - 1].size());
+                              layout->lines.at(position.row - 1).size());
     }
 
     return 0;
@@ -72,8 +72,8 @@ std::size_t left_caret_offset(const text_area_session &session) {
 
 /** The offset of the word boundary right of the caret. */
 std::size_t right_control_offset(const text_area_session &session) {
-    const std::size_t caret = session.state.caret;
-    const std::string &text = session.text;
+    const std::size_t caret = session.state->caret;
+    const std::string &text = (*session.text);
 
     std::size_t newline = text.find('\n', caret);
 
@@ -87,12 +87,12 @@ std::size_t right_control_offset(const text_area_session &session) {
 /** The offset one character right, crossing into the row below. */
 std::size_t right_caret_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
-    const std::string &text = session.text;
+    const std::string &text = (*session.text);
 
     const text_row_position position =
-        text_row_at(*layout, text, session.state.caret);
+        text_row_at(*layout, text, session.state->caret);
 
-    const std::string &row_text = layout->lines[position.row];
+    const std::string &row_text = layout->lines.at(position.row);
 
     if (position.column < row_text.size()) {
         return text_offset_at(*layout, text, position.row,
@@ -111,9 +111,9 @@ std::size_t home_row_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
 
     const std::size_t row =
-        text_row_at(*layout, session.text, session.state.caret).row;
+        text_row_at(*layout, (*session.text), session.state->caret).row;
 
-    return text_offset_at(*layout, session.text, row, 0);
+    return text_offset_at(*layout, (*session.text), row, 0);
 }
 
 /** The offset of the row end under the caret. */
@@ -121,21 +121,21 @@ std::size_t end_row_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
 
     const std::size_t row =
-        text_row_at(*layout, session.text, session.state.caret).row;
+        text_row_at(*layout, (*session.text), session.state->caret).row;
 
-    return text_offset_at(*layout, session.text, row,
-                          layout->lines[row].size());
+    return text_offset_at(*layout, (*session.text), row,
+                          layout->lines.at(row).size());
 }
 
 /** Moves the caret one row up or down, keeping the horizontal position so it
     stays near its old place across wrapped rows of a different length. */
 void move_caret_vertically(text_area_session &session, bool up, bool extend) {
-    frame_state &frame = session.frame;
+    frame_state &frame = (*session.frame);
     const auto layout = text_area_layout(session);
-    const std::string &text = session.text;
+    const std::string &text = (*session.text);
 
     const text_row_position position =
-        text_row_at(*layout, text, session.state.caret);
+        text_row_at(*layout, text, session.state->caret);
 
     std::size_t target = position.row;
 
@@ -150,10 +150,10 @@ void move_caret_vertically(text_area_session &session, bool up, bool extend) {
     }
 
     const float column = frame.text->caret_offset(
-        layout->lines[position.row], session.style, position.column);
+        layout->lines.at(position.row), session.style, position.column);
 
-    const std::size_t target_column =
-        frame.text->caret_index(layout->lines[target], session.style, column);
+    const std::size_t target_column = frame.text->caret_index(
+        layout->lines.at(target), session.style, column);
 
     text_area_move_to(
         session, text_offset_at(*layout, text, target, target_column), extend);
@@ -165,7 +165,7 @@ void key_backspace(text_area_session &session) {
         return;
     }
 
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
 
     if (state.caret == 0) {
         return;
@@ -173,7 +173,7 @@ void key_backspace(text_area_session &session) {
 
     text_area_record(session);
 
-    if (erase_previous_codepoint(session.text, state)) {
+    if (erase_previous_codepoint((*session.text), state)) {
         session.result.changed = true;
         session.moved = true;
     }
@@ -185,15 +185,15 @@ void key_delete(text_area_session &session) {
         return;
     }
 
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
 
-    if (state.caret >= session.text.size()) {
+    if (state.caret >= session.text->size()) {
         return;
     }
 
     text_area_record(session);
 
-    if (erase_next_codepoint(session.text, state.caret)) {
+    if (erase_next_codepoint((*session.text), state.caret)) {
         session.result.changed = true;
         session.moved = true;
     }
@@ -210,13 +210,13 @@ void insert_typed_text(text_area_session &session, std::string_view incoming) {
 }
 
 void key_select_all(text_area_session &session) {
-    select_all(session.text, session.state);
+    select_all((*session.text), (*session.state));
     session.moved = true;
 }
 
 void key_copy_or_cut(text_area_session &session, bool cut) {
-    if (!copy_selection(session.text, session.state.caret,
-                        session.state.anchor)) {
+    if (!copy_selection((*session.text), session.state->caret,
+                        session.state->anchor)) {
         return;
     }
 
@@ -236,7 +236,7 @@ void key_paste(text_area_session &session) {
 }
 
 void key_undo(text_area_session &session) {
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
 
     if (!text_area_history_synced(session) || state.undo.empty()) {
         return;
@@ -246,7 +246,7 @@ void key_undo(text_area_session &session) {
 }
 
 void key_redo(text_area_session &session) {
-    widget_state &state = session.state;
+    widget_state &state = (*session.state);
 
     if (!text_area_history_synced(session) || state.redo.empty()) {
         return;
@@ -283,7 +283,7 @@ void move_for_key(text_area_session &session, const key_event &key) {
         break;
     case SDLK_END:
         text_area_move_to(
-            session, control ? session.text.size() : end_row_offset(session),
+            session, control ? session.text->size() : end_row_offset(session),
             extend);
 
         break;
@@ -329,7 +329,7 @@ void handle_text_area_keys(text_area_session &session) {
         return;
     }
 
-    frame_state &frame = session.frame;
+    frame_state &frame = (*session.frame);
 
     session.result.focused = true;
 

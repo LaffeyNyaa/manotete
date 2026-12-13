@@ -71,7 +71,7 @@ void collect_line_assets(const script_line &line, const map *bound_map,
         const std::size_t music = bound_map->music_index(line.music_id);
 
         if (music != SIZE_MAX) {
-            collector.add(bound_map->musics[music].rel);
+            collector.add(bound_map->musics.at(music).rel);
         }
     }
 
@@ -104,7 +104,7 @@ void script_document::scene_move(std::size_t from, std::size_t to) {
         return;
     }
 
-    script_scene_entry moved = std::move(scenes[from]);
+    script_scene_entry moved = std::move(scenes.at(from));
     scenes.erase(scenes.begin() + static_cast<long>(from));
     scenes.insert(scenes.begin() + static_cast<long>(to), std::move(moved));
 }
@@ -116,8 +116,8 @@ int script_document::line_add(std::size_t scene_index, std::string text) {
 
     script_line line;
     line.text = std::move(text);
-    scenes[scene_index].lines.push_back(std::move(line));
-    return static_cast<int>(scenes[scene_index].lines.size() - 1);
+    scenes.at(scene_index).lines.push_back(std::move(line));
+    return static_cast<int>(scenes.at(scene_index).lines.size() - 1);
 }
 
 void script_document::line_remove(const line_ref &line) {
@@ -125,7 +125,7 @@ void script_document::line_remove(const line_ref &line) {
         return;
     }
 
-    std::vector<script_line> &lines = scenes[line.scene].lines;
+    std::vector<script_line> &lines = scenes.at(line.scene).lines;
 
     if (line.line >= lines.size()) {
         return;
@@ -139,13 +139,13 @@ void script_document::line_move(const line_ref &from, std::size_t to) {
         return;
     }
 
-    std::vector<script_line> &lines = scenes[from.scene].lines;
+    std::vector<script_line> &lines = scenes.at(from.scene).lines;
 
     if (from.line >= lines.size() || to >= lines.size() || from.line == to) {
         return;
     }
 
-    script_line moved = std::move(lines[from.line]);
+    script_line moved = std::move(lines.at(from.line));
     lines.erase(lines.begin() + static_cast<long>(from.line));
     lines.insert(lines.begin() + static_cast<long>(to), std::move(moved));
 }
@@ -162,7 +162,7 @@ bool script_name_available(const store &data, std::string_view name,
 
     for (std::size_t index = 0; index < scripts.size(); ++index) {
         if (index != skip_index &&
-            name_folded(scripts[index].name) == candidate) {
+            name_folded(scripts.at(index).name) == candidate) {
             return false;
         }
     }
@@ -190,7 +190,7 @@ std::vector<std::string> script_assets(const script_document &script,
             static_cast<std::size_t>(entry.map_scene) <
                 bound_map->scenes.size()) {
             collector.add(
-                bound_map->scenes[static_cast<std::size_t>(entry.map_scene)]
+                bound_map->scenes.at(static_cast<std::size_t>(entry.map_scene))
                     .image);
         }
 

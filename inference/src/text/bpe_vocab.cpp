@@ -44,7 +44,7 @@ std::string_view bpe_vocab::text(std::uint32_t id) const {
         return {};
     }
 
-    return impl_->state.tokens[id].text;
+    return impl_->state.tokens.at(id).text;
 }
 
 bool bpe_vocab::is_control(std::uint32_t id) const {
@@ -52,7 +52,7 @@ bool bpe_vocab::is_control(std::uint32_t id) const {
         return false;
     }
 
-    return (impl_->state.tokens[id].attr &
+    return (impl_->state.tokens.at(id).attr &
             (token_attr_control | token_attr_unknown)) != 0u;
 }
 

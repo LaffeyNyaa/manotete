@@ -4,9 +4,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstring>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -48,35 +48,40 @@ struct attention_query_shape {
 void attention_row(const attention_qkv_rows &rows,
                    const attention_kv_view &view, float scale,
                    const attention_row_writes &writes) {
-    const float *q = rows.q;
-    const float *k = rows.k;
-    const float *v = rows.v;
-    const std::size_t kv_row_stride = view.kv_row_stride;
-    const int kv_len = view.kv_len;
-    const int head_dim = view.head_dim;
-    float *out = writes.out;
-    float *scores = writes.scores;
+    const auto dim = static_cast<std::size_t>(view.head_dim);
+    const auto len = static_cast<std::size_t>(view.kv_len);
+    const auto stride = view.kv_row_stride;
 
-    for (int p = 0; p < kv_len; ++p) {
-        const float *krow = k + (p * kv_row_stride);
+    const std::span<const float> q{rows.q, dim};
+    const std::span<const float> k{rows.k, len * stride};
+    const std::span<const float> v{rows.v, len * stride};
+    const std::span<float> out{writes.out, dim};
+    const std::span<float> scores{writes.scores, len};
+
+    for (std::size_t p = 0; p != len; ++p) {
+        const std::span<const float> krow = k.subspan(p * stride, dim);
+        auto qc = q.begin();
+        auto kc = krow.begin();
         float a = 0.0f;
 
-        for (int d = 0; d < head_dim; ++d) {
-            a += q[d] * krow[d];
+        while (kc != krow.end()) {
+            a += *qc++ * *kc++;
         }
 
-        scores[p] = a * scale;
+        scores.subspan(p, 1).front() = a * scale;
     }
 
-    softmax(scores, kv_len);
-    fill(out, fill_request{.value = 0.0f, .count = head_dim});
+    softmax(scores.data(), view.kv_len);
+    fill(out.data(), fill_request{.value = 0.0f, .count = view.head_dim});
 
-    for (int p = 0; p < kv_len; ++p) {
-        const float w = scores[p];
-        const float *vrow = v + (p * kv_row_stride);
+    for (std::size_t p = 0; p != len; ++p) {
+        const float w = scores.subspan(p, 1).front();
+        const std::span<const float> vrow = v.subspan(p * stride, dim);
+        auto vc = vrow.begin();
+        auto oc = out.begin();
 
-        for (int d = 0; d < head_dim; ++d) {
-            out[d] += w * vrow[d];
+        while (vc != vrow.end()) {
+            *oc++ += w * *vc++;
         }
     }
 }
@@ -86,40 +91,47 @@ float fa_f16(float value) { return fp16_to_fp32(fp32_to_fp16(value)); }
 void attention_row_fa(const attention_qkv_rows &rows,
                       const attention_kv_view &view, float scale,
                       const attention_fa_writes &writes) {
-    const float *q = rows.q;
-    const float *k = rows.k;
-    const float *v = rows.v;
-    const std::size_t kv_row_stride = view.kv_row_stride;
-    const int kv_len = view.kv_len;
-    const int head_dim = view.head_dim;
-    float *qs = writes.qs;
-    float *out = writes.out;
+    const auto dim = static_cast<std::size_t>(view.head_dim);
+    const auto len = static_cast<std::size_t>(view.kv_len);
+    const auto stride = view.kv_row_stride;
+
+    const std::span<const float> q{rows.q, dim};
+    const std::span<const float> k{rows.k, len * stride};
+    const std::span<const float> v{rows.v, len * stride};
+    const std::span<float> qs{writes.qs, dim};
+    const std::span<float> out{writes.out, dim};
 
     float m = fa_init_max;
     float l = 0.0f;
     std::array<float, fa_block> p{};
 
-    for (int d = 0; d < head_dim; ++d) {
-        qs[d] = fa_f16(q[d] * scale);
-        out[d] = 0.0f;
-    }
+    std::ranges::transform(
+        q, qs.begin(), [scale](float value) { return fa_f16(value * scale); });
 
-    for (int base = 0; base < kv_len; base += fa_block) {
-        const int end = base + fa_block < kv_len ? base + fa_block : kv_len;
+    std::ranges::fill(out, 0.0f);
+
+    for (int base = 0; base < view.kv_len; base += fa_block) {
+        const int end =
+            base + fa_block < view.kv_len ? base + fa_block : view.kv_len;
+
         const int count = end - base;
         float rowmax = fa_init_max;
 
         for (int c = 0; c < count; ++c) {
-            const float *krow =
-                k + (static_cast<std::size_t>(base + c) * kv_row_stride);
+            const std::span<const float> krow = k.subspan(
+                (static_cast<std::size_t>(base) + static_cast<std::size_t>(c)) *
+                    stride,
+                dim);
 
+            auto qc = qs.begin();
+            auto kc = krow.begin();
             float a = 0.0f;
 
-            for (int d = 0; d < head_dim; ++d) {
-                a += qs[d] * fa_f16(krow[d]);
+            while (kc != krow.end()) {
+                a += *qc++ * fa_f16(*kc++);
             }
 
-            p[c] = a;
+            p.at(c) = a;
 
             rowmax = std::max(rowmax, a);
         }
@@ -130,32 +142,34 @@ void attention_row_fa(const attention_qkv_rows &rows,
         const float em = std::exp(mold - m);
         l *= em;
 
-        for (int d = 0; d < head_dim; ++d) {
-            out[d] *= em;
+        std::ranges::transform(out, out.begin(),
+                               [em](float value) { return value * em; });
+
+        for (int c = 0; c < count; ++c) {
+            p.at(c) = fa_f16(std::exp(p.at(c) - m));
+            l += p.at(c);
         }
 
         for (int c = 0; c < count; ++c) {
-            p[c] = fa_f16(std::exp(p[c] - m));
-            l += p[c];
-        }
+            const std::span<const float> vrow = v.subspan(
+                (static_cast<std::size_t>(base) + static_cast<std::size_t>(c)) *
+                    stride,
+                dim);
 
-        for (int c = 0; c < count; ++c) {
-            const float *vrow =
-                v + (static_cast<std::size_t>(base + c) * kv_row_stride);
+            const float w = p.at(c);
+            auto vc = vrow.begin();
+            auto oc = out.begin();
 
-            const float w = p[c];
-
-            for (int d = 0; d < head_dim; ++d) {
-                out[d] += w * fa_f16(vrow[d]);
+            while (vc != vrow.end()) {
+                *oc++ += w * fa_f16(*vc++);
             }
         }
     }
 
     const float lrcp = l == 0.0f ? 0.0f : 1.0f / l;
 
-    for (int d = 0; d < head_dim; ++d) {
-        out[d] *= lrcp;
-    }
+    std::ranges::transform(out, out.begin(),
+                           [lrcp](float value) { return value * lrcp; });
 }
 } // namespace
 
@@ -217,24 +231,32 @@ int kv_cache::append(const float *k, const float *v, int seq) {
     }
 
     const auto head_dim = static_cast<std::size_t>(cache.head_dim);
+    const auto heads = static_cast<std::size_t>(cache.n_kv_head);
+    const auto rows = static_cast<std::size_t>(seq);
+
+    const std::span<const float> k_rows{k, heads * rows * head_dim};
+    const std::span<const float> v_rows{v, heads * rows * head_dim};
+    const std::span<float> k_cache{cache.k};
+    const std::span<float> v_cache{cache.v};
 
     for (int h = 0; h < cache.n_kv_head; ++h) {
         for (int t = 0; t < seq; ++t) {
-            std::memcpy(
-                cache.k.data() +
-                    (((static_cast<std::size_t>(h) * cache.max_seq) +
-                      static_cast<std::size_t>(cache.n_kv + t)) *
-                     head_dim),
-                k + (((static_cast<std::size_t>(h) * seq) + t) * head_dim),
-                head_dim * sizeof(float));
+            const std::size_t src_index =
+                ((static_cast<std::size_t>(h) * rows) +
+                 static_cast<std::size_t>(t)) *
+                head_dim;
 
-            std::memcpy(
-                cache.v.data() +
-                    (((static_cast<std::size_t>(h) * cache.max_seq) +
-                      static_cast<std::size_t>(cache.n_kv + t)) *
-                     head_dim),
-                v + (((static_cast<std::size_t>(h) * seq) + t) * head_dim),
-                head_dim * sizeof(float));
+            const std::size_t dst_index =
+                ((static_cast<std::size_t>(h) *
+                  static_cast<std::size_t>(cache.max_seq)) +
+                 static_cast<std::size_t>(cache.n_kv + t)) *
+                head_dim;
+
+            std::ranges::copy(k_rows.subspan(src_index, head_dim),
+                              k_cache.subspan(dst_index, head_dim).begin());
+
+            std::ranges::copy(v_rows.subspan(src_index, head_dim),
+                              v_cache.subspan(dst_index, head_dim).begin());
         }
     }
 
@@ -271,8 +293,8 @@ struct attention_kv_plan {
     std::size_t head_stride;
     std::size_t kv_head_stride;
     int kv_base;
-    const float *k;
-    const float *v;
+    std::span<const float> k;
+    std::span<const float> v;
 };
 
 bool attention_kv_shape_valid(const kv_cache &cache, const float *q,
@@ -289,6 +311,10 @@ void attention_kv_plan_for(const kv_cache &cache,
     const int n_q_head = shape.n_q_head;
     const int seq_q = shape.seq_q;
 
+    const auto cache_count = static_cast<std::size_t>(cache.n_kv_head()) *
+                             static_cast<std::size_t>(cache.max_seq()) *
+                             static_cast<std::size_t>(cache.head_dim());
+
     plan.head_dim = cache.head_dim();
     plan.scale = 1.0f / std::sqrt(static_cast<float>(plan.head_dim));
     plan.group = n_q_head / cache.n_kv_head();
@@ -298,8 +324,8 @@ void attention_kv_plan_for(const kv_cache &cache,
         static_cast<std::size_t>(cache.max_seq()) * plan.head_dim;
 
     plan.kv_base = cache.n_kv() - seq_q;
-    plan.k = cache.k();
-    plan.v = cache.v();
+    plan.k = {cache.k(), cache_count};
+    plan.v = {cache.v(), cache_count};
 }
 
 template <typename row_fn>
@@ -308,21 +334,31 @@ void attention_kv_rows(const float *q, const attention_query_shape &shape,
     const int n_q_head = shape.n_q_head;
     const int seq_q = shape.seq_q;
 
+    const auto count = static_cast<std::size_t>(n_q_head) *
+                       static_cast<std::size_t>(seq_q) *
+                       static_cast<std::size_t>(plan.head_dim);
+
+    const std::span<const float> q_cells{q, count};
+    const std::span<float> out_cells{out, count};
+
     for (int h = 0; h < n_q_head; ++h) {
         const int kv_h = h / plan.group;
 
-        const float *kh =
-            plan.k + (static_cast<std::size_t>(kv_h) * plan.kv_head_stride);
+        const std::span<const float> kh = plan.k.subspan(
+            static_cast<std::size_t>(kv_h) * plan.kv_head_stride);
 
-        const float *vh =
-            plan.v + (static_cast<std::size_t>(kv_h) * plan.kv_head_stride);
+        const std::span<const float> vh = plan.v.subspan(
+            static_cast<std::size_t>(kv_h) * plan.kv_head_stride);
 
         for (int t = 0; t < seq_q; ++t) {
             const std::size_t offset =
                 (static_cast<std::size_t>(h) * plan.head_stride) +
                 (static_cast<std::size_t>(t) * plan.head_dim);
 
-            row(q + offset, kh, vh, plan.kv_base + t + 1, out + offset);
+            const auto width = static_cast<std::size_t>(plan.head_dim);
+
+            row(q_cells.subspan(offset, width).data(), kh.data(), vh.data(),
+                plan.kv_base + t + 1, out_cells.subspan(offset, width).data());
         }
     }
 }
@@ -338,7 +374,7 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
         arena.alloc(static_cast<std::size_t>(cache.n_kv()) * sizeof(float)));
 
     const attention_query_shape shape{.n_q_head = n_q_head, .seq_q = seq_q};
-    attention_kv_plan plan;
+    attention_kv_plan plan{};
     attention_kv_plan_for(cache, shape, plan);
 
     attention_kv_rows(
@@ -371,7 +407,7 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
         static_cast<std::size_t>(cache.head_dim()) * sizeof(float)));
 
     const attention_query_shape shape{.n_q_head = n_q_head, .seq_q = seq_q};
-    attention_kv_plan plan;
+    attention_kv_plan plan{};
     attention_kv_plan_for(cache, shape, plan);
 
     attention_kv_rows(

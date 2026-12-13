@@ -1,14 +1,11 @@
 #include "manotete/game/ui/error_report.h"
 
-#include <algorithm>
-#include <cstddef>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
-
-#include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
@@ -21,19 +18,12 @@ using engine::platform::file::file_failure;
 using engine::platform::file::file_operation;
 
 std::string format_path(std::string_view text, const std::string &path) {
-    const std::string format{text};
-    std::string buffer(text.size() + path.size() + 1, '\0');
-
-    const int written = SDL_snprintf(buffer.data(), buffer.size(),
-                                     format.c_str(), path.c_str());
-
-    // The buffer keeps its zero padding beyond the terminator, so a plain copy
-    // would embed it; resize to what the format actually produced.
-    std::size_t length = written < 0 ? 0 : static_cast<std::size_t>(written);
-    length = std::min(length, buffer.size() - 1);
-    buffer.resize(length);
-
-    return buffer;
+    try {
+        return std::vformat(text, std::make_format_args(path));
+    } catch (const std::format_error &) {
+        // A template without a usable placeholder still shows its own text.
+        return std::string{text};
+    }
 }
 
 std::string_view failure_message_key(file_operation operation) {

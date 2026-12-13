@@ -50,13 +50,13 @@ struct row_state {
 int find_row(std::vector<row_state> &rows, int index) {
     int root = index;
 
-    while (rows[root].parent != root) {
-        root = rows[root].parent;
+    while (rows.at(root).parent != root) {
+        root = rows.at(root).parent;
     }
 
-    while (rows[index].parent != root) {
-        const int next = rows[index].parent;
-        rows[index].parent = root;
+    while (rows.at(index).parent != root) {
+        const int next = rows.at(index).parent;
+        rows.at(index).parent = root;
         index = next;
     }
 
@@ -74,7 +74,7 @@ row_layout build_rows(const std::vector<link_card> &cards,
     std::vector<int> indices;
 
     for (std::size_t i = 0; i < cards.size(); ++i) {
-        if (participating[i]) {
+        if (participating.at(i)) {
             indices.push_back(static_cast<int>(i));
         }
     }
@@ -84,18 +84,19 @@ row_layout build_rows(const std::vector<link_card> &cards,
     layout.card_rows.assign(cards.size(), -1);
 
     for (std::size_t i = 0; i < indices.size(); ++i) {
-        const link_card &card = cards[indices[i]];
-        rows[i].parent = static_cast<int>(i);
-        rows[i].top = card.y;
-        rows[i].bottom = bottom(card);
-        rows[i].centre = centre_y(card);
-        layout.card_rows[indices[i]] = static_cast<int>(i);
+        const link_card &card = cards.at(indices.at(i));
+        rows.at(i).parent = static_cast<int>(i);
+        rows.at(i).top = card.y;
+        rows.at(i).bottom = bottom(card);
+        rows.at(i).centre = centre_y(card);
+        layout.card_rows.at(indices.at(i)) = static_cast<int>(i);
     }
 
     for (std::size_t i = 0; i < indices.size(); ++i) {
         for (std::size_t j = i + 1; j < indices.size(); ++j) {
-            if (vertical_gap(cards[indices[i]], cards[indices[j]]) < 0.0f) {
-                rows[find_row(rows, static_cast<int>(j))].parent =
+            if (vertical_gap(cards.at(indices.at(i)), cards.at(indices.at(j))) <
+                0.0f) {
+                rows.at(find_row(rows, static_cast<int>(j))).parent =
                     find_row(rows, static_cast<int>(i));
             }
         }
@@ -107,27 +108,29 @@ row_layout build_rows(const std::vector<link_card> &cards,
     std::vector<float> centres(rows.size(), 0.0f);
 
     for (std::size_t i = 0; i < indices.size(); ++i) {
-        const link_card &card = cards[indices[i]];
+        const link_card &card = cards.at(indices.at(i));
         const int root = find_row(rows, static_cast<int>(i));
-        layout.card_rows[indices[i]] = root;
+        layout.card_rows.at(indices.at(i)) = root;
 
-        if (counts[root] == 0) {
-            tops[root] = card.y;
-            bottoms[root] = bottom(card);
+        if (counts.at(root) == 0) {
+            tops.at(root) = card.y;
+            bottoms.at(root) = bottom(card);
         } else {
-            tops[root] = std::min(tops[root], card.y);
-            bottoms[root] = std::max(bottoms[root], bottom(card));
+            tops.at(root) = std::min(tops.at(root), card.y);
+            bottoms.at(root) = std::max(bottoms.at(root), bottom(card));
         }
 
-        centres[root] += centre_y(card);
-        ++counts[root];
+        centres.at(root) += centre_y(card);
+        ++counts.at(root);
     }
 
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        if (counts[i] > 0) {
-            rows[i].top = tops[i];
-            rows[i].bottom = bottoms[i];
-            rows[i].centre = centres[i] / static_cast<float>(counts[i]);
+        if (counts.at(i) > 0) {
+            rows.at(i).top = tops.at(i);
+            rows.at(i).bottom = bottoms.at(i);
+
+            rows.at(i).centre =
+                centres.at(i) / static_cast<float>(counts.at(i));
         }
     }
 
@@ -234,9 +237,9 @@ bool immediately_above(const std::vector<row_state> &rows, int candidate,
     return std::ranges::none_of(
         std::views::iota(std::size_t{0}, rows.size()),
         [&rows, candidate_centre, upper_centre](std::size_t index) {
-            return std::cmp_equal(rows[index].parent, index) &&
-                   rows[index].centre > candidate_centre &&
-                   rows[index].centre < upper_centre;
+            return std::cmp_equal(rows.at(index).parent, index) &&
+                   rows.at(index).centre > candidate_centre &&
+                   rows.at(index).centre < upper_centre;
         });
 }
 
@@ -280,8 +283,8 @@ bool path_clears_cards(const std::vector<link_anchor> &points,
         [&points, &obstacles](std::size_t index) {
             return std::ranges::any_of(
                 obstacles, [&points, index](const link_card &card) {
-                    return segment_hits_card(points[index - 1], points[index],
-                                             card);
+                    return segment_hits_card(points.at(index - 1),
+                                             points.at(index), card);
                 });
         });
 }
@@ -292,7 +295,7 @@ void append_anchor(link_route &route, const link_anchor &point) {
     }
 
     if (route.points.size() >= 2) {
-        const link_anchor &previous = route.points[route.points.size() - 2];
+        const link_anchor &previous = route.points.at(route.points.size() - 2);
         const link_anchor &last = route.points.back();
 
         const bool vertical =
@@ -363,8 +366,9 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
                 float cost = 0.0f;
 
                 for (std::size_t i = 1; i < candidate.size(); ++i) {
-                    cost += std::abs(candidate[i].x - candidate[i - 1].x) +
-                            std::abs(candidate[i].y - candidate[i - 1].y);
+                    cost +=
+                        std::abs(candidate.at(i).x - candidate.at(i - 1).x) +
+                        std::abs(candidate.at(i).y - candidate.at(i - 1).y);
                 }
 
                 if (cost < best_cost &&
@@ -386,8 +390,9 @@ std::vector<link_card> route_obstacles(const std::vector<link_card> &cards,
     obstacles.reserve(cards.size());
 
     for (std::size_t i = 0; i < cards.size(); ++i) {
-        if (i != from && i != to && (cards[i].visible || cards[i].ghost)) {
-            obstacles.push_back(cards[i]);
+        if (i != from && i != to &&
+            (cards.at(i).visible || cards.at(i).ghost)) {
+            obstacles.push_back(cards.at(i));
         }
     }
 
@@ -532,7 +537,7 @@ bool apply_hop(link_route &route, std::vector<link_anchor> &original,
     }
 
     append_detour(route, *hop);
-    original[i].x = hop->back().x;
+    original.at(i).x = hop->back().x;
 
     return true;
 }
@@ -546,7 +551,7 @@ bool corner_route(link_route &route, const std::vector<link_anchor> &original,
         return false;
     }
 
-    const link_anchor &next = original[i + 1];
+    const link_anchor &next = original.at(i + 1);
 
     if ((end.x == next.x) == (end.y == next.y)) {
         return false;
@@ -578,8 +583,8 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
     route.points.push_back(original.front());
 
     for (std::size_t i = 1; i < original.size(); ++i) {
-        link_anchor start = original[i - 1];
-        const link_anchor end = original[i];
+        link_anchor start = original.at(i - 1);
+        const link_anchor end = original.at(i);
         std::vector<link_card> hit;
 
         std::ranges::copy_if(obstacles, std::back_inserter(hit),
@@ -599,7 +604,7 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
         const float shift = direction * lead;
 
         const bool early = !horizontal && i + 1 < original.size() &&
-                           original[i + 1].y == end.y;
+                           original.at(i + 1).y == end.y;
 
         if (early &&
             apply_hop(route, original, i, start, end, shift, hit, obstacles)) {
@@ -653,13 +658,13 @@ void collect_pair_stats(const std::vector<link_card> &cards,
 
     for (const link_request &request : requests) {
         if (request.from >= cards.size() || request.to >= cards.size() ||
-            layout.card_rows[request.from] < 0 ||
-            layout.card_rows[request.to] < 0) {
+            layout.card_rows.at(request.from) < 0 ||
+            layout.card_rows.at(request.to) < 0) {
             continue;
         }
 
-        const int from_row = layout.card_rows[request.from];
-        const int to_row = layout.card_rows[request.to];
+        const int from_row = layout.card_rows.at(request.from);
+        const int to_row = layout.card_rows.at(request.to);
 
         if (from_row == to_row) {
             continue;
@@ -673,10 +678,10 @@ void collect_pair_stats(const std::vector<link_card> &cards,
         ++stats.counts[pair];
         ++stats.branches[{upper_index, pair.second}];
 
-        const link_card &upper = cards[upper_index];
+        const link_card &upper = cards.at(upper_index);
 
         const link_card &lower =
-            cards[upper_index == request.from ? request.to : request.from];
+            cards.at(upper_index == request.from ? request.to : request.from);
 
         if (centre_x(upper) == centre_x(lower)) {
             ++stats.vertical[pair];
@@ -694,10 +699,10 @@ link_route cross_row_route(const std::vector<link_card> &cards,
                            const link_request &request,
                            const row_layout &layout, pair_stats &stats) {
     const std::vector<row_state> &rows = layout.rows;
-    const link_card &from = cards[request.from];
-    const link_card &to = cards[request.to];
-    const int from_row = layout.card_rows[request.from];
-    const int to_row = layout.card_rows[request.to];
+    const link_card &from = cards.at(request.from);
+    const link_card &to = cards.at(request.to);
+    const int from_row = layout.card_rows.at(request.from);
+    const int to_row = layout.card_rows.at(request.to);
 
     const row_pair pair = oriented_pair(rows, from_row, to_row);
     const bool from_upper = pair.first == from_row;
@@ -747,12 +752,12 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
             continue;
         }
 
-        const link_card &from = cards[request.from];
-        const link_card &to = cards[request.to];
+        const link_card &from = cards.at(request.from);
+        const link_card &to = cards.at(request.to);
 
         if ((from.visible || from.ghost) && (to.visible || to.ghost)) {
-            participating[request.from] = true;
-            participating[request.to] = true;
+            participating.at(request.from) = true;
+            participating.at(request.to) = true;
         }
     }
 
@@ -765,15 +770,15 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
 
     for (const link_request &request : requests) {
         if (request.from >= cards.size() || request.to >= cards.size() ||
-            layout.card_rows[request.from] < 0 ||
-            layout.card_rows[request.to] < 0) {
+            layout.card_rows.at(request.from) < 0 ||
+            layout.card_rows.at(request.to) < 0) {
             continue;
         }
 
-        const link_card &from = cards[request.from];
-        const link_card &to = cards[request.to];
-        const int from_row = layout.card_rows[request.from];
-        const int to_row = layout.card_rows[request.to];
+        const link_card &from = cards.at(request.from);
+        const link_card &to = cards.at(request.to);
+        const int from_row = layout.card_rows.at(request.from);
+        const int to_row = layout.card_rows.at(request.to);
 
         link_route route = from_row == to_row
                                ? direct_route(from, to, request.faint)

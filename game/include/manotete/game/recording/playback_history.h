@@ -32,6 +32,8 @@ class replay_history {
 
     replay_history(const replay_history &) = delete;
     replay_history &operator=(const replay_history &) = delete;
+    replay_history(replay_history &&) = delete;
+    replay_history &operator=(replay_history &&) = delete;
 
     /** Indexes the recorded voice of every utterance in the loaded recording.
      */

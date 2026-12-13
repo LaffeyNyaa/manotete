@@ -25,8 +25,8 @@ bool is_absolute_path(const std::string &path) {
         return true;
     }
 
-    return path.size() >= 3 && path[1] == ':' &&
-           (path[2] == '/' || path[2] == '\\');
+    return path.size() >= 3 && path.at(1) == ':' &&
+           (path.at(2) == '/' || path.at(2) == '\\');
 }
 
 /** Stored assets are relative to the user dir, while session assets such as

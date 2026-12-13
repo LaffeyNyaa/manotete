@@ -76,13 +76,13 @@ void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
 
     if (bot.voice_wait_count >= bot_voice_wait_limit) {
         for (std::size_t index = 1; index < bot.voice_wait_count; ++index) {
-            bot.voice_waits[index - 1] = bot.voice_waits[index];
+            bot.voice_waits.at(index - 1) = bot.voice_waits.at(index);
         }
 
         --bot.voice_wait_count;
     }
 
-    bot.voice_waits[bot.voice_wait_count++] = wait;
+    bot.voice_waits.at(bot.voice_wait_count++) = wait;
 }
 
 /** Resolves the audio waits one bot still holds: every stream that drained
@@ -99,18 +99,18 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
     std::size_t kept = 0;
 
     for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
-        const bot_voice_wait wait = bot.voice_waits[index];
+        const bot_voice_wait wait = bot.voice_waits.at(index);
 
         const std::optional<std::uint64_t> finished_at =
             server_detail::voice_stream_finished_at(state, wait.utterance);
 
         if (!finished_at.has_value()) {
-            bot.voice_waits[kept++] = wait;
+            bot.voice_waits.at(kept++) = wait;
             continue;
         }
 
-        latest = std::max(
-            latest, state.cooldown_until[static_cast<std::size_t>(wait.scene)]);
+        latest = std::max(latest, state.cooldown_until.at(
+                                      static_cast<std::size_t>(wait.scene)));
 
         latest = std::max(latest, *finished_at);
     }
@@ -150,9 +150,9 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
         return true;
     }
 
-    const data::scene &source = map.scenes[static_cast<std::size_t>(from)];
+    const data::scene &source = map.scenes.at(static_cast<std::size_t>(from));
 
-    const data::scene &listener = map.scenes[static_cast<std::size_t>(to)];
+    const data::scene &listener = map.scenes.at(static_cast<std::size_t>(to));
 
     const engine::media::voice_listener at_listener = {
         .position = listener.position,
@@ -283,7 +283,7 @@ void bot_hear_chat(server_state &state, const chat_source &source,
         return;
     }
 
-    const std::uint64_t cooldown_end = state.cooldown_until[source.scene];
+    const std::uint64_t cooldown_end = state.cooldown_until.at(source.scene);
 
     server_bot *speaker = nullptr;
     server_bot *first_in_scene = nullptr;
@@ -499,7 +499,7 @@ void bot_hear_broadcast(server_state &state, const std::string &text) {
         }
 
         server_bot *&chosen =
-            first_in_scene[static_cast<std::size_t>(bot.info.scene)];
+            first_in_scene.at(static_cast<std::size_t>(bot.info.scene));
 
         if (chosen == nullptr || bot.player_id < chosen->player_id) {
             chosen = &bot;
@@ -541,7 +541,7 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
     }
 
     const std::string destination =
-        map_data->scenes[static_cast<std::size_t>(to_scene)].name;
+        map_data->scenes.at(static_cast<std::size_t>(to_scene)).name;
 
     const std::string observed =
         engine::i18n::format(engine::i18n::key::botsObservedMoved,

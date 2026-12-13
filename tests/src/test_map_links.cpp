@@ -21,7 +21,7 @@ map linked_level() {
     map level;
     level.scene_add("a", {.position = {0.0f, floor_height, 0.0f}, .yaw = 0.0f});
     level.scene_add("b", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
-    level.scenes[0].add_adjacent(1);
+    level.scenes.at(0).add_adjacent(1);
     return level;
 }
 } // namespace
@@ -50,8 +50,8 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
     map level = linked_level();
     const auto requests = link_requests(level, 0.0f, linked_cards);
     REQUIRE(requests.size() == 1);
-    REQUIRE(requests[0].to == 1);
-    REQUIRE(requests[0].faint);
+    REQUIRE(requests.at(0).to == 1);
+    REQUIRE(requests.at(0).faint);
 
     SECTION("side by side cards join their facing edges") {
         const link_card left{
@@ -74,10 +74,10 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
 
         const auto route = route_link(left, right, false);
         REQUIRE(route.points.size() == 2);
-        REQUIRE(route.points[0].x == 260.0f);
-        REQUIRE(route.points[0].y == 148.0f);
-        REQUIRE(route.points[1].x == 600.0f);
-        REQUIRE(route.points[1].y == 148.0f);
+        REQUIRE(route.points.at(0).x == 260.0f);
+        REQUIRE(route.points.at(0).y == 148.0f);
+        REQUIRE(route.points.at(1).x == 600.0f);
+        REQUIRE(route.points.at(1).y == 148.0f);
     }
 
     SECTION("a visual row shares one trunk across its pairs") {
@@ -126,9 +126,9 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
                                });
 
         REQUIRE(routes.size() == 2);
-        REQUIRE(routes[0].points[1].y == 140.0f);
-        REQUIRE(routes[1].points.size() == 4);
-        REQUIRE(routes[1].points[1].y == routes[1].points[2].y);
+        REQUIRE(routes.at(0).points.at(1).y == 140.0f);
+        REQUIRE(routes.at(1).points.size() == 4);
+        REQUIRE(routes.at(1).points.at(1).y == routes.at(1).points.at(2).y);
     }
 
     SECTION("collinear legs merge and a long leg costs one stroke") {
@@ -152,8 +152,8 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
         });
 
         REQUIRE(merged.size() == 1);
-        REQUIRE(merged[0].left == 100);
-        REQUIRE(merged[0].width == 201);
+        REQUIRE(merged.at(0).left == 100);
+        REQUIRE(merged.at(0).width == 201);
 
         const auto long_leg = build_segments({
             {
@@ -167,7 +167,7 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
         });
 
         REQUIRE(long_leg.size() == 1);
-        REQUIRE(long_leg[0].width == 1000001);
+        REQUIRE(long_leg.at(0).width == 1000001);
     }
 
     SECTION("a bend yields disjoint two pixel strokes") {
@@ -194,24 +194,24 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
         REQUIRE(bent.size() == 3);
 
         for (std::size_t i = 0; i < bent.size(); ++i) {
-            REQUIRE(std::min(bent[i].width, bent[i].height) == 2);
-            REQUIRE_FALSE((bent[i].width == 2 && bent[i].height == 2));
+            REQUIRE(std::min(bent.at(i).width, bent.at(i).height) == 2);
+            REQUIRE_FALSE((bent.at(i).width == 2 && bent.at(i).height == 2));
 
             for (std::size_t j = i + 1; j < bent.size(); ++j) {
-                REQUIRE_FALSE(overlaps(bent[i], bent[j]));
+                REQUIRE_FALSE(overlaps(bent.at(i), bent.at(j)));
             }
         }
     }
 
     SECTION("link_requests rebuild the map adjacency") {
         std::vector<link_card> cards = linked_cards;
-        cards[0].visible = false;
+        cards.at(0).visible = false;
         REQUIRE(link_requests(level, 0.0f, cards).size() == 1);
-        cards[0].visible = true;
-        cards[0].ghost = false;
+        cards.at(0).visible = true;
+        cards.at(0).ghost = false;
         REQUIRE(link_requests(level, 0.0f, cards).empty());
-        level.scenes[0].adjacent.clear();
-        level.scenes[1].add_adjacent(0);
+        level.scenes.at(0).adjacent.clear();
+        level.scenes.at(1).add_adjacent(0);
         REQUIRE(link_requests(level, 0.0f, linked_cards).size() == 1);
     }
 }

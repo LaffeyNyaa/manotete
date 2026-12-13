@@ -130,7 +130,7 @@ void toggle_music_preview(core::state &game, std::size_t index) {
         return;
     }
 
-    const data::music_track &track = map_data->musics[index];
+    const data::music_track &track = map_data->musics.at(index);
 
     try {
         game.audio->play_music(game.data->path(track.rel), track.gain, true);
@@ -148,7 +148,7 @@ void delete_music_track(core::state &game, std::size_t index) {
         return;
     }
 
-    const std::string relative = map_data->musics[index].rel;
+    const std::string relative = map_data->musics.at(index).rel;
     core::map_editor_state &editor_state = game.map_editor;
 
     if (editor_state.music_preview_index == index) {
@@ -174,7 +174,7 @@ void toggle_music_global(core::state &game, std::size_t index) {
         return;
     }
 
-    data::music_track &track = map_data->musics[index];
+    data::music_track &track = map_data->musics.at(index);
     track.global = !track.global;
     std::ignore = game.data->map_save(*map_data);
 }
@@ -192,7 +192,7 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
         return;
     }
 
-    const data::music_track &track = map_data.musics[index];
+    const data::music_track &track = map_data.musics.at(index);
     const widget_id row_id = widget_key("music-row", index);
     widget_state &row_state = frame.state(row_id);
     const bool hot = frame.hot(row);

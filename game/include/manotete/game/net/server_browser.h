@@ -58,6 +58,8 @@ class server_browser {
     ~server_browser();
     server_browser(const server_browser &) = delete;
     server_browser &operator=(const server_browser &) = delete;
+    server_browser(server_browser &&) = delete;
+    server_browser &operator=(server_browser &&) = delete;
 
     /** Replaces the probed set with `addresses`: addresses that stay keep their
         last answer, so a refresh does not blank or reorder the list before the

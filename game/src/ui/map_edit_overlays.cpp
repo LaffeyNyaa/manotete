@@ -177,14 +177,14 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
 
     for (std::size_t index = 0; index < floors.size(); ++index) {
         if (editor.has_floor &&
-            std::fabs(floors[index] - editor.floor_y) < 0.01f) {
+            std::fabs(floors.at(index) - editor.floor_y) < 0.01f) {
             selected = static_cast<int>(index);
         }
     }
 
     if (!floors.empty()) {
         const std::string shown =
-            data::floor_label(floors[static_cast<std::size_t>(selected)]);
+            data::floor_label(floors.at(static_cast<std::size_t>(selected)));
 
         label(frame, box, shown, engine::ui::theme::body_size,
               engine::ui::theme::body_text, text_align::Center);
@@ -225,7 +225,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     view.floor_open = floor_choice.open;
 
     if (picked >= 0 && static_cast<std::size_t>(picked) < floors.size()) {
-        editor.floor_y = floors[static_cast<std::size_t>(picked)];
+        editor.floor_y = floors.at(static_cast<std::size_t>(picked));
         editor.has_floor = true;
     }
 }

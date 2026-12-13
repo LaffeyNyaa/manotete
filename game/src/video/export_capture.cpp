@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <span>
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -28,6 +29,8 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 
     std::vector<std::uint8_t> target(static_cast<std::size_t>(width) *
                                      static_cast<std::size_t>(height) * 4u);
+
+    const std::span<std::uint8_t> surface{target};
 
     const float x_ratio =
         static_cast<float>(source_width) / static_cast<float>(width);
@@ -81,25 +84,28 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
                  static_cast<std::size_t>(right)) *
                 4u;
 
-            std::uint8_t *pixel =
-                target.data() + (((static_cast<std::size_t>(y) *
-                                   static_cast<std::size_t>(width)) +
-                                  static_cast<std::size_t>(x)) *
-                                 4u);
+            const std::size_t pixel_base = ((static_cast<std::size_t>(y) *
+                                             static_cast<std::size_t>(width)) +
+                                            static_cast<std::size_t>(x)) *
+                                           4u;
+
+            const std::span<std::uint8_t> pixel =
+                surface.subspan(pixel_base, 4u);
 
             for (std::size_t channel = 0; channel < 4u; ++channel) {
                 const float top_value =
-                    (static_cast<float>(source[top_left + channel]) *
+                    (static_cast<float>(source.at(top_left + channel)) *
                      (1.0f - blend_x)) +
-                    (static_cast<float>(source[top_right + channel]) * blend_x);
-
-                const float bottom_value =
-                    (static_cast<float>(source[bottom_left + channel]) *
-                     (1.0f - blend_x)) +
-                    (static_cast<float>(source[bottom_right + channel]) *
+                    (static_cast<float>(source.at(top_right + channel)) *
                      blend_x);
 
-                pixel[channel] = static_cast<std::uint8_t>(
+                const float bottom_value =
+                    (static_cast<float>(source.at(bottom_left + channel)) *
+                     (1.0f - blend_x)) +
+                    (static_cast<float>(source.at(bottom_right + channel)) *
+                     blend_x);
+
+                pixel.subspan(channel, 1).front() = static_cast<std::uint8_t>(
                     (top_value * (1.0f - blend_y)) + (bottom_value * blend_y));
             }
         }

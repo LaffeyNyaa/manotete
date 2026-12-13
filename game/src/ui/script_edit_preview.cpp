@@ -92,7 +92,7 @@ bool preview_available(core::state &game, bool scene_only) {
         game.script_view != nullptr ? game.script_view->scene_index : 0;
 
     return scene < script->scenes.size() &&
-           !script->scenes[scene].lines.empty();
+           !script->scenes.at(scene).lines.empty();
 }
 
 void begin_script_preview(core::state &game, bool scene_only) {
@@ -120,7 +120,7 @@ void begin_script_preview(core::state &game, bool scene_only) {
                 return total + scene.lines.size();
             });
 
-        end = start + script->scenes[state.scene_index].lines.size();
+        end = start + script->scenes.at(state.scene_index).lines.size();
     } else if (scene_only) {
         end = 0;
     }

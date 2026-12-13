@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -17,6 +19,22 @@
 namespace manotete::game::net {
 namespace {
 constexpr std::uint64_t sync_speed_window_ms = 1000;
+
+/** Copies a formatted line into a caller-owned fixed detail buffer, truncating
+    exactly the way the loading screen's text fields expect. */
+void store_line(char *detail, std::size_t capacity, std::string_view value) {
+    if (detail == nullptr || capacity == 0) {
+        return;
+    }
+
+    const std::size_t length = std::min(value.size(), capacity - 1);
+    const std::span<char> out{detail, capacity};
+
+    std::ranges::copy_n(value.begin(), static_cast<std::ptrdiff_t>(length),
+                        out.begin());
+
+    out.subspan(length, 1).front() = '\0';
+}
 
 /** The loading title for one explicit wait reason. */
 std::string_view wait_title(accept_wait reason) {
@@ -47,10 +65,9 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
             const std::string name{wire_text(player->info.nickname)};
 
             if (!name.empty()) {
-                const std::string text(
-                    engine::i18n::tr(engine::i18n::key::netWaitPlayer));
-
-                SDL_snprintf(detail, capacity, text.c_str(), name.c_str());
+                store_line(detail, capacity,
+                           engine::i18n::format(
+                               engine::i18n::key::netWaitPlayer, name));
 
                 return;
             }
@@ -59,12 +76,9 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
 
     if (session_data.wait_reason == accept_wait::Resources &&
         session_data.wait_missing > 0) {
-        const std::string text(
-            engine::i18n::tr(engine::i18n::key::netWaitMissing));
-
-        SDL_snprintf(
-            detail, capacity, text.c_str(),
-            static_cast<unsigned long long>(session_data.wait_missing));
+        store_line(detail, capacity,
+                   engine::i18n::format(engine::i18n::key::netWaitMissing,
+                                        session_data.wait_missing));
     }
 }
 
@@ -74,12 +88,9 @@ void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
                          char *detail, std::size_t capacity) {
     title = engine::i18n::key::loadingVoiceClone;
 
-    const std::string text(
-        engine::i18n::tr(engine::i18n::key::loadingVoiceCloneDetail));
-
-    SDL_snprintf(detail, capacity, text.c_str(),
-                 static_cast<unsigned long long>(prep.done),
-                 static_cast<unsigned long long>(prep.total));
+    store_line(detail, capacity,
+               engine::i18n::format(engine::i18n::key::loadingVoiceCloneDetail,
+                                    prep.done, prep.total));
 }
 
 /** Whether a resource transfer is still running, so the wait screen keeps
@@ -133,14 +144,15 @@ void format_sync_stats(const session &session_data, char *detail,
         total = session_data.upload_data.size();
     }
 
-    const std::string text(engine::i18n::tr(engine::i18n::key::netSyncStats));
     const std::string label(engine::i18n::tr(sync_asset_label(session_data)));
 
-    SDL_snprintf(
-        detail, capacity, text.c_str(), label.c_str(),
-        static_cast<double>(session_data.sync_speed),
-        static_cast<double>(static_cast<float>(available) / 1048576.0f),
-        static_cast<double>(static_cast<float>(total) / 1048576.0f));
+    store_line(
+        detail, capacity,
+        engine::i18n::format(
+            engine::i18n::key::netSyncStats, label,
+            static_cast<double>(session_data.sync_speed),
+            static_cast<double>(static_cast<float>(available) / 1048576.0f),
+            static_cast<double>(static_cast<float>(total) / 1048576.0f)));
 }
 
 /** The load-phase bar: near-done once textures still upload, else the share

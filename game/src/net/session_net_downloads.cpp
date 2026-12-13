@@ -89,7 +89,7 @@ void prune_pending_downloads(session &session_data) {
 
     for (std::size_t index = 0; index < pending.size();) {
         const int entry_index =
-            session_data.resources->find_hash(pending[index].hash.data());
+            session_data.resources->find_hash(pending.at(index).hash.data());
 
         const resource_entry *entry =
             entry_index >= 0 ? session_data.resources->at(
@@ -117,7 +117,7 @@ void retry_pending_downloads(session &session_data, std::uint64_t now) {
             continue;
         }
 
-        message_resource_need need;
+        message_resource_need need{};
         need.hash = pending.hash;
         client_send(session_data, msg::ResourceNeed, &need, sizeof(need));
         pending.requested_ticks = now;
@@ -247,7 +247,7 @@ void request_downloads(session &session_data, bool preview_only) {
         pending.first_requested_ticks = now;
         session_data.pending_downloads.push_back(pending);
 
-        message_resource_need need;
+        message_resource_need need{};
         need.hash = entry.hash;
         client_send(session_data, msg::ResourceNeed, &need, sizeof(need));
 
@@ -266,7 +266,7 @@ void report_catalog_state(session &session_data) {
         return;
     }
 
-    message_catalog_state state;
+    message_catalog_state state{};
     state.missing = missing;
     client_send(session_data, msg::CatalogState, &state, sizeof(state));
     session_data.last_reported_missing = missing;

@@ -63,7 +63,7 @@ struct adjacent_row_result {
 };
 
 std::string_view adjacent_name(const data::map &map_data, int target) {
-    return map_data.scenes[static_cast<std::size_t>(target)].name;
+    return map_data.scenes.at(static_cast<std::size_t>(target)).name;
 }
 
 void confirm_adjacent_dialog(core::state &game, scene_state &view) {
@@ -77,7 +77,7 @@ void confirm_adjacent_dialog(core::state &game, scene_state &view) {
 
         if (choice <= candidates.size()) {
             map_data->scene_add_adjacent(editor.scene_index,
-                                         candidates[choice - 1]);
+                                         candidates.at(choice - 1));
 
             std::ignore = game.data->map_save(*map_data);
         }
@@ -268,7 +268,7 @@ void hover_drag_slot(scene_state &view, const frame_state &frame,
 
         const std::size_t slot = drag_list_slot(view.adjacent, index);
 
-        if (cells[slot].contains({.x = frame.mouse.x, .y = frame.mouse.y})) {
+        if (cells.at(slot).contains({.x = frame.mouse.x, .y = frame.mouse.y})) {
             drag_list_hover(view.adjacent, slot);
             break;
         }
@@ -284,7 +284,7 @@ void commit_adjacent_changes(core::state &game, frame_state &frame,
 
     if (removed_index != SIZE_MAX && removed_index < item.adjacent.size()) {
         const auto target =
-            static_cast<std::size_t>(item.adjacent[removed_index]);
+            static_cast<std::size_t>(item.adjacent.at(removed_index));
 
         map_data.scene_remove_adjacent(editor.scene_index, target);
         std::ignore = game.data->map_save(map_data);
@@ -389,10 +389,10 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
         }
 
         const rect row_box =
-            dragging ? view.adjacent.slots[index] : slot_box(index);
+            dragging ? view.adjacent.slots.at(index) : slot_box(index);
 
         const adjacent_row_result result = draw_adjacent_row(
-            frame, row_box, adjacent_name(map_data, item.adjacent[index]),
+            frame, row_box, adjacent_name(map_data, item.adjacent.at(index)),
             index, {.name = name_width, .remove = remove_width});
 
         if (frame.touch.long_pressed && !drag_list_active(view.adjacent) &&
@@ -451,7 +451,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
         frame.popups.emplace_back([&frame, held_name, held_remove,
                                    held_label = adjacent_name(
-                                       map_data, item.adjacent[dragged])] {
+                                       map_data, item.adjacent.at(dragged))] {
             draw_adjacent_faces(frame, held_name, held_label, held_remove, {});
         });
     }
@@ -504,9 +504,10 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 
     labels.reserve(labels.size() + candidates.size());
 
-    std::ranges::transform(
-        candidates, std::back_inserter(labels),
-        [map_data](std::size_t index) { return map_data->scenes[index].name; });
+    std::ranges::transform(candidates, std::back_inserter(labels),
+                           [map_data](std::size_t index) {
+                               return map_data->scenes.at(index).name;
+                           });
 
     const int maximum = static_cast<int>(labels.size()) - 1;
 

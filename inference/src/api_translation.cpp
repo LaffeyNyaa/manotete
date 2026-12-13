@@ -2,6 +2,7 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -244,10 +245,13 @@ bool manotete_inference_translate(manotete_inference *inference,
         std::vector<manotete::inference::translate::term_view> term_views;
         term_views.reserve(term_count);
 
-        for (std::size_t index = 0; index < term_count; ++index) {
+        const std::span<const manotete_inference_term> term_cells{terms,
+                                                                  term_count};
+
+        for (const manotete_inference_term &term : term_cells) {
             term_views.push_back({
-                .source = terms[index].source.data(),
-                .target = terms[index].target.data(),
+                .source = term.source.data(),
+                .target = term.target.data(),
             });
         }
 
@@ -263,15 +267,20 @@ bool manotete_inference_translate(manotete_inference *inference,
                 return cancelled != nullptr && cancelled(cancelled_userdata);
             });
 
-        auto *output = static_cast<char *>(std::malloc(result.size() + 1));
+        // The C ABI hands this buffer out for manotete_inference_free to
+        // release across the module boundary.
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,cppcoreguidelines-no-malloc)
+        auto *raw = static_cast<char *>(std::malloc(result.size() + 1));
 
-        if (output == nullptr) {
+        if (raw == nullptr) {
             return false;
         }
 
-        std::memcpy(output, result.data(), result.size());
-        output[result.size()] = '\0';
-        *out_text = output;
+        const std::span<char> output{raw, result.size() + 1};
+
+        std::memcpy(output.data(), result.data(), result.size());
+        output.subspan(result.size(), 1).front() = '\0';
+        *out_text = output.data();
         return true;
     } catch (const manotete::inference::cancelled_error &) {
         manotete::inference::log_record(

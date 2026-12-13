@@ -82,7 +82,7 @@ struct context::impl {
     bool focus_active = false;
     float pan = 0.0f;
 
-    impl(gpu::renderer &target) : gpu(&target), text(target) {
+    explicit impl(gpu::renderer &target) : gpu(&target), text(target) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 
         const std::array<std::uint8_t, 4> pixel = {255, 255, 255, 255};
@@ -96,6 +96,11 @@ struct context::impl {
     }
 
     ~impl() { gpu->texture_destroy(white); }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     void resize(const dp_extent &logical, const pixel_extent &pixels) {
         pixel_width = pixels.width > 0 ? pixels.width : logical.width;
@@ -236,7 +241,7 @@ void context::handle_event(const SDL_Event &event) {
         touch_detail::move(state.touch, event.tfinger.fingerID, position);
 
         if (state.touch.count > 0 &&
-            state.touch.fingers[0].id == event.tfinger.fingerID) {
+            state.touch.fingers.at(0).id == event.tfinger.fingerID) {
             state.pending_mouse = {
                 .x = event.tfinger.x * static_cast<float>(state.pixel_width),
                 .y = event.tfinger.y * static_cast<float>(state.pixel_height),

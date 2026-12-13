@@ -311,7 +311,7 @@ void server_state::collect_reads() {
 
     for (const std::shared_ptr<resource_read> &job : done) {
         for (std::size_t index = reads_running.size(); index-- > 0;) {
-            if (reads_running[index] == job) {
+            if (reads_running.at(index) == job) {
                 reads_running.erase(reads_running.begin() +
                                     static_cast<std::ptrdiff_t>(index));
 

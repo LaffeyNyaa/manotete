@@ -38,7 +38,7 @@ TEST_CASE("scene candidates and signatures track adjacency", "[ui][scene]") {
     map_data = three_scenes();
     const std::string initial = scene_candidate_signature(map_data, 0);
 
-    map_data.scenes[0].name = "renamed";
+    map_data.scenes.at(0).name = "renamed";
     map_data.scene_add_adjacent(1, 2);
     REQUIRE(scene_candidate_signature(map_data, 0) == initial);
 

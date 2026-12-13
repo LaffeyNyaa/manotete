@@ -272,7 +272,7 @@ void prune_recordings(const std::string &root,
         std::size_t victim = candidates.size();
 
         for (std::size_t index = 0; index + 1 < candidates.size(); ++index) {
-            if (candidates[index].info.directory == keep_directory) {
+            if (candidates.at(index).info.directory == keep_directory) {
                 continue;
             }
 
@@ -284,14 +284,14 @@ void prune_recordings(const std::string &root,
             break;
         }
 
-        if (!file::remove_tree(candidates[victim].info.directory)) {
+        if (!file::remove_tree(candidates.at(victim).info.directory)) {
             break;
         }
 
         engine::core::log_warning(keys::logRecordingPruned,
-                                  candidates[victim].info.name.c_str());
+                                  candidates.at(victim).info.name.c_str());
 
-        total -= candidates[victim].size;
+        total -= candidates.at(victim).size;
 
         candidates.erase(candidates.begin() +
                          static_cast<std::ptrdiff_t>(victim));

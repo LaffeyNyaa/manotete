@@ -1,4 +1,4 @@
-#include <algorithm>
+﻿#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -38,8 +38,8 @@ using recording::write_manifest;
 
 std::vector<std::uint8_t> manifest_entry(const std::string &name) {
     nlohmann::json meta;
-    meta["format_version"] = recording::format_version;
-    meta["name"] = name;
+    meta.update({{"format_version", recording::format_version}});
+    meta.update({{"name", name}});
     return to_bytes(meta.dump());
 }
 

@@ -18,7 +18,7 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
     const gpu::buffer_id normed_ffn =
         device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
 
-    norm(device, pass.x[pass.x_current], gpu_layer.ffn_norm, normed_ffn,
+    norm(device, pass.x.at(pass.x_current), gpu_layer.ffn_norm, normed_ffn,
          norm_launch{
              .rows = seq,
              .dim = n_embd,
@@ -59,7 +59,7 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
 
         const gpu::buffer_id x_next = x_slot(device, pass, next, rows, n_embd);
 
-        add(device, pass.x[pass.x_current], ffn_delta,
+        add(device, pass.x.at(pass.x_current), ffn_delta,
             elementwise_write{.out = x_next, .count = rows * n_embd});
 
         pass.x_current = next;

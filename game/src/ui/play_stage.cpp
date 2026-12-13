@@ -117,7 +117,7 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
 
     const bool current_ready = resolve_stage_image(
         game, play::expression_path(player, play::current_expression(player)),
-        images[0]);
+        images.at(0));
 
     const bool has_previous =
         player.previous_valid && player.expression_fade < 1.0f;
@@ -132,7 +132,7 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
     if (has_previous) {
         const bool previous_ready = resolve_stage_image(
             game, play::expression_path(player, player.previous_expression),
-            images[1]);
+            images.at(1));
 
         const float previous_opacity =
             (show_current ? player.alpha
@@ -140,14 +140,14 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
             opacity;
 
         if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-            draw_sprite(frame, images[1],
+            draw_sprite(frame, images.at(1),
                         {.center_x = player.x, .opacity = previous_opacity},
                         player.character.humanoid);
         }
     }
 
     if (show_current) {
-        draw_sprite(frame, images[0],
+        draw_sprite(frame, images.at(0),
                     {.center_x = player.x, .opacity = current_opacity},
                     player.character.humanoid);
     }
@@ -180,7 +180,7 @@ void capture_stage(play_state &state, const play::room &room, float opacity) {
             snapshot.sprites.emplace_back();
         }
 
-        play_sprite_snapshot &sprite = snapshot.sprites[used];
+        play_sprite_snapshot &sprite = snapshot.sprites.at(used);
 
         sprite.path = path;
         sprite.x = player.x;
@@ -203,14 +203,14 @@ void stage_script_actors(core::state &game, play_state &state,
         std::min<std::size_t>(line.actors.size(), state.script_actors.size());
 
     for (std::size_t slot = 0; slot < state.script_actors.size(); ++slot) {
-        play_script_actor &actor = state.script_actors[slot];
+        play_script_actor &actor = state.script_actors.at(slot);
 
-        if (slot >= members || line.actors[slot].sprite.empty()) {
+        if (slot >= members || line.actors.at(slot).sprite.empty()) {
             actor.target_alpha = 0.0f;
             continue;
         }
 
-        const play::script_actor &staged = line.actors[slot];
+        const play::script_actor &staged = line.actors.at(slot);
 
         if (actor.sprite != staged.sprite) {
             if (!actor.sprite.empty() && actor.image.texture != texture_none) {

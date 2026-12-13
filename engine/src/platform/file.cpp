@@ -6,6 +6,7 @@
 #include <memory>
 #include <random>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -83,6 +84,23 @@ bool write_bytes(const std::string &path, const void *data, std::size_t size,
     }
 
     return true;
+}
+
+/** The two equal-length slices one SDL case comparison consumes; bundled so a
+    caller can never hand the bounded tail and the limit swapped. */
+struct case_fold_pair {
+    std::string_view tail;
+    std::string_view extension;
+};
+
+/** SDL's C string API pins the parameters to bare const char*, so the views
+    cross as pointers at this one seam; the tail is cut to exactly
+    extension.size() bytes and ends at the path's own terminator, so the
+    bounded read never leaves the buffer. */
+bool equals_ignore_case(const case_fold_pair &input) {
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+    return SDL_strncasecmp(input.tail.data(), input.extension.data(),
+                           input.extension.size()) == 0;
 }
 } // namespace
 
@@ -241,9 +259,10 @@ std::vector<std::uint8_t> read(const std::string &path) {
                                  SDL_GetError());
     }
 
-    const auto *bytes = static_cast<std::uint8_t *>(data.get());
+    const std::span<const std::uint8_t> bytes{
+        static_cast<const std::uint8_t *>(data.get()), size};
 
-    return {bytes, bytes + size};
+    return {bytes.begin(), bytes.end()};
 }
 
 std::vector<std::uint8_t> read_prefix(const std::string &path,
@@ -409,7 +428,7 @@ std::string random_token(std::size_t length) {
     std::string token(length, '0');
 
     for (char &character : token) {
-        character = digits[digit(engine)];
+        character = digits.at(digit(engine));
     }
 
     return token;
@@ -420,21 +439,28 @@ bool has_extension(const std::string &path, std::string_view extension) {
         return false;
     }
 
+    const std::string_view name{path};
+
     if (extension.front() == '.') {
-        return path.size() >= extension.size() &&
-               SDL_strncasecmp(path.c_str() + path.size() - extension.size(),
-                               extension.data(), extension.size()) == 0;
+        if (path.size() < extension.size()) {
+            return false;
+        }
+
+        const std::string_view tail =
+            name.substr(name.size() - extension.size());
+
+        return equals_ignore_case({.tail = tail, .extension = extension});
     }
 
     if (path.size() <= extension.size()) {
         return false;
     }
 
-    const std::size_t start = path.size() - extension.size();
+    const std::size_t start = name.size() - extension.size();
+    const std::string_view tail = name.substr(start);
 
-    return path[start - 1u] == '.' &&
-           SDL_strncasecmp(path.c_str() + start, extension.data(),
-                           extension.size()) == 0;
+    return name.at(start - 1u) == '.' &&
+           equals_ignore_case({.tail = tail, .extension = extension});
 }
 
 std::string stem(const std::string &path) {
@@ -586,11 +612,11 @@ bool make_dir(const std::string &path) {
     for (std::size_t slash = buffer.find_first_of("/\\", 1);
          slash != std::string::npos;
          slash = buffer.find_first_of("/\\", slash + 1)) {
-        const char saved = buffer[slash];
+        const char saved = buffer.at(slash);
 
-        buffer[slash] = '\0';
+        buffer.at(slash) = '\0';
         SDL_CreateDirectory(buffer.c_str());
-        buffer[slash] = saved;
+        buffer.at(slash) = saved;
     }
 
     SDL_ClearError();

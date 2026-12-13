@@ -454,12 +454,12 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
                 .h = map_card_size,
             };
 
-            const image cover = load_image(game, maps[index].thumbnail);
+            const image cover = load_image(game, maps.at(index).thumbnail);
 
             engine::ui::card_style style;
             style.image = cover.texture;
             style.image_aspect = cover.aspect();
-            style.name = maps[index].name;
+            style.name = maps.at(index).name;
             style.opacity = opacity;
 
             style.selected =
@@ -485,7 +485,7 @@ void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
                      const rect &message_box) {
     std::string_view hint;
 
-    if (lobby.message[0] == '\0') {
+    if (lobby.message.at(0) == '\0') {
         if (!map_selected) {
             hint = i18n::tr(i18n::key::hintSelectMap);
         } else if (!map_has_scenes) {
@@ -516,7 +516,7 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
                  bool map_selected, bool map_has_scenes, bool ready) {
     std::string_view message;
 
-    if (game.lobby.message[0] != '\0') {
+    if (game.lobby.message.at(0) != '\0') {
         message = game.lobby.message.data();
     }
 
@@ -666,10 +666,10 @@ void draw_new(core::state &game) {
         game.lobby.map_selected && game.lobby.map_index < maps.size();
 
     const bool map_has_scenes =
-        map_selected && !maps[game.lobby.map_index].scenes.empty();
+        map_selected && !maps.at(game.lobby.map_index).scenes.empty();
 
     const bool ready = assets_ready && map_selected && map_has_scenes &&
-                       game.lobby.room_name[0] != '\0';
+                       game.lobby.room_name.at(0) != '\0';
 
     {
         std::optional<input_block> block;

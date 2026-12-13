@@ -1,4 +1,4 @@
-#include <algorithm>
+﻿#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -79,8 +79,8 @@ bool rewrite_entity_document(json &document, package_kind kind,
         return false;
     }
 
-    document["id"] = destination;
-    document["name"] = destination;
+    document.update({{"id", destination}});
+    document.update({{"name", destination}});
 
     if (kind == package_kind::Character) {
         rewrite_field(document, "voice", prefixes);
@@ -242,10 +242,10 @@ bool write_staged(const std::string &temporary_root,
     }
 
     for (std::size_t index = 0; index < staged_paths.size(); ++index) {
-        const std::string path =
-            engine::platform::file::join(temporary_root, staged_paths[index]);
+        const std::string path = engine::platform::file::join(
+            temporary_root, staged_paths.at(index));
 
-        if (!write_bytes(path, written[index])) {
+        if (!write_bytes(path, written.at(index))) {
             return false;
         }
     }
@@ -352,9 +352,9 @@ package_result import_entity(const store &data, const std::string &package_path,
     written.reserve(plan.payloads.size());
 
     for (std::size_t index = 0; index < plan.payloads.size(); ++index) {
-        std::vector<std::uint8_t> bytes = plan.payloads[index]->bytes;
+        std::vector<std::uint8_t> bytes = plan.payloads.at(index)->bytes;
 
-        if (plan.staged_paths[index] == staged_entity &&
+        if (plan.staged_paths.at(index) == staged_entity &&
             !rewrite_staged_entity(bytes, expected, prefixes, info.id)) {
             return package_detail::fail(engine::i18n::key::packageErrorFormat);
         }

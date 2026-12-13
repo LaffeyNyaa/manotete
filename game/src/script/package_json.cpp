@@ -126,7 +126,8 @@ void read_line(const json &line_item, data::script_document &result,
     const int line_index = result.line_add(
         static_cast<std::size_t>(scene_index), std::move(text_value));
 
-    data::script_line &line = entry.lines[static_cast<std::size_t>(line_index)];
+    data::script_line &line =
+        entry.lines.at(static_cast<std::size_t>(line_index));
 
     read_line_fields(line_item, line);
     read_line_actors(line_item, line);
@@ -150,7 +151,7 @@ void read_scenes(const json &scenes, data::script_document &result) {
             result.scene_add(std::move(scene_name), map_scene);
 
         data::script_scene_entry &entry =
-            result.scenes[static_cast<std::size_t>(scene_index)];
+            result.scenes.at(static_cast<std::size_t>(scene_index));
 
         const auto lines = scene_item.find("lines");
 
@@ -171,48 +172,48 @@ void read_scenes(const json &scenes, data::script_document &result) {
 
 json script_to_json(const data::script_document &script) {
     json root;
-    root["id"] = script.id;
-    root["name"] = script.name;
-    root["map_id"] = script.map_id;
+    root.update({{"id", script.id}});
+    root.update({{"name", script.name}});
+    root.update({{"map_id", script.map_id}});
 
     json scenes = json::array();
 
     for (const data::script_scene_entry &entry : script.scenes) {
         json scene_item;
-        scene_item["name"] = entry.name;
-        scene_item["map_scene"] = entry.map_scene;
+        scene_item.update({{"name", entry.name}});
+        scene_item.update({{"map_scene", entry.map_scene}});
 
         json lines = json::array();
 
         for (const data::script_line &line : entry.lines) {
             json line_item;
-            line_item["text"] = line.text;
-            line_item["speaker"] = line.speaker;
-            line_item["spoken_text"] = line.spoken_text;
-            line_item["voice"] = line.voice;
-            line_item["voice_ready"] = line.voice_ready;
-            line_item["tone"] = static_cast<int>(line.tone);
-            line_item["music_id"] = line.music_id;
+            line_item.update({{"text", line.text}});
+            line_item.update({{"speaker", line.speaker}});
+            line_item.update({{"spoken_text", line.spoken_text}});
+            line_item.update({{"voice", line.voice}});
+            line_item.update({{"voice_ready", line.voice_ready}});
+            line_item.update({{"tone", static_cast<int>(line.tone)}});
+            line_item.update({{"music_id", line.music_id}});
 
             json actors = json::array();
 
             for (const data::script_actor &actor : line.actors) {
                 json actor_item;
-                actor_item["character_id"] = actor.character_id;
-                actor_item["expression"] = actor.expression;
-                actor_item["position"] = actor.position;
+                actor_item.update({{"character_id", actor.character_id}});
+                actor_item.update({{"expression", actor.expression}});
+                actor_item.update({{"position", actor.position}});
                 actors.push_back(std::move(actor_item));
             }
 
-            line_item["actors"] = std::move(actors);
+            line_item.update({{"actors", std::move(actors)}});
             lines.push_back(std::move(line_item));
         }
 
-        scene_item["lines"] = std::move(lines);
+        scene_item.update({{"lines", std::move(lines)}});
         scenes.push_back(std::move(scene_item));
     }
 
-    root["scenes"] = std::move(scenes);
+    root.update({{"scenes", std::move(scenes)}});
     return root;
 }
 
@@ -223,46 +224,48 @@ json map_to_json(const data::map *map_data) {
         return root;
     }
 
-    root["id"] = map_data->id;
-    root["name"] = map_data->name;
-    root["thumbnail"] = map_data->thumbnail;
-    root["spawn_scene"] = map_data->spawn_scene;
+    root.update({{"id", map_data->id}});
+    root.update({{"name", map_data->name}});
+    root.update({{"thumbnail", map_data->thumbnail}});
+    root.update({{"spawn_scene", map_data->spawn_scene}});
 
     json scenes = json::array();
 
     for (const data::scene &scene_data : map_data->scenes) {
         json item;
-        item["name"] = scene_data.name;
-        item["image"] = scene_data.image;
+        item.update({{"name", scene_data.name}});
+        item.update({{"image", scene_data.image}});
 
-        item["position"] = json::array({
-            scene_data.position[0],
-            scene_data.position[1],
-            scene_data.position[2],
+        const json position = json::array({
+            scene_data.position.at(0),
+            scene_data.position.at(1),
+            scene_data.position.at(2),
         });
 
-        item["yaw"] = scene_data.yaw;
-        item["indoor_echo"] = scene_data.indoor_echo;
-        item["adjacent"] = scene_data.adjacent;
-        item["music_id"] = scene_data.music_id;
+        item.update({{"position", position}});
+
+        item.update({{"yaw", scene_data.yaw}});
+        item.update({{"indoor_echo", scene_data.indoor_echo}});
+        item.update({{"adjacent", scene_data.adjacent}});
+        item.update({{"music_id", scene_data.music_id}});
         scenes.push_back(std::move(item));
     }
 
-    root["scenes"] = std::move(scenes);
+    root.update({{"scenes", std::move(scenes)}});
 
     json musics = json::array();
 
     for (const data::music_track &music : map_data->musics) {
         json item;
-        item["id"] = music.id;
-        item["name"] = music.name;
-        item["rel"] = music.rel;
-        item["gain"] = music.gain;
-        item["global"] = music.global;
+        item.update({{"id", music.id}});
+        item.update({{"name", music.name}});
+        item.update({{"rel", music.rel}});
+        item.update({{"gain", music.gain}});
+        item.update({{"global", music.global}});
         musics.push_back(std::move(item));
     }
 
-    root["musics"] = std::move(musics);
+    root.update({{"musics", std::move(musics)}});
     return root;
 }
 

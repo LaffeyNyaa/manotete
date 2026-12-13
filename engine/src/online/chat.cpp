@@ -50,11 +50,11 @@ std::runtime_error refusal_error(long status, const std::string &excerpt) {
 
 bool read_u32(const nlohmann::json &object, const char *key,
               std::uint32_t &out) {
-    if (!object.contains(key) || !object[key].is_number()) {
+    if (!object.contains(key) || !object.at(key).is_number()) {
         return false;
     }
 
-    const double raw = object[key].get<double>();
+    const double raw = object.at(key).get<double>();
 
     if (raw < 0.0 || raw > 4294967295.0) {
         return false;
@@ -71,13 +71,13 @@ std::string error_message_of(const nlohmann::json &error) {
     }
 
     if (error.is_object() && error.contains("message") &&
-        error["message"].is_string()) {
-        return error["message"].get<std::string>();
+        error.at("message").is_string()) {
+        return error.at("message").get<std::string>();
     }
 
     if (error.is_object() && error.contains("code") &&
-        error["code"].is_string()) {
-        return error["code"].get<std::string>();
+        error.at("code").is_string()) {
+        return error.at("code").get<std::string>();
     }
 
     return {};
@@ -142,8 +142,8 @@ void chat_stream::apply_data(const std::string &data, const chat_sinks &sinks) {
         return;
     }
 
-    if (parsed.contains("error") && !parsed["error"].is_null()) {
-        error = error_message_of(parsed["error"]);
+    if (parsed.contains("error") && !parsed.at("error").is_null()) {
+        error = error_message_of(parsed.at("error"));
 
         if (error.empty()) {
             error = "the provider reported an error";
@@ -152,18 +152,18 @@ void chat_stream::apply_data(const std::string &data, const chat_sinks &sinks) {
         return;
     }
 
-    if (!parsed.contains("choices") || !parsed["choices"].is_array()) {
+    if (!parsed.contains("choices") || !parsed.at("choices").is_array()) {
         return;
     }
 
-    for (const nlohmann::json &choice : parsed["choices"]) {
+    for (const nlohmann::json &choice : parsed.at("choices")) {
         if (choice.is_object()) {
             apply_choice(choice, sinks);
         }
     }
 
-    if (parsed.contains("usage") && parsed["usage"].is_object()) {
-        apply_usage(parsed["usage"]);
+    if (parsed.contains("usage") && parsed.at("usage").is_object()) {
+        apply_usage(parsed.at("usage"));
     }
 }
 
@@ -185,40 +185,42 @@ void emit_piece(const std::string &piece, std::string &accumulated,
 void chat_stream::apply_choice(const nlohmann::json &choice,
                                const chat_sinks &sinks) {
     if (choice.contains("finish_reason") &&
-        choice["finish_reason"].is_string()) {
-        const std::string reason = choice["finish_reason"].get<std::string>();
+        choice.at("finish_reason").is_string()) {
+        const std::string reason =
+            choice.at("finish_reason").get<std::string>();
 
         if (!reason.empty()) {
             result.finish_reason = reason;
         }
     }
 
-    if (!choice.contains("delta") || !choice["delta"].is_object()) {
+    if (!choice.contains("delta") || !choice.at("delta").is_object()) {
         return;
     }
 
-    const nlohmann::json &delta = choice["delta"];
+    const nlohmann::json &delta = choice.at("delta");
 
-    if (delta.contains("content") && delta["content"].is_string()) {
-        emit_piece(delta["content"].get<std::string>(), result.content,
+    if (delta.contains("content") && delta.at("content").is_string()) {
+        emit_piece(delta.at("content").get<std::string>(), result.content,
                    sinks.content);
     }
 
     std::string reasoning;
 
     if (delta.contains("reasoning_content") &&
-        delta["reasoning_content"].is_string()) {
-        reasoning = delta["reasoning_content"].get<std::string>();
-    } else if (delta.contains("reasoning") && delta["reasoning"].is_string()) {
-        reasoning = delta["reasoning"].get<std::string>();
+        delta.at("reasoning_content").is_string()) {
+        reasoning = delta.at("reasoning_content").get<std::string>();
+    } else if (delta.contains("reasoning") &&
+               delta.at("reasoning").is_string()) {
+        reasoning = delta.at("reasoning").get<std::string>();
     }
 
     emit_piece(reasoning, result.reasoning, sinks.reasoning);
 
     bool calls_changed = false;
 
-    if (delta.contains("tool_calls") && delta["tool_calls"].is_array()) {
-        for (const nlohmann::json &call : delta["tool_calls"]) {
+    if (delta.contains("tool_calls") && delta.at("tool_calls").is_array()) {
+        for (const nlohmann::json &call : delta.at("tool_calls")) {
             if (merge_tool_delta(call)) {
                 calls_changed = true;
             }
@@ -236,8 +238,8 @@ void chat_stream::apply_usage(const nlohmann::json &usage) {
     read_u32(usage, "total_tokens", result.usage.total_tokens);
 
     if (usage.contains("prompt_tokens_details") &&
-        usage["prompt_tokens_details"].is_object() &&
-        read_u32(usage["prompt_tokens_details"], "cached_tokens",
+        usage.at("prompt_tokens_details").is_object() &&
+        read_u32(usage.at("prompt_tokens_details"), "cached_tokens",
                  result.usage.cached_tokens)) {
         result.usage.has_cached_tokens = true;
     }
@@ -251,11 +253,11 @@ void chat_stream::apply_usage(const nlohmann::json &usage) {
 
 bool chat_stream::merge_tool_delta(const nlohmann::json &call) {
     if (!call.is_object() || !call.contains("index") ||
-        !call["index"].is_number()) {
+        !call.at("index").is_number()) {
         return false;
     }
 
-    const double raw_index = call["index"].get<double>();
+    const double raw_index = call.at("index").get<double>();
 
     if (raw_index < 0.0 || raw_index > 4294967295.0) {
         return false;
@@ -265,8 +267,8 @@ bool chat_stream::merge_tool_delta(const nlohmann::json &call) {
 
     bool changed = false;
 
-    if (call.contains("id") && call["id"].is_string()) {
-        const std::string id = call["id"].get<std::string>();
+    if (call.contains("id") && call.at("id").is_string()) {
+        const std::string id = call.at("id").get<std::string>();
 
         if (!id.empty() && id != slot.id) {
             slot.id = id;
@@ -274,14 +276,14 @@ bool chat_stream::merge_tool_delta(const nlohmann::json &call) {
         }
     }
 
-    if (!call.contains("function") || !call["function"].is_object()) {
+    if (!call.contains("function") || !call.at("function").is_object()) {
         return changed;
     }
 
-    const nlohmann::json &function = call["function"];
+    const nlohmann::json &function = call.at("function");
 
-    if (function.contains("name") && function["name"].is_string()) {
-        const std::string name = function["name"].get<std::string>();
+    if (function.contains("name") && function.at("name").is_string()) {
+        const std::string name = function.at("name").get<std::string>();
 
         if (!name.empty() && name != slot.name) {
             slot.name = name;
@@ -289,8 +291,10 @@ bool chat_stream::merge_tool_delta(const nlohmann::json &call) {
         }
     }
 
-    if (function.contains("arguments") && function["arguments"].is_string()) {
-        const std::string arguments = function["arguments"].get<std::string>();
+    if (function.contains("arguments") &&
+        function.at("arguments").is_string()) {
+        const std::string arguments =
+            function.at("arguments").get<std::string>();
 
         if (!arguments.empty()) {
             slot.arguments += arguments;
@@ -314,52 +318,52 @@ std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools) {
     nlohmann::json body;
-    body["model"] = options.model;
+    body.update({{"model", options.model}});
 
     nlohmann::json message_list = nlohmann::json::array();
 
     for (const chat_message &message : messages) {
         nlohmann::json item;
-        item["role"] = message.role;
-        item["content"] = message.content;
+        item.update({{"role", message.role}});
+        item.update({{"content", message.content}});
 
         if (message.role == "assistant" && !message.tool_calls.empty()) {
             nlohmann::json call_list = nlohmann::json::array();
 
             for (const chat_tool_call &call : message.tool_calls) {
                 nlohmann::json call_item;
-                call_item["id"] = call.id;
-                call_item["type"] = "function";
+                call_item.update({{"id", call.id}});
+                call_item.update({{"type", "function"}});
 
                 nlohmann::json function;
-                function["name"] = call.name;
-                function["arguments"] = call.arguments;
-                call_item["function"] = std::move(function);
+                function.update({{"name", call.name}});
+                function.update({{"arguments", call.arguments}});
+                call_item.update({{"function", std::move(function)}});
 
                 call_list.push_back(std::move(call_item));
             }
 
-            item["tool_calls"] = std::move(call_list);
+            item.update({{"tool_calls", std::move(call_list)}});
         }
 
         if (message.role == "tool") {
-            item["tool_call_id"] = message.tool_call_id;
+            item.update({{"tool_call_id", message.tool_call_id}});
         }
 
         message_list.push_back(std::move(item));
     }
 
-    body["messages"] = std::move(message_list);
-    body["stream"] = true;
+    body.update({{"messages", std::move(message_list)}});
+    body.update({{"stream", true}});
 
     nlohmann::json stream_options;
-    stream_options["include_usage"] = true;
-    body["stream_options"] = std::move(stream_options);
+    stream_options.update({{"include_usage", true}});
+    body.update({{"stream_options", std::move(stream_options)}});
 
-    body["enable_thinking"] = options.thinking;
+    body.update({{"enable_thinking", options.thinking}});
 
     if (options.thinking_budget > 0) {
-        body["thinking_budget"] = options.thinking_budget;
+        body.update({{"thinking_budget", options.thinking_budget}});
     }
 
     if (!tools.empty()) {
@@ -367,24 +371,28 @@ std::string chat_request_body(const chat_options &options,
 
         for (const chat_tool &tool : tools) {
             nlohmann::json tool_item;
-            tool_item["type"] = "function";
+            tool_item.update({{"type", "function"}});
 
             nlohmann::json function;
-            function["name"] = tool.name;
-            function["description"] = tool.description;
+            function.update({{"name", tool.name}});
+            function.update({{"description", tool.description}});
 
             const nlohmann::json parameters =
                 nlohmann::json::parse(tool.parameters_json, nullptr, false);
 
-            function["parameters"] = parameters.is_discarded()
-                                         ? nlohmann::json::object()
-                                         : parameters;
+            nlohmann::json parameters_value = parameters;
 
-            tool_item["function"] = std::move(function);
+            if (parameters_value.is_discarded()) {
+                parameters_value = nlohmann::json::object();
+            }
+
+            function.update({{"parameters", std::move(parameters_value)}});
+
+            tool_item.update({{"function", std::move(function)}});
             tool_list.push_back(std::move(tool_item));
         }
 
-        body["tools"] = std::move(tool_list);
+        body.update({{"tools", std::move(tool_list)}});
     }
 
     return body.dump();

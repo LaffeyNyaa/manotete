@@ -40,6 +40,8 @@ class app {
     ~app();
     app(const app &) = delete;
     app &operator=(const app &) = delete;
+    app(app &&) = delete;
+    app &operator=(app &&) = delete;
 
     /** Runs until stop is called or the window is closed. */
     void run(const callbacks &app_callbacks);

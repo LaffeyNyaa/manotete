@@ -112,7 +112,8 @@ struct cache::impl {
     }
 
     asset_entry *find(const std::string &path) {
-        return const_cast<asset_entry *>(std::as_const(*this).find(path));
+        const auto found = std::ranges::find(entries, path, &asset_entry::path);
+        return found != entries.end() ? &*found : nullptr;
     }
 
     asset_entry &insert(const std::string &path) {

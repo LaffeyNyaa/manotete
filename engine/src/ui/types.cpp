@@ -1,11 +1,10 @@
 #include "manotete/engine/ui/types.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <string>
 
 #include "manotete/engine/core/hash.h"
 
@@ -73,15 +72,9 @@ corners uniform_corners(float value) noexcept {
 widget_id widget_key(std::string_view name) { return core::fnv1a(name); }
 
 widget_id widget_key(std::string_view name, std::size_t index) {
-    std::array<char, 24> suffix{};
+    const std::string suffix = "#" + std::to_string(index);
 
-    const int length =
-        std::snprintf(suffix.data(), suffix.size(), "#%zu", index);
-
-    const std::uint64_t seed =
-        length > 0 ? core::fnv1a(std::string_view(
-                         suffix.data(), static_cast<std::size_t>(length)))
-                   : core::fnv1a_offset;
+    const std::uint64_t seed = core::fnv1a(std::string_view{suffix});
 
     return core::fnv1a(name, seed);
 }

@@ -15,6 +15,19 @@ namespace {
 constexpr long low_speed_limit_bytes_per_second = 1;
 constexpr long low_speed_time_seconds = 60;
 
+/** The single libcurl seam: the options and info APIs are variadic by design,
+    so every call funnels through these typed wrappers. */
+template <typename T>
+void set_option(CURL *curl, CURLoption option, const T &value) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
+    curl_easy_setopt(curl, option, value);
+}
+
+template <typename T> void query_info(CURL *curl, CURLINFO info, T *value) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
+    curl_easy_getinfo(curl, info, value);
+}
+
 /** Process-wide curl runtime: one global init whose outcome every client
     records, so a failed init never reaches an uninitialized transfer. */
 class curl_runtime {
@@ -24,7 +37,7 @@ class curl_runtime {
         return runtime;
     }
 
-    const bool initialized;
+    bool initialized;
 
   private:
     curl_runtime()
@@ -32,8 +45,8 @@ class curl_runtime {
 };
 
 struct transfer_context {
-    const std::function<bool()> *cancelled;
-    const std::function<void(std::string_view)> *on_bytes;
+    const std::function<bool()> *cancelled = nullptr;
+    const std::function<void(std::string_view)> *on_bytes = nullptr;
     const std::function<void(const http_response &)> *on_response = nullptr;
     CURL *curl = nullptr;
     bool handler_failed = false;
@@ -48,13 +61,10 @@ std::size_t read_header(char *bytes, std::size_t size, std::size_t count,
         if (std::string_view(bytes, total) == "\r\n" &&
             context->on_response != nullptr && *context->on_response) {
             http_response response;
+            query_info(context->curl, CURLINFO_RESPONSE_CODE, &response.status);
+
             char *content_type = nullptr;
-
-            curl_easy_getinfo(context->curl, CURLINFO_RESPONSE_CODE,
-                              &response.status);
-
-            curl_easy_getinfo(context->curl, CURLINFO_CONTENT_TYPE,
-                              &content_type);
+            query_info(context->curl, CURLINFO_CONTENT_TYPE, &content_type);
 
             if (content_type != nullptr) {
                 response.content_type = content_type;
@@ -125,7 +135,7 @@ struct http_client::impl {
     /** The client carries the outcome of the process-wide init, so a client
         built while curl failed to start never runs an uninitialized transfer.
      */
-    const bool curl_ready = curl_runtime::instance().initialized;
+    bool curl_ready = curl_runtime::instance().initialized;
 };
 
 http_client::http_client() : impl_(std::make_unique<impl>()) {}
@@ -163,30 +173,29 @@ http_result http_client::send(
     context.on_response = &on_response;
     context.curl = curl.get();
 
-    curl_easy_setopt(curl.get(), CURLOPT_URL, req.url.c_str());
-    curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
-    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
+    set_option(curl.get(), CURLOPT_URL, req.url.c_str());
+    set_option(curl.get(), CURLOPT_POST, 1L);
+    set_option(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
 
-    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
-                     static_cast<curl_off_t>(req.body.size()));
+    set_option(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
+               static_cast<curl_off_t>(req.body.size()));
 
-    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
-                     static_cast<long>(req.connect_timeout_ms));
+    set_option(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
+               static_cast<long>(req.connect_timeout_ms));
 
-    curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
-                     low_speed_limit_bytes_per_second);
+    set_option(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
+               low_speed_limit_bytes_per_second);
 
-    curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME,
-                     low_speed_time_seconds);
+    set_option(curl.get(), CURLOPT_LOW_SPEED_TIME, low_speed_time_seconds);
 
-    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
-    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &context);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, read_header);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &context);
-    curl_easy_setopt(curl.get(), CURLOPT_XFERINFOFUNCTION, check_progress);
-    curl_easy_setopt(curl.get(), CURLOPT_XFERINFODATA, &context);
-    curl_easy_setopt(curl.get(), CURLOPT_NOPROGRESS, 0L);
-    curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
+    set_option(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
+    set_option(curl.get(), CURLOPT_WRITEDATA, &context);
+    set_option(curl.get(), CURLOPT_HEADERFUNCTION, read_header);
+    set_option(curl.get(), CURLOPT_HEADERDATA, &context);
+    set_option(curl.get(), CURLOPT_XFERINFOFUNCTION, check_progress);
+    set_option(curl.get(), CURLOPT_XFERINFODATA, &context);
+    set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);
+    set_option(curl.get(), CURLOPT_NOSIGNAL, 1L);
 
     std::unique_ptr<curl_slist, header_list_deleter> headers;
 
@@ -209,7 +218,7 @@ http_result http_client::send(
     }
 
     if (headers) {
-        curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get());
+        set_option(curl.get(), CURLOPT_HTTPHEADER, headers.get());
     }
 
     const CURLcode code = curl_easy_perform(curl.get());
@@ -218,7 +227,7 @@ http_result http_client::send(
         result.completed = true;
 
         long status = 0;
-        curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+        query_info(curl.get(), CURLINFO_RESPONSE_CODE, &status);
         result.status = status;
     } else if (context.handler_failed) {
         result.error = "response handler failed";

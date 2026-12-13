@@ -108,7 +108,7 @@ void draw_role_rows(frame_state &frame, play_state &state,
     float y = inner.y - offset;
 
     for (std::size_t index = 0; index < roles.size(); ++index) {
-        const net::playable_role &role = roles[index];
+        const net::playable_role &role = roles.at(index);
 
         const rect row_box{
             .x = inner.x,
@@ -140,9 +140,9 @@ void draw_role_rows(frame_state &frame, play_state &state,
         frame.draw->fill_rounded(
             dot,
             engine::ui::color{
-                .r = role.color[0],
-                .g = role.color[1],
-                .b = role.color[2],
+                .r = role.color.at(0),
+                .g = role.color.at(1),
+                .b = role.color.at(2),
                 .a = 255,
             }
                 .scaled_alpha(opacity),

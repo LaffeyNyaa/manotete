@@ -102,7 +102,7 @@ void replay_timeline::impl::accept_result(voice_decode_result &result,
             return;
         }
 
-        const event &value = source->events[result.event];
+        const event &value = source->events.at(result.event);
 
         if (value.kind == event_kind::Voice) {
             start_clip(room, result.event, *result.clip, 0);
@@ -139,7 +139,7 @@ void replay_timeline::impl::accept_result(voice_decode_result &result,
         return;
     }
 
-    const event &value = source->events[result.event];
+    const event &value = source->events.at(result.event);
 
     if (value.kind != event_kind::Voice) {
         return;
@@ -165,7 +165,7 @@ void replay_timeline::impl::reset_cursors(std::uint64_t time_ms) {
 }
 
 std::uint64_t replay_timeline::impl::start_of(std::size_t event_index) const {
-    return source->events[event_index].voice.start_ms;
+    return source->events.at(event_index).voice.start_ms;
 }
 
 void replay_timeline::impl::preload(const play::room &room,
@@ -175,7 +175,7 @@ void replay_timeline::impl::preload(const play::room &room,
         return;
     }
 
-    const voice_event &voice = source->events[event_index].voice;
+    const voice_event &voice = source->events.at(event_index).voice;
 
     if (!play::audible(room, voice.scene, room.current_scene())) {
         return;
@@ -195,7 +195,7 @@ void replay_timeline::impl::start_voice(const play::room &room,
     const std::size_t event_index = start.event;
     const std::uint64_t time_ms = start.time_ms;
 
-    const voice_event &voice = source->events[event_index].voice;
+    const voice_event &voice = source->events.at(event_index).voice;
 
     if (!play::audible(room, voice.scene, room.current_scene())) {
         return;
@@ -241,7 +241,7 @@ void replay_timeline::impl::start_clip(const play::room &room,
                                        std::size_t event_index,
                                        const engine::media::clip &clip,
                                        std::uint64_t offset_ms) const {
-    const event &value = source->events[event_index];
+    const event &value = source->events.at(event_index);
 
     if (value.kind != event_kind::Voice) {
         return;
@@ -305,16 +305,18 @@ void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
     const std::uint64_t limit = time_ms + voice_preload_ms;
 
     while (impl_->preload_cursor < impl_->schedule.size() &&
-           impl_->start_of(impl_->schedule[impl_->preload_cursor]) <= limit) {
-        impl_->preload(room, impl_->schedule[impl_->preload_cursor]);
+           impl_->start_of(impl_->schedule.at(impl_->preload_cursor)) <=
+               limit) {
+        impl_->preload(room, impl_->schedule.at(impl_->preload_cursor));
         ++impl_->preload_cursor;
     }
 
     while (impl_->start_cursor < impl_->schedule.size() &&
-           impl_->start_of(impl_->schedule[impl_->start_cursor]) <= time_ms) {
+           impl_->start_of(impl_->schedule.at(impl_->start_cursor)) <=
+               time_ms) {
         impl_->start_voice(room,
                            {
-                               .event = impl_->schedule[impl_->start_cursor],
+                               .event = impl_->schedule.at(impl_->start_cursor),
                                .time_ms = time_ms,
                            });
 
@@ -340,7 +342,7 @@ void replay_timeline::resume(const play::room &room, std::uint64_t time_ms,
             continue;
         }
 
-        const event &value = impl_->source->events[index];
+        const event &value = impl_->source->events.at(index);
 
         if (value.kind != event_kind::Voice || value.voice.duration_ms == 0) {
             continue;

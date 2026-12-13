@@ -7,6 +7,7 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <ranges>
 #include <span>
 
 #include <SDL3/SDL.h>
@@ -24,6 +25,7 @@
 
 namespace manotete::engine::gpu {
 namespace {
+using d3d11_detail::com_out;
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
@@ -122,10 +124,10 @@ struct d3d11_states::impl {
 
     void upload_fragment_uniforms() {
         const std::array<float, 8> values = {
-            clip_rect[0],
-            clip_rect[1],
-            clip_rect[2],
-            clip_rect[3],
+            clip_rect.at(0),
+            clip_rect.at(1),
+            clip_rect.at(2),
+            clip_rect.at(3),
             text_mode ? 1.0f : 0.0f,
             0.0f,
             0.0f,
@@ -287,53 +289,54 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
-    std::array<D3D11_INPUT_ELEMENT_DESC, 6> layout;
-    layout[0].SemanticName = "TEXCOORD";
-    layout[0].SemanticIndex = 0;
-    layout[0].Format = DXGI_FORMAT_R32G32_FLOAT;
-    layout[0].InputSlot = 0;
-    layout[0].AlignedByteOffset = 0;
-    layout[0].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout[0].InstanceDataStepRate = 0;
-    layout[1].SemanticName = "TEXCOORD";
-    layout[1].SemanticIndex = 1;
-    layout[1].Format = DXGI_FORMAT_R32G32_FLOAT;
-    layout[1].InputSlot = 0;
-    layout[1].AlignedByteOffset = 8;
-    layout[1].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout[1].InstanceDataStepRate = 0;
-    layout[2].SemanticName = "TEXCOORD";
-    layout[2].SemanticIndex = 2;
-    layout[2].Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    layout[2].InputSlot = 0;
-    layout[2].AlignedByteOffset = 16;
-    layout[2].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout[2].InstanceDataStepRate = 0;
-    layout[3].SemanticName = "TEXCOORD";
-    layout[3].SemanticIndex = 3;
-    layout[3].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    layout[3].InputSlot = 0;
-    layout[3].AlignedByteOffset = 20;
-    layout[3].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout[3].InstanceDataStepRate = 0;
-    layout[4].SemanticName = "TEXCOORD";
-    layout[4].SemanticIndex = 4;
-    layout[4].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    layout[4].InputSlot = 0;
-    layout[4].AlignedByteOffset = 36;
-    layout[4].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout[4].InstanceDataStepRate = 0;
-    layout[5].SemanticName = "TEXCOORD";
-    layout[5].SemanticIndex = 5;
-    layout[5].Format = DXGI_FORMAT_R32_FLOAT;
-    layout[5].InputSlot = 0;
-    layout[5].AlignedByteOffset = 52;
-    layout[5].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout[5].InstanceDataStepRate = 0;
+    std::array<D3D11_INPUT_ELEMENT_DESC, 6> layout{};
+    layout.at(0).SemanticName = "TEXCOORD";
+    layout.at(0).SemanticIndex = 0;
+    layout.at(0).Format = DXGI_FORMAT_R32G32_FLOAT;
+    layout.at(0).InputSlot = 0;
+    layout.at(0).AlignedByteOffset = 0;
+    layout.at(0).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout.at(0).InstanceDataStepRate = 0;
+    layout.at(1).SemanticName = "TEXCOORD";
+    layout.at(1).SemanticIndex = 1;
+    layout.at(1).Format = DXGI_FORMAT_R32G32_FLOAT;
+    layout.at(1).InputSlot = 0;
+    layout.at(1).AlignedByteOffset = 8;
+    layout.at(1).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout.at(1).InstanceDataStepRate = 0;
+    layout.at(2).SemanticName = "TEXCOORD";
+    layout.at(2).SemanticIndex = 2;
+    layout.at(2).Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    layout.at(2).InputSlot = 0;
+    layout.at(2).AlignedByteOffset = 16;
+    layout.at(2).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout.at(2).InstanceDataStepRate = 0;
+    layout.at(3).SemanticName = "TEXCOORD";
+    layout.at(3).SemanticIndex = 3;
+    layout.at(3).Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+    layout.at(3).InputSlot = 0;
+    layout.at(3).AlignedByteOffset = 20;
+    layout.at(3).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout.at(3).InstanceDataStepRate = 0;
+    layout.at(4).SemanticName = "TEXCOORD";
+    layout.at(4).SemanticIndex = 4;
+    layout.at(4).Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+    layout.at(4).InputSlot = 0;
+    layout.at(4).AlignedByteOffset = 36;
+    layout.at(4).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout.at(4).InstanceDataStepRate = 0;
+    layout.at(5).SemanticName = "TEXCOORD";
+    layout.at(5).SemanticIndex = 5;
+    layout.at(5).Format = DXGI_FORMAT_R32_FLOAT;
+    layout.at(5).InputSlot = 0;
+    layout.at(5).AlignedByteOffset = 52;
+    layout.at(5).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+    layout.at(5).InstanceDataStepRate = 0;
 
     const HRESULT layout_result = impl_->device->CreateInputLayout(
         layout.data(), static_cast<UINT>(std::size(layout)),
-        shaders::ui_vert_cso, shaders::ui_vert_cso_size, &impl_->input_layout);
+        static_cast<const void *>(shaders::ui_vert_cso),
+        shaders::ui_vert_cso_size, &impl_->input_layout);
 
     if (FAILED(layout_result)) {
         core::log_error(i18n::key::logD3dInputLayoutFailed,
@@ -345,11 +348,12 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     impl_->context->IASetInputLayout(impl_->input_layout);
 
     const HRESULT vertex_result = impl_->device->CreateVertexShader(
-        shaders::ui_vert_cso, shaders::ui_vert_cso_size, nullptr,
-        &impl_->vertex_shader);
+        static_cast<const void *>(shaders::ui_vert_cso),
+        shaders::ui_vert_cso_size, nullptr, &impl_->vertex_shader);
 
     const HRESULT pixel_result = impl_->device->CreatePixelShader(
-        shaders::ui_cso, shaders::ui_cso_size, nullptr, &impl_->pixel_shader);
+        static_cast<const void *>(shaders::ui_cso), shaders::ui_cso_size,
+        nullptr, &impl_->pixel_shader);
 
     if (FAILED(vertex_result) || FAILED(pixel_result)) {
         core::log_error(i18n::key::logD3dShadersFailed,
@@ -413,8 +417,11 @@ std::uintptr_t d3d11_states::texture_create(texture_format format,
     D3D11_SHADER_RESOURCE_VIEW_DESC view{};
     view.Format = dxgi;
     view.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access) -- D3D11 SRV
+    // descriptor union
     view.Texture2D.MostDetailedMip = 0;
     view.Texture2D.MipLevels = 1;
+    // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
     ID3D11ShaderResourceView *view_pointer = nullptr;
 
@@ -430,7 +437,7 @@ std::uintptr_t d3d11_states::texture_create(texture_format format,
         return 0;
     }
 
-    return reinterpret_cast<std::uintptr_t>(view_pointer);
+    return std::bit_cast<std::uintptr_t>(view_pointer);
 }
 
 void d3d11_states::texture_destroy(std::uintptr_t handle) {
@@ -465,9 +472,7 @@ bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
     ID3D11Texture2D *texture = nullptr;
 
     if (resource != nullptr) {
-        resource->QueryInterface(iid_of<ID3D11Texture2D>(),
-                                 reinterpret_cast<void **>(&texture));
-
+        resource->QueryInterface(iid_of<ID3D11Texture2D>(), com_out(&texture));
         resource->Release();
     }
 
@@ -581,20 +586,21 @@ void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
 }
 
 void d3d11_states::set_clip(std::span<const float> rect) {
-    if (impl_->clip_set && impl_->clip_rect[0] == rect[0] &&
-        impl_->clip_rect[1] == rect[1] && impl_->clip_rect[2] == rect[2] &&
-        impl_->clip_rect[3] == rect[3]) {
+    std::array<float, 4> bounds{};
+    std::ranges::copy(rect.first(4), bounds.begin());
+
+    if (impl_->clip_set && bounds == impl_->clip_rect) {
         return;
     }
 
-    std::copy_n(rect.begin(), 4, impl_->clip_rect.begin());
+    impl_->clip_rect = bounds;
     impl_->upload_fragment_uniforms();
 
     const D3D11_RECT region{
-        .left = static_cast<LONG>(rect[0]),
-        .top = static_cast<LONG>(rect[1]),
-        .right = static_cast<LONG>(rect[0] + rect[2]),
-        .bottom = static_cast<LONG>(rect[1] + rect[3]),
+        .left = static_cast<LONG>(bounds.at(0)),
+        .top = static_cast<LONG>(bounds.at(1)),
+        .right = static_cast<LONG>(bounds.at(0) + bounds.at(2)),
+        .bottom = static_cast<LONG>(bounds.at(1) + bounds.at(3)),
     };
 
     impl_->context->RSSetScissorRects(1, &region);

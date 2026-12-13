@@ -207,18 +207,19 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     x += readout_width + 12.0f;
 
     for (std::size_t item = 0; item < op_labels.size(); ++item) {
-        const float width = op_widths[item];
+        const float width = op_widths.at(item);
 
         const widget_id id =
             widget_key("script-op", item + (scene_row ? 0u : 8u));
 
-        if (chrome_button(
-                frame, id, {.x = x, .y = y, .w = width, .h = bar_height},
-                op_labels[item], alpha, false, false, enabled[item], 15)) {
+        if (chrome_button(frame, id,
+                          {.x = x, .y = y, .w = width, .h = bar_height},
+                          op_labels.at(item), alpha, false, false,
+                          enabled.at(item), 15)) {
             if (scene_row) {
-                run_scene_op(game, ops[item]);
+                run_scene_op(game, ops.at(item));
             } else {
-                run_line_op(game, ops[item]);
+                run_line_op(game, ops.at(item));
             }
         }
 

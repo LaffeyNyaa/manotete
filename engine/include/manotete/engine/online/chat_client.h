@@ -17,6 +17,8 @@ class chat_client {
     ~chat_client();
     chat_client(const chat_client &) = delete;
     chat_client &operator=(const chat_client &) = delete;
+    chat_client(chat_client &&) = delete;
+    chat_client &operator=(chat_client &&) = delete;
 
     /** Runs one streaming chat completion to the end and returns the result.
         Throws std::runtime_error when the provider refuses the request or the

@@ -110,12 +110,12 @@ void parse_color(const json &root, character &character_data) {
     }
 
     for (std::size_t channel = 0; channel < 3; ++channel) {
-        const json &value = (*it)[channel];
+        const json &value = (*it).at(channel);
 
         if (value.is_number()) {
             const int component = static_cast<int>(value.get<double>());
 
-            character_data.color[channel] =
+            character_data.color.at(channel) =
                 static_cast<std::uint8_t>(std::clamp(component, 0, 255));
         }
     }
@@ -291,7 +291,8 @@ void parse_scene_entry(const json &item, map &map_data,
         return;
     }
 
-    scene &scene_data = map_data.scenes[static_cast<std::size_t>(scene_index)];
+    scene &scene_data =
+        map_data.scenes.at(static_cast<std::size_t>(scene_index));
 
     read_field_text(item, "image", scene_data.image);
 
@@ -299,9 +300,9 @@ void parse_scene_entry(const json &item, map &map_data,
                                                      position->is_array() &&
                                                      position->size() == 3) {
         for (std::size_t axis = 0; axis < 3; ++axis) {
-            const json &value = (*position)[axis];
+            const json &value = (*position).at(axis);
 
-            scene_data.position[axis] =
+            scene_data.position.at(axis) =
                 value.is_number() ? static_cast<float>(value.get<double>())
                                   : 0.0f;
         }

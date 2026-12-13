@@ -111,7 +111,7 @@ void parse_script_line(const json &line_item, script_document &script_data,
     const int line_index = script_data.line_add(
         static_cast<std::size_t>(scene_index), std::move(text_value));
 
-    script_line &line = entry.lines[static_cast<std::size_t>(line_index)];
+    script_line &line = entry.lines.at(static_cast<std::size_t>(line_index));
 
     read_text_field(line_item, "music_id", line.music_id);
     read_text_field(line_item, "speaker", line.speaker);
@@ -141,7 +141,7 @@ void parse_script_scene(const json &scene_item, script_document &script_data) {
         script_data.scene_add(std::move(scene_name), map_scene);
 
     script_scene_entry &entry =
-        script_data.scenes[static_cast<std::size_t>(scene_index)];
+        script_data.scenes.at(static_cast<std::size_t>(scene_index));
 
     const auto lines = scene_item.find("lines");
 

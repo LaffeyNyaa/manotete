@@ -21,6 +21,7 @@
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
@@ -62,13 +63,11 @@ constexpr float kick_button_height = 26.0f;
 constexpr float broadcast_modal_width = 460.0f;
 constexpr float broadcast_modal_height = 184.0f;
 
-std::string_view ping_text(std::uint32_t ping, std::array<char, 32> &buffer) {
-    const std::string format{engine::i18n::tr(engine::i18n::key::pingValue)};
+std::string_view ping_text(std::uint32_t ping, std::string &buffer) {
+    buffer = engine::i18n::format(engine::i18n::key::pingValue,
+                                  static_cast<int>(ping));
 
-    SDL_snprintf(buffer.data(), buffer.size(), format.c_str(),
-                 static_cast<int>(ping));
-
-    return buffer.data();
+    return buffer;
 }
 
 void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
@@ -134,11 +133,9 @@ void draw_server_summary(core::state &game, frame_state &frame,
     const float info_width = body.right() - info_x;
     float y = body.y + ((server_thumb_size - lines_height) * 0.5f);
 
-    std::array<char, 32> players_text{};
-
-    SDL_snprintf(players_text.data(), players_text.size(), "%u/%u",
-                 static_cast<unsigned>(room.people_count()),
-                 static_cast<unsigned>(room.capacity));
+    const std::string players_text =
+        format_room_count(static_cast<unsigned>(room.people_count()),
+                          static_cast<unsigned>(room.capacity));
 
     struct line {
         std::string_view label;
@@ -150,7 +147,7 @@ void draw_server_summary(core::state &game, frame_state &frame,
         line{.label = engine::i18n::key::mapName, .text = room.map_name},
         line{
             .label = engine::i18n::key::labelPlayers,
-            .text = players_text.data(),
+            .text = players_text,
         },
     };
 
@@ -198,20 +195,23 @@ void draw_table_head(frame_state &frame, const rect &row,
     float x = row.x;
 
     for (std::size_t index = 0; index < columns.labels.size(); ++index) {
+        const float width = columns.widths.subspan(index, 1).front();
+
         const rect cell{
             .x = x,
             .y = row.y,
-            .w = columns.widths[index],
+            .w = width,
             .h = row.h,
         };
 
         const bool right = std::cmp_greater_equal(index, columns.left_count);
 
-        label(frame, cell, columns.labels[index], table_head_size,
+        label(frame, cell, columns.labels.subspan(index, 1).front(),
+              table_head_size,
               engine::ui::theme::secondary.scaled_alpha(opacity),
               right ? text_align::Right : text_align::Left);
 
-        x += columns.widths[index];
+        x += width;
     }
 }
 

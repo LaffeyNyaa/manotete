@@ -38,7 +38,7 @@ std::string scene_name(const room &target, std::int32_t index) {
         return {};
     }
 
-    return target.map.scenes[static_cast<std::size_t>(index)].name;
+    return target.map.scenes.at(static_cast<std::size_t>(index)).name;
 }
 
 /** The earlier entry of one member, or none when it just appeared: a member

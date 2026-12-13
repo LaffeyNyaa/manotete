@@ -1,6 +1,7 @@
 #include "manotete/inference/ops/weights.h"
 
 #include <cstring>
+#include <iterator>
 
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
@@ -39,14 +40,19 @@ void weight_row(const packed_weight &weight, std::uint64_t row_elems,
     const char *base = static_cast<const char *>(weight.data);
 
     if (weight.type == weight_type::F32) {
-        std::memcpy(dst, base + (row * row_elems * 4u),
+        std::memcpy(dst,
+                    std::next(base, static_cast<std::ptrdiff_t>(
+                                        row * row_elems * 4ull)),
                     static_cast<std::size_t>(row_elems) * sizeof(float));
 
         return;
     }
 
     if (weight.type == weight_type::F16) {
-        dequantize_f16(base + (row * row_elems * 2u), row_elems, dst);
+        dequantize_f16(std::next(base, static_cast<std::ptrdiff_t>(
+                                           row * row_elems * 2ull)),
+                       row_elems, dst);
+
         return;
     }
 

@@ -58,25 +58,25 @@ void session::send_chat(const std::string &text, data::tts_tone tone) {
 }
 
 void session::send_move(int scene_data) {
-    message_move move;
+    message_move move{};
     move.scene = scene_data;
     client_send(*this, msg::Move, &move, sizeof(move));
 }
 
 void session::send_teleport(std::uint32_t target) {
-    message_teleport teleport;
+    message_teleport teleport{};
     teleport.target = target;
     client_send(*this, msg::Teleport, &teleport, sizeof(teleport));
 }
 
 void session::send_stand(std::uint32_t target) {
-    message_stand stand;
+    message_stand stand{};
     stand.target = target;
     client_send(*this, msg::Stand, &stand, sizeof(stand));
 }
 
 void session::send_expression(std::uint32_t index) {
-    message_expression expression_data;
+    message_expression expression_data{};
     expression_data.index = index;
 
     client_send(*this, msg::Expression, &expression_data,
@@ -84,14 +84,13 @@ void session::send_expression(std::uint32_t index) {
 }
 
 void session::send_admin_login(const std::string &password) {
-    message_admin_login login;
-    std::memset(&login, 0, sizeof(login));
+    message_admin_login login{};
     wire_copy(login.password, password);
     client_send(*this, msg::AdminLogin, &login, sizeof(login));
 }
 
 void session::send_kick(std::uint32_t target) {
-    message_kick kick;
+    message_kick kick{};
     kick.target = target;
     client_send(*this, msg::Kick, &kick, sizeof(kick));
 }
@@ -110,7 +109,7 @@ void session::submit_preset(std::size_t index) {
         return;
     }
 
-    const play::preset &preset = self_player->character.presets[index];
+    const play::preset &preset = self_player->character.presets.at(index);
 
     if (preset.text.empty()) {
         return;

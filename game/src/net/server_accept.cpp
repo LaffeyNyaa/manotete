@@ -140,7 +140,7 @@ void send_cooldown(server_state &state, const server_peer &peer) {
         const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
         const std::uint64_t until =
-            state.cooldown_until[static_cast<std::size_t>(scene)];
+            state.cooldown_until.at(static_cast<std::size_t>(scene));
 
         const std::uint64_t remaining = until > now ? until - now : 0;
 

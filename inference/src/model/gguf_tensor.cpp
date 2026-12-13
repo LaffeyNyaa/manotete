@@ -121,10 +121,10 @@ void gguf_tensors_read(gguf_state &state, reader &rd, std::uint64_t count) {
         }
 
         for (std::uint32_t j = 0; j < max_dims; ++j) {
-            entry.dims[j] = 1;
+            entry.dims.at(j) = 1;
 
             if (j < dim_count) {
-                entry.dims[j] = gguf_read_u64(rd);
+                entry.dims.at(j) = gguf_read_u64(rd);
             }
         }
 
@@ -142,7 +142,7 @@ void gguf_tensors_read(gguf_state &state, reader &rd, std::uint64_t count) {
         }
 
         if (info->block_elements > 1 &&
-            entry.dims[0] % info->block_elements != 0) {
+            entry.dims.at(0) % info->block_elements != 0) {
             throw std::runtime_error("gguf: tensor shape misaligned");
         }
 
@@ -274,7 +274,9 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
         gguf_read_exact(rd, raw.data(),
                         take / info->block_elements * info->block_bytes);
 
-        float *dst = buffer.data() + done;
+        float *dst =
+            std::next(buffer.data(), static_cast<std::ptrdiff_t>(done));
+
         int rc = 0;
 
         switch (tensor.type) {
@@ -308,7 +310,7 @@ std::optional<ggml_type_info> gguf::tensor_type_info(std::uint32_t type) {
         return std::nullopt;
     }
 
-    const type_entry &entry = type_table[type];
+    const type_entry &entry = type_table.at(type);
 
     if (entry.block_elements == 0) {
         return std::nullopt;

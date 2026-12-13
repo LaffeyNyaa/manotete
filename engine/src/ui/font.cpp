@@ -1,8 +1,11 @@
 #include "manotete/engine/ui/font.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdlib>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 #include <ft2build.h>
@@ -60,7 +63,7 @@ const char *font_directory(std::size_t index,
 
     const char *windows_dir = std::getenv("WINDIR");
 
-    if (windows_dir != nullptr && windows_dir[0] != '\0') {
+    if (windows_dir != nullptr && *windows_dir != '\0') {
         scratch = std::string(windows_dir) + "/Fonts";
     } else {
         scratch = "C:/Windows/Fonts";
@@ -79,7 +82,7 @@ const char *font_directory(std::size_t index,
     if (index == 2) {
         const char *home = std::getenv("HOME");
 
-        if (home == nullptr || home[0] == '\0') {
+        if (home == nullptr || *home == '\0') {
             return nullptr;
         }
 
@@ -92,7 +95,7 @@ const char *font_directory(std::size_t index,
 #endif
 }
 
-const char *pick_known_file(const char *const *files, std::size_t file_count,
+const char *pick_known_file(const std::span<const char *const> files,
                             std::string &out) {
     std::string scratch;
 
@@ -103,10 +106,8 @@ const char *pick_known_file(const char *const *files, std::size_t file_count,
             return nullptr;
         }
 
-        for (std::size_t file_index = 0; file_index < file_count;
-             ++file_index) {
-            const std::string candidate =
-                std::string(directory) + "/" + files[file_index];
+        for (const char *const file : files) {
+            const std::string candidate = std::string(directory) + "/" + file;
 
             if (platform::file::exists(candidate)) {
                 out = candidate;
@@ -121,11 +122,11 @@ bool has_extension(const std::string &name) {
         return false;
     }
 
-    const char *extension = name.c_str() + name.size() - 4;
+    const std::string extension = name.substr(name.size() - 4);
 
-    return SDL_strcasecmp(extension, ".ttf") == 0 ||
-           SDL_strcasecmp(extension, ".ttc") == 0 ||
-           SDL_strcasecmp(extension, ".otf") == 0;
+    return SDL_strcasecmp(extension.c_str(), ".ttf") == 0 ||
+           SDL_strcasecmp(extension.c_str(), ".ttc") == 0 ||
+           SDL_strcasecmp(extension.c_str(), ".otf") == 0;
 }
 
 int face_score(FT_Face face) {
@@ -156,8 +157,9 @@ struct fallback_search {
 SDL_EnumerationResult visit_fallback(void *userdata, const char *directory,
                                      const char *name) {
     auto *search = static_cast<fallback_search *>(userdata);
+    const std::string_view entry{name};
 
-    if (name[0] == '.') {
+    if (!entry.empty() && entry.front() == '.') {
         return SDL_ENUM_CONTINUE;
     }
 
@@ -232,8 +234,7 @@ bool find_fallback(FT_Library library, std::string &out) {
 std::string find_body_path() {
     std::string path;
 
-    if (pick_known_file(body_files.data(), body_files.size(), path) !=
-        nullptr) {
+    if (pick_known_file(body_files, path) != nullptr) {
         return path;
     }
 
@@ -256,8 +257,7 @@ std::string find_body_path() {
 std::string find_title_path() {
     std::string path;
 
-    if (pick_known_file(title_files.data(), title_files.size(), path) !=
-        nullptr) {
+    if (pick_known_file(title_files, path) != nullptr) {
         return path;
     }
 

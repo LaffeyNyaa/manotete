@@ -103,6 +103,8 @@ class dashscope_client {
     ~dashscope_client();
     dashscope_client(const dashscope_client &) = delete;
     dashscope_client &operator=(const dashscope_client &) = delete;
+    dashscope_client(dashscope_client &&) = delete;
+    dashscope_client &operator=(dashscope_client &&) = delete;
 
     /** Streams speech synthesis and hands every decoded PCM chunk to
         `on_chunk`. `language_hint` is only ever a translated target's code;

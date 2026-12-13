@@ -12,6 +12,13 @@ template <typename T> void release(T *&pointer) {
     }
 }
 
+/** The COM out-parameter ABI: callees fill a `void **` that aliases the typed
+    interface pointer slot, so the cast lives in exactly one place. */
+template <typename T> void **com_out(T **pointer) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast) -- COM ABI
+    return reinterpret_cast<void **>(pointer);
+}
+
 /** The interface id of `Interface`, kept in one place so the D3D11 sources do
     not each carry the `__uuidof` language extension guard. */
 template <typename Interface> const IID &iid_of() {

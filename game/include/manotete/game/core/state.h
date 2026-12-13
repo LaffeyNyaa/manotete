@@ -291,6 +291,10 @@ struct state {
     state();
 
     ~state();
+    state(const state &) = delete;
+    state &operator=(const state &) = delete;
+    state(state &&) = delete;
+    state &operator=(state &&) = delete;
 
     engine::platform::app *app = nullptr;
     engine::gpu::renderer *gpu = nullptr;

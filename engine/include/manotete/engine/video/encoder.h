@@ -39,6 +39,8 @@ class encoder {
 
     encoder(const encoder &) = delete;
     encoder &operator=(const encoder &) = delete;
+    encoder(encoder &&) = delete;
+    encoder &operator=(encoder &&) = delete;
 
     bool open(const config &settings);
 

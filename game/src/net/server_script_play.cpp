@@ -89,7 +89,7 @@ std::uint32_t script_music_slot(const server_state &state, bool same_map,
     }
 
     for (std::size_t position = 0; position < playlist.size(); ++position) {
-        if (state.owner->map.musics[playlist[position]].id == music_id) {
+        if (state.owner->map.musics.at(playlist.at(position)).id == music_id) {
             return static_cast<std::uint32_t>(position);
         }
     }
@@ -104,7 +104,7 @@ std::uint32_t playback_speaker(std::vector<play::character> &speakers,
                                const data::store &store,
                                const data::character &source) {
     for (std::size_t index = 0; index < speakers.size(); ++index) {
-        if (speakers[index].id == source.id) {
+        if (speakers.at(index).id == source.id) {
             return static_cast<std::uint32_t>(index);
         }
     }
@@ -174,7 +174,7 @@ std::string scene_background(const data::map *bound_map, int map_scene) {
         return std::string{};
     }
 
-    return bound_map->scenes[static_cast<std::size_t>(map_scene)].image;
+    return bound_map->scenes.at(static_cast<std::size_t>(map_scene)).image;
 }
 
 /** One line in broadcast form: text, voice, music slot, speaker identity and
@@ -255,7 +255,7 @@ flatten_script(const server_state &state, const data::script_document &script,
 
 message_script_line line_message(const server_state &state, std::size_t index) {
     const server_script_playback &playback = state.script_playback;
-    const server_script_line &line = playback.lines[index];
+    const server_script_line &line = playback.lines.at(index);
 
     message_script_line message{};
 
@@ -275,8 +275,8 @@ message_script_line line_message(const server_state &state, std::size_t index) {
         std::min(line.actors.size(), max_script_actors));
 
     for (std::uint32_t actor = 0; actor < message.actor_count; ++actor) {
-        message_script_actor *target = &message.actors[actor];
-        const server_script_actor &source = line.actors[actor];
+        message_script_actor *target = &message.actors.at(actor);
+        const server_script_actor &source = line.actors.at(actor);
 
         wire_copy(target->sprite, source.sprite);
         target->position = source.position;
@@ -324,7 +324,7 @@ void stage_line(server_state &state) {
         return;
     }
 
-    const server_script_line &line = playback.lines[playback.line];
+    const server_script_line &line = playback.lines.at(playback.line);
     const std::uint64_t now = SDL_GetTicks();
 
     playback.next_line_ticks = 0;
@@ -350,9 +350,9 @@ void stage_line(server_state &state) {
                state.owner->voice_synthesis && state.owner->voice != nullptr &&
                assets::voice_source_available({
                    .provider = state.owner->voice_backend.online.tts_provider,
-                   .sample = playback.speakers[line.speaker].voice,
+                   .sample = playback.speakers.at(line.speaker).voice,
                    .reference_id =
-                       playback.speakers[line.speaker].fish_audio_voice,
+                       playback.speakers.at(line.speaker).fish_audio_voice,
                })) {
         const std::string &speech =
             line.speech.empty() ? line.text : line.speech;
@@ -360,7 +360,7 @@ void stage_line(server_state &state) {
         playback.utterance = server_detail::synthesize(
             *state.owner, playback.voice_speaker,
             static_cast<std::int32_t>(playback.voice_scene), speech,
-            playback.speakers[line.speaker], line.tone);
+            playback.speakers.at(line.speaker), line.tone);
 
         message.voiced = playback.utterance != 0 ? 1 : 0;
         message.preset_voiced = 0;

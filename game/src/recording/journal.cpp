@@ -33,13 +33,13 @@ bool read_events(const std::string &path, std::vector<event> &out,
     std::vector<event> result;
 
     for (std::size_t index = 0; index < lines.size(); ++index) {
-        if (lines[index].empty()) {
+        if (lines.at(index).empty()) {
             continue;
         }
 
         event decoded;
 
-        if (!decode_event(lines[index], decoded)) {
+        if (!decode_event(lines.at(index), decoded)) {
             if (index == final_line) {
                 break;
             }

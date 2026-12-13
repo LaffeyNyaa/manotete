@@ -65,7 +65,7 @@ const data::script_document *active_script(const core::state &game) {
         return nullptr;
     }
 
-    return &game.data->scripts()[index];
+    return &game.data->scripts().at(index);
 }
 
 const data::character *speaker_character(const core::state &game,
@@ -149,13 +149,13 @@ bool generatable(const core::state &game, const script_line_target &target) {
     }
 
     const std::vector<data::script_line> &lines =
-        script->scenes[scene_index].lines;
+        script->scenes.at(scene_index).lines;
 
     if (line_index >= lines.size()) {
         return false;
     }
 
-    return line_can_generate(game, lines[line_index]);
+    return line_can_generate(game, lines.at(line_index));
 }
 
 bool any_generatable(const core::state &game) {

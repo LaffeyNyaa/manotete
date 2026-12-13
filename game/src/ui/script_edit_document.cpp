@@ -16,7 +16,7 @@ data::script_document *current_script(core::state &game) {
     const std::size_t index = game.script_editor.script_index;
     auto &scripts = game.data->scripts();
 
-    return index < scripts.size() ? &scripts[index] : nullptr;
+    return index < scripts.size() ? &scripts.at(index) : nullptr;
 }
 
 const data::map *bound_map(core::state &game) {
@@ -43,7 +43,7 @@ data::script_scene_entry *selected_scene(core::state &game) {
         return nullptr;
     }
 
-    return &script->scenes[state->scene_index];
+    return &script->scenes.at(state->scene_index);
 }
 
 data::script_line *selected_line(core::state &game) {
@@ -54,7 +54,7 @@ data::script_line *selected_line(core::state &game) {
         return nullptr;
     }
 
-    return &scene->lines[game.script_view->line_index];
+    return &scene->lines.at(game.script_view->line_index);
 }
 
 const data::character *character_by_id(core::state &game,
@@ -112,7 +112,7 @@ void apply_actor_change(core::state &game, const speaker_field &target,
         return;
     }
 
-    data::script_actor &actor = line->actors[row];
+    data::script_actor &actor = line->actors.at(row);
 
     if (field == 0) {
         const std::vector<data::character> &characters =
@@ -123,7 +123,7 @@ void apply_actor_change(core::state &game, const speaker_field &target,
             actor.expression.clear();
         } else {
             const data::character &character =
-                characters[static_cast<std::size_t>(index) - 1];
+                characters.at(static_cast<std::size_t>(index) - 1);
 
             actor.character_id = character.id;
 
@@ -138,7 +138,7 @@ void apply_actor_change(core::state &game, const speaker_field &target,
         if (character != nullptr && index >= 0 &&
             static_cast<std::size_t>(index) < character->expressions.size()) {
             actor.expression =
-                character->expressions[static_cast<std::size_t>(index)].name;
+                character->expressions.at(static_cast<std::size_t>(index)).name;
         } else {
             actor.expression.clear();
         }
@@ -179,10 +179,10 @@ void run_scene_op(core::state &game, edit_op op) {
         op == edit_op::Duplicate) {
         const bool copying = op == edit_op::Duplicate && at < count;
 
-        const std::string name = copying ? script->scenes[at].name
+        const std::string name = copying ? script->scenes.at(at).name
                                          : data::script_scene_name(*script);
 
-        const int map_scene = copying ? script->scenes[at].map_scene : -1;
+        const int map_scene = copying ? script->scenes.at(at).map_scene : -1;
         const int added = script->scene_add(name, map_scene);
 
         if (added < 0) {
@@ -192,7 +192,7 @@ void run_scene_op(core::state &game, edit_op op) {
         const auto from = static_cast<std::size_t>(added);
 
         if (copying) {
-            script->scenes[from] = script->scenes[at];
+            script->scenes.at(from) = script->scenes.at(at);
         }
 
         if (op == edit_op::Add) {
@@ -245,7 +245,7 @@ void run_line_op(core::state &game, edit_op op) {
         std::string text;
 
         if (op == edit_op::Duplicate && at < count) {
-            text = scene->lines[at].text;
+            text = scene->lines.at(at).text;
         }
 
         const int added = script->line_add(state.scene_index, text);
@@ -257,7 +257,7 @@ void run_line_op(core::state &game, edit_op op) {
         const auto from = static_cast<std::size_t>(added);
 
         if (op == edit_op::Duplicate && at < count) {
-            scene->lines[from] = scene->lines[at];
+            scene->lines.at(from) = scene->lines.at(at);
         }
 
         if (op == edit_op::Add) {

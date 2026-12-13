@@ -13,16 +13,21 @@ namespace {
 /** Reports the missing value here so the caller can refuse the whole launch. */
 std::optional<std::string_view> option_value(std::span<char *> argv,
                                              std::size_t index) {
-    if (index + 1 < argv.size() && argv[index + 1] != nullptr) {
-        const std::string_view value(argv[index + 1]);
+    if (index + 1 < argv.size()) {
+        const char *next = argv.subspan(index + 1, 1).front();
 
-        if (!value.empty() && !value.starts_with("--")) {
-            return value;
+        if (next != nullptr) {
+            const std::string_view value(next);
+
+            if (!value.empty() && !value.starts_with("--")) {
+                return value;
+            }
         }
     }
 
     manotete::engine::core::log_error(
-        manotete::engine::i18n::key::cliMissingValue, argv[index]);
+        manotete::engine::i18n::key::cliMissingValue,
+        argv.subspan(index, 1).front());
 
     return std::nullopt;
 }
@@ -56,7 +61,7 @@ std::optional<command_line> parse_command_line(std::span<char *> argv) {
     command_line parsed;
 
     for (std::size_t index = 1; index < argv.size(); ++index) {
-        const char *argument = argv[index];
+        const char *argument = argv.subspan(index, 1).front();
 
         if (argument == nullptr) {
             continue;

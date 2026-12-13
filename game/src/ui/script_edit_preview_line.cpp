@@ -30,8 +30,8 @@ void play_line_music(core::state &game, script_state &state,
         const std::size_t music = map->music_index(line->music_id);
 
         if (music != SIZE_MAX) {
-            wanted = game.data->path(map->musics[music].rel);
-            gain = map->musics[music].gain;
+            wanted = game.data->path(map->musics.at(music).rel);
+            gain = map->musics.at(music).gain;
         }
     }
 
@@ -70,7 +70,7 @@ void start_preview_line(core::state &game, script_state &state,
         if (state.export_voice_durations != nullptr &&
             state.preview_line < state.export_voice_durations->size()) {
             const double seconds =
-                (*state.export_voice_durations)[state.preview_line];
+                (*state.export_voice_durations).at(state.preview_line);
 
             if (seconds > 0.0) {
                 state.voice_mode = voice_preview_mode::Line;

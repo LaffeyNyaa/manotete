@@ -56,7 +56,7 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
     if (scene >= 0 &&
         static_cast<std::size_t>(scene) < room.map.scenes.size()) {
         const play::scene &source_scene =
-            room.map.scenes[static_cast<std::size_t>(scene)];
+            room.map.scenes.at(static_cast<std::size_t>(scene));
 
         position = source_scene.position;
         context = {.scene = scene, .indoor_echo = source_scene.indoor_echo};

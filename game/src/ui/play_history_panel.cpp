@@ -52,6 +52,8 @@ struct interactivity_scope {
 
     interactivity_scope(const interactivity_scope &) = delete;
     interactivity_scope &operator=(const interactivity_scope &) = delete;
+    interactivity_scope(interactivity_scope &&) = delete;
+    interactivity_scope &operator=(interactivity_scope &&) = delete;
 };
 
 /** Folds every field a history line's measured blocks depend on, so a line
@@ -123,8 +125,8 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
             std::back_inserter(measured.blocks), [&entry](std::size_t piece) {
                 history_block block;
 
-                block.text = entry.utterance_texts[piece];
-                block.utterance = entry.utterances[piece];
+                block.text = entry.utterance_texts.at(piece);
+                block.utterance = entry.utterances.at(piece);
 
                 return block;
             });
@@ -149,7 +151,7 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
 
     for (std::size_t piece_index = 0; piece_index < measured.blocks.size();
          ++piece_index) {
-        history_block &block = measured.blocks[piece_index];
+        history_block &block = measured.blocks.at(piece_index);
 
         block.height =
             frame.text->measure_height(block.text, body_style, text_width);
@@ -195,7 +197,7 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
         std::size_t kept = layout.entries.size();
 
         for (std::size_t index = 0; index < layout.entries.size(); ++index) {
-            if (layout.entries[index].id == room.history.front().id) {
+            if (layout.entries.at(index).id == room.history.front().id) {
                 kept = index;
                 break;
             }
@@ -211,9 +213,9 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
     }
 
     for (std::size_t index = 0; index < layout.entries.size(); ++index) {
-        if (layout.entries[index].id != room.history[index].id ||
-            layout.entries[index].source_hash !=
-                history_source_hash(room.history[index])) {
+        if (layout.entries.at(index).id != room.history.at(index).id ||
+            layout.entries.at(index).source_hash !=
+                history_source_hash(room.history.at(index))) {
             layout.entries.resize(index);
             break;
         }
@@ -222,7 +224,7 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
     for (std::size_t index = layout.entries.size(); index < room.history.size();
          ++index) {
         layout.entries.push_back(measure_history_entry(
-            room.history[index], frame, body_style, text_width, notices));
+            room.history.at(index), frame, body_style, text_width, notices));
     }
 
     layout.revision = room.history_revision;
@@ -366,9 +368,9 @@ void draw_history_row(play_state &state, frame_state &frame, const rect &body,
 
             ? engine::ui::theme::secondary.scaled_alpha(paint.opacity)
 
-            : engine::ui::color{.r = entry.color[0],
-                                .g = entry.color[1],
-                                .b = entry.color[2],
+            : engine::ui::color{.r = entry.color.at(0),
+                                .g = entry.color.at(1),
+                                .b = entry.color.at(2),
                                 .a = 255,}
 
                   .scaled_alpha(paint.opacity);
@@ -499,9 +501,9 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     float y = body.y - offset;
 
     for (std::size_t index = 0; index < room.history.size(); ++index) {
-        const history_layout_entry &measured = layout.entries[index];
+        const history_layout_entry &measured = layout.entries.at(index);
 
-        draw_history_row(state, frame, body, paint, room.history[index],
+        draw_history_row(state, frame, body, paint, room.history.at(index),
                          measured, y);
 
         y += measured.entry_height;

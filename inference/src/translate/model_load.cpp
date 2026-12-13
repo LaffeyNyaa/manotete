@@ -1,7 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <format>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -15,7 +15,7 @@
 namespace manotete::inference::translate {
 namespace {
 struct weight_entry {
-    const char *format;
+    std::string_view suffix;
     ops::packed_weight *weight;
 };
 
@@ -44,7 +44,7 @@ void model_release(model_state &state) {
 
     if (!state.layers.empty()) {
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
-            model::transformer_block &layer = state.layers[i];
+            model::transformer_block &layer = state.layers.at(i);
             model::weight_destroy(layer.attn_norm);
             model::weight_destroy(layer.attn_q);
             model::weight_destroy(layer.attn_k);
@@ -61,7 +61,7 @@ void model_release(model_state &state) {
 
     if (!state.caches.empty()) {
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
-            state.caches[i].destroy();
+            state.caches.at(i).destroy();
         }
 
         state.caches = std::vector<ops::kv_cache>();
@@ -130,7 +130,7 @@ void model_load(model_state &state, const std::string &path) {
         }
 
         state.vocab_size =
-            static_cast<std::uint32_t>(token_embd_tensor.dims[1]);
+            static_cast<std::uint32_t>(token_embd_tensor.dims.at(1));
 
         state.context_size = context_tokens;
         state.batch_size = batch_tokens;
@@ -165,56 +165,47 @@ void model_load(model_state &state, const std::string &path) {
         state.caches.resize(static_cast<std::size_t>(state.n_layer));
 
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
-            if (state.caches[i].init(static_cast<int>(state.n_kv_head),
-                                     static_cast<int>(state.context_size),
-                                     static_cast<int>(state.head_dim)) != 0) {
+            if (state.caches.at(i).init(static_cast<int>(state.n_kv_head),
+                                        static_cast<int>(state.context_size),
+                                        static_cast<int>(state.head_dim)) !=
+                0) {
                 throw std::bad_alloc();
             }
         }
 
         for (std::uint32_t i = 0; i < state.n_layer; ++i) {
-            model::transformer_block &layer = state.layers[i];
-            std::array<char, 64> name{};
+            model::transformer_block &layer = state.layers.at(i);
 
             const auto entries = std::to_array<weight_entry>({
                 {
-                    .format = "blk.%u.attn_norm.weight",
+                    .suffix = "attn_norm.weight",
                     .weight = &layer.attn_norm,
                 },
-                {.format = "blk.%u.attn_q.weight", .weight = &layer.attn_q},
-                {.format = "blk.%u.attn_k.weight", .weight = &layer.attn_k},
-                {.format = "blk.%u.attn_v.weight", .weight = &layer.attn_v},
+                {.suffix = "attn_q.weight", .weight = &layer.attn_q},
+                {.suffix = "attn_k.weight", .weight = &layer.attn_k},
+                {.suffix = "attn_v.weight", .weight = &layer.attn_v},
                 {
-                    .format = "blk.%u.attn_output.weight",
+                    .suffix = "attn_output.weight",
                     .weight = &layer.attn_output,
                 },
-                {.format = "blk.%u.ffn_norm.weight", .weight = &layer.ffn_norm},
-                {.format = "blk.%u.ffn_gate.weight", .weight = &layer.ffn_gate},
-                {.format = "blk.%u.ffn_up.weight", .weight = &layer.ffn_up},
-                {.format = "blk.%u.ffn_down.weight", .weight = &layer.ffn_down},
+                {.suffix = "ffn_norm.weight", .weight = &layer.ffn_norm},
+                {.suffix = "ffn_gate.weight", .weight = &layer.ffn_gate},
+                {.suffix = "ffn_up.weight", .weight = &layer.ffn_up},
+                {.suffix = "ffn_down.weight", .weight = &layer.ffn_down},
             });
 
             for (const weight_entry &entry : entries) {
-                // The worst-case name is "blk." + 10 digits + a 19-byte
-                // suffix, always under this 64-byte buffer, so a short write
-                // is unreachable and snprintf's return carries no signal.
-                (void)std::snprintf(name.data(), name.size(), entry.format,
-                                    static_cast<unsigned>(i));
+                const std::string name =
+                    std::format("blk.{}.{}", i, entry.suffix);
 
-                model::weight_load(ctx, name.data(), *entry.weight);
+                model::weight_load(ctx, name.c_str(), *entry.weight);
             }
 
-            (void)std::snprintf(name.data(), name.size(),
-                                "blk.%u.attn_q_norm.weight",
-                                static_cast<unsigned>(i));
+            layer.attn_q_norm = model::float_load(
+                ctx, std::format("blk.{}.attn_q_norm.weight", i).c_str());
 
-            layer.attn_q_norm = model::float_load(ctx, name.data());
-
-            (void)std::snprintf(name.data(), name.size(),
-                                "blk.%u.attn_k_norm.weight",
-                                static_cast<unsigned>(i));
-
-            layer.attn_k_norm = model::float_load(ctx, name.data());
+            layer.attn_k_norm = model::float_load(
+                ctx, std::format("blk.{}.attn_k_norm.weight", i).c_str());
         }
 
         const std::optional<std::uint64_t> ffn_index =
@@ -224,7 +215,8 @@ void model_load(model_state &state, const std::string &path) {
             throw std::runtime_error("missing blk.0.ffn_up.weight");
         }
 
-        state.n_ff = static_cast<std::uint32_t>(ctx.tensor(*ffn_index).dims[1]);
+        state.n_ff =
+            static_cast<std::uint32_t>(ctx.tensor(*ffn_index).dims.at(1));
 
         state.arena_buffer.resize(arena_bytes);
 

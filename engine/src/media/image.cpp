@@ -7,6 +7,8 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <ranges>
+#include <span>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -34,8 +36,14 @@ struct stbi_buffer_free {
 };
 
 bool is_webp(const std::uint8_t *data, std::size_t size) {
-    return size >= 12 && std::memcmp(data, "RIFF", 4) == 0 &&
-           std::memcmp(data + 8, "WEBP", 4) == 0;
+    if (size < 12) {
+        return false;
+    }
+
+    const std::span<const std::uint8_t> bytes{data, size};
+
+    return std::memcmp(bytes.data(), "RIFF", 4) == 0 &&
+           std::memcmp(bytes.subspan(8).data(), "WEBP", 4) == 0;
 }
 
 bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
@@ -62,7 +70,9 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
         const std::size_t count = static_cast<std::size_t>(width) *
                                   static_cast<std::size_t>(height) * 4;
 
-        out.pixels.assign(pixels.get(), pixels.get() + count);
+        const std::span<const std::uint8_t> view{pixels.get(), count};
+
+        out.pixels.assign(view.begin(), view.end());
         out.width = width;
         out.height = height;
         return true;
@@ -83,7 +93,9 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
     const std::size_t count =
         static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
 
-    out.pixels.assign(pixels.get(), pixels.get() + count);
+    const std::span<const std::uint8_t> view{pixels.get(), count};
+
+    out.pixels.assign(view.begin(), view.end());
     out.width = width;
     out.height = height;
     return true;
@@ -120,6 +132,8 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
     const std::size_t target_stride =
         static_cast<std::size_t>(target_width) * 4u;
 
+    const std::span<std::uint8_t> surface{target};
+
     for (int y = 0; y < target_height; ++y) {
         const float source_y =
             ((static_cast<float>(y) + 0.5f) * scale_y) - 0.5f;
@@ -134,9 +148,6 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
         const std::size_t bottom_row =
             static_cast<std::size_t>(SDL_clamp(y0 + 1, 0, source_height - 1)) *
             source_stride;
-
-        std::uint8_t *destination_row =
-            target.data() + (static_cast<std::size_t>(y) * target_stride);
 
         for (int x = 0; x < target_width; ++x) {
             const float source_x =
@@ -167,22 +178,30 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
                 fx * fy,
             };
 
-            std::uint8_t *destination =
-                destination_row + (static_cast<std::size_t>(x) * 4u);
+            const std::size_t slot =
+                (static_cast<std::size_t>(y) * target_stride) +
+                (static_cast<std::size_t>(x) * 4u);
+
+            const std::span<std::uint8_t> destination =
+                surface.subspan(slot, 4);
+
+            std::array<std::uint8_t, 4> texel{};
 
             for (int channel = 0; channel < 4; ++channel) {
                 float value = 0.0f;
 
                 for (int sample = 0; sample < 4; ++sample) {
                     value += static_cast<float>(
-                                 source[offsets[sample] +
-                                        static_cast<std::size_t>(channel)]) *
-                             weights[sample];
+                                 source.at(offsets.at(sample) +
+                                           static_cast<std::size_t>(channel))) *
+                             weights.at(sample);
                 }
 
-                destination[channel] =
+                texel.at(channel) =
                     static_cast<std::uint8_t>(SDL_clamp(value, 0.0f, 255.0f));
             }
+
+            std::ranges::copy(texel, destination.begin());
         }
     }
 
@@ -291,16 +310,16 @@ bool image::scale_to_square(int size) {
 
 void image::premultiply_alpha() {
     for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) {
-        const std::uint32_t alpha = pixels[i + 3];
+        const std::uint32_t alpha = pixels.at(i + 3);
 
-        pixels[i] =
-            static_cast<std::uint8_t>(((pixels[i] * alpha) + 127u) / 255u);
+        pixels.at(i) =
+            static_cast<std::uint8_t>(((pixels.at(i) * alpha) + 127u) / 255u);
 
-        pixels[i + 1] =
-            static_cast<std::uint8_t>(((pixels[i + 1] * alpha) + 127u) / 255u);
+        pixels.at(i + 1) = static_cast<std::uint8_t>(
+            ((pixels.at(i + 1) * alpha) + 127u) / 255u);
 
-        pixels[i + 2] =
-            static_cast<std::uint8_t>(((pixels[i + 2] * alpha) + 127u) / 255u);
+        pixels.at(i + 2) = static_cast<std::uint8_t>(
+            ((pixels.at(i + 2) * alpha) + 127u) / 255u);
     }
 }
 } // namespace manotete::engine::media

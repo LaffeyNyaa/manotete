@@ -231,7 +231,7 @@ void draw_character_edit(core::state &game) {
         page_panel_boxes(frame, {.gap = list_gap, .padding = list_padding});
 
     const edit_metrics metrics = measure_edit(
-        frame, boxes, entry->expressions.size(), editor.message[0] != '\0');
+        frame, boxes, entry->expressions.size(), editor.message.at(0) != '\0');
 
     std::optional<input_block> guard;
 

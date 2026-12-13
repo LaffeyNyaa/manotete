@@ -174,9 +174,9 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
     std::size_t revealed = 0;
 
     for (std::size_t index = 0; index < built->lines.size(); ++index) {
-        const std::string &line = built->lines[index];
+        const std::string &line = built->lines.at(index);
 
-        revealed = built->line_starts[index];
+        revealed = built->line_starts.at(index);
 
         const float band_top = pen_y - band_slack;
         const float band_bottom = pen_y + line_span + band_slack;
@@ -197,7 +197,7 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
         const float baseline = pen_y + line_ascent;
 
         paint_line(out, state, face, size, box, style, revealing, clip_area,
-                   line, built->line_widths[index], revealed, baseline);
+                   line, built->line_widths.at(index), revealed, baseline);
 
         pen_y += line_step;
     }
@@ -264,7 +264,7 @@ void text_engine::elide(std::string_view text, const text_style &style,
             out.push_back('\n');
         }
 
-        out.append(built->lines[index]);
+        out.append(built->lines.at(index));
     }
 }
 

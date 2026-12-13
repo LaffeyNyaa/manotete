@@ -68,10 +68,10 @@ const std::string &self_expression_label(core::state &game, play_state &state) {
         return label;
     }
 
-    const std::string &name = self->character
-                                  .expressions[static_cast<std::size_t>(
-                                      play::current_expression(*self))]
-                                  .name;
+    const std::string &name =
+        self->character.expressions
+            .at(static_cast<std::size_t>(play::current_expression(*self)))
+            .name;
 
     if (!name.empty()) {
         label = name;
@@ -156,15 +156,8 @@ const std::string &send_label(core::state &game, play_state &state) {
         return label;
     }
 
-    std::array<char, 32> cooldown{};
-
-    const std::string format{
-        engine::i18n::tr(engine::i18n::key::playSpeakCooldown)};
-
-    SDL_snprintf(cooldown.data(), cooldown.size(), format.c_str(),
-                 static_cast<int>((remaining + 999) / 1000));
-
-    label += cooldown.data();
+    label += engine::i18n::format(engine::i18n::key::playSpeakCooldown,
+                                  static_cast<int>((remaining + 999) / 1000));
 
     return label;
 }
@@ -236,12 +229,12 @@ struct chat_row {
     rect tone;
     rect expression;
     rect send;
-    float tone_text;
-    float tone_label;
-    float expression_text;
-    float expression_label;
-    float send_text;
-    float send_label;
+    float tone_text = 0.0f;
+    float tone_label = 0.0f;
+    float expression_text = 0.0f;
+    float expression_label = 0.0f;
+    float send_text = 0.0f;
+    float send_label = 0.0f;
 };
 
 /** Which of the optional chat row buttons the room can show. */
@@ -485,9 +478,9 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.border = engine::ui::theme::border;
 
     const engine::ui::color speaker_tint{
-        .r = room.dialog_color[0],
-        .g = room.dialog_color[1],
-        .b = room.dialog_color[2],
+        .r = room.dialog_color.at(0),
+        .g = room.dialog_color.at(1),
+        .b = room.dialog_color.at(2),
         .a = 255,
     };
 

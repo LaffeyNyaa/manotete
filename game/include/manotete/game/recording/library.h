@@ -44,6 +44,8 @@ class library {
 
     library(const library &) = delete;
     library &operator=(const library &) = delete;
+    library(library &&) = delete;
+    library &operator=(library &&) = delete;
 
     /** Rescans the recordings root on the worker. */
     void refresh();

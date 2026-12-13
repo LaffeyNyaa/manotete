@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <memory>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -45,43 +45,45 @@ std::uint32_t rotr(std::uint32_t value, unsigned count) {
 }
 
 void transform(sha256_state &state, std::span<const std::uint8_t> block) {
-    std::array<std::uint32_t, 64> words;
+    std::array<std::uint32_t, 64> words{};
 
     for (std::size_t index = 0; index < 16; ++index) {
-        words[index] =
-            (static_cast<std::uint32_t>(block[index * 4]) << 24u) |
-            (static_cast<std::uint32_t>(block[(index * 4) + 1]) << 16u) |
-            (static_cast<std::uint32_t>(block[(index * 4) + 2]) << 8u) |
-            static_cast<std::uint32_t>(block[(index * 4) + 3]);
+        std::uint32_t word = 0;
+
+        for (const std::uint8_t byte : block.subspan(index * 4, 4)) {
+            word = (word << 8u) | byte;
+        }
+
+        words.at(index) = word;
     }
 
     for (std::size_t index = 16; index < 64; ++index) {
-        const std::uint32_t s0 = rotr(words[index - 15], 7) ^
-                                 rotr(words[index - 15], 18) ^
-                                 (words[index - 15] >> 3u);
+        const std::uint32_t s0 = rotr(words.at(index - 15), 7) ^
+                                 rotr(words.at(index - 15), 18) ^
+                                 (words.at(index - 15) >> 3u);
 
-        const std::uint32_t s1 = rotr(words[index - 2], 17) ^
-                                 rotr(words[index - 2], 19) ^
-                                 (words[index - 2] >> 10u);
+        const std::uint32_t s1 = rotr(words.at(index - 2), 17) ^
+                                 rotr(words.at(index - 2), 19) ^
+                                 (words.at(index - 2) >> 10u);
 
-        words[index] = words[index - 16] + s0 + words[index - 7] + s1;
+        words.at(index) = words.at(index - 16) + s0 + words.at(index - 7) + s1;
     }
 
-    std::uint32_t a = state.state[0];
-    std::uint32_t b = state.state[1];
-    std::uint32_t c = state.state[2];
-    std::uint32_t d = state.state[3];
-    std::uint32_t e = state.state[4];
-    std::uint32_t f = state.state[5];
-    std::uint32_t g = state.state[6];
-    std::uint32_t h = state.state[7];
+    std::uint32_t a = state.state.at(0);
+    std::uint32_t b = state.state.at(1);
+    std::uint32_t c = state.state.at(2);
+    std::uint32_t d = state.state.at(3);
+    std::uint32_t e = state.state.at(4);
+    std::uint32_t f = state.state.at(5);
+    std::uint32_t g = state.state.at(6);
+    std::uint32_t h = state.state.at(7);
 
     for (int index = 0; index < 64; ++index) {
         const std::uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
         const std::uint32_t choose = (e & f) ^ (~e & g);
 
         const std::uint32_t temp1 =
-            h + s1 + choose + constants[index] + words[index];
+            h + s1 + choose + constants.at(index) + words.at(index);
 
         const std::uint32_t s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
         const std::uint32_t majority = (a & b) ^ (a & c) ^ (b & c);
@@ -97,14 +99,14 @@ void transform(sha256_state &state, std::span<const std::uint8_t> block) {
         a = temp1 + temp2;
     }
 
-    state.state[0] += a;
-    state.state[1] += b;
-    state.state[2] += c;
-    state.state[3] += d;
-    state.state[4] += e;
-    state.state[5] += f;
-    state.state[6] += g;
-    state.state[7] += h;
+    state.state.at(0) += a;
+    state.state.at(1) += b;
+    state.state.at(2) += c;
+    state.state.at(3) += d;
+    state.state.at(4) += e;
+    state.state.at(5) += f;
+    state.state.at(6) += g;
+    state.state.at(7) += h;
 }
 
 void init(sha256_state &state) {
@@ -114,18 +116,24 @@ void init(sha256_state &state) {
     state.buffer_size = 0;
 }
 
-void update(sha256_state &state, const std::uint8_t *data, std::size_t size) {
-    state.bit_count += static_cast<std::uint64_t>(size) * 8u;
+void update(sha256_state &state, std::span<const std::uint8_t> data) {
+    state.bit_count += static_cast<std::uint64_t>(data.size()) * 8u;
 
-    while (size > 0) {
-        const std::size_t free_space = sizeof(state.buffer) - state.buffer_size;
-        const std::size_t chunk = size < free_space ? size : free_space;
-        std::memcpy(state.buffer.data() + state.buffer_size, data, chunk);
+    while (!data.empty()) {
+        const std::size_t free_space = state.buffer.size() - state.buffer_size;
+
+        const std::size_t chunk =
+            data.size() < free_space ? data.size() : free_space;
+
+        std::ranges::copy(data.first(chunk),
+                          std::span<std::uint8_t>(state.buffer)
+                              .subspan(state.buffer_size)
+                              .begin());
+
         state.buffer_size += chunk;
-        data += chunk;
-        size -= chunk;
+        data = data.subspan(chunk);
 
-        if (state.buffer_size == sizeof(state.buffer)) {
+        if (state.buffer_size == state.buffer.size()) {
             transform(state, state.buffer);
             state.buffer_size = 0;
         }
@@ -136,33 +144,35 @@ void final(sha256_state &state, sha256_digest &out) {
     const std::uint64_t bit_count = state.bit_count;
 
     const std::uint8_t padding = 0x80;
-    update(state, &padding, 1);
+    update(state, std::span<const std::uint8_t>(&padding, 1));
 
     const std::uint8_t zero = 0;
 
     while (state.buffer_size != 56) {
-        update(state, &zero, 1);
+        update(state, std::span<const std::uint8_t>(&zero, 1));
     }
 
-    std::array<std::uint8_t, 8> length_bytes;
+    std::array<std::uint8_t, 8> length_bytes{};
 
     for (std::size_t index = 0; index < 8; ++index) {
-        length_bytes[index] =
+        length_bytes.at(index) =
             static_cast<std::uint8_t>(bit_count >> (56u - (index * 8u)));
     }
 
-    update(state, length_bytes.data(), sizeof(length_bytes));
+    update(state, length_bytes);
 
     for (std::size_t index = 0; index < 8; ++index) {
-        out[index * 4] = static_cast<std::uint8_t>(state.state[index] >> 24u);
+        out.at(index * 4) =
+            static_cast<std::uint8_t>(state.state.at(index) >> 24u);
 
-        out[(index * 4) + 1] =
-            static_cast<std::uint8_t>(state.state[index] >> 16u);
+        out.at((index * 4) + 1) =
+            static_cast<std::uint8_t>(state.state.at(index) >> 16u);
 
-        out[(index * 4) + 2] =
-            static_cast<std::uint8_t>(state.state[index] >> 8u);
+        out.at((index * 4) + 2) =
+            static_cast<std::uint8_t>(state.state.at(index) >> 8u);
 
-        out[(index * 4) + 3] = static_cast<std::uint8_t>(state.state[index]);
+        out.at((index * 4) + 3) =
+            static_cast<std::uint8_t>(state.state.at(index));
     }
 }
 
@@ -184,9 +194,9 @@ int hex_value(char character) {
 } // namespace
 
 sha256_digest sha256(const void *data, std::size_t size) {
-    sha256_state state;
+    sha256_state state{};
     init(state);
-    update(state, static_cast<const std::uint8_t *>(data), size);
+    update(state, std::span(static_cast<const std::uint8_t *>(data), size));
 
     sha256_digest out{};
     final(state, out);
@@ -208,10 +218,10 @@ sha256_digest sha256_file(const std::string &path) {
                                  SDL_GetError());
     }
 
-    sha256_state state;
+    sha256_state state{};
     init(state);
 
-    std::array<std::uint8_t, std::size_t{64} * 1024> buffer;
+    std::array<std::uint8_t, std::size_t{64} * 1024> buffer{};
     bool eof = false;
 
     for (;;) {
@@ -223,7 +233,7 @@ sha256_digest sha256_file(const std::string &path) {
             break;
         }
 
-        update(state, buffer.data(), read);
+        update(state, std::span<const std::uint8_t>(buffer.data(), read));
     }
 
     if (!eof) {
@@ -244,8 +254,8 @@ std::string sha256_hex(const sha256_digest &hash) {
     for (std::uint8_t byte : hash) {
         const std::uint32_t value = byte;
 
-        out.push_back(digits[value >> 4u]);
-        out.push_back(digits[value & 0x0fu]);
+        out.push_back(digits.at(value >> 4u));
+        out.push_back(digits.at(value & 0x0fu));
     }
 
     return out;
@@ -259,8 +269,8 @@ std::optional<sha256_digest> sha256_from_hex(std::string_view hex) {
     sha256_digest out{};
 
     for (std::size_t index = 0; index < out.size(); ++index) {
-        const int high = hex_value(hex[index * 2]);
-        const int low = hex_value(hex[(index * 2) + 1]);
+        const int high = hex_value(hex.at(index * 2));
+        const int low = hex_value(hex.at((index * 2) + 1));
 
         if (high < 0 || low < 0) {
             return std::nullopt;
@@ -269,7 +279,7 @@ std::optional<sha256_digest> sha256_from_hex(std::string_view hex) {
         const std::uint32_t byte = (static_cast<std::uint32_t>(high) << 4u) |
                                    static_cast<std::uint32_t>(low);
 
-        out[index] = static_cast<std::uint8_t>(byte);
+        out.at(index) = static_cast<std::uint8_t>(byte);
     }
 
     return out;

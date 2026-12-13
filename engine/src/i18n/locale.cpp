@@ -37,7 +37,9 @@ std::string_view primary_subtag(std::string_view code) {
 
 /** The table index of a language code, or the language count when unknown. */
 std::size_t locate_language(std::string_view code) {
-    const std::span table{embedded::languages, embedded::language_count};
+    const std::span table{
+        static_cast<const embedded::language_entry *>(embedded::languages),
+        embedded::language_count};
 
     const auto exact_code = [code](const embedded::language_entry &entry) {
         return same_ignore_case(entry.code, code);
@@ -83,10 +85,15 @@ std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
 class locale_state {
   public:
     locale_state() {
-        const std::span names{embedded::keys, embedded::key_count};
+        const std::span names{
+            static_cast<const std::string_view *>(embedded::keys),
+            embedded::key_count};
 
-        for (std::size_t index = 0; index < names.size(); ++index) {
-            key_indices_.emplace(names[index], index);
+        std::size_t index = 0;
+
+        for (const std::string_view name : names) {
+            key_indices_.emplace(name, index);
+            ++index;
         }
     }
 
@@ -99,10 +106,7 @@ class locale_state {
 
     std::string_view tr(std::string_view key) const {
         const std::size_t index = locate(key);
-
-        return index == embedded::key_count
-                   ? key
-                   : std::string_view{current_language().texts[index]};
+        return index == embedded::key_count ? key : current_text(index);
     }
 
     std::string localize(std::string_view text) const {
@@ -134,7 +138,7 @@ class locale_state {
             if (index == embedded::key_count) {
                 result.append(text.substr(open, close - open + 1));
             } else {
-                result.append(current_language().texts[index]);
+                result.append(current_text(index));
             }
 
             position = close + 1;
@@ -153,7 +157,9 @@ class locale_state {
         options_.clear();
         cached_language_ = language();
 
-        const std::span table{embedded::languages, embedded::language_count};
+        const std::span table{
+            static_cast<const embedded::language_entry *>(embedded::languages),
+            embedded::language_count};
 
         options_.reserve(table.size());
 
@@ -179,6 +185,12 @@ class locale_state {
 
     const embedded::language_entry &current_language() const {
         return embedded::languages[active_language_.load()];
+    }
+
+    /** The active language's text for a `locate` index, bounded. */
+    std::string_view current_text(std::size_t index) const {
+        const std::span texts{current_language().texts, embedded::key_count};
+        return std::string_view{texts.subspan(index).front()};
     }
 
     std::atomic<std::size_t> active_language_{0};
@@ -255,7 +267,9 @@ std::string localize(std::string_view text) { return state().localize(text); }
 std::vector<std::uint32_t> codepoints() {
     std::vector<std::uint32_t> result;
 
-    const std::span table{embedded::languages, embedded::language_count};
+    const std::span table{
+        static_cast<const embedded::language_entry *>(embedded::languages),
+        embedded::language_count};
 
     auto texts =
         table |

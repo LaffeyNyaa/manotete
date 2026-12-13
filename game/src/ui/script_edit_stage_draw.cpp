@@ -81,7 +81,7 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
     const std::size_t members = line->actors.size();
 
     for (std::size_t index = 0; index < line->actors.size(); ++index) {
-        const data::script_actor &actor = line->actors[index];
+        const data::script_actor &actor = line->actors.at(index);
 
         const data::character *character =
             character_by_id(game, actor.character_id);

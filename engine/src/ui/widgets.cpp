@@ -384,25 +384,30 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
 float modal_alpha(float opacity) { return std::clamp(opacity, 0.0f, 1.0f); }
 
 struct modal_scope::impl {
-    frame_state &frame;
+    frame_state *frame;
     bool blocking;
     bool saved;
 
-    impl(frame_state &target, float opacity, bool block_input)
-        : frame(target), blocking(block_input),
+    explicit impl(frame_state &target, float opacity, bool block_input)
+        : frame(&target), blocking(block_input),
           saved(block_input ? target.interactive : true) {
-        modal_backdrop(frame, opacity);
+        modal_backdrop(*frame, opacity);
 
         if (blocking) {
-            frame.interactive = false;
+            frame->interactive = false;
         }
     }
 
     ~impl() {
         if (blocking) {
-            frame.interactive = saved;
+            frame->interactive = saved;
         }
     }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 };
 
 modal_scope::modal_scope(frame_state &frame, float opacity, bool block_input)

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -17,8 +18,8 @@
 namespace manotete::game::net {
 namespace {
 const std::int16_t *voice_samples(const void *data) {
-    return reinterpret_cast<const std::int16_t *>(
-        static_cast<const std::uint8_t *>(data) + sizeof(message_voice));
+    return std::bit_cast<const std::int16_t *>(
+        std::bit_cast<std::uintptr_t>(data) + sizeof(message_voice));
 }
 
 /** A chunk is playable only when it carries the frames it declares, names a
@@ -121,7 +122,7 @@ void handle_voice_chunk(session &session_data, const void *data,
     }
 
     const session_scene &source =
-        session_data.map.scenes[static_cast<std::size_t>(scene)];
+        session_data.map.scenes.at(static_cast<std::size_t>(scene));
 
     const engine::media::voice_pose source_pose = {
         .position = source.position,

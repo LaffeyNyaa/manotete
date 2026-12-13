@@ -172,8 +172,8 @@ void draw_script_teleport(frame_state &frame, play_state &state,
     const int teleport_count = static_cast<int>(teleport_options.size());
 
     const std::string_view teleport_shown =
-        teleport_options[static_cast<std::size_t>(
-            std::clamp(teleport_dropdown.selected, 0, teleport_count - 1))];
+        teleport_options.at(static_cast<std::size_t>(
+            std::clamp(teleport_dropdown.selected, 0, teleport_count - 1)));
 
     const bool teleport_enabled = ready && playing.empty();
 

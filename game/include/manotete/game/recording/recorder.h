@@ -31,6 +31,8 @@ class recorder {
 
     recorder(const recorder &) = delete;
     recorder &operator=(const recorder &) = delete;
+    recorder(recorder &&) = delete;
+    recorder &operator=(recorder &&) = delete;
 
     void capture_room(const net::message_room_state &state);
 

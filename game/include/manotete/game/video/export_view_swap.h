@@ -22,6 +22,8 @@ class view_swap {
 
     view_swap(const view_swap &) = delete;
     view_swap &operator=(const view_swap &) = delete;
+    view_swap(view_swap &&) = delete;
+    view_swap &operator=(view_swap &&) = delete;
 
   private:
     struct impl;

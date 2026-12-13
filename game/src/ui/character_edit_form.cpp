@@ -47,7 +47,7 @@ constexpr float channel_gap = 8.0f;
 constexpr float side_button_extra = 8.0f;
 constexpr float checkbox_size = 24.0f;
 
-const std::array<std::string_view, 3> gender_keys{
+constexpr std::array<std::string_view, 3> gender_keys{
     engine::i18n::key::genderMale,
     engine::i18n::key::genderFemale,
     engine::i18n::key::genderOther,
@@ -84,7 +84,7 @@ std::string_view gender_label(int index) {
         return engine::i18n::tr(gender_keys.front());
     }
 
-    return engine::i18n::tr(gender_keys[static_cast<std::size_t>(index)]);
+    return engine::i18n::tr(gender_keys.at(static_cast<std::size_t>(index)));
 }
 
 std::string_view tts_label_of(int index) {
@@ -132,7 +132,7 @@ bool dropdown_visible(frame_state &frame, widget_id id, bool open) {
     rejected text would point at text the player can no longer see. */
 void report_name_error(core::state &game, std::string_view reason,
                        const std::string &name) {
-    game.character_editor.message[0] = '\0';
+    game.character_editor.message.at(0) = '\0';
 
     const std::string title(engine::i18n::tr(engine::i18n::key::characterEdit));
 
@@ -186,7 +186,7 @@ void commit_character_name(core::state &game, character_state &view,
         return;
     }
 
-    game.character_editor.message[0] = '\0';
+    game.character_editor.message.at(0) = '\0';
 
     // The rename moves the sprite files, so their textures are cached under
     // paths that nothing references again.
@@ -213,13 +213,13 @@ void sync_character(core::state &game, character_state &view,
 
     const auto [red, green, blue] = entry.color;
 
-    store_formatted(view.red.data(), view.red.size(), "%u",
+    store_formatted(view.red.data(), view.red.size(), "{}",
                     static_cast<unsigned>(red));
 
-    store_formatted(view.green.data(), view.green.size(), "%u",
+    store_formatted(view.green.data(), view.green.size(), "{}",
                     static_cast<unsigned>(green));
 
-    store_formatted(view.blue.data(), view.blue.size(), "%u",
+    store_formatted(view.blue.data(), view.blue.size(), "{}",
                     static_cast<unsigned>(blue));
 
     view.gender_index = std::clamp(static_cast<int>(entry.gender), 0,
@@ -270,9 +270,9 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     tint_input_text(
         frame, name_id, name_row.control, view.name.data(),
-        engine::ui::rgb((static_cast<std::uint32_t>(entry.color[0]) << 16u) |
-                        (static_cast<std::uint32_t>(entry.color[1]) << 8u) |
-                        static_cast<std::uint32_t>(entry.color[2])));
+        engine::ui::rgb((static_cast<std::uint32_t>(entry.color.at(0)) << 16u) |
+                        (static_cast<std::uint32_t>(entry.color.at(1)) << 8u) |
+                        static_cast<std::uint32_t>(entry.color.at(2))));
 
     if (name_result.submitted || !name_result.focused) {
         commit_character_name(game, view, entry);

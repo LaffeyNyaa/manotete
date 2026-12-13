@@ -51,7 +51,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         const export_timeline timeline = build_export_timeline(
             make_plan(30, {make_line("a"), make_line("")}), {0.0, 0.0});
 
-        REQUIRE(timeline.lines[1].start_frame == 150);
+        REQUIRE(timeline.lines.at(1).start_frame == 150);
     }
 
     SECTION("a typed line waits for its reveal before the silent delay") {
@@ -59,7 +59,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
             make_plan(30, {make_line(std::string(64, 'a')), make_line("")}),
             {0.0, 0.0});
 
-        REQUIRE(timeline.lines[1].start_frame == 209);
+        REQUIRE(timeline.lines.at(1).start_frame == 209);
     }
 
     SECTION("a scene change adds the twenty-two frame fade") {
@@ -69,8 +69,8 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         const export_timeline changed = build_export_timeline(
             make_plan(30, {make_line(""), make_line("", 1)}), {0.0, 0.0});
 
-        REQUIRE(same.lines[1].start_frame == 150);
-        REQUIRE(changed.lines[1].start_frame == 171);
+        REQUIRE(same.lines.at(1).start_frame == 150);
+        REQUIRE(changed.lines.at(1).start_frame == 171);
     }
 
     SECTION("multi-line continuity keeps the running clock") {
@@ -83,8 +83,8 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
                       }),
             {1.234, 0.0, 2.5});
 
-        REQUIRE(timeline.lines[1].start_frame == 39);
-        REQUIRE(timeline.lines[2].start_frame == 212);
+        REQUIRE(timeline.lines.at(1).start_frame == 39);
+        REQUIRE(timeline.lines.at(2).start_frame == 212);
         REQUIRE(timeline.frame_count == 400);
     }
 

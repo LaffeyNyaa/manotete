@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <span>
 
 #include "manotete/inference/text/tokenizer_state.h"
 
@@ -10,7 +11,14 @@ bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
         return false;
     }
 
-    const auto first = static_cast<std::uint8_t>(text[*offset]);
+    const std::span<const char> cells{text, static_cast<std::size_t>(length)};
+
+    const auto at = [&](std::uint64_t index) {
+        return static_cast<std::uint8_t>(
+            cells.subspan(static_cast<std::size_t>(index), 1).front());
+    };
+
+    const auto first = at(*offset);
     std::uint32_t value = 0;
     std::uint64_t used = 1;
 
@@ -32,16 +40,14 @@ bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
     }
 
     for (std::uint64_t i = 1; i < used; i++) {
-        if (*offset + i >= length ||
-            (static_cast<std::uint8_t>(text[*offset + i]) & 0xC0u) != 0x80u) {
+        if (*offset + i >= length || (at(*offset + i) & 0xC0u) != 0x80u) {
             *out = 0xFFFDu;
             *offset += 1;
             return false;
         }
 
-        value = (value << 6u) |
-                static_cast<std::uint32_t>(
-                    static_cast<std::uint8_t>(text[*offset + i]) & 0x3Fu);
+        value =
+            (value << 6u) | static_cast<std::uint32_t>(at(*offset + i) & 0x3Fu);
     }
 
     if (used == 2 && value < 0x80u) {
@@ -68,28 +74,38 @@ bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
 }
 
 std::uint64_t unicode_cpt_to_utf8(std::uint32_t cpt, char *out) {
+    const std::span<char> cells{out, 4};
+
     if (cpt < 0x80u) {
-        out[0] = static_cast<char>(cpt);
+        cells.front() = static_cast<char>(cpt);
         return 1;
     }
 
     if (cpt < 0x800u) {
-        out[0] = static_cast<char>(0xC0u | (cpt >> 6u));
-        out[1] = static_cast<char>(0x80u | (cpt & 0x3Fu));
+        cells.front() = static_cast<char>(0xC0u | (cpt >> 6u));
+        cells.subspan(1, 1).front() = static_cast<char>(0x80u | (cpt & 0x3Fu));
         return 2;
     }
 
     if (cpt < 0x10000u) {
-        out[0] = static_cast<char>(0xE0u | (cpt >> 12u));
-        out[1] = static_cast<char>(0x80u | ((cpt >> 6u) & 0x3Fu));
-        out[2] = static_cast<char>(0x80u | (cpt & 0x3Fu));
+        cells.front() = static_cast<char>(0xE0u | (cpt >> 12u));
+
+        cells.subspan(1, 1).front() =
+            static_cast<char>(0x80u | ((cpt >> 6u) & 0x3Fu));
+
+        cells.subspan(2, 1).front() = static_cast<char>(0x80u | (cpt & 0x3Fu));
         return 3;
     }
 
-    out[0] = static_cast<char>(0xF0u | (cpt >> 18u));
-    out[1] = static_cast<char>(0x80u | ((cpt >> 12u) & 0x3Fu));
-    out[2] = static_cast<char>(0x80u | ((cpt >> 6u) & 0x3Fu));
-    out[3] = static_cast<char>(0x80u | (cpt & 0x3Fu));
+    cells.front() = static_cast<char>(0xF0u | (cpt >> 18u));
+
+    cells.subspan(1, 1).front() =
+        static_cast<char>(0x80u | ((cpt >> 12u) & 0x3Fu));
+
+    cells.subspan(2, 1).front() =
+        static_cast<char>(0x80u | ((cpt >> 6u) & 0x3Fu));
+
+    cells.subspan(3, 1).front() = static_cast<char>(0x80u | (cpt & 0x3Fu));
     return 4;
 }
 

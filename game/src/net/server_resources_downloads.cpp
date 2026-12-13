@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 
 #include <SDL3/SDL.h>
@@ -34,9 +35,13 @@ bool send_transfer_chunk(server_state &state, server_peer &peer,
     std::unique_ptr<engine::platform::file::stream> &read_handle =
         state.stream_handles.at(transfer.path);
 
+    const std::span<std::uint8_t, std::dynamic_extent> whole{
+        buffer, sizeof(message_resource_part)};
+
     if (read_handle == nullptr ||
         !read_handle->read_at(
-            span.offset, buffer + sizeof(message_resource_part), span.bytes)) {
+            span.offset, whole.subspan(sizeof(message_resource_part)).data(),
+            span.bytes)) {
         /** The cached file cannot serve this chunk any more. The transfer
             rewinds instead of finishing: a finished one would be remembered as
             delivered, and the peer's next request would be refused for the
@@ -94,7 +99,7 @@ void send_peer_transfers(server_state &state, server_peer &peer,
     /** Finished transfers are remembered before they are erased, so the peer's
         repeated need does not restart a file it just received. */
     for (std::size_t index = peer.transfers.size(); index-- > 0;) {
-        const server_transfer &transfer = peer.transfers[index];
+        const server_transfer &transfer = peer.transfers.at(index);
 
         if (transfer.index < transfer.chunk_count) {
             continue;
@@ -116,7 +121,7 @@ void send_peer_transfers(server_state &state, server_peer &peer,
 void server_state::update_downloads() {
     alignas(message_resource_part)
         std::array<std::uint8_t, sizeof(message_resource_part) + chunk_size>
-            buffer;
+            buffer{};
 
     const std::uint64_t now = SDL_GetTicks();
 
