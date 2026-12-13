@@ -18,7 +18,7 @@ namespace online = manotete::engine::online;
 using manotete::game::assets::encode_wav_pcm16;
 using manotete::game::assets::tts_supports_tone;
 
-#if defined(_WIN32)
+#ifdef _WIN32
 void set_env_value(const char *name, const char *value) {
     _putenv((std::string(name) + '=' + value).c_str());
 }

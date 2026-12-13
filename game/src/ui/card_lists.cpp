@@ -40,10 +40,12 @@ void draw_loading(frame_state &frame, const page_boxes &boxes) {
     const float height = frame.text->line_height(style);
 
     label(frame,
-          {.x = boxes.content.x + 24.0f,
-           .y = boxes.content.y + 24.0f,
-           .w = boxes.content.w - 48.0f,
-           .h = height},
+          {
+              .x = boxes.content.x + 24.0f,
+              .y = boxes.content.y + 24.0f,
+              .w = boxes.content.w - 48.0f,
+              .h = height,
+          },
           engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
           engine::ui::theme::secondary, engine::ui::text_align::Center);
 }
@@ -324,10 +326,12 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
             const float offset = engine::ui::scroll_area(
                 frame, spec.scroll_id, boxes.scroll, layout.height);
 
-            const rect grid_area{.x = boxes.content.x,
-                                 .y = boxes.content.y - offset,
-                                 .w = boxes.content.w,
-                                 .h = layout.height};
+            const rect grid_area{
+                .x = boxes.content.x,
+                .y = boxes.content.y - offset,
+                .w = boxes.content.w,
+                .h = layout.height,
+            };
 
             const card_grid_result result =
                 draw_card_grid(frame, spec.card_family, grid_area, cards,
@@ -368,39 +372,43 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
 
 void draw_character_list(core::state &game) {
     draw_card_list_page(
-        game, {.screen = core::screen::CharacterList,
-               .title = engine::i18n::key::menuCharacterEditor,
-               .plus_label = engine::i18n::key::characterNew,
-               .import_kind = core::dialog_kind::CharacterImport,
-               .import_filter = engine::i18n::key::packageFilterCharacter,
-               .import_extension = "manotetecharacter",
-               .import_id = widget_key("char-import"),
-               .card_family = "char-card",
-               .scroll_id = widget_key("char-list-scroll"),
-               .style = {.width = 162.0f, .height = 242.0f, .gap = 12.0f},
+        game, {
+                  .screen = core::screen::CharacterList,
+                  .title = engine::i18n::key::menuCharacterEditor,
+                  .plus_label = engine::i18n::key::characterNew,
+                  .import_kind = core::dialog_kind::CharacterImport,
+                  .import_filter = engine::i18n::key::packageFilterCharacter,
+                  .import_extension = "manotetecharacter",
+                  .import_id = widget_key("char-import"),
+                  .card_family = "char-card",
+                  .scroll_id = widget_key("char-list-scroll"),
+                  .style = {.width = 162.0f, .height = 242.0f, .gap = 12.0f},
 
-               .delete_kind = core::delete_kind::Character,
-               .collect = collect_character_cards,
-               .create = create_character_card,
-               .open_edit = enter_character_edit});
+                  .delete_kind = core::delete_kind::Character,
+                  .collect = collect_character_cards,
+                  .create = create_character_card,
+                  .open_edit = enter_character_edit,
+              });
 }
 
 void draw_map_list(core::state &game) {
     draw_card_list_page(
-        game, {.screen = core::screen::MapList,
-               .title = engine::i18n::key::menuMapEditor,
-               .plus_label = engine::i18n::key::mapNew,
-               .import_kind = core::dialog_kind::MapImport,
-               .import_filter = engine::i18n::key::packageFilterMap,
-               .import_extension = "manotetemap",
-               .import_id = widget_key("map-import"),
-               .card_family = "map-card",
-               .scroll_id = widget_key("map-list-scroll"),
-               .style = {.width = 162.0f, .height = 162.0f, .gap = 12.0f},
+        game, {
+                  .screen = core::screen::MapList,
+                  .title = engine::i18n::key::menuMapEditor,
+                  .plus_label = engine::i18n::key::mapNew,
+                  .import_kind = core::dialog_kind::MapImport,
+                  .import_filter = engine::i18n::key::packageFilterMap,
+                  .import_extension = "manotetemap",
+                  .import_id = widget_key("map-import"),
+                  .card_family = "map-card",
+                  .scroll_id = widget_key("map-list-scroll"),
+                  .style = {.width = 162.0f, .height = 162.0f, .gap = 12.0f},
 
-               .delete_kind = core::delete_kind::Map,
-               .collect = collect_map_cards,
-               .create = create_map_card,
-               .open_edit = enter_map_edit});
+                  .delete_kind = core::delete_kind::Map,
+                  .collect = collect_map_cards,
+                  .create = create_map_card,
+                  .open_edit = enter_map_edit,
+              });
 }
 } // namespace manotete::game::ui

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <numeric>
 #include <optional>
 #include <string_view>
@@ -47,10 +48,12 @@ void draw_text_shadow(frame_state &frame, std::string_view text,
     text_style shadow = style;
     shadow.tint = engine::ui::theme::backdrop.scaled_alpha(alpha);
 
-    const rect offset{.x = box.x + text_shadow_offset,
-                      .y = box.y + text_shadow_offset,
-                      .w = box.w,
-                      .h = box.h};
+    const rect offset{
+        .x = box.x + text_shadow_offset,
+        .y = box.y + text_shadow_offset,
+        .w = box.w,
+        .h = box.h,
+    };
 
     frame.text->draw(*frame.draw, text, offset, shadow);
 }
@@ -91,7 +94,8 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
         engine::i18n::tr(core::active_play_driver(game)->observer_mode()
                              ? engine::i18n::key::playButtonTeleport
                              : engine::i18n::key::playButtonStanding),
-        engine::i18n::tr(engine::i18n::key::playButtonMove)};
+        engine::i18n::tr(engine::i18n::key::playButtonMove),
+    };
 
     std::ranges::transform(
         actions, state.hud.actions.begin(), [&frame](std::string_view label) {
@@ -114,6 +118,133 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
     state.hud_measured = true;
 }
 
+/** The playback row: pause toggle, a seekable progress bar and the clock. */
+void draw_replay_timeline(core::state &game, frame_state &frame,
+                          play_state &state, const rect &dialog_box,
+                          float actions_top) {
+    const float timeline_row_height = 30.0f;
+    const float timeline_top = actions_top - hud_gap - timeline_row_height;
+
+    const rect row{
+        .x = dialog_box.x,
+        .y = timeline_top,
+        .w = dialog_box.w,
+        .h = timeline_row_height,
+    };
+
+    const std::string_view pause_label =
+        game.play_paused ? engine::i18n::tr(engine::i18n::key::playButtonResume)
+                         : engine::i18n::tr(engine::i18n::key::playButtonPause);
+
+    const float pause_width = state.hud.pause[game.play_paused ? 1 : 0];
+
+    button_style pause_style;
+    pause_style.font_size = hud_size;
+
+    if (engine::ui::button(
+            frame, widget_key("play-pause"),
+            {.x = row.x, .y = row.y, .w = pause_width, .h = row.h}, pause_label,
+            pause_style)) {
+        core::request_replay_pause_toggle(game);
+    }
+
+    const float time_width = 150.0f;
+
+    const rect bar{
+        .x = row.x + pause_width + hud_gap,
+        .y = row.y + (row.h * 0.5f) - 4.0f,
+        .w = std::max(1.0f, row.w - pause_width - time_width - hud_gap * 2.0f),
+        .h = 8.0f,
+    };
+
+    const double duration = game.play_duration;
+
+    const double shown =
+        std::clamp(state.timeline_dragging ? 0.0 : game.play_position, 0.0,
+                   duration > 0.0 ? duration : 0.0);
+
+    const float fraction =
+        duration > 0.0 ? static_cast<float>(shown / duration) : 0.0f;
+
+    const widget_id timeline_id = widget_key("play-timeline");
+
+    frame.draw->fill_rounded(bar, engine::ui::theme::control,
+                             engine::ui::uniform_corners(4.0f));
+
+    if (fraction > 0.0f) {
+        frame.draw->fill_rounded(
+            {
+                .x = bar.x,
+                .y = bar.y,
+                .w = std::max(2.0f, bar.w * fraction),
+                .h = bar.h,
+            },
+            engine::ui::theme::accent, engine::ui::uniform_corners(4.0f));
+    }
+
+    const bool hot = frame.hot(bar);
+
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = timeline_id;
+        state.timeline_dragging = true;
+        state.timeline_was_paused = game.play_paused;
+
+        if (!game.play_paused) {
+            core::request_replay_pause_toggle(game);
+        }
+    }
+
+    if (state.timeline_dragging) {
+        const float pointer_fraction = std::clamp(
+            (frame.mouse.x - bar.x) / std::max(1.0f, bar.w), 0.0f, 1.0f);
+
+        frame.draw->fill_rounded(
+            {
+                .x = bar.x,
+                .y = bar.y,
+                .w = std::max(2.0f, bar.w * pointer_fraction),
+                .h = bar.h,
+            },
+            engine::ui::theme::accent_hover, engine::ui::uniform_corners(4.0f));
+
+        core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
+                                            duration);
+
+        if (!frame.mouse_down) {
+            state.timeline_dragging = false;
+
+            if (!state.timeline_was_paused && game.play_paused) {
+                core::request_replay_pause_toggle(game);
+            }
+        }
+    }
+
+    std::array<char, 64> time_text{};
+    const std::string format{engine::i18n::tr(engine::i18n::key::playTimeline)};
+
+    SDL_snprintf(time_text.data(), time_text.size(), format.c_str(),
+                 static_cast<int>(game.play_position),
+                 static_cast<int>(duration));
+
+    text_style time_style;
+    time_style.size = hud_size;
+    time_style.tint = engine::ui::theme::secondary;
+    time_style.align = text_align::Right;
+    time_style.line_height = row.h;
+
+    const rect time_box{
+        .x = row.right() - time_width,
+        .y = row.y,
+        .w = time_width,
+        .h = row.h,
+    };
+
+    draw_text_shadow(frame, time_text.data(), time_box, time_style,
+                     time_shadow_alpha);
+
+    frame.text->draw(*frame.draw, time_text.data(), time_box, time_style);
+}
+
 void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     const bool replay = game.playback != nullptr;
     const bool observer = core::active_play_driver(game)->observer_mode();
@@ -125,7 +256,11 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
                                 : engine::i18n::key::commonBackToMenu);
 
     const rect back_box{
-        .x = hud_side, .y = hud_top, .w = state.hud.back, .h = hud_height};
+        .x = hud_side,
+        .y = hud_top,
+        .w = state.hud.back,
+        .h = hud_height,
+    };
 
     if (engine::ui::button(frame, widget_key("play-back"), back_box, back,
                            hud_button_style())) {
@@ -134,10 +269,12 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     }
 
     if (core::active_play_driver(game)->admin_available()) {
-        const rect admin_box{.x = back_box.right() + hud_gap,
-                             .y = hud_top,
-                             .w = state.hud.admin,
-                             .h = hud_height};
+        const rect admin_box{
+            .x = back_box.right() + hud_gap,
+            .y = hud_top,
+            .w = state.hud.admin,
+            .h = hud_height,
+        };
 
         const std::string_view admin =
             engine::i18n::tr(engine::i18n::key::adminPanel);
@@ -149,13 +286,13 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         }
     }
 
-    enum class action_kind {
+    enum class action_kind : std::uint8_t {
         Server,
         Characters,
         History,
         Stand,
         Teleport,
-        Move
+        Move,
     };
 
     struct hud_action {
@@ -167,27 +304,27 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     const std::array<hud_action, 5> actions = {
         hud_action{.kind = action_kind::Server,
                    .id = "play-server",
-                   .key = engine::i18n::key::playButtonServer},
+                   .key = engine::i18n::key::playButtonServer,},
 
         hud_action{.kind = action_kind::Characters,
                    .id = "play-characters",
-                   .key = engine::i18n::key::playButtonCharacters},
+                   .key = engine::i18n::key::playButtonCharacters,},
 
         hud_action{.kind = action_kind::History,
                    .id = "play-history",
-                   .key = engine::i18n::key::playButtonHistory},
+                   .key = engine::i18n::key::playButtonHistory,},
 
         observer ? hud_action{.kind = action_kind::Teleport,
                               .id = "play-teleport",
-                              .key = engine::i18n::key::playButtonTeleport}
+                              .key = engine::i18n::key::playButtonTeleport,}
 
                  : hud_action{.kind = action_kind::Stand,
                               .id = "play-stand",
-                              .key = engine::i18n::key::playButtonStanding},
+                              .key = engine::i18n::key::playButtonStanding,},
 
         hud_action{.kind = action_kind::Move,
                    .id = "play-move",
-                   .key = engine::i18n::key::playButtonMove}};
+                   .key = engine::i18n::key::playButtonMove,},};
 
     const float total = std::accumulate(
         state.hud.actions.begin(), state.hud.actions.end(),
@@ -203,7 +340,11 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         const hud_action &action = actions[index];
 
         const rect box{
-            .x = x, .y = y, .w = state.hud.actions[index], .h = hud_height};
+            .x = x,
+            .y = y,
+            .w = state.hud.actions[index],
+            .h = hud_height,
+        };
 
         if (engine::ui::button(frame, widget_key(action.id), box,
                                engine::i18n::tr(action.key),
@@ -235,120 +376,9 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         x += state.hud.actions[index] + hud_action_gap;
     }
 
-    if (!replay) {
-        return;
+    if (replay) {
+        draw_replay_timeline(game, frame, state, dialog_box, y);
     }
-
-    const float timeline_row_height = 30.0f;
-    const float timeline_top = y - hud_gap - timeline_row_height;
-
-    const rect row{.x = dialog_box.x,
-                   .y = timeline_top,
-                   .w = dialog_box.w,
-                   .h = timeline_row_height};
-
-    const std::string_view pause_label =
-        game.play_paused ? engine::i18n::tr(engine::i18n::key::playButtonResume)
-                         : engine::i18n::tr(engine::i18n::key::playButtonPause);
-
-    const float pause_width = state.hud.pause[game.play_paused ? 1 : 0];
-
-    button_style pause_style;
-    pause_style.font_size = hud_size;
-
-    if (engine::ui::button(
-            frame, widget_key("play-pause"),
-            {.x = row.x, .y = row.y, .w = pause_width, .h = row.h}, pause_label,
-            pause_style)) {
-        core::request_replay_pause_toggle(game);
-    }
-
-    const float time_width = 150.0f;
-
-    const rect bar{
-        .x = row.x + pause_width + hud_gap,
-        .y = row.y + row.h * 0.5f - 4.0f,
-        .w = std::max(1.0f, row.w - pause_width - time_width - hud_gap * 2.0f),
-        .h = 8.0f};
-
-    const double duration = game.play_duration;
-
-    const double shown =
-        std::clamp(state.timeline_dragging ? 0.0 : game.play_position, 0.0,
-                   duration > 0.0 ? duration : 0.0);
-
-    const float fraction =
-        duration > 0.0 ? static_cast<float>(shown / duration) : 0.0f;
-
-    const widget_id timeline_id = widget_key("play-timeline");
-
-    frame.draw->fill_rounded(bar, engine::ui::theme::control,
-                             engine::ui::uniform_corners(4.0f));
-
-    if (fraction > 0.0f) {
-        frame.draw->fill_rounded({.x = bar.x,
-                                  .y = bar.y,
-                                  .w = std::max(2.0f, bar.w * fraction),
-                                  .h = bar.h},
-                                 engine::ui::theme::accent,
-                                 engine::ui::uniform_corners(4.0f));
-    }
-
-    const bool hot = frame.hot(bar);
-
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = timeline_id;
-        state.timeline_dragging = true;
-        state.timeline_was_paused = game.play_paused;
-
-        if (!game.play_paused) {
-            core::request_replay_pause_toggle(game);
-        }
-    }
-
-    if (state.timeline_dragging) {
-        const float pointer_fraction = std::clamp(
-            (frame.mouse.x - bar.x) / std::max(1.0f, bar.w), 0.0f, 1.0f);
-
-        frame.draw->fill_rounded({.x = bar.x,
-                                  .y = bar.y,
-                                  .w = std::max(2.0f, bar.w * pointer_fraction),
-                                  .h = bar.h},
-                                 engine::ui::theme::accent_hover,
-                                 engine::ui::uniform_corners(4.0f));
-
-        core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
-                                            duration);
-
-        if (!frame.mouse_down) {
-            state.timeline_dragging = false;
-
-            if (!state.timeline_was_paused && game.play_paused) {
-                core::request_replay_pause_toggle(game);
-            }
-        }
-    }
-
-    std::array<char, 64> time_text{};
-    const std::string format{engine::i18n::tr(engine::i18n::key::playTimeline)};
-
-    SDL_snprintf(time_text.data(), time_text.size(), format.c_str(),
-                 static_cast<int>(game.play_position),
-                 static_cast<int>(duration));
-
-    text_style time_style;
-    time_style.size = hud_size;
-    time_style.tint = engine::ui::theme::secondary;
-    time_style.align = text_align::Right;
-    time_style.line_height = row.h;
-
-    const rect time_box{
-        .x = row.right() - time_width, .y = row.y, .w = time_width, .h = row.h};
-
-    draw_text_shadow(frame, time_text.data(), time_box, time_style,
-                     time_shadow_alpha);
-
-    frame.text->draw(*frame.draw, time_text.data(), time_box, time_style);
 }
 } // namespace
 

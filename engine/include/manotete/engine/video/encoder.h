@@ -11,7 +11,7 @@ namespace manotete::engine::video {
 bool encoder_available();
 
 /** Why the last call failed; the game maps this to localized text. */
-enum class encoder_error {
+enum class encoder_error : std::uint8_t {
     None,
     Unsupported,
     OpenFailed,

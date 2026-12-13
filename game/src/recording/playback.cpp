@@ -270,9 +270,8 @@ void playback::impl::accept_derive(replay_derive_result &result) {
     consistent_position = position;
     ended = position_ms() >= duration_ms;
 
-    if (room.notice_generation > result.room.notice_generation) {
-        result.room.notice_generation = room.notice_generation;
-    }
+    result.room.notice_generation =
+        std::max(room.notice_generation, result.room.notice_generation);
 
     adopt_room(result, result.time_ms, false);
 
@@ -302,8 +301,8 @@ void playback::impl::pump_derive() {
     request.position.time_ms = requested_time;
     request.position.history_revision_seed = room.next_history_revision;
 
-    const bool submitted = workers->submit(
-        [target_sink = sink, target_source = source, request]() {
+    const bool submitted =
+        workers->submit([target_sink = sink, target_source = source, request] {
             run_derive_job(target_sink, target_source, request);
         });
 
@@ -592,15 +591,19 @@ bool playback::observer_mode() const { return true; }
 
 bool playback::can_speak() const { return false; }
 
-std::uint32_t playback::cooldown_remaining(std::uint64_t) const { return 0; }
+std::uint32_t
+playback::cooldown_remaining([[maybe_unused]] std::uint64_t now_ms) const {
+    return 0;
+}
 
-void playback::submit_chat(std::string_view, data::tts_tone) {}
+void playback::submit_chat([[maybe_unused]] std::string_view text,
+                           [[maybe_unused]] data::tts_tone tone) {}
 
 void playback::submit_move(int scene) { impl_->set_camera(scene); }
 
-void playback::submit_stand(std::uint32_t) {}
+void playback::submit_stand([[maybe_unused]] std::uint32_t target) {}
 
-void playback::submit_expression(std::uint32_t) {}
+void playback::submit_expression([[maybe_unused]] std::uint32_t index) {}
 
 void playback::submit_teleport(std::uint32_t target) {
     const play::player *member = impl_->room.player_by_id(target);
@@ -612,9 +615,9 @@ void playback::submit_teleport(std::uint32_t target) {
 
 bool playback::admin_available() const { return false; }
 
-void playback::submit_admin_login(std::string_view) {}
+void playback::submit_admin_login([[maybe_unused]] std::string_view password) {}
 
-void playback::submit_kick(std::uint32_t) {}
+void playback::submit_kick([[maybe_unused]] std::uint32_t target) {}
 
 bool playback::history_voice_available(std::uint32_t utterance) const {
     return impl_->voices->history_available(utterance);

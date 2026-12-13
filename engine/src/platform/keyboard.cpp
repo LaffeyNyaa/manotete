@@ -4,13 +4,13 @@
 
 #include <SDL3/SDL.h>
 
-#if defined(SDL_PLATFORM_ANDROID)
+#ifdef SDL_PLATFORM_ANDROID
 #include <jni.h>
 #endif
 
 namespace manotete::engine::platform {
 namespace {
-#if defined(SDL_PLATFORM_ANDROID)
+#ifdef SDL_PLATFORM_ANDROID
 
 constexpr std::uint64_t query_interval_ns = 50'000'000;
 
@@ -211,7 +211,7 @@ keyboard_probe &probe() {
 } // namespace
 
 int on_screen_keyboard_height() {
-#if defined(SDL_PLATFORM_ANDROID)
+#ifdef SDL_PLATFORM_ANDROID
     return probe().height();
 #else
     return 0;

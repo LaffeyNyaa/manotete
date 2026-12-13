@@ -27,18 +27,25 @@ map linked_level() {
 } // namespace
 
 TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
-    const std::vector<link_card> linked_cards{{.x = 100.0f,
-                                               .y = 100.0f,
-                                               .width = 160.0f,
-                                               .height = 96.0f,
-                                               .visible = true,
-                                               .ghost = true},
-                                              {.x = 400.0f,
-                                               .y = 100.0f,
-                                               .width = 160.0f,
-                                               .height = 96.0f,
-                                               .visible = true,
-                                               .ghost = false}};
+    const std::vector<link_card> linked_cards{
+        {
+            .x = 100.0f,
+            .y = 100.0f,
+            .width = 160.0f,
+            .height = 96.0f,
+            .visible = true,
+            .ghost = true,
+        },
+
+        {
+            .x = 400.0f,
+            .y = 100.0f,
+            .width = 160.0f,
+            .height = 96.0f,
+            .visible = true,
+            .ghost = false,
+        },
+    };
 
     map level = linked_level();
     const auto requests = link_requests(level, 0.0f, linked_cards);
@@ -47,19 +54,23 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
     REQUIRE(requests[0].faint);
 
     SECTION("side by side cards join their facing edges") {
-        const link_card left{.x = 100.0f,
-                             .y = 100.0f,
-                             .width = 160.0f,
-                             .height = 96.0f,
-                             .visible = true,
-                             .ghost = false};
+        const link_card left{
+            .x = 100.0f,
+            .y = 100.0f,
+            .width = 160.0f,
+            .height = 96.0f,
+            .visible = true,
+            .ghost = false,
+        };
 
-        const link_card right{.x = 600.0f,
-                              .y = 100.0f,
-                              .width = 160.0f,
-                              .height = 96.0f,
-                              .visible = true,
-                              .ghost = false};
+        const link_card right{
+            .x = 600.0f,
+            .y = 100.0f,
+            .width = 160.0f,
+            .height = 96.0f,
+            .visible = true,
+            .ghost = false,
+        };
 
         const auto route = route_link(left, right, false);
         REQUIRE(route.points.size() == 2);
@@ -70,34 +81,49 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
     }
 
     SECTION("a visual row shares one trunk across its pairs") {
-        const std::vector<link_card> cards{{.x = 100.0f,
-                                            .y = 100.0f,
-                                            .width = 120.0f,
-                                            .height = 80.0f,
-                                            .visible = true,
-                                            .ghost = false},
-                                           {.x = 300.0f,
-                                            .y = 100.0f,
-                                            .width = 120.0f,
-                                            .height = 80.0f,
-                                            .visible = true,
-                                            .ghost = false},
-                                           {.x = 500.0f,
-                                            .y = 100.0f,
-                                            .width = 120.0f,
-                                            .height = 80.0f,
-                                            .visible = true,
-                                            .ghost = false},
-                                           {.x = 140.0f,
-                                            .y = 400.0f,
-                                            .width = 120.0f,
-                                            .height = 80.0f,
-                                            .visible = true,
-                                            .ghost = false}};
+        const std::vector<link_card> cards{
+            {
+                .x = 100.0f,
+                .y = 100.0f,
+                .width = 120.0f,
+                .height = 80.0f,
+                .visible = true,
+                .ghost = false,
+            },
+
+            {
+                .x = 300.0f,
+                .y = 100.0f,
+                .width = 120.0f,
+                .height = 80.0f,
+                .visible = true,
+                .ghost = false,
+            },
+
+            {
+                .x = 500.0f,
+                .y = 100.0f,
+                .width = 120.0f,
+                .height = 80.0f,
+                .visible = true,
+                .ghost = false,
+            },
+
+            {
+                .x = 140.0f,
+                .y = 400.0f,
+                .width = 120.0f,
+                .height = 80.0f,
+                .visible = true,
+                .ghost = false,
+            },
+        };
 
         const auto routes =
-            route_links(cards, {{.from = 0, .to = 1, .faint = false},
-                                {.from = 0, .to = 3, .faint = false}});
+            route_links(cards, {
+                                   {.from = 0, .to = 1, .faint = false},
+                                   {.from = 0, .to = 3, .faint = false},
+                               });
 
         REQUIRE(routes.size() == 2);
         REQUIRE(routes[0].points[1].y == 140.0f);
@@ -106,41 +132,62 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
     }
 
     SECTION("collinear legs merge and a long leg costs one stroke") {
-        const auto merged =
-            build_segments({{.points = {{.x = 100.0f, .y = 100.0f},
-                                        {.x = 200.0f, .y = 100.0f}},
-                             .faint = false},
-                            {.points = {{.x = 200.0f, .y = 100.0f},
-                                        {.x = 300.0f, .y = 100.0f}},
-                             .faint = false}});
+        const auto merged = build_segments({
+            {
+                .points =
+                    {
+                        {.x = 100.0f, .y = 100.0f},
+                        {.x = 200.0f, .y = 100.0f},
+                    },
+                .faint = false,
+            },
+            {
+                .points =
+                    {
+                        {.x = 200.0f, .y = 100.0f},
+                        {.x = 300.0f, .y = 100.0f},
+                    },
+                .faint = false,
+            },
+        });
 
         REQUIRE(merged.size() == 1);
         REQUIRE(merged[0].left == 100);
         REQUIRE(merged[0].width == 201);
 
-        const auto long_leg =
-            build_segments({{.points = {{.x = 0.0f, .y = 50000.0f},
-                                        {.x = 1000000.0f, .y = 50000.0f}},
-                             .faint = false}});
+        const auto long_leg = build_segments({
+            {
+                .points =
+                    {
+                        {.x = 0.0f, .y = 50000.0f},
+                        {.x = 1000000.0f, .y = 50000.0f},
+                    },
+                .faint = false,
+            },
+        });
 
         REQUIRE(long_leg.size() == 1);
         REQUIRE(long_leg[0].width == 1000001);
     }
 
     SECTION("a bend yields disjoint two pixel strokes") {
-        const link_card upper{.x = 100.0f,
-                              .y = 100.0f,
-                              .width = 160.0f,
-                              .height = 96.0f,
-                              .visible = true,
-                              .ghost = false};
+        const link_card upper{
+            .x = 100.0f,
+            .y = 100.0f,
+            .width = 160.0f,
+            .height = 96.0f,
+            .visible = true,
+            .ghost = false,
+        };
 
-        const link_card lower{.x = 600.0f,
-                              .y = 400.0f,
-                              .width = 160.0f,
-                              .height = 96.0f,
-                              .visible = true,
-                              .ghost = false};
+        const link_card lower{
+            .x = 600.0f,
+            .y = 400.0f,
+            .width = 160.0f,
+            .height = 96.0f,
+            .visible = true,
+            .ghost = false,
+        };
 
         const auto bent = build_segments({route_link(upper, lower, false)});
 

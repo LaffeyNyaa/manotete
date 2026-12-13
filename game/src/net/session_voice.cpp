@@ -101,11 +101,11 @@ void retain_voice_chunk(session &session_data, std::uint32_t utterance,
             return;
         }
 
-        while (
-            !session_data.retained_voices.empty() &&
-            (session_data.retained_voices.size() >= retained_voice_limit ||
-             session_data.retained_voice_size + samples.size() * sizeof(float) >
-                 retained_voice_bytes_limit)) {
+        while (!session_data.retained_voices.empty() &&
+               (session_data.retained_voices.size() >= retained_voice_limit ||
+                session_data.retained_voice_size +
+                        (samples.size() * sizeof(float)) >
+                    retained_voice_bytes_limit)) {
             session_data.retained_voice_size -=
                 session_data.retained_voices.front().samples.size() *
                 sizeof(float);

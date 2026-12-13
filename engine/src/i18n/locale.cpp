@@ -161,7 +161,8 @@ class locale_state {
                                [this](const embedded::language_entry &entry) {
                                    return language_option{
                                        .code = entry.code,
-                                       .name = std::string{tr(entry.name_key)}};
+                                       .name = std::string{tr(entry.name_key)},
+                                   };
                                });
 
         return options_;

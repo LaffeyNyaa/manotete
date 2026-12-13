@@ -36,6 +36,50 @@ using text_detail::text_layout;
 /** Em of slack added above and below a line that may be skipped whole, because
     a glyph bitmap can stick out of its line box. */
 constexpr float line_band_slack = 2.0f;
+
+void paint_line(draw_list &out, text_engine_state &state, font_face face,
+                float size, const rect &box, const text_style &style,
+                bool revealing, const rect &clip_area, const std::string &line,
+                float line_width, std::size_t &revealed, float baseline) {
+    float pen_x = box.x;
+
+    if (style.align == text_align::Center) {
+        pen_x = box.x + ((box.w - line_width) * 0.5f);
+    } else if (style.align == text_align::Right) {
+        pen_x = box.right() - line_width;
+    }
+
+    std::size_t cursor = 0;
+
+    while (cursor < line.size()) {
+        const utf8_codepoint decoded = utf8_decode(line, cursor);
+        const text_glyph &glyph = bake_glyph(state, face, decoded.code);
+
+        const float reveal_alpha =
+            revealing ? std::clamp(style.reveal - static_cast<float>(revealed),
+                                   0.0f, 1.0f)
+                      : 1.0f;
+
+        if (decoded.code != 0x20u && reveal_alpha > 0.0f && glyph.visible) {
+            const rect target{
+                .x = pen_x + (glyph.bearing_x * size),
+                .y = baseline - (glyph.bearing_y * size),
+                .w = glyph.width * size,
+                .h = glyph.height * size,
+            };
+
+            if (!target.intersect(clip_area).empty()) {
+                out.glyph(state.atlas.texture(glyph.page), target, glyph.u0,
+                          glyph.v0, glyph.u1, glyph.v1,
+                          style.tint.scaled_alpha(reveal_alpha));
+            }
+        }
+
+        ++revealed;
+        pen_x += glyph.advance * size;
+        cursor += decoded.length;
+    }
+}
 } // namespace
 
 struct text_engine::impl {
@@ -150,47 +194,10 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
             continue;
         }
 
-        const float line_width = built->line_widths[index];
-
-        float pen_x = box.x;
-
-        if (style.align == text_align::Center) {
-            pen_x = box.x + (box.w - line_width) * 0.5f;
-        } else if (style.align == text_align::Right) {
-            pen_x = box.right() - line_width;
-        }
-
         const float baseline = pen_y + line_ascent;
 
-        std::size_t cursor = 0;
-
-        while (cursor < line.size()) {
-            const utf8_codepoint decoded = utf8_decode(line, cursor);
-            const text_glyph &glyph = bake_glyph(state, face, decoded.code);
-
-            const float reveal_alpha =
-                revealing
-                    ? std::clamp(style.reveal - static_cast<float>(revealed),
-                                 0.0f, 1.0f)
-                    : 1.0f;
-
-            if (decoded.code != 0x20u && reveal_alpha > 0.0f && glyph.visible) {
-                const rect target{.x = pen_x + glyph.bearing_x * size,
-                                  .y = baseline - glyph.bearing_y * size,
-                                  .w = glyph.width * size,
-                                  .h = glyph.height * size};
-
-                if (!target.intersect(clip_area).empty()) {
-                    out.glyph(state.atlas.texture(glyph.page), target, glyph.u0,
-                              glyph.v0, glyph.u1, glyph.v1,
-                              style.tint.scaled_alpha(reveal_alpha));
-                }
-            }
-
-            ++revealed;
-            pen_x += glyph.advance * size;
-            cursor += decoded.length;
-        }
+        paint_line(out, state, face, size, box, style, revealing, clip_area,
+                   line, built->line_widths[index], revealed, baseline);
 
         pen_y += line_step;
     }
@@ -222,7 +229,7 @@ void text_engine::elide(std::string_view text, const text_style &style,
         float visible = 0.0f;
         std::size_t begin = text.size();
 
-        while (begin > 0U) {
+        while (begin > 0u) {
             const std::size_t previous = utf8_previous(text, begin);
             const utf8_codepoint decoded = utf8_decode(text, previous);
 
@@ -294,7 +301,7 @@ std::size_t text_engine::caret_index(std::string_view text,
 
         const float advance = advance_of(state, face, decoded.code, size);
 
-        if (offset < position + advance * 0.5f) {
+        if (offset < position + (advance * 0.5f)) {
             return cursor;
         }
 

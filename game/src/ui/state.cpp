@@ -26,17 +26,17 @@ bool dialog_released(const fade &value) {
     return value.target <= 0.0f && value.current <= 0.0f;
 }
 
-void latch_busy_kind(overlay_state &overlay, bool busy, bool exporting) {
+void latch_busy_kind(overlay_state &state, bool busy, bool exporting) {
     if (!busy) {
-        overlay.busy_open = false;
+        state.busy_open = false;
         return;
     }
 
-    if (overlay.busy_open) {
+    if (state.busy_open) {
         return;
     }
 
-    overlay.busy_open = true;
-    overlay.busy_exporting = exporting;
+    state.busy_open = true;
+    state.busy_exporting = exporting;
 }
 } // namespace manotete::game::ui

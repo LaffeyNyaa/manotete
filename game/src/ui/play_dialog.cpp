@@ -100,12 +100,13 @@ bool tone_available(core::state &game, const play::room &room) {
                                     ? self->character.voice_rel
                                     : self->character.voice;
 
-    return assets::voice_source_available(
-        {.provider = room.voice_fish ? engine::online::fishaudio_provider_id
-                                     : std::string_view{},
+    return assets::voice_source_available({
+        .provider = room.voice_fish ? engine::online::fishaudio_provider_id
+                                    : std::string_view{},
 
-         .sample = sample,
-         .reference_id = self->character.fish_audio_voice});
+        .sample = sample,
+        .reference_id = self->character.fish_audio_voice,
+    });
 }
 
 /** Whether the local player can send a preset: the switch needs a played,
@@ -167,6 +168,292 @@ const std::string &send_label(core::state &game, play_state &state) {
 
     return label;
 }
+
+/** The AI annotation shrinks the text area so it never covers the line. */
+void draw_voice_notice(const play::room &room, frame_state &frame,
+                       const rect &content, float &text_bottom) {
+    if (!(room.dialog_bot || room.dialog_voice) || room.dialog_preset_voiced) {
+        return;
+    }
+
+    const rect hint_box{
+        .x = content.x,
+        .y = text_bottom - voice_hint_height,
+        .w = content.w,
+        .h = voice_hint_height,
+    };
+
+    text_style hint_style;
+    hint_style.size = 15;
+    hint_style.tint = engine::ui::theme::secondary;
+    hint_style.line_height = voice_hint_height;
+
+    std::string_view notice =
+        engine::i18n::tr(engine::i18n::key::playAiVoiceNotice);
+
+    if (room.dialog_bot) {
+        notice = engine::i18n::tr(room.dialog_voice
+                                      ? engine::i18n::key::playAiTextVoiceNotice
+                                      : engine::i18n::key::playAiTextNotice);
+    }
+
+    frame.text->draw(*frame.draw, notice, hint_box, hint_style);
+
+    text_bottom = hint_box.y;
+}
+
+/** Reboots the typewriter on every new line and clears it with the dialog. */
+void advance_dialog_type(frame_state &frame, play_state &state,
+                         const play::room &room,
+                         engine::ui::widget_id scroll_id) {
+    if (!room.dialog_active) {
+        if (state.dialog_generation != 0 || state.dialog_typer.length != 0) {
+            state.dialog_generation = 0;
+            state.dialog_typer.reset(0);
+            frame.state(scroll_id).scroll = 0.0f;
+            frame.state(scroll_id).scroll_shown = 0.0f;
+        }
+
+        return;
+    }
+
+    if (state.dialog_generation != room.dialog_generation) {
+        state.dialog_generation = room.dialog_generation;
+
+        state.dialog_typer.reset(play::utf8_count(room.dialog_text.c_str()));
+
+        frame.state(scroll_id).scroll = 0.0f;
+        frame.state(scroll_id).scroll_shown = 0.0f;
+    }
+
+    state.dialog_typer.advance(frame.dt);
+}
+
+/** Measured chat row boxes and the label widths their elision needs. */
+struct chat_row {
+    rect input;
+    rect preset;
+    rect tone;
+    rect expression;
+    rect send;
+    float tone_text;
+    float tone_label;
+    float expression_text;
+    float expression_label;
+    float send_text;
+    float send_label;
+};
+
+/** Which of the optional chat row buttons the room can show. */
+struct chat_row_controls {
+    bool tone;
+    bool preset;
+};
+
+/** Measures every chat row button and lays the row out left to right. */
+chat_row layout_chat_row(core::state &game, frame_state &frame,
+                         play_state &state, const rect &content, float row_top,
+                         const chat_row_controls &controls) {
+    const std::string &expression_name = self_expression_label(game, state);
+
+    const float expression_text_width =
+        frame.text->measure(expression_name, measure_style(chat_label_size));
+
+    const float expression_width = std::clamp(
+        expression_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f,
+        expression_minimum, expression_maximum);
+
+    const std::string &speak = send_label(game, state);
+
+    const float send_text_width =
+        frame.text->measure(speak, measure_style(chat_label_size));
+
+    const float send_width =
+        std::max(send_minimum,
+                 send_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f);
+
+    float tone_width = 0.0f;
+    float tone_label_width = 0.0f;
+    float tone_text_width = 0.0f;
+
+    if (controls.tone) {
+        const std::string &tone = self_tone_label(state);
+
+        tone_text_width =
+            frame.text->measure(tone, measure_style(chat_label_size));
+
+        tone_width = std::clamp(tone_text_width +
+                                    (engine::ui::theme::stroke * 2.0f) + 24.0f,
+                                tone_minimum, tone_maximum);
+
+        tone_label_width =
+            tone_width - (engine::ui::theme::stroke * 2.0f) - 24.0f;
+    }
+
+    const std::string_view preset_label =
+        engine::i18n::tr(engine::i18n::key::playPreset);
+
+    const float preset_text_width =
+        controls.preset
+            ? frame.text->measure(preset_label, measure_style(chat_label_size))
+            : 0.0f;
+
+    const float preset_width =
+        controls.preset
+            ? preset_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f
+            : 0.0f;
+
+    const float filled_gaps =
+        (controls.preset ? 1.0f : 0.0f) + (controls.tone ? 1.0f : 0.0f) + 2.0f;
+
+    const float input_width =
+        std::max(chat_minimum_width, content.w - (chat_gap * filled_gaps) -
+                                         preset_width - tone_width -
+                                         expression_width - send_width);
+
+    const rect input_box{
+        .x = content.x,
+        .y = row_top,
+        .w = input_width,
+        .h = chat_height,
+    };
+
+    float next_x = input_box.right() + chat_gap;
+
+    const rect preset_box{
+        .x = next_x,
+        .y = row_top,
+        .w = preset_width,
+        .h = chat_height,
+    };
+
+    if (controls.preset) {
+        next_x = preset_box.right() + chat_gap;
+    }
+
+    const rect tone_box{
+        .x = next_x,
+        .y = row_top,
+        .w = tone_width,
+        .h = chat_height,
+    };
+
+    if (controls.tone) {
+        next_x = tone_box.right() + chat_gap;
+    }
+
+    const rect expression_box{
+        .x = next_x,
+        .y = row_top,
+        .w = expression_width,
+        .h = chat_height,
+    };
+
+    const rect send_box{
+        .x = expression_box.right() + chat_gap,
+        .y = row_top,
+        .w = send_width,
+        .h = chat_height,
+    };
+
+    return {
+        .input = input_box,
+        .preset = preset_box,
+        .tone = tone_box,
+        .expression = expression_box,
+        .send = send_box,
+        .tone_text = tone_text_width,
+        .tone_label = tone_label_width,
+        .expression_text = expression_text_width,
+        .expression_label =
+            expression_width - (engine::ui::theme::stroke * 2.0f) - 24.0f,
+        .send_text = send_text_width,
+        .send_label = send_width - (engine::ui::theme::stroke * 2.0f) - 24.0f,
+    };
+}
+
+/** The Preset button opens the preset menu in place of the tone menu. */
+void draw_preset_button(frame_state &frame, const play::driver *driver,
+                        play_state &state, const chat_row &row) {
+    button_style preset_style;
+    preset_style.font_size = chat_label_size;
+    preset_style.disabled = driver == nullptr || !driver->can_speak();
+
+    if (engine::ui::button(frame, widget_key("play-preset"), row.preset,
+                           engine::i18n::tr(engine::i18n::key::playPreset),
+                           preset_style)) {
+        play::close_menus(state);
+        state.preset_menu_open = true;
+    }
+}
+
+/** The tone switch opens the tone menu with an elided current tone. */
+void draw_tone_button(frame_state &frame, play_state &state,
+                      const chat_row &row) {
+    button_style tone_style;
+    tone_style.font_size = chat_label_size;
+
+    const std::string &tone = state.tone_label;
+
+    const std::string_view tone_shown =
+        row.tone_text <= row.tone_label
+            ? std::string_view(tone)
+            : elided(frame, tone, chat_label_size, row.tone_label,
+                     state.elided_label);
+
+    if (engine::ui::button(frame, widget_key("play-tone"), row.tone, tone_shown,
+                           tone_style)) {
+        play::close_menus(state);
+        state.tone_menu_open = true;
+    }
+}
+
+/** The expression switch opens the expression menu with an elided label. */
+void draw_expression_button(core::state &game, frame_state &frame,
+                            play_state &state, const chat_row &row) {
+    const std::string &expression_name = self_expression_label(game, state);
+
+    button_style expression_style;
+    expression_style.font_size = chat_label_size;
+
+    const std::string_view expression_shown =
+        row.expression_text <= row.expression_label
+            ? std::string_view(expression_name)
+            : elided(frame, expression_name, chat_label_size,
+                     row.expression_label, state.elided_label);
+
+    if (engine::ui::button(frame, widget_key("play-expression"), row.expression,
+                           expression_shown, expression_style)) {
+        play::close_menus(state);
+        state.expression_menu_open = true;
+    }
+}
+
+/** The send button stays disabled while the utterance cannot be spoken. */
+void draw_send_button(core::state &game, frame_state &frame,
+                      const play::driver *driver, play_state &state,
+                      const chat_row &row) {
+    const std::string &speak = send_label(game, state);
+
+    button_style speak_style;
+    speak_style.primary = true;
+
+    speak_style.disabled =
+        state.chat.empty() ||
+        play::utf8_count(state.chat.c_str()) > play_chat_max_characters ||
+        driver == nullptr || !driver->can_speak();
+
+    const std::string_view speak_shown =
+        row.send_text <= row.send_label
+            ? std::string_view(speak)
+            : elided(frame, speak, chat_label_size, row.send_label,
+                     state.elided_label);
+
+    if (engine::ui::button(frame, widget_key("play-send"), row.send,
+                           speak_shown, speak_style)) {
+        send_play_chat(game, state);
+    }
+}
 } // namespace
 
 void draw_play_dialog(core::state &game, frame_state &frame,
@@ -197,10 +484,12 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.fill = play_dialog_fill;
     style.border = engine::ui::theme::border;
 
-    const engine::ui::color speaker_tint{.r = room.dialog_color[0],
-                                         .g = room.dialog_color[1],
-                                         .b = room.dialog_color[2],
-                                         .a = 255};
+    const engine::ui::color speaker_tint{
+        .r = room.dialog_color[0],
+        .g = room.dialog_color[1],
+        .b = room.dialog_color[2],
+        .a = 255,
+    };
 
     style.speaker_tint = speaker_tint;
     style.opacity = 1.0f;
@@ -230,61 +519,22 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     if (!observer) {
         const float divider_y = text_area_bottom;
 
-        frame.draw->fill({.x = content.x,
-                          .y = divider_y,
-                          .w = content.w,
-                          .h = engine::ui::theme::stroke},
-                         play_chat_divider);
+        frame.draw->fill(
+            {
+                .x = content.x,
+                .y = divider_y,
+                .w = content.w,
+                .h = engine::ui::theme::stroke,
+            },
+            play_chat_divider);
     }
 
-    if ((room.dialog_bot || room.dialog_voice) && !room.dialog_preset_voiced) {
-        const rect hint_box{.x = content.x,
-                            .y = text_bottom - voice_hint_height,
-                            .w = content.w,
-                            .h = voice_hint_height};
-
-        text_style hint_style;
-        hint_style.size = 15;
-        hint_style.tint = engine::ui::theme::secondary;
-        hint_style.line_height = voice_hint_height;
-
-        std::string_view notice =
-            engine::i18n::tr(engine::i18n::key::playAiVoiceNotice);
-
-        if (room.dialog_bot) {
-            notice = engine::i18n::tr(
-                room.dialog_voice ? engine::i18n::key::playAiTextVoiceNotice
-                                  : engine::i18n::key::playAiTextNotice);
-        }
-
-        frame.text->draw(*frame.draw, notice, hint_box, hint_style);
-
-        text_bottom = hint_box.y;
-    }
+    draw_voice_notice(room, frame, content, text_bottom);
 
     const engine::ui::widget_id scroll_id =
         engine::ui::widget_key("play-dialog-scroll");
 
-    if (!room.dialog_active) {
-        if (state.dialog_generation != 0 || state.dialog_typer.length != 0) {
-            state.dialog_generation = 0;
-            state.dialog_typer.reset(0);
-            frame.state(scroll_id).scroll = 0.0f;
-            frame.state(scroll_id).scroll_shown = 0.0f;
-        }
-    } else {
-        if (state.dialog_generation != room.dialog_generation) {
-            state.dialog_generation = room.dialog_generation;
-
-            state.dialog_typer.reset(
-                play::utf8_count(room.dialog_text.c_str()));
-
-            frame.state(scroll_id).scroll = 0.0f;
-            frame.state(scroll_id).scroll_shown = 0.0f;
-        }
-
-        state.dialog_typer.advance(frame.dt);
-    }
+    advance_dialog_type(frame, state, room, scroll_id);
 
     const std::string_view speaker =
         room.dialog_active ? std::string_view(room.dialog_speaker_name)
@@ -304,161 +554,26 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     const float row_top =
         text_area_bottom + engine::ui::theme::stroke + chat_padding;
 
-    const std::string &expression_label = self_expression_label(game, state);
+    const chat_row_controls controls{
+        .tone = tone_control,
+        .preset = preset_control,
+    };
 
-    const float expression_text_width =
-        frame.text->measure(expression_label, measure_style(chat_label_size));
+    const chat_row row =
+        layout_chat_row(game, frame, state, content, row_top, controls);
 
-    const float expression_width = std::clamp(
-        expression_text_width + engine::ui::theme::stroke * 2.0f + 24.0f,
-        expression_minimum, expression_maximum);
-
-    const float expression_label_width =
-        expression_width - engine::ui::theme::stroke * 2.0f - 24.0f;
-
-    const std::string &speak = send_label(game, state);
-
-    const float send_text_width =
-        frame.text->measure(speak, measure_style(chat_label_size));
-
-    const float send_width =
-        std::max(send_minimum,
-                 send_text_width + engine::ui::theme::stroke * 2.0f + 24.0f);
-
-    const float send_label_width =
-        send_width - engine::ui::theme::stroke * 2.0f - 24.0f;
-
-    float tone_width = 0.0f;
-    float tone_label_width = 0.0f;
-    float tone_text_width = 0.0f;
-
-    if (tone_control) {
-        const std::string &tone = self_tone_label(state);
-
-        tone_text_width =
-            frame.text->measure(tone, measure_style(chat_label_size));
-
-        tone_width = std::clamp(tone_text_width +
-                                    engine::ui::theme::stroke * 2.0f + 24.0f,
-                                tone_minimum, tone_maximum);
-
-        tone_label_width =
-            tone_width - engine::ui::theme::stroke * 2.0f - 24.0f;
-    }
-
-    const std::string_view preset_label =
-        engine::i18n::tr(engine::i18n::key::playPreset);
-
-    const float preset_text_width =
-        preset_control
-            ? frame.text->measure(preset_label, measure_style(chat_label_size))
-            : 0.0f;
-
-    const float preset_width =
-        preset_control
-            ? preset_text_width + engine::ui::theme::stroke * 2.0f + 24.0f
-            : 0.0f;
-
-    const float filled_gaps =
-        (preset_control ? 1.0f : 0.0f) + (tone_control ? 1.0f : 0.0f) + 2.0f;
-
-    const float input_width = std::max(
-        chat_minimum_width, content.w - chat_gap * filled_gaps - preset_width -
-                                tone_width - expression_width - send_width);
-
-    const rect input_box{
-        .x = content.x, .y = row_top, .w = input_width, .h = chat_height};
-
-    float next_x = input_box.right() + chat_gap;
-
-    const rect preset_box{
-        .x = next_x, .y = row_top, .w = preset_width, .h = chat_height};
-
-    if (preset_control) {
-        next_x = preset_box.right() + chat_gap;
-    }
-
-    const rect tone_box{
-        .x = next_x, .y = row_top, .w = tone_width, .h = chat_height};
-
-    if (tone_control) {
-        next_x = tone_box.right() + chat_gap;
-    }
-
-    const rect expression_box{
-        .x = next_x, .y = row_top, .w = expression_width, .h = chat_height};
-
-    const rect send_box{.x = expression_box.right() + chat_gap,
-                        .y = row_top,
-                        .w = send_width,
-                        .h = chat_height};
-
-    engine::ui::text_input(frame, widget_key("play-chat"), input_box,
+    engine::ui::text_input(frame, widget_key("play-chat"), row.input,
                            state.chat, 0);
 
-    if (preset_control) {
-        button_style preset_style;
-        preset_style.font_size = chat_label_size;
-        preset_style.disabled = driver == nullptr || !driver->can_speak();
-
-        if (engine::ui::button(frame, widget_key("play-preset"), preset_box,
-                               preset_label, preset_style)) {
-            play::close_menus(state);
-            state.preset_menu_open = true;
-        }
+    if (controls.preset) {
+        draw_preset_button(frame, driver, state, row);
     }
 
-    if (tone_control) {
-        button_style tone_style;
-        tone_style.font_size = chat_label_size;
-
-        const std::string &tone = state.tone_label;
-
-        const std::string_view tone_shown =
-            tone_text_width <= tone_label_width
-                ? std::string_view(tone)
-                : elided(frame, tone, chat_label_size, tone_label_width,
-                         state.elided_label);
-
-        if (engine::ui::button(frame, widget_key("play-tone"), tone_box,
-                               tone_shown, tone_style)) {
-            play::close_menus(state);
-            state.tone_menu_open = true;
-        }
+    if (controls.tone) {
+        draw_tone_button(frame, state, row);
     }
 
-    button_style expression_style;
-    expression_style.font_size = chat_label_size;
-
-    const std::string_view expression_shown =
-        expression_text_width <= expression_label_width
-            ? std::string_view(expression_label)
-            : elided(frame, expression_label, chat_label_size,
-                     expression_label_width, state.elided_label);
-
-    if (engine::ui::button(frame, widget_key("play-expression"), expression_box,
-                           expression_shown, expression_style)) {
-        play::close_menus(state);
-        state.expression_menu_open = true;
-    }
-
-    button_style speak_style;
-    speak_style.primary = true;
-
-    speak_style.disabled =
-        state.chat.empty() ||
-        play::utf8_count(state.chat.c_str()) > play_chat_max_characters ||
-        driver == nullptr || !driver->can_speak();
-
-    const std::string_view speak_shown =
-        send_text_width <= send_label_width
-            ? std::string_view(speak)
-            : elided(frame, speak, chat_label_size, send_label_width,
-                     state.elided_label);
-
-    if (engine::ui::button(frame, widget_key("play-send"), send_box,
-                           speak_shown, speak_style)) {
-        send_play_chat(game, state);
-    }
+    draw_expression_button(game, frame, state, row);
+    draw_send_button(game, frame, driver, state, row);
 }
 } // namespace manotete::game::ui

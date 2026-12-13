@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,14 @@ void prune_short_recordings(
     const std::vector<std::string> &protected_directories);
 
 /** The kinds of work one library worker lane runs, in queue order. */
-enum class operation_kind { Scan, Rename, Remove, Import, Export, PruneShort };
+enum class operation_kind : std::uint8_t {
+    Scan,
+    Rename,
+    Remove,
+    Import,
+    Export,
+    PruneShort,
+};
 
 /** One library operation, produced on the main thread and run on a worker. */
 struct mutation_job {

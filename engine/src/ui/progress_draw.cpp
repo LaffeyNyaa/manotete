@@ -47,7 +47,7 @@ void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
     text_style label = make_text_style(14, style.text.scaled_alpha(opacity),
                                        text_align::Center);
 
-    label.line_height = box.h - style.label_inset * 2.0f;
+    label.line_height = box.h - (style.label_inset * 2.0f);
     text.draw(draw, caption, box.inset(style.label_inset), label);
 }
 } // namespace manotete::engine::ui::widget_detail

@@ -1,6 +1,8 @@
 #include "manotete/game/core/controller.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -33,6 +35,123 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
+namespace {
+using draw_screen_fn = void (*)(core::state &);
+
+/** One draw entry per screen in enumerator order, so `update` reaches every
+    screen without its own branch. */
+constexpr std::array<draw_screen_fn, 17> screen_drawers{
+    ui::draw_menu,
+    ui::draw_settings,
+    ui::draw_about,
+    ui::draw_character_list,
+    ui::draw_character_edit,
+    ui::draw_map_list,
+    ui::draw_map_edit,
+    ui::draw_scene_edit,
+    ui::draw_script_list,
+    ui::draw_script_edit,
+    ui::draw_new,
+    ui::draw_join,
+    ui::draw_role_select,
+    ui::draw_loading,
+    ui::draw_play,
+    ui::draw_recording_manager,
+    ui::draw_play,
+};
+
+void dispatch_screen(core::state &game) {
+    const auto index = static_cast<std::size_t>(game.current_screen);
+
+    if (index < screen_drawers.size()) {
+        screen_drawers[index](game);
+    }
+}
+
+/** Aims the listener at the local scene and drives that scene's music; a
+    running script playback owns the music, so the scene track stays silent. */
+void update_play_audio(core::state &game, net::session &session) {
+    const net::session_player *self = session.self();
+
+    if (self != nullptr && self->info.scene >= 0 &&
+        static_cast<std::size_t>(self->info.scene) <
+            session.map.scenes.size() &&
+        game.audio != nullptr) {
+        const net::session_scene &scene =
+            session.map.scenes[static_cast<std::size_t>(self->info.scene)];
+
+        const std::uint64_t context = play::pack_voice_context({
+            .scene = self->info.scene,
+            .indoor_echo = scene.indoor_echo,
+        });
+
+        game.audio->set_listener({
+            .position = scene.position,
+            .yaw = scene.yaw,
+            .context = context,
+        });
+    }
+
+    if (game.audio == nullptr || game.music == nullptr) {
+        return;
+    }
+
+    /** A script playback drives the music itself, so the scene's
+       own track must not replace the one the script asked for. */
+    const int scene_index =
+        self != nullptr && !session.script.active ? self->info.scene : -1;
+
+    game.music->update(session.map, scene_index, *game.audio,
+                       session.global_music_index, false);
+}
+
+/** Sends a player whose connection closed back to the menu with the reason. */
+void report_session_closed(core::state &game, net::session &session) {
+    const bool session_screen = game.current_screen == screen::RoleSelect ||
+                                game.current_screen == screen::Loading ||
+                                game.current_screen == screen::PlayState;
+
+    if (!session_screen || session.current_stage != net::stage::Closed ||
+        game.transition_pending) {
+        return;
+    }
+
+    const char *failure = session.error_text();
+
+    const std::string title =
+        std::string(engine::i18n::tr(engine::i18n::key::netDisconnected));
+
+    std::string message = failure != nullptr ? failure : "";
+
+    if (message.empty()) {
+        message = std::string(
+            engine::i18n::tr(engine::i18n::key::netConnectionFailed));
+    }
+
+    if (game.current_screen == screen::PlayState) {
+        stop_music(game);
+    }
+
+    set_screen(game, screen::Menu);
+    ui::show_error(game, title, message);
+}
+
+void update_session(core::state &game) {
+    if (game.session == nullptr) {
+        return;
+    }
+
+    game.session->update();
+    game.session->flush();
+
+    if (game.current_screen == screen::PlayState) {
+        update_play_audio(game, *game.session);
+    }
+
+    report_session_closed(game, *game.session);
+}
+} // namespace
+
 struct controller::impl : state {};
 
 controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
@@ -161,7 +280,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     const auto recover_root = std::make_shared<std::string>(recordings_root);
 
     game.tasks->submit(
-        [recover_root]() { recording::recover_recordings(*recover_root); });
+        [recover_root] { recording::recover_recordings(*recover_root); });
 
     game.audio->set_music_volume(game.settings.music_volume);
     game.audio->set_voice_volume(game.settings.voice_volume);
@@ -226,70 +345,7 @@ void controller::update(int width, int height, int pixel_width,
         ui::script_export::update(game);
     }
 
-    if (game.session != nullptr) {
-        game.session->update();
-        game.session->flush();
-
-        if (game.current_screen == screen::PlayState) {
-            const net::session_player *self = game.session->self();
-
-            if (self != nullptr && self->info.scene >= 0 &&
-                static_cast<std::size_t>(self->info.scene) <
-                    game.session->map.scenes.size() &&
-                game.audio != nullptr) {
-                const net::session_scene &scene =
-                    game.session->map
-                        .scenes[static_cast<std::size_t>(self->info.scene)];
-
-                const std::uint64_t context = play::pack_voice_context(
-                    {.scene = self->info.scene,
-                     .indoor_echo = scene.indoor_echo});
-
-                game.audio->set_listener({.position = scene.position,
-                                          .yaw = scene.yaw,
-                                          .context = context});
-            }
-
-            if (game.audio != nullptr && game.music != nullptr) {
-                /** A script playback drives the music itself, so the scene's
-                   own track must not replace the one the script asked for. */
-                const int scene_index =
-                    self != nullptr && !game.session->script.active
-                        ? self->info.scene
-                        : -1;
-
-                game.music->update(game.session->map, scene_index, *game.audio,
-                                   game.session->global_music_index, false);
-            }
-        }
-
-        const bool session_screen = game.current_screen == screen::RoleSelect ||
-                                    game.current_screen == screen::Loading ||
-                                    game.current_screen == screen::PlayState;
-
-        if (session_screen &&
-            game.session->current_stage == net::stage::Closed &&
-            !game.transition_pending) {
-            const char *failure = game.session->error_text();
-
-            const std::string title = std::string(
-                engine::i18n::tr(engine::i18n::key::netDisconnected));
-
-            std::string message = failure != nullptr ? failure : "";
-
-            if (message.empty()) {
-                message = std::string(
-                    engine::i18n::tr(engine::i18n::key::netConnectionFailed));
-            }
-
-            if (game.current_screen == screen::PlayState) {
-                stop_music(game);
-            }
-
-            set_screen(game, screen::Menu);
-            ui::show_error(game, title, message);
-        }
-    }
+    update_session(game);
 
     net::poll_server_browser(game);
 
@@ -317,59 +373,7 @@ void controller::update(int width, int height, int pixel_width,
         game.ui->reset_text_cache();
     }
 
-    switch (game.current_screen) {
-    case screen::Menu:
-        ui::draw_menu(game);
-        break;
-    case screen::Settings:
-        ui::draw_settings(game);
-        break;
-    case screen::About:
-        ui::draw_about(game);
-        break;
-    case screen::CharacterList:
-        ui::draw_character_list(game);
-        break;
-    case screen::CharacterEdit:
-        ui::draw_character_edit(game);
-        break;
-    case screen::MapList:
-        ui::draw_map_list(game);
-        break;
-    case screen::MapEdit:
-        ui::draw_map_edit(game);
-        break;
-    case screen::SceneEdit:
-        ui::draw_scene_edit(game);
-        break;
-    case screen::ScriptList:
-        ui::draw_script_list(game);
-        break;
-    case screen::ScriptEdit:
-        ui::draw_script_edit(game);
-        break;
-    case screen::NewGame:
-        ui::draw_new(game);
-        break;
-    case screen::JoinGame:
-        ui::draw_join(game);
-        break;
-    case screen::RoleSelect:
-        ui::draw_role_select(game);
-        break;
-    case screen::Loading:
-        ui::draw_loading(game);
-        break;
-    case screen::PlayState:
-        ui::draw_play(game);
-        break;
-    case screen::RecordingManager:
-        ui::draw_recording_manager(game);
-        break;
-    case screen::Replay:
-        ui::draw_play(game);
-        break;
-    }
+    dispatch_screen(game);
 
     ui::draw_overlays(game);
     game.ui->set_cover(std::max(game.transition_alpha, game.menu_cover));

@@ -126,7 +126,7 @@ std::string recording_name(const std::string &room_label,
 
 std::string unique_recording_name(const std::string &root,
                                   std::string_view name) {
-    const std::string base(name);
+    std::string base(name);
 
     const std::vector<std::string> directories = existing_directories(root);
 

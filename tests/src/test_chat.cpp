@@ -19,7 +19,7 @@ using manotete::engine::online::chat_options;
 using manotete::engine::online::chat_result;
 using manotete::engine::online::chat_tool;
 using manotete::engine::online::chat_tool_call;
-using json = nlohmann::json;
+using nlohmann::json;
 
 std::string frame(const std::string &data) { return "data: " + data + "\n\n"; }
 
@@ -34,19 +34,19 @@ std::string frames(std::initializer_list<std::string> values) {
 }
 
 std::string completed_stream() {
-    return frames(
-        {frame(
-             R"({"choices":[{"delta":{"reasoning_content":"Thinking..."}}]})"),
-         frame(R"({"choices":[{"delta":{"content":"Hello world"}}]})"),
-         frame(R"({"choices":[{"delta":{"tool_calls":[{"index":0,"id":)"
-               R"("call_dice","function":{"name":"roll_dice",)"
-               R"("arguments":"{\"sides\""}}]}}]})"),
-         frame(R"({"choices":[{"delta":{"tool_calls":[{"index":0,)"
-               R"("function":{"arguments":":12}"}}]}}]})"),
-         frame(R"({"choices":[{"delta":{},"finish_reason":"tool_calls"}]})"),
-         frame(R"({"choices":[],"usage":{"prompt_tokens":8,)"
-               R"("completion_tokens":2,"total_tokens":10}})"),
-         std::string("data: [DONE]\n\n")});
+    return frames({
+        frame(R"({"choices":[{"delta":{"reasoning_content":"Thinking..."}}]})"),
+        frame(R"({"choices":[{"delta":{"content":"Hello world"}}]})"),
+        frame(R"({"choices":[{"delta":{"tool_calls":[{"index":0,"id":)"
+              R"("call_dice","function":{"name":"roll_dice",)"
+              R"("arguments":"{\"sides\""}}]}}]})"),
+        frame(R"({"choices":[{"delta":{"tool_calls":[{"index":0,)"
+              R"("function":{"arguments":":12}"}}]}}]})"),
+        frame(R"({"choices":[{"delta":{},"finish_reason":"tool_calls"}]})"),
+        frame(R"({"choices":[],"usage":{"prompt_tokens":8,)"
+              R"("completion_tokens":2,"total_tokens":10}})"),
+        std::string("data: [DONE]\n\n"),
+    });
 }
 } // namespace
 
@@ -95,7 +95,7 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
         turn.role = "assistant";
         turn.tool_calls.push_back(call);
         const json wire = json::parse(chat_request_body(options, {turn}, {}));
-        REQUIRE(wire["messages"][0]["content"] == "");
+        REQUIRE(wire["messages"][0]["content"].get<std::string>().empty());
 
         REQUIRE(wire["messages"][0]["tool_calls"][0]["function"]["arguments"] ==
                 "{\"sides\":12}");

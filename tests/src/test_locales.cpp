@@ -33,7 +33,7 @@ TEST_CASE("i18n text tables and language selection", "[i18n]") {
     }
 
     SECTION("set_language normalizes the code and falls back to the default") {
-        const auto options = i18n::available_languages();
+        const auto &options = i18n::available_languages();
         REQUIRE(options.size() == language_count);
 
         for (std::size_t index = 0; index < options.size(); ++index) {

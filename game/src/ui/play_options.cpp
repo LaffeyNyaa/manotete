@@ -76,15 +76,18 @@ void build_move_rows(const play::room &room,
                     .label = std::string(room.map.scenes[index].name),
                     .id = widget_key("play-move-option", index),
                     .kind = menu_option_kind::Move,
-                    .value = static_cast<std::uint32_t>(target)};
+                    .value = static_cast<std::uint32_t>(target),
+                };
             });
     }
 
     if (rows.empty()) {
-        rows.push_back({.label = std::string(engine::i18n::tr(
-                            engine::i18n::key::sceneNoAdjacent)),
-                        .id = widget_key("play-option-none"),
-                        .enabled = false});
+        rows.push_back({
+            .label = std::string(
+                engine::i18n::tr(engine::i18n::key::sceneNoAdjacent)),
+            .id = widget_key("play-option-none"),
+            .enabled = false,
+        });
     }
 }
 
@@ -93,25 +96,29 @@ void build_stand_rows(const play::room &room,
     const play::player *self = room.self();
 
     if (self == nullptr) {
-        rows.push_back({.label = std::string(engine::i18n::tr(
-                            engine::i18n::key::playNoCharacters)),
-                        .id = widget_key("play-option-none"),
-                        .enabled = false});
+        rows.push_back({
+            .label = std::string(
+                engine::i18n::tr(engine::i18n::key::playNoCharacters)),
+            .id = widget_key("play-option-none"),
+            .enabled = false,
+        });
 
         return;
     }
 
     std::uint32_t self_key = 0;
 
-    const bool alone =
-        !room.group_key(*self, &self_key) || room.group_size(self_key) <= 1;
+    const bool alone = !play::room::group_key(*self, &self_key) ||
+                       room.group_size(self_key) <= 1;
 
-    rows.push_back({.label = std::string(
-                        engine::i18n::tr(engine::i18n::key::playStandAlone)),
-                    .id = widget_key("play-stand-option", 0),
-                    .kind = menu_option_kind::Stand,
-                    .enabled = !alone,
-                    .value = 0});
+    rows.push_back({
+        .label =
+            std::string(engine::i18n::tr(engine::i18n::key::playStandAlone)),
+        .id = widget_key("play-stand-option", 0),
+        .kind = menu_option_kind::Stand,
+        .enabled = !alone,
+        .value = 0,
+    });
 
     for (const play::player &player : room.players) {
         if (player.info.in_game == 0 || player.info.id == self->info.id ||
@@ -121,15 +128,17 @@ void build_stand_rows(const play::room &room,
 
         std::uint32_t key = 0;
 
-        if (!room.group_key(player, &key) || room.group_size(key) >= 3) {
+        if (!play::room::group_key(player, &key) || room.group_size(key) >= 3) {
             continue;
         }
 
-        rows.push_back({.label = character_label(player),
-                        .id = widget_key("play-stand-option", player.info.id),
-                        .kind = menu_option_kind::Stand,
-                        .enabled = !room.same_group(*self, player),
-                        .value = player.info.id});
+        rows.push_back({
+            .label = character_label(player),
+            .id = widget_key("play-stand-option", player.info.id),
+            .kind = menu_option_kind::Stand,
+            .enabled = !play::room::same_group(*self, player),
+            .value = player.info.id,
+        });
     }
 }
 
@@ -138,10 +147,12 @@ void build_expression_rows(const play::room &room,
     const play::player *self = room.self();
 
     if (self == nullptr || self->character.expressions.empty()) {
-        rows.push_back({.label = std::string(engine::i18n::tr(
-                            engine::i18n::key::expressionNone)),
-                        .id = widget_key("play-option-none"),
-                        .enabled = false});
+        rows.push_back({
+            .label = std::string(
+                engine::i18n::tr(engine::i18n::key::expressionNone)),
+            .id = widget_key("play-option-none"),
+            .enabled = false,
+        });
 
         return;
     }
@@ -156,7 +167,8 @@ void build_expression_rows(const play::room &room,
                 .id = widget_key("play-expression-option", index),
                 .kind = menu_option_kind::Expression,
                 .enabled = static_cast<std::uint32_t>(index) != active,
-                .value = static_cast<std::uint32_t>(index)};
+                .value = static_cast<std::uint32_t>(index),
+            };
         });
 }
 
@@ -169,12 +181,13 @@ void build_tone_rows(const play_state &state,
         std::back_inserter(rows), [tone = state.tone](std::size_t index) {
             const auto value = data::tts_tone_values[index];
 
-            return menu_option_row{.label =
-                                       std::string(data::tts_tone_label(value)),
-                                   .id = widget_key("play-tone-option", index),
-                                   .kind = menu_option_kind::Tone,
-                                   .enabled = value != tone,
-                                   .value = static_cast<std::uint32_t>(index)};
+            return menu_option_row{
+                .label = std::string(data::tts_tone_label(value)),
+                .id = widget_key("play-tone-option", index),
+                .kind = menu_option_kind::Tone,
+                .enabled = value != tone,
+                .value = static_cast<std::uint32_t>(index),
+            };
         });
 }
 
@@ -191,11 +204,12 @@ void build_preset_rows(const play::room &room,
     std::ranges::transform(
         std::views::iota(std::size_t{0}, self->character.presets.size()),
         std::back_inserter(rows), [self](std::size_t index) {
-            return menu_option_row{.label = self->character.presets[index].name,
-                                   .id =
-                                       widget_key("play-preset-option", index),
-                                   .kind = menu_option_kind::Preset,
-                                   .value = static_cast<std::uint32_t>(index)};
+            return menu_option_row{
+                .label = self->character.presets[index].name,
+                .id = widget_key("play-preset-option", index),
+                .kind = menu_option_kind::Preset,
+                .value = static_cast<std::uint32_t>(index),
+            };
         });
 }
 
@@ -223,18 +237,21 @@ void build_teleport_rows(const play::room &room,
         SDL_snprintf(label.data(), label.size(), format.c_str(),
                      character.c_str(), std::string(player_label).c_str());
 
-        rows.push_back(
-            {.label = label.data(),
-             .id = widget_key("play-teleport-option", player.info.id),
-             .kind = menu_option_kind::Teleport,
-             .value = player.info.id});
+        rows.push_back({
+            .label = label.data(),
+            .id = widget_key("play-teleport-option", player.info.id),
+            .kind = menu_option_kind::Teleport,
+            .value = player.info.id,
+        });
     }
 
     if (rows.empty()) {
-        rows.push_back({.label = std::string(engine::i18n::tr(
-                            engine::i18n::key::playNoCharacters)),
-                        .id = widget_key("play-option-none"),
-                        .enabled = false});
+        rows.push_back({
+            .label = std::string(
+                engine::i18n::tr(engine::i18n::key::playNoCharacters)),
+            .id = widget_key("play-option-none"),
+            .enabled = false,
+        });
     }
 }
 
@@ -333,9 +350,10 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
         break;
     }
 
-    state.menu_rows.push_back(
-        {.label = std::string(engine::i18n::tr(engine::i18n::key::menuClose)),
-         .id = widget_key("play-option-close")});
+    state.menu_rows.push_back({
+        .label = std::string(engine::i18n::tr(engine::i18n::key::menuClose)),
+        .id = widget_key("play-option-close"),
+    });
 
     float widest = 0.0f;
 
@@ -397,17 +415,19 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
                                    screen_width * options_maximum_share);
 
     const float label_width =
-        width - engine::ui::theme::stroke * 2.0f - option_label_padding;
+        width - (engine::ui::theme::stroke * 2.0f) - option_label_padding;
 
     const float content_height = static_cast<float>(rows.size()) * option_pitch;
 
     const float height =
         std::min(content_height, screen_height * options_maximum_height_share);
 
-    const rect container{.x = (screen_width - width) * 0.5f,
-                         .y = (screen_height - height) * 0.5f,
-                         .w = width,
-                         .h = height};
+    const rect container{
+        .x = (screen_width - width) * 0.5f,
+        .y = (screen_height - height) * 0.5f,
+        .w = width,
+        .h = height,
+    };
 
     const widget_id scroll_id = widget_key("play-options-scroll");
 
@@ -418,7 +438,11 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
 
     for (const menu_option_row &row : rows) {
         const rect box{
-            .x = container.x, .y = y, .w = width, .h = option_height};
+            .x = container.x,
+            .y = y,
+            .w = width,
+            .h = option_height,
+        };
 
         if (box.bottom() >= container.y && box.y <= container.bottom()) {
             button_style style;

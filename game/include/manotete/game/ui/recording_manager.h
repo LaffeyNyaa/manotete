@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -14,7 +15,7 @@ struct state;
 namespace manotete::game::ui {
 /** Tracks whether the details panel is fading to or from the current entry,
     so the entry is only swapped once the panel is transparent. */
-enum class recording_details_phase { None, Out, In };
+enum class recording_details_phase : std::uint8_t { None, Out, In };
 
 /** Matches the menu background subtitle transition so selection changes feel
     like the rest of the UI. */
@@ -26,7 +27,13 @@ inline constexpr float recording_detail_fade_out_seconds = 0.3f;
 struct recording_manager_state {
     /** The library operation the screen last started, so a failed result can be
         reported under the dialog that asked for it. */
-    enum class action { None = 0, Rename, Delete, Import, Export };
+    enum class action : std::uint8_t {
+        None = 0,
+        Rename,
+        Delete,
+        Import,
+        Export,
+    };
 
     std::size_t selected = 0;
     float list_scroll = 0.0f;
@@ -52,13 +59,17 @@ struct recording_manager_state {
 
     recording_details_phase details_phase = recording_details_phase::None;
 
-    fade details_fade{.current = 0.0f,
-                      .target = 0.0f,
-                      .speed = 1.0f / recording_detail_fade_in_seconds};
+    fade details_fade{
+        .current = 0.0f,
+        .target = 0.0f,
+        .speed = 1.0f / recording_detail_fade_in_seconds,
+    };
 
-    fade thumbnail_fade{.current = 0.0f,
-                        .target = 0.0f,
-                        .speed = 1.0f / recording_detail_fade_in_seconds};
+    fade thumbnail_fade{
+        .current = 0.0f,
+        .target = 0.0f,
+        .speed = 1.0f / recording_detail_fade_in_seconds,
+    };
 
     action pending_action = action::None;
 

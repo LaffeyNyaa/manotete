@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <tuple>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
@@ -50,13 +51,17 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     const bool hot = frame.hot(box);
 
-    frame.approach(state.hover, engine::ui::glide{.target = hot ? 1.0f : 0.0f,
-                                                  .speed = hover_speed});
+    frame.approach(state.hover, engine::ui::glide{
+                                    .target = hot ? 1.0f : 0.0f,
+                                    .speed = hover_speed,
+                                });
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, engine::ui::glide{.target = held ? 1.0f : 0.0f,
-                                                  .speed = press_speed});
+    frame.approach(state.press, engine::ui::glide{
+                                    .target = held ? 1.0f : 0.0f,
+                                    .speed = press_speed,
+                                });
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
@@ -121,7 +126,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                              engine::ui::theme::modal_footer_height;
 
     const float max_list_height = std::max(
-        0.0f, static_cast<float>(frame.dp_height) - page_padding_y * 2.0f -
+        0.0f, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0f) -
                   dialog_content_top - dialog_padding -
                   engine::ui::theme::stroke - fixed_body);
 
@@ -136,10 +141,12 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const auto dp_width = static_cast<float>(frame.dp_width);
     const auto dp_height = static_cast<float>(frame.dp_height);
 
-    const rect box{.x = (dp_width - terms_panel_width) * 0.5f,
-                   .y = (dp_height - height) * 0.5f,
-                   .w = terms_panel_width,
-                   .h = height};
+    const rect box{
+        .x = (dp_width - terms_panel_width) * 0.5f,
+        .y = (dp_height - height) * 0.5f,
+        .w = terms_panel_width,
+        .h = height,
+    };
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -154,10 +161,12 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     add_style.alpha = alpha;
     add_style.disabled = at_capacity;
 
-    const rect add_box{.x = content.right() - add_width,
-                       .y = content.y,
-                       .w = add_width,
-                       .h = header_row_height};
+    const rect add_box{
+        .x = content.right() - add_width,
+        .y = content.y,
+        .w = add_width,
+        .h = header_row_height,
+    };
 
     if (engine::ui::button(frame, widget_key("terms-add"), add_box,
                            engine::i18n::tr(engine::i18n::key::commonAdd),
@@ -172,28 +181,34 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float row_width = content.w - scrollbar_width;
 
     const float input_width =
-        (row_width - delete_width - body_gap * 2.0f) * 0.5f;
+        (row_width - delete_width - (body_gap * 2.0f)) * 0.5f;
 
     label(frame,
-          {.x = content.x,
-           .y = content.y,
-           .w = input_width,
-           .h = header_row_height},
+          {
+              .x = content.x,
+              .y = content.y,
+              .w = input_width,
+              .h = header_row_height,
+          },
           engine::i18n::tr(engine::i18n::key::termsSource), label_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
     label(frame,
-          {.x = content.x + input_width + body_gap,
-           .y = content.y,
-           .w = input_width,
-           .h = header_row_height},
+          {
+              .x = content.x + input_width + body_gap,
+              .y = content.y,
+              .w = input_width,
+              .h = header_row_height,
+          },
           engine::i18n::tr(engine::i18n::key::termsTarget), label_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
-    const rect list_box{.x = content.x,
-                        .y = content.y + header_row_height,
-                        .w = content.w,
-                        .h = list_height};
+    const rect list_box{
+        .x = content.x,
+        .y = content.y + header_row_height,
+        .w = content.w,
+        .h = list_height,
+    };
 
     const bool scrollable = rows_height > list_height;
 
@@ -201,17 +216,21 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         // Rows hidden by the clip keep their hit boxes, so presses on the
         // labels above and the notice below must be claimed before the rows.
         engine::ui::pressable(frame, widget_key("terms-list-top"),
-                              {.x = content.x,
-                               .y = content.y,
-                               .w = content.w,
-                               .h = header_row_height},
+                              {
+                                  .x = content.x,
+                                  .y = content.y,
+                                  .w = content.w,
+                                  .h = header_row_height,
+                              },
                               frame.state(widget_key("terms-list-top")), true);
 
         engine::ui::pressable(frame, widget_key("terms-list-bottom"),
-                              {.x = content.x,
-                               .y = list_box.bottom(),
-                               .w = content.w,
-                               .h = notice_height + message_gap},
+                              {
+                                  .x = content.x,
+                                  .y = list_box.bottom(),
+                                  .w = content.w,
+                                  .h = notice_height + message_gap,
+                              },
                               frame.state(widget_key("terms-list-bottom")),
                               true);
 
@@ -233,11 +252,13 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect row{.x = list_box.x,
-                       .y = list_box.y + term_row_gap +
-                            static_cast<float>(index) * row_pitch - offset,
-                       .w = row_width,
-                       .h = engine::ui::row_height};
+        const rect row{
+            .x = list_box.x,
+            .y = list_box.y + term_row_gap +
+                 (static_cast<float>(index) * row_pitch) - offset,
+            .w = row_width,
+            .h = engine::ui::row_height,
+        };
 
         if (frame.hot(row)) {
             frame.draw->fill(
@@ -250,16 +271,20 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
             entry->terms[index].source, 0, false, alpha);
 
         engine::ui::text_input(frame, widget_key("term-target", index),
-                               {.x = row.x + input_width + body_gap,
-                                .y = row.y,
-                                .w = input_width,
-                                .h = row.h},
+                               {
+                                   .x = row.x + input_width + body_gap,
+                                   .y = row.y,
+                                   .w = input_width,
+                                   .h = row.h,
+                               },
                                entry->terms[index].target, 0, false, alpha);
 
-        const rect remove_box{.x = row.x + (input_width + body_gap) * 2.0f,
-                              .y = row.y,
-                              .w = delete_width,
-                              .h = row.h};
+        const rect remove_box{
+            .x = row.x + ((input_width + body_gap) * 2.0f),
+            .y = row.y,
+            .w = delete_width,
+            .h = row.h,
+        };
 
         if (danger_button(frame, widget_key("term-delete", index), remove_box,
                           engine::i18n::tr(engine::i18n::key::commonDelete),
@@ -276,10 +301,12 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     }
 
     if (has_notice) {
-        const rect notice{.x = content.x,
-                          .y = list_box.bottom() + term_row_gap,
-                          .w = content.w,
-                          .h = line};
+        const rect notice{
+            .x = content.x,
+            .y = list_box.bottom() + term_row_gap,
+            .w = content.w,
+            .h = line,
+        };
 
         label(frame, notice,
               engine::i18n::tr(empty ? engine::i18n::key::termsEmpty
@@ -291,12 +318,16 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 
     const dialog_action action = dialog_footer(
         frame,
-        {.x = content.x,
-         .y = footer_top,
-         .w = content.w,
-         .h = engine::ui::theme::modal_footer_height},
-        {.confirm = engine::i18n::tr(engine::i18n::key::commonOk),
-         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {
+            .x = content.x,
+            .y = footer_top,
+            .w = content.w,
+            .h = engine::ui::theme::modal_footer_height,
+        },
+        {
+            .confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+            .cancel = engine::i18n::tr(engine::i18n::key::commonCancel),
+        },
         {.confirm_primary = false, .confirm_enabled = true, .opacity = alpha},
         widget_key("character-dialog-confirm"),
         widget_key("character-dialog-cancel"));
@@ -321,7 +352,7 @@ void close_terms_modal(core::state &game) {
 
     if (data::character *entry = editor::current_character(game)) {
         entry->terms = editor.terms_snapshot;
-        game.data->character_save(*entry);
+        std::ignore = game.data->character_save(*entry);
     }
 
     editor.terms_modal_open = false;
@@ -335,7 +366,7 @@ void confirm_terms_modal(core::state &game) {
     }
 
     if (data::character *entry = editor::current_character(game)) {
-        game.data->character_save(*entry);
+        std::ignore = game.data->character_save(*entry);
     }
 
     editor.terms_modal_open = false;

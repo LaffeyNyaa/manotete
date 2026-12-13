@@ -29,7 +29,11 @@ attention_projection attention_project(gpu::device &device,
 
     norm(device, pass.x[pass.x_current], gpu_layer.attn_norm, normed,
          norm_launch{
-             .rows = seq, .dim = n_embd, .eps = model.rms_eps, .src_off = 0u});
+             .rows = seq,
+             .dim = n_embd,
+             .eps = model.rms_eps,
+             .src_off = 0u,
+         });
 
     const gpu::buffer_id q_raw = device.arena_alloc(
         static_cast<std::size_t>(rows) * hidden * sizeof(float),
@@ -75,10 +79,16 @@ attention_projection attention_project(gpu::device &device,
                                                 gpu::buffer_owner::Translation);
 
     const head_geometry q_geometry{
-        .rows = seq, .head_dim = head_dim, .heads = n_head};
+        .rows = seq,
+        .head_dim = head_dim,
+        .heads = n_head,
+    };
 
     const head_geometry kv_geometry{
-        .rows = seq, .head_dim = head_dim, .heads = n_kv_head};
+        .rows = seq,
+        .head_dim = head_dim,
+        .heads = n_kv_head,
+    };
 
     split_heads(device, q_raw, q, q_geometry);
     split_heads(device, raw, k, kv_geometry);
@@ -91,16 +101,20 @@ attention_projection attention_project(gpu::device &device,
     rope(device, k, pass.positions, kv_geometry, theta_scale);
 
     norm(device, q, gpu_layer.attn_q_norm, qn,
-         norm_launch{.rows = seq * n_head,
-                     .dim = head_dim,
-                     .eps = model.rms_eps,
-                     .src_off = 0u});
+         norm_launch{
+             .rows = seq * n_head,
+             .dim = head_dim,
+             .eps = model.rms_eps,
+             .src_off = 0u,
+         });
 
     norm(device, k, gpu_layer.attn_k_norm, kn,
-         norm_launch{.rows = seq * n_kv_head,
-                     .dim = head_dim,
-                     .eps = model.rms_eps,
-                     .src_off = 0u});
+         norm_launch{
+             .rows = seq * n_kv_head,
+             .dim = head_dim,
+             .eps = model.rms_eps,
+             .src_off = 0u,
+         });
 
     return attention_projection{.qn = qn, .kn = kn, .v = v};
 }

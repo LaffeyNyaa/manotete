@@ -19,8 +19,8 @@ class bpe_vocab {
 
     ~bpe_vocab();
 
-    bpe_vocab(bpe_vocab &&other);
-    bpe_vocab &operator=(bpe_vocab &&other);
+    bpe_vocab(bpe_vocab &&other) noexcept;
+    bpe_vocab &operator=(bpe_vocab &&other) noexcept;
 
     bpe_vocab(const bpe_vocab &) = delete;
     bpe_vocab &operator=(const bpe_vocab &) = delete;

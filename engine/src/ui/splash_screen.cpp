@@ -42,10 +42,12 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
 
     draw.fill(viewport, theme::backdrop);
 
-    const rect panel{.x = viewport.center_x() - splash_panel_width * 0.5f,
-                     .y = viewport.center_y() - splash_panel_height * 0.5f,
-                     .w = splash_panel_width,
-                     .h = splash_panel_height};
+    const rect panel{
+        .x = viewport.center_x() - (splash_panel_width * 0.5f),
+        .y = viewport.center_y() - (splash_panel_height * 0.5f),
+        .w = splash_panel_width,
+        .h = splash_panel_height,
+    };
 
     draw.fill_rounded(panel, theme::dialog.with_alpha(0xF5).scaled_alpha(alpha),
                       uniform_corners(theme::panel_radius));
@@ -64,17 +66,20 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
               i18n::tr(phase == splash_phase::Shaders
                            ? i18n::key::shaderCompiling
                            : i18n::key::fontBaking),
-              {.x = panel.x + splash_padding,
-               .y = panel.y + splash_padding,
-               .w = panel.w - splash_padding * 2.0f,
-               .h = splash_title_height},
+              {
+                  .x = panel.x + splash_padding,
+                  .y = panel.y + splash_padding,
+                  .w = panel.w - (splash_padding * 2.0f),
+                  .h = splash_title_height,
+              },
               title);
 
-    const rect track{.x = panel.x + splash_padding,
-                     .y = panel.y + splash_padding + splash_title_height +
-                          splash_title_gap,
-                     .w = panel.w - splash_padding * 2.0f,
-                     .h = splash_track_height};
+    const rect track{
+        .x = panel.x + splash_padding,
+        .y = panel.y + splash_padding + splash_title_height + splash_title_gap,
+        .w = panel.w - (splash_padding * 2.0f),
+        .h = splash_track_height,
+    };
 
     widget_detail::progress_bar_style bar;
     bar.radius = uniform_corners(splash_track_radius);

@@ -1,6 +1,8 @@
 #include "manotete/apps/console_attach.h"
 
 #include <atomic>
+#include <bit>
+#include <cstdint>
 #include <cstdio>
 
 #define WIN32_LEAN_AND_MEAN
@@ -95,11 +97,19 @@ void bind_to_console(DWORD index, const char *device, const char *mode) {
         return;
     }
 
-    const intptr_t os_handle = _get_osfhandle(_fileno(stream));
+    const std::intptr_t os_handle = _get_osfhandle(_fileno(stream));
 
-    if (os_handle != -1) {
-        SetStdHandle(index, reinterpret_cast<HANDLE>(os_handle));
+    if (os_handle == -1) {
+        return;
     }
+
+    /* The CRT reports the handle it bound to the stream as a plain integer, so
+       only its bits travel back to the API; a bit_cast states that and avoids
+       the integer-to-pointer cast that pessimizes optimization. */
+    auto *const platform_handle =
+        std::bit_cast<HANDLE>(static_cast<std::uintptr_t>(os_handle));
+
+    SetStdHandle(index, platform_handle);
 }
 
 /** NUL makes stdio discard instead of failing every log line. */

@@ -34,11 +34,11 @@ http_request fishaudio_tts_request(const std::string &api_key,
     request.headers.emplace_back("Content-Type", "application/json");
     request.headers.emplace_back("model", model);
 
-    const nlohmann::json body = {{"text", text},
-                                 {"reference_id", voice},
-                                 {"format", "pcm"},
-                                 {"sample_rate", fishaudio_sample_rate},
-                                 {"latency", "balanced"}};
+    const nlohmann::json body = {
+        {"text", text},          {"reference_id", voice},
+        {"format", "pcm"},       {"sample_rate", fishaudio_sample_rate},
+        {"latency", "balanced"},
+    };
 
     request.body = body.dump();
     return request;

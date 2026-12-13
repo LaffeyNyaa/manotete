@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,7 +22,7 @@ namespace manotete::game::ui {
 using engine::ui::frame_state;
 using engine::ui::rect;
 
-enum class card_fit { Fill, Contain, Cover };
+enum class card_fit : std::uint8_t { Fill, Contain, Cover };
 
 struct card_view {
     std::string_view name;
@@ -39,6 +40,9 @@ struct card_grid_style {
     float height = 242.0f;
     float gap = 12.0f;
 };
+
+/** The grid metrics a screen gets when it does not restyle the cards. */
+inline constexpr card_grid_style default_card_grid_style{};
 
 /** Index that stands for no card in a grid result. */
 inline constexpr std::size_t no_card = static_cast<std::size_t>(-1);
@@ -67,10 +71,10 @@ card_grid_layout measure_card_grid(const rect &area, std::size_t count,
 card_grid_result
 draw_card_grid(frame_state &frame, std::string_view family, const rect &area,
                const std::vector<card_view> &cards, std::string_view plus_label,
-               const card_grid_style &style = {},
+               const card_grid_style &style = default_card_grid_style,
                reorder_list_view *reorder = nullptr, float opacity = 1.0f);
 
-enum class card_dialog_action { None, Confirm, Cancel };
+enum class card_dialog_action : std::uint8_t { None, Confirm, Cancel };
 
 card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
                                      bool interactive, std::string_view text);

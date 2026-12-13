@@ -187,7 +187,7 @@ bool synthesize_online(job_manager &state, voice_job &job,
 } // namespace
 
 void run_job(job_manager &state, voice_job &job) {
-    const auto cancelled = [&job]() { return job.cancelled->load(); };
+    const auto cancelled = [&job] { return job.cancelled->load(); };
 
     if (job.error != failure::None || cancelled()) {
         return;

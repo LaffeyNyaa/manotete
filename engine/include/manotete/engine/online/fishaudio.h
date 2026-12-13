@@ -13,7 +13,8 @@
 
 namespace manotete::engine::online {
 inline constexpr std::array<std::string_view, 5> fishaudio_tts_model_ids = {
-    fishaudio_tts_model_id, "s2.1-pro", "s2.1-pro-free", "s2-pro", "drama-3"};
+    fishaudio_tts_model_id, "s2.1-pro", "s2.1-pro-free", "s2-pro", "drama-3",
+};
 
 inline constexpr std::uint32_t fishaudio_sample_rate = 44100;
 

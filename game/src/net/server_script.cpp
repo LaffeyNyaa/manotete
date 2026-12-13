@@ -80,6 +80,45 @@ void append_file(std::vector<script_publish_file> &files,
     files.push_back(std::move(file));
 }
 
+/** Appends the sprite of the expression one actor stands in; an actor whose
+    character left the library contributes nothing. */
+void append_actor_sprite(const server_state &state,
+                         std::vector<script_publish_file> &files,
+                         std::unordered_set<std::string> &seen,
+                         const data::script_actor &actor) {
+    const data::character *owner =
+        library_character(*state.owner->game, actor.character_id);
+
+    if (owner == nullptr) {
+        return;
+    }
+
+    for (const data::expression &expression_data : owner->expressions) {
+        if (expression_data.name == actor.expression ||
+            expression_data.sprite == actor.expression) {
+            append_file(files, seen, resource_kind::CharacterSprite,
+                        expression_data.sprite);
+
+            break;
+        }
+    }
+}
+
+/** Appends what one script line carries: its recorded voice, if ready, and the
+    sprites of every actor standing in it. */
+void append_script_line_files(const server_state &state,
+                              std::vector<script_publish_file> &files,
+                              std::unordered_set<std::string> &seen,
+                              const data::script_line &line) {
+    if (line.voice_ready) {
+        append_file(files, seen, resource_kind::ScriptVoice, line.voice);
+    }
+
+    for (const data::script_actor &actor : line.actors) {
+        append_actor_sprite(state, files, seen, actor);
+    }
+}
+
 /** Every file a script needs on the clients: the document itself, the images
     of its bound map's scenes, the music tracks its lines name, the sprites of
     the actors it stands and the recorded voices it carries. Character JSON and
@@ -108,30 +147,7 @@ script_files(const server_state &state, const data::script_document &script) {
 
     for (const data::script_scene_entry &entry : script.scenes) {
         for (const data::script_line &line : entry.lines) {
-            if (line.voice_ready) {
-                append_file(files, seen, resource_kind::ScriptVoice,
-                            line.voice);
-            }
-
-            for (const data::script_actor &actor : line.actors) {
-                const data::character *owner =
-                    library_character(*state.owner->game, actor.character_id);
-
-                if (owner == nullptr) {
-                    continue;
-                }
-
-                for (const data::expression &expression_data :
-                     owner->expressions) {
-                    if (expression_data.name == actor.expression ||
-                        expression_data.sprite == actor.expression) {
-                        append_file(files, seen, resource_kind::CharacterSprite,
-                                    expression_data.sprite);
-
-                        break;
-                    }
-                }
-            }
+            append_script_line_files(state, files, seen, line);
         }
     }
 

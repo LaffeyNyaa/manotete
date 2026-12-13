@@ -24,7 +24,7 @@ namespace on = manotete::engine::online;
 using assets::ensure_online_voice;
 using assets::voice_online_config;
 using assets::voice_source_available;
-using json = nlohmann::json;
+using nlohmann::json;
 
 bool deny() { return false; }
 } // namespace

@@ -8,7 +8,7 @@
 #include "manotete/engine/core/term.h"
 
 namespace manotete::engine::inference {
-using term = core::term;
+using core::term;
 
 /** Translation backed by the shared inference library. */
 class bridge {

@@ -1,5 +1,6 @@
 #include "manotete/inference/ops/quant.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -23,23 +24,23 @@ std::uint32_t quant_fp32_to_bits(float value) {
 } // namespace
 
 float fp16_to_fp32(std::uint16_t value) {
-    const std::uint32_t w = static_cast<std::uint32_t>(value) << 16U;
+    const std::uint32_t w = static_cast<std::uint32_t>(value) << 16u;
     const std::uint32_t sign = w & UINT32_C(0x80000000);
     const std::uint32_t two_w = w + w;
 
-    const std::uint32_t exp_offset = UINT32_C(0xE0) << 23U;
+    const std::uint32_t exp_offset = UINT32_C(0xE0) << 23u;
     const float exp_scale = quant_fp32_from_bits(UINT32_C(0x7800000));
 
     const float normalized_value =
-        quant_fp32_from_bits((two_w >> 4U) + exp_offset) * exp_scale;
+        quant_fp32_from_bits((two_w >> 4u) + exp_offset) * exp_scale;
 
-    const std::uint32_t magic_mask = UINT32_C(126) << 23U;
+    const std::uint32_t magic_mask = UINT32_C(126) << 23u;
     const float magic_bias = 0.5f;
 
     const float denormalized_value =
-        quant_fp32_from_bits((two_w >> 17U) | magic_mask) - magic_bias;
+        quant_fp32_from_bits((two_w >> 17u) | magic_mask) - magic_bias;
 
-    const std::uint32_t denormalized_cutoff = UINT32_C(1) << 27U;
+    const std::uint32_t denormalized_cutoff = UINT32_C(1) << 27u;
 
     const std::uint32_t result =
         sign |
@@ -58,36 +59,34 @@ std::uint16_t fp32_to_fp16(float value) {
     const std::uint32_t sign = w & UINT32_C(0x80000000);
     std::uint32_t bias = shl1_w & UINT32_C(0xFF000000);
 
-    if (bias < UINT32_C(0x71000000)) {
-        bias = UINT32_C(0x71000000);
-    }
+    bias = std::max(bias, UINT32_C(0x71000000));
 
-    base = quant_fp32_from_bits((bias >> 1U) + UINT32_C(0x07800000)) + base;
+    base = quant_fp32_from_bits((bias >> 1u) + UINT32_C(0x07800000)) + base;
     const std::uint32_t bits = quant_fp32_to_bits(base);
-    const std::uint32_t exp_bits = (bits >> 13U) & UINT32_C(0x00007C00);
+    const std::uint32_t exp_bits = (bits >> 13u) & UINT32_C(0x00007C00);
     const std::uint32_t mantissa_bits = bits & UINT32_C(0x00000FFF);
     const std::uint32_t nonsign = exp_bits + mantissa_bits;
 
     return static_cast<std::uint16_t>(
-        (sign >> 16U) |
+        (sign >> 16u) |
         (shl1_w > UINT32_C(0xFF000000) ? UINT16_C(0x7E00) : nonsign));
 }
 
-void quant_scale_min_k4(int index, const std::uint8_t *q,
+void quant_scale_min_k4(int index, const std::uint8_t *scales,
                         const k4_scale_pair &out) {
     if (index < 4) {
-        *out.scale = static_cast<std::uint8_t>(q[index] & 63U);
-        *out.min = static_cast<std::uint8_t>(q[index + 4] & 63U);
+        *out.scale = static_cast<std::uint8_t>(scales[index] & 63u);
+        *out.min = static_cast<std::uint8_t>(scales[index + 4] & 63u);
     } else {
-        const auto cur = static_cast<std::uint32_t>(q[index]);
-        const auto prev = static_cast<std::uint32_t>(q[index - 4]);
-        const auto next = static_cast<std::uint32_t>(q[index + 4]);
+        const auto cur = static_cast<std::uint32_t>(scales[index]);
+        const auto prev = static_cast<std::uint32_t>(scales[index - 4]);
+        const auto next = static_cast<std::uint32_t>(scales[index + 4]);
 
         *out.scale =
-            static_cast<std::uint8_t>((next & 0xFU) | ((prev >> 6U) << 4U));
+            static_cast<std::uint8_t>((next & 0xFu) | ((prev >> 6u) << 4u));
 
         *out.min =
-            static_cast<std::uint8_t>((next >> 4U) | ((cur >> 6U) << 4U));
+            static_cast<std::uint8_t>((next >> 4u) | ((cur >> 6u) << 4u));
     }
 }
 
@@ -117,7 +116,7 @@ int dequantize_f16(const void *data, std::uint64_t element_count, float *out) {
 
     for (std::uint64_t i = 0; i < element_count; ++i) {
         std::uint16_t bits = 0;
-        std::memcpy(&bits, src + i * sizeof(std::uint16_t), sizeof(bits));
+        std::memcpy(&bits, src + (i * sizeof(std::uint16_t)), sizeof(bits));
         out[i] = fp16_to_fp32(bits);
     }
 
@@ -136,7 +135,7 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
 
     for (std::uint64_t i = 0; i < nb; i++) {
         q4_k_block block{};
-        std::memcpy(&block, src + i * sizeof(q4_k_block), sizeof(block));
+        std::memcpy(&block, src + (i * sizeof(q4_k_block)), sizeof(block));
         const std::uint8_t *q = block.qs.data();
 
         const float d = fp16_to_fp32(block.d);
@@ -160,11 +159,11 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
             const float m2 = min * static_cast<float>(m);
 
             for (int l = 0; l < 32; ++l) {
-                *out++ = d1 * static_cast<float>(q[l] & 0xFU) - m1;
+                *out++ = (d1 * static_cast<float>(q[l] & 0xFu)) - m1;
             }
 
             for (int l = 0; l < 32; ++l) {
-                *out++ = d2 * static_cast<float>(q[l] >> 4U) - m2;
+                *out++ = (d2 * static_cast<float>(q[l] >> 4u)) - m2;
             }
 
             q += 32;
@@ -187,7 +186,7 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
 
     for (std::uint64_t i = 0; i < nb; i++) {
         q6_k_block block{};
-        std::memcpy(&block, src + i * sizeof(q6_k_block), sizeof(block));
+        std::memcpy(&block, src + (i * sizeof(q6_k_block)), sizeof(block));
         const float d = fp16_to_fp32(block.d);
 
         const std::uint8_t *ql = block.ql.data();
@@ -202,14 +201,14 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
                 const auto q32 = static_cast<std::uint32_t>(ql[l + 32]);
                 const auto h = static_cast<std::uint32_t>(qh[l]);
 
-                const std::uint32_t u1 = (q0 & 0xFU) | ((h & 3U) << 4U);
+                const std::uint32_t u1 = (q0 & 0xFu) | ((h & 3u) << 4u);
 
                 const std::uint32_t u2 =
-                    (q32 & 0xFU) | (((h >> 2U) & 3U) << 4U);
+                    (q32 & 0xFu) | (((h >> 2u) & 3u) << 4u);
 
-                const std::uint32_t u3 = (q0 >> 4U) | (((h >> 4U) & 3U) << 4U);
+                const std::uint32_t u3 = (q0 >> 4u) | (((h >> 4u) & 3u) << 4u);
 
-                const std::uint32_t u4 = (q32 >> 4U) | (((h >> 6U) & 3U) << 4U);
+                const std::uint32_t u4 = (q32 >> 4u) | (((h >> 6u) & 3u) << 4u);
 
                 const int q1 = static_cast<int>(u1) - 32;
                 const int q2 = static_cast<int>(u2) - 32;

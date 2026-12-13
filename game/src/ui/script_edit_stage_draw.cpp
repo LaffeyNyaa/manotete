@@ -101,10 +101,11 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         target.slot = index;
         target.humanoid = character->humanoid;
 
-        target.center = play::standing_x(
-            {.members = members,
-             .slot = play::script_actor_slot(
-                 {.members = members, .position = actor.position})});
+        target.center = play::standing_x({
+            .members = members,
+            .slot = play::script_actor_slot(
+                {.members = members, .position = actor.position}),
+        });
 
         const texture_id texture = resolve(game, expression->sprite);
 
@@ -231,8 +232,10 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
 
         actor.x =
             spring_step(actor.x, actor.x_velocity, actor.target_x,
-                        {.delta_time = dt,
-                         .omega = play::stage_motion::sprite_slide_omega});
+                        {
+                            .delta_time = dt,
+                            .omega = play::stage_motion::sprite_slide_omega,
+                        });
 
         if (actor.previous_valid) {
             actor.expression_fade +=
@@ -365,9 +368,11 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                 previous_opacity > play::stage_motion::sprite_minimum_opacity) {
                 draw_stage_sprite(
                     frame, actor.previous_texture,
-                    {.center_x = actor.x,
-                     .aspect = sprite_aspect(actor.previous_width,
-                                             actor.previous_height)},
+                    {
+                        .center_x = actor.x,
+                        .aspect = sprite_aspect(actor.previous_width,
+                                                actor.previous_height),
+                    },
                     {.center_x = actor.x, .opacity = previous_opacity},
                     actor.previous_humanoid);
             }
@@ -376,8 +381,10 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
         if (show_current) {
             draw_stage_sprite(
                 frame, actor.texture,
-                {.center_x = actor.x,
-                 .aspect = sprite_aspect(actor.width, actor.height)},
+                {
+                    .center_x = actor.x,
+                    .aspect = sprite_aspect(actor.width, actor.height),
+                },
                 {.center_x = actor.x, .opacity = current_opacity},
                 actor.humanoid);
         }

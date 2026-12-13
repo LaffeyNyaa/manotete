@@ -26,9 +26,11 @@ TEST_CASE("a character keeps its expression, term and preset lists", "[data]") {
         REQUIRE(entry.expressions.size() == 1);
         REQUIRE(entry.expressions[0].name == "笑");
 
-        entry.expressions = {{.name = "普通", .sprite = "a.webp"},
-                             {.name = "笑", .sprite = "b.webp"},
-                             {.name = "哭", .sprite = "c.webp"}};
+        entry.expressions = {
+            {.name = "普通", .sprite = "a.webp"},
+            {.name = "笑", .sprite = "b.webp"},
+            {.name = "哭", .sprite = "c.webp"},
+        };
 
         entry.expression_move(0, 2);
 

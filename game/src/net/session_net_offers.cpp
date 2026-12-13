@@ -191,7 +191,8 @@ bool pop_done_job(session &session_data, std::shared_ptr<offer_job> *out) {
     return true;
 }
 
-void collect_offer(session &session_data, std::shared_ptr<offer_job> job) {
+void collect_offer(session &session_data,
+                   const std::shared_ptr<offer_job> &job) {
     for (std::size_t index = 0; index < session_data.offer_running.size();
          ++index) {
         if (session_data.offer_running[index] == job) {
@@ -227,7 +228,7 @@ void pump_offers(session &session_data) {
     for (std::size_t index = 0;
          index < offers_per_frame && pop_done_job(session_data, &job);
          ++index) {
-        collect_offer(session_data, std::move(job));
+        collect_offer(session_data, job);
     }
 
     while (!session_data.offer_queue.empty() &&
@@ -239,8 +240,8 @@ void pump_offers(session &session_data) {
         offer_job *raw = owned_job.get();
         auto *session_ptr = &session_data;
 
-        const bool submitted =
-            session_data.hashes->submit([session_ptr, raw, owned_job]() {
+        const bool submitted = session_data.hashes->submit(
+            [session_ptr, raw, owned_job]() mutable {
                 /** The room waits for every offered file, so a throw here would
                     strand the job in `offer_running` and the manifest would
                    never be closed; the failure is reported as an unsyncable
@@ -314,11 +315,13 @@ void send_upload_chunks(session &session_data) {
             break;
         }
 
-        const resource_part_span span =
-            frame_resource_part(buffer.data(), session_data.upload_hash.data(),
-                                {.chunk_index = session_data.upload_index,
-                                 .chunk_count = session_data.upload_chunk_count,
-                                 .total_size = upload_size});
+        const resource_part_span span = frame_resource_part(
+            buffer.data(), session_data.upload_hash.data(),
+            {
+                .chunk_index = session_data.upload_index,
+                .chunk_count = session_data.upload_chunk_count,
+                .total_size = upload_size,
+            });
 
         std::memcpy(buffer.data() + sizeof(message_resource_part),
                     session_data.upload_data.data() + offset, span.bytes);

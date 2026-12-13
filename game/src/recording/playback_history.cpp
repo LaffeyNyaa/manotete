@@ -41,7 +41,8 @@ struct replay_history::impl {
 
     bool start_clip(const engine::media::clip &clip, std::uint64_t now);
 
-    bool request(std::uint32_t utterance, const std::string &path);
+    [[nodiscard]] bool request(std::uint32_t utterance,
+                               const std::string &path) const;
 
     void finish();
 };
@@ -63,7 +64,7 @@ bool replay_history::impl::start_clip(const engine::media::clip &clip,
 }
 
 bool replay_history::impl::request(std::uint32_t utterance,
-                                   const std::string &path) {
+                                   const std::string &path) const {
     const std::uint64_t current_epoch = epoch;
 
     return submit_voice_decode(*workers, sink, 0, current_epoch, path, false, 0,

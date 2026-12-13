@@ -21,7 +21,11 @@ constexpr std::uint64_t headless_tick_ms = 10;
 
 /** The codes a headless run reports; an interruption gets its own code so a
     run that a control event stopped is told apart from one that finished. */
-enum class exit_code : int { Completed = 0, Failed = 1, Interrupted = 2 };
+enum class exit_code : std::uint8_t {
+    Completed = 0,
+    Failed = 1,
+    Interrupted = 2,
+};
 
 int run_import(const std::string &package) {
     return manotete::game::core::headless_import(package)

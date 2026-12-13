@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "manotete/engine/i18n/locale.h"
@@ -42,7 +43,7 @@ void centered_label(frame_state &frame, float center_x, const rect &row,
     const float width = frame.text->measure(text, style) + 4.0f;
 
     label(frame,
-          {.x = center_x - width * 0.5f, .y = row.y, .w = width, .h = row.h},
+          {.x = center_x - (width * 0.5f), .y = row.y, .w = width, .h = row.h},
           text, size, tint, text_align::Center);
 }
 } // namespace
@@ -56,17 +57,27 @@ void draw_color_channels(core::state &game, frame_state &frame,
         std::string_view label_key;
     };
 
-    const std::array<channel, 3> channels{{
-        {.buffer = view.red,
-         .value = entry.color[0],
-         .label_key = engine::i18n::key::colorRed},
-        {.buffer = view.green,
-         .value = entry.color[1],
-         .label_key = engine::i18n::key::colorGreen},
-        {.buffer = view.blue,
-         .value = entry.color[2],
-         .label_key = engine::i18n::key::colorBlue},
-    }};
+    const std::array<channel, 3> channels{
+        {
+            {
+                .buffer = view.red,
+                .value = entry.color[0],
+                .label_key = engine::i18n::key::colorRed,
+            },
+
+            {
+                .buffer = view.green,
+                .value = entry.color[1],
+                .label_key = engine::i18n::key::colorGreen,
+            },
+
+            {
+                .buffer = view.blue,
+                .value = entry.color[2],
+                .label_key = engine::i18n::key::colorBlue,
+            },
+        },
+    };
 
     float x = control.x + channel_label_width;
     bool color_changed = false;
@@ -76,10 +87,12 @@ void draw_color_channels(core::state &game, frame_state &frame,
 
         const bool changed =
             text_field(frame, widget_key("char-channel", index),
-                       {.x = x,
-                        .y = top,
-                        .w = channel_input_width,
-                        .h = engine::ui::row_height},
+                       {
+                           .x = x,
+                           .y = top,
+                           .w = channel_input_width,
+                           .h = engine::ui::row_height,
+                       },
                        game.field_texts, item.buffer, item.buffer.size() - 1,
                        1.0f, engine::ui::text_charset::Digits)
                 .changed;
@@ -114,17 +127,19 @@ void draw_color_channels(core::state &game, frame_state &frame,
     }
 
     if (color_changed) {
-        game.data->character_save(entry);
+        std::ignore = game.data->character_save(entry);
     }
 
     x = control.x;
 
     for (const auto &channel : channels) {
-        centered_label(frame, x + channel_label_width * 0.5f,
-                       {.x = x,
-                        .y = top,
-                        .w = channel_label_width,
-                        .h = engine::ui::row_height},
+        centered_label(frame, x + (channel_label_width * 0.5f),
+                       {
+                           .x = x,
+                           .y = top,
+                           .w = channel_label_width,
+                           .h = engine::ui::row_height,
+                       },
                        engine::i18n::tr(channel.label_key), label_size,
                        engine::ui::theme::secondary);
 

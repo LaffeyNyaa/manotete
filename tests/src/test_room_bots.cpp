@@ -82,8 +82,10 @@ TEST_CASE("a room admits bots across earshot and never across a floor",
 
         std::vector<server_peer> peers{joined_peer(1)};
 
-        std::vector<server_bot> bots{bot(100, bot_status::WaitingSync, 7),
-                                     bot(101, bot_status::Joined, 7)};
+        std::vector<server_bot> bots{
+            bot(100, bot_status::WaitingSync, 7),
+            bot(101, bot_status::Joined, 7),
+        };
 
         REQUIRE(member_slots(peers, bots) == 3);
 

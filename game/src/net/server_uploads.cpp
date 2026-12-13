@@ -8,43 +8,106 @@
 #include "manotete/game/net/server.h"
 
 namespace manotete::game::net {
+namespace {
+/** Decides what an in-flight upload still needs: true when it is healthy and
+    the peer must be left alone this frame, false once the claim is cleared. */
+bool upload_still_running(server_state &state, server_peer &peer,
+                          std::uint64_t now) {
+    server_resource *resource = state.resource_find(peer.uploading_hash.data());
+
+    /** A provider that re-offered its file after the contents changed
+        no longer has a catalog entry under the old digest, so the ask
+        is answered immediately instead of waiting for the watchdog: the
+        client already sent the new offer and its bytes can be requested
+        again under the new digest. */
+    const bool referenced = std::ranges::any_of(
+        state.catalog, [&peer](const server_catalog_entry &entry) {
+            return hash_equals(entry.hash.data(), peer.uploading_hash.data());
+        });
+
+    if (resource == nullptr || resource->available || !referenced) {
+        peer.uploading = false;
+        peer.uploading_hash.fill(0);
+
+        if (resource != nullptr) {
+            state.drop_incoming(*resource);
+        }
+
+        return false;
+    }
+
+    if (now - peer.upload_progress_ticks < server_upload_timeout_ms) {
+        return true;
+    }
+
+    /** The provider went silent with a partial file; dropping it
+        lets the retry below, or another provider, ask again. */
+    state.drop_incoming(*resource);
+
+    peer.uploading = false;
+    peer.uploading_hash.fill(0);
+
+    return false;
+}
+
+/** Asks the peer for the first file it owns that the shared budget can still
+    carry; reports whether a wait on another provider was seen. */
+bool request_peer_upload(server_state &state, server_peer &peer,
+                         std::uint64_t now, bool *waiting_on_other) {
+    for (const server_catalog_entry &entry : state.catalog) {
+        if (entry.owner != peer.id && entry.provider != peer.id) {
+            continue;
+        }
+
+        server_resource *resource = state.resource_find(entry.hash.data());
+
+        if (resource == nullptr || resource->available) {
+            continue;
+        }
+
+        if (resource->uploading_peer != 0 &&
+            resource->uploading_peer != peer.id) {
+            *waiting_on_other = true;
+            continue;
+        }
+
+        /** One provider's partial file takes its whole part of the shared
+            budget up front, so an upload never starts that cannot fit. */
+        if (resource->uploading_peer == 0 &&
+            !upload_budget_fits(state.upload_bytes, entry.size)) {
+            *waiting_on_other = true;
+            continue;
+        }
+
+        message_upload_request request{};
+        std::memcpy(request.hash.data(), entry.hash.data(), hash_size);
+        state.send(peer.id, msg::UploadRequest, &request, sizeof(request));
+
+        /** Asking for the file reserves its whole buffer now, so a second
+            provider asked in the same frame cannot take the budget these
+            bytes need before the first chunk arrives. */
+        resource->incoming_accounted = entry.size;
+
+        state.upload_bytes += entry.size;
+        peer.uploading = true;
+        peer.uploading_hash = entry.hash;
+        peer.upload_ticks = now;
+        peer.upload_progress_ticks = now;
+        resource->uploading_peer = peer.id;
+
+        return true;
+    }
+
+    return false;
+}
+} // namespace
+
 void server_state::service_uploads() {
     const std::uint64_t now = SDL_GetTicks();
 
     for (server_peer &peer : peers) {
-        if (peer.uploading) {
-            server_resource *resource =
-                resource_find(peer.uploading_hash.data());
-
-            /** A provider that re-offered its file after the contents changed
-                no longer has a catalog entry under the old digest, so the ask
-                is answered immediately instead of waiting for the watchdog: the
-                client already sent the new offer and its bytes can be requested
-                again under the new digest. */
-            bool referenced = std::ranges::any_of(
-                catalog, [&peer](const server_catalog_entry &entry) {
-                    return hash_equals(entry.hash.data(),
-                                       peer.uploading_hash.data());
-                });
-
-            if (resource == nullptr || resource->available || !referenced) {
-                peer.uploading = false;
-                peer.uploading_hash.fill(0);
-
-                if (resource != nullptr) {
-                    drop_incoming(*resource);
-                }
-            } else if (now - peer.upload_progress_ticks <
-                       server_upload_timeout_ms) {
-                continue;
-            } else {
-                /** The provider went silent with a partial file; dropping it
-                    lets the retry below, or another provider, ask again. */
-                drop_incoming(*resource);
-
-                peer.uploading = false;
-                peer.uploading_hash.fill(0);
-            }
+        if (peer.uploading && upload_still_running(*this, peer, now)) {
+            continue;
         }
 
         if (!holds_slot(peer) || !peer.hello || !peer.manifest_done ||
@@ -53,55 +116,14 @@ void server_state::service_uploads() {
         }
 
         bool waiting_on_other = false;
-        bool requested = false;
 
-        for (const server_catalog_entry &entry : catalog) {
-            if (entry.owner != peer.id && entry.provider != peer.id) {
-                continue;
-            }
-
-            server_resource *resource = resource_find(entry.hash.data());
-
-            if (resource == nullptr || resource->available) {
-                continue;
-            }
-
-            if (resource->uploading_peer != 0 &&
-                resource->uploading_peer != peer.id) {
-                waiting_on_other = true;
-                continue;
-            }
-
-            /** One provider's partial file takes its whole part of the shared
-                budget up front, so an upload never starts that cannot fit. */
-            if (resource->uploading_peer == 0 &&
-                !upload_budget_fits(upload_bytes, entry.size)) {
-                waiting_on_other = true;
-                continue;
-            }
-
-            message_upload_request request{};
-            std::memcpy(request.hash.data(), entry.hash.data(), hash_size);
-            send(peer.id, msg::UploadRequest, &request, sizeof(request));
-
-            /** Asking for the file reserves its whole buffer now, so a second
-                provider asked in the same frame cannot take the budget these
-                bytes need before the first chunk arrives. */
-            resource->incoming_accounted = entry.size;
-
-            upload_bytes += entry.size;
-            peer.uploading = true;
-            peer.uploading_hash = entry.hash;
-            peer.upload_ticks = now;
-            peer.upload_progress_ticks = now;
-            resource->uploading_peer = peer.id;
-            requested = true;
-            break;
+        if (request_peer_upload(*this, peer, now, &waiting_on_other)) {
+            continue;
         }
 
         /** A file another provider is already sending is not missing work: the
             provider simply has nothing to do until that transfer lands. */
-        if (!requested && !waiting_on_other) {
+        if (!waiting_on_other) {
             peer.uploads_complete = true;
 
             const std::uint32_t empty = 0;

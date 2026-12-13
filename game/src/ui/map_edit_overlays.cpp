@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -44,12 +45,89 @@ constexpr float menu_padding = 6.0f;
 constexpr float menu_item_height = 38.0f;
 constexpr float menu_item_gap = 6.0f;
 constexpr float menu_border = 1.0f;
-constexpr float menu_body = menu_padding * 2.0f + menu_border * 2.0f;
+constexpr float menu_body = (menu_padding * 2.0f) + (menu_border * 2.0f);
 
 const color floor_face = rgb(0x0B0B10);
 const color floor_face_press = rgb(0x0D0D12);
 
 constexpr std::string_view glyph_down = "\xE2\x96\xBC";
+
+/** Draws one context menu row and returns whether it was activated. */
+bool menu_item(frame_state &frame, widget_id id, const rect &area,
+               std::string_view text, float opacity) {
+    widget_state &state = frame.state(id);
+
+    const bool activated = engine::ui::pressable(frame, id, area, state, true);
+
+    color face = engine::ui::theme::control.scaled_alpha(opacity);
+    color line = engine::ui::theme::border.scaled_alpha(opacity);
+    const color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
+
+    if (state.hover > 0.0f) {
+        face = engine::ui::theme::control_hover.scaled_alpha(opacity);
+        line = engine::ui::theme::border_hover.scaled_alpha(opacity);
+    }
+
+    if (state.press > 0.0f) {
+        face = engine::ui::theme::control_press.scaled_alpha(opacity);
+        line = engine::ui::theme::border_press.scaled_alpha(opacity);
+    }
+
+    frame.draw->fill_rounded(
+        area, face,
+        engine::ui::uniform_corners(engine::ui::theme::control_radius));
+
+    frame.draw->stroke(
+        area, line,
+        engine::ui::uniform_corners(engine::ui::theme::control_radius),
+        engine::ui::theme::stroke);
+
+    frame.text->draw(*frame.draw, text, area,
+                     engine::ui::make_text_style(engine::ui::theme::body_size,
+                                                 tint, text_align::Center,
+                                                 area.h));
+
+    return activated;
+}
+
+/** Appends a scene at the spot the menu was opened on, adopting it as the
+    spawn while the map still has none. */
+void add_scene_from_menu(core::state &game, data::map &target,
+                         core::map_editor_state &editor) {
+    const int index =
+        target.scene_add(std::string{tr(engine::i18n::key::sceneNew)},
+                         {
+                             .position =
+                                 {
+                                     editor.context_world_x,
+                                     editor.floor_y,
+                                     editor.context_world_z,
+                                 },
+
+                             .yaw = 0.0f,
+                         });
+
+    if (index >= 0) {
+        std::ignore = game.data->map_save(target);
+
+        if (target.spawn_scene < 0) {
+            target.spawn_scene = index;
+            std::ignore = game.data->map_save(target);
+        }
+    }
+
+    editor.context_menu_open = false;
+}
+
+/** Hands the scene deletion over to the shared confirmation dialog. */
+void open_scene_delete(core::state &game, core::map_editor_state &editor) {
+    game.delete_confirm_open = true;
+    game.delete_type = core::delete_kind::Scene;
+
+    game.delete_index = static_cast<std::size_t>(editor.context_scene_index);
+
+    editor.context_menu_open = false;
+}
 } // namespace
 
 void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
@@ -60,10 +138,12 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         return;
     }
 
-    const rect box{.x = layout.canvas_inner.x + floor_left,
-                   .y = layout.canvas_inner.y + floor_top,
-                   .w = floor_width,
-                   .h = engine::ui::row_height};
+    const rect box{
+        .x = layout.canvas_inner.x + floor_left,
+        .y = layout.canvas_inner.y + floor_top,
+        .w = floor_width,
+        .h = engine::ui::row_height,
+    };
 
     const widget_id id = widget_key("dd-floor");
     widget_state &state = frame.state(id);
@@ -110,15 +190,17 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
               engine::ui::theme::body_text, text_align::Center);
     }
 
-    frame.text->draw(*frame.draw, glyph_down,
-                     {.x = box.right() - floor_arrow_right - floor_arrow_size,
-                      .y = box.y + floor_arrow_top,
-                      .w = floor_arrow_size,
-                      .h = floor_arrow_size},
-                     engine::ui::make_text_style(engine::ui::theme::body_size,
-                                                 engine::ui::theme::secondary,
-                                                 text_align::Center,
-                                                 floor_arrow_size));
+    frame.text->draw(
+        *frame.draw, glyph_down,
+        {
+            .x = box.right() - floor_arrow_right - floor_arrow_size,
+            .y = box.y + floor_arrow_top,
+            .w = floor_arrow_size,
+            .h = floor_arrow_size,
+        },
+        engine::ui::make_text_style(engine::ui::theme::body_size,
+                                    engine::ui::theme::secondary,
+                                    text_align::Center, floor_arrow_size));
 
     if (floors.empty()) {
         view.floor_open = false;
@@ -155,20 +237,24 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
         return;
     }
 
-    const std::string text{engine::i18n::format(
-        engine::i18n::key::mapCoordinates,
-        static_cast<double>(
-            (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) / unit),
-        static_cast<double>(-(frame.mouse.y - layout.canvas_inner.y -
-                              editor.pan_y - editor::map_top) /
-                            unit))};
+    const std::string text{
+        engine::i18n::format(
+            engine::i18n::key::mapCoordinates,
+            static_cast<double>(
+                (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) / unit),
+            static_cast<double>(-(frame.mouse.y - layout.canvas_inner.y -
+                                  editor.pan_y - editor::map_top) /
+                                unit)),
+    };
 
     frame.text->draw(*frame.draw, text,
-                     {.x = layout.canvas_inner.right() - coordinates_right -
-                           coordinates_width,
-                      .y = layout.canvas_inner.y + coordinates_top,
-                      .w = coordinates_width,
-                      .h = coordinates_height},
+                     {
+                         .x = layout.canvas_inner.right() - coordinates_right -
+                              coordinates_width,
+                         .y = layout.canvas_inner.y + coordinates_top,
+                         .w = coordinates_width,
+                         .h = coordinates_height,
+                     },
                      engine::ui::make_text_style(engine::ui::theme::small_size,
                                                  engine::ui::theme::secondary,
                                                  text_align::Right,
@@ -196,10 +282,12 @@ void draw_context_menu(core::state &game, frame_state &frame,
         std::clamp(editor.context_menu_y, 0.0f,
                    std::max(layout.canvas.h - menu_height, 0.0f));
 
-    const rect box{.x = layout.canvas_inner.x + menu_left,
-                   .y = layout.canvas_inner.y + menu_top,
-                   .w = menu_width,
-                   .h = menu_height};
+    const rect box{
+        .x = layout.canvas_inner.x + menu_left,
+        .y = layout.canvas_inner.y + menu_top,
+        .w = menu_width,
+        .h = menu_height,
+    };
 
     if (editor.context_menu_open && frame.mouse_pressed &&
         !box.contains(frame.mouse)) {
@@ -213,15 +301,19 @@ void draw_context_menu(core::state &game, frame_state &frame,
     const bool open = editor.context_menu_open;
     const float opacity = view.context_menu.current;
 
-    const rect new_item{.x = box.x + menu_padding + menu_border,
-                        .y = box.y + menu_padding + menu_border,
-                        .w = menu_width - (menu_padding + menu_border) * 2.0f,
-                        .h = menu_item_height};
+    const rect new_item{
+        .x = box.x + menu_padding + menu_border,
+        .y = box.y + menu_padding + menu_border,
+        .w = menu_width - ((menu_padding + menu_border) * 2.0f),
+        .h = menu_item_height,
+    };
 
-    const rect delete_item{.x = new_item.x,
-                           .y = new_item.y + menu_item_height + menu_item_gap,
-                           .w = new_item.w,
-                           .h = menu_item_height};
+    const rect delete_item{
+        .x = new_item.x,
+        .y = new_item.y + menu_item_height + menu_item_gap,
+        .w = new_item.w,
+        .h = menu_item_height,
+    };
 
     data::map *target = &map_data;
 
@@ -243,76 +335,15 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
             engine::ui::theme::stroke);
 
-        const auto item = [&frame, opacity](widget_id id, const rect &area,
-                                            std::string_view text) {
-            widget_state &state = frame.state(id);
-
-            const bool activated =
-                engine::ui::pressable(frame, id, area, state, true);
-
-            color face = engine::ui::theme::control.scaled_alpha(opacity);
-            color line = engine::ui::theme::border.scaled_alpha(opacity);
-            color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
-
-            if (state.hover > 0.0f) {
-                face = engine::ui::theme::control_hover.scaled_alpha(opacity);
-                line = engine::ui::theme::border_hover.scaled_alpha(opacity);
-            }
-
-            if (state.press > 0.0f) {
-                face = engine::ui::theme::control_press.scaled_alpha(opacity);
-                line = engine::ui::theme::border_press.scaled_alpha(opacity);
-            }
-
-            frame.draw->fill_rounded(
-                area, face,
-                engine::ui::uniform_corners(engine::ui::theme::control_radius));
-
-            frame.draw->stroke(
-                area, line,
-                engine::ui::uniform_corners(engine::ui::theme::control_radius),
-
-                engine::ui::theme::stroke);
-
-            frame.text->draw(
-                *frame.draw, text, area,
-                engine::ui::make_text_style(engine::ui::theme::body_size, tint,
-                                            text_align::Center, area.h));
-
-            return activated;
-        };
-
-        if (item(widget_key("menu-new-scene"), new_item,
-                 tr(engine::i18n::key::mapNewScene))) {
-            const int index = target->scene_add(
-                std::string{tr(engine::i18n::key::sceneNew)},
-
-                {.position = {editor.context_world_x, editor.floor_y,
-                              editor.context_world_z},
-
-                 .yaw = 0.0f});
-
-            if (index >= 0) {
-                game.data->map_save(*target);
-
-                if (target->spawn_scene < 0) {
-                    target->spawn_scene = index;
-                    game.data->map_save(*target);
-                }
-            }
-
-            editor.context_menu_open = false;
+        if (menu_item(frame, widget_key("menu-new-scene"), new_item,
+                      tr(engine::i18n::key::mapNewScene), opacity)) {
+            add_scene_from_menu(game, *target, editor);
         }
 
-        if (has_delete && item(widget_key("menu-delete-scene"), delete_item,
-                               tr(engine::i18n::key::mapDeleteScene))) {
-            game.delete_confirm_open = true;
-            game.delete_type = core::delete_kind::Scene;
-
-            game.delete_index =
-                static_cast<std::size_t>(editor.context_scene_index);
-
-            editor.context_menu_open = false;
+        if (has_delete &&
+            menu_item(frame, widget_key("menu-delete-scene"), delete_item,
+                      tr(engine::i18n::key::mapDeleteScene), opacity)) {
+            open_scene_delete(game, editor);
         }
     });
 }

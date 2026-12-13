@@ -67,14 +67,14 @@ presets_modal_metrics measure_presets_modal(frame_state &frame,
     const float wrap_gap = std::max(0.0f, wrap_style.line_gap);
 
     const float default_speech =
-        2.0f * engine::ui::text_box_padding_y +
-        static_cast<float>(speech_lines) * wrapped_line +
-        static_cast<float>(speech_lines - 1) * wrap_gap;
+        (2.0f * engine::ui::text_box_padding_y) +
+        (static_cast<float>(speech_lines) * wrapped_line) +
+        (static_cast<float>(speech_lines - 1) * wrap_gap);
 
     const float min_speech =
-        2.0f * engine::ui::text_box_padding_y +
-        static_cast<float>(speech_min_lines) * wrapped_line +
-        static_cast<float>(speech_min_lines - 1) * wrap_gap;
+        (2.0f * engine::ui::text_box_padding_y) +
+        (static_cast<float>(speech_min_lines) * wrapped_line) +
+        (static_cast<float>(speech_min_lines - 1) * wrap_gap);
 
     const float fixed_body = engine::ui::row_height + caption_gap + line +
                              field_gap + voice_gap + engine::ui::row_height;
@@ -110,15 +110,19 @@ void draw_presets_body(core::state &game, frame_state &frame,
                        float alpha, bool ready) {
     const float list_width = content.w * list_share;
 
-    const rect list_area{.x = content.x,
-                         .y = body_top,
-                         .w = list_width,
-                         .h = std::max(0.0f, body_bottom - body_top)};
+    const rect list_area{
+        .x = content.x,
+        .y = body_top,
+        .w = list_width,
+        .h = std::max(0.0f, body_bottom - body_top),
+    };
 
-    const rect pane{.x = content.x + list_width + column_gap,
-                    .y = body_top,
-                    .w = std::max(0.0f, content.w - list_width - column_gap),
-                    .h = std::max(0.0f, body_bottom - body_top)};
+    const rect pane{
+        .x = content.x + list_width + column_gap,
+        .y = body_top,
+        .w = std::max(0.0f, content.w - list_width - column_gap),
+        .h = std::max(0.0f, body_bottom - body_top),
+    };
 
     if (const std::optional<std::size_t> picked = draw_preset_names(
             game, frame, entry, view, list_area, body_bottom, ready, alpha)) {
@@ -147,22 +151,28 @@ void draw_presets_footer(core::state &game, frame_state &frame,
                          const footer_place &place, float alpha, bool ready) {
     if (message[0] != '\0') {
         label(frame,
-              {.x = content.x,
-               .y = place.message_top,
-               .w = content.w,
-               .h = place.line},
+              {
+                  .x = content.x,
+                  .y = place.message_top,
+                  .w = content.w,
+                  .h = place.line,
+              },
               message, engine::ui::theme::body_size,
               engine::ui::theme::error.scaled_alpha(alpha));
     }
 
     const dialog_action action = dialog_footer(
         frame,
-        {.x = content.x,
-         .y = place.top,
-         .w = content.w,
-         .h = engine::ui::theme::modal_footer_height},
-        {.confirm = engine::i18n::tr(engine::i18n::key::commonConfirm),
-         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {
+            .x = content.x,
+            .y = place.top,
+            .w = content.w,
+            .h = engine::ui::theme::modal_footer_height,
+        },
+        {
+            .confirm = engine::i18n::tr(engine::i18n::key::commonConfirm),
+            .cancel = engine::i18n::tr(engine::i18n::key::commonCancel),
+        },
         {.confirm_primary = true, .confirm_enabled = true, .opacity = alpha},
         widget_key("presets-dialog-confirm"),
         widget_key("presets-dialog-cancel"));
@@ -211,15 +221,17 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     const auto dp_height = static_cast<float>(frame.dp_height);
 
     const presets_modal_metrics metrics =
-        measure_presets_modal(frame, dp_height - page_padding_y * 2.0f);
+        measure_presets_modal(frame, dp_height - (page_padding_y * 2.0f));
 
     const float width =
-        std::min(presets_panel_width, dp_width - page_padding_x * 2.0f);
+        std::min(presets_panel_width, dp_width - (page_padding_x * 2.0f));
 
-    const rect box{.x = (dp_width - width) * 0.5f,
-                   .y = (dp_height - metrics.height) * 0.5f,
-                   .w = width,
-                   .h = metrics.height};
+    const rect box{
+        .x = (dp_width - width) * 0.5f,
+        .y = (dp_height - metrics.height) * 0.5f,
+        .w = width,
+        .h = metrics.height,
+    };
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 

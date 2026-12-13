@@ -37,7 +37,7 @@ bool parse_port(std::string_view text, std::uint16_t &port) {
             return false;
         }
 
-        value = value * 10 + static_cast<std::uint32_t>(digit - '0');
+        value = (value * 10) + static_cast<std::uint32_t>(digit - '0');
 
         if (value > 65535) {
             return false;

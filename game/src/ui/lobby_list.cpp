@@ -142,28 +142,35 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
 
     const float text_width =
         std::max(48.0f, right_edge - latency_column - players_column -
-                            column_gap * 2.0f - (box.x + row_padding));
+                            (column_gap * 2.0f) - (box.x + row_padding));
 
-    const rect name_box{.x = box.x + row_padding,
-                        .y = box.y + row_padding_y,
-                        .w = text_width,
-                        .h = name_height};
+    const rect name_box{
+        .x = box.x + row_padding,
+        .y = box.y + row_padding_y,
+        .w = text_width,
+        .h = name_height,
+    };
 
-    const rect detail_box{.x = name_box.x,
-                          .y = name_box.bottom() + detail_gap,
-                          .w = text_width,
-                          .h = detail_height};
+    const rect detail_box{
+        .x = name_box.x,
+        .y = name_box.bottom() + detail_gap,
+        .w = text_width,
+        .h = detail_height,
+    };
 
-    const rect latency_box{.x = right_edge - latency_column,
-                           .y = name_box.y,
-                           .w = latency_column,
-                           .h = name_height};
+    const rect latency_box{
+        .x = right_edge - latency_column,
+        .y = name_box.y,
+        .w = latency_column,
+        .h = name_height,
+    };
 
-    const rect players_box{.x = right_edge - latency_column - column_gap -
-                                players_column,
-                           .y = detail_box.y,
-                           .w = players_column,
-                           .h = detail_height};
+    const rect players_box{
+        .x = right_edge - latency_column - column_gap - players_column,
+        .y = detail_box.y,
+        .w = players_column,
+        .h = detail_height,
+    };
 
     const engine::ui::text_style name_style = engine::ui::make_text_style(
         theme::body_size, theme::body_text.scaled_alpha(opacity),
@@ -359,10 +366,12 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
     if (servers.empty()) {
         label(frame,
-              {.x = list_area.x,
-               .y = list_area.y,
-               .w = list_area.w,
-               .h = empty_line},
+              {
+                  .x = list_area.x,
+                  .y = list_area.y,
+                  .w = list_area.w,
+                  .h = empty_line,
+              },
               engine::i18n::tr(engine::i18n::key::serverListEmpty),
               theme::body_size, theme::secondary.scaled_alpha(opacity));
     } else {
@@ -374,7 +383,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
         const float step = row_height + row_gap;
 
         const float list_height =
-            static_cast<float>(order.size()) * step - row_gap;
+            (static_cast<float>(order.size()) * step) - row_gap;
 
         const float offset = engine::ui::scroll_area(
             frame, widget_key("join-server-scroll"), list_area, list_height);
@@ -384,11 +393,13 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
         for (std::size_t position = 0; position < order.size(); ++position) {
             const std::size_t index = order[position];
 
-            const rect row{.x = list_area.x,
-                           .y = list_area.y + 1.0f - offset +
-                                static_cast<float>(position) * step,
-                           .w = list_area.w,
-                           .h = row_height};
+            const rect row{
+                .x = list_area.x,
+                .y = list_area.y + 1.0f - offset +
+                     (static_cast<float>(position) * step),
+                .w = list_area.w,
+                .h = row_height,
+            };
 
             if (row.bottom() < viewport.y || row.y > viewport.bottom()) {
                 continue;
@@ -401,10 +412,12 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
             const bool pressed = row_pressed(
                 frame, widget_key("join-server", index), row,
-                {.name = entry_label(game, index, status),
-                 .address = entry.address,
-                 .players = players_text(status),
-                 .latency = latency_text(status)},
+                {
+                    .name = entry_label(game, index, status),
+                    .address = entry.address,
+                    .players = players_text(status),
+                    .latency = latency_text(status),
+                },
                 view.selected == index,
                 status.reach == net::server_reach::Incompatible, opacity);
 

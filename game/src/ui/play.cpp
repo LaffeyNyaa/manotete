@@ -235,14 +235,43 @@ void draw_play_loading(frame_state &frame) {
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
     label(frame,
-          {.x = 0.0f,
-           .y = static_cast<float>(frame.dp_height) * 0.5f - 20.0f,
-           .w = static_cast<float>(frame.dp_width),
-           .h = 40.0f},
+          {
+              .x = 0.0f,
+              .y = (static_cast<float>(frame.dp_height) * 0.5f) - 20.0f,
+              .w = static_cast<float>(frame.dp_width),
+              .h = 40.0f,
+          },
           engine::i18n::tr(engine::i18n::key::loadingTitle), 20,
           engine::ui::theme::secondary, engine::ui::text_align::Center);
 
     frame.blocked = true;
+}
+
+/** Escape closes the confirmation, then focus, then layers; Enter inside the
+    confirmation leaves the game. */
+void handle_play_keys(core::state &game, frame_state &frame, bool blocked) {
+    const bool confirmation_visible =
+        game.return_menu_confirm_open || game.return_menu_confirm_alpha > 0.0f;
+
+    if (!blocked && game.return_menu_confirm_open) {
+        if (consume_escape(frame)) {
+            game.return_menu_confirm_open = false;
+            clear_text_focus(frame);
+        }
+
+        if (game.return_menu_confirm_open && consume_enter(frame)) {
+            close_return_menu_confirmation(game);
+            clear_text_focus(frame);
+            leave_play(game);
+        }
+    } else if (!blocked && !confirmation_visible && consume_escape(frame)) {
+        if (frame.text_focus_id != 0 ||
+            frame.focus_id == widget_key("play-chat")) {
+            clear_text_focus(frame);
+        } else if (!handle_escape(game)) {
+            open_return_menu_confirmation(game, frame);
+        }
+    }
 }
 } // namespace
 
@@ -320,25 +349,7 @@ void draw_play(core::state &game) {
 
     const bool blocked = navigation_blocked(game, frame);
 
-    if (!blocked && game.return_menu_confirm_open) {
-        if (consume_escape(frame)) {
-            game.return_menu_confirm_open = false;
-            clear_text_focus(frame);
-        }
-
-        if (game.return_menu_confirm_open && consume_enter(frame)) {
-            close_return_menu_confirmation(game);
-            clear_text_focus(frame);
-            leave_play(game);
-        }
-    } else if (!blocked && !confirmation_visible() && consume_escape(frame)) {
-        if (frame.text_focus_id != 0 ||
-            frame.focus_id == widget_key("play-chat")) {
-            clear_text_focus(frame);
-        } else if (!handle_escape(game)) {
-            open_return_menu_confirmation(game, frame);
-        }
-    }
+    handle_play_keys(game, frame, blocked);
 
     if (game.return_menu_confirm_open) {
         play::close_layers(game);

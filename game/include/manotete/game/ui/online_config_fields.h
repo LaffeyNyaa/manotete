@@ -29,7 +29,7 @@ inline constexpr float voice_panel_width = 560.0f;
 
 /** Height of the three rows of one online form, without the gap above it. */
 inline constexpr float form_height =
-    3.0f * (engine::ui::row_height + row_gap) - row_gap;
+    (3.0f * (engine::ui::row_height + row_gap)) - row_gap;
 
 /** Horizontal room the action buttons of the online rows reserve for their
     text, so a button never clips its label. */
@@ -99,7 +99,7 @@ inline constexpr std::array bots_deepseek_model_ids =
 
 /** The online stages, speech synthesis, machine translation and the computer
     players' chat, whose settings the shared form edits. */
-enum class stage { Tts, Mt, Bots };
+enum class stage : std::uint8_t { Tts, Mt, Bots };
 
 /** The localized dropdown labels of the three stages. */
 struct labels {
@@ -179,6 +179,9 @@ struct trailing_space {
     float value = 0.0f;
 };
 
+/** A model row that reserves no room for a screen specific button. */
+inline constexpr trailing_space no_trailing_space{};
+
 /** Where the form stopped, the two value boxes its panels open from and what it
     changed; the boxes let the caller block input under an open panel. */
 struct form_draw {
@@ -198,7 +201,8 @@ engine::ui::widget_id key_id(stage which);
     panel behind. */
 form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
                     stage which, form value, const engine::ui::rect &content,
-                    float top, trailing_space model_trailing = {},
+                    float top,
+                    trailing_space model_trailing = no_trailing_space,
                     float opacity = 1.0f);
 
 /** Draws the dropdown option panels of one form and returns the picked
@@ -206,7 +210,7 @@ form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
 form_result draw_panels(engine::ui::frame_state &frame, const labels &options,
                         stage which, form value,
                         const engine::ui::rect &content, float top,
-                        trailing_space model_trailing = {},
+                        trailing_space model_trailing = no_trailing_space,
                         float opacity = 1.0f);
 
 /** The cloned voice list of the account and the operations still in flight;

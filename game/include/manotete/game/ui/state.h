@@ -46,7 +46,7 @@ struct queued_error {
 inline constexpr std::size_t error_queue_capacity = 8;
 
 /** What showing one more error does to the shared dialog. */
-enum class error_admission { Show, Queue, Drop };
+enum class error_admission : std::uint8_t { Show, Queue, Drop };
 
 /** Decides where a new error goes: the dialog on screen keeps its text until it
     is dismissed, an error arriving while it fades out waits in the queue, and

@@ -93,28 +93,32 @@ void tokenizer::impl::partition_specials(
                 if (find_substring(text, end, special.data(), special.size(),
                                    base, &match) == nullptr) {
                     if (end > base) {
-                        next.push_back(
-                            tokenizer::impl::fragment{.is_token = false,
-                                                      .id = 0,
-                                                      .offset = base,
-                                                      .length = end - base});
+                        next.push_back(tokenizer::impl::fragment{
+                            .is_token = false,
+                            .id = 0,
+                            .offset = base,
+                            .length = end - base,
+                        });
                     }
 
                     break;
                 }
 
                 if (match > base) {
-                    next.push_back(
-                        tokenizer::impl::fragment{.is_token = false,
-                                                  .id = 0,
-                                                  .offset = base,
-                                                  .length = match - base});
+                    next.push_back(tokenizer::impl::fragment{
+                        .is_token = false,
+                        .id = 0,
+                        .offset = base,
+                        .length = match - base,
+                    });
                 }
 
-                next.push_back(tokenizer::impl::fragment{.is_token = true,
-                                                         .id = special_id,
-                                                         .offset = 0,
-                                                         .length = 0});
+                next.push_back(tokenizer::impl::fragment{
+                    .is_token = true,
+                    .id = special_id,
+                    .offset = 0,
+                    .length = 0,
+                });
 
                 base = match + special.size();
             }
@@ -213,7 +217,11 @@ std::vector<std::uint32_t> tokenizer::encode(std::string_view text,
         std::vector<impl::fragment> fragments;
 
         fragments.push_back(impl::fragment{
-            .is_token = false, .id = 0, .offset = 0, .length = length});
+            .is_token = false,
+            .id = 0,
+            .offset = 0,
+            .length = length,
+        });
 
         impl_->partition_specials(data, parse_special, fragments);
 

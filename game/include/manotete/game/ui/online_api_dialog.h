@@ -21,7 +21,7 @@ struct online_voice_job {
 };
 
 /** The online configuration modal of one voice or chat stage. */
-enum class online_config_dialog { Tts, Mt, Bots };
+enum class online_config_dialog : std::uint8_t { Tts, Mt, Bots };
 
 /** The draft and fade state of one online configuration modal. */
 struct online_config_modal {

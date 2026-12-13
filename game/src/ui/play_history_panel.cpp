@@ -95,6 +95,79 @@ struct history_notices {
     std::string_view text_voice;
 };
 
+namespace {
+/** Measures one history row: its blocks, annotation and wrapped heights. */
+history_layout_entry measure_history_entry(const play::history_line &entry,
+                                           frame_state &frame,
+                                           const text_style &body_style,
+                                           float text_width,
+                                           const history_notices &notices) {
+    history_layout_entry measured;
+    measured.id = entry.id;
+    measured.source_hash = history_source_hash(entry);
+
+    /** A broadcast line has no speaker, so it takes only its text's height;
+        an empty name would leave a blank band above it. */
+    const float name_height = entry.name.empty() ? 0.0f : history_name_height;
+
+    const bool per_utterance =
+        entry.voiced &&
+        entry.utterance_texts.size() == entry.utterances.size() &&
+        !entry.utterance_texts.empty();
+
+    if (per_utterance) {
+        measured.blocks.reserve(entry.utterance_texts.size());
+
+        std::ranges::transform(
+            std::views::iota(std::size_t{0}, entry.utterance_texts.size()),
+            std::back_inserter(measured.blocks), [&entry](std::size_t piece) {
+                history_block block;
+
+                block.text = entry.utterance_texts[piece];
+                block.utterance = entry.utterances[piece];
+
+                return block;
+            });
+    } else {
+        history_block block;
+
+        block.text = entry.text;
+
+        measured.blocks.push_back(std::move(block));
+    }
+
+    if (entry.voiced) {
+        if (!entry.preset_voiced) {
+            measured.blocks.back().text.append(entry.bot ? notices.text_voice
+                                                         : notices.voice);
+        }
+    } else if (entry.bot) {
+        measured.blocks.back().text.append(notices.text);
+    }
+
+    float text_height = 0.0f;
+
+    for (std::size_t piece_index = 0; piece_index < measured.blocks.size();
+         ++piece_index) {
+        history_block &block = measured.blocks[piece_index];
+
+        block.height =
+            frame.text->measure_height(block.text, body_style, text_width);
+
+        block.offset = text_height;
+        text_height += block.height;
+
+        if (piece_index + 1 < measured.blocks.size()) {
+            text_height += history_utterance_gap;
+        }
+    }
+
+    measured.entry_height = name_height + text_height + history_entry_gap;
+
+    return measured;
+}
+} // namespace
+
 /** The measured list survives between frames: the room's history revision says
     whether any line changed, its source hash decides which one, and a language,
     width or scale change re-measures the whole list because it moves the wrap
@@ -104,10 +177,6 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
                             const text_style &body_style, float text_width,
                             std::string_view language,
                             const history_notices &notices) {
-    const std::string_view text_notice = notices.text;
-    const std::string_view voice_notice = notices.voice;
-    const std::string_view text_voice_notice = notices.text_voice;
-
     if (layout.width != text_width || layout.scale != frame.scale ||
         std::string_view(layout.language) != language) {
         layout.entries.clear();
@@ -152,77 +221,182 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
 
     for (std::size_t index = layout.entries.size(); index < room.history.size();
          ++index) {
-        const play::history_line &entry = room.history[index];
-
-        history_layout_entry measured;
-        measured.id = entry.id;
-        measured.source_hash = history_source_hash(entry);
-
-        /** A broadcast line has no speaker, so it takes only its text's height;
-            an empty name would leave a blank band above it. */
-        const float name_height =
-            entry.name.empty() ? 0.0f : history_name_height;
-
-        const bool per_utterance =
-            entry.voiced &&
-            entry.utterance_texts.size() == entry.utterances.size() &&
-            !entry.utterance_texts.empty();
-
-        if (per_utterance) {
-            measured.blocks.reserve(entry.utterance_texts.size());
-
-            std::ranges::transform(
-                std::views::iota(std::size_t{0}, entry.utterance_texts.size()),
-                std::back_inserter(measured.blocks),
-                [&entry](std::size_t piece) {
-                    history_block block;
-
-                    block.text = entry.utterance_texts[piece];
-                    block.utterance = entry.utterances[piece];
-
-                    return block;
-                });
-        } else {
-            history_block block;
-
-            block.text = entry.text;
-
-            measured.blocks.push_back(std::move(block));
-        }
-
-        if (entry.voiced) {
-            if (!entry.preset_voiced) {
-                measured.blocks.back().text.append(entry.bot ? text_voice_notice
-                                                             : voice_notice);
-            }
-        } else if (entry.bot) {
-            measured.blocks.back().text.append(text_notice);
-        }
-
-        float text_height = 0.0f;
-
-        for (std::size_t piece_index = 0; piece_index < measured.blocks.size();
-             ++piece_index) {
-            history_block &block = measured.blocks[piece_index];
-
-            block.height =
-                frame.text->measure_height(block.text, body_style, text_width);
-
-            block.offset = text_height;
-            text_height += block.height;
-
-            if (piece_index + 1 < measured.blocks.size()) {
-                text_height += history_utterance_gap;
-            }
-        }
-
-        measured.entry_height = name_height + text_height + history_entry_gap;
-
-        layout.entries.push_back(std::move(measured));
+        layout.entries.push_back(measure_history_entry(
+            room.history[index], frame, body_style, text_width, notices));
     }
 
     layout.revision = room.history_revision;
 }
+
+namespace {
+/** A Play/Stop button inside the history column. */
+bool draw_voice_button(frame_state &frame, const rect &body, widget_id id,
+                       const rect &box, std::string_view label, bool enabled,
+                       float opacity) {
+    engine::ui::button_style style;
+
+    style.font_size = history_voice_button_size;
+    style.disabled = !enabled;
+    style.alpha = opacity;
+
+    interactivity_scope scope(frame,
+                              frame.interactive && body.contains(frame.mouse));
+
+    return engine::ui::button(frame, id, box, label, style);
+}
+
+/** The styles, labels and widths every history row draws with. */
+struct history_paint {
+    play::driver *driver;
+    float opacity;
+    float text_width;
+    float column_width;
+    float play_width;
+    std::string_view play_label;
+    std::string_view stop_label;
+    text_style body_style;
+    text_style distant_style;
+};
+
+/** Draws one utterance block of a row and its voice control. */
+void draw_history_block(play_state &state, frame_state &frame, const rect &body,
+                        const history_paint &paint,
+                        const play::history_line &entry,
+                        const history_block &block, float record_top) {
+    const float piece_y = record_top + block.offset;
+
+    frame.text->draw(*frame.draw, block.text,
+                     {
+                         .x = body.x,
+                         .y = piece_y,
+                         .w = paint.text_width,
+                         .h = block.height,
+                     },
+                     entry.distant ? paint.distant_style : paint.body_style);
+
+    if (block.utterance == 0 || paint.driver == nullptr) {
+        return;
+    }
+
+    const bool playing = state.history_voice_utterance == block.utterance;
+    const bool enabled = paint.driver->history_voice_available(block.utterance);
+
+    const std::string_view label =
+        playing ? paint.stop_label : paint.play_label;
+
+    const float label_width =
+        button_width(frame, label, {.size = history_voice_button_size});
+
+    const float button_height =
+        std::min(history_voice_button_height, block.height);
+
+    const rect box{
+        .x = body.x + paint.text_width + history_voice_column_gap +
+             (paint.column_width - label_width),
+        .y = piece_y + std::max(0.0f, (block.height - button_height) * 0.5f),
+        .w = label_width,
+        .h = button_height,
+    };
+
+    const widget_id id = widget_key("play-history-voice", block.utterance);
+
+    if (!draw_voice_button(frame, body, id, box, label, enabled,
+                           paint.opacity)) {
+        return;
+    }
+
+    if (playing) {
+        paint.driver->stop_history_voice();
+        state.history_voice_utterance = 0;
+
+        return;
+    }
+
+    if (enabled) {
+        paint.driver->play_history_voice(block.utterance);
+        state.history_voice_utterance = block.utterance;
+    }
+}
+
+/** A restored line carries the voiced flag but no utterance ids, so its
+    control stays visible and disabled instead of claiming the voice is
+    still here. */
+void draw_restored_voice(frame_state &frame, const rect &body,
+                         const history_paint &paint,
+                         const play::history_line &entry,
+                         const history_layout_entry &measured, float y) {
+    if (!entry.voiced || paint.driver == nullptr ||
+        measured.blocks.size() != 1 || measured.blocks.front().utterance != 0) {
+        return;
+    }
+
+    const float record_height = measured.entry_height - history_entry_gap;
+
+    const float button_height =
+        std::min(history_voice_button_height, record_height);
+
+    const rect box{
+        .x = body.x + paint.text_width + history_voice_column_gap +
+             (paint.column_width - paint.play_width),
+        .y = y + std::max(0.0f, (record_height - button_height) * 0.5f),
+        .w = paint.play_width,
+        .h = button_height,
+    };
+
+    draw_voice_button(frame, body,
+                      widget_key("play-history-voice-unavailable", entry.id),
+                      box, paint.play_label, false, paint.opacity);
+}
+
+/** Draws one visible history row: name, blocks and voice controls. */
+void draw_history_row(play_state &state, frame_state &frame, const rect &body,
+                      const history_paint &paint,
+                      const play::history_line &entry,
+                      const history_layout_entry &measured, float y) {
+    const float entry_height = measured.entry_height;
+
+    if (y + entry_height < body.y || y > body.bottom()) {
+        return;
+    }
+
+    const float name_height = entry.name.empty() ? 0.0f : history_name_height;
+
+    const engine::ui::color name_tint =
+        entry.distant
+
+            ? engine::ui::theme::secondary.scaled_alpha(paint.opacity)
+
+            : engine::ui::color{.r = entry.color[0],
+                                .g = entry.color[1],
+                                .b = entry.color[2],
+                                .a = 255,}
+
+                  .scaled_alpha(paint.opacity);
+
+    text_style name_style = engine::ui::make_text_style(
+        22, name_tint, text_align::Left, history_name_height);
+
+    name_style.face = engine::ui::font_face::Title;
+    name_style.ellipsis = true;
+
+    frame.text->draw(*frame.draw, entry.name,
+                     {
+                         .x = body.x,
+                         .y = y,
+                         .w = paint.text_width,
+                         .h = history_name_height,
+                     },
+                     name_style);
+
+    const float record_top = y + name_height;
+
+    for (const history_block &block : measured.blocks) {
+        draw_history_block(state, frame, body, paint, entry, block, record_top);
+    }
+
+    draw_restored_voice(frame, body, paint, entry, measured, y);
+}
+} // namespace
 
 void draw_history(core::state &game, frame_state &frame, play_state &state,
                   float opacity) {
@@ -293,9 +467,11 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
     refresh_history_layout(room, frame, layout, body_style, text_width,
                            language,
-                           {.text = text_notice,
-                            .voice = voice_notice,
-                            .text_voice = text_voice_notice});
+                           {
+                               .text = text_notice,
+                               .voice = voice_notice,
+                               .text_voice = text_voice_notice,
+                           });
 
     const float content_height =
         std::accumulate(layout.entries.begin(), layout.entries.end(), 0.0f,
@@ -303,145 +479,32 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                             return total + measured.entry_height;
                         });
 
-    const auto voice_button = [&](widget_id id, const rect &box,
-                                  std::string_view label, bool enabled) {
-        engine::ui::button_style style;
-
-        style.font_size = history_voice_button_size;
-        style.disabled = !enabled;
-        style.alpha = opacity;
-
-        interactivity_scope scope(frame, frame.interactive &&
-                                             body.contains(frame.mouse));
-
-        return engine::ui::button(frame, id, box, label, style);
-    };
-
     const widget_id scroll_id = widget_key("play-history-scroll");
 
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, body, content_height);
 
+    const history_paint paint{
+        .driver = driver,
+        .opacity = opacity,
+        .text_width = text_width,
+        .column_width = column_width,
+        .play_width = play_width,
+        .play_label = play_label,
+        .stop_label = stop_label,
+        .body_style = body_style,
+        .distant_style = distant_style,
+    };
+
     float y = body.y - offset;
 
     for (std::size_t index = 0; index < room.history.size(); ++index) {
-        const play::history_line &entry = room.history[index];
-
         const history_layout_entry &measured = layout.entries[index];
-        const float entry_height = measured.entry_height;
 
-        const float name_height =
-            entry.name.empty() ? 0.0f : history_name_height;
+        draw_history_row(state, frame, body, paint, room.history[index],
+                         measured, y);
 
-        const std::vector<history_block> &record = measured.blocks;
-
-        if (y + entry_height >= body.y && y <= body.bottom()) {
-            const engine::ui::color name_tint =
-                entry.distant
-                    ? engine::ui::theme::secondary.scaled_alpha(opacity)
-
-                    : engine::ui::color{.r = entry.color[0],
-                                        .g = entry.color[1],
-                                        .b = entry.color[2],
-                                        .a = 255}
-
-                          .scaled_alpha(opacity);
-
-            text_style name_style = engine::ui::make_text_style(
-                22, name_tint, text_align::Left, history_name_height);
-
-            name_style.face = engine::ui::font_face::Title;
-            name_style.ellipsis = true;
-
-            frame.text->draw(*frame.draw, entry.name,
-                             {.x = body.x,
-                              .y = y,
-                              .w = text_width,
-                              .h = history_name_height},
-                             name_style);
-
-            const float record_top = y + name_height;
-
-            for (const history_block &block : record) {
-                const float piece_y = record_top + block.offset;
-
-                frame.text->draw(*frame.draw, block.text,
-                                 {.x = body.x,
-                                  .y = piece_y,
-                                  .w = text_width,
-                                  .h = block.height},
-                                 entry.distant ? distant_style : body_style);
-
-                if (block.utterance != 0 && driver != nullptr) {
-                    const bool playing =
-                        state.history_voice_utterance == block.utterance;
-
-                    const bool enabled =
-                        driver->history_voice_available(block.utterance);
-
-                    const std::string_view label =
-                        playing ? stop_label : play_label;
-
-                    const float label_width = button_width(
-                        frame, label, {.size = history_voice_button_size});
-
-                    const float x = body.x + text_width +
-                                    history_voice_column_gap +
-                                    (column_width - label_width);
-
-                    const float button_height =
-                        std::min(history_voice_button_height, block.height);
-
-                    const rect box{
-                        .x = x,
-                        .y = piece_y +
-                             std::max(0.0f,
-                                      (block.height - button_height) * 0.5f),
-                        .w = label_width,
-                        .h = button_height};
-
-                    const widget_id id =
-                        widget_key("play-history-voice", block.utterance);
-
-                    if (voice_button(id, box, label, enabled)) {
-                        if (playing) {
-                            driver->stop_history_voice();
-                            state.history_voice_utterance = 0;
-                        } else if (enabled) {
-                            driver->play_history_voice(block.utterance);
-                            state.history_voice_utterance = block.utterance;
-                        }
-                    }
-                }
-            }
-
-            /** A restored line carries the voiced flag but no utterance ids,
-                so its control stays visible and disabled instead of claiming
-                the voice is still here. */
-            if (entry.voiced && driver != nullptr && record.size() == 1 &&
-                record.front().utterance == 0) {
-                const float record_height = entry_height - history_entry_gap;
-
-                const float button_height =
-                    std::min(history_voice_button_height, record_height);
-
-                const float x = body.x + text_width + history_voice_column_gap +
-                                (column_width - play_width);
-
-                const rect box{
-                    .x = x,
-                    .y = y +
-                         std::max(0.0f, (record_height - button_height) * 0.5f),
-                    .w = play_width,
-                    .h = button_height};
-
-                voice_button(
-                    widget_key("play-history-voice-unavailable", entry.id), box,
-                    play_label, false);
-            }
-        }
-
-        y += entry_height;
+        y += measured.entry_height;
     }
 
     engine::ui::scroll_area_end(

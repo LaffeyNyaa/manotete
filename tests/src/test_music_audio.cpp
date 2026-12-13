@@ -31,16 +31,16 @@ struct stereo_hz {
 };
 
 std::vector<float> make_sine(const stereo_hz &hz) {
-    std::vector<float> samples(frames * 2U);
+    std::vector<float> samples(frames * 2u);
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         const double phase =
             2.0 * std::numbers::pi * static_cast<double>(frame) / rate;
 
-        samples[frame * 2U] =
+        samples[frame * 2u] =
             static_cast<float>(0.5 * std::sin(phase * hz.left));
 
-        samples[frame * 2U + 1U] =
+        samples[(frame * 2u) + 1u] =
             static_cast<float>(0.5 * std::sin(phase * hz.right));
     }
 
@@ -55,8 +55,8 @@ double correlation(const stereo_clip &decoded,
     double source_energy = 0.0;
 
     for (std::size_t frame = 0; frame < count; ++frame) {
-        const double decoded_value = decoded.samples[frame * 2U];
-        const double source_value = source[frame * 2U];
+        const double decoded_value = decoded.samples[frame * 2u];
+        const double source_value = source[frame * 2u];
         product += decoded_value * source_value;
         decoded_energy += decoded_value * decoded_value;
         source_energy += source_value * source_value;
@@ -98,15 +98,15 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         encode_ogg(ogg, clip, serial);
         const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
         REQUIRE(decoded.sample_rate == rate);
-        REQUIRE(decoded.frame_count() >= frames - 4U);
+        REQUIRE(decoded.frame_count() >= frames - 4u);
         REQUIRE(correlation(decoded, source) > 0.9);
 
         const std::size_t count = std::min(decoded.frame_count(), frames);
         double difference = 0.0;
 
         for (std::size_t frame = 0; frame < count; ++frame) {
-            difference += std::fabs(decoded.samples[frame * 2U] -
-                                    decoded.samples[frame * 2U + 1U]);
+            difference += std::fabs(decoded.samples[frame * 2u] -
+                                    decoded.samples[(frame * 2u) + 1u]);
         }
 
         REQUIRE(difference / static_cast<double>(count) > 0.01);

@@ -36,29 +36,29 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
     const auto data_size =
         static_cast<std::uint32_t>(samples.size() * sizeof(std::int16_t));
 
-    const std::uint32_t padded_size = (data_size + 1U) & ~1U;
+    const std::uint32_t padded_size = (data_size + 1u) & ~1u;
 
     std::vector<std::uint8_t> wave(wav_header_size + padded_size, 0);
     std::uint8_t *header = wave.data();
 
     std::ranges::copy(riff_tag, header);
-    core::put_u32_le(header + 4, 36U + padded_size);
+    core::put_u32_le(header + 4, 36u + padded_size);
     std::ranges::copy(wave_tag, header + 8);
     std::ranges::copy(fmt_tag, header + 12);
-    core::put_u32_le(header + 16, 16U);
-    core::put_u16_le(header + 20, 1U);
-    core::put_u16_le(header + 22, 1U);
+    core::put_u32_le(header + 16, 16u);
+    core::put_u16_le(header + 20, 1u);
+    core::put_u16_le(header + 22, 1u);
 
     const auto rate = static_cast<std::uint32_t>(sample_rate);
     core::put_u32_le(header + 24, rate);
-    core::put_u32_le(header + 28, rate * 2U);
-    core::put_u16_le(header + 32, 2U);
-    core::put_u16_le(header + 34, 16U);
+    core::put_u32_le(header + 28, rate * 2u);
+    core::put_u16_le(header + 32, 2u);
+    core::put_u16_le(header + 34, 16u);
     std::ranges::copy(data_tag, header + 36);
     core::put_u32_le(header + 40, data_size);
 
     for (std::size_t index = 0; index < samples.size(); ++index) {
-        core::put_u16_le(header + wav_header_size + index * 2U,
+        core::put_u16_le(header + wav_header_size + (index * 2u),
                          encode_mono16(samples[index]));
     }
 

@@ -294,10 +294,10 @@ struct room {
     /** Resolves a scene image, empty for an invalid scene. */
     [[nodiscard]] const char *scene_image(int scene_index) const;
 
-    bool group_key(const player &member, std::uint32_t *out_key) const;
+    static bool group_key(const player &member, std::uint32_t *out_key);
 
-    [[nodiscard]] bool same_group(const player &first,
-                                  const player &second) const;
+    [[nodiscard]] static bool same_group(const player &first,
+                                         const player &second);
 
     [[nodiscard]] std::size_t group_size(std::uint32_t key) const;
     [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;

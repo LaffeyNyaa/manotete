@@ -20,8 +20,10 @@ inline constexpr std::uint64_t glyph_pack_budget_microseconds = 800;
 
 /** The faces every glyph is baked for up front; a device without a distinct
     title face collapses the two roles into one. */
-inline constexpr std::array<font_face, 2> baked_faces{font_face::Body,
-                                                      font_face::Title};
+inline constexpr std::array<font_face, 2> baked_faces{
+    font_face::Body,
+    font_face::Title,
+};
 
 /** One cached layout with the clock reading of its last use. The layout is
     shared with callers, so evicting this entry cannot dangle a layout that a

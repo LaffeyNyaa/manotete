@@ -22,12 +22,18 @@ column_boxes column_layout(const engine::ui::frame_state &frame) {
     const float left_width = area.w * list_share;
 
     const engine::ui::rect left_panel{
-        .x = area.x, .y = top, .w = left_width, .h = height};
+        .x = area.x,
+        .y = top,
+        .w = left_width,
+        .h = height,
+    };
 
-    const engine::ui::rect right_panel{.x = left_panel.right() + column_gap,
-                                       .y = top,
-                                       .w = area.w - left_width - column_gap,
-                                       .h = height};
+    const engine::ui::rect right_panel{
+        .x = left_panel.right() + column_gap,
+        .y = top,
+        .w = area.w - left_width - column_gap,
+        .h = height,
+    };
 
     const engine::ui::rect left_content = left_panel.inset(panel_padding);
 
@@ -35,15 +41,19 @@ column_boxes column_layout(const engine::ui::frame_state &frame) {
         .left_panel = left_panel,
         .left_content = left_content,
 
-        .list = {.x = left_content.x,
-                 .y = left_content.y,
-                 .w = left_content.w,
-                 .h = left_content.h - engine::ui::row_height - actions_gap},
+        .list =
+            {
+                .x = left_content.x,
+                .y = left_content.y,
+                .w = left_content.w,
+                .h = left_content.h - engine::ui::row_height - actions_gap,
+            },
 
         .actions_top = left_content.bottom() - engine::ui::row_height,
 
         .right_panel = right_panel,
-        .right_content = right_panel.inset(panel_padding)};
+        .right_content = right_panel.inset(panel_padding),
+    };
 }
 
 void clamp_selection(core::state &game, recording_manager_state &state) {

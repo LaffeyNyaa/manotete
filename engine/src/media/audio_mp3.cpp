@@ -21,7 +21,7 @@
 
 namespace manotete::engine::media {
 namespace {
-constexpr std::size_t stereo_channels = 2U;
+constexpr std::size_t stereo_channels = 2u;
 
 struct lame_closer {
     void operator()(lame_global_flags *flags) const { lame_close(flags); }
@@ -82,7 +82,7 @@ decoded_mp3 decode_frames(const std::string &path) {
             result.rate = info.hz;
         }
 
-        const std::size_t right = info.channels > 1 ? 1U : 0U;
+        const std::size_t right = info.channels > 1 ? 1u : 0u;
 
         for (int frame = 0; frame < decoded; ++frame) {
             const std::size_t base = static_cast<std::size_t>(frame) *
@@ -160,7 +160,7 @@ void encode_mp3(const std::string &path, const float *samples,
         throw std::runtime_error("cannot configure the mp3 encoder");
     }
 
-    const std::size_t capacity = frame_count * 2 + 16384;
+    const std::size_t capacity = (frame_count * 2) + 16384;
     std::vector<unsigned char> output(capacity);
 
     std::size_t written = 0;

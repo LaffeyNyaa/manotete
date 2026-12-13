@@ -105,9 +105,11 @@ TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
         REQUIRE(state.caret_phase == 0.0f);
         REQUIRE_FALSE(caret_restart(frame));
 
-        frame.keys.push_back({.keycode = SDLK_LSHIFT,
-                              .modifiers = SDL_KMOD_LSHIFT,
-                              .repeat = false});
+        frame.keys.push_back({
+            .keycode = SDLK_LSHIFT,
+            .modifiers = SDL_KMOD_LSHIFT,
+            .repeat = false,
+        });
 
         REQUIRE_FALSE(caret_restart(frame));
 

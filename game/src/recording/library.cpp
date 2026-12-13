@@ -113,7 +113,7 @@ struct library::impl {
     template <typename job_type>
     bool submit_job(const std::shared_ptr<job_type> &job,
                     engine::core::task_pool::job work) {
-        return workers->submit(std::move(work), [job]() {
+        return workers->submit(std::move(work), [job] {
             job->finished.store(true, std::memory_order_release);
         });
     }
@@ -126,7 +126,7 @@ struct library::impl {
 
         job->root = root;
 
-        const bool submitted = submit_job(job, [job]() {
+        const bool submitted = submit_job(job, [job] {
             try {
                 job->entries = scan_root(job->root);
             } catch (const std::exception &error) {
@@ -163,7 +163,7 @@ struct library::impl {
 
         job->root = root;
 
-        const bool submitted = submit_job(job, [job]() {
+        const bool submitted = submit_job(job, [job] {
             try {
                 run_mutation(job->root, *job);
             } catch (const std::exception &error) {

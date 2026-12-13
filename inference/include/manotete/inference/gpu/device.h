@@ -11,10 +11,10 @@ namespace manotete::inference::gpu {
 using buffer_id = std::uint32_t;
 
 /** Weight buffers are read only constants; storage buffers back activations. */
-enum class buffer_kind : int { Storage = 0, Weight = 1 };
+enum class buffer_kind : std::uint8_t { Storage = 0, Weight = 1 };
 
 /** Which model owns a device buffer; one device serves both models. */
-enum class buffer_owner : std::uint32_t { Translation = 0 };
+enum class buffer_owner : std::uint8_t { Translation = 0 };
 
 /** 64 byte std140 parameter block submitted with every dispatch. */
 struct param_block {

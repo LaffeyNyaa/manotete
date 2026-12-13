@@ -53,6 +53,69 @@ void release_transition_assets(core::state &game, screen from, screen to) {
                                             : screen::MapEdit);
     }
 }
+
+/** Swaps the pending screen in at full black and runs every side effect the
+    two screens have on each other. */
+void commit_screen_switch(core::state &game) {
+    const screen from = game.current_screen;
+    const screen to = game.pending_screen;
+
+    release_transition_assets(game, from, to);
+    game.current_screen = to;
+    game.transition_pending = false;
+    game.ui->clear_widgets();
+    ui::clear_departed_screen_dialogs(game);
+    leave_session_screen(game, from, to);
+
+    if (to == screen::Loading || to == screen::PlayState ||
+        to == screen::Replay || to == screen::ScriptEdit) {
+        core::stop_menu_background(game);
+    }
+
+    if (to == screen::PlayState) {
+        core::begin_session_recording(game);
+    } else if (from == screen::PlayState) {
+        core::end_session_recording(game);
+    }
+
+    if (to == screen::Menu) {
+        core::refresh_menu_background(game);
+    }
+
+    if (to == screen::RecordingManager) {
+        ui::enter_recording_manager(game);
+    }
+
+    game.transition_library_hold = to == screen::RecordingManager;
+}
+
+/** Runs the fade-in half: holds the fade out until the incoming screen's
+    assets are resident and the recording library has settled. */
+void fade_transition_in(core::state &game, float delta) {
+    if (game.transition_alpha <= 0.0f) {
+        return;
+    }
+
+    if (!game.transition_assets.empty()) {
+        if (!ui::screen_paths_ready(game, game.transition_assets)) {
+            return;
+        }
+
+        game.transition_assets.clear();
+    }
+
+    if (game.transition_library_hold) {
+        if (game.recordings != nullptr && game.recordings->busy()) {
+            return;
+        }
+
+        game.transition_library_hold = false;
+    }
+
+    game.transition_alpha = engine::core::approach(
+        game.transition_alpha, {.target = 0.0f, .speed = transition_speed},
+        delta);
+}
 } // namespace
 
 void stop_music(core::state &game) {
@@ -64,67 +127,17 @@ void stop_music(core::state &game) {
 void update_transition(core::state &game) {
     const float delta = game.ui->frame().dt;
 
-    if (game.transition_pending) {
-        game.transition_alpha = engine::core::approach(
-            game.transition_alpha, {.target = 1.0f, .speed = transition_speed},
-            delta);
-
-        if (game.transition_alpha >= 1.0f) {
-            const screen from = game.current_screen;
-            const screen to = game.pending_screen;
-
-            release_transition_assets(game, from, to);
-            game.current_screen = to;
-            game.transition_pending = false;
-            game.ui->clear_widgets();
-            ui::clear_departed_screen_dialogs(game);
-            leave_session_screen(game, from, to);
-
-            if (to == screen::Loading || to == screen::PlayState ||
-                to == screen::Replay || to == screen::ScriptEdit) {
-                core::stop_menu_background(game);
-            }
-
-            if (to == screen::PlayState) {
-                core::begin_session_recording(game);
-            } else if (from == screen::PlayState) {
-                core::end_session_recording(game);
-            }
-
-            if (to == screen::Menu) {
-                core::refresh_menu_background(game);
-            }
-
-            if (to == screen::RecordingManager) {
-                ui::enter_recording_manager(game);
-            }
-
-            game.transition_library_hold = to == screen::RecordingManager;
-        }
-
+    if (!game.transition_pending) {
+        fade_transition_in(game, delta);
         return;
     }
 
-    if (game.transition_alpha > 0.0f) {
-        if (!game.transition_assets.empty()) {
-            if (!ui::screen_paths_ready(game, game.transition_assets)) {
-                return;
-            }
+    game.transition_alpha = engine::core::approach(
+        game.transition_alpha, {.target = 1.0f, .speed = transition_speed},
+        delta);
 
-            game.transition_assets.clear();
-        }
-
-        if (game.transition_library_hold) {
-            if (game.recordings != nullptr && game.recordings->busy()) {
-                return;
-            }
-
-            game.transition_library_hold = false;
-        }
-
-        game.transition_alpha = engine::core::approach(
-            game.transition_alpha, {.target = 0.0f, .speed = transition_speed},
-            delta);
+    if (game.transition_alpha >= 1.0f) {
+        commit_screen_switch(game);
     }
 }
 

@@ -135,7 +135,7 @@ struct recorder::impl {
         if (!write_map_definition(recording_directory, recorded_map.definition,
                                   error)) {
             report_failure(error.empty() ? localized(keys::packageErrorSave)
-                                         : std::move(error));
+                                         : error);
         }
 
         if (!append_events(events_path, {})) {
@@ -144,7 +144,7 @@ struct recorder::impl {
 
         if (!write_manifest(recording_directory, meta, error)) {
             report_failure(error.empty() ? localized(keys::packageErrorSave)
-                                         : std::move(error));
+                                         : error);
         }
 
         journal_setup setup;
@@ -154,11 +154,11 @@ struct recorder::impl {
         setup.start_ticks = start_ticks;
         setup.worker_count = worker_count;
 
-        setup.report_failure = [this](std::string reason) {
-            report_failure(std::move(reason));
+        setup.report_failure = [this](const std::string &reason) {
+            report_failure(reason);
         };
 
-        setup.failed = [this]() {
+        setup.failed = [this] {
             return failed_flag.load(std::memory_order_acquire);
         };
 
@@ -180,7 +180,7 @@ struct recorder::impl {
         so the roster known at entry is stored as the first snapshot. It carries
         no event time, keeping the duration of an otherwise silent session at
         its real length. */
-    void seed_room() {
+    void seed_room() const {
         if (session == nullptr) {
             return;
         }
@@ -322,7 +322,7 @@ struct recorder::impl {
         job->start_ms = assembly.start_ms;
         job->file = std::to_string(voice_counter++) + ".mp3";
 
-        journal->submit([this, job]() { run_voice(*job); });
+        journal->submit([this, job] { run_voice(*job); });
     }
 
     void capture_voice_status(const net::message_voice_status &message) {
@@ -388,7 +388,7 @@ struct recorder::impl {
 
     const std::string &directory() const { return recording_directory; }
 
-    void report_failure(std::string reason) {
+    void report_failure(const std::string &reason) {
         {
             const std::scoped_lock lock(failure_mutex);
 
@@ -419,13 +419,13 @@ struct recorder::impl {
         queue_assets(assets.copies);
     }
 
-    void queue_assets(const std::vector<asset_copy> &copies) {
+    void queue_assets(const std::vector<asset_copy> &copies) const {
         for (const asset_copy &copy : copies) {
             auto job = std::make_shared<asset_job>();
             job->directory = recording_directory;
             job->copy = copy;
 
-            journal->submit([job]() {
+            journal->submit([job] {
                 try {
                     copy_asset(job->directory, job->copy);
                 } catch (const std::exception &error) {
@@ -439,7 +439,7 @@ struct recorder::impl {
         }
     }
 
-    void run_voice(const voice_job &job) {
+    void run_voice(const voice_job &job) const {
         const std::string path = voice_path(recording_directory, job.file);
 
         try {
@@ -579,7 +579,7 @@ void update_recording(core::state &game) {
         job->root = root;
         job->keep_directory = directory;
 
-        game.tasks->submit([job]() {
+        game.tasks->submit([job] {
             try {
                 prune_recordings(job->root, job->keep_directory);
             } catch (const std::exception &error) {

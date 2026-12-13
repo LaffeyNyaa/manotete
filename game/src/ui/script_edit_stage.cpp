@@ -67,282 +67,228 @@ const data::script_line *line_at(const data::script_document &script,
     return &script.scenes[scene].lines[line];
 }
 
-/** Stands in for the dialogue during a scene fade, so the box keeps its shape
-    on the mask instead of vanishing with the stage. */
-const data::script_line empty_line{};
-} // namespace
+/** What the stage should show this frame: the scene, line and map image. */
+struct stage_target {
+    std::size_t scene = 0;
+    std::size_t line_index = 0;
+    const data::script_line *line = nullptr;
+    const std::string *image = nullptr;
+};
 
-void draw_script_edit_stage(core::state &game) {
-    if (game.script_view == nullptr) {
-        return;
-    }
-
-    frame_state &frame = game.ui->frame();
-    script_state &state = *game.script_view;
-    data::script_document *script = current_script(game);
-
-    if (script == nullptr) {
-        return;
-    }
-
-    update_voice_preview(game, state, frame.dt);
-    update_preview_black(game, state, frame.dt);
-
-    const data::map *map = bound_map(game);
-    const bool preview = state.preview_active;
-
-    std::size_t target_scene = state.scene_index;
-    std::size_t target_line_index = state.line_index;
-    const data::script_line *target_line = nullptr;
-
+/** Moves the target onto the preview cursor while a preview runs. */
+void sync_preview_target(const data::script_document &script,
+                         const script_state &state, bool preview,
+                         stage_target &target) {
     if (preview && state.preview_line < state.preview_end) {
         flat_place place;
 
-        if (flat_line_location(*script, state.preview_line, place)) {
-            target_scene = place.scene;
-            target_line_index = place.line;
-            target_line = line_at(*script, place.scene, place.line);
-        }
-    } else if (!preview) {
-        target_line = line_at(*script, target_scene, target_line_index);
-    }
-
-    const data::script_scene_entry *target_scene_entry =
-        target_scene < script->scenes.size() ? &script->scenes[target_scene]
-                                             : nullptr;
-
-    const std::string *target_image = nullptr;
-
-    if (target_scene_entry != nullptr && map != nullptr &&
-        target_scene_entry->map_scene >= 0 &&
-        static_cast<std::size_t>(target_scene_entry->map_scene) <
-            map->scenes.size()) {
-        target_image = &map->scenes[static_cast<std::size_t>(
-                                        target_scene_entry->map_scene)]
-                            .image;
-    }
-
-    const std::string target_background =
-        target_image != nullptr ? *target_image : std::string();
-
-    if (preview && state.preview_typer_line != state.preview_line) {
-        state.preview_typer_line = state.preview_line;
-        state.preview_typer_frames = 0;
-        state.preview_delay_frames = 0;
-        state.preview_voice_frames = 0;
-
-        state.preview_typer.reset(
-            target_line != nullptr
-                ? engine::core::utf8_count(target_line->text.c_str())
-                : 0);
-    }
-
-    bool scene_changed = false;
-
-    if (state.stage_fade.phase == stage_fade_phase::None) {
-        if (preview) {
-            scene_changed = state.preview_shown_valid &&
-                            target_scene != state.preview_shown_scene;
-        } else {
-            scene_changed = state.stage_initialized &&
-                            (target_scene != state.stage_scene ||
-                             target_background != state.stage_background);
-        }
-    }
-
-    if (scene_changed) {
-        if (preview) {
-            start_stage_fade(state,
-                             {.scene = state.preview_shown_scene,
-                              .line = state.preview_shown_line},
-                             state.stage_background);
-        } else {
-            start_stage_fade(
-                state, {.scene = state.stage_scene, .line = state.stage_line},
-                state.stage_background);
-        }
-    }
-
-    const bool was_fading_in = state.stage_fade.phase == stage_fade_phase::In;
-
-    if (state.stage_fade.phase == stage_fade_phase::In) {
-        if (state.export_mode) {
-            ++state.stage_fade.frames;
-
-            state.stage_fade.alpha = std::min(
-                1.0f, static_cast<float>(state.stage_fade.frames) /
-                          static_cast<float>(pacing_frames(
-                              static_cast<double>(
-                                  play::stage_motion::scene_fade_seconds),
-                              state.export_frame_rate)));
-
-            if (state.stage_fade.frames >=
-                pacing_frames(
-                    static_cast<double>(play::stage_motion::scene_fade_seconds),
-                    state.export_frame_rate)) {
-                state.stage_fade.alpha = 1.0f;
-                state.stage_fade.phase = stage_fade_phase::Out;
-                state.stage_fade.frames = 0;
-            }
-        } else {
-            state.stage_fade.alpha +=
-                frame.dt / play::stage_motion::scene_fade_seconds;
-
-            if (state.stage_fade.alpha >= 1.0f) {
-                state.stage_fade.alpha = 1.0f;
-                state.stage_fade.phase = stage_fade_phase::Out;
-            }
-        }
-    } else if (state.stage_fade.phase == stage_fade_phase::Out) {
-        if (state.export_mode) {
-            ++state.stage_fade.frames;
-
-            state.stage_fade.alpha = std::max(
-                0.0f,
-                1.0f - static_cast<float>(state.stage_fade.frames) /
-                           static_cast<float>(pacing_frames(
-                               static_cast<double>(
-                                   play::stage_motion::scene_fade_seconds),
-                               state.export_frame_rate)));
-
-            if (state.stage_fade.frames >=
-                pacing_frames(
-                    static_cast<double>(play::stage_motion::scene_fade_seconds),
-                    state.export_frame_rate)) {
-                state.stage_fade.alpha = 0.0f;
-                state.stage_fade.phase = stage_fade_phase::None;
-                state.stage_fade.frames = 0;
-            }
-        } else {
-            state.stage_fade.alpha -=
-                frame.dt / play::stage_motion::scene_fade_seconds;
-
-            if (state.stage_fade.alpha <= 0.0f) {
-                state.stage_fade.alpha = 0.0f;
-                state.stage_fade.phase = stage_fade_phase::None;
-            }
-        }
-    }
-
-    const bool committed =
-        was_fading_in && state.stage_fade.phase == stage_fade_phase::Out;
-
-    if (committed) {
-        if (preview) {
-            state.preview_shown_scene = target_scene;
-            state.preview_shown_line = target_line_index;
-            state.preview_shown_valid = true;
-        } else {
-            state.stage_scene = target_scene;
-            state.stage_line = target_line_index;
+        if (flat_line_location(script, state.preview_line, place)) {
+            target.scene = place.scene;
+            target.line_index = place.line;
+            target.line = line_at(script, place.scene, place.line);
         }
 
-        state.stage_background = target_background;
-        state.stage_initialized = true;
-    }
-
-    const bool fade_active = state.stage_fade.phase != stage_fade_phase::None;
-    const bool draw_old = state.stage_fade.phase == stage_fade_phase::In;
-
-    const data::script_line *draw_line = target_line;
-    const std::string *draw_image = target_image;
-
-    if (draw_old) {
-        const std::size_t draw_scene = state.stage_fade.scene;
-        const std::size_t draw_line_index = state.stage_fade.line;
-
-        if (draw_scene != SIZE_MAX && draw_line_index != SIZE_MAX) {
-            draw_line = line_at(*script, draw_scene, draw_line_index);
-        } else {
-            draw_line = nullptr;
-        }
-
-        draw_image = &state.stage_fade.background;
-    }
-
-    draw_stage_background(game, frame, state, draw_image);
-
-    const float sprite_opacity =
-        fade_active ? 1.0f - state.stage_fade.alpha : 1.0f;
-
-    draw_stage_sprites(game, frame, state, draw_line, sprite_opacity);
-
-    if (fade_active && state.stage_fade.alpha > 0.0f) {
-        const engine::ui::rect screen{.x = 0.0f,
-                                      .y = 0.0f,
-                                      .w = static_cast<float>(frame.dp_width),
-                                      .h = static_cast<float>(frame.dp_height)};
-
-        frame.draw->fill(
-            screen,
-            engine::ui::color{
-                .r = 0,
-                .g = 0,
-                .b = 0,
-                .a = static_cast<std::uint8_t>(
-                    std::clamp(state.stage_fade.alpha, 0.0f, 1.0f) * 255.0f)});
-    }
-
-    if (!fade_active && (state.dialogue_scroll_scene != target_scene ||
-                         state.dialogue_scroll_line != target_line_index)) {
-        state.dialogue_scroll_scene = target_scene;
-        state.dialogue_scroll_line = target_line_index;
-
-        engine::ui::widget_state &scroll =
-            frame.state(engine::ui::widget_key("script-dialogue-scroll"));
-
-        scroll.scroll = 0.0f;
-        scroll.scroll_shown = 0.0f;
-    }
-
-    draw_script_dialogue(game, frame, fade_active ? &empty_line : target_line,
-                         preview && !fade_active ? &state.preview_typer
-                                                 : nullptr);
-
-    if (preview) {
-        if (!fade_active) {
-            state.preview_shown_scene = target_scene;
-            state.preview_shown_line = target_line_index;
-            state.preview_shown_valid = true;
-            state.stage_background = target_background;
-            state.stage_initialized = true;
-        }
-    } else if (!fade_active) {
-        state.stage_scene = target_scene;
-        state.stage_line = target_line_index;
-        state.stage_background = target_background;
-        state.stage_initialized = true;
-    }
-
-    if (!preview || fade_active || state.black.blocking()) {
         return;
     }
 
+    if (!preview) {
+        target.line = line_at(script, target.scene, target.line_index);
+    }
+}
+
+/** The map scene image the target resolves to, if the map has one. */
+const std::string *target_image(const data::map *map,
+                                const data::script_document &script,
+                                std::size_t scene) {
+    if (scene >= script.scenes.size()) {
+        return nullptr;
+    }
+
+    const data::script_scene_entry &entry = script.scenes[scene];
+
+    if (map == nullptr || entry.map_scene < 0 ||
+        static_cast<std::size_t>(entry.map_scene) >= map->scenes.size()) {
+        return nullptr;
+    }
+
+    return &map->scenes[static_cast<std::size_t>(entry.map_scene)].image;
+}
+
+/** Starts the cross-fade when the scene or background shown has changed. */
+void begin_stage_fade_if_changed(script_state &state, bool preview,
+                                 const stage_target &target,
+                                 const std::string &background) {
+    if (state.stage_fade.phase != stage_fade_phase::None) {
+        return;
+    }
+
+    bool changed = false;
+
+    if (preview) {
+        changed = state.preview_shown_valid &&
+                  target.scene != state.preview_shown_scene;
+    } else {
+        changed =
+            state.stage_initialized && (target.scene != state.stage_scene ||
+                                        background != state.stage_background);
+    }
+
+    if (!changed) {
+        return;
+    }
+
+    if (preview) {
+        start_stage_fade(state,
+                         {
+                             .scene = state.preview_shown_scene,
+                             .line = state.preview_shown_line,
+                         },
+                         state.stage_background);
+    } else {
+        start_stage_fade(state,
+                         {.scene = state.stage_scene, .line = state.stage_line},
+                         state.stage_background);
+    }
+}
+
+/** Walks the fade in export frames instead of wall time. */
+void advance_export_fade(script_state &state, bool fading_in) {
+    const int limit = pacing_frames(
+        static_cast<double>(play::stage_motion::scene_fade_seconds),
+        state.export_frame_rate);
+
+    ++state.stage_fade.frames;
+
+    const float progress =
+        static_cast<float>(state.stage_fade.frames) / static_cast<float>(limit);
+
+    if (fading_in) {
+        state.stage_fade.alpha = std::min(1.0f, progress);
+
+        if (state.stage_fade.frames >= limit) {
+            state.stage_fade.alpha = 1.0f;
+            state.stage_fade.phase = stage_fade_phase::Out;
+            state.stage_fade.frames = 0;
+        }
+
+        return;
+    }
+
+    state.stage_fade.alpha = std::max(0.0f, 1.0f - progress);
+
+    if (state.stage_fade.frames >= limit) {
+        state.stage_fade.alpha = 0.0f;
+        state.stage_fade.phase = stage_fade_phase::None;
+        state.stage_fade.frames = 0;
+    }
+}
+
+/** Advances the stage cross-fade one frame. */
+void advance_stage_fade(script_state &state, float dt) {
+    const bool fading_in = state.stage_fade.phase == stage_fade_phase::In;
+
+    if (!fading_in && state.stage_fade.phase != stage_fade_phase::Out) {
+        return;
+    }
+
+    if (state.export_mode) {
+        advance_export_fade(state, fading_in);
+        return;
+    }
+
+    if (fading_in) {
+        state.stage_fade.alpha += dt / play::stage_motion::scene_fade_seconds;
+
+        if (state.stage_fade.alpha >= 1.0f) {
+            state.stage_fade.alpha = 1.0f;
+            state.stage_fade.phase = stage_fade_phase::Out;
+        }
+
+        return;
+    }
+
+    state.stage_fade.alpha -= dt / play::stage_motion::scene_fade_seconds;
+
+    if (state.stage_fade.alpha <= 0.0f) {
+        state.stage_fade.alpha = 0.0f;
+        state.stage_fade.phase = stage_fade_phase::None;
+    }
+}
+
+/** Makes the current target the scene and line the stage shows. */
+void commit_shown_stage(script_state &state, bool preview,
+                        const stage_target &target,
+                        const std::string &background) {
+    if (preview) {
+        state.preview_shown_scene = target.scene;
+        state.preview_shown_line = target.line_index;
+        state.preview_shown_valid = true;
+    } else {
+        state.stage_scene = target.scene;
+        state.stage_line = target.line_index;
+    }
+
+    state.stage_background = background;
+    state.stage_initialized = true;
+}
+
+/** A new dialogue line restarts the scroll of its box. */
+void reset_dialogue_scroll(frame_state &frame, script_state &state,
+                           bool fade_active, const stage_target &target) {
+    if (fade_active) {
+        return;
+    }
+
+    if (state.dialogue_scroll_scene == target.scene &&
+        state.dialogue_scroll_line == target.line_index) {
+        return;
+    }
+
+    state.dialogue_scroll_scene = target.scene;
+    state.dialogue_scroll_line = target.line_index;
+
+    engine::ui::widget_state &scroll =
+        frame.state(engine::ui::widget_key("script-dialogue-scroll"));
+
+    scroll.scroll = 0.0f;
+    scroll.scroll_shown = 0.0f;
+}
+
+/** In export the typewriter runs on a frame budget instead of time. */
+void advance_preview_typing(script_state &state, const stage_target &target) {
+    if (!state.export_mode) {
+        return;
+    }
+
+    ++state.preview_typer_frames;
+
+    const int characters = target.line == nullptr
+                               ? 0
+                               : static_cast<int>(engine::core::utf8_count(
+                                     target.line->text.c_str()));
+
+    const int typing_frames =
+        std::max(1, static_cast<int>(std::ceil(static_cast<double>(characters) *
+                                               state.export_frame_rate /
+                                               video::export_typing_speed)));
+
+    if (state.preview_typer_frames >= typing_frames) {
+        state.preview_typer.finish();
+    }
+}
+
+/** Drives the auto-advance of the script preview once it may run. */
+void run_preview_flow(core::state &game, frame_state &frame,
+                      script_state &state, const data::map *map,
+                      const stage_target &target) {
     if (state.preview_line < state.preview_end &&
         state.played_token != state.preview_line) {
         state.played_token = state.preview_line;
-        start_preview_line(game, state, map, target_scene, target_line);
+        start_preview_line(game, state, map, target.scene, target.line);
     }
 
     state.preview_typer.advance(frame.dt);
-
-    if (state.export_mode) {
-        ++state.preview_typer_frames;
-
-        const int characters = target_line != nullptr
-                                   ? static_cast<int>(engine::core::utf8_count(
-                                         target_line->text.c_str()))
-                                   : 0;
-
-        const int typing_frames = std::max(
-            1, static_cast<int>(std::ceil(static_cast<double>(characters) *
-                                          state.export_frame_rate /
-                                          video::export_typing_speed)));
-
-        if (state.preview_typer_frames >= typing_frames) {
-            state.preview_typer.finish();
-        }
-    }
+    advance_preview_typing(state, target);
 
     if (state.voice_mode == voice_preview_mode::Line) {
         if (state.voice_pending || !state.voice_finished ||
@@ -376,5 +322,125 @@ void draw_script_edit_stage(core::state &game) {
     if (state.preview_timer >= preview_auto_delay) {
         advance_script_preview(game);
     }
+}
+
+/** Stands in for the dialogue during a scene fade, so the box keeps its shape
+    on the mask instead of vanishing with the stage. */
+const data::script_line empty_line{};
+} // namespace
+
+void draw_script_edit_stage(core::state &game) {
+    if (game.script_view == nullptr) {
+        return;
+    }
+
+    frame_state &frame = game.ui->frame();
+    script_state &state = *game.script_view;
+    data::script_document *script = current_script(game);
+
+    if (script == nullptr) {
+        return;
+    }
+
+    update_voice_preview(game, state, frame.dt);
+    update_preview_black(game, state, frame.dt);
+
+    const data::map *map = bound_map(game);
+    const bool preview = state.preview_active;
+
+    stage_target target{
+        .scene = state.scene_index,
+        .line_index = state.line_index,
+    };
+
+    sync_preview_target(*script, state, preview, target);
+
+    target.image = target_image(map, *script, target.scene);
+
+    const std::string target_background =
+        target.image != nullptr ? *target.image : std::string();
+
+    if (preview && state.preview_typer_line != state.preview_line) {
+        state.preview_typer_line = state.preview_line;
+        state.preview_typer_frames = 0;
+        state.preview_delay_frames = 0;
+        state.preview_voice_frames = 0;
+
+        state.preview_typer.reset(
+            target.line != nullptr
+                ? engine::core::utf8_count(target.line->text.c_str())
+                : 0);
+    }
+
+    begin_stage_fade_if_changed(state, preview, target, target_background);
+
+    const bool was_fading_in = state.stage_fade.phase == stage_fade_phase::In;
+
+    advance_stage_fade(state, frame.dt);
+
+    const bool committed =
+        was_fading_in && state.stage_fade.phase == stage_fade_phase::Out;
+
+    if (committed) {
+        commit_shown_stage(state, preview, target, target_background);
+    }
+
+    const bool fade_active = state.stage_fade.phase != stage_fade_phase::None;
+
+    const data::script_line *draw_line = target.line;
+    const std::string *draw_image = target.image;
+
+    if (state.stage_fade.phase == stage_fade_phase::In) {
+        const std::size_t fade_scene = state.stage_fade.scene;
+        const std::size_t fade_line = state.stage_fade.line;
+
+        draw_line = fade_scene != SIZE_MAX && fade_line != SIZE_MAX
+                        ? line_at(*script, fade_scene, fade_line)
+                        : nullptr;
+
+        draw_image = &state.stage_fade.background;
+    }
+
+    draw_stage_background(game, frame, state, draw_image);
+
+    const float sprite_opacity =
+        fade_active ? 1.0f - state.stage_fade.alpha : 1.0f;
+
+    draw_stage_sprites(game, frame, state, draw_line, sprite_opacity);
+
+    if (fade_active && state.stage_fade.alpha > 0.0f) {
+        const engine::ui::rect screen{
+            .x = 0.0f,
+            .y = 0.0f,
+            .w = static_cast<float>(frame.dp_width),
+            .h = static_cast<float>(frame.dp_height),
+        };
+
+        frame.draw->fill(
+            screen,
+            engine::ui::color{
+                .r = 0,
+                .g = 0,
+                .b = 0,
+                .a = static_cast<std::uint8_t>(
+                    std::clamp(state.stage_fade.alpha, 0.0f, 1.0f) * 255.0f),
+            });
+    }
+
+    reset_dialogue_scroll(frame, state, fade_active, target);
+
+    draw_script_dialogue(game, frame, fade_active ? &empty_line : target.line,
+                         preview && !fade_active ? &state.preview_typer
+                                                 : nullptr);
+
+    if (!fade_active) {
+        commit_shown_stage(state, preview, target, target_background);
+    }
+
+    if (!preview || fade_active || state.black.blocking()) {
+        return;
+    }
+
+    run_preview_flow(game, frame, state, map, target);
 }
 } // namespace manotete::game::ui::script_edit

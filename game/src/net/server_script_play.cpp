@@ -114,6 +114,109 @@ std::uint32_t playback_speaker(std::vector<play::character> &speakers,
     return static_cast<std::uint32_t>(speakers.size() - 1);
 }
 
+/** The whole cast indexed by id, resolved once per playback: every line draws
+    from the same library, so a line costs a lookup, not a scan. */
+using character_cast =
+    std::unordered_map<std::string_view, const data::character *>;
+
+/** The character a line speaks as: its own speaker first, otherwise the first
+    actor on the line the library knows. */
+const data::character *resolve_speaker(const character_cast &cast,
+                                       const data::script_line &line) {
+    if (const auto found = cast.find(line.speaker); found != cast.end()) {
+        return found->second;
+    }
+
+    for (const data::script_actor &actor : line.actors) {
+        if (const auto found = cast.find(actor.character_id);
+            found != cast.end()) {
+            return found->second;
+        }
+    }
+
+    return nullptr;
+}
+
+/** One actor entry resolved against the library; nothing when the character
+    was deleted since the script was written. */
+std::optional<server_script_actor>
+flatten_actor(const character_cast &cast, const data::script_actor &actor) {
+    const auto found = cast.find(actor.character_id);
+
+    if (found == cast.end()) {
+        return std::nullopt;
+    }
+
+    const data::character &owner = *found->second;
+
+    server_script_actor staged_actor;
+    staged_actor.humanoid = owner.humanoid;
+
+    staged_actor.position =
+        static_cast<std::uint32_t>(std::clamp(actor.position, 0, 2));
+
+    for (const data::expression &expression_data : owner.expressions) {
+        if (expression_data.name == actor.expression ||
+            expression_data.sprite == actor.expression) {
+            staged_actor.sprite = expression_data.sprite;
+            break;
+        }
+    }
+
+    return staged_actor;
+}
+
+/** The floor image the bound map shows for a script scene, empty when the
+    script binds no map or the scene index went stale. */
+std::string scene_background(const data::map *bound_map, int map_scene) {
+    if (bound_map == nullptr || map_scene < 0 ||
+        static_cast<std::size_t>(map_scene) >= bound_map->scenes.size()) {
+        return std::string{};
+    }
+
+    return bound_map->scenes[static_cast<std::size_t>(map_scene)].image;
+}
+
+/** One line in broadcast form: text, voice, music slot, speaker identity and
+    resolved cast. */
+server_script_line flatten_line(const server_state &state, bool same_map,
+                                const std::vector<std::size_t> &playlist,
+                                const character_cast &cast,
+                                const std::string &background,
+                                const data::script_line &line,
+                                std::vector<play::character> &speakers) {
+    const data::store &store = *state.owner->game->data;
+
+    server_script_line staged;
+
+    staged.background = background;
+    staged.text = line.text;
+    staged.speech = line.spoken_text;
+    staged.voice = line.voice_ready ? line.voice : std::string{};
+
+    staged.music = script_music_slot(state, same_map, playlist, line.music_id);
+
+    staged.tone = line.tone;
+
+    const data::character *speaker = resolve_speaker(cast, line);
+
+    if (speaker != nullptr) {
+        staged.name = speaker->name;
+        staged.color = speaker->color;
+        staged.speaker = playback_speaker(speakers, store, *speaker);
+        staged.has_speaker = true;
+    }
+
+    for (const data::script_actor &actor : line.actors) {
+        if (std::optional<server_script_actor> staged_actor =
+                flatten_actor(cast, actor)) {
+            staged.actors.push_back(std::move(*staged_actor));
+        }
+    }
+
+    return staged;
+}
+
 /** Flattens every line of one document into the form a playback broadcasts, so
     the script itself is no longer needed once the playback starts. The cast
     the lines speak with lands in `speakers`, indexed by each line. */
@@ -124,19 +227,11 @@ flatten_script(const server_state &state, const data::script_document &script,
     const data::store &store = *state.owner->game->data;
     std::vector<server_script_line> lines;
 
-    /** Resolved once per playback: every line draws from the same library, so
-        a line costs a lookup, not a scan of the whole cast. */
-    std::unordered_map<std::string_view, const data::character *> cast;
+    character_cast cast;
 
     for (const data::character &character_data : store.characters()) {
         cast.emplace(character_data.id, &character_data);
     }
-
-    const auto find_character =
-        [&cast](std::string_view id) -> const data::character * {
-        const auto found = cast.find(id);
-        return found != cast.end() ? found->second : nullptr;
-    };
 
     const bool same_map =
         bound_map != nullptr && state.owner->map.id == bound_map->id;
@@ -146,76 +241,12 @@ flatten_script(const server_state &state, const data::script_document &script,
                  : std::vector<std::size_t>{};
 
     for (const data::script_scene_entry &entry : script.scenes) {
-        std::string background;
-
-        if (bound_map != nullptr && entry.map_scene >= 0 &&
-            static_cast<std::size_t>(entry.map_scene) <
-                bound_map->scenes.size()) {
-            background =
-                bound_map->scenes[static_cast<std::size_t>(entry.map_scene)]
-                    .image;
-        }
+        const std::string background =
+            scene_background(bound_map, entry.map_scene);
 
         for (const data::script_line &line : entry.lines) {
-            server_script_line staged;
-
-            staged.background = background;
-            staged.text = line.text;
-            staged.speech = line.spoken_text;
-            staged.voice = line.voice_ready ? line.voice : std::string{};
-
-            staged.music =
-                script_music_slot(state, same_map, playlist, line.music_id);
-
-            staged.tone = line.tone;
-
-            const data::character *speaker = find_character(line.speaker);
-
-            if (speaker == nullptr) {
-                for (const data::script_actor &actor : line.actors) {
-                    speaker = find_character(actor.character_id);
-
-                    if (speaker != nullptr) {
-                        break;
-                    }
-                }
-            }
-
-            if (speaker != nullptr) {
-                staged.name = speaker->name;
-                staged.color = speaker->color;
-                staged.speaker = playback_speaker(speakers, store, *speaker);
-                staged.has_speaker = true;
-            }
-
-            for (const data::script_actor &actor : line.actors) {
-                const data::character *owner =
-                    find_character(actor.character_id);
-
-                if (owner == nullptr) {
-                    continue;
-                }
-
-                server_script_actor staged_actor;
-
-                staged_actor.humanoid = owner->humanoid;
-
-                staged_actor.position = static_cast<std::uint32_t>(
-                    std::clamp(actor.position, 0, 2));
-
-                for (const data::expression &expression_data :
-                     owner->expressions) {
-                    if (expression_data.name == actor.expression ||
-                        expression_data.sprite == actor.expression) {
-                        staged_actor.sprite = expression_data.sprite;
-                        break;
-                    }
-                }
-
-                staged.actors.push_back(std::move(staged_actor));
-            }
-
-            lines.push_back(std::move(staged));
+            lines.push_back(flatten_line(state, same_map, playlist, cast,
+                                         background, line, speakers));
         }
     }
 
@@ -317,11 +348,12 @@ void stage_line(server_state &state) {
         message.utterance = playback.utterance;
     } else if (line.has_speaker && !line.text.empty() &&
                state.owner->voice_synthesis && state.owner->voice != nullptr &&
-               assets::voice_source_available(
-                   {.provider = state.owner->voice_backend.online.tts_provider,
-                    .sample = playback.speakers[line.speaker].voice,
-                    .reference_id =
-                        playback.speakers[line.speaker].fish_audio_voice})) {
+               assets::voice_source_available({
+                   .provider = state.owner->voice_backend.online.tts_provider,
+                   .sample = playback.speakers[line.speaker].voice,
+                   .reference_id =
+                       playback.speakers[line.speaker].fish_audio_voice,
+               })) {
         const std::string &speech =
             line.speech.empty() ? line.text : line.speech;
 
@@ -346,7 +378,8 @@ void stage_line(server_state &state) {
         const server_detail::voice_stream_id line_id{
             .utterance = playback.utterance,
             .speaker = playback.voice_speaker,
-            .scene = static_cast<std::int32_t>(playback.voice_scene)};
+            .scene = static_cast<std::int32_t>(playback.voice_scene),
+        };
 
         if (!line.voice.empty()) {
             server_detail::start_preset_voice(

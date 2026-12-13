@@ -265,10 +265,11 @@ struct server_voice_stream {
 struct server_state {
     server_state(session &session, const boot_digests &digests);
 
-    void send(std::uint32_t peer, msg type, const void *data, std::size_t size);
+    void send(std::uint32_t peer, msg type, const void *data,
+              std::size_t size) const;
 
     void send_bulk(std::uint32_t peer, msg type, const void *data,
-                   std::size_t size);
+                   std::size_t size) const;
 
     void broadcast(msg type, const void *data, std::size_t size,
                    bool ingame_only);
@@ -307,13 +308,13 @@ struct server_state {
 
     /** Records a transfer the room just queued for a peer, so the peer's
         repeat need inside the grace window is recognized. */
-    void remember_transfer(server_peer &peer, const std::uint8_t *hash,
-                           std::uint64_t now);
+    static void remember_transfer(server_peer &peer, const std::uint8_t *hash,
+                                  std::uint64_t now);
 
     /** Whether the room already queued this file for the peer inside the grace
         window. */
-    bool transfer_recent(const server_peer &peer, const std::uint8_t *hash,
-                         std::uint64_t now) const;
+    static bool transfer_recent(const server_peer &peer,
+                                const std::uint8_t *hash, std::uint64_t now);
 
     /** Drops resources nothing references any more; a room that synced files
         whose providers left must not hold every entry forever. Called only at

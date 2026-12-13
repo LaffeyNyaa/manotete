@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <string>
+#include <tuple>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -37,12 +38,13 @@ std::string export_level(const level_ref &spec, const std::string &package) {
     level.scene_add("hall", {.position = {1.0f, 2.0f, 3.0f}, .yaw = 0.5f});
     level.scenes[0].image = "maps/" + spec.name + "/hall.webp";
 
-    level.music_add(
-        music_track{.id = "theme",
-                    .name = "Theme",
-                    .rel = "maps/" + spec.name + "/music/theme.ogg"});
+    level.music_add(music_track{
+        .id = "theme",
+        .name = "Theme",
+        .rel = "maps/" + spec.name + "/music/theme.ogg",
+    });
 
-    source.map_save(level);
+    std::ignore = source.map_save(level);
     write_file(source.path(level.thumbnail), "thumbnail");
     write_file(source.path(level.scenes[0].image), "scene");
     write_file(source.path(level.musics.back().rel), "music");
@@ -58,7 +60,7 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
     std::string imported;
 
     SECTION("a map package carries its scene, music and thumbnail") {
-        const std::string dir = source_temp.path();
+        const std::string &dir = source_temp.path();
 
         const std::string path =
             export_level({.directory = dir, .name = "Sunset Hall"},
@@ -92,7 +94,7 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
         greeting->name = "hello";
         greeting->text = "hi";
         greeting->voice = "characters/Alice/presets/hello.mp3";
-        source.character_save(actor);
+        std::ignore = source.character_save(actor);
         write_file(source.path(actor.voice), "voice");
         write_file(source.path(actor.presets[0].voice), "preset");
         REQUIRE(export_character(source, actor, path).ok);
@@ -109,7 +111,7 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
     }
 
     SECTION("import refuses a conflict unless overwrite is asked") {
-        const std::string dir = source_temp.path();
+        const std::string &dir = source_temp.path();
 
         const std::string path = export_level(
             {.directory = dir, .name = "New Hall"}, dir + "/new.manotetemap");

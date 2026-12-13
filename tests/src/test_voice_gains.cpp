@@ -57,8 +57,10 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     }
 
     SECTION("a source at or beyond the maximum distance is silent") {
-        for (const position source : {make_position(5.0f, 0.0f, 0.0f),
-                                      make_position(8.0f, 0.0f, 0.0f)}) {
+        for (const position source : {
+                 make_position(5.0f, 0.0f, 0.0f),
+                 make_position(8.0f, 0.0f, 0.0f),
+             }) {
             const voice_gains g = compute_voice_gains(
                 source, {.position = listener, .yaw = 0.0f}, 1.0f);
 
@@ -74,8 +76,10 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
         REQUIRE_FALSE(voice_floor_blocked(make_position(0.0f, 2.9f, 0.0f),
                                           make_position(0.0f, 2.1f, 0.0f)));
 
-        for (const position source : {make_position(0.0f, 3.0f, 0.0f),
-                                      make_position(0.0f, -3.0f, 0.0f)}) {
+        for (const position source : {
+                 make_position(0.0f, 3.0f, 0.0f),
+                 make_position(0.0f, -3.0f, 0.0f),
+             }) {
             const voice_gains g = compute_voice_gains(
                 source, {.position = listener, .yaw = 0.0f}, 1.0f);
 

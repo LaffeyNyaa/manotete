@@ -35,9 +35,11 @@ text_row_position pointer_position(text_engine &engine,
         layout, {.first_top = content.y - scroll_shown, .row_step = row_step},
         at.y);
 
-    return {.row = row,
-            .column =
-                engine.caret_index(layout.lines[row], style, at.x - content.x)};
+    return {
+        .row = row,
+        .column =
+            engine.caret_index(layout.lines[row], style, at.x - content.x),
+    };
 }
 
 std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
@@ -50,6 +52,57 @@ std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
     return text_offset_at(layout, run, position.row, position.column);
 }
 
+namespace {
+template <class Stop>
+std::pair<std::size_t, std::size_t> scan_run(std::string_view line,
+                                             std::size_t probe, Stop stop) {
+    std::size_t begin = probe;
+    std::size_t end = probe;
+
+    while (begin > 0) {
+        const std::size_t previous = utf8_previous(line, begin);
+
+        if (stop(utf8_decode(line, previous).code)) {
+            break;
+        }
+
+        begin = previous;
+    }
+
+    while (end < line.size()) {
+        const utf8_codepoint decoded = utf8_decode(line, end);
+
+        if (stop(decoded.code)) {
+            break;
+        }
+
+        end += decoded.length;
+    }
+
+    return {begin, end};
+}
+
+// A wide glyph is its own word; a space groups the run of spaces; otherwise the
+// word extends until a space or wide glyph bounds it.
+std::pair<std::size_t, std::size_t> word_bounds(std::string_view line,
+                                                std::size_t probe) {
+    const utf8_codepoint clicked = utf8_decode(line, probe);
+
+    if (is_wide(clicked.code)) {
+        return {probe, probe + clicked.length};
+    }
+
+    if (clicked.code == 0x20u) {
+        return scan_run(line, probe,
+                        [](char32_t code) { return code != 0x20u; });
+    }
+
+    return scan_run(line, probe, [](char32_t code) {
+        return code == 0x20u || is_wide(static_cast<std::uint32_t>(code));
+    });
+}
+} // namespace
+
 std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
                                             std::string_view run,
                                             const text_row_position &position) {
@@ -60,62 +113,11 @@ std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
         return {empty, empty};
     }
 
-    std::size_t probe = position.column < line.size()
-                            ? position.column
-                            : utf8_previous(line, line.size());
+    const std::size_t probe = position.column < line.size()
+                                  ? position.column
+                                  : utf8_previous(line, line.size());
 
-    std::size_t begin = probe;
-    std::size_t end = probe;
-
-    const utf8_codepoint clicked = utf8_decode(line, probe);
-
-    const auto separated = [](char32_t code) {
-        return code == 0x20u || is_wide(static_cast<std::uint32_t>(code));
-    };
-
-    if (is_wide(clicked.code)) {
-        end += clicked.length;
-    } else if (clicked.code == 0x20u) {
-        while (begin > 0) {
-            const std::size_t previous = utf8_previous(line, begin);
-
-            if (utf8_decode(line, previous).code != 0x20u) {
-                break;
-            }
-
-            begin = previous;
-        }
-
-        while (end < line.size()) {
-            const utf8_codepoint decoded = utf8_decode(line, end);
-
-            if (decoded.code != 0x20u) {
-                break;
-            }
-
-            end += decoded.length;
-        }
-    } else {
-        while (begin > 0) {
-            const std::size_t previous = utf8_previous(line, begin);
-
-            if (separated(utf8_decode(line, previous).code)) {
-                break;
-            }
-
-            begin = previous;
-        }
-
-        while (end < line.size()) {
-            const utf8_codepoint decoded = utf8_decode(line, end);
-
-            if (separated(decoded.code)) {
-                break;
-            }
-
-            end += decoded.length;
-        }
-    }
+    const auto [begin, end] = word_bounds(line, probe);
 
     return {text_offset_at(layout, run, position.row, begin),
             text_offset_at(layout, run, position.row, end)};
@@ -130,7 +132,7 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
         engine.caret_offset(layout.lines[position.row], style, position.column);
 
     const float top =
-        grid.first_top + static_cast<float>(position.row) * grid.row_step;
+        grid.first_top + (static_cast<float>(position.row) * grid.row_step);
 
     return {.row = position.row, .column = position.column, .x = x, .top = top};
 }

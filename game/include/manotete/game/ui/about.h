@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "manotete/game/ui/state.h"
@@ -11,7 +12,7 @@ struct state;
 namespace manotete::game::ui {
 /** Tracks whether the license pane is fading to or from the painted document,
     so the text is swapped only while the pane is invisible. */
-enum class about_document_phase { None, Out, In };
+enum class about_document_phase : std::uint8_t { None, Out, In };
 
 /** The pane dissolves with the recording manager's details-pane cadence. */
 inline constexpr float about_document_fade_in_seconds = 0.25f;
@@ -29,9 +30,11 @@ struct about_state {
 
     about_document_phase document_phase = about_document_phase::None;
 
-    fade document_fade{.current = 1.0f,
-                       .target = 1.0f,
-                       .speed = 1.0f / about_document_fade_in_seconds};
+    fade document_fade{
+        .current = 1.0f,
+        .target = 1.0f,
+        .speed = 1.0f / about_document_fade_in_seconds,
+    };
 
     /** The text of `document`, reflowed and folded for the pane. */
     std::string document_text;

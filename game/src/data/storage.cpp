@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -68,6 +69,154 @@ map reset_map(std::string_view id) {
     return map_data;
 }
 
+void read_field_text(const json &root, std::string_view key,
+                     std::string &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_string()) {
+        target = it->get<std::string>();
+    }
+}
+
+void read_field_flag(const json &root, std::string_view key, bool &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_boolean()) {
+        target = it->get<bool>();
+    }
+}
+
+void read_field_number(const json &root, std::string_view key, int &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_number()) {
+        target = it->get<int>();
+    }
+}
+
+void read_field_number(const json &root, std::string_view key, float &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_number()) {
+        target = static_cast<float>(it->get<double>());
+    }
+}
+
+void parse_color(const json &root, character &character_data) {
+    const auto it = root.find("color");
+
+    if (it == root.end() || !it->is_array() || it->size() != 3) {
+        return;
+    }
+
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+        const json &value = (*it)[channel];
+
+        if (value.is_number()) {
+            const int component = static_cast<int>(value.get<double>());
+
+            character_data.color[channel] =
+                static_cast<std::uint8_t>(std::clamp(component, 0, 255));
+        }
+    }
+}
+
+void parse_expressions(const json &root, character &character_data) {
+    const auto it = root.find("expressions");
+
+    if (it == root.end() || !it->is_array()) {
+        return;
+    }
+
+    for (const json &item : *it) {
+        if (!item.is_object()) {
+            continue;
+        }
+
+        const auto expression_name = item.find("name");
+        const auto sprite = item.find("sprite");
+
+        if (expression_name == item.end() || !expression_name->is_string() ||
+            sprite == item.end() || !sprite->is_string()) {
+            continue;
+        }
+
+        character_data.expression_add(expression_name->get<std::string>(),
+                                      sprite->get<std::string>());
+    }
+}
+
+void parse_terms(const json &root, character &character_data) {
+    const auto it = root.find("terms");
+
+    if (it == root.end() || !it->is_array()) {
+        return;
+    }
+
+    for (const json &item : *it) {
+        if (!item.is_object()) {
+            continue;
+        }
+
+        const auto source = item.find("source");
+        const auto target = item.find("target");
+
+        if (source == item.end() || !source->is_string() ||
+            target == item.end() || !target->is_string()) {
+            continue;
+        }
+
+        term *term_data = character_data.term_add();
+
+        if (term_data == nullptr) {
+            break;
+        }
+
+        term_data->source = source->get<std::string>();
+        term_data->target = target->get<std::string>();
+    }
+}
+
+void parse_presets(const json &root, character &character_data) {
+    const auto it = root.find("presets");
+
+    if (it == root.end() || !it->is_array()) {
+        return;
+    }
+
+    for (const json &item : *it) {
+        if (!item.is_object()) {
+            continue;
+        }
+
+        const auto preset_name = item.find("name");
+        const auto text = item.find("text");
+
+        if (preset_name == item.end() || !preset_name->is_string() ||
+            text == item.end() || !text->is_string()) {
+            continue;
+        }
+
+        const std::string name = name_trim(preset_name->get<std::string>());
+        const std::string speech = text->get<std::string>();
+
+        if (name.empty() || name.size() > preset_name_capacity ||
+            name_trim(speech).empty() || speech.size() > preset_text_capacity) {
+            continue;
+        }
+
+        preset *preset_data = character_data.preset_add();
+
+        if (preset_data == nullptr) {
+            break;
+        }
+
+        preset_data->name = name;
+        preset_data->text = speech;
+        read_field_text(item, "voice", preset_data->voice);
+    }
+}
+
 /** The folder is the entity's id; a differing JSON id only marks paths that
     still carry the old prefix. */
 bool parse_character(const std::string &directory, std::string_view dir_id,
@@ -86,29 +235,9 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     character &character_data = out;
 
     std::string stored_id;
-
-    if (const auto it = root.find("id"); it != root.end() && it->is_string()) {
-        stored_id = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("name");
-        it != root.end() && it->is_string()) {
-        character_data.name = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("color");
-        it != root.end() && it->is_array() && it->size() == 3) {
-        for (std::size_t channel = 0; channel < 3; ++channel) {
-            const json &value = (*it)[channel];
-
-            if (value.is_number()) {
-                const int component = static_cast<int>(value.get<double>());
-
-                character_data.color[channel] =
-                    static_cast<std::uint8_t>(std::clamp(component, 0, 255));
-            }
-        }
-    }
+    read_field_text(root, "id", stored_id);
+    read_field_text(root, "name", character_data.name);
+    parse_color(root, character_data);
 
     if (const auto it = root.find("gender");
         it != root.end() && it->is_number()) {
@@ -116,10 +245,7 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
             static_cast<gender_kind>(std::clamp(it->get<int>(), 0, 2));
     }
 
-    if (const auto it = root.find("humanoid");
-        it != root.end() && it->is_boolean()) {
-        character_data.humanoid = it->get<bool>();
-    }
+    read_field_flag(root, "humanoid", character_data.humanoid);
 
     if (const auto it = root.find("tts_language");
         it != root.end() && it->is_number()) {
@@ -127,107 +253,12 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
             it->get<int>(), 0, static_cast<int>(tts_language::Count) - 1));
     }
 
-    if (const auto it = root.find("voice");
-        it != root.end() && it->is_string()) {
-        character_data.voice = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("fish_audio_voice");
-        it != root.end() && it->is_string()) {
-        character_data.fish_audio_voice = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("persona");
-        it != root.end() && it->is_string()) {
-        character_data.persona = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("expressions");
-        it != root.end() && it->is_array()) {
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto expression_name = item.find("name");
-            const auto sprite = item.find("sprite");
-
-            if (expression_name == item.end() ||
-                !expression_name->is_string() || sprite == item.end() ||
-                !sprite->is_string()) {
-                continue;
-            }
-
-            character_data.expression_add(expression_name->get<std::string>(),
-                                          sprite->get<std::string>());
-        }
-    }
-
-    if (const auto it = root.find("terms");
-        it != root.end() && it->is_array()) {
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto source = item.find("source");
-            const auto target = item.find("target");
-
-            if (source == item.end() || !source->is_string() ||
-                target == item.end() || !target->is_string()) {
-                continue;
-            }
-
-            term *term_data = character_data.term_add();
-
-            if (term_data == nullptr) {
-                break;
-            }
-
-            term_data->source = source->get<std::string>();
-            term_data->target = target->get<std::string>();
-        }
-    }
-
-    if (const auto it = root.find("presets");
-        it != root.end() && it->is_array()) {
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto preset_name = item.find("name");
-            const auto text = item.find("text");
-
-            if (preset_name == item.end() || !preset_name->is_string() ||
-                text == item.end() || !text->is_string()) {
-                continue;
-            }
-
-            const std::string name = name_trim(preset_name->get<std::string>());
-            const std::string speech = text->get<std::string>();
-
-            if (name.empty() || name.size() > preset_name_capacity ||
-                name_trim(speech).empty() ||
-                speech.size() > preset_text_capacity) {
-                continue;
-            }
-
-            preset *preset_data = character_data.preset_add();
-
-            if (preset_data == nullptr) {
-                break;
-            }
-
-            preset_data->name = name;
-            preset_data->text = speech;
-
-            if (const auto voice = item.find("voice");
-                voice != item.end() && voice->is_string()) {
-                preset_data->voice = voice->get<std::string>();
-            }
-        }
-    }
+    read_field_text(root, "voice", character_data.voice);
+    read_field_text(root, "fish_audio_voice", character_data.fish_audio_voice);
+    read_field_text(root, "persona", character_data.persona);
+    parse_expressions(root, character_data);
+    parse_terms(root, character_data);
+    parse_presets(root, character_data);
 
     if (!stored_id.empty() && stored_id != dir_id) {
         rewrite_character_paths(character_data,
@@ -237,6 +268,111 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     }
 
     return true;
+}
+
+/** An edge waits because a scene may name an adjacency to a scene that has
+    not been parsed yet; the pairs apply once every scene exists. */
+struct adjacency_edge {
+    std::size_t scene_index;
+    int other_index;
+};
+
+void parse_scene_entry(const json &item, map &map_data,
+                       std::vector<adjacency_edge> &edges) {
+    const auto scene_name = item.find("name");
+
+    const int scene_index = map_data.scene_add(
+        scene_name != item.end() && scene_name->is_string()
+            ? scene_name->get<std::string>()
+            : std::string(engine::i18n::tr(engine::i18n::key::labelScene)),
+        {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+
+    if (scene_index < 0) {
+        return;
+    }
+
+    scene &scene_data = map_data.scenes[static_cast<std::size_t>(scene_index)];
+
+    read_field_text(item, "image", scene_data.image);
+
+    if (const auto position = item.find("position"); position != item.end() &&
+                                                     position->is_array() &&
+                                                     position->size() == 3) {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            const json &value = (*position)[axis];
+
+            scene_data.position[axis] =
+                value.is_number() ? static_cast<float>(value.get<double>())
+                                  : 0.0f;
+        }
+    }
+
+    read_field_number(item, "yaw", scene_data.yaw);
+    read_field_flag(item, "indoor_echo", scene_data.indoor_echo);
+    read_field_text(item, "music_id", scene_data.music_id);
+
+    const auto adjacent = item.find("adjacent");
+
+    if (adjacent == item.end() || !adjacent->is_array()) {
+        return;
+    }
+
+    for (const json &value : *adjacent) {
+        if (!value.is_number()) {
+            continue;
+        }
+
+        const int other_index = value.get<int>();
+
+        if (other_index < 0 || other_index == scene_index) {
+            continue;
+        }
+
+        edges.push_back({
+            .scene_index = static_cast<std::size_t>(scene_index),
+            .other_index = other_index,
+        });
+    }
+}
+
+void parse_musics(const json &root, map &map_data) {
+    const auto musics = root.find("musics");
+
+    if (musics == root.end() || !musics->is_array()) {
+        return;
+    }
+
+    map_data.musics.reserve(musics->size());
+
+    for (const json &item : *musics) {
+        if (!item.is_object()) {
+            continue;
+        }
+
+        const auto id = item.find("id");
+        const auto rel = item.find("rel");
+
+        if (id == item.end() || !id->is_string() ||
+            id->get<std::string>().empty() || rel == item.end() ||
+            !rel->is_string() || rel->get<std::string>().empty()) {
+            continue;
+        }
+
+        music_track music;
+        music.id = id->get<std::string>();
+        music.rel = rel->get<std::string>();
+        read_field_text(item, "name", music.name);
+
+        if (const auto gain = item.find("gain");
+            gain != item.end() && gain->is_number()) {
+            music.gain =
+                static_cast<float>(std::clamp(gain->get<double>(), 0.0, 16.0));
+        }
+
+        read_field_flag(item, "global", music.global);
+
+        map_data.musics.push_back(std::move(music));
+    }
 }
 
 bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
@@ -255,110 +391,19 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
     map &map_data = out;
 
     std::string stored_id;
+    read_field_text(root, "id", stored_id);
+    read_field_text(root, "name", map_data.name);
+    read_field_text(root, "thumbnail", map_data.thumbnail);
+    read_field_text(root, "background", map_data.background);
+    read_field_number(root, "spawn_scene", map_data.spawn_scene);
 
-    if (const auto it = root.find("id"); it != root.end() && it->is_string()) {
-        stored_id = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("name");
-        it != root.end() && it->is_string()) {
-        map_data.name = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("thumbnail");
-        it != root.end() && it->is_string()) {
-        map_data.thumbnail = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("background");
-        it != root.end() && it->is_string()) {
-        map_data.background = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("spawn_scene");
-        it != root.end() && it->is_number()) {
-        map_data.spawn_scene = it->get<int>();
-    }
-
-    struct adjacency_edge {
-        std::size_t scene_index;
-        int other_index;
-    };
     std::vector<adjacency_edge> edges;
+    const auto scenes = root.find("scenes");
 
-    if (const auto it = root.find("scenes");
-        it != root.end() && it->is_array()) {
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto scene_name = item.find("name");
-            const auto image = item.find("image");
-            const auto position = item.find("position");
-            const auto yaw = item.find("yaw");
-            const auto adjacent = item.find("adjacent");
-
-            const int scene_index = map_data.scene_add(
-                scene_name != item.end() && scene_name->is_string()
-                    ? scene_name->get<std::string>()
-                    : std::string(
-                          engine::i18n::tr(engine::i18n::key::labelScene)),
-                {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
-
-            if (scene_index < 0) {
-                continue;
-            }
-
-            scene &scene_data =
-                map_data.scenes[static_cast<std::size_t>(scene_index)];
-
-            if (image != item.end() && image->is_string()) {
-                scene_data.image = image->get<std::string>();
-            }
-
-            if (position != item.end() && position->is_array() &&
-                position->size() == 3) {
-                for (std::size_t axis = 0; axis < 3; ++axis) {
-                    const json &value = (*position)[axis];
-
-                    scene_data.position[axis] =
-                        value.is_number()
-                            ? static_cast<float>(value.get<double>())
-                            : 0.0f;
-                }
-            }
-
-            if (yaw != item.end() && yaw->is_number()) {
-                scene_data.yaw = static_cast<float>(yaw->get<double>());
-            }
-
-            if (const auto indoor_echo = item.find("indoor_echo");
-                indoor_echo != item.end() && indoor_echo->is_boolean()) {
-                scene_data.indoor_echo = indoor_echo->get<bool>();
-            }
-
-            if (adjacent != item.end() && adjacent->is_array()) {
-                for (const json &value : *adjacent) {
-                    if (!value.is_number()) {
-                        continue;
-                    }
-
-                    const int other_index = value.get<int>();
-
-                    if (other_index < 0 || other_index == scene_index) {
-                        continue;
-                    }
-
-                    edges.push_back(
-                        {.scene_index = static_cast<std::size_t>(scene_index),
-                         .other_index = other_index});
-                }
-            }
-
-            if (const auto music_id = item.find("music_id");
-                music_id != item.end() && music_id->is_string()) {
-                scene_data.music_id = music_id->get<std::string>();
+    if (scenes != root.end() && scenes->is_array()) {
+        for (const json &item : *scenes) {
+            if (item.is_object()) {
+                parse_scene_entry(item, map_data, edges);
             }
         }
     }
@@ -368,47 +413,7 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
                                     static_cast<std::size_t>(edge.other_index));
     }
 
-    if (const auto musics = root.find("musics");
-        musics != root.end() && musics->is_array()) {
-        map_data.musics.reserve(musics->size());
-
-        for (const json &item : *musics) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto id = item.find("id");
-            const auto rel = item.find("rel");
-
-            if (id == item.end() || !id->is_string() ||
-                id->get<std::string>().empty() || rel == item.end() ||
-                !rel->is_string() || rel->get<std::string>().empty()) {
-                continue;
-            }
-
-            music_track music;
-            music.id = id->get<std::string>();
-            music.rel = rel->get<std::string>();
-
-            if (const auto name = item.find("name");
-                name != item.end() && name->is_string()) {
-                music.name = name->get<std::string>();
-            }
-
-            if (const auto gain = item.find("gain");
-                gain != item.end() && gain->is_number()) {
-                music.gain = static_cast<float>(
-                    std::clamp(gain->get<double>(), 0.0, 16.0));
-            }
-
-            if (const auto global = item.find("global");
-                global != item.end() && global->is_boolean()) {
-                music.global = global->get<bool>();
-            }
-
-            map_data.musics.push_back(std::move(music));
-        }
-    }
+    parse_musics(root, map_data);
 
     if (map_data.spawn_scene < 0 && !map_data.scenes.empty()) {
         map_data.spawn_scene = 0;
@@ -447,7 +452,7 @@ void load_characters(store &data) {
 
         if (parse_character(entry_path, entry, parsed, repaired)) {
             if (repaired) {
-                data.character_save(parsed);
+                std::ignore = data.character_save(parsed);
             }
 
             data.characters().push_back(std::move(parsed));
@@ -470,7 +475,7 @@ void load_maps(store &data) {
 
         if (parse_map(entry_path, entry, parsed, repaired)) {
             if (repaired) {
-                data.map_save(parsed);
+                std::ignore = data.map_save(parsed);
             }
 
             data.maps().push_back(std::move(parsed));
@@ -487,7 +492,7 @@ std::size_t store::character_reload(const std::string &id) {
     }
 
     if (repaired) {
-        character_save(parsed);
+        std::ignore = character_save(parsed);
     }
 
     std::vector<character> &items = characters();
@@ -512,7 +517,7 @@ std::size_t store::map_reload(const std::string &id) {
     }
 
     if (repaired) {
-        map_save(parsed);
+        std::ignore = map_save(parsed);
     }
 
     std::vector<map> &items = maps();

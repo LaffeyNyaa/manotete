@@ -431,11 +431,14 @@ void draw_text_area_rows(text_area_session &session,
             }
 
             if (to > from) {
-                frame.draw->fill({.x = content.x + from,
-                                  .y = row_top,
-                                  .w = to - from,
-                                  .h = session.row_step},
-                                 theme::accent.scaled_alpha(session.alpha));
+                frame.draw->fill(
+                    {
+                        .x = content.x + from,
+                        .y = row_top,
+                        .w = to - from,
+                        .h = session.row_step,
+                    },
+                    theme::accent.scaled_alpha(session.alpha));
             }
 
             row_top += session.row_step;
@@ -443,10 +446,12 @@ void draw_text_area_rows(text_area_session &session,
     }
 
     frame.text->draw(*frame.draw, session.text,
-                     {.x = content.x,
-                      .y = content.y - state.scroll_shown,
-                      .w = content.w,
-                      .h = layout->height},
+                     {
+                         .x = content.x,
+                         .y = content.y - state.scroll_shown,
+                         .w = content.w,
+                         .h = layout->height,
+                     },
                      text_area_visible_style(session));
 }
 
@@ -461,23 +466,29 @@ void draw_text_area_overlay(text_area_session &session,
 
     const caret_spot spot =
         caret_spot_of(*frame.text, *layout, session.text, session.style,
-                      {.first_top = content.y - state.scroll_shown,
-                       .row_step = session.row_step},
+                      {
+                          .first_top = content.y - state.scroll_shown,
+                          .row_step = session.row_step,
+                      },
                       state.caret);
 
     if (!frame.composition.empty()) {
         frame.text->draw(*frame.draw, frame.composition,
-                         {.x = content.x + spot.x,
-                          .y = spot.top,
-                          .w = content.w - spot.x,
-                          .h = session.line},
+                         {
+                             .x = content.x + spot.x,
+                             .y = spot.top,
+                             .w = content.w - spot.x,
+                             .h = session.line,
+                         },
                          text_area_visible_style(session));
     }
 
-    const rect caret_box{.x = content.x + spot.x,
-                         .y = spot.top,
-                         .w = 1.0f,
-                         .h = session.row_step};
+    const rect caret_box{
+        .x = content.x + spot.x,
+        .y = spot.top,
+        .w = 1.0f,
+        .h = session.row_step,
+    };
 
     if (session.focused) {
         publish_text_focus(frame, session.id, session.box, caret_box);
@@ -490,12 +501,14 @@ void draw_text_area_overlay(text_area_session &session,
 text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                             std::string &text, std::size_t max_length,
                             bool enabled, float opacity) {
-    text_area_session session{.frame = frame,
-                              .id = id,
-                              .text = text,
-                              .state = frame.state(id),
-                              .max_length = max_length,
-                              .enabled = enabled};
+    text_area_session session{
+        .frame = frame,
+        .id = id,
+        .text = text,
+        .state = frame.state(id),
+        .max_length = max_length,
+        .enabled = enabled,
+    };
 
     session.box = box;
 

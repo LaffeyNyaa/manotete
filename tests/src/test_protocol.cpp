@@ -25,11 +25,13 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
             name_capacity,    game_version_capacity,
             id_capacity,      rel_capacity,
             chat_capacity,    password_capacity,
-            reason_capacity,  max_scenes};
+            reason_capacity,  max_scenes,
+        };
 
-        const std::array<unsigned, 16> expected{17u,   32, 32,  32, 32, 65,
-                                                16384, 4,  64,  32, 64, 512,
-                                                512,   64, 128, 128};
+        const std::array<unsigned, 16> expected{
+            17u, 32, 32, 32,  32,  65, 16384, 4,
+            64,  32, 64, 512, 512, 64, 128,   128,
+        };
 
         REQUIRE(values == expected);
     }
@@ -64,8 +66,9 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
     }
 
     SECTION("text and copy helpers stay inside their buffers") {
-        std::array<char, 8> terminated{'a',  'b',  'c',  '\0',
-                                       '\0', '\0', '\0', '\0'};
+        std::array<char, 8> terminated{
+            'a', 'b', 'c', '\0', '\0', '\0', '\0', '\0',
+        };
 
         REQUIRE(wire_text(terminated) == "abc");
         std::array<char, 8> field{};

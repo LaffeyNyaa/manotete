@@ -31,7 +31,7 @@ text_row_position pointer_position(text_engine &engine,
 /** The source byte offset a pointer lands on, so a click leaves the caret on a
     code point the wrapped row can paint. */
 std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
-                              std::string_view text, const text_style &style,
+                              std::string_view run, const text_style &style,
                               const rect &content, float scroll_shown,
                               float row_step, const point &at);
 
@@ -39,7 +39,7 @@ std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
     code points that are neither wide nor a space, a single wide code point, or
     a run of spaces, so a double click selects what the row paints. */
 std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
-                                            std::string_view text,
+                                            std::string_view run,
                                             const text_row_position &position);
 
 /** The caret's visual spot: its row, the byte column inside that row's line

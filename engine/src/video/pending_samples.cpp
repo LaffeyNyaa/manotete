@@ -12,7 +12,7 @@ namespace manotete::engine::video::video_detail {
 bool append_pending_sample(pending_samples &pending, bool video,
                            const AMediaCodecBufferInfo &info,
                            const std::uint8_t *data) {
-    const std::size_t size = static_cast<std::size_t>(info.size);
+    const auto size = static_cast<std::size_t>(info.size);
 
     if (pending.bytes + size > pending.limit) {
         return false;
@@ -31,9 +31,9 @@ bool append_pending_sample(pending_samples &pending, bool video,
 }
 
 bool flush_pending_samples(pending_samples &pending, AMediaMuxer *muxer,
-                           ssize_t video_track, ssize_t audio_track) {
+                           const pending_tracks &tracks) {
     for (const pending_sample &sample : pending.samples) {
-        const ssize_t track = sample.video ? video_track : audio_track;
+        const ssize_t track = sample.video ? tracks.video : tracks.audio;
 
         if (track < 0) {
             continue;

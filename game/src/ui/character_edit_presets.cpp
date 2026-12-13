@@ -4,6 +4,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -150,10 +151,12 @@ void draw_presets_field(core::state &game, frame_state &frame,
         presets_side_button_extra;
 
     if (engine::ui::button(frame, widget_key("char-presets"),
-                           {.x = row.control.x,
-                            .y = metrics.presets_top,
-                            .w = width,
-                            .h = engine::ui::row_height},
+                           {
+                               .x = row.control.x,
+                               .y = metrics.presets_top,
+                               .w = width,
+                               .h = engine::ui::row_height,
+                           },
                            engine::i18n::tr(engine::i18n::key::presetsTitle))) {
         open_presets_modal(game, frame);
     }
@@ -172,7 +175,7 @@ void close_presets_modal(core::state &game) {
 
     if (data::character *entry = editor::current_character(game)) {
         entry->presets = editor.presets_snapshot;
-        game.data->character_save(*entry);
+        std::ignore = game.data->character_save(*entry);
     }
 
     std::ranges::for_each(editor.presets_created_voices,

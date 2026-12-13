@@ -64,7 +64,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
 
             for (int channel = 0; channel < spec.channels; ++channel) {
                 value +=
-                    source[frame * static_cast<std::size_t>(spec.channels) +
+                    source[(frame * static_cast<std::size_t>(spec.channels)) +
                            static_cast<std::size_t>(channel)];
             }
 
@@ -85,7 +85,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
 
             for (int channel = 0; channel < spec.channels; ++channel) {
                 value += static_cast<float>(
-                    source[frame * static_cast<std::size_t>(spec.channels) +
+                    source[(frame * static_cast<std::size_t>(spec.channels)) +
                            static_cast<std::size_t>(channel)]);
             }
 
@@ -103,9 +103,9 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
 
             for (int channel = 0; channel < spec.channels; ++channel) {
                 const auto sample = static_cast<float>(
-                    wav_data
-                        .get()[frame * static_cast<std::size_t>(spec.channels) +
-                               static_cast<std::size_t>(channel)]);
+                    wav_data.get()[(frame *
+                                    static_cast<std::size_t>(spec.channels)) +
+                                   static_cast<std::size_t>(channel)]);
 
                 value += (sample - 128.0f) / 128.0f;
             }
@@ -162,7 +162,7 @@ clip decode(const std::string &path, int sample_rate) {
     }
 
     if (sample_rate > 0 && rate != sample_rate) {
-        result.samples = audio_detail::resample_interleaved(result.samples, 1U,
+        result.samples = audio_detail::resample_interleaved(result.samples, 1u,
                                                             rate, sample_rate);
 
         rate = sample_rate;

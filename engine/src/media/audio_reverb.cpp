@@ -30,22 +30,32 @@ constexpr float indoor_wet_gain = 0.38f;
 
 /** 70 ms at 48 kHz: a discrete reflection spaced far enough to stay audible
     where the diffuse indoor body alone would vanish into the dry voice. */
-constexpr std::size_t indoor_echo_delay = 3360U;
+constexpr std::size_t indoor_echo_delay = 3360u;
 
 constexpr float indoor_echo_feedback = 0.35f;
 constexpr float indoor_echo_wet_gain = 0.55f;
 
-constexpr std::array<std::size_t, wall_comb_count> wall_comb_delays{1409, 1523,
-                                                                    1663, 1777};
+constexpr std::array<std::size_t, wall_comb_count> wall_comb_delays{
+    1409,
+    1523,
+    1663,
+    1777,
+};
 
-constexpr std::array<std::size_t, wall_allpass_count> wall_allpass_delays{239,
-                                                                          83};
+constexpr std::array<std::size_t, wall_allpass_count> wall_allpass_delays{
+    239,
+    83,
+};
 
 constexpr std::array<std::size_t, indoor_comb_count> indoor_comb_delays{
-    863, 983, 1103};
+    863,
+    983,
+    1103,
+};
 
 constexpr std::array<std::size_t, indoor_allpass_count> indoor_allpass_delays{
-    179};
+    179,
+};
 
 float flush_denormal(float value) {
     return std::fabs(value) < 1.0e-15f ? 0.0f : value;
@@ -69,23 +79,27 @@ struct comb_tuning {
     float damping = 0.0f;
 };
 
-constexpr comb_tuning wall_tuning{.feedback = wall_comb_feedback,
-                                  .damping = wall_comb_damping};
+constexpr comb_tuning wall_tuning{
+    .feedback = wall_comb_feedback,
+    .damping = wall_comb_damping,
+};
 
-constexpr comb_tuning indoor_tuning{.feedback = indoor_comb_feedback,
-                                    .damping = indoor_comb_damping};
+constexpr comb_tuning indoor_tuning{
+    .feedback = indoor_comb_feedback,
+    .damping = indoor_comb_damping,
+};
 
 float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
     const float delayed = comb.buffer[comb.cursor];
 
-    comb.damped = flush_denormal(comb.damped * tuning.damping +
-                                 delayed * (1.0f - tuning.damping));
+    comb.damped = flush_denormal((comb.damped * tuning.damping) +
+                                 (delayed * (1.0f - tuning.damping)));
 
     comb.buffer[comb.cursor] =
-        flush_denormal(input + comb.damped * tuning.feedback);
+        flush_denormal(input + (comb.damped * tuning.feedback));
 
     comb.cursor =
-        comb.cursor + 1U == comb.buffer.size() ? 0U : comb.cursor + 1U;
+        comb.cursor + 1u == comb.buffer.size() ? 0u : comb.cursor + 1u;
 
     return delayed;
 }
@@ -93,10 +107,11 @@ float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
 float process_allpass(allpass_filter &allpass, float input, float feedback) {
     const float delayed = allpass.buffer[allpass.cursor];
 
-    allpass.buffer[allpass.cursor] = flush_denormal(input + delayed * feedback);
+    allpass.buffer[allpass.cursor] =
+        flush_denormal(input + (delayed * feedback));
 
     allpass.cursor =
-        allpass.cursor + 1U == allpass.buffer.size() ? 0U : allpass.cursor + 1U;
+        allpass.cursor + 1u == allpass.buffer.size() ? 0u : allpass.cursor + 1u;
 
     return delayed - input;
 }
@@ -121,8 +136,9 @@ struct voice_reverb::impl {
 
         std::ranges::transform(
             wall_allpass_delays, wall_allpasses.begin(), [](std::size_t delay) {
-                return allpass_filter{.buffer =
-                                          std::vector<float>(delay, 0.0f)};
+                return allpass_filter{
+                    .buffer = std::vector<float>(delay, 0.0f),
+                };
             });
 
         std::ranges::transform(
@@ -134,7 +150,8 @@ struct voice_reverb::impl {
                                [](std::size_t delay) {
                                    return allpass_filter{
                                        .buffer =
-                                           std::vector<float>(delay, 0.0f)};
+                                           std::vector<float>(delay, 0.0f),
+                                   };
                                });
 
         indoor_echo_line.assign(indoor_echo_delay, 0.0f);
@@ -170,8 +187,8 @@ struct voice_reverb::impl {
             wet = process_allpass(allpass, wet, wall_allpass_feedback);
         }
 
-        wall_tail = flush_denormal(wall_tail * (1.0f - wall_tail_alpha) +
-                                   wet * wall_tail_alpha);
+        wall_tail = flush_denormal((wall_tail * (1.0f - wall_tail_alpha)) +
+                                   (wet * wall_tail_alpha));
 
         return wall_tail * wall_wet_gain;
     }
@@ -180,11 +197,11 @@ struct voice_reverb::impl {
         const float delayed = indoor_echo_line[indoor_echo_cursor];
 
         indoor_echo_line[indoor_echo_cursor] =
-            flush_denormal(input + delayed * indoor_echo_feedback);
+            flush_denormal(input + (delayed * indoor_echo_feedback));
 
-        indoor_echo_cursor = indoor_echo_cursor + 1U == indoor_echo_line.size()
-                                 ? 0U
-                                 : indoor_echo_cursor + 1U;
+        indoor_echo_cursor = indoor_echo_cursor + 1u == indoor_echo_line.size()
+                                 ? 0u
+                                 : indoor_echo_cursor + 1u;
 
         return delayed;
     }
@@ -207,8 +224,8 @@ struct voice_reverb::impl {
             wet = process_allpass(allpass, wet, indoor_allpass_feedback);
         }
 
-        return flush_denormal(echo * indoor_echo_wet_gain +
-                              wet * indoor_wet_gain);
+        return flush_denormal((echo * indoor_echo_wet_gain) +
+                              (wet * indoor_wet_gain));
     }
 
     static void clear_comb(comb_filter &comb) {

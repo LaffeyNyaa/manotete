@@ -111,6 +111,15 @@ std::size_t message_min_size(msg type) {
     return message_min_sizes[index];
 }
 
+msg msg_from_wire(std::uint32_t type) {
+    if (type < static_cast<std::uint32_t>(msg::Hello) ||
+        type > static_cast<std::uint32_t>(msg::QueryReply)) {
+        return msg::Unknown;
+    }
+
+    return static_cast<msg>(type);
+}
+
 std::string_view wire_text(std::span<const char> field) {
     return wire_text(field.data(), field.size());
 }

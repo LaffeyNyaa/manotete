@@ -31,11 +31,7 @@ void read_scene_header(const json &scene_item, std::string &scene_name,
 
     if (const auto index = scene_item.find("map_scene");
         index != scene_item.end() && index->is_number()) {
-        map_scene = index->get<int>();
-
-        if (map_scene < -1) {
-            map_scene = -1;
-        }
+        map_scene = std::max(index->get<int>(), -1);
     }
 }
 
@@ -239,9 +235,11 @@ json map_to_json(const data::map *map_data) {
         item["name"] = scene_data.name;
         item["image"] = scene_data.image;
 
-        item["position"] =
-            json::array({scene_data.position[0], scene_data.position[1],
-                         scene_data.position[2]});
+        item["position"] = json::array({
+            scene_data.position[0],
+            scene_data.position[1],
+            scene_data.position[2],
+        });
 
         item["yaw"] = scene_data.yaw;
         item["indoor_echo"] = scene_data.indoor_echo;

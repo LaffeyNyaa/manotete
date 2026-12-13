@@ -13,7 +13,7 @@
 
 namespace manotete::engine::ui {
 /** Which end of an overlong single line `text_engine::elide` keeps. */
-enum class elide_side { End, Start };
+enum class elide_side : std::uint8_t { End, Start };
 
 namespace text_detail {
 struct text_layout;

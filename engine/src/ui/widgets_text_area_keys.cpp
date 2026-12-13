@@ -137,10 +137,13 @@ void move_caret_vertically(text_area_session &session, bool up, bool extend) {
     const text_row_position position =
         text_row_at(*layout, text, session.state.caret);
 
-    const std::size_t target =
-        up ? (position.row > 0 ? position.row - 1 : position.row)
-           : (position.row + 1 < layout->lines.size() ? position.row + 1
-                                                      : position.row);
+    std::size_t target = position.row;
+
+    if (up && position.row > 0) {
+        target = position.row - 1;
+    } else if (!up && position.row + 1 < layout->lines.size()) {
+        target = position.row + 1;
+    }
 
     if (target == position.row) {
         return;
@@ -251,6 +254,74 @@ void key_redo(text_area_session &session) {
 
     text_area_replay(session, false);
 }
+
+/** Moves the caret for the arrow/Home/End keys, honouring the word-level jump
+    that Ctrl adds and keeping or extending the selection per Shift. */
+void move_for_key(text_area_session &session, const key_event &key) {
+    const bool extend = (key.modifiers & SDL_KMOD_SHIFT) != 0;
+    const bool control = (key.modifiers & SDL_KMOD_CTRL) != 0;
+
+    switch (key.keycode) {
+    case SDLK_LEFT:
+        text_area_move_to(session,
+                          control ? left_control_offset(session)
+                                  : left_caret_offset(session),
+                          extend);
+
+        break;
+    case SDLK_RIGHT:
+        text_area_move_to(session,
+                          control ? right_control_offset(session)
+                                  : right_caret_offset(session),
+                          extend);
+
+        break;
+    case SDLK_HOME:
+        text_area_move_to(session, control ? 0 : home_row_offset(session),
+                          extend);
+
+        break;
+    case SDLK_END:
+        text_area_move_to(
+            session, control ? session.text.size() : end_row_offset(session),
+            extend);
+
+        break;
+    default:
+        break;
+    }
+}
+
+/** Runs the Ctrl clipboard and history commands, ignoring them entirely when
+    Ctrl is not held so the same keys still type normally. */
+void apply_command(text_area_session &session, const key_event &key) {
+    if ((key.modifiers & SDL_KMOD_CTRL) == 0) {
+        return;
+    }
+
+    switch (key.keycode) {
+    case SDLK_A:
+        key_select_all(session);
+        break;
+    case SDLK_C:
+        key_copy_or_cut(session, false);
+        break;
+    case SDLK_X:
+        key_copy_or_cut(session, true);
+        break;
+    case SDLK_V:
+        key_paste(session);
+        break;
+    case SDLK_Z:
+        key_undo(session);
+        break;
+    case SDLK_Y:
+        key_redo(session);
+        break;
+    default:
+        break;
+    }
+}
 } // namespace
 
 void handle_text_area_keys(text_area_session &session) {
@@ -265,7 +336,6 @@ void handle_text_area_keys(text_area_session &session) {
     if (frame.composition.empty()) {
         for (const key_event &key : frame.keys) {
             const bool extend = (key.modifiers & SDL_KMOD_SHIFT) != 0;
-            const bool control = (key.modifiers & SDL_KMOD_CTRL) != 0;
 
             switch (key.keycode) {
             case SDLK_BACKSPACE:
@@ -274,76 +344,22 @@ void handle_text_area_keys(text_area_session &session) {
             case SDLK_DELETE:
                 key_delete(session);
                 break;
-
             case SDLK_LEFT:
-                text_area_move_to(session,
-                                  control ? left_control_offset(session)
-                                          : left_caret_offset(session),
-                                  extend);
-
-                break;
-
             case SDLK_RIGHT:
-                text_area_move_to(session,
-                                  control ? right_control_offset(session)
-                                          : right_caret_offset(session),
-                                  extend);
-
-                break;
-
             case SDLK_HOME:
-                text_area_move_to(
-                    session, control ? 0 : home_row_offset(session), extend);
-
-                break;
-
             case SDLK_END:
-                text_area_move_to(session,
-                                  control ? session.text.size()
-                                          : end_row_offset(session),
-                                  extend);
-
+                move_for_key(session, key);
                 break;
             case SDLK_UP:
             case SDLK_DOWN:
                 move_caret_vertically(session, key.keycode == SDLK_UP, extend);
-                break;
-            case SDLK_A:
-                if (control) {
-                    key_select_all(session);
-                }
-
-                break;
-            case SDLK_C:
-            case SDLK_X:
-                if (control) {
-                    key_copy_or_cut(session, key.keycode == SDLK_X);
-                }
-
-                break;
-            case SDLK_V:
-                if (control) {
-                    key_paste(session);
-                }
-
-                break;
-            case SDLK_Z:
-                if (control) {
-                    key_undo(session);
-                }
-
-                break;
-            case SDLK_Y:
-                if (control) {
-                    key_redo(session);
-                }
-
                 break;
             case SDLK_RETURN:
             case SDLK_KP_ENTER:
                 insert_typed_text(session, "\n");
                 break;
             default:
+                apply_command(session, key);
                 break;
             }
         }

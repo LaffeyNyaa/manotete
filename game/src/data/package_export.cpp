@@ -64,9 +64,10 @@ package_result write_package(const std::string &output_path,
             return package_detail::fail(engine::i18n::key::packageErrorAsset);
         }
 
-        entries.push_back(
-            {.name = std::string(package_detail::asset_prefix) + relative,
-             .bytes = std::move(bytes)});
+        entries.push_back({
+            .name = std::string(package_detail::asset_prefix) + relative,
+            .bytes = std::move(bytes),
+        });
 
         listed.push_back(relative);
     }
@@ -79,8 +80,10 @@ package_result write_package(const std::string &output_path,
     manifest["assets"] = std::move(listed);
 
     entries.insert(entries.begin(),
-                   {.name = std::string(package_detail::manifest_name),
-                    .bytes = to_bytes(manifest.dump(4))});
+                   {
+                       .name = std::string(package_detail::manifest_name),
+                       .bytes = to_bytes(manifest.dump(4)),
+                   });
 
     if (engine::platform::file::is_content_uri(output_path)) {
         const std::string temporary =

@@ -53,9 +53,11 @@ bool resolve_image(core::state &game, const std::string &path,
         return false;
     }
 
-    image = {.texture = texture,
-             .width = static_cast<float>(size.first),
-             .height = static_cast<float>(size.second)};
+    image = {
+        .texture = texture,
+        .width = static_cast<float>(size.first),
+        .height = static_cast<float>(size.second),
+    };
 
     return true;
 }
@@ -169,9 +171,11 @@ void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {
     }
 
     frame.draw->fill(frame.viewport,
-                     color{.r = 0,
-                           .g = 0,
-                           .b = 0,
-                           .a = static_cast<std::uint8_t>(clamped * 255.0f)});
+                     color{
+                         .r = 0,
+                         .g = 0,
+                         .b = 0,
+                         .a = static_cast<std::uint8_t>(clamped * 255.0f),
+                     });
 }
 } // namespace manotete::game::ui

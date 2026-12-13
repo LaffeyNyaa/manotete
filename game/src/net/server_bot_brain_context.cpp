@@ -59,7 +59,7 @@ void bot_trim_context(server_bot &bot) {
 void bot_fold_entries(server_bot &bot) {
     std::string lines;
 
-    const auto flush_lines = [&bot, &lines]() {
+    const auto flush_lines = [&bot, &lines] {
         if (lines.empty()) {
             return;
         }

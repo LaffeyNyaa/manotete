@@ -85,11 +85,11 @@ class temp_directory {
     std::string path_;
 };
 
-enum class extract_status { Ok = 0, Invalid, Failed };
+enum class extract_status : std::uint8_t { Ok = 0, Invalid, Failed };
 
 std::string temporary_path(std::string_view prefix) {
     return engine::platform::file::temp_path(engine::platform::file::join(
-        engine::platform::pref_directory(), std::string(prefix)));
+        engine::platform::pref_directory(), prefix));
 }
 
 std::string path_text(const fs::path &path) {
@@ -110,9 +110,10 @@ std::string relative_entry_name(const fs::path &path, const fs::path &base) {
 bool add_file_entry(std::vector<archive_entry> &entries,
                     const std::string &name, const fs::path &path) {
     try {
-        entries.push_back(
-            {.name = name,
-             .bytes = engine::platform::file::read(path_text(path))});
+        entries.push_back({
+            .name = name,
+            .bytes = engine::platform::file::read(path_text(path)),
+        });
     } catch (const std::exception &) {
         return false;
     }

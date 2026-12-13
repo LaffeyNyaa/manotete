@@ -114,10 +114,12 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                                                  align, text_box.h));
 
     frame.text->draw(*frame.draw, "\xE2\x96\xBC",
-                     {.x = box.right() - insets.arrow_right - arrow_width,
-                      .y = box.y,
-                      .w = arrow_width,
-                      .h = box.h},
+                     {
+                         .x = box.right() - insets.arrow_right - arrow_width,
+                         .y = box.y,
+                         .w = arrow_width,
+                         .h = box.h,
+                     },
                      engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
                                                  text_align::Center, box.h));
 
@@ -141,8 +143,9 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
 
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      const std::vector<std::string> &options, int selected,
-                     bool &open, float alpha, std::function<void(int)> on_pick,
-                     bool enabled, bool centered, const dropdown_insets &insets,
+                     bool &open, float alpha,
+                     const std::function<void(int)> &on_pick, bool enabled,
+                     bool centered, const dropdown_insets &insets,
                      rect *panel_area) {
     if (selected < 0 || static_cast<std::size_t>(selected) >= options.size()) {
         selected = 0;
@@ -172,7 +175,7 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      std::shared_ptr<const std::vector<std::string>> options,
                      int selected, bool &open, float alpha,
-                     std::function<void(int)> on_pick, bool enabled,
+                     const std::function<void(int)> &on_pick, bool enabled,
                      bool centered, const dropdown_insets &insets,
                      rect *panel_area) {
     const std::size_t count = options == nullptr ? 0 : options->size();

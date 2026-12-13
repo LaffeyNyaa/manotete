@@ -155,7 +155,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
             }
 
             device.buffer_upload(
-                pass.x[0], x + static_cast<std::size_t>(last_row) * n_embd,
+                pass.x[0], x + (static_cast<std::size_t>(last_row) * n_embd),
                 row_bytes, static_cast<std::size_t>(src_off) * sizeof(float));
 
             pass.x_current = 0u;
@@ -169,10 +169,12 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
                                gpu::buffer_owner::Translation);
 
         norm(device, pass.x[pass.x_current], state.output_norm, normed,
-             norm_launch{.rows = 1u,
-                         .dim = n_embd,
-                         .eps = model.rms_eps,
-                         .src_off = src_off});
+             norm_launch{
+                 .rows = 1u,
+                 .dim = n_embd,
+                 .eps = model.rms_eps,
+                 .src_off = src_off,
+             });
 
         const gpu::buffer_id logits = device.arena_alloc(
             static_cast<std::size_t>(model.vocab_size) * sizeof(float),
@@ -180,7 +182,10 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
 
         matmul(device, normed, state.output, model.token_embd.type,
                matmul_shape{
-                   .rows = 1u, .in_dim = n_embd, .out_dim = model.vocab_size},
+                   .rows = 1u,
+                   .in_dim = n_embd,
+                   .out_dim = model.vocab_size,
+               },
                logits);
 
         device.buffer_download(

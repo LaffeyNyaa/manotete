@@ -144,7 +144,7 @@ void open_save_dialog(core::state &game, dialog_kind kind,
 
     set_dialog_filter(game, filter_key, pattern);
 
-#if defined(_WIN32)
+#ifdef _WIN32
     // SDL treats a bare name as SetFileName only, preserving the last folder.
     const char *default_location = suggested_name.c_str();
 #else

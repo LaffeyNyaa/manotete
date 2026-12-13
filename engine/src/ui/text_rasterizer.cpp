@@ -238,8 +238,8 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
 
     const int width = static_cast<int>(bitmap.width);
     const int height = static_cast<int>(bitmap.rows);
-    const int padded_width = width + spread_texels * 2;
-    const int padded_height = height + spread_texels * 2;
+    const int padded_width = width + (spread_texels * 2);
+    const int padded_height = height + (spread_texels * 2);
 
     std::vector<std::uint8_t> coverage(
         static_cast<std::size_t>(padded_width) *
@@ -250,17 +250,17 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
         const std::uint8_t *source = nullptr;
 
         if (bitmap.pitch >= 0) {
-            source = bitmap.buffer + static_cast<std::size_t>(row) *
-                                         static_cast<std::size_t>(bitmap.pitch);
+            source = bitmap.buffer + (static_cast<std::size_t>(row) *
+                                      static_cast<std::size_t>(bitmap.pitch));
         } else {
             source =
-                bitmap.buffer + static_cast<std::size_t>(height - 1 - row) *
-                                    static_cast<std::size_t>(-bitmap.pitch);
+                bitmap.buffer + (static_cast<std::size_t>(height - 1 - row) *
+                                 static_cast<std::size_t>(-bitmap.pitch));
         }
 
         std::uint8_t *target = coverage.data() +
-                               static_cast<std::size_t>(row + spread_texels) *
-                                   static_cast<std::size_t>(padded_width) +
+                               (static_cast<std::size_t>(row + spread_texels) *
+                                static_cast<std::size_t>(padded_width)) +
                                static_cast<std::size_t>(spread_texels);
 
         std::copy_n(source, width, target);

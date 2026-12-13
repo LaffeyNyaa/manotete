@@ -31,8 +31,8 @@ void reserve_mix_buffer(audio_detail::audio_state &state) {
     if (!SDL_GetAudioDeviceFormat(device, &format, &frames) || frames <= 0) {
         frames = fallback_mix_frames;
     } else if (format.freq > 0 && format.freq != audio_detail::audio_rate) {
-        frames = static_cast<int>(static_cast<long long>(frames) *
-                                      audio_detail::audio_rate / format.freq +
+        frames = static_cast<int>((static_cast<long long>(frames) *
+                                   audio_detail::audio_rate / format.freq) +
                                   1);
     }
 
@@ -65,9 +65,11 @@ audio::audio() : impl_(std::make_unique<impl>()) {
         return;
     }
 
-    const SDL_AudioSpec spec = {.format = SDL_AUDIO_F32,
-                                .channels = audio_detail::audio_channels,
-                                .freq = audio_detail::audio_rate};
+    const SDL_AudioSpec spec = {
+        .format = SDL_AUDIO_F32,
+        .channels = audio_detail::audio_channels,
+        .freq = audio_detail::audio_rate,
+    };
 
     impl_->state.stream =
         SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,

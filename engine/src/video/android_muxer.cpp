@@ -90,7 +90,8 @@ struct android_muxer::impl {
     }
 
     bool flush_pending() {
-        return flush_pending_samples(pending, muxer, video_track, audio_track);
+        const pending_tracks tracks{video_track, audio_track};
+        return flush_pending_samples(pending, muxer, tracks);
     }
 };
 

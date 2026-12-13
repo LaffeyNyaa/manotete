@@ -75,8 +75,12 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
 
     SECTION("multi-line continuity keeps the running clock") {
         const export_timeline timeline = build_export_timeline(
-            make_plan(30, {make_voice_line("a.mp3"), make_line("abc"),
-                           make_voice_line("b.mp3", std::string(200, 'b'), 1)}),
+            make_plan(30,
+                      {
+                          make_voice_line("a.mp3"),
+                          make_line("abc"),
+                          make_voice_line("b.mp3", std::string(200, 'b'), 1),
+                      }),
             {1.234, 0.0, 2.5});
 
         REQUIRE(timeline.lines[1].start_frame == 39);
@@ -92,7 +96,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         std::error_code error;
         const auto bytes = std::filesystem::file_size(plan.pcm_path, error);
 
-        REQUIRE(bytes == static_cast<std::size_t>(150U) * 1600U * 2U *
+        REQUIRE(bytes == static_cast<std::size_t>(150u) * 1600u * 2u *
                              sizeof(std::int16_t));
     }
 

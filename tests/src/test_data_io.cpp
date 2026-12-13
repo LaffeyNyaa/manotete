@@ -1,5 +1,6 @@
 #include <array>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -41,7 +42,7 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         greeting->name = "打招呼";
         greeting->text = "你好。";
         greeting->voice = "characters/雪乃/presets/greeting.mp3";
-        user_store.character_save(created);
+        std::ignore = user_store.character_save(created);
 
         store reopened(user_dir);
         const character &loaded = reopened.characters()[0];

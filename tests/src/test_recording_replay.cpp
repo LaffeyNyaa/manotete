@@ -38,7 +38,8 @@ recording::replay_source make_source() {
         decode(R"({"t":2500,"k":"voice","speaker":7,"scene":0,"utterance":2,)"
                R"("start_ms":2500,"duration_ms":700,"file":"one.mp3"})"),
         decode(
-            R"({"t":2500,"k":"voiceStatus","speaker":7,"scene":1,"phase":1})")};
+            R"({"t":2500,"k":"voiceStatus","speaker":7,"scene":1,"phase":1})"),
+    };
 
     return source;
 }
@@ -108,7 +109,8 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
                    R"("file":"one.mp3"})"),
             decode(R"({"t":1400,"k":"voice","speaker":7,"scene":0,)"
                    R"("utterance":9,"start_ms":1400,"duration_ms":300,)"
-                   R"("file":"one.mp3"})")};
+                   R"("file":"one.mp3"})"),
+        };
 
         recording::pair_legacy_voice_utterances(events);
         REQUIRE(events[0].chat.utterance == 7);

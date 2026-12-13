@@ -42,9 +42,11 @@ json player_to_json(const net::message_player &player) {
 
     item["character_name"] = std::string(net::wire_text(player.character_name));
 
-    item["color"] = json::array({static_cast<int>(player.color[0]),
-                                 static_cast<int>(player.color[1]),
-                                 static_cast<int>(player.color[2])});
+    item["color"] = json::array({
+        static_cast<int>(player.color[0]),
+        static_cast<int>(player.color[1]),
+        static_cast<int>(player.color[2]),
+    });
 
     item["virtual_role"] = static_cast<int>(player.virtual_role);
     item["observer"] = static_cast<int>(player.observer);
@@ -192,7 +194,8 @@ bool room_from_json(const json &root, room_event &out) {
         }
     }
 
-    out = std::move(result);
+    // room_event is trivially copyable, so a move here would memcpy anyway.
+    out = result;
     return true;
 }
 

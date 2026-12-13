@@ -171,8 +171,9 @@ void handle_chat(session &session_data, const message_chat &chat) {
                       chat.utterance, chat.preset_voiced != 0);
 }
 
-void handle_chat_rejected(session &session_data,
-                          const message_chat_rejected &) {
+void handle_chat_rejected(
+    session &session_data,
+    [[maybe_unused]] const message_chat_rejected &rejected) {
     session_data.chat_pending = false;
 
     session_data.moderation_notice =

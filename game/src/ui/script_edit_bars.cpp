@@ -50,7 +50,11 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
 
     const rect back_box{
-        .x = page_padding_x, .y = 12.0f, .w = back_width, .h = 40.0f};
+        .x = page_padding_x,
+        .y = 12.0f,
+        .w = back_width,
+        .h = 40.0f,
+    };
 
     if (chrome_button(frame, widget_key("script-back"), back_box,
                       engine::i18n::tr(engine::i18n::key::commonBack), alpha)) {
@@ -73,13 +77,47 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
     const float title_width = frame.text->measure(title, style);
 
     frame.text->draw(*frame.draw, title,
-                     {.x = title_left + 13.0f,
-                      .y = back_box.y,
-                      .w = title_width,
-                      .h = back_box.h},
+                     {
+                         .x = title_left + 13.0f,
+                         .y = back_box.y,
+                         .w = title_width,
+                         .h = back_box.h,
+                     },
                      style);
 
     right_edge = title_left + 13.0f + title_width;
+}
+
+/** The "3 / 12" caption between the navigation arrows. */
+std::string bar_readout_text(const script_state &state,
+                             const data::script_document *script,
+                             const data::script_scene_entry *scene,
+                             bool scene_row) {
+    if (scene_row) {
+        return script == nullptr
+                   ? std::string()
+                   : bar_readout(state.scene_index, script->scenes.size(),
+                                 engine::i18n::key::scriptSceneLabel);
+    }
+
+    return bar_readout(state.line_index,
+                       scene == nullptr ? 0 : scene->lines.size(),
+                       engine::i18n::key::scriptDialogueLabel);
+}
+
+/** Which edit operations the selected row currently allows. */
+std::array<bool, 6> enabled_ops(std::size_t index, bool scene_row,
+                                std::size_t count,
+                                const data::script_document *script,
+                                const data::script_scene_entry *scene) {
+    return {
+        scene_row || (script != nullptr && scene != nullptr),
+        count > 0,
+        count > 0,
+        count > 0,
+        count > 0 && index > 0,
+        count > 0 && index + 1 < count,
+    };
 }
 
 void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
@@ -87,18 +125,8 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     data::script_document *script = current_script(game);
     const data::script_scene_entry *scene = selected_scene(game);
 
-    std::string readout;
-
-    if (scene_row) {
-        readout = script == nullptr
-                      ? std::string()
-                      : bar_readout(state.scene_index, script->scenes.size(),
-                                    engine::i18n::key::scriptSceneLabel);
-    } else {
-        readout = bar_readout(state.line_index,
-                              scene == nullptr ? 0 : scene->lines.size(),
-                              engine::i18n::key::scriptDialogueLabel);
-    }
+    const std::string readout =
+        bar_readout_text(state, script, scene, scene_row);
 
     const std::size_t scene_count =
         script == nullptr ? 0 : script->scenes.size();
@@ -113,29 +141,16 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         engine::i18n::tr(engine::i18n::key::scriptActionDuplicate),
         engine::i18n::tr(engine::i18n::key::commonDelete),
         engine::i18n::tr(engine::i18n::key::scriptMoveUp),
-        engine::i18n::tr(engine::i18n::key::scriptMoveDown)};
+        engine::i18n::tr(engine::i18n::key::scriptMoveDown),
+    };
 
-    const std::array<edit_op, 6> ops{edit_op::Add,       edit_op::Insert,
-                                     edit_op::Duplicate, edit_op::Delete,
-                                     edit_op::Up,        edit_op::Down};
+    const std::array<edit_op, 6> ops{
+        edit_op::Add,    edit_op::Insert, edit_op::Duplicate,
+        edit_op::Delete, edit_op::Up,     edit_op::Down,
+    };
 
-    std::array<bool, 6> enabled{};
-
-    if (scene_row) {
-        enabled[0] = true;
-        enabled[1] = scene_count > 0;
-        enabled[2] = scene_count > 0;
-        enabled[3] = scene_count > 0;
-        enabled[4] = (scene_count > 0 && index > 0);
-        enabled[5] = (scene_count > 0 && index + 1 < scene_count);
-    } else {
-        enabled[0] = script != nullptr && scene != nullptr;
-        enabled[1] = line_count > 0;
-        enabled[2] = line_count > 0;
-        enabled[3] = line_count > 0;
-        enabled[4] = (line_count > 0 && index > 0);
-        enabled[5] = (line_count > 0 && index + 1 < line_count);
-    }
+    const std::array<bool, 6> enabled =
+        enabled_ops(index, scene_row, count, script, scene);
 
     const float nav_width =
         button_width(frame, "<", {.size = 18, .padding = 10.0f});
@@ -160,7 +175,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
                                             return sum + (width + 6.0f);
                                         });
 
-    float x = (static_cast<float>(frame.dp_width) - total) * 0.5f + 6.0f +
+    float x = ((static_cast<float>(frame.dp_width) - total) * 0.5f) + 6.0f +
               bar_row_indent;
 
     if (chrome_button(frame,
@@ -181,10 +196,12 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     x += nav_width + 6.0f;
 
     frame.text->draw(*frame.draw, readout,
-                     {.x = x + readout_indent,
-                      .y = y + 3.0f,
-                      .w = readout_width,
-                      .h = bar_height},
+                     {
+                         .x = x + readout_indent,
+                         .y = y + 3.0f,
+                         .w = readout_width,
+                         .h = bar_height,
+                     },
                      readout_style);
 
     x += readout_width + 12.0f;
@@ -290,7 +307,11 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
         frame, engine::i18n::tr(engine::i18n::key::scriptStopPreview));
 
     const rect scene_button{
-        .x = buttons_left, .y = 14.0f, .w = preview_width, .h = row_height};
+        .x = buttons_left,
+        .y = 14.0f,
+        .w = preview_width,
+        .h = row_height,
+    };
 
     if (chrome_button(frame, widget_key("script-preview-scene"), scene_button,
                       preview_scene_label, alpha, false, false,
@@ -298,10 +319,12 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
         begin_script_preview(game, true);
     }
 
-    const rect script_button{.x = scene_button.right() + button_gap,
-                             .y = 14.0f,
-                             .w = preview_width,
-                             .h = row_height};
+    const rect script_button{
+        .x = scene_button.right() + button_gap,
+        .y = 14.0f,
+        .w = preview_width,
+        .h = row_height,
+    };
 
     if (chrome_button(frame, widget_key("script-preview-script"), script_button,
                       preview_script_label, alpha, false, false,
@@ -310,10 +333,12 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (export_supported) {
-        const rect export_button{.x = script_button.right() + button_gap,
-                                 .y = 14.0f,
-                                 .w = preview_width,
-                                 .h = row_height};
+        const rect export_button{
+            .x = script_button.right() + button_gap,
+            .y = 14.0f,
+            .w = preview_width,
+            .h = row_height,
+        };
 
         if (chrome_button(frame, widget_key("script-export-video"),
                           export_button, export_label, alpha, false, false,
@@ -323,13 +348,14 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (preview) {
-        const rect stop_button{.x = (export_supported
-                                         ? script_button.right() + button_gap +
-                                               preview_width + button_gap
-                                         : script_button.right() + button_gap),
-                               .y = 14.0f,
-                               .w = stop_width,
-                               .h = row_height};
+        const rect stop_button{
+            .x = (export_supported ? script_button.right() + button_gap +
+                                         preview_width + button_gap
+                                   : script_button.right() + button_gap),
+            .y = 14.0f,
+            .w = stop_width,
+            .h = row_height,
+        };
 
         if (chrome_button(
                 frame, widget_key("script-preview-stop"), stop_button,

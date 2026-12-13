@@ -136,9 +136,9 @@ std::vector<std::string> entries(const std::string &directory,
     std::vector<std::string> names;
     names.reserve(static_cast<std::size_t>(count));
 
-    const auto present = [](char *name) { return name != nullptr; };
+    const auto present = [](const char *name) { return name != nullptr; };
 
-    const auto wanted = [&directory, filter](char *name) {
+    const auto wanted = [&directory, filter](const char *name) {
         if (filter == entry_filter::All) {
             return true;
         }
@@ -159,7 +159,7 @@ std::vector<std::string> entries(const std::string &directory,
         std::views::counted(found.get(), static_cast<std::ptrdiff_t>(count)) |
             std::views::filter(present) | std::views::filter(wanted),
         std::back_inserter(names),
-        [](char *name) { return std::string(name); });
+        [](const char *name) { return std::string(name); });
 
     std::ranges::sort(names);
     return names;
@@ -248,7 +248,7 @@ std::vector<std::uint8_t> read(const std::string &path) {
 
 std::vector<std::uint8_t> read_prefix(const std::string &path,
                                       std::size_t max_bytes) {
-    if (max_bytes == 0U) {
+    if (max_bytes == 0u) {
         return {};
     }
 
@@ -392,7 +392,7 @@ std::string temp_path(const std::string &path) {
                                    : std::string_view(path).substr(slash + 1);
 
     std::string result;
-    result.reserve(directory.size() + name.size() + 24U);
+    result.reserve(directory.size() + name.size() + 24u);
     result.append(directory).push_back('.');
     result.append(name);
     result.append(".tmp_");
@@ -432,7 +432,7 @@ bool has_extension(const std::string &path, std::string_view extension) {
 
     const std::size_t start = path.size() - extension.size();
 
-    return path[start - 1U] == '.' &&
+    return path[start - 1u] == '.' &&
            SDL_strncasecmp(path.c_str() + start, extension.data(),
                            extension.size()) == 0;
 }

@@ -1,5 +1,6 @@
 #include "manotete/engine/ui/types.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -12,8 +13,9 @@ namespace manotete::engine::ui {
 namespace {
 std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
                           float t) noexcept {
-    const float value = static_cast<float>(from) +
-                        (static_cast<float>(to) - static_cast<float>(from)) * t;
+    const float value =
+        static_cast<float>(from) +
+        ((static_cast<float>(to) - static_cast<float>(from)) * t);
 
     if (value <= 0.0f) {
         return 0;
@@ -28,19 +30,23 @@ std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
 } // namespace
 
 color rgb(std::uint32_t value, std::uint8_t alpha) noexcept {
-    return {.r = static_cast<std::uint8_t>((value >> 16u) & 0xFFu),
-            .g = static_cast<std::uint8_t>((value >> 8u) & 0xFFu),
-            .b = static_cast<std::uint8_t>(value & 0xFFu),
-            .a = alpha};
+    return {
+        .r = static_cast<std::uint8_t>((value >> 16u) & 0xFFu),
+        .g = static_cast<std::uint8_t>((value >> 8u) & 0xFFu),
+        .b = static_cast<std::uint8_t>(value & 0xFFu),
+        .a = alpha,
+    };
 }
 
 color mix(const color &from, const color &to, float t) noexcept {
-    const float amount = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    const float amount = std::clamp(t, 0.0f, 1.0f);
 
-    return {.r = lerp_channel(from.r, to.r, amount),
-            .g = lerp_channel(from.g, to.g, amount),
-            .b = lerp_channel(from.b, to.b, amount),
-            .a = lerp_channel(from.a, to.a, amount)};
+    return {
+        .r = lerp_channel(from.r, to.r, amount),
+        .g = lerp_channel(from.g, to.g, amount),
+        .b = lerp_channel(from.b, to.b, amount),
+        .a = lerp_channel(from.a, to.a, amount),
+    };
 }
 
 text_style make_text_style(int size, const color &tint, text_align align,
@@ -56,10 +62,12 @@ text_style make_text_style(int size, const color &tint, text_align align,
 }
 
 corners uniform_corners(float value) noexcept {
-    return {.top_left = value,
-            .top_right = value,
-            .bottom_right = value,
-            .bottom_left = value};
+    return {
+        .top_left = value,
+        .top_right = value,
+        .bottom_right = value,
+        .bottom_left = value,
+    };
 }
 
 widget_id widget_key(std::string_view name) { return core::fnv1a(name); }

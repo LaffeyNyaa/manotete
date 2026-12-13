@@ -90,7 +90,7 @@ void submit_boot_hash(session &session_data, const std::string &path) {
     slot->path = path;
     session *owner = &session_data;
 
-    const bool submitted = session_data.hashes->submit([owner, slot]() {
+    const bool submitted = session_data.hashes->submit([owner, slot] {
         try {
             slot->ok = engine::platform::file::exists(slot->path);
 
@@ -152,6 +152,56 @@ bool publish_room_file(session &session_data, resource_kind kind,
         session_data, *session_data.server_state, kind, rel, true);
 }
 
+/** Publishes one prepared role's character document, then the art and voices
+    it points at; nothing travels when the document itself is unservable. */
+void publish_character_files(session &session_data,
+                             const data::character &character_data) {
+    if (!publish_room_file(
+            session_data, resource_kind::CharacterJson,
+            std::format("characters/{}/character.json", character_data.id))) {
+        return;
+    }
+
+    for (const data::expression &expression_data : character_data.expressions) {
+        publish_room_file(session_data, resource_kind::CharacterSprite,
+                          expression_data.sprite);
+    }
+
+    if (!character_data.voice.empty()) {
+        publish_room_file(session_data, resource_kind::CharacterVoice,
+                          character_data.voice);
+    }
+
+    for (const data::preset &preset_data : character_data.presets) {
+        if (!preset_data.voice.empty()) {
+            publish_room_file(session_data, resource_kind::CharacterPresetVoice,
+                              preset_data.voice);
+        }
+    }
+}
+
+/** Publishes the files behind every prepared role, matched by id against the
+    local character table. */
+void publish_prepared_roles(session &session_data) {
+    if (!session_data.game->lobby.host_roles) {
+        return;
+    }
+
+    for (const core::host_role &prepared :
+         session_data.game->lobby.prepared_roles) {
+        for (const data::character &character_data :
+             session_data.game->data->characters()) {
+            if (character_data.id != prepared.character_id) {
+                continue;
+            }
+
+            publish_character_files(session_data, character_data);
+
+            break;
+        }
+    }
+}
+
 /** Publishes the map the room plays and, when the room supplies the role list,
     the characters it can be played with. */
 void publish_local_room(session &session_data) {
@@ -185,48 +235,7 @@ void publish_local_room(session &session_data) {
         }
     }
 
-    if (!session_data.game->lobby.host_roles) {
-        return;
-    }
-
-    for (const core::host_role &prepared :
-         session_data.game->lobby.prepared_roles) {
-        for (const data::character &character_data :
-             session_data.game->data->characters()) {
-            if (character_data.id != prepared.character_id) {
-                continue;
-            }
-
-            const bool served = publish_room_file(
-                session_data, resource_kind::CharacterJson,
-                std::format("characters/{}/character.json", character_data.id));
-
-            if (served) {
-                for (const data::expression &expression_data :
-                     character_data.expressions) {
-                    publish_room_file(session_data,
-                                      resource_kind::CharacterSprite,
-                                      expression_data.sprite);
-                }
-
-                if (!character_data.voice.empty()) {
-                    publish_room_file(session_data,
-                                      resource_kind::CharacterVoice,
-                                      character_data.voice);
-                }
-
-                for (const data::preset &preset_data : character_data.presets) {
-                    if (!preset_data.voice.empty()) {
-                        publish_room_file(session_data,
-                                          resource_kind::CharacterPresetVoice,
-                                          preset_data.voice);
-                    }
-                }
-            }
-
-            break;
-        }
-    }
+    publish_prepared_roles(session_data);
 }
 
 void bind_server(session &session_data) {
@@ -405,7 +414,7 @@ float boot_progress(const session &session_data) {
                                static_cast<float>(session_data.boot_hash_total);
 
         return boot_progress_hash_from +
-               boot_progress_hash_span * SDL_min(1.0f, fraction);
+               (boot_progress_hash_span * SDL_min(1.0f, fraction));
     }
 
     case boot_step::Connect:
@@ -422,7 +431,7 @@ float boot_progress(const session &session_data) {
                         elapsed / static_cast<double>(boot_mt_estimate_ms));
 
             return boot_progress_mt_from +
-                   boot_progress_mt_span * static_cast<float>(crawl);
+                   (boot_progress_mt_span * static_cast<float>(crawl));
         }
 
         return boot_progress_wait;
@@ -439,7 +448,7 @@ float boot_progress(const session &session_data) {
                                static_cast<float>(progress.total);
 
         return boot_progress_clone_from +
-               boot_progress_clone_span * SDL_min(1.0f, fraction);
+               (boot_progress_clone_span * SDL_min(1.0f, fraction));
     }
 
     case boot_step::Done:

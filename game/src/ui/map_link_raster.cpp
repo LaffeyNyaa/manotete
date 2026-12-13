@@ -33,19 +33,23 @@ struct leg_rect {
 std::optional<leg_rect> leg_rectangle(int from_x, int from_y, int to_x,
                                       int to_y, bool faint) {
     if (from_y == to_y) {
-        return leg_rect{.left = std::min(from_x, to_x),
-                        .top = from_y - 1,
-                        .right = std::max(from_x, to_x) + 1,
-                        .bottom = from_y + 1,
-                        .faint = faint};
+        return leg_rect{
+            .left = std::min(from_x, to_x),
+            .top = from_y - 1,
+            .right = std::max(from_x, to_x) + 1,
+            .bottom = from_y + 1,
+            .faint = faint,
+        };
     }
 
     if (from_x == to_x) {
-        return leg_rect{.left = from_x - 1,
-                        .top = std::min(from_y, to_y),
-                        .right = from_x + 1,
-                        .bottom = std::max(from_y, to_y) + 1,
-                        .faint = faint};
+        return leg_rect{
+            .left = from_x - 1,
+            .top = std::min(from_y, to_y),
+            .right = from_x + 1,
+            .bottom = std::max(from_y, to_y) + 1,
+            .faint = faint,
+        };
     }
 
     return std::nullopt;
@@ -127,11 +131,13 @@ merge_runs(const std::map<run_key, std::vector<row_span>> &grouped) {
         }
 
         for (const auto &[first, last] : merged) {
-            segments.push_back({.left = std::get<0>(key),
-                                .top = first,
-                                .width = std::get<1>(key),
-                                .height = last - first + 1,
-                                .faint = std::get<2>(key)});
+            segments.push_back({
+                .left = std::get<0>(key),
+                .top = first,
+                .width = std::get<1>(key),
+                .height = last - first + 1,
+                .faint = std::get<2>(key),
+            });
         }
     }
 

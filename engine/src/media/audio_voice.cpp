@@ -27,8 +27,8 @@ float limit_voice_sample(float value) {
         const float sign = value < 0.0f ? -1.0f : 1.0f;
         const float excess = magnitude - voice_clip_knee;
 
-        value =
-            sign * (voice_clip_knee + headroom * std::tanh(excess / headroom));
+        value = sign *
+                (voice_clip_knee + (headroom * std::tanh(excess / headroom)));
     }
 
     return std::clamp(value, -1.0f, 1.0f);
@@ -41,7 +41,7 @@ float voice_loudness_gain(float rms) {
 }
 
 float pcm16_rms(const std::int16_t *samples, std::size_t count) {
-    if (samples == nullptr || count == 0U) {
+    if (samples == nullptr || count == 0u) {
         return 0.0f;
     }
 
@@ -82,7 +82,7 @@ float normalize_voice_clip(std::int16_t *samples, std::size_t count) {
 }
 
 void normalize_voice_clip(float *samples, std::size_t count) {
-    if (samples == nullptr || count == 0U) {
+    if (samples == nullptr || count == 0u) {
         return;
     }
 
@@ -110,9 +110,11 @@ namespace audio_detail {
 namespace {
 /** The listener the rule is asked about, taken from what the game last set. */
 voice_listener current_listener(const audio_state &state) {
-    return voice_listener{.position = state.listener_position,
-                          .yaw = state.listener_yaw,
-                          .context = state.listener_context};
+    return voice_listener{
+        .position = state.listener_position,
+        .yaw = state.listener_yaw,
+        .context = state.listener_context,
+    };
 }
 
 /** What one utterance should sound like this mix frame. The rule answers with
@@ -129,8 +131,10 @@ voice_acoustics acoustic_for(const audio_state &state, const voice_pose &source,
     } else {
         const float centre = std::sqrt(0.5f);
 
-        acoustics = voice_acoustics{.gains = {.left = centre, .right = centre},
-                                    .send = reverb_send::Dry};
+        acoustics = voice_acoustics{
+            .gains = {.left = centre, .right = centre},
+            .send = reverb_send::Dry,
+        };
     }
 
     acoustics.gains.left *= state.voice_volume;
@@ -153,7 +157,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
             continue;
         }
 
-        if (!utterance.ended && source_frame + 1U >= available) {
+        if (!utterance.ended && source_frame + 1u >= available) {
             return false;
         }
 
@@ -170,20 +174,20 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
         float sample = 0.0f;
         bool closing = false;
 
-        if (source_frame + 1U >= available) {
+        if (source_frame + 1u >= available) {
             sample = utterance.samples[source_frame];
             closing = true;
         } else {
             // Linear interpolation muffled speech resampled from below 48 kHz;
             // cubic is bit-identical at a 1:1 rate and fixes that case.
             const float s1 = utterance.samples[source_frame];
-            const float s2 = utterance.samples[source_frame + 1U];
+            const float s2 = utterance.samples[source_frame + 1u];
 
             const float s0 =
-                source_frame > 0U ? utterance.samples[source_frame - 1U] : s1;
+                source_frame > 0u ? utterance.samples[source_frame - 1u] : s1;
 
-            const float s3 = source_frame + 2U < available
-                                 ? utterance.samples[source_frame + 2U]
+            const float s3 = source_frame + 2u < available
+                                 ? utterance.samples[source_frame + 2u]
                                  : s2;
 
             const auto t = static_cast<float>(
@@ -192,9 +196,10 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
             const float t2 = t * t;
             const float t3 = t2 * t;
 
-            sample = 0.5f * ((2.0f * s1) + (-s0 + s2) * t +
-                             (2.0f * s0 - 5.0f * s1 + 4.0f * s2 - s3) * t2 +
-                             (-s0 + 3.0f * s1 - 3.0f * s2 + s3) * t3);
+            sample =
+                0.5f * ((2.0f * s1) + ((-s0 + s2) * t) +
+                        (((2.0f * s0) - (5.0f * s1) + (4.0f * s2) - s3) * t2) +
+                        ((-s0 + (3.0f * s1) - (3.0f * s2) + s3) * t3));
         }
 
         utterance.position += ratio;
@@ -382,8 +387,10 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
                 continue;
             }
 
-            const voice_pose source = {.position = utterance.source_position,
-                                       .context = utterance.source_context};
+            const voice_pose source = {
+                .position = utterance.source_position,
+                .context = utterance.source_context,
+            };
 
             const voice_acoustics acoustics =
                 acoustic_for(state, source, listener);
@@ -395,7 +402,7 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         float *destination =
-            buffer + frame * static_cast<std::size_t>(audio_channels);
+            buffer + (frame * static_cast<std::size_t>(audio_channels));
 
         for (voice_channel &channel : state.channels) {
             render_voice_frame(state, channel, destination);

@@ -21,8 +21,10 @@ http_request json_request(provider_target target, const std::string &api_key,
     request.url.append(target.path);
     request.body = body.dump();
 
-    request.headers = {{"Authorization", "Bearer " + api_key},
-                       {"Content-Type", "application/json"}};
+    request.headers = {
+        {"Authorization", "Bearer " + api_key},
+        {"Content-Type", "application/json"},
+    };
 
     if (sse) {
         request.headers.emplace_back("X-DashScope-SSE", "enable");

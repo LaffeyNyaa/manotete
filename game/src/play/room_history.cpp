@@ -43,8 +43,11 @@ void push_history_entry(room &target, history_line entry) {
 std::array<std::uint8_t, 3> player_color_of(const player &target) {
     if (!target.character.loaded ||
         target.character.id != net::wire_text(target.info.character_id)) {
-        return {target.info.color[0], target.info.color[1],
-                target.info.color[2]};
+        return {
+            target.info.color[0],
+            target.info.color[1],
+            target.info.color[2],
+        };
     }
 
     return target.character.color;

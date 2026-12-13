@@ -26,15 +26,17 @@ gpu::vertex make_vertex(float x, float y, float u, float v, const color &tint) {
         return static_cast<std::uint8_t>(static_cast<float>(value) * alpha);
     };
 
-    return {.x = x,
-            .y = y,
-            .u = u,
-            .v = v,
-            .rgba = {channel(tint.r), channel(tint.g), channel(tint.b), tint.a},
+    return {
+        .x = x,
+        .y = y,
+        .u = u,
+        .v = v,
+        .rgba = {channel(tint.r), channel(tint.g), channel(tint.b), tint.a},
 
-            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-            .stroke = 0.0f};
+        .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+        .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+        .stroke = 0.0f,
+    };
 }
 
 gpu::vertex make_shape_vertex(float x, float y, float u, float v,
@@ -58,10 +60,12 @@ gpu::vertex make_shape_vertex(float x, float y, float u, float v,
 corners clamp_corners(const rect &area, const corners &radius) {
     const float limit = std::max(std::min(area.w, area.h) * 0.5f, 0.0f);
 
-    return {.top_left = std::clamp(radius.top_left, 0.0f, limit),
-            .top_right = std::clamp(radius.top_right, 0.0f, limit),
-            .bottom_right = std::clamp(radius.bottom_right, 0.0f, limit),
-            .bottom_left = std::clamp(radius.bottom_left, 0.0f, limit)};
+    return {
+        .top_left = std::clamp(radius.top_left, 0.0f, limit),
+        .top_right = std::clamp(radius.top_right, 0.0f, limit),
+        .bottom_right = std::clamp(radius.bottom_right, 0.0f, limit),
+        .bottom_left = std::clamp(radius.bottom_left, 0.0f, limit),
+    };
 }
 
 bool rounded(const corners &radius) {
@@ -77,6 +81,8 @@ struct uvs {
     float u1 = 0.0f;
     float v1 = 0.0f;
 };
+
+constexpr uvs default_uv{};
 } // namespace
 
 struct draw_list::impl {
@@ -108,6 +114,15 @@ struct draw_list::impl {
     std::vector<rect> clips;
     std::vector<std::uint32_t> upload_indices;
     std::vector<chunk_part> parts;
+
+    /** Per-submit cursors that let one batch split across several chunks
+       without tearing a triangle apart; rebuilt fresh in submit each frame. */
+    std::size_t batch_index = 0;
+
+    std::size_t cursor = 0;
+    std::size_t first_vertex = 0;
+    std::size_t last_vertex = 0;
+    std::size_t index_total = 0;
 
     void reset() {
         vertices.clear();
@@ -142,11 +157,13 @@ struct draw_list::impl {
             }
         }
 
-        batches.push_back({.clip = clip_area,
-                           .texture = texture,
-                           .text = text,
-                           .first = first,
-                           .count = count});
+        batches.push_back({
+            .clip = clip_area,
+            .texture = texture,
+            .text = text,
+            .first = first,
+            .count = count,
+        });
     }
 
     std::uint32_t vertex(float x, float y, float u, float v,
@@ -187,19 +204,21 @@ struct draw_list::impl {
                     const uvs &uv, float stroke) {
         const corners clamped = clamp_corners(area, radius);
 
-        const rect box{.x = area.x - shape_margin,
-                       .y = area.y - shape_margin,
-                       .w = area.w + shape_margin * 2.0f,
-                       .h = area.h + shape_margin * 2.0f};
+        const rect box{
+            .x = area.x - shape_margin,
+            .y = area.y - shape_margin,
+            .w = area.w + (shape_margin * 2.0f),
+            .h = area.h + (shape_margin * 2.0f),
+        };
 
         auto u_at = [&](float x) {
             const float width = area.w > 0.0f ? area.w : 1.0f;
-            return (x - area.x) / width * (uv.u1 - uv.u0) + uv.u0;
+            return ((x - area.x) / width * (uv.u1 - uv.u0)) + uv.u0;
         };
 
         auto v_at = [&](float y) {
             const float height = area.h > 0.0f ? area.h : 1.0f;
-            return (y - area.y) / height * (uv.v1 - uv.v0) + uv.v0;
+            return ((y - area.y) / height * (uv.v1 - uv.v0)) + uv.v0;
         };
 
         const std::size_t first = indices.size();
@@ -274,7 +293,7 @@ void draw_list::fill_rounded(const rect &area, const color &tint,
         return;
     }
 
-    impl_->shape_quad(area, tint, tint, radius, impl_->white, {}, 0.0f);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, default_uv, 0.0f);
 }
 
 void draw_list::fill_gradient(const rect &area, const color &top,
@@ -283,7 +302,8 @@ void draw_list::fill_gradient(const rect &area, const color &top,
         return;
     }
 
-    impl_->shape_quad(area, top, bottom, radius, impl_->white, {}, 0.0f);
+    impl_->shape_quad(area, top, bottom, radius, impl_->white, default_uv,
+                      0.0f);
 }
 
 void draw_list::stroke(const rect &area, const color &tint,
@@ -292,7 +312,8 @@ void draw_list::stroke(const rect &area, const color &tint,
         return;
     }
 
-    impl_->shape_quad(area, tint, tint, radius, impl_->white, {}, thickness);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, default_uv,
+                      thickness);
 }
 
 void draw_list::image(gpu::texture_id texture, const rect &area,
@@ -361,7 +382,31 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
 
     const float pan = state.vertical_pan;
 
-    for (gpu::vertex &target : state.vertices) {
+    scale_recorded_vertices(scale, pan);
+
+    gpu.draw_ui_pipeline(gpu::pipeline::Ui, state.pixel_width,
+                         state.pixel_height);
+
+    state.batch_index = 0;
+    state.cursor = state.batches.front().first;
+
+    while (state.batch_index < state.batches.size()) {
+        gather_chunk();
+
+        if (state.parts.empty()) {
+            break;
+        }
+
+        if (!upload_chunk(gpu)) {
+            return;
+        }
+
+        draw_chunk_parts(gpu, scale, pan);
+    }
+}
+
+void draw_list::scale_recorded_vertices(float scale, float pan) {
+    for (gpu::vertex &target : impl_->vertices) {
         target.x *= scale;
         target.y = (target.y - pan) * scale;
         target.shape[0] *= scale;
@@ -375,148 +420,149 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
 
         target.stroke *= scale;
     }
+}
 
-    gpu.draw_ui_pipeline(gpu::pipeline::Ui, state.pixel_width,
-                         state.pixel_height);
+void draw_list::gather_chunk() {
+    impl &state = *impl_;
 
-    std::size_t batch_index = 0;
-    std::size_t cursor = state.batches.front().first;
+    state.first_vertex = static_cast<std::size_t>(-1);
+    state.last_vertex = 0;
+    state.index_total = 0;
 
-    while (batch_index < state.batches.size()) {
-        auto first_vertex = static_cast<std::size_t>(-1);
-        std::size_t last_vertex = 0;
-        std::size_t index_total = 0;
+    state.parts.clear();
 
-        state.parts.clear();
+    while (state.batch_index < state.batches.size() &&
+           state.index_total < index_chunk_limit) {
+        const impl::batch &batch = state.batches[state.batch_index];
+        const std::size_t end = batch.first + batch.count;
+        const std::size_t begin = state.cursor;
+        std::size_t stop = begin;
 
-        while (batch_index < state.batches.size() &&
-               index_total < index_chunk_limit) {
-            const impl::batch &batch = state.batches[batch_index];
-            const std::size_t end = batch.first + batch.count;
-            const std::size_t begin = cursor;
-            std::size_t stop = begin;
+        // Indices are added in whole triangles, so a chunk may end in the
+        // middle of a batch without tearing one apart.
+        while (stop < end) {
+            const std::size_t next = std::min(end, stop + 3);
 
-            // Indices are added in whole triangles, so a chunk may end in the
-            // middle of a batch without tearing one apart.
-            while (stop < end) {
-                const std::size_t next = std::min(end, stop + 3);
-
-                if (index_total + (next - stop) > index_chunk_limit) {
-                    break;
-                }
-
-                auto low = static_cast<std::size_t>(-1);
-                std::size_t high = 0;
-
-                for (std::size_t item = stop; item < next; ++item) {
-                    const std::size_t used = state.indices[item];
-                    low = std::min(low, used);
-                    high = std::max(high, used);
-                }
-
-                const std::size_t span_first = std::min(first_vertex, low);
-                const std::size_t span_last = std::max(last_vertex, high + 1);
-
-                if (index_total > 0 &&
-                    span_last - span_first > vertex_chunk_limit) {
-                    break;
-                }
-
-                first_vertex = span_first;
-                last_vertex = span_last;
-                index_total += next - stop;
-                stop = next;
-            }
-
-            if (stop > begin) {
-                state.parts.push_back({.batch = batch_index,
-                                       .first = begin,
-                                       .count = stop - begin});
-            }
-
-            cursor = stop;
-
-            if (stop < end) {
+            if (state.index_total + (next - stop) > index_chunk_limit) {
                 break;
             }
 
-            ++batch_index;
+            auto low = static_cast<std::size_t>(-1);
+            std::size_t high = 0;
 
-            if (batch_index < state.batches.size()) {
-                cursor = state.batches[batch_index].first;
+            for (std::size_t item = stop; item < next; ++item) {
+                const std::size_t used = state.indices[item];
+                low = std::min(low, used);
+                high = std::max(high, used);
             }
+
+            const std::size_t span_first = std::min(state.first_vertex, low);
+            const std::size_t span_last = std::max(state.last_vertex, high + 1);
+
+            if (state.index_total > 0 &&
+                span_last - span_first > vertex_chunk_limit) {
+                break;
+            }
+
+            state.first_vertex = span_first;
+            state.last_vertex = span_last;
+            state.index_total += next - stop;
+            stop = next;
         }
 
-        if (state.parts.empty()) {
+        if (stop > begin) {
+            state.parts.push_back({
+                .batch = state.batch_index,
+                .first = begin,
+                .count = stop - begin,
+            });
+        }
+
+        state.cursor = stop;
+
+        if (stop < end) {
             break;
         }
 
-        const std::size_t vertex_count = last_vertex - first_vertex;
+        ++state.batch_index;
 
-        state.upload_indices.clear();
-        state.upload_indices.reserve(index_total);
-
-        for (const impl::chunk_part &part : state.parts) {
-            const auto begin =
-                state.indices.begin() + static_cast<std::ptrdiff_t>(part.first);
-
-            const auto end = begin + static_cast<std::ptrdiff_t>(part.count);
-
-            std::transform(begin, end, std::back_inserter(state.upload_indices),
-                           [first_vertex](std::uint32_t used) {
-                               return static_cast<std::uint32_t>(
-                                   static_cast<std::size_t>(used) -
-                                   first_vertex);
-                           });
+        if (state.batch_index < state.batches.size()) {
+            state.cursor = state.batches[state.batch_index].first;
         }
+    }
+}
 
-        if (!gpu.draw_ui_upload(
-                state.vertices.data() + first_vertex,
-                vertex_count * sizeof(gpu::vertex), state.upload_indices.data(),
-                state.upload_indices.size() * sizeof(std::uint32_t))) {
-            return;
-        }
+bool draw_list::upload_chunk(gpu::renderer &gpu) {
+    impl &state = *impl_;
 
-        std::size_t offset = 0;
+    const std::size_t vertex_count = state.last_vertex - state.first_vertex;
 
-        const auto pixel_width = static_cast<float>(state.pixel_width);
-        const auto pixel_height = static_cast<float>(state.pixel_height);
+    state.upload_indices.clear();
+    state.upload_indices.reserve(state.index_total);
 
-        for (const impl::chunk_part &part : state.parts) {
-            const impl::batch &batch = state.batches[part.batch];
+    for (const impl::chunk_part &part : state.parts) {
+        const auto begin =
+            state.indices.begin() + static_cast<std::ptrdiff_t>(part.first);
 
-            const float left =
-                std::clamp(std::floor(batch.clip.x * scale), 0.0f, pixel_width);
+        const auto end = begin + static_cast<std::ptrdiff_t>(part.count);
 
-            const float right = std::clamp(
-                std::ceil(batch.clip.right() * scale), 0.0f, pixel_width);
+        std::transform(begin, end, std::back_inserter(state.upload_indices),
+                       [first_vertex = state.first_vertex](std::uint32_t used) {
+                           return static_cast<std::uint32_t>(
+                               static_cast<std::size_t>(used) - first_vertex);
+                       });
+    }
 
-            const float top = std::clamp(
-                std::floor((batch.clip.y - pan) * scale), 0.0f, pixel_height);
+    return gpu.draw_ui_upload(
+        state.vertices.data() + state.first_vertex,
+        vertex_count * sizeof(gpu::vertex), state.upload_indices.data(),
+        state.upload_indices.size() * sizeof(std::uint32_t));
+}
 
-            const float bottom =
-                std::clamp(std::ceil((batch.clip.bottom() - pan) * scale), 0.0f,
-                           pixel_height);
+void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan) {
+    impl &state = *impl_;
+    std::size_t offset = 0;
 
-            // A pan can push a batch completely outside the window, where a
-            // scissor rectangle with negative size is invalid on the backends.
-            if (right > left && bottom > top) {
-                const std::array<float, 4> clip = {left, top, right - left,
-                                                   bottom - top};
+    const auto pixel_width = static_cast<float>(state.pixel_width);
+    const auto pixel_height = static_cast<float>(state.pixel_height);
 
-                gpu.draw_ui_text_mode(batch.text);
-                gpu.draw_ui_clip(clip);
+    for (const impl::chunk_part &part : state.parts) {
+        const impl::batch &batch = state.batches[part.batch];
 
-                if (batch.texture != gpu::texture_none) {
-                    gpu.draw_ui_texture(batch.texture);
-                }
+        const float left =
+            std::clamp(std::floor(batch.clip.x * scale), 0.0f, pixel_width);
 
-                gpu.draw_ui_triangles(offset,
-                                      static_cast<std::uint32_t>(part.count));
+        const float right = std::clamp(std::ceil(batch.clip.right() * scale),
+                                       0.0f, pixel_width);
+
+        const float top = std::clamp(std::floor((batch.clip.y - pan) * scale),
+                                     0.0f, pixel_height);
+
+        const float bottom = std::clamp(
+            std::ceil((batch.clip.bottom() - pan) * scale), 0.0f, pixel_height);
+
+        // A pan can push a batch completely outside the window, where a
+        // scissor rectangle with negative size is invalid on the backends.
+        if (right > left && bottom > top) {
+            const std::array<float, 4> clip = {
+                left,
+                top,
+                right - left,
+                bottom - top,
+            };
+
+            gpu.draw_ui_text_mode(batch.text);
+            gpu.draw_ui_clip(clip);
+
+            if (batch.texture != gpu::texture_none) {
+                gpu.draw_ui_texture(batch.texture);
             }
 
-            offset += part.count;
+            gpu.draw_ui_triangles(offset,
+                                  static_cast<std::uint32_t>(part.count));
         }
+
+        offset += part.count;
     }
 }
 } // namespace manotete::engine::ui

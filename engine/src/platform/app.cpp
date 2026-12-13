@@ -259,10 +259,12 @@ void app::run(const callbacks &app_callbacks) {
         }
 
         if (app_callbacks.on_draw) {
-            const frame current_frame{.width = width,
-                                      .height = height,
-                                      .pixel_width = pixel_width,
-                                      .pixel_height = pixel_height};
+            const frame current_frame{
+                .width = width,
+                .height = height,
+                .pixel_width = pixel_width,
+                .pixel_height = pixel_height,
+            };
 
             app_callbacks.on_draw(current_frame);
         }

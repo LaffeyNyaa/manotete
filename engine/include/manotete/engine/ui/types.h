@@ -21,9 +21,9 @@ struct rect {
 
     [[nodiscard]] float bottom() const { return y + h; }
 
-    [[nodiscard]] float center_x() const { return x + w * 0.5f; }
+    [[nodiscard]] float center_x() const { return x + (w * 0.5f); }
 
-    [[nodiscard]] float center_y() const { return y + h * 0.5f; }
+    [[nodiscard]] float center_y() const { return y + (h * 0.5f); }
 
     [[nodiscard]] bool contains(float px, float py) const {
         return px >= x && px < x + w && py >= y && py < y + h;
@@ -36,18 +36,22 @@ struct rect {
     [[nodiscard]] bool empty() const { return w <= 0.0f || h <= 0.0f; }
 
     [[nodiscard]] rect inset(float amount) const {
-        return {.x = x + amount,
-                .y = y + amount,
-                .w = w - amount * 2.0f,
-                .h = h - amount * 2.0f};
+        return {
+            .x = x + amount,
+            .y = y + amount,
+            .w = w - (amount * 2.0f),
+            .h = h - (amount * 2.0f),
+        };
     }
 
     [[nodiscard]] rect inset(float left, float top, float right_amount,
                              float bottom_amount) const {
-        return {.x = x + left,
-                .y = y + top,
-                .w = w - left - right_amount,
-                .h = h - top - bottom_amount};
+        return {
+            .x = x + left,
+            .y = y + top,
+            .w = w - left - right_amount,
+            .h = h - top - bottom_amount,
+        };
     }
 
     [[nodiscard]] rect offset(float dx, float dy) const {
@@ -64,10 +68,12 @@ struct rect {
         const float bottom_value =
             bottom() < other.bottom() ? bottom() : other.bottom();
 
-        return {.x = left,
-                .y = top,
-                .w = right_value - left,
-                .h = bottom_value - top};
+        return {
+            .x = left,
+            .y = top,
+            .w = right_value - left,
+            .h = bottom_value - top,
+        };
     }
 };
 
@@ -100,13 +106,20 @@ struct color {
     }
 
     [[nodiscard]] color scaled_alpha(float factor) const noexcept {
-        const float value = static_cast<float>(a) * factor;
+        float value = static_cast<float>(a) * factor;
 
-        const auto clamped =
-            value < 0.0f ? 0.0f : (value > 255.0f ? 255.0f : value);
+        if (value < 0.0f) {
+            value = 0.0f;
+        } else if (value > 255.0f) {
+            value = 255.0f;
+        }
 
         return {
-            .r = r, .g = g, .b = b, .a = static_cast<std::uint8_t>(clamped)};
+            .r = r,
+            .g = g,
+            .b = b,
+            .a = static_cast<std::uint8_t>(value),
+        };
     }
 };
 
@@ -115,10 +128,10 @@ color rgb(std::uint32_t value, std::uint8_t alpha = 255) noexcept;
 /** Interpolates two colors in straight alpha space. */
 color mix(const color &from, const color &to, float t) noexcept;
 
-enum class text_align { Left, Center, Right };
+enum class text_align : std::uint8_t { Left, Center, Right };
 
 /** Which face of the system font family a run is drawn with. */
-enum class font_face { Body, Title };
+enum class font_face : std::uint8_t { Body, Title };
 
 /** How a run of text is painted inside its box. */
 struct text_style {

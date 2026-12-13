@@ -74,8 +74,11 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
             {.character_id = "missing", .expression = "smile"});
 
         const std::vector<std::string> assets{
-            "scenes/hall.webp", "music/bgm.ogg", "sprites/smile.webp",
-            "scripts/script_001/voices/s001_l001.mp3"};
+            "scenes/hall.webp",
+            "music/bgm.ogg",
+            "sprites/smile.webp",
+            "scripts/script_001/voices/s001_l001.mp3",
+        };
 
         REQUIRE(data::script_assets(script, user_store) == assets);
 

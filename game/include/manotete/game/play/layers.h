@@ -2,13 +2,14 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 #include "manotete/game/ui/play_view.h"
 
 namespace manotete::game::play {
 /** What a switchable layer of the play screen is: an option menu, a side
     panel, or a modal that owns its own close path. */
-enum class play_layer_kind { Menu = 0, Panel, Modal };
+enum class play_layer_kind : std::uint8_t { Menu = 0, Panel, Modal };
 
 /** One switchable layer, its open flag and the fade that keeps it drawn while
     it closes. The table below is the only place a layer is registered, so a

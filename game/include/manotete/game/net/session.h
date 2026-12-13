@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -29,27 +30,33 @@ struct server_state;
 
 /** `Serving` marks a host whose room is up although this machine never joined
     it as a player, so nothing local is drawn and nobody waits for it. */
-enum class stage {
+enum class stage : std::uint8_t {
     Idle = 0,
     Connecting,
     Preview,
     Loading,
     Playing,
     Closed,
-    Serving
+    Serving,
 };
 
-enum class loading_phase { StartServer = 0, Sync, Load, VoiceClone, Wait };
+enum class loading_phase : std::uint8_t {
+    StartServer = 0,
+    Sync,
+    Load,
+    VoiceClone,
+    Wait,
+};
 
 /** The steps the host walks through to bring the room up without blocking the
     main thread. */
-enum class boot_step {
+enum class boot_step : std::uint8_t {
     BindServer = 0,
     PrepareRoles,
     Connect,
     WaitReady,
     VoiceClone,
-    Done
+    Done,
 };
 
 struct session_config {
@@ -187,7 +194,7 @@ struct session : public play::room, public play::driver {
     ~session() override;
 
     void update();
-    void flush();
+    void flush() const;
 
     bool request_role(const playable_role &role);
 
@@ -483,7 +490,7 @@ void client_send(session &session, msg type, const void *data,
                  std::size_t size);
 
 /** Closes the session with a localized error message. */
-void set_error(session &session, std::string_view message);
+void set_error(session &session_data, std::string_view key);
 
 /** Advances the session's boot sequence by one non-blocking step. */
 void advance_boot(session &session);

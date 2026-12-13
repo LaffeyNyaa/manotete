@@ -16,8 +16,9 @@ constexpr std::uint64_t max_nesting = 32;
 constexpr std::uint64_t min_string_entry_bytes = 8;
 constexpr std::uint64_t min_array_entry_bytes = 12;
 
-constexpr std::array<std::uint64_t, 13> scalar_sizes = {1, 1, 2, 2, 4, 4, 4,
-                                                        1, 0, 0, 8, 8, 8};
+constexpr std::array<std::uint64_t, 13> scalar_sizes = {
+    1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8,
+};
 
 gguf_type read_value_type(reader &rd) {
     const auto raw = static_cast<std::int32_t>(gguf_read_u32(rd));
@@ -27,6 +28,71 @@ gguf_type read_value_type(reader &rd) {
     }
 
     return static_cast<gguf_type>(raw);
+}
+
+gguf_value value_read(reader &rd, gguf_type type, std::uint32_t depth);
+
+void value_read_strings(reader &rd, gguf_value &value, std::uint64_t count) {
+    if (count > rd.remaining / min_string_entry_bytes) {
+        throw std::runtime_error("gguf: array length out of range");
+    }
+
+    value.strings.resize(static_cast<std::size_t>(count));
+
+    for (std::uint64_t i = 0; i < count; ++i) {
+        value.strings[static_cast<std::size_t>(i)] = gguf_read_string(rd);
+    }
+}
+
+void value_read_elements(reader &rd, std::uint32_t depth, gguf_value &value,
+                         std::uint64_t count) {
+    if (count > rd.remaining / min_array_entry_bytes) {
+        throw std::runtime_error("gguf: array length out of range");
+    }
+
+    value.elements.resize(static_cast<std::size_t>(count));
+
+    for (std::uint64_t i = 0; i < count; ++i) {
+        value.elements[static_cast<std::size_t>(i)] =
+            value_read(rd, gguf_type::Array, depth + 1);
+    }
+}
+
+void value_read_packed(reader &rd, gguf_value &value, std::uint64_t count) {
+    const std::uint64_t bytes = gguf_mul_u64(
+        count, scalar_sizes[static_cast<std::size_t>(value.elem_type)]);
+
+    if (bytes > rd.remaining) {
+        throw std::runtime_error("gguf: array length out of range");
+    }
+
+    value.packed.resize(static_cast<std::size_t>(bytes));
+    gguf_read_exact(rd, value.packed.data(), bytes);
+}
+
+void value_read_array(reader &rd, gguf_value &value, std::uint32_t depth) {
+    if (depth >= max_nesting) {
+        throw std::runtime_error("gguf: array nesting too deep");
+    }
+
+    value.elem_type = read_value_type(rd);
+    const std::uint64_t count = gguf_read_u64(rd);
+
+    if (count > max_array_elements) {
+        throw std::runtime_error("gguf: array length out of range");
+    }
+
+    if (count == 0) {
+        return;
+    }
+
+    if (value.elem_type == gguf_type::String) {
+        value_read_strings(rd, value, count);
+    } else if (value.elem_type == gguf_type::Array) {
+        value_read_elements(rd, depth, value, count);
+    } else {
+        value_read_packed(rd, value, count);
+    }
 }
 
 gguf_value value_read(reader &rd, gguf_type type, std::uint32_t depth) {
@@ -39,55 +105,7 @@ gguf_value value_read(reader &rd, gguf_type type, std::uint32_t depth) {
     }
 
     if (type == gguf_type::Array) {
-        if (depth >= max_nesting) {
-            throw std::runtime_error("gguf: array nesting too deep");
-        }
-
-        value.elem_type = read_value_type(rd);
-        const std::uint64_t count = gguf_read_u64(rd);
-
-        if (count > max_array_elements) {
-            throw std::runtime_error("gguf: array length out of range");
-        }
-
-        if (count == 0) {
-            return value;
-        }
-
-        if (value.elem_type == gguf_type::String) {
-            if (count > rd.remaining / min_string_entry_bytes) {
-                throw std::runtime_error("gguf: array length out of range");
-            }
-
-            value.strings.resize(static_cast<std::size_t>(count));
-
-            for (std::uint64_t i = 0; i < count; ++i) {
-                value.strings[static_cast<std::size_t>(i)] =
-                    gguf_read_string(rd);
-            }
-        } else if (value.elem_type == gguf_type::Array) {
-            if (count > rd.remaining / min_array_entry_bytes) {
-                throw std::runtime_error("gguf: array length out of range");
-            }
-
-            value.elements.resize(static_cast<std::size_t>(count));
-
-            for (std::uint64_t i = 0; i < count; ++i) {
-                value.elements[static_cast<std::size_t>(i)] =
-                    value_read(rd, gguf_type::Array, depth + 1);
-            }
-        } else {
-            const std::uint64_t bytes = gguf_mul_u64(
-                count, scalar_sizes[static_cast<std::size_t>(value.elem_type)]);
-
-            if (bytes > rd.remaining) {
-                throw std::runtime_error("gguf: array length out of range");
-            }
-
-            value.packed.resize(static_cast<std::size_t>(bytes));
-            gguf_read_exact(rd, value.packed.data(), bytes);
-        }
-
+        value_read_array(rd, value, depth);
         return value;
     }
 

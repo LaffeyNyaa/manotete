@@ -139,7 +139,7 @@ bool submit_resource_read(server_state &state, server_peer &peer,
     /** The task pool copies and destroys a submitted closure on a worker where
         nothing may throw, so the job carries the path the worker reads: a
         captured string would put heap teardown inside that closure. */
-    const bool submitted = state.owner->hashes->submit([state_ptr, job]() {
+    const bool submitted = state.owner->hashes->submit([state_ptr, job] {
         /** The worker thread has no caller to unwind into, so nothing it
             runs may escape here; a dropped job leaves the read unmatched,
             and the peer's repeat need simply asks again. */

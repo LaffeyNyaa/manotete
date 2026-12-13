@@ -11,12 +11,17 @@ namespace manotete::game::net {
     character resources holds `WaitingSync`; `Joined` marks a bot playing in
     the map, and `Thinking` marks an online model call in flight; `Removed`
     tells the admin window to drop its row. */
-enum class bot_status { WaitingSync = 0, Joined, Thinking, Removed };
+enum class bot_status : std::uint8_t {
+    WaitingSync = 0,
+    Joined,
+    Thinking,
+    Removed,
+};
 
 /** What one line of a computer player's conversation is. The lines mirror the
     entries the room's brain sends to the online model, so an admin reads the
     same conversation the character experiences. */
-enum class bot_entry_kind {
+enum class bot_entry_kind : std::uint8_t {
     Situational = 0,
     Heard,
     Reply,
@@ -28,7 +33,7 @@ enum class bot_entry_kind {
 
 /** Why the room refused to add a computer player; the admin window maps each
     value to its own localized text. */
-enum class bot_add_reason {
+enum class bot_add_reason : std::uint8_t {
     None = 0,
     NotEnabled,
     NoConfig,

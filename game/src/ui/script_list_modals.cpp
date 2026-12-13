@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -93,7 +94,7 @@ void confirm_create(core::state &game, script_state &state) {
         created.line_add(static_cast<std::size_t>(scene), std::string{});
     }
 
-    game.data->script_save(created);
+    std::ignore = game.data->script_save(created);
     game.script_editor.script_index = game.data->scripts().size() - 1;
     state.create_modal.target = 0.0f;
     state.create_map_open = false;
@@ -170,11 +171,12 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
 
     const float height = name_dialog_height(!error.empty(), true);
 
-    const rect box{.x = (static_cast<float>(frame.dp_width) - dialog_width) *
-                        0.5f,
-                   .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   .w = dialog_width,
-                   .h = height};
+    const rect box{
+        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .w = dialog_width,
+        .h = height,
+    };
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -219,8 +221,10 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
             [](const data::map &map_data) { return map_data.name; });
     }
 
-    dropdown_state map_dropdown{.open = state.create_map_open,
-                                .selected = state.create_map_index};
+    dropdown_state map_dropdown{
+        .open = state.create_map_open,
+        .selected = state.create_map_index,
+    };
 
     panel_block covered(frame);
 
@@ -238,18 +242,24 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
                     map_row.control.bottom() + dialog_field_gap, content.w,
                     alpha);
 
-    const rect footer{.x = content.x,
-                      .y = content.bottom() - theme::modal_footer_height,
-                      .w = content.w,
-                      .h = theme::modal_footer_height};
+    const rect footer{
+        .x = content.x,
+        .y = content.bottom() - theme::modal_footer_height,
+        .w = content.w,
+        .h = theme::modal_footer_height,
+    };
 
     dialog_action action = dialog_footer(
         frame, footer,
-        {.confirm = engine::i18n::tr(engine::i18n::key::commonOk),
-         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
-        {.confirm_primary = true,
-         .confirm_enabled = !maps.empty(),
-         .opacity = alpha},
+        {
+            .confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+            .cancel = engine::i18n::tr(engine::i18n::key::commonCancel),
+        },
+        {
+            .confirm_primary = true,
+            .confirm_enabled = !maps.empty(),
+            .opacity = alpha,
+        },
         widget_key("map-dialog-confirm"), widget_key("map-dialog-cancel"));
 
     if (!ready) {
@@ -339,11 +349,12 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
 
     const float height = name_dialog_height(!state.rename_error.empty(), false);
 
-    const rect box{.x = (static_cast<float>(frame.dp_width) - dialog_width) *
-                        0.5f,
-                   .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   .w = dialog_width,
-                   .h = height};
+    const rect box{
+        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .w = dialog_width,
+        .h = height,
+    };
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -375,15 +386,19 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
                     name_row.control.bottom() + dialog_field_gap, content.w,
                     alpha);
 
-    const rect footer{.x = content.x,
-                      .y = content.bottom() - theme::modal_footer_height,
-                      .w = content.w,
-                      .h = theme::modal_footer_height};
+    const rect footer{
+        .x = content.x,
+        .y = content.bottom() - theme::modal_footer_height,
+        .w = content.w,
+        .h = theme::modal_footer_height,
+    };
 
     dialog_action action = dialog_footer(
         frame, footer,
-        {.confirm = engine::i18n::tr(engine::i18n::key::commonOk),
-         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {
+            .confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+            .cancel = engine::i18n::tr(engine::i18n::key::commonCancel),
+        },
         {.confirm_primary = true, .confirm_enabled = true, .opacity = alpha},
         widget_key("script-dialog-confirm"),
         widget_key("script-dialog-cancel"));

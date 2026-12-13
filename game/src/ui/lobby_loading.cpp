@@ -112,7 +112,7 @@ void draw_closed(frame_state &frame, const net::session &current) {
             : std::string_view(current.error_text());
 
     const rect center = lobby_center_area(frame);
-    const float top = center.y + (center.h - line_height) * 0.5f;
+    const float top = center.y + ((center.h - line_height) * 0.5f);
 
     label(frame, {.x = center.x, .y = top, .w = center.w, .h = line_height},
           text, theme::body_size, theme::error, text_align::Center);

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#if defined(_WIN32)
+#ifdef _WIN32
 #include <windows.h>
 #else
 #include <sys/stat.h>
@@ -47,7 +47,7 @@ std::string cache_concat(const std::string &first, const std::string &second) {
     return joined;
 }
 
-#if defined(_WIN32)
+#ifdef _WIN32
 
 std::wstring cache_utf16(const std::string &text) {
     const int length =
@@ -71,7 +71,7 @@ std::string cache_join(const std::string &directory, const std::string &name) {
 }
 
 std::string cache_directory() {
-#if defined(_WIN32)
+#ifdef _WIN32
     const char *base = std::getenv("APPDATA");
     const char *tail = "/Manotete/Manotete/cache/inference-shaders";
 #else
@@ -96,7 +96,7 @@ bool cache_make_directory(const std::string &path) {
         return false;
     }
 
-#if defined(_WIN32)
+#ifdef _WIN32
     const std::wstring wide = cache_utf16(path);
 
     for (std::size_t index = 1; index < wide.size(); ++index) {
@@ -134,7 +134,7 @@ bool cache_make_directory(const std::string &path) {
 bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data) {
     out_data.clear();
 
-#if defined(_WIN32)
+#ifdef _WIN32
     const std::wstring wide = cache_utf16(path);
 
     if (wide.empty()) {
@@ -207,7 +207,7 @@ bool cache_write(const std::string &path, const void *data, std::size_t size) {
         return false;
     }
 
-#if defined(_WIN32)
+#ifdef _WIN32
     const std::wstring wide = cache_utf16(path);
 
     if (wide.empty()) {

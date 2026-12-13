@@ -15,10 +15,10 @@ using texture_id = std::uint32_t;
 
 /** Pixel layout of a sampled texture: premultiplied color, or the single
     coverage channel a glyph distance field is stored in. */
-enum class texture_format { Rgba8, R8 };
+enum class texture_format : std::uint8_t { Rgba8, R8 };
 
 /** Pipelines shared by the UI layers; the backend resolves each to shaders. */
-enum class pipeline {
+enum class pipeline : std::uint8_t {
     None,
     Ui,
 };

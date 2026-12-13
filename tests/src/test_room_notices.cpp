@@ -61,22 +61,31 @@ std::string only_notice(room &board, const std::vector<player> &previous,
 TEST_CASE("room notices name the right entity and voices follow the floors",
           "[play]") {
     const std::vector<player> self{
-        make_player(1, {.nickname = "me", .character = "self"}, 0)};
+        make_player(1, {.nickname = "me", .character = "self"}, 0),
+    };
 
     room board = notice_board();
-    const player me = self.front();
+    const player &me = self.front();
 
     const std::vector<player> joined{
-        me, make_player(2, {.nickname = "understudy", .character = ""}, -1)};
+        me,
+        make_player(2, {.nickname = "understudy", .character = ""}, -1),
+    };
 
     const std::vector<player> arrived{
-        me, make_player(2, {.nickname = "understudy", .character = "Hiro"}, 0)};
+        me,
+        make_player(2, {.nickname = "understudy", .character = "Hiro"}, 0),
+    };
 
     const std::vector<player> upstairs{
-        me, make_player(2, {.nickname = "understudy", .character = "Hiro"}, 1)};
+        me,
+        make_player(2, {.nickname = "understudy", .character = "Hiro"}, 1),
+    };
 
     const std::vector<player> elsewhere{
-        me, make_player(2, {.nickname = "understudy", .character = "Hiro"}, 4)};
+        me,
+        make_player(2, {.nickname = "understudy", .character = "Hiro"}, 4),
+    };
 
     SECTION("a joining player is announced by its nickname") {
         REQUIRE(only_notice(board, self, joined) ==

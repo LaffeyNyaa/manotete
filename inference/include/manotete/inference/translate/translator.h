@@ -55,7 +55,7 @@ class translator {
 
     /** Makes layers resident on the device, which must outlive the model. */
     std::uint32_t gpu_attach(gpu::device &device,
-                             std::uint32_t gpu_layer_count);
+                             std::uint32_t requested_layers);
 
     void gpu_detach();
 

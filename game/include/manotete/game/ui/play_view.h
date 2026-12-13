@@ -61,7 +61,7 @@ struct play_stage_snapshot {
     std::vector<play_sprite_snapshot> sprites;
 };
 
-enum class play_scene_fade { None, In, Out };
+enum class play_scene_fade : std::uint8_t { None, In, Out };
 
 /** The black mask the play stage fades in and out around a scene switch; it
     only covers the background and sprites, never the interface. */
@@ -78,14 +78,14 @@ inline constexpr float menu_fade_seconds = 0.35f;
 inline constexpr float menu_fade_speed = 1.0f / menu_fade_seconds;
 
 /** What activating one option menu row does. */
-enum class menu_option_kind {
+enum class menu_option_kind : std::uint8_t {
     None,
     Move,
     Stand,
     Expression,
     Tone,
     Preset,
-    Teleport
+    Teleport,
 };
 
 /** One row of a play option menu, owning its label so the row stays valid
@@ -105,7 +105,7 @@ struct menu_option_row {
 /** A top-screen notice; `y` survives between frames so the stack glides into
     its new places when an older notice leaves instead of snapping there. */
 struct play_notice {
-    enum class phase { FadeIn, Hold, FadeOut, Done };
+    enum class phase : std::uint8_t { FadeIn, Hold, FadeOut, Done };
 
     std::string text;
     float alpha = 0.0f;

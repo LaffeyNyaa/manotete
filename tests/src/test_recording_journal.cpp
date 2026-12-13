@@ -39,7 +39,7 @@ void append_text(const std::string &path, std::string_view text) {
 
 TEST_CASE("journal storage, definition round trips and names", "[recording]") {
     const tests::temp_dir directory;
-    const std::string root = directory.path();
+    const std::string &root = directory.path();
     std::string error;
 
     SECTION("journals keep valid events and reject a broken line") {
@@ -53,8 +53,10 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         voice.voice.file = "v001.mp3";
 
         const std::vector<std::string> lines = {
-            recording::encode_event(chat), recording::encode_event(voice),
-            R"({"t":1500,"k":"futureKind"})"};
+            recording::encode_event(chat),
+            recording::encode_event(voice),
+            R"({"t":1500,"k":"futureKind"})",
+        };
 
         REQUIRE(recording::append_events(path, lines));
         std::vector<recording::event> events;

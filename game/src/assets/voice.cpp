@@ -35,7 +35,7 @@ void run_loader(voice_detail::voice_runtime &runtime) {
 
     try {
         loaded = engine::inference::bridge::translation_only(
-            [&runtime]() { return runtime.is_cancelled(); });
+            [&runtime] { return runtime.is_cancelled(); });
     } catch (const std::exception &) {
         loaded.reset();
 
@@ -71,63 +71,82 @@ void run_loader(voice_detail::voice_runtime &runtime) {
     runtime.condition.notify_all();
 }
 
+/** The unit of work one worker turn runs: an utterance, or a clone when the
+    prepare queue won. `stop` marks that the worker must leave before the
+    queues were ever inspected. */
+struct worker_unit {
+    bool stop = false;
+    bool prepare = false;
+    voice_detail::voice_request request;
+    std::string speaker_path;
+    engine::inference::bridge *model = nullptr;
+};
+
+/** Waits for the next unit of work and takes it off the queues under the
+    runtime lock; the wait predicate is one compound condition on purpose, so
+    a settling stage change always wakes the worker. */
+worker_unit take_unit(voice_detail::voice_runtime &runtime, bool needs_local) {
+    std::unique_lock<std::mutex> lock(runtime.mutex);
+
+    runtime.condition.wait(lock, [&runtime, needs_local] {
+        return runtime.stopping ||
+               (runtime.state == voice_state::Ready &&
+                !(runtime.requests.empty() && runtime.prepares.empty()) &&
+                !(needs_local && runtime.local_loading));
+    });
+
+    worker_unit unit;
+
+    if (runtime.stopping) {
+        unit.stop = true;
+        return unit;
+    }
+
+    if (needs_local) {
+        unit.model = runtime.inference.get();
+    }
+
+    if (!runtime.requests.empty()) {
+        unit.request = std::move(runtime.requests.front());
+        runtime.requests.pop_front();
+        return unit;
+    }
+
+    unit.prepare = true;
+    runtime.preparing = true;
+    unit.speaker_path = std::move(runtime.prepares.front());
+    runtime.prepares.pop_front();
+    return unit;
+}
+
 void run_worker(voice_detail::voice_runtime &runtime) {
     const bool needs_local = runtime.local_needed();
 
     for (;;) {
-        voice_detail::voice_request request;
-        std::string speaker_path;
-        engine::inference::bridge *model = nullptr;
-        bool prepare = false;
+        worker_unit unit = take_unit(runtime, needs_local);
 
-        {
-            std::unique_lock<std::mutex> lock(runtime.mutex);
-
-            runtime.condition.wait(lock, [&runtime, needs_local]() {
-                return runtime.stopping ||
-                       (runtime.state == voice_state::Ready &&
-                        !(runtime.requests.empty() &&
-                          runtime.prepares.empty()) &&
-                        !(needs_local && runtime.local_loading));
-            });
-
-            if (runtime.stopping) {
-                return;
-            }
-
-            if (needs_local) {
-                model = runtime.inference.get();
-            }
-
-            if (!runtime.requests.empty()) {
-                request = std::move(runtime.requests.front());
-                runtime.requests.pop_front();
-            } else {
-                prepare = true;
-                runtime.preparing = true;
-                speaker_path = std::move(runtime.prepares.front());
-                runtime.prepares.pop_front();
-            }
+        if (unit.stop) {
+            return;
         }
 
         try {
-            if (prepare) {
-                voice_detail::ensure_cloned(runtime, speaker_path);
+            if (unit.prepare) {
+                voice_detail::ensure_cloned(runtime, unit.speaker_path);
             } else {
-                voice_detail::run_request(runtime, model, request);
+                voice_detail::run_request(runtime, unit.model, unit.request);
             }
         } catch (const std::exception &error) {
-            if (prepare && !runtime.is_cancelled()) {
-                voice_detail::record_failure(runtime, speaker_path,
+            if (unit.prepare && !runtime.is_cancelled()) {
+                voice_detail::record_failure(runtime, unit.speaker_path,
                                              error.what());
             } else {
                 engine::core::log_error(engine::i18n::key::logUnexpectedError,
                                         error.what());
             }
         } catch (...) {
-            if (prepare && !runtime.is_cancelled()) {
+            if (unit.prepare && !runtime.is_cancelled()) {
                 voice_detail::record_failure(
-                    runtime, speaker_path,
+                    runtime, unit.speaker_path,
                     std::string(engine::i18n::tr(
                         engine::i18n::key::logUnexpectedErrorUnknown)));
             } else {
@@ -136,11 +155,12 @@ void run_worker(voice_detail::voice_runtime &runtime) {
             }
         }
 
-        if (prepare) {
+        if (unit.prepare) {
             const std::scoped_lock lock(runtime.mutex);
             runtime.preparing = false;
         } else {
-            voice_detail::emit_status(runtime, request, voice_status::Clear);
+            voice_detail::emit_status(runtime, unit.request,
+                                      voice_status::Clear);
         }
     }
 }
@@ -201,11 +221,11 @@ void voice::start(bool translation, const voice_backend &backend) {
             runtime.local_loading = true;
 
             runtime.loader = std::thread(
-                [impl = impl_.get()]() { run_loader(impl->runtime); });
+                [impl = impl_.get()] { run_loader(impl->runtime); });
         }
 
         runtime.worker =
-            std::thread([impl = impl_.get()]() { run_worker(impl->runtime); });
+            std::thread([impl = impl_.get()] { run_worker(impl->runtime); });
     } catch (const std::exception &) {
         engine::core::log_warning(engine::i18n::key::logVoiceThreadFailed);
         runtime.cancelled.store(true);
@@ -261,9 +281,11 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
 
     std::scoped_lock lock(runtime.mutex);
 
-    if (!voice_source_available({.provider = runtime.online_config.tts_provider,
-                                 .sample = submission.speaker_path,
-                                 .reference_id = submission.reference_id})) {
+    if (!voice_source_available({
+            .provider = runtime.online_config.tts_provider,
+            .sample = submission.speaker_path,
+            .reference_id = submission.reference_id,
+        })) {
         return 0;
     }
 
@@ -295,7 +317,9 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
 
             for (const data::term &entry : submission.terms) {
                 request.terms.push_back(engine::inference::term{
-                    .source = entry.source, .target = entry.target});
+                    .source = entry.source,
+                    .target = entry.target,
+                });
             }
         }
     }
@@ -332,7 +356,7 @@ std::size_t voice::prepare_pending() const {
 
     std::scoped_lock lock(runtime.mutex);
 
-    return runtime.prepares.size() + (runtime.preparing ? 1U : 0U);
+    return runtime.prepares.size() + (runtime.preparing ? 1u : 0u);
 }
 
 bool voice::prepared(const std::string &speaker_path) const {

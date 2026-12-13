@@ -142,9 +142,11 @@ void draw_portrait(core::state &game, frame_state &frame, play_state &state,
     if (image.texture != texture) {
         const std::pair<int, int> size = game.gpu->texture_size(texture);
 
-        image = {.texture = texture,
-                 .width = static_cast<float>(size.first),
-                 .height = static_cast<float>(size.second)};
+        image = {
+            .texture = texture,
+            .width = static_cast<float>(size.first),
+            .height = static_cast<float>(size.second),
+        };
     }
 
     if (image.width <= 0.0f || image.height <= 0.0f) {
@@ -161,7 +163,8 @@ void draw_portrait(core::state &game, frame_state &frame, play_state &state,
         .x = content.x + std::round((content.w - width) * 0.5f),
         .y = content.y + std::round((content.h - height) * 0.5f),
         .w = width,
-        .h = height};
+        .h = height,
+    };
 
     engine::ui::image_style picture;
 
@@ -219,8 +222,8 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
 
         ++index;
 
-        const float x = body.x + static_cast<float>(column) * pitch_x;
-        const float y = body.y + static_cast<float>(row) * pitch_y - offset;
+        const float x = body.x + (static_cast<float>(column) * pitch_x);
+        const float y = body.y + (static_cast<float>(row) * pitch_y) - offset;
 
         if (y + character_card_height + character_nickname_height < body.y ||
             y > body.bottom()) {
@@ -230,10 +233,12 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         const corners radius =
             engine::ui::uniform_corners(engine::ui::theme::card_radius);
 
-        const rect card{.x = x,
-                        .y = y,
-                        .w = character_card_width,
-                        .h = character_card_height};
+        const rect card{
+            .x = x,
+            .y = y,
+            .w = character_card_width,
+            .h = character_card_height,
+        };
 
         frame.draw->fill_rounded(
             card, engine::ui::theme::surface.scaled_alpha(opacity), radius);
@@ -242,32 +247,39 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
                            engine::ui::theme::border.scaled_alpha(opacity),
                            radius, engine::ui::theme::stroke);
 
-        const rect content{.x = card.x + engine::ui::theme::stroke,
-                           .y = card.y + engine::ui::theme::stroke,
-                           .w = card.w - engine::ui::theme::stroke * 2.0f,
-                           .h = card.h - engine::ui::theme::stroke * 2.0f};
+        const rect content{
+            .x = card.x + engine::ui::theme::stroke,
+            .y = card.y + engine::ui::theme::stroke,
+            .w = card.w - (engine::ui::theme::stroke * 2.0f),
+            .h = card.h - (engine::ui::theme::stroke * 2.0f),
+        };
 
         draw_portrait(game, frame, state, player, content, opacity);
 
-        const rect bar{.x = content.x,
-                       .y = content.bottom() - character_bar_height,
-                       .w = content.w,
-                       .h = character_bar_height};
+        const rect bar{
+            .x = content.x,
+            .y = content.bottom() - character_bar_height,
+            .w = content.w,
+            .h = character_bar_height,
+        };
 
         const corners bar_radius{
             .top_left = 0.0f,
             .top_right = 0.0f,
             .bottom_right = engine::ui::theme::card_radius - 1.0f,
-            .bottom_left = engine::ui::theme::card_radius - 1.0f};
+            .bottom_left = engine::ui::theme::card_radius - 1.0f,
+        };
 
         frame.draw->fill_rounded(
             bar, engine::ui::theme::card_bar.scaled_alpha(opacity), bar_radius);
 
         frame.draw->fill(
-            {.x = content.x,
-             .y = bar.y - engine::ui::theme::stroke,
-             .w = content.w,
-             .h = engine::ui::theme::stroke},
+            {
+                .x = content.x,
+                .y = bar.y - engine::ui::theme::stroke,
+                .w = content.w,
+                .h = engine::ui::theme::stroke,
+            },
             engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
         text_style name_style = engine::ui::make_text_style(
@@ -280,10 +292,12 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         frame.text->draw(*frame.draw, display_character_name(player), bar,
                          name_style);
 
-        const rect nickname_body{.x = card.x,
-                                 .y = card.y + character_card_height,
-                                 .w = character_column_width,
-                                 .h = character_nickname_height};
+        const rect nickname_body{
+            .x = card.x,
+            .y = card.y + character_card_height,
+            .w = character_column_width,
+            .h = character_nickname_height,
+        };
 
         text_style nickname_style = engine::ui::make_text_style(
             static_cast<int>(engine::ui::theme::small_size),
@@ -339,20 +353,28 @@ std::string_view display_player_name(const play::player &player) {
 rect overlay_body(const frame_state &frame) {
     const rect area = page_area(frame);
 
-    return {.x = area.x,
-            .y = area.y + header_height + overlay_body_gap,
-            .w = area.w,
-            .h = area.h - header_height - overlay_body_gap};
+    return {
+        .x = area.x,
+        .y = area.y + header_height + overlay_body_gap,
+        .w = area.w,
+        .h = area.h - header_height - overlay_body_gap,
+    };
 }
 
-void draw_play_panels(core::state &game, frame_state &frame,
-                      play_state &state) {
-    if (core::active_play_room(game) == nullptr) {
-        return;
-    }
+/** Which admin modals are currently supposed to be on screen. */
+struct panel_flags {
+    bool login;
+    bool kick;
+    bool broadcast;
+    bool bots;
+    bool bots_add;
+    bool script;
+    bool script_add;
+    bool script_delete;
+};
 
-    play::room &room = *core::active_play_room(game);
-
+/** Closing the panel or losing the login drops every modal it hosted. */
+void reset_hidden_modals(play::room &room, play_state &state) {
     if (!state.admin_open) {
         state.admin_modal_open = false;
         state.kick_modal_open = false;
@@ -380,41 +402,98 @@ void draw_play_panels(core::state &game, frame_state &frame,
         state.script_dropdown_open = false;
         state.script_teleport_dropdown_open = false;
     }
+}
 
-    const bool login_open = state.admin_modal_open && state.admin_open;
+/** The admin panel, guarded against the modals that stack above it. */
+void draw_admin_layer(core::state &game, frame_state &frame, play_state &state,
+                      const panel_flags &flags) {
+    if (state.admin.current <= 0.0f) {
+        return;
+    }
 
-    const bool kick_open =
-        state.kick_modal_open && state.admin_open && room.admin_logged;
+    std::optional<input_block> modal_guard;
 
-    const bool broadcast_open =
-        state.broadcast_modal_open && state.admin_open && room.admin_logged;
+    if (flags.login || flags.kick || flags.broadcast || flags.bots ||
+        flags.bots_add || state.script.current > 0.0f) {
+        modal_guard.emplace(frame);
+    }
 
-    const bool bots_open = state.bots_open && state.admin_open;
+    draw_panel(game, frame, state, state.admin.current, state.admin_open,
+               engine::i18n::tr(engine::i18n::key::adminPanel), draw_admin);
 
-    const bool bots_add_open = state.bots_add_open && state.admin_open;
+    if (!state.admin_open) {
+        state.admin_modal_open = false;
+        state.kick_modal_open = false;
+        state.broadcast_modal_open = false;
+        state.bots_open = false;
+        state.bots_add_open = false;
+    }
+}
 
-    const bool script_open = state.script_open && room.admin_logged &&
-                             (state.admin_open || room.script.active);
+/** Forget the typed password the moment the login dialog is dismissed. */
+void reset_login_state(play_state &state, const panel_flags &flags,
+                       bool login_was_open) {
+    if (login_was_open && !flags.login) {
+        state.admin_password.clear();
+    }
 
-    const bool script_add_open = state.script_add_open && script_open;
+    state.login_was_open = flags.login;
+}
 
-    const bool script_delete_open = state.script_delete_open && script_open;
+void draw_play_panels(core::state &game, frame_state &frame,
+                      play_state &state) {
+    if (core::active_play_room(game) == nullptr) {
+        return;
+    }
+
+    play::room &room = *core::active_play_room(game);
+
+    reset_hidden_modals(room, state);
+
+    const bool admin_logged = room.admin_logged;
+    const bool admin_open = state.admin_open;
+
+    const panel_flags flags = {
+        .login = state.admin_modal_open && admin_open,
+        .kick = state.kick_modal_open && admin_open && admin_logged,
+        .broadcast = state.broadcast_modal_open && admin_open && admin_logged,
+        .bots = state.bots_open && admin_open,
+        .bots_add = state.bots_add_open && admin_open,
+        .script = state.script_open && admin_logged &&
+                  (admin_open || room.script.active),
+        .script_add = state.script_add_open && admin_logged &&
+                      (admin_open || room.script.active),
+        .script_delete = state.script_delete_open && admin_logged &&
+                         (admin_open || room.script.active),
+    };
+
+    const bool login_open = flags.login;
+    const bool kick_open = flags.kick;
+    const bool broadcast_open = flags.broadcast;
+    const bool bots_open = flags.bots;
+    const bool bots_add_open = flags.bots_add;
+    const bool script_open = flags.script;
+    const bool script_add_open = flags.script_add;
+    const bool script_delete_open = flags.script_delete;
 
     const bool login_was_open = state.login_was_open;
 
     const std::array<overlay_entry, 12> overlays = {
-        {{.value = &state.history, .open = &state.history_open},
-         {.value = &state.characters, .open = &state.characters_open},
-         {.value = &state.server, .open = &state.server_open},
-         {.value = &state.admin, .open = &state.admin_open},
-         {.value = &state.admin_login, .open = &login_open},
-         {.value = &state.kick, .open = &kick_open},
-         {.value = &state.broadcast, .open = &broadcast_open},
-         {.value = &state.bots, .open = &bots_open},
-         {.value = &state.bots_add, .open = &bots_add_open},
-         {.value = &state.script, .open = &script_open},
-         {.value = &state.script_add, .open = &script_add_open},
-         {.value = &state.script_delete, .open = &script_delete_open}}};
+        {
+            {.value = &state.history, .open = &state.history_open},
+            {.value = &state.characters, .open = &state.characters_open},
+            {.value = &state.server, .open = &state.server_open},
+            {.value = &state.admin, .open = &state.admin_open},
+            {.value = &state.admin_login, .open = &login_open},
+            {.value = &state.kick, .open = &kick_open},
+            {.value = &state.broadcast, .open = &broadcast_open},
+            {.value = &state.bots, .open = &bots_open},
+            {.value = &state.bots_add, .open = &bots_add_open},
+            {.value = &state.script, .open = &script_open},
+            {.value = &state.script_add, .open = &script_add_open},
+            {.value = &state.script_delete, .open = &script_delete_open},
+        },
+    };
 
     for (const overlay_entry &entry : overlays) {
         entry.value->target = *entry.open ? 1.0f : 0.0f;
@@ -425,20 +504,29 @@ void draw_play_panels(core::state &game, frame_state &frame,
     }
 
     const std::array<panel_entry, 3> panels = {
-        {{.value = &state.history,
-          .open = &state.history_open,
-          .title = engine::i18n::key::playButtonHistory,
-          .body = draw_history},
+        {
+            {
+                .value = &state.history,
+                .open = &state.history_open,
+                .title = engine::i18n::key::playButtonHistory,
+                .body = draw_history,
+            },
 
-         {.value = &state.characters,
-          .open = &state.characters_open,
-          .title = engine::i18n::key::playButtonCharacters,
-          .body = draw_characters},
+            {
+                .value = &state.characters,
+                .open = &state.characters_open,
+                .title = engine::i18n::key::playButtonCharacters,
+                .body = draw_characters,
+            },
 
-         {.value = &state.server,
-          .open = &state.server_open,
-          .title = engine::i18n::key::playButtonServer,
-          .body = draw_server}}};
+            {
+                .value = &state.server,
+                .open = &state.server_open,
+                .title = engine::i18n::key::playButtonServer,
+                .body = draw_server,
+            },
+        },
+    };
 
     for (const panel_entry &entry : panels) {
         if (entry.value->current <= 0.0f) {
@@ -449,25 +537,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
                    engine::i18n::tr(entry.title), entry.body);
     }
 
-    if (state.admin.current > 0.0f) {
-        std::optional<input_block> modal_guard;
-
-        if (login_open || kick_open || broadcast_open || bots_open ||
-            bots_add_open || state.script.current > 0.0f) {
-            modal_guard.emplace(frame);
-        }
-
-        draw_panel(game, frame, state, state.admin.current, state.admin_open,
-                   engine::i18n::tr(engine::i18n::key::adminPanel), draw_admin);
-
-        if (!state.admin_open) {
-            state.admin_modal_open = false;
-            state.kick_modal_open = false;
-            state.broadcast_modal_open = false;
-            state.bots_open = false;
-            state.bots_add_open = false;
-        }
-    }
+    draw_admin_layer(game, frame, state, flags);
 
     if (state.admin_login.current > 0.0f) {
         frame.popups.emplace_back([&game, &frame, &state, login_open,
@@ -477,29 +547,46 @@ void draw_play_panels(core::state &game, frame_state &frame,
     }
 
     const std::array<modal_entry, 7> modals = {
-        {{.value = &state.kick, .open = &kick_open, .draw = draw_kick_modal},
+        {
+            {.value = &state.kick, .open = &kick_open, .draw = draw_kick_modal},
 
-         {.value = &state.broadcast,
-          .open = &broadcast_open,
-          .draw = draw_broadcast_modal},
+            {
+                .value = &state.broadcast,
+                .open = &broadcast_open,
+                .draw = draw_broadcast_modal,
+            },
 
-         {.value = &state.bots, .open = &bots_open, .draw = draw_bots_window},
+            {
+                .value = &state.bots,
+                .open = &bots_open,
+                .draw = draw_bots_window,
+            },
 
-         {.value = &state.bots_add,
-          .open = &bots_add_open,
-          .draw = draw_bots_add_window},
+            {
+                .value = &state.bots_add,
+                .open = &bots_add_open,
+                .draw = draw_bots_add_window,
+            },
 
-         {.value = &state.script,
-          .open = &script_open,
-          .draw = draw_play_script_window},
+            {
+                .value = &state.script,
+                .open = &script_open,
+                .draw = draw_play_script_window,
+            },
 
-         {.value = &state.script_add,
-          .open = &script_add_open,
-          .draw = draw_script_add_modal},
+            {
+                .value = &state.script_add,
+                .open = &script_add_open,
+                .draw = draw_script_add_modal,
+            },
 
-         {.value = &state.script_delete,
-          .open = &script_delete_open,
-          .draw = draw_script_delete_modal}}};
+            {
+                .value = &state.script_delete,
+                .open = &script_delete_open,
+                .draw = draw_script_delete_modal,
+            },
+        },
+    };
 
     for (const modal_entry &entry : modals) {
         if (entry.value->current <= 0.0f) {
@@ -514,10 +601,6 @@ void draw_play_panels(core::state &game, frame_state &frame,
             });
     }
 
-    if (login_was_open && !login_open) {
-        state.admin_password.clear();
-    }
-
-    state.login_was_open = login_open;
+    reset_login_state(state, flags, login_was_open);
 }
 } // namespace manotete::game::ui

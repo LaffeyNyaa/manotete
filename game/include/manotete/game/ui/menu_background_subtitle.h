@@ -13,7 +13,7 @@ namespace manotete::game::ui {
 /** One line of background chatter and its fade, latched from the watched
     recording so it outlives nothing. */
 struct menu_subtitle {
-    enum class phase { Hidden, FadeIn, Hold, FadeOut };
+    enum class phase : std::uint8_t { Hidden, FadeIn, Hold, FadeOut };
 
     phase state = phase::Hidden;
     float alpha = 0.0f;

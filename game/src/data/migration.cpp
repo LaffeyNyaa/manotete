@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -113,15 +114,15 @@ class transaction {
         data_.scripts() = std::move(scripts_);
 
         for (const character &item : data_.characters()) {
-            data_.character_save(item);
+            std::ignore = data_.character_save(item);
         }
 
         for (const map &item : data_.maps()) {
-            data_.map_save(item);
+            std::ignore = data_.map_save(item);
         }
 
         for (const script_document &item : data_.scripts()) {
-            data_.script_save(item);
+            std::ignore = data_.script_save(item);
         }
     }
 
@@ -176,6 +177,89 @@ bool any_dirty(const std::vector<entity> &items,
 
     return false;
 }
+
+/** Queues the folder renames the plan implies; a failing stage rolls the
+    whole journal back so no half-renamed library survives. */
+template <typename entity>
+bool stage_folder_moves(store &data, transaction &journal,
+                        folder_moves &folders, const std::vector<entity> &items,
+                        const std::vector<std::string> &desired,
+                        const std::string &category) {
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const entity &item = items[index];
+
+        if (!name_dirty(item, desired[index]) || item.id == desired[index]) {
+            continue;
+        }
+
+        if (!folders.stage(data.path(category + "/" + item.id),
+                           data.path(category + "/" + desired[index]))) {
+            journal.rollback();
+            return false;
+        }
+    }
+
+    return true;
+}
+
+template <typename entity, typename renamer>
+bool apply_renames(std::vector<entity> &items,
+                   const std::vector<std::string> &desired, renamer rename) {
+    bool saved = true;
+
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        if (!name_dirty(items[index], desired[index])) {
+            continue;
+        }
+
+        saved = rename(items[index], desired[index]) && saved;
+    }
+
+    return saved;
+}
+
+bool rename_character(store &data, character &item,
+                      const std::string &desired) {
+    if (item.id != desired) {
+        rewrite_character_paths(item, {item.id, desired});
+        item.id = desired;
+    }
+
+    item.name = desired;
+    return data.character_save(item);
+}
+
+bool rename_map(store &data, map &item, const std::string &desired) {
+    if (item.id != desired) {
+        rewrite_map_paths(item, {item.id, desired});
+        item.id = desired;
+    }
+
+    item.name = desired;
+    return data.map_save(item);
+}
+
+/** A script persists when either its own name moved or a character or map it
+    references did. */
+bool rename_script(store &data, script_document &item,
+                   const std::string &desired,
+                   const std::vector<id_pair> &character_changes,
+                   const std::vector<id_pair> &map_changes) {
+    const bool references =
+        rewrite_script_references(item, character_changes, map_changes);
+
+    if (!references && !name_dirty(item, desired)) {
+        return true;
+    }
+
+    if (item.id != desired) {
+        rewrite_script_voice_paths(item, {item.id, desired});
+        item.id = desired;
+    }
+
+    item.name = desired;
+    return data.script_save(item);
+}
 } // namespace
 
 startup_renames migrate_store(store &data) {
@@ -201,51 +285,13 @@ startup_renames migrate_store(store &data) {
     transaction journal(data);
     folder_moves &folders = journal.folders();
 
-    for (std::size_t index = 0; index < data.characters().size(); ++index) {
-        character &item = data.characters()[index];
-
-        if (!name_dirty(item, character_plan.desired[index])) {
-            continue;
-        }
-
-        if (item.id != character_plan.desired[index] &&
-            !folders.stage(
-                data.path("characters/" + item.id),
-                data.path("characters/" + character_plan.desired[index]))) {
-            journal.rollback();
-            return {};
-        }
-    }
-
-    for (std::size_t index = 0; index < data.maps().size(); ++index) {
-        map &item = data.maps()[index];
-
-        if (!name_dirty(item, map_plan.desired[index])) {
-            continue;
-        }
-
-        if (item.id != map_plan.desired[index] &&
-            !folders.stage(data.path("maps/" + item.id),
-                           data.path("maps/" + map_plan.desired[index]))) {
-            journal.rollback();
-            return {};
-        }
-    }
-
-    for (std::size_t index = 0; index < data.scripts().size(); ++index) {
-        script_document &item = data.scripts()[index];
-
-        if (!name_dirty(item, script_plan.desired[index])) {
-            continue;
-        }
-
-        if (item.id != script_plan.desired[index] &&
-            !folders.stage(
-                data.path("scripts/" + item.id),
-                data.path("scripts/" + script_plan.desired[index]))) {
-            journal.rollback();
-            return {};
-        }
+    if (!stage_folder_moves(data, journal, folders, data.characters(),
+                            character_plan.desired, "characters") ||
+        !stage_folder_moves(data, journal, folders, data.maps(),
+                            map_plan.desired, "maps") ||
+        !stage_folder_moves(data, journal, folders, data.scripts(),
+                            script_plan.desired, "scripts")) {
+        return {};
     }
 
     if (!folders.commit()) {
@@ -253,63 +299,24 @@ startup_renames migrate_store(store &data) {
         return {};
     }
 
-    bool saved = true;
+    bool saved = apply_renames(data.characters(), character_plan.desired,
+                               [&](character &item, const std::string &name) {
+                                   return rename_character(data, item, name);
+                               });
 
-    for (std::size_t index = 0; index < data.characters().size(); ++index) {
-        character &item = data.characters()[index];
+    saved = apply_renames(data.maps(), map_plan.desired,
+                          [&](map &item, const std::string &name) {
+                              return rename_map(data, item, name);
+                          }) &&
+            saved;
 
-        if (!name_dirty(item, character_plan.desired[index])) {
-            continue;
-        }
-
-        if (item.id != character_plan.desired[index]) {
-            rewrite_character_paths(item,
-                                    {item.id, character_plan.desired[index]});
-
-            item.id = character_plan.desired[index];
-        }
-
-        item.name = character_plan.desired[index];
-        saved = data.character_save(item) && saved;
-    }
-
-    for (std::size_t index = 0; index < data.maps().size(); ++index) {
-        map &item = data.maps()[index];
-
-        if (!name_dirty(item, map_plan.desired[index])) {
-            continue;
-        }
-
-        if (item.id != map_plan.desired[index]) {
-            rewrite_map_paths(item, {item.id, map_plan.desired[index]});
-            item.id = map_plan.desired[index];
-        }
-
-        item.name = map_plan.desired[index];
-        saved = data.map_save(item) && saved;
-    }
-
+    // Reference rewrites run over every script, not only the renamed ones.
     for (std::size_t index = 0; index < data.scripts().size(); ++index) {
         script_document &item = data.scripts()[index];
 
-        const bool references = rewrite_script_references(
-            item, character_plan.changed, map_plan.changed);
-
-        const bool name_changed = name_dirty(item, script_plan.desired[index]);
-
-        if (!references && !name_changed) {
-            continue;
-        }
-
-        if (item.id != script_plan.desired[index]) {
-            rewrite_script_voice_paths(item,
-                                       {item.id, script_plan.desired[index]});
-
-            item.id = script_plan.desired[index];
-        }
-
-        item.name = script_plan.desired[index];
-        saved = data.script_save(item) && saved;
+        saved = rename_script(data, item, script_plan.desired[index],
+                              character_plan.changed, map_plan.changed) &&
+                saved;
     }
 
     if (!saved) {

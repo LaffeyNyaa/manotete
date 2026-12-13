@@ -311,7 +311,7 @@ bool bot_in_room(bot_status status);
 
 /** What one attempt to deliver a bot's utterance ended as, so the caller can
     roll back a reply the pipeline refused instead of guessing from a bool. */
-enum class bot_speak_outcome {
+enum class bot_speak_outcome : std::uint8_t {
     Delivered = 0,
     NotPerceived,
     Cooldown,

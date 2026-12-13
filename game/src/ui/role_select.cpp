@@ -60,7 +60,10 @@ void draw_summary(frame_state &frame, const net::session &current,
                       static_cast<unsigned>(current.capacity));
 
     const std::array<std::string_view, 3> values = {
-        current.room_name, current.map_name, players_text.data()};
+        current.room_name,
+        current.map_name,
+        players_text.data(),
+    };
 
     const engine::ui::text_style style = summary_style();
     const float right = at.x + 1240.0f;
@@ -83,7 +86,11 @@ void draw_summary(frame_state &frame, const net::session &current,
 /** The colour a role card tints its name with. */
 engine::ui::color role_tint(const net::playable_role &role) {
     return {
-        .r = role.color[0], .g = role.color[1], .b = role.color[2], .a = 255};
+        .r = role.color[0],
+        .g = role.color[1],
+        .b = role.color[2],
+        .a = 255,
+    };
 }
 
 /** Draws one role card with its image contained inside the card; returns
@@ -98,14 +105,17 @@ bool draw_role_card(frame_state &frame, widget_id id, const rect &box,
 
     const bool hot = !disabled && frame.hot(box);
 
-    frame.approach(state.hover, engine::ui::glide{.target = hot ? 1.0f : 0.0f,
-                                                  .speed = 8.0f});
+    frame.approach(state.hover, engine::ui::glide{
+                                    .target = hot ? 1.0f : 0.0f,
+                                    .speed = 8.0f,
+                                });
 
     const bool held = !disabled && frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press,
-                   engine::ui::glide{.target = held ? 1.0f : 0.0f,
-                                     .speed = engine::ui::card_press_speed});
+    frame.approach(state.press, engine::ui::glide{
+                                    .target = held ? 1.0f : 0.0f,
+                                    .speed = engine::ui::card_press_speed,
+                                });
 
     bool pressed = false;
 
@@ -154,7 +164,8 @@ bool draw_role_card(frame_state &frame, widget_id id, const rect &box,
                 .r = 255,
                 .g = 255,
                 .b = 255,
-                .a = static_cast<std::uint8_t>(state.hover * 40.0f)},
+                .a = static_cast<std::uint8_t>(state.hover * 40.0f),
+            },
             radius);
     }
 
@@ -165,7 +176,8 @@ bool draw_role_card(frame_state &frame, widget_id id, const rect &box,
                 .r = 0,
                 .g = 0,
                 .b = 0,
-                .a = static_cast<std::uint8_t>(state.press * 61.0f)},
+                .a = static_cast<std::uint8_t>(state.press * 61.0f),
+            },
             radius);
     }
 
@@ -175,17 +187,21 @@ bool draw_role_card(frame_state &frame, widget_id id, const rect &box,
         .top_left = 0.0f,
         .top_right = 0.0f,
         .bottom_right = theme::card_radius - theme::stroke,
-        .bottom_left = theme::card_radius - theme::stroke};
+        .bottom_left = theme::card_radius - theme::stroke,
+    };
 
     frame.draw->fill_rounded(
         {.x = content.x, .y = bar_top, .w = content.w, .h = name_bar_height},
         theme::card_bar, bar_radius);
 
-    frame.draw->fill({.x = content.x,
-                      .y = bar_top - theme::stroke,
-                      .w = content.w,
-                      .h = theme::stroke},
-                     theme::card_bar_line);
+    frame.draw->fill(
+        {
+            .x = content.x,
+            .y = bar_top - theme::stroke,
+            .w = content.w,
+            .h = theme::stroke,
+        },
+        theme::card_bar_line);
 
     engine::ui::text_style name_style;
     name_style.size = theme::card_name_size;
@@ -194,10 +210,12 @@ bool draw_role_card(frame_state &frame, widget_id id, const rect &box,
     name_style.line_height = name_bar_height;
 
     frame.text->draw(*frame.draw, name,
-                     {.x = content.x + 4.0f,
-                      .y = bar_top,
-                      .w = content.w - 8.0f,
-                      .h = name_bar_height},
+                     {
+                         .x = content.x + 4.0f,
+                         .y = bar_top,
+                         .w = content.w - 8.0f,
+                         .h = name_bar_height,
+                     },
                      name_style);
 
     if (disabled) {
@@ -291,12 +309,13 @@ void draw_role_select(core::state &game) {
 
     draw_summary(frame, *current, {.x = body.x, .y = summary_top});
 
-    const rect scroll{.x = body.x,
-                      .y = summary_top + summary_line + scroll_gap,
-                      .w = body.w,
-                      .h = body.bottom() - summary_top - summary_line -
-                           scroll_gap - observer_button_height -
-                           observer_button_gap};
+    const rect scroll{
+        .x = body.x,
+        .y = summary_top + summary_line + scroll_gap,
+        .w = body.w,
+        .h = body.bottom() - summary_top - summary_line - scroll_gap -
+             observer_button_height - observer_button_gap,
+    };
 
     frame.draw->fill_rounded(scroll, theme::panel,
                              engine::ui::uniform_corners(scroll_radius));
@@ -305,22 +324,20 @@ void draw_role_select(core::state &game) {
                        engine::ui::uniform_corners(scroll_radius),
                        theme::stroke);
 
-    const rect content{.x = scroll.x + theme::stroke + scroll_padding,
-                       .y = scroll.y + theme::stroke + scroll_padding,
-                       .w = scroll.w - (theme::stroke + scroll_padding) * 2.0f,
-                       .h = scroll.h - (theme::stroke + scroll_padding) * 2.0f};
+    const rect content{
+        .x = scroll.x + theme::stroke + scroll_padding,
+        .y = scroll.y + theme::stroke + scroll_padding,
+        .w = scroll.w - ((theme::stroke + scroll_padding) * 2.0f),
+        .h = scroll.h - ((theme::stroke + scroll_padding) * 2.0f),
+    };
 
     const std::vector<net::playable_role> roles = net::playable_roles(game);
-    const float card_outer = card_width + theme::stroke * 2.0f;
-    const float card_outer_height = card_height + theme::stroke * 2.0f;
+    const float card_outer = card_width + (theme::stroke * 2.0f);
+    const float card_outer_height = card_height + (theme::stroke * 2.0f);
     const float step_x = card_outer + card_margin;
     const float step_y = card_outer_height + card_margin;
 
-    int columns = static_cast<int>(content.w / step_x);
-
-    if (columns < 1) {
-        columns = 1;
-    }
+    int columns = std::max(static_cast<int>(content.w / step_x), 1);
 
     const int rows =
         roles.empty()
@@ -338,11 +355,12 @@ void draw_role_select(core::state &game) {
         const int column = static_cast<int>(index) % columns;
         const int row = static_cast<int>(index) / columns;
 
-        const rect card{.x = content.x + static_cast<float>(column) * step_x,
-                        .y = content.y + static_cast<float>(row) * step_y -
-                             offset,
-                        .w = card_outer,
-                        .h = card_outer_height};
+        const rect card{
+            .x = content.x + (static_cast<float>(column) * step_x),
+            .y = content.y + (static_cast<float>(row) * step_y) - offset,
+            .w = card_outer,
+            .h = card_outer_height,
+        };
 
         if (card.bottom() < content.y || card.y > content.bottom()) {
             continue;
@@ -359,10 +377,12 @@ void draw_role_select(core::state &game) {
 
     if (roles.empty()) {
         label(frame,
-              {.x = content.x,
-               .y = content.y + static_cast<float>(empty_gap),
-               .w = content.w,
-               .h = summary_line},
+              {
+                  .x = content.x,
+                  .y = content.y + static_cast<float>(empty_gap),
+                  .w = content.w,
+                  .h = summary_line,
+              },
               engine::i18n::tr(engine::i18n::key::roleSelectEmpty),
               theme::body_size, theme::secondary, text_align::Center);
     }
@@ -378,21 +398,22 @@ void draw_role_select(core::state &game) {
         std::max(260.0f, button_width(frame, observer_label,
                                       {.size = theme::body_size}));
 
-    const rect observer_box{.x = body.right() - observer_width,
-                            .y = body.bottom() - observer_button_height,
-                            .w = observer_width,
-                            .h = observer_button_height};
+    const rect observer_box{
+        .x = body.right() - observer_width,
+        .y = body.bottom() - observer_button_height,
+        .w = observer_width,
+        .h = observer_button_height,
+    };
 
     engine::ui::button_style observer_style;
     observer_style.font_size = theme::body_size;
 
     if (!leaving &&
         engine::ui::button(frame, widget_key("role-observer"), observer_box,
-                           observer_label, observer_style)) {
-        if (net::observe_room(game)) {
-            play::reset(game);
-            core::set_screen(game, core::screen::Loading);
-        }
+                           observer_label, observer_style) &&
+        net::observe_room(game)) {
+        play::reset(game);
+        core::set_screen(game, core::screen::Loading);
     }
 }
 } // namespace manotete::game::ui

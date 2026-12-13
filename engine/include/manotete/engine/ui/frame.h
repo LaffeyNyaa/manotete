@@ -204,7 +204,7 @@ struct frame_state {
 
     /** Advances a hover or press animation toward its target; reports whether
         the value still changes. */
-    bool approach(float &value, const glide &goal);
+    bool approach(float &value, const glide &goal) const;
 
     /** Consumes the first non-repeated press of one key. */
     bool consume_key(std::uint32_t keycode);

@@ -127,69 +127,17 @@ bool is_separator_line(std::string_view line) {
         line, [glyph](char character) { return character == glyph; });
 }
 
-/** License files wrap at the upstream's own column, which would leave ragged
-    short lines and split words across the pane; a blank line starts a
-    paragraph, the hard wraps inside one are rejoined, and the pane then wraps
-    the whole paragraph to its own width. */
-void append_reflowed(std::string &out, std::string_view text) {
-    std::string paragraph;
-    bool started = false;
-
-    const auto emit = [&out, &started](std::string_view block) {
-        if (block.empty()) {
-            return;
-        }
-
-        if (started) {
-            out.append("\n\n");
-        }
-
-        out.append(block);
-        started = true;
-    };
-
-    std::size_t offset = 0;
-
-    while (offset < text.size()) {
-        const std::size_t break_at = text.find('\n', offset);
-
-        const std::size_t line_end =
-            break_at == std::string_view::npos ? text.size() : break_at;
-
-        std::string_view line = text.substr(offset, line_end - offset);
-
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
-                                 line.back() == '\t')) {
-            line.remove_suffix(1);
-        }
-
-        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
-            line.remove_prefix(1);
-        }
-
-        if (line.empty() || is_separator_line(line)) {
-            emit(paragraph);
-            paragraph.clear();
-
-            if (!line.empty()) {
-                emit(line);
-            }
-        } else {
-            if (!paragraph.empty()) {
-                paragraph.push_back(' ');
-            }
-
-            paragraph.append(line);
-        }
-
-        if (break_at == std::string_view::npos) {
-            break;
-        }
-
-        offset = break_at + 1;
+/** Drops the trailing carriage return and the surrounding blanks that every
+    physical line carries before its content is classified. */
+void trim_line(std::string_view &line) {
+    while (!line.empty() &&
+           (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) {
+        line.remove_suffix(1);
     }
 
-    emit(paragraph);
+    while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+        line.remove_prefix(1);
+    }
 }
 
 /** Folds one Markdown line to the plain prose the pane shows: code spans and
@@ -244,38 +192,59 @@ void append_markup_folded(std::string &out, std::string_view line) {
     }
 }
 
-/** Turns the Markdown structure into the pane's paragraph stream: a heading is
-    a block of its own, a bullet keeps one line, and a quote merges into its
-    paragraph, so the written offer reads like the license pages beside it. */
-void append_markdown_folded(std::string &out, std::string_view text) {
+/** Accumulates hard-wrapped lines into one paragraph and separates emitted
+    blocks with a blank line, the shape both reflows write. */
+struct paragraph_stream {
+    std::string &out;
     std::string paragraph;
     bool started = false;
 
-    const auto emit = [&out, &started](std::string_view block) {
-        if (block.empty()) {
-            return;
-        }
+    void emit(std::string_view block);
+    void flush();
+    void add_plain(std::string_view line);
+    void add_markup(std::string_view line);
+};
 
-        if (started) {
-            out.append("\n\n");
-        }
+void paragraph_stream::emit(std::string_view block) {
+    if (block.empty()) {
+        return;
+    }
 
-        out.append(block);
-        started = true;
-    };
+    if (started) {
+        out.append("\n\n");
+    }
 
-    const auto flush = [&emit, &paragraph] {
-        emit(paragraph);
-        paragraph.clear();
-    };
+    out.append(block);
+    started = true;
+}
 
-    const auto append_line = [&paragraph](std::string_view line) {
-        if (!paragraph.empty()) {
-            paragraph.push_back(' ');
-        }
+void paragraph_stream::flush() {
+    emit(paragraph);
+    paragraph.clear();
+}
 
-        append_markup_folded(paragraph, line);
-    };
+void paragraph_stream::add_plain(std::string_view line) {
+    if (!paragraph.empty()) {
+        paragraph.push_back(' ');
+    }
+
+    paragraph.append(line);
+}
+
+void paragraph_stream::add_markup(std::string_view line) {
+    if (!paragraph.empty()) {
+        paragraph.push_back(' ');
+    }
+
+    append_markup_folded(paragraph, line);
+}
+
+/** License files wrap at the upstream's own column, which would leave ragged
+    short lines and split words across the pane; a blank line starts a
+    paragraph, the hard wraps inside one are rejoined, and the pane then wraps
+    the whole paragraph to its own width. */
+void append_reflowed(std::string &out, std::string_view text) {
+    paragraph_stream stream{.out = out, .paragraph = {}, .started = false};
 
     std::size_t offset = 0;
 
@@ -287,52 +256,16 @@ void append_markdown_folded(std::string &out, std::string_view text) {
 
         std::string_view line = text.substr(offset, line_end - offset);
 
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
-                                 line.back() == '\t')) {
-            line.remove_suffix(1);
-        }
+        trim_line(line);
 
-        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
-            line.remove_prefix(1);
-        }
+        if (line.empty() || is_separator_line(line)) {
+            stream.flush();
 
-        if (line.empty()) {
-            flush();
-        } else if (line.front() == '#') {
-            flush();
-
-            std::size_t hashes = 0;
-
-            while (hashes < line.size() && line[hashes] == '#') {
-                ++hashes;
+            if (!line.empty()) {
+                stream.emit(line);
             }
-
-            line.remove_prefix(hashes);
-
-            if (!line.empty() && line.front() == ' ') {
-                line.remove_prefix(1);
-            }
-
-            std::string heading;
-            append_markup_folded(heading, line);
-            emit(heading);
-        } else if (line.size() >= 2 &&
-                   (line.front() == '-' || line.front() == '*' ||
-                    line.front() == '+') &&
-                   line[1] == ' ') {
-            flush();
-            paragraph.assign("- ");
-            append_markup_folded(paragraph, line.substr(2));
-        } else if (line.front() == '>') {
-            line.remove_prefix(1);
-
-            if (!line.empty() && line.front() == ' ') {
-                line.remove_prefix(1);
-            }
-
-            append_line(line);
         } else {
-            append_line(line);
+            stream.add_plain(line);
         }
 
         if (break_at == std::string_view::npos) {
@@ -342,7 +275,92 @@ void append_markdown_folded(std::string &out, std::string_view text) {
         offset = break_at + 1;
     }
 
-    flush();
+    stream.flush();
+}
+
+/** A bullet marker is one punctuation glyph followed by a space. */
+bool is_bullet_line(std::string_view line) {
+    return line.size() >= 2 &&
+           (line.front() == '-' || line.front() == '*' ||
+            line.front() == '+') &&
+           line[1] == ' ';
+}
+
+/** Routes one trimmed Markdown line: a blank line and a heading close the
+    open paragraph, a bullet starts a fresh one, and a quote merges into the
+    paragraph like plain prose. */
+void fold_markdown_line(paragraph_stream &stream, std::string_view line) {
+    if (line.empty()) {
+        stream.flush();
+        return;
+    }
+
+    if (line.front() == '#') {
+        stream.flush();
+
+        std::size_t hashes = 0;
+
+        while (hashes < line.size() && line[hashes] == '#') {
+            ++hashes;
+        }
+
+        line.remove_prefix(hashes);
+
+        if (!line.empty() && line.front() == ' ') {
+            line.remove_prefix(1);
+        }
+
+        std::string heading;
+        append_markup_folded(heading, line);
+        stream.emit(heading);
+        return;
+    }
+
+    if (is_bullet_line(line)) {
+        stream.flush();
+        stream.paragraph.assign("- ");
+        append_markup_folded(stream.paragraph, line.substr(2));
+        return;
+    }
+
+    if (line.front() == '>') {
+        line.remove_prefix(1);
+
+        if (!line.empty() && line.front() == ' ') {
+            line.remove_prefix(1);
+        }
+    }
+
+    stream.add_markup(line);
+}
+
+/** Turns the Markdown structure into the pane's paragraph stream: a heading is
+    a block of its own, a bullet keeps one line, and a quote merges into its
+    paragraph, so the written offer reads like the license pages beside it. */
+void append_markdown_folded(std::string &out, std::string_view text) {
+    paragraph_stream stream{.out = out, .paragraph = {}, .started = false};
+
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        const std::size_t break_at = text.find('\n', offset);
+
+        const std::size_t line_end =
+            break_at == std::string_view::npos ? text.size() : break_at;
+
+        std::string_view line = text.substr(offset, line_end - offset);
+
+        trim_line(line);
+        fold_markdown_line(stream, line);
+
+        if (break_at == std::string_view::npos) {
+            break;
+        }
+
+        offset = break_at + 1;
+    }
+
+    stream.flush();
 }
 } // namespace
 

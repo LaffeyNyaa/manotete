@@ -1,5 +1,6 @@
 #include "manotete/inference/translate/translator.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -210,16 +211,12 @@ std::string generate(translator &model, text::tokenizer &tok,
     }
 
     std::uint32_t budget =
-        static_cast<std::uint32_t>(prompt_tokens.size()) * 2U +
+        (static_cast<std::uint32_t>(prompt_tokens.size()) * 2u) +
         min_output_tokens;
 
-    if (budget > max_output_tokens) {
-        budget = max_output_tokens;
-    }
+    budget = std::min(budget, max_output_tokens);
 
-    if (budget > room - output_margin_tokens) {
-        budget = room - output_margin_tokens;
-    }
+    budget = std::min(budget, room - output_margin_tokens);
 
     ops::sampler chain{params};
 

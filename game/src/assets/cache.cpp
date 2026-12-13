@@ -52,13 +52,44 @@ bool retryable(const asset_entry &entry) {
 void failed(asset_entry &entry) {
     ++entry.attempts;
 
-    entry.retry_ticks =
-        SDL_GetTicks() + static_cast<std::uint64_t>(retry_ms) * entry.attempts;
+    entry.retry_ticks = SDL_GetTicks() +
+                        (static_cast<std::uint64_t>(retry_ms) * entry.attempts);
 
     if (entry.attempts >= max_attempts) {
         engine::core::log_warning(engine::i18n::key::logImageLoadFailed,
                                   entry.path.c_str(), SDL_GetError());
     }
+}
+
+/** Whether the entry still waits for exactly this job: a queue pointer may
+    already belong to a newer serial after a reload. */
+bool queued_matches(const asset_entry *entry, const asset_job &job) {
+    return entry != nullptr && entry->queued && entry->serial == job.serial;
+}
+
+/** Decodes one job on a pool worker and queues the settled job for the main
+    thread; it runs where no one can catch, so it owes exactly one result. */
+void decode_job(std::deque<asset_job_ptr> &done, std::mutex &done_mutex,
+                const asset_job_ptr &job) {
+    try {
+        std::optional<engine::media::image> image =
+            engine::media::image::load(job->path);
+
+        job->ok = image.has_value();
+
+        if (job->ok) {
+            job->image = std::move(*image);
+            job->image.premultiply_alpha();
+        }
+    } catch (const std::exception &) {
+        // The decode still owes one result, or the node it leaves
+        // behind makes pump() take another job off the empty queue.
+        job->ok = false;
+    }
+
+    std::scoped_lock lock(done_mutex);
+
+    done.push_back(job);
 }
 } // namespace
 
@@ -195,37 +226,13 @@ void cache::pump() {
         asset_job_ptr job = std::move(impl_->waiting.front());
         impl_->waiting.pop_front();
 
-        const asset_entry *entry = impl_->find(job->path);
-
-        if (entry == nullptr || !entry->queued ||
-            entry->serial != job->serial) {
+        if (!queued_matches(impl_->find(job->path), *job)) {
             continue;
         }
 
-        const asset_job_ptr captured = job;
-
         const bool submitted = impl_->tasks->submit(
-            [this, captured]() {
-                try {
-                    std::optional<engine::media::image> image =
-                        engine::media::image::load(captured->path);
-
-                    captured->ok = image.has_value();
-
-                    if (captured->ok) {
-                        captured->image = std::move(*image);
-                        captured->image.premultiply_alpha();
-                    }
-                } catch (const std::exception &) {
-                    // The decode still owes one result, or the node it leaves
-                    // behind makes pump() take another job off the empty queue.
-                    captured->ok = false;
-                }
-                std::scoped_lock lock(impl_->done_mutex);
-
-                impl_->done.push_back(captured);
-            },
-            []() {});
+            [this, job] { decode_job(impl_->done, impl_->done_mutex, job); },
+            [] {});
 
         if (submitted) {
             ++impl_->in_flight;
@@ -234,7 +241,7 @@ void cache::pump() {
 
         asset_entry *owner = impl_->find(job->path);
 
-        if (owner != nullptr && owner->queued && owner->serial == job->serial) {
+        if (queued_matches(owner, *job)) {
             owner->queued = false;
             failed(*owner);
         }

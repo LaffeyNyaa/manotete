@@ -1,12 +1,13 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 
 namespace manotete::apps {
 /** What a launch does before any window exists. */
-enum class launch_mode { Windowed = 0, Import, Map };
+enum class launch_mode : std::uint8_t { Windowed = 0, Import, Map };
 
 /** The parsed launch request; `argument` holds the package path of `Import`
     and the map query of `Map`. */

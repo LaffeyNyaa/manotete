@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -37,7 +38,7 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
                               {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
             created.scenes[0].indoor_echo = true;
-            user_store.map_save(created);
+            std::ignore = user_store.map_save(created);
         }
 
         store user_store(temp.path());
@@ -77,7 +78,7 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
                             {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
 
             level.scenes[0].indoor_echo = true;
-            source.map_save(level);
+            std::ignore = source.map_save(level);
             REQUIRE(export_map(source, level, package_path).ok);
         }
 

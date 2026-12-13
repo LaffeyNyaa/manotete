@@ -21,7 +21,7 @@ inline constexpr std::uint32_t token_id_invalid = 0xFFFFFFFFu;
 
 struct token_data {
     std::string text;
-    float score = 0.0F;
+    float score = 0.0f;
     std::uint32_t attr = token_attr_normal;
 };
 

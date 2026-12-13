@@ -148,6 +148,37 @@ struct entry_sizes {
     std::uint32_t uncompressed;
 };
 
+/** Copies a STORED entry straight through, validating its CRC, for a caller
+    that has already cleared `bytes` and seeded `crc`. */
+bool inflate_stored(zip_reader &reader, entry_sizes sizes,
+                    unpack_scratch &scratch, std::vector<std::uint8_t> &bytes,
+                    std::uint32_t &crc) {
+    if (sizes.compressed != sizes.uncompressed) {
+        return false;
+    }
+
+    require_chunk(scratch.input);
+    std::uint32_t remaining = sizes.compressed;
+
+    while (remaining > 0) {
+        const auto take = static_cast<std::size_t>(
+            std::min<std::uint32_t>(remaining, chunk_size));
+
+        if (!reader.read(scratch.input.data(), take)) {
+            return false;
+        }
+
+        crc = crc32(crc, scratch.input.data(), static_cast<uInt>(take));
+
+        bytes.insert(bytes.end(), scratch.input.begin(),
+                     scratch.input.begin() + static_cast<std::ptrdiff_t>(take));
+
+        remaining -= static_cast<std::uint32_t>(take);
+    }
+
+    return true;
+}
+
 bool inflate_entry(zip_reader &reader, std::uint16_t method, entry_sizes sizes,
                    unpack_scratch &scratch, std::vector<std::uint8_t> &bytes,
                    std::uint32_t &crc) {
@@ -159,31 +190,7 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method, entry_sizes sizes,
     crc = crc32(0L, Z_NULL, 0);
 
     if (method == method_stored) {
-        if (sizes.compressed != sizes.uncompressed) {
-            return false;
-        }
-
-        require_chunk(scratch.input);
-        std::uint32_t remaining = sizes.compressed;
-
-        while (remaining > 0) {
-            const auto take = static_cast<std::size_t>(
-                std::min<std::uint32_t>(remaining, chunk_size));
-
-            if (!reader.read(scratch.input.data(), take)) {
-                return false;
-            }
-
-            crc = crc32(crc, scratch.input.data(), static_cast<uInt>(take));
-
-            bytes.insert(bytes.end(), scratch.input.begin(),
-                         scratch.input.begin() +
-                             static_cast<std::ptrdiff_t>(take));
-
-            remaining -= static_cast<std::uint32_t>(take);
-        }
-
-        return true;
+        return inflate_stored(reader, sizes, scratch, bytes, crc);
     }
 
     z_stream stream{};
@@ -288,6 +295,146 @@ bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
 
     return false;
 }
+
+/** The remaining central-directory window a single entry is parsed against:
+    its start cursor and the offset just past the directory. Bundled so the two
+    same-typed offsets can never be passed in the wrong order. */
+struct central_window {
+    std::uint64_t cursor = 0;
+    std::uint64_t central_end = 0;
+};
+
+/** Everything read_zip needs from one central-directory header to fetch and
+    validate the entry it describes. */
+struct central_info {
+    entry_sizes sizes;
+    std::uint32_t expected_crc = 0;
+    std::uint64_t local_offset = 0;
+    std::uint64_t header_end = 0;
+    std::string name;
+    std::uint16_t method = 0;
+};
+
+/** Parses and sanity-checks one central-directory header, refusing encrypted,
+    unknown-method or over-budget entries and reading its stored name. */
+bool read_central_entry(zip_reader &reader, central_window window,
+                        std::uint64_t &total_uncompressed, central_info &out) {
+    std::array<std::uint8_t, central_header_length> central{};
+
+    if (window.cursor + central_header_length > window.central_end ||
+        !reader.seek(window.cursor) ||
+        !reader.read(central.data(), central_header_length)) {
+        return false;
+    }
+
+    if (core::get_u32_le(central.data()) != central_header_signature) {
+        return false;
+    }
+
+    const std::uint16_t flags = core::get_u16_le(central.data() + 8);
+    const std::uint16_t name_length = core::get_u16_le(central.data() + 28);
+    const std::uint16_t extra_length = core::get_u16_le(central.data() + 30);
+    const std::uint16_t comment_length = core::get_u16_le(central.data() + 32);
+
+    out.method = core::get_u16_le(central.data() + 10);
+    out.expected_crc = core::get_u32_le(central.data() + 16);
+    out.local_offset = core::get_u32_le(central.data() + 42);
+
+    out.sizes = entry_sizes{
+        .compressed = core::get_u32_le(central.data() + 20),
+        .uncompressed = core::get_u32_le(central.data() + 24),
+    };
+
+    if ((flags & flag_encrypted) != 0 ||
+        (out.method != method_stored && out.method != method_deflated) ||
+        name_length == 0) {
+        return false;
+    }
+
+    total_uncompressed += out.sizes.uncompressed;
+
+    if (total_uncompressed > max_uncompressed_bytes) {
+        return false;
+    }
+
+    out.header_end = window.cursor + central_header_length + name_length +
+                     static_cast<std::uint64_t>(extra_length) + comment_length;
+
+    if (out.header_end > window.central_end) {
+        return false;
+    }
+
+    out.name = std::string(name_length, '\0');
+
+    if (!reader.read(out.name.data(), name_length)) {
+        return false;
+    }
+
+    return valid_utf8(out.name) && out.name.find('\0') == std::string::npos;
+}
+
+/** Reads and validates the matching local header, then inflates the entry body
+    and checks its CRC against the central directory. */
+bool read_local_and_inflate(zip_reader &reader, central_info &info,
+                            unpack_scratch &scratch, entry &out) {
+    const std::uint64_t local = info.local_offset;
+    std::array<std::uint8_t, local_header_length> local_header{};
+
+    if (local + local_header_length > reader.size() || !reader.seek(local) ||
+        !reader.read(local_header.data(), local_header_length)) {
+        return false;
+    }
+
+    if (core::get_u32_le(local_header.data()) != local_header_signature) {
+        return false;
+    }
+
+    const std::uint16_t local_flags = core::get_u16_le(local_header.data() + 6);
+
+    const std::uint16_t local_method =
+        core::get_u16_le(local_header.data() + 8);
+
+    const std::uint16_t local_name_length =
+        core::get_u16_le(local_header.data() + 26);
+
+    const std::uint16_t local_extra_length =
+        core::get_u16_le(local_header.data() + 28);
+
+    const std::uint64_t data_offset =
+        local + local_header_length + local_name_length + local_extra_length;
+
+    if ((local_flags & flag_encrypted) != 0 || local_method != info.method ||
+        local_name_length != info.name.size() ||
+        data_offset + info.sizes.compressed > reader.size()) {
+        return false;
+    }
+
+    std::string local_name(local_name_length, '\0');
+
+    if (!reader.read(local_name.data(), local_name_length) ||
+        local_name != info.name) {
+        return false;
+    }
+
+    if (!reader.seek(data_offset)) {
+        return false;
+    }
+
+    std::vector<std::uint8_t> bytes;
+    std::uint32_t actual_crc = 0;
+
+    if (!inflate_entry(reader, info.method, info.sizes, scratch, bytes,
+                       actual_crc) ||
+        actual_crc != info.expected_crc ||
+        bytes.size() != info.sizes.uncompressed) {
+        return false;
+    }
+
+    out.name = std::move(info.name);
+    out.bytes = std::move(bytes);
+
+    return true;
+}
 } // namespace
 
 bool read_zip(const std::string &path, std::vector<entry> &entries) {
@@ -334,125 +481,22 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
     unpack_scratch scratch;
 
     for (std::uint16_t index = 0; index < entries_total; ++index) {
-        std::array<std::uint8_t, central_header_length> central{};
+        central_info info;
 
-        if (cursor + central_header_length > central_end ||
-            !reader.seek(cursor) ||
-            !reader.read(central.data(), central_header_length)) {
+        if (!read_central_entry(reader,
+                                {.cursor = cursor, .central_end = central_end},
+                                total_uncompressed, info)) {
             return false;
         }
 
-        if (core::get_u32_le(central.data()) != central_header_signature) {
+        entry built;
+
+        if (!read_local_and_inflate(reader, info, scratch, built)) {
             return false;
         }
 
-        const std::uint16_t flags = core::get_u16_le(central.data() + 8);
-        const std::uint16_t method = core::get_u16_le(central.data() + 10);
-
-        const std::uint32_t expected_crc =
-            core::get_u32_le(central.data() + 16);
-
-        const entry_sizes sizes{
-            .compressed = core::get_u32_le(central.data() + 20),
-            .uncompressed = core::get_u32_le(central.data() + 24)};
-
-        const std::uint16_t name_length = core::get_u16_le(central.data() + 28);
-
-        const std::uint16_t extra_length =
-            core::get_u16_le(central.data() + 30);
-
-        const std::uint16_t comment_length =
-            core::get_u16_le(central.data() + 32);
-
-        const std::uint32_t local_offset =
-            core::get_u32_le(central.data() + 42);
-
-        if ((flags & flag_encrypted) != 0 ||
-            (method != method_stored && method != method_deflated) ||
-            name_length == 0) {
-            return false;
-        }
-
-        total_uncompressed += sizes.uncompressed;
-
-        if (total_uncompressed > max_uncompressed_bytes) {
-            return false;
-        }
-
-        const std::uint64_t header_end =
-            cursor + central_header_length + name_length +
-            static_cast<std::uint64_t>(extra_length) + comment_length;
-
-        if (header_end > central_end) {
-            return false;
-        }
-
-        std::string name(name_length, '\0');
-
-        if (!reader.read(name.data(), name_length)) {
-            return false;
-        }
-
-        if (!valid_utf8(name) || name.find('\0') != std::string::npos) {
-            return false;
-        }
-
-        const std::uint64_t local = local_offset;
-        std::array<std::uint8_t, local_header_length> local_header{};
-
-        if (local + local_header_length > reader.size() ||
-            !reader.seek(local) ||
-            !reader.read(local_header.data(), local_header_length)) {
-            return false;
-        }
-
-        if (core::get_u32_le(local_header.data()) != local_header_signature) {
-            return false;
-        }
-
-        const std::uint16_t local_flags =
-            core::get_u16_le(local_header.data() + 6);
-
-        const std::uint16_t local_method =
-            core::get_u16_le(local_header.data() + 8);
-
-        const std::uint16_t local_name_length =
-            core::get_u16_le(local_header.data() + 26);
-
-        const std::uint16_t local_extra_length =
-            core::get_u16_le(local_header.data() + 28);
-
-        const std::uint64_t data_offset = local + local_header_length +
-                                          local_name_length +
-                                          local_extra_length;
-
-        if ((local_flags & flag_encrypted) != 0 || local_method != method ||
-            local_name_length != name_length ||
-            data_offset + sizes.compressed > reader.size()) {
-            return false;
-        }
-
-        std::string local_name(local_name_length, '\0');
-
-        if (!reader.read(local_name.data(), local_name_length) ||
-            local_name != name) {
-            return false;
-        }
-
-        if (!reader.seek(data_offset)) {
-            return false;
-        }
-
-        std::vector<std::uint8_t> bytes;
-        std::uint32_t actual_crc = 0;
-
-        if (!inflate_entry(reader, method, sizes, scratch, bytes, actual_crc) ||
-            actual_crc != expected_crc || bytes.size() != sizes.uncompressed) {
-            return false;
-        }
-
-        entries.push_back({.name = std::move(name), .bytes = std::move(bytes)});
-        cursor = header_end;
+        entries.push_back(std::move(built));
+        cursor = info.header_end;
     }
 
     return true;

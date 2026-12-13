@@ -45,13 +45,8 @@ rect text_content_box(const rect &box) {
 }
 
 void clamp_text_offsets(std::string_view text, widget_state &state) {
-    if (state.caret > text.size()) {
-        state.caret = text.size();
-    }
-
-    if (state.anchor > text.size()) {
-        state.anchor = text.size();
-    }
+    state.caret = std::min(state.caret, text.size());
+    state.anchor = std::min(state.anchor, text.size());
 }
 
 void drop_idle_selection(widget_state &state, bool focused) {

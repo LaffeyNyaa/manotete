@@ -233,13 +233,14 @@ void draw_script_preview_black(core::state &game) {
 
     frame_state &frame = game.ui->frame();
 
-    frame.draw->fill(
-        frame.viewport,
-        engine::ui::color{.r = 0,
-                          .g = 0,
-                          .b = 0,
-                          .a = static_cast<std::uint8_t>(
-                              std::clamp(alpha, 0.0f, 1.0f) * 255.0f)});
+    frame.draw->fill(frame.viewport,
+                     engine::ui::color{
+                         .r = 0,
+                         .g = 0,
+                         .b = 0,
+                         .a = static_cast<std::uint8_t>(
+                             std::clamp(alpha, 0.0f, 1.0f) * 255.0f),
+                     });
 }
 
 void update_preview_black(core::state &game, script_state &state, float delta) {

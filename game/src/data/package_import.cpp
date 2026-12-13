@@ -37,6 +37,39 @@ bool write_bytes(const std::string &path,
     return engine::platform::file::write(path, bytes.data(), bytes.size());
 }
 
+/** Re-points one stored string field at the destination folder. */
+void rewrite_field(json &container, const char *key,
+                   const path_prefix_pair &prefixes) {
+    const auto found = container.find(key);
+
+    if (found != container.end() && found->is_string()) {
+        *found = rewrite_path_prefix(found->get<std::string>(), prefixes);
+    }
+}
+
+/** The array to walk and the field to re-point inside it: bundled because one
+    key passed for the other would silently rewrite the wrong entries. */
+struct list_retarget {
+    const char *list_key;
+    const char *field_key;
+};
+
+/** Re-points the given field of every object in one array. */
+void rewrite_list_field(json &document, const list_retarget &target,
+                        const path_prefix_pair &prefixes) {
+    const auto list = document.find(target.list_key);
+
+    if (list == document.end() || !list->is_array()) {
+        return;
+    }
+
+    for (json &item : *list) {
+        if (item.is_object()) {
+            rewrite_field(item, target.field_key, prefixes);
+        }
+    }
+}
+
 /** Points every stored asset path of an entity document at the destination
     folder and stamps the document's id and name with the display name. */
 bool rewrite_entity_document(json &document, package_kind kind,
@@ -50,82 +83,25 @@ bool rewrite_entity_document(json &document, package_kind kind,
     document["name"] = destination;
 
     if (kind == package_kind::Character) {
-        if (const auto voice = document.find("voice");
-            voice != document.end() && voice->is_string()) {
-            *voice = rewrite_path_prefix(voice->get<std::string>(), prefixes);
-        }
+        rewrite_field(document, "voice", prefixes);
 
-        if (const auto list = document.find("expressions");
-            list != document.end() && list->is_array()) {
-            for (json &item : *list) {
-                if (!item.is_object()) {
-                    continue;
-                }
+        rewrite_list_field(document,
+                           {.list_key = "expressions", .field_key = "sprite"},
+                           prefixes);
 
-                const auto sprite = item.find("sprite");
-
-                if (sprite != item.end() && sprite->is_string()) {
-                    *sprite = rewrite_path_prefix(sprite->get<std::string>(),
-                                                  prefixes);
-                }
-            }
-        }
-
-        if (const auto list = document.find("presets");
-            list != document.end() && list->is_array()) {
-            for (json &item : *list) {
-                if (!item.is_object()) {
-                    continue;
-                }
-
-                const auto voice = item.find("voice");
-
-                if (voice != item.end() && voice->is_string()) {
-                    *voice = rewrite_path_prefix(voice->get<std::string>(),
-                                                 prefixes);
-                }
-            }
-        }
+        rewrite_list_field(
+            document, {.list_key = "presets", .field_key = "voice"}, prefixes);
 
         return true;
     }
 
-    if (const auto thumbnail = document.find("thumbnail");
-        thumbnail != document.end() && thumbnail->is_string()) {
-        *thumbnail =
-            rewrite_path_prefix(thumbnail->get<std::string>(), prefixes);
-    }
+    rewrite_field(document, "thumbnail", prefixes);
 
-    if (const auto scenes = document.find("scenes");
-        scenes != document.end() && scenes->is_array()) {
-        for (json &item : *scenes) {
-            if (!item.is_object()) {
-                continue;
-            }
+    rewrite_list_field(document, {.list_key = "scenes", .field_key = "image"},
+                       prefixes);
 
-            const auto image = item.find("image");
-
-            if (image != item.end() && image->is_string()) {
-                *image =
-                    rewrite_path_prefix(image->get<std::string>(), prefixes);
-            }
-        }
-    }
-
-    if (const auto musics = document.find("musics");
-        musics != document.end() && musics->is_array()) {
-        for (json &item : *musics) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto rel = item.find("rel");
-
-            if (rel != item.end() && rel->is_string()) {
-                *rel = rewrite_path_prefix(rel->get<std::string>(), prefixes);
-            }
-        }
-    }
+    rewrite_list_field(document, {.list_key = "musics", .field_key = "rel"},
+                       prefixes);
 
     return true;
 }
@@ -160,6 +136,168 @@ struct entity_slot {
     const char *entity_file;
 };
 
+/** The staged asset set bundled with the roots that produced it: the three
+    parallel vectors and the two prefixes cannot transpose by accident. */
+struct staging_plan {
+    std::string from_root;
+    std::string to_root;
+    std::vector<std::string> originals;
+    std::vector<std::string> staged_paths;
+    std::vector<const archive_entry *> payloads;
+};
+
+/** Pairs every declared asset with its archive payload and staged path;
+    false means a declared asset is unusable or absent. */
+bool stage_asset_plan(const std::vector<archive_entry> &entries,
+                      const json &assets_json, staging_plan &plan) {
+    plan.payloads.reserve(assets_json.size());
+
+    for (const json &item : assets_json) {
+        const std::string relative = item.get<std::string>();
+
+        if (!package_detail::is_entity_asset(relative, plan.from_root)) {
+            return false;
+        }
+
+        if (std::ranges::find(plan.originals, relative) !=
+            plan.originals.end()) {
+            continue;
+        }
+
+        const std::string entry_name =
+            std::string(package_detail::asset_prefix) + relative;
+
+        const auto asset = std::ranges::find_if(
+            entries, [&entry_name](const archive_entry &e) {
+                return e.name == entry_name;
+            });
+
+        if (asset == entries.end()) {
+            return false;
+        }
+
+        plan.originals.push_back(relative);
+
+        plan.staged_paths.push_back(plan.to_root +
+                                    relative.substr(plan.from_root.size()));
+
+        plan.payloads.push_back(&*asset);
+    }
+
+    return true;
+}
+
+/** Guards against smuggled files: every archive payload but the manifest must
+    be one of the declared assets. */
+bool entries_in_plan(const std::vector<archive_entry> &entries,
+                     const std::vector<std::string> &originals) {
+    for (const archive_entry &entry : entries) {
+        if (entry.name.empty() || entry.name.back() == '/' ||
+            entry.name == package_detail::manifest_name) {
+            continue;
+        }
+
+        if (!entry.name.starts_with(package_detail::asset_prefix)) {
+            return false;
+        }
+
+        const std::string relative =
+            entry.name.substr(package_detail::asset_prefix.size());
+
+        if (std::ranges::find(originals, relative) == originals.end()) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/** Turns the staged entity document into its final bytes: parse, re-point the
+    stored paths, re-dump; false on any malformed document. */
+bool rewrite_staged_entity(std::vector<std::uint8_t> &bytes, package_kind kind,
+                           const path_prefix_pair &prefixes,
+                           const std::string &destination) {
+    json document;
+
+    try {
+        document = json::parse(bytes.begin(), bytes.end());
+    } catch (const std::exception &) {
+        return false;
+    }
+
+    if (!rewrite_entity_document(document, kind, prefixes, destination)) {
+        return false;
+    }
+
+    const std::string text = document.dump(4);
+    bytes.assign(text.begin(), text.end());
+    return true;
+}
+
+bool write_staged(const std::string &temporary_root,
+                  const std::vector<std::string> &staged_paths,
+                  const std::vector<std::vector<std::uint8_t>> &written) {
+    if (!engine::platform::file::make_dir(temporary_root)) {
+        return false;
+    }
+
+    for (std::size_t index = 0; index < staged_paths.size(); ++index) {
+        const std::string path =
+            engine::platform::file::join(temporary_root, staged_paths[index]);
+
+        if (!write_bytes(path, written[index])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/** The directories one swap touches, bundled because any transposition would
+    move library folders to the wrong place. */
+struct commit_paths {
+    std::string final_dir;
+    std::string backup_dir;
+    std::string staged_dir;
+    std::string category_dir;
+};
+
+/** Swaps the staged directory in under the library path, parking the replaced
+    original in the backup so a failed swap can restore it. */
+bool commit_import(const commit_paths &paths) {
+    bool moved_original = false;
+
+    if (engine::platform::file::is_directory(paths.final_dir)) {
+        moved_original =
+            engine::platform::file::rename(paths.final_dir, paths.backup_dir);
+
+        if (!moved_original) {
+            return false;
+        }
+    }
+
+    const bool prepared =
+        engine::platform::file::is_directory(paths.category_dir) ||
+        engine::platform::file::make_dir(paths.category_dir);
+
+    bool committed = true;
+
+    if (!prepared ||
+        !engine::platform::file::rename(paths.staged_dir, paths.final_dir)) {
+        committed = false;
+
+        if (moved_original) {
+            engine::platform::file::rename(paths.backup_dir, paths.final_dir);
+        }
+    }
+
+    if (committed && moved_original) {
+        remove_silently(paths.backup_dir);
+    }
+
+    return committed;
+}
+
 package_result import_entity(const store &data, const std::string &package_path,
                              bool overwrite, std::string &imported_id,
                              package_kind expected, const entity_slot &slot) {
@@ -191,86 +329,34 @@ package_result import_entity(const store &data, const std::string &package_path,
 
     const json &assets_json = manifest.at("assets");
 
-    std::vector<std::string> originals;
-    std::vector<std::string> staged_paths;
-    std::vector<const archive_entry *> payloads;
-    payloads.reserve(assets_json.size());
+    staging_plan plan;
+    plan.from_root = from_root;
+    plan.to_root = to_root;
 
-    for (const json &item : assets_json) {
-        const std::string relative = item.get<std::string>();
+    const path_prefix_pair prefixes{.from = from_root, .to = to_root};
 
-        if (!package_detail::is_entity_asset(relative, from_root)) {
-            return package_detail::fail(engine::i18n::key::packageErrorAsset);
-        }
-
-        if (std::ranges::find(originals, relative) != originals.end()) {
-            continue;
-        }
-
-        const std::string entry_name =
-            std::string(package_detail::asset_prefix) + relative;
-
-        const auto asset = std::ranges::find_if(
-            entries, [&entry_name](const archive_entry &e) {
-                return e.name == entry_name;
-            });
-
-        if (asset == entries.end()) {
-            return package_detail::fail(engine::i18n::key::packageErrorAsset);
-        }
-
-        originals.push_back(relative);
-        staged_paths.push_back(to_root + relative.substr(from_root.size()));
-        payloads.push_back(&*asset);
+    if (!stage_asset_plan(entries, assets_json, plan)) {
+        return package_detail::fail(engine::i18n::key::packageErrorAsset);
     }
 
-    if (std::ranges::find(originals, entity_relative) == originals.end()) {
+    if (std::ranges::find(plan.originals, entity_relative) ==
+        plan.originals.end()) {
         return package_detail::fail(engine::i18n::key::packageErrorFormat);
     }
 
-    for (const archive_entry &entry : entries) {
-        if (entry.name.empty() || entry.name.back() == '/' ||
-            entry.name == package_detail::manifest_name) {
-            continue;
-        }
-
-        if (!entry.name.starts_with(package_detail::asset_prefix)) {
-            return package_detail::fail(engine::i18n::key::packageErrorFormat);
-        }
-
-        const std::string relative =
-            entry.name.substr(package_detail::asset_prefix.size());
-
-        if (std::ranges::find(originals, relative) == originals.end()) {
-            return package_detail::fail(engine::i18n::key::packageErrorFormat);
-        }
+    if (!entries_in_plan(entries, plan.originals)) {
+        return package_detail::fail(engine::i18n::key::packageErrorFormat);
     }
 
     std::vector<std::vector<std::uint8_t>> written;
-    written.reserve(payloads.size());
+    written.reserve(plan.payloads.size());
 
-    for (std::size_t index = 0; index < payloads.size(); ++index) {
-        std::vector<std::uint8_t> bytes = payloads[index]->bytes;
+    for (std::size_t index = 0; index < plan.payloads.size(); ++index) {
+        std::vector<std::uint8_t> bytes = plan.payloads[index]->bytes;
 
-        if (staged_paths[index] == staged_entity) {
-            json document;
-
-            try {
-                document = json::parse(bytes.begin(), bytes.end());
-            } catch (const std::exception &) {
-                return package_detail::fail(
-                    engine::i18n::key::packageErrorFormat);
-            }
-
-            if (!rewrite_entity_document(document, expected,
-                                         {.from = from_root, .to = to_root},
-                                         info.id)) {
-                return package_detail::fail(
-                    engine::i18n::key::packageErrorFormat);
-            }
-
-            const std::string text = document.dump(4);
-            bytes.assign(text.begin(), text.end());
+        if (plan.staged_paths[index] == staged_entity &&
+            !rewrite_staged_entity(bytes, expected, prefixes, info.id)) {
+            return package_detail::fail(engine::i18n::key::packageErrorFormat);
         }
 
         written.push_back(std::move(bytes));
@@ -309,49 +395,17 @@ package_result import_entity(const store &data, const std::string &package_path,
     const std::string final_dir =
         engine::platform::file::join(data.user_dir(), destination_root);
 
-    bool assembled = engine::platform::file::make_dir(temporary_root);
-
-    for (std::size_t index = 0; assembled && index < staged_paths.size();
-         ++index) {
-        assembled = write_bytes(
-            engine::platform::file::join(temporary_root, staged_paths[index]),
-            written[index]);
-    }
-
-    if (!assembled) {
-        remove_silently(temporary_root);
-        return package_detail::fail(engine::i18n::key::packageErrorImport);
-    }
-
-    bool committed = true;
-    bool moved_original = false;
-
-    if (engine::platform::file::is_directory(final_dir)) {
-        moved_original = engine::platform::file::rename(final_dir, backup_dir);
-
-        if (!moved_original) {
-            remove_silently(temporary_root);
-            return package_detail::fail(engine::i18n::key::packageErrorImport);
-        }
-    }
-
     const std::string category_dir =
         engine::platform::file::join(data.user_dir(), slot.category);
 
-    const bool prepared = engine::platform::file::is_directory(category_dir) ||
-                          engine::platform::file::make_dir(category_dir);
-
-    if (!prepared || !engine::platform::file::rename(staged_dir, final_dir)) {
-        committed = false;
-
-        if (moved_original) {
-            engine::platform::file::rename(backup_dir, final_dir);
-        }
-    }
-
-    if (committed && moved_original) {
-        remove_silently(backup_dir);
-    }
+    const bool committed =
+        write_staged(temporary_root, plan.staged_paths, written) &&
+        commit_import({
+            .final_dir = final_dir,
+            .backup_dir = backup_dir,
+            .staged_dir = staged_dir,
+            .category_dir = category_dir,
+        });
 
     remove_silently(temporary_root);
 

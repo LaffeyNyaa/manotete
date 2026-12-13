@@ -50,9 +50,9 @@ void transform(sha256_state &state, std::span<const std::uint8_t> block) {
     for (std::size_t index = 0; index < 16; ++index) {
         words[index] =
             (static_cast<std::uint32_t>(block[index * 4]) << 24u) |
-            (static_cast<std::uint32_t>(block[index * 4 + 1]) << 16u) |
-            (static_cast<std::uint32_t>(block[index * 4 + 2]) << 8u) |
-            static_cast<std::uint32_t>(block[index * 4 + 3]);
+            (static_cast<std::uint32_t>(block[(index * 4) + 1]) << 16u) |
+            (static_cast<std::uint32_t>(block[(index * 4) + 2]) << 8u) |
+            static_cast<std::uint32_t>(block[(index * 4) + 3]);
     }
 
     for (std::size_t index = 16; index < 64; ++index) {
@@ -148,7 +148,7 @@ void final(sha256_state &state, sha256_digest &out) {
 
     for (std::size_t index = 0; index < 8; ++index) {
         length_bytes[index] =
-            static_cast<std::uint8_t>(bit_count >> (56u - index * 8u));
+            static_cast<std::uint8_t>(bit_count >> (56u - (index * 8u)));
     }
 
     update(state, length_bytes.data(), sizeof(length_bytes));
@@ -156,13 +156,13 @@ void final(sha256_state &state, sha256_digest &out) {
     for (std::size_t index = 0; index < 8; ++index) {
         out[index * 4] = static_cast<std::uint8_t>(state.state[index] >> 24u);
 
-        out[index * 4 + 1] =
+        out[(index * 4) + 1] =
             static_cast<std::uint8_t>(state.state[index] >> 16u);
 
-        out[index * 4 + 2] =
+        out[(index * 4) + 2] =
             static_cast<std::uint8_t>(state.state[index] >> 8u);
 
-        out[index * 4 + 3] = static_cast<std::uint8_t>(state.state[index]);
+        out[(index * 4) + 3] = static_cast<std::uint8_t>(state.state[index]);
     }
 }
 
@@ -260,7 +260,7 @@ std::optional<sha256_digest> sha256_from_hex(std::string_view hex) {
 
     for (std::size_t index = 0; index < out.size(); ++index) {
         const int high = hex_value(hex[index * 2]);
-        const int low = hex_value(hex[index * 2 + 1]);
+        const int low = hex_value(hex[(index * 2) + 1]);
 
         if (high < 0 || low < 0) {
             return std::nullopt;

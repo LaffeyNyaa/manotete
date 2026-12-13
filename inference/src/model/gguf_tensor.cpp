@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -184,8 +185,10 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
         throw std::invalid_argument("gguf: null tensor buffer");
     }
 
-    const tensor_bounds bounds{.data_offset = state.data_offset,
-                               .file_size = state.file_size};
+    const tensor_bounds bounds{
+        .data_offset = state.data_offset,
+        .file_size = state.file_size,
+    };
 
     const std::uint64_t absolute_offset = tensor_data_start(bounds, tensor);
 
@@ -194,8 +197,10 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
         throw std::runtime_error("gguf: tensor seek failed");
     }
 
-    reader rd{.handle = state.file.get(),
-              .remaining = state.file_size - absolute_offset};
+    reader rd{
+        .handle = state.file.get(),
+        .remaining = state.file_size - absolute_offset,
+    };
 
     gguf_read_exact(rd, buffer, tensor.byte_size);
 }
@@ -226,7 +231,7 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
     }
 
     const std::uint64_t chunk_elements =
-        chunk_size - chunk_size % info->block_elements;
+        chunk_size - (chunk_size % info->block_elements);
 
     if (chunk_elements == 0) {
         throw std::runtime_error("gguf: tensor block larger than chunk");
@@ -235,8 +240,10 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
     const std::uint64_t chunk_bytes =
         chunk_elements / info->block_elements * info->block_bytes;
 
-    const tensor_bounds bounds{.data_offset = state.data_offset,
-                               .file_size = state.file_size};
+    const tensor_bounds bounds{
+        .data_offset = state.data_offset,
+        .file_size = state.file_size,
+    };
 
     const std::uint64_t absolute_offset = tensor_data_start(bounds, tensor);
 
@@ -245,8 +252,10 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
         throw std::runtime_error("gguf: tensor seek failed");
     }
 
-    reader rd{.handle = state.file.get(),
-              .remaining = state.file_size - absolute_offset};
+    reader rd{
+        .handle = state.file.get(),
+        .remaining = state.file_size - absolute_offset,
+    };
 
     std::vector<float> buffer(static_cast<std::size_t>(tensor.element_count));
     std::vector<std::uint8_t> raw(static_cast<std::size_t>(chunk_bytes));
@@ -259,11 +268,8 @@ std::vector<float> gguf_read_tensor_float(const gguf_state &state,
             check_cancelled();
         }
 
-        std::uint64_t take = tensor.element_count - done;
-
-        if (take > chunk_elements) {
-            take = chunk_elements;
-        }
+        std::uint64_t take =
+            std::min(tensor.element_count - done, chunk_elements);
 
         gguf_read_exact(rd, raw.data(),
                         take / info->block_elements * info->block_bytes);
@@ -308,7 +314,9 @@ std::optional<ggml_type_info> gguf::tensor_type_info(std::uint32_t type) {
         return std::nullopt;
     }
 
-    return ggml_type_info{.block_elements = entry.block_elements,
-                          .block_bytes = entry.block_bytes};
+    return ggml_type_info{
+        .block_elements = entry.block_elements,
+        .block_bytes = entry.block_bytes,
+    };
 }
 } // namespace manotete::inference::model

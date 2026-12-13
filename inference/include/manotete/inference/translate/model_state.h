@@ -28,10 +28,10 @@ struct model_state {
     std::uint32_t n_ff = 0;
     std::uint32_t context_size = 0;
     std::uint32_t batch_size = 0;
-    float rms_eps = 0.0F;
-    float rope_freq_base = 0.0F;
-    float sampling_top_p = 0.0F;
-    float sampling_temp = 0.0F;
+    float rms_eps = 0.0f;
+    float rope_freq_base = 0.0f;
+    float sampling_top_p = 0.0f;
+    float sampling_temp = 0.0f;
     std::int32_t sampling_top_k = 0;
     ops::packed_weight token_embd{};
     ops::packed_weight output{};

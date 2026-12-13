@@ -36,7 +36,10 @@ void failure_queue::report(file_operation operation, const std::string &path,
         }
 
         impl_->failures.push_back(file_failure{
-            .operation = operation, .path = path, .detail = detail});
+            .operation = operation,
+            .path = path,
+            .detail = detail,
+        });
     }
 
     switch (operation) {

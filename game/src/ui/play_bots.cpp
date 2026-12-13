@@ -65,7 +65,7 @@ std::string bots_token_text(std::uint32_t tokens) {
 
     if (tenths % 10u != 0u) {
         text += '.';
-        text += static_cast<char>('0' + tenths % 10u);
+        text += static_cast<char>('0' + (tenths % 10u));
     }
 
     text += 'K';
@@ -181,7 +181,11 @@ void draw_bots_list(frame_state &frame, play_state &state,
         const net::bot_info &row = session_data.bots[index];
 
         const rect row_box{
-            .x = inner.x, .y = y, .w = row_width, .h = engine::ui::row_height};
+            .x = inner.x,
+            .y = y,
+            .w = row_width,
+            .h = engine::ui::row_height,
+        };
 
         const widget_id row_id = widget_key("play-bots-row", index);
 
@@ -207,21 +211,25 @@ void draw_bots_list(frame_state &frame, play_state &state,
         name_style.ellipsis = true;
 
         const float text_left = row_box.x + bots_text_padding;
-        const float text_width = row_box.w - bots_text_padding * 2.0f;
+        const float text_width = row_box.w - (bots_text_padding * 2.0f);
 
         frame.text->draw(
             *frame.draw, row.character_name,
-            {.x = text_left,
-             .y = row_box.y,
-             .w = std::max(1.0f, text_width - status_width - bots_row_gap),
-             .h = row_box.h},
+            {
+                .x = text_left,
+                .y = row_box.y,
+                .w = std::max(1.0f, text_width - status_width - bots_row_gap),
+                .h = row_box.h,
+            },
             name_style);
 
         frame.text->draw(*frame.draw, status,
-                         {.x = text_left + text_width - status_width,
-                          .y = row_box.y,
-                          .w = status_width,
-                          .h = row_box.h},
+                         {
+                             .x = text_left + text_width - status_width,
+                             .y = row_box.y,
+                             .w = status_width,
+                             .h = row_box.h,
+                         },
                          status_style);
 
         y += stride;
@@ -389,12 +397,15 @@ void draw_bots_footer(frame_state &frame, play_state &state,
 
     stats_style.ellipsis = true;
 
-    frame.text->draw(*frame.draw, stats,
-                     {.x = close_box.right() + bots_pane_gap,
-                      .y = footer.y,
-                      .w = footer.right() - close_box.right() - bots_pane_gap,
-                      .h = footer.h},
-                     stats_style);
+    frame.text->draw(
+        *frame.draw, stats,
+        {
+            .x = close_box.right() + bots_pane_gap,
+            .y = footer.y,
+            .w = footer.right() - close_box.right() - bots_pane_gap,
+            .h = footer.h,
+        },
+        stats_style);
 }
 } // namespace
 
@@ -411,7 +422,8 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
         .x = (static_cast<float>(frame.dp_width) - bots_window_width) * 0.5f,
         .y = (static_cast<float>(frame.dp_height) - bots_window_height) * 0.5f,
         .w = bots_window_width,
-        .h = bots_window_height};
+        .h = bots_window_height,
+    };
 
     const rect area =
         dialog_panel(frame, box, engine::i18n::tr(key::botsTitle), opacity);
@@ -434,36 +446,44 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
 
     const float footer_y = area.y + area.h - theme::modal_footer_height;
 
-    const rect footer{.x = area.x,
-                      .y = footer_y,
-                      .w = area.w,
-                      .h = theme::modal_footer_height};
+    const rect footer{
+        .x = area.x,
+        .y = footer_y,
+        .w = area.w,
+        .h = theme::modal_footer_height,
+    };
 
     /** The body starts under the accent line, so neither the framed list nor
         the conversation pane touches it; the footer keeps its own gap below. */
     const float body_top = area.y + bots_window_top_gap;
 
-    const rect body{.x = area.x,
-                    .y = body_top,
-                    .w = area.w,
-                    .h = footer.y - bots_footer_gap - body_top};
+    const rect body{
+        .x = area.x,
+        .y = body_top,
+        .w = area.w,
+        .h = footer.y - bots_footer_gap - body_top,
+    };
 
     const float buttons_y = body.bottom() - engine::ui::row_height;
 
-    const rect list_box{.x = body.x,
-                        .y = body.y,
-                        .w = bots_list_width,
-                        .h = buttons_y - bots_list_actions_gap - body.y};
+    const rect list_box{
+        .x = body.x,
+        .y = body.y,
+        .w = bots_list_width,
+        .h = buttons_y - bots_list_actions_gap - body.y,
+    };
 
     draw_bots_list(frame, state, session_data, list_box, ready, opacity);
 
     draw_bots_buttons(game, frame, state, session_data, list_box, buttons_y,
                       ready, opacity, bot);
 
-    const rect pane{.x = list_box.right() + bots_pane_gap,
-                    .y = body.y,
-                    .w = body.right() - list_box.right() - bots_pane_gap,
-                    .h = body.h};
+    const rect pane{
+        .x = list_box.right() + bots_pane_gap,
+        .y = body.y,
+        .w = body.right() - list_box.right() - bots_pane_gap,
+        .h = body.h,
+    };
 
     if (bot != nullptr) {
         draw_conversation(frame, *bot, state.bots_views[state.bots_selected],

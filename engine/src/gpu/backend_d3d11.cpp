@@ -44,7 +44,7 @@ class d3d11_backend final : public backend {
     }
 
     void texture_destroy(std::uintptr_t handle) override {
-        states_.texture_destroy(handle);
+        d3d11_states::texture_destroy(handle);
     }
 
     bool texture_update(state &frame_state, std::uintptr_t handle,
@@ -154,7 +154,7 @@ class d3d11_backend final : public backend {
 
     std::uint32_t warmup_steps(state &frame_state) override {
         static_cast<void>(frame_state);
-        return states_.warmup_steps();
+        return d3d11_states::warmup_steps();
     }
 
     void warmup_step(state &frame_state, std::uint32_t step) override {

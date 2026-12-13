@@ -164,8 +164,12 @@ void bot_take_role(server_state &state, server_bot &bot, server_role &role) {
     }
 }
 
-void bot_publish_character(server_state &state,
-                           const std::string &character_id) {
+namespace {
+/** The character's own files plus every sprite, voice and preset file it
+    references; an unknown id still yields the JSON path so the worker simply
+    fails that root entry. */
+std::vector<bot_publish_file>
+collect_publish_files(server_state &state, const std::string &character_id) {
     std::vector<bot_publish_file> files;
 
     auto append = [&state, &files](resource_kind kind, const std::string &rel) {
@@ -204,46 +208,59 @@ void bot_publish_character(server_state &state,
         break;
     }
 
+    return files;
+}
+
+/** Digests every file the worker may still offer; a root JSON that fails
+    takes the whole batch down with it, so the rest is left untouched. */
+void hash_publish_files(std::vector<bot_publish_file> &files) {
+    bool root_ok = true;
+
+    for (bot_publish_file &file : files) {
+        if (!root_ok) {
+            break;
+        }
+
+        try {
+            const std::optional<std::size_t> size =
+                engine::platform::file::size(file.path);
+
+            if (size && *size != 0 &&
+                static_cast<std::uint64_t>(*size) <= max_offer_bytes) {
+                const engine::core::sha256_digest digest =
+                    engine::core::sha256_file(file.path);
+
+                std::ranges::copy(digest, file.digest.begin());
+
+                file.size = static_cast<std::uint32_t>(*size);
+                file.ok = true;
+            }
+        } catch (const std::exception &) {
+            file.ok = false;
+        }
+
+        if (file.kind == resource_kind::CharacterJson && !file.ok) {
+            root_ok = false;
+        }
+    }
+}
+} // namespace
+
+void bot_publish_character(server_state &state,
+                           const std::string &character_id) {
     server_state *room = &state;
 
-    if (!state.owner->hashes->submit([room,
-                                      files = std::move(files)]() mutable {
-            bot_publish_batch batch;
-            batch.files = std::move(files);
+    if (!state.owner->hashes->submit(
+            [room,
+             files = collect_publish_files(state, character_id)]() mutable {
+                bot_publish_batch batch;
+                batch.files = std::move(files);
 
-            bool root_ok = true;
+                hash_publish_files(batch.files);
 
-            for (bot_publish_file &file : batch.files) {
-                if (!root_ok) {
-                    break;
-                }
-
-                try {
-                    const std::optional<std::size_t> size =
-                        engine::platform::file::size(file.path);
-
-                    if (size && *size != 0 &&
-                        static_cast<std::uint64_t>(*size) <= max_offer_bytes) {
-                        const engine::core::sha256_digest digest =
-                            engine::core::sha256_file(file.path);
-
-                        std::ranges::copy(digest, file.digest.begin());
-
-                        file.size = static_cast<std::uint32_t>(*size);
-                        file.ok = true;
-                    }
-                } catch (const std::exception &) {
-                    file.ok = false;
-                }
-
-                if (file.kind == resource_kind::CharacterJson && !file.ok) {
-                    root_ok = false;
-                }
-            }
-
-            const std::scoped_lock lock(room->bot_publish_mutex);
-            room->bot_publish_done.push_back(std::move(batch));
-        })) {
+                const std::scoped_lock lock(room->bot_publish_mutex);
+                room->bot_publish_done.push_back(std::move(batch));
+            })) {
         return;
     }
 }

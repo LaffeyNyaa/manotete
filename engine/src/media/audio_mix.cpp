@@ -71,7 +71,7 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
 
         for (std::size_t frame = 0; frame < chunk; ++frame) {
             float *sample =
-                buffer + frame * static_cast<std::size_t>(audio_channels);
+                buffer + (frame * static_cast<std::size_t>(audio_channels));
 
             sample[0] = SDL_clamp(sample[0], -1.0f, 1.0f);
             sample[1] = SDL_clamp(sample[1], -1.0f, 1.0f);

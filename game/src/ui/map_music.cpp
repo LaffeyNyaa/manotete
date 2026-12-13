@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -163,7 +164,7 @@ void delete_music_track(core::state &game, std::size_t index) {
         engine::platform::file::remove(game.data->path(relative));
     }
 
-    game.data->map_save(*map_data);
+    std::ignore = game.data->map_save(*map_data);
 }
 
 void toggle_music_global(core::state &game, std::size_t index) {
@@ -175,7 +176,7 @@ void toggle_music_global(core::state &game, std::size_t index) {
 
     data::music_track &track = map_data->musics[index];
     track.global = !track.global;
-    game.data->map_save(*map_data);
+    std::ignore = game.data->map_save(*map_data);
 }
 
 void sync_preview(core::state &game) {
@@ -216,10 +217,12 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
           track.name, body_size,
           engine::ui::theme::body_text.scaled_alpha(opacity));
 
-    const rect global_box{.x = global_x,
-                          .y = row.y + (row_height - global_width) * 0.5f,
-                          .w = global_width,
-                          .h = global_width};
+    const rect global_box{
+        .x = global_x,
+        .y = row.y + ((row_height - global_width) * 0.5f),
+        .w = global_width,
+        .h = global_width,
+    };
 
     const bool global =
         engine::ui::checkbox(frame, widget_key("music-global", index),
@@ -231,19 +234,23 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 
     const bool previewing = game.map_editor.music_preview_index == index;
 
-    const rect preview_box{.x = preview_x,
-                           .y = row.y + (row_height - button_height) * 0.5f,
-                           .w = preview_width,
-                           .h = button_height};
+    const rect preview_box{
+        .x = preview_x,
+        .y = row.y + ((row_height - button_height) * 0.5f),
+        .w = preview_width,
+        .h = button_height,
+    };
 
     if (previewing) {
-        const button_scheme stop_scheme{.face = delete_face,
-                                        .hover_face = engine::ui::theme::accent,
-                                        .press_face = delete_face,
-                                        .line = delete_line,
-                                        .hover_line = engine::ui::theme::accent,
-                                        .press_line = delete_line,
-                                        .tint = engine::ui::theme::on_accent};
+        const button_scheme stop_scheme{
+            .face = delete_face,
+            .hover_face = engine::ui::theme::accent,
+            .press_face = delete_face,
+            .line = delete_line,
+            .hover_line = engine::ui::theme::accent,
+            .press_line = delete_line,
+            .tint = engine::ui::theme::on_accent,
+        };
 
         if (color_button(frame, widget_key("music-preview", index), preview_box,
                          engine::i18n::tr(engine::i18n::key::musicStopPreview),
@@ -257,7 +264,8 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
                    .line = engine::ui::theme::border,
                    .hover_line = engine::ui::theme::border_hover,
                    .press_line = engine::ui::theme::border_press,
-                   .tint = engine::ui::theme::body_text};
+                   .tint = engine::ui::theme::body_text,
+               };
                color_button(frame, widget_key("music-preview", index),
                             preview_box,
                             engine::i18n::tr(engine::i18n::key::musicPreview),
@@ -265,18 +273,22 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
         toggle_music_preview(game, index);
     }
 
-    const rect delete_box{.x = delete_x,
-                          .y = row.y + (row_height - button_height) * 0.5f,
-                          .w = delete_width,
-                          .h = button_height};
+    const rect delete_box{
+        .x = delete_x,
+        .y = row.y + ((row_height - button_height) * 0.5f),
+        .w = delete_width,
+        .h = button_height,
+    };
 
-    if (const button_scheme delete_scheme{.face = delete_face,
-                                          .hover_face = delete_hover_face,
-                                          .press_face = delete_press_face,
-                                          .line = delete_line,
-                                          .hover_line = delete_hover_face,
-                                          .press_line = delete_press_face,
-                                          .tint = engine::ui::theme::on_accent};
+    if (const button_scheme delete_scheme{
+            .face = delete_face,
+            .hover_face = delete_hover_face,
+            .press_face = delete_press_face,
+            .line = delete_line,
+            .hover_line = delete_hover_face,
+            .press_line = delete_press_face,
+            .tint = engine::ui::theme::on_accent,
+        };
         color_button(frame, widget_key("music-delete", index), delete_box, "×",
                      delete_scheme, opacity)) {
         delete_music_track(game, index);
@@ -323,11 +335,12 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const float height = content_title_height + content_height;
 
-    const rect box{.x = (static_cast<float>(frame.dp_width) - panel_width) *
-                        0.5f,
-                   .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
-                   .w = panel_width,
-                   .h = height};
+    const rect box{
+        .x = (static_cast<float>(frame.dp_width) - panel_width) * 0.5f,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .w = panel_width,
+        .h = height,
+    };
 
     const float opacity = engine::ui::modal_alpha(view.music_modal.current);
 
@@ -341,10 +354,12 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     const float add_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::musicAdd));
 
-    const rect add_box{.x = content.right() - add_width,
-                       .y = content.y + header_top,
-                       .w = add_width,
-                       .h = bar_header_height};
+    const rect add_box{
+        .x = content.right() - add_width,
+        .y = content.y + header_top,
+        .w = add_width,
+        .h = bar_header_height,
+    };
 
     engine::ui::button_style add_style;
     add_style.alpha = opacity;
@@ -361,10 +376,12 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     const float preview_x = delete_x - column_gap - preview_width;
     const float global_x = preview_x - column_gap - global_width;
 
-    const rect name_head{.x = content.x,
-                         .y = head_y,
-                         .w = global_x - column_gap - content.x,
-                         .h = head_height};
+    const rect name_head{
+        .x = content.x,
+        .y = head_y,
+        .w = global_x - column_gap - content.x,
+        .h = head_height,
+    };
 
     label(frame, name_head, engine::i18n::tr(engine::i18n::key::musicName),
           head_size, engine::ui::theme::secondary.scaled_alpha(opacity));
@@ -375,10 +392,12 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
           engine::ui::theme::secondary.scaled_alpha(opacity),
           text_align::Center);
 
-    const rect list_box{.x = content.x,
-                        .y = content.y + list_top,
-                        .w = content.w,
-                        .h = list_height};
+    const rect list_box{
+        .x = content.x,
+        .y = content.y + list_top,
+        .w = content.w,
+        .h = list_height,
+    };
 
     const float offset =
         count == 0 ? 0.0f
@@ -386,11 +405,13 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
                                              list_box, rows_height);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect row{.x = content.x,
-                       .y = list_box.y + row_inset +
-                            row_pitch * static_cast<float>(index) - offset,
-                       .w = content.w,
-                       .h = row_height};
+        const rect row{
+            .x = content.x,
+            .y = list_box.y + row_inset +
+                 (row_pitch * static_cast<float>(index)) - offset,
+            .w = content.w,
+            .h = row_height,
+        };
 
         draw_row(frame, game, *map_data, index, row, opacity);
     }
@@ -403,10 +424,12 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     if (count == 0) {
         label(frame,
-              {.x = content.x,
-               .y = content.y + list_top + empty_top,
-               .w = content.w,
-               .h = empty_height},
+              {
+                  .x = content.x,
+                  .y = content.y + list_top + empty_top,
+                  .w = content.w,
+                  .h = empty_height,
+              },
               engine::i18n::tr(engine::i18n::key::musicEmpty), body_size,
               engine::ui::theme::secondary.scaled_alpha(opacity));
     }
@@ -417,10 +440,12 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     const float close_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::musicClose));
 
-    const rect close_box{.x = content.right() - close_width,
-                         .y = footer_y,
-                         .w = close_width,
-                         .h = engine::ui::theme::modal_footer_height};
+    const rect close_box{
+        .x = content.right() - close_width,
+        .y = footer_y,
+        .w = close_width,
+        .h = engine::ui::theme::modal_footer_height,
+    };
 
     engine::ui::button_style close_style;
     close_style.alpha = opacity;

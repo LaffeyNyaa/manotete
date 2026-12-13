@@ -26,13 +26,13 @@ struct playback_audio::impl {
     std::unique_ptr<playback_detail::replay_timeline> timeline;
     std::unique_ptr<playback_detail::replay_history> history;
 
-    void collect(const play::room &room, std::uint64_t time_ms);
+    void collect(const play::room &room, std::uint64_t time_ms) const;
 
-    void drain_history();
+    void drain_history() const;
 };
 
 void playback_audio::impl::collect(const play::room &room,
-                                   std::uint64_t time_ms) {
+                                   std::uint64_t time_ms) const {
     std::deque<std::shared_ptr<playback_detail::voice_decode_result>> results =
         playback_detail::take_decode_results(sink);
 
@@ -46,7 +46,7 @@ void playback_audio::impl::collect(const play::room &room,
     }
 }
 
-void playback_audio::impl::drain_history() {
+void playback_audio::impl::drain_history() const {
     std::deque<std::shared_ptr<playback_detail::voice_decode_result>> results =
         playback_detail::take_decode_results(sink);
 

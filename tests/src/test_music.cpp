@@ -15,9 +15,11 @@ TEST_CASE("music resolves, orders and is owned", "[music]") {
     SECTION("the global playlist keeps map order and skips local tracks") {
         net::session_map map;
 
-        for (const auto &entry : {std::pair{"global-a", true},
-                                  {"scene-only", false},
-                                  {"global-b", true}}) {
+        for (const auto &entry : {
+                 std::pair{"global-a", true},
+                 {"scene-only", false},
+                 {"global-b", true},
+             }) {
             net::session_music music;
             music.id = entry.first;
             music.global = entry.second;

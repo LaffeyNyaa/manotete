@@ -37,7 +37,10 @@ int rope_apply(float *x, std::span<const std::int32_t *const> pos,
         }
 
         const std::array<int, 3> bounds = {
-            sections[0], sections[0] + sections[1], head_dim / 2};
+            sections[0],
+            sections[0] + sections[1],
+            head_dim / 2,
+        };
 
         for (int j = 0; j < half; ++j) {
             int c = 0;
@@ -55,14 +58,15 @@ int rope_apply(float *x, std::span<const std::int32_t *const> pos,
         }
 
         for (int h = 0; h < n_head; ++h) {
-            float *row = x + (static_cast<std::size_t>(h) * seq + t) * head_dim;
+            float *row =
+                x + (((static_cast<std::size_t>(h) * seq) + t) * head_dim);
 
             for (int j = 0; j < half; ++j) {
                 const std::size_t pair = static_cast<std::size_t>(j) * 2u;
                 const float x0 = row[j];
                 const float x1 = row[half + j];
-                row[j] = x0 * cache[pair] - x1 * cache[pair + 1u];
-                row[half + j] = x0 * cache[pair + 1u] + x1 * cache[pair];
+                row[j] = (x0 * cache[pair]) - (x1 * cache[pair + 1u]);
+                row[half + j] = (x0 * cache[pair + 1u]) + (x1 * cache[pair]);
             }
         }
     }
@@ -86,8 +90,11 @@ int rope_1d(float *x, const std::int32_t *positions, int n_head, int seq,
         return -1;
     }
 
-    const std::array<const std::int32_t *, 3> pos = {positions, positions,
-                                                     positions};
+    const std::array<const std::int32_t *, 3> pos = {
+        positions,
+        positions,
+        positions,
+    };
 
     const std::array<int, 3> sections = {head_dim / 2, 0, 0};
     const rope_shape shape{.n_head = n_head, .seq = seq, .head_dim = head_dim};

@@ -140,7 +140,8 @@ void d3d11_output::impl::snapshot_adapter() {
 
 bool d3d11_output::impl::create_device() {
     static constexpr std::array<D3D_FEATURE_LEVEL, 1> requested = {
-        D3D_FEATURE_LEVEL_11_1};
+        D3D_FEATURE_LEVEL_11_1,
+    };
 
     D3D_FEATURE_LEVEL granted = D3D_FEATURE_LEVEL_9_1;
 
@@ -444,14 +445,18 @@ void d3d11_output::clear_frame(const pixel_size &size) {
     pixel_size extent = size;
 
     if (impl_->capture.frame_bound) {
-        extent = {.width = impl_->capture.width,
-                  .height = impl_->capture.height};
+        extent = {
+            .width = impl_->capture.width,
+            .height = impl_->capture.height,
+        };
     }
 
-    const D3D11_RECT full{.left = 0,
-                          .top = 0,
-                          .right = static_cast<LONG>(extent.width),
-                          .bottom = static_cast<LONG>(extent.height)};
+    const D3D11_RECT full{
+        .left = 0,
+        .top = 0,
+        .right = static_cast<LONG>(extent.width),
+        .bottom = static_cast<LONG>(extent.height),
+    };
 
     impl_->context->RSSetScissorRects(1, &full);
 

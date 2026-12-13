@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 namespace manotete::game::play {
 struct player;
@@ -21,7 +22,7 @@ struct voice_gate_inputs {
     bool role_known = false;
 };
 
-enum class voice_gate_block { None = 0, RoleUnknown };
+enum class voice_gate_block : std::uint8_t { None = 0, RoleUnknown };
 
 voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs);
 

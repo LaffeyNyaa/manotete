@@ -32,15 +32,14 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
             {.x = content.x, .y = top, .w = content.w, .h = row_height},
             tr(auditioning ? key::scriptVoiceAuditionStop
                            : key::scriptVoiceAudition),
-            alpha, false, false, can_audition || auditioning)) {
-        if (line != nullptr) {
-            if (auditioning) {
-                stop_voice_preview(game, state);
-            } else if (request_voice_preview(
-                           game, state, line->voice,
-                           scene_of(game, state.scene_index)) != 0) {
-                state.voice_mode = voice_preview_mode::Audition;
-            }
+            alpha, false, false, can_audition || auditioning) &&
+        line != nullptr) {
+        if (auditioning) {
+            stop_voice_preview(game, state);
+        } else if (request_voice_preview(game, state, line->voice,
+                                         scene_of(game, state.scene_index)) !=
+                   0) {
+            state.voice_mode = voice_preview_mode::Audition;
         }
     }
 

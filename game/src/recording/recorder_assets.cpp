@@ -176,23 +176,28 @@ net::message_room_state initial_room_state(const net::session &session) {
                              session.voice_backend.online.tts_provider ==
                                  engine::online::fishaudio_provider_id;
 
+    const auto fish_flag = static_cast<std::uint8_t>(fish_online ? 1 : 0);
+
     /** A joined client never receives the host's provider config, so only the
         room snapshots tell it whether the room speaks through Fish. */
     snapshot.voice_fish = session.room_state_seen
                               ? session.last_room_state.voice_fish
-                              : static_cast<std::uint8_t>(fish_online ? 1 : 0);
+                              : fish_flag;
 
     const bool tone_online =
         session.voice_synthesis &&
-        assets::tts_supports_tone(
-            {.provider = session.voice_backend.online.tts_provider,
-             .model = session.voice_backend.online.tts_model});
+        assets::tts_supports_tone({
+            .provider = session.voice_backend.online.tts_provider,
+            .model = session.voice_backend.online.tts_model,
+        });
+
+    const auto tone_flag = static_cast<std::uint8_t>(tone_online ? 1 : 0);
 
     /** A joined client never receives the host's provider config, so only the
         room snapshots tell it the backend's delivery capability. */
     snapshot.voice_tone = session.room_state_seen
                               ? session.last_room_state.voice_tone
-                              : static_cast<std::uint8_t>(tone_online ? 1 : 0);
+                              : tone_flag;
 
     for (const play::player &member : session.players) {
         if (snapshot.count >= net::max_players) {

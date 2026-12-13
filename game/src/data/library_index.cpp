@@ -36,9 +36,10 @@ struct walk_state {
 
 /** SDL's callback gives the directory being walked, but the path is rebuilt
    from the game-form directory the state carries instead, so the callback
-   leaves that argument unnamed. */
-SDL_EnumerationResult SDLCALL walk_entry(void *userdata, const char *,
-                                         const char *name) {
+   leaves that argument unused. */
+SDL_EnumerationResult SDLCALL walk_entry(void *userdata,
+                                         [[maybe_unused]] const char *directory,
+                                         const char *const name) {
     auto &state = *static_cast<walk_state *>(userdata);
 
     const std::string path =
@@ -142,7 +143,7 @@ void library_index::start() {
     std::vector<std::string> files = library_files(user_dir);
 
     const bool submitted = api.workers->submit([sink, state, user_dir,
-                                                files = std::move(files)]() {
+                                                files = std::move(files)] {
         std::unique_ptr<engine::core::digest_memo> memo;
 
         /** An unusable memo only costs time; the index must still finish,

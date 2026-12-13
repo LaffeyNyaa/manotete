@@ -117,6 +117,10 @@ struct chat_stream {
 
     void apply_data(const std::string &data, const chat_sinks &sinks);
 
+    /** Folds one streamed choice's finish reason, content, reasoning and tool
+        deltas into the running result and its sinks. */
+    void apply_choice(const nlohmann::json &choice, const chat_sinks &sinks);
+
     void apply_usage(const nlohmann::json &usage);
 
     bool merge_tool_delta(const nlohmann::json &call);
@@ -153,73 +157,76 @@ void chat_stream::apply_data(const std::string &data, const chat_sinks &sinks) {
     }
 
     for (const nlohmann::json &choice : parsed["choices"]) {
-        if (!choice.is_object()) {
-            continue;
-        }
-
-        if (choice.contains("finish_reason") &&
-            choice["finish_reason"].is_string()) {
-            const std::string reason =
-                choice["finish_reason"].get<std::string>();
-
-            if (!reason.empty()) {
-                result.finish_reason = reason;
-            }
-        }
-
-        if (!choice.contains("delta") || !choice["delta"].is_object()) {
-            continue;
-        }
-
-        const nlohmann::json &delta = choice["delta"];
-
-        if (delta.contains("content") && delta["content"].is_string()) {
-            const std::string fragment = delta["content"].get<std::string>();
-
-            if (!fragment.empty()) {
-                result.content += fragment;
-
-                if (sinks.content != nullptr && *sinks.content) {
-                    (*sinks.content)(fragment);
-                }
-            }
-        }
-
-        std::string reasoning;
-
-        if (delta.contains("reasoning_content") &&
-            delta["reasoning_content"].is_string()) {
-            reasoning = delta["reasoning_content"].get<std::string>();
-        } else if (delta.contains("reasoning") &&
-                   delta["reasoning"].is_string()) {
-            reasoning = delta["reasoning"].get<std::string>();
-        }
-
-        if (!reasoning.empty()) {
-            result.reasoning += reasoning;
-
-            if (sinks.reasoning != nullptr && *sinks.reasoning) {
-                (*sinks.reasoning)(reasoning);
-            }
-        }
-
-        bool calls_changed = false;
-
-        if (delta.contains("tool_calls") && delta["tool_calls"].is_array()) {
-            for (const nlohmann::json &call : delta["tool_calls"]) {
-                if (merge_tool_delta(call)) {
-                    calls_changed = true;
-                }
-            }
-        }
-
-        if (calls_changed) {
-            sync_tool_calls();
+        if (choice.is_object()) {
+            apply_choice(choice, sinks);
         }
     }
 
     if (parsed.contains("usage") && parsed["usage"].is_object()) {
         apply_usage(parsed["usage"]);
+    }
+}
+
+namespace {
+void emit_piece(const std::string &piece, std::string &accumulated,
+                const std::function<void(std::string_view)> *sink) {
+    if (piece.empty()) {
+        return;
+    }
+
+    accumulated += piece;
+
+    if (sink != nullptr && *sink) {
+        (*sink)(piece);
+    }
+}
+} // namespace
+
+void chat_stream::apply_choice(const nlohmann::json &choice,
+                               const chat_sinks &sinks) {
+    if (choice.contains("finish_reason") &&
+        choice["finish_reason"].is_string()) {
+        const std::string reason = choice["finish_reason"].get<std::string>();
+
+        if (!reason.empty()) {
+            result.finish_reason = reason;
+        }
+    }
+
+    if (!choice.contains("delta") || !choice["delta"].is_object()) {
+        return;
+    }
+
+    const nlohmann::json &delta = choice["delta"];
+
+    if (delta.contains("content") && delta["content"].is_string()) {
+        emit_piece(delta["content"].get<std::string>(), result.content,
+                   sinks.content);
+    }
+
+    std::string reasoning;
+
+    if (delta.contains("reasoning_content") &&
+        delta["reasoning_content"].is_string()) {
+        reasoning = delta["reasoning_content"].get<std::string>();
+    } else if (delta.contains("reasoning") && delta["reasoning"].is_string()) {
+        reasoning = delta["reasoning"].get<std::string>();
+    }
+
+    emit_piece(reasoning, result.reasoning, sinks.reasoning);
+
+    bool calls_changed = false;
+
+    if (delta.contains("tool_calls") && delta["tool_calls"].is_array()) {
+        for (const nlohmann::json &call : delta["tool_calls"]) {
+            if (merge_tool_delta(call)) {
+                calls_changed = true;
+            }
+        }
+    }
+
+    if (calls_changed) {
+        sync_tool_calls();
     }
 }
 
@@ -429,6 +436,35 @@ chat_client::chat_client() : impl_(std::make_unique<impl>()) {}
 
 chat_client::~chat_client() = default;
 
+namespace {
+void check_completion(const http_result &result, bool aborted,
+                      const std::string &excerpt,
+                      const std::function<bool()> &cancelled,
+                      const std::string &abort_message) {
+    if (aborted) {
+        if (request_detail::status_failed(result.status)) {
+            throw refusal_error(result.status, excerpt);
+        }
+
+        throw std::runtime_error(abort_message);
+    }
+
+    if (result.cancelled || (cancelled && cancelled())) {
+        throw std::runtime_error("Chat completion cancelled");
+    }
+
+    if (!result.completed) {
+        throw std::runtime_error(
+            "Chat completion failed: " +
+            (result.error.empty() ? "transfer incomplete" : result.error));
+    }
+
+    if (request_detail::status_failed(result.status)) {
+        throw refusal_error(result.status, excerpt);
+    }
+}
+} // namespace
+
 chat_result chat_client::complete(
     const chat_options &options, const std::vector<chat_message> &messages,
     const std::vector<chat_tool> &tools, const std::function<bool()> &cancelled,
@@ -448,8 +484,10 @@ chat_result chat_client::complete(
     request.url = endpoint;
     request.body = chat_request_body(options, messages, tools);
 
-    request.headers = {{"Authorization", "Bearer " + api_key},
-                       {"Content-Type", "application/json"}};
+    request.headers = {
+        {"Authorization", "Bearer " + api_key},
+        {"Content-Type", "application/json"},
+    };
 
     chat_stream stream;
     sse_decoder decoder;
@@ -472,8 +510,10 @@ chat_result chat_client::complete(
         sse_feed(decoder, bytes, events);
 
         for (const sse_event &event : events) {
-            stream.apply_data(event.data, {.reasoning = &on_reasoning,
-                                           .content = &on_content});
+            stream.apply_data(event.data, {
+                                              .reasoning = &on_reasoning,
+                                              .content = &on_content,
+                                          });
 
             if (stream.done) {
                 break;
@@ -494,27 +534,7 @@ chat_result chat_client::complete(
     const http_result result =
         impl_->http.post(request, check_cancelled, on_bytes);
 
-    if (aborted) {
-        if (request_detail::status_failed(result.status)) {
-            throw refusal_error(result.status, excerpt);
-        }
-
-        throw std::runtime_error(abort_message);
-    }
-
-    if (result.cancelled || (cancelled && cancelled())) {
-        throw std::runtime_error("Chat completion cancelled");
-    }
-
-    if (!result.completed) {
-        throw std::runtime_error(
-            "Chat completion failed: " +
-            (result.error.empty() ? "transfer incomplete" : result.error));
-    }
-
-    if (request_detail::status_failed(result.status)) {
-        throw refusal_error(result.status, excerpt);
-    }
+    check_completion(result, aborted, excerpt, cancelled, abort_message);
 
     return std::move(stream.result);
 }

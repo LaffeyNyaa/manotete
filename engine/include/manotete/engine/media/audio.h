@@ -33,7 +33,7 @@ struct stereo_clip {
     int sample_rate = 0;
 
     [[nodiscard]] std::size_t frame_count() const {
-        return samples.size() / 2U;
+        return samples.size() / 2u;
     }
 };
 

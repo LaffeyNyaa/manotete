@@ -77,7 +77,8 @@ struct input_block::impl {
         ::operator delete(pointer);
     }
 
-    static void operator delete(void *pointer, std::size_t) noexcept {
+    static void operator delete(void *pointer,
+                                [[maybe_unused]] std::size_t size) noexcept {
         operator delete(pointer);
     }
 };

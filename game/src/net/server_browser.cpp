@@ -77,15 +77,15 @@ struct server_browser::impl {
 
     void retire(probe_record &record);
     bool start(probe_record &record, const std::string &address);
-    void mark_offline(probe_record &record);
-    void poll(probe_record &record, std::uint64_t now);
+    static void mark_offline(probe_record &record);
+    static void poll(probe_record &record, std::uint64_t now);
 
-    void on_event(probe_record &record, engine::network::event_kind kind,
-                  std::uint32_t peer, msg type, std::uint64_t now,
-                  const void *data, std::size_t size);
+    static void on_event(probe_record &record, engine::network::event_kind kind,
+                         std::uint32_t peer, msg type, std::uint64_t now,
+                         const void *data, std::size_t size);
 
-    void on_reply(probe_record &record, const message_query_reply &reply,
-                  std::uint64_t now);
+    static void on_reply(probe_record &record, const message_query_reply &reply,
+                         std::uint64_t now);
 
     void update();
     void cancel();
@@ -150,11 +150,10 @@ void server_browser::impl::mark_offline(probe_record &record) {
 }
 
 void server_browser::impl::poll(probe_record &record, std::uint64_t now) {
-    record.client->poll([this, &record,
-                         now](engine::network::event_kind kind,
-                              std::uint32_t peer, std::uint32_t type,
-                              const void *data, std::size_t size) {
-        on_event(record, kind, peer, static_cast<msg>(type), now, data, size);
+    record.client->poll([&record, now](engine::network::event_kind kind,
+                                       std::uint32_t peer, std::uint32_t type,
+                                       const void *data, std::size_t size) {
+        on_event(record, kind, peer, msg_from_wire(type), now, data, size);
     });
 }
 
@@ -341,7 +340,7 @@ void server_browser::refresh(const std::vector<std::string> &addresses) {
     for (const std::string &address : addresses) {
         const std::string canonical = canonical_server_address(address);
 
-        if (canonical.empty() || next.find(canonical) != next.end()) {
+        if (canonical.empty() || next.contains(canonical)) {
             continue;
         }
 
@@ -485,9 +484,11 @@ std::vector<std::size_t> server_display_order(const core::state &game) {
         const server_probe_status status =
             probe_status(game, game.settings.lobby_servers[index].address);
 
-        rows.push_back({.index = index,
-                        .reach = status.reach,
-                        .latency_ms = status.latency_ms});
+        rows.push_back({
+            .index = index,
+            .reach = status.reach,
+            .latency_ms = status.latency_ms,
+        });
     }
 
     return rank_server_rows(rows);

@@ -2,6 +2,7 @@
 
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -92,12 +93,12 @@ std::string_view character_rename(store &data, std::size_t index,
     }
 
     data.characters()[index] = original;
-    data.character_save(original);
+    std::ignore = data.character_save(original);
 
-    data.scripts() = std::move(scripts);
+    data.scripts() = scripts;
 
     for (const script_document &script : data.scripts()) {
-        data.script_save(script);
+        std::ignore = data.script_save(script);
     }
 
     return key::errRenameFailed;
@@ -168,12 +169,12 @@ std::string_view map_rename(store &data, std::size_t index,
     }
 
     data.maps()[index] = original;
-    data.map_save(original);
+    std::ignore = data.map_save(original);
 
-    data.scripts() = std::move(scripts);
+    data.scripts() = scripts;
 
     for (const script_document &script : data.scripts()) {
-        data.script_save(script);
+        std::ignore = data.script_save(script);
     }
 
     return key::errRenameFailed;
@@ -229,7 +230,7 @@ std::string_view script_rename(store &data, std::size_t index,
     }
 
     data.scripts()[index] = original;
-    data.script_save(original);
+    std::ignore = data.script_save(original);
 
     return key::errRenameFailed;
 }

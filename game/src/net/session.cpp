@@ -1,5 +1,6 @@
 #include "manotete/game/net/session.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -66,6 +67,137 @@ void advance_history_voice(session &session_data) {
 
     session_data.stop_history_voice();
 }
+
+/** Drains both network directions into the shared event handler. */
+void poll_events(session &session_data) {
+    if (session_data.server) {
+        session_data.server->poll([&session_data](
+                                      engine::network::event_kind kind,
+                                      std::uint32_t peer, std::uint32_t type,
+                                      const void *data, std::size_t size) {
+            handle_net_event(session_data, true, kind, peer, type, data, size);
+        });
+    }
+
+    if (session_data.client) {
+        session_data.client->poll([&session_data](
+                                      engine::network::event_kind kind,
+                                      std::uint32_t peer, std::uint32_t type,
+                                      const void *data, std::size_t size) {
+            handle_net_event(session_data, false, kind, peer, type, data, size);
+        });
+    }
+}
+
+/** Pumps the library scan and the resource cache, re-resolving entries when
+    either just changed what the machine holds. */
+void pump_library(session &session_data) {
+    if (session_data.library) {
+        session_data.library->pump();
+
+        if (!session_data.library_resolved && session_data.library->ready()) {
+            session_data.library_resolved = true;
+
+            session_data.resolved_entries =
+                session_data.resources->entries().size();
+
+            resolve_library_entries(session_data);
+        }
+    }
+
+    session_data.resources->pump();
+
+    if (session_data.library_resolved &&
+        session_data.resolved_entries !=
+            session_data.resources->entries().size()) {
+        session_data.resolved_entries =
+            session_data.resources->entries().size();
+
+        resolve_library_entries(session_data);
+    }
+}
+
+/** A voice service that died at runtime leaves synthesis on forever otherwise,
+    so one failure switch turns the whole pipeline off and re-announces the
+    room's capability. */
+void watch_voice_failure(session &session_data) {
+    if (!session_data.host || !session_data.voice_synthesis ||
+        !session_data.voice ||
+        session_data.voice->state() != assets::voice_state::Failed) {
+        return;
+    }
+
+    session_data.voice_synthesis = false;
+    session_data.voice_translation = false;
+
+    if (session_data.server_state) {
+        refresh_room(*session_data.server_state);
+    }
+}
+
+/** Advances the per-player load tasks and hands over to the voice clone queue
+    once every texture and asset the room needs is resident. */
+void finish_loading(session &session_data) {
+    if (session_data.load_task < session_data.load_tasks) {
+        run_load_task(session_data);
+        return;
+    }
+
+    if (session_data.ready_sent ||
+        (session_data.game->assets != nullptr &&
+         session_data.game->assets->pending() != 0)) {
+        return;
+    }
+
+    voice_prep_queue(session_data);
+
+    if (voice_prep_waiting(session_data)) {
+        session_data.loading_step = loading_phase::VoiceClone;
+    } else {
+        send_ready(session_data);
+    }
+}
+
+/** Runs one slice of the loading pipeline: uploads and downloads first, then
+    the phase machine of the frame's own step budget. */
+void advance_loading(session &session_data, std::uint64_t now) {
+    pump_offers(session_data);
+    send_upload_chunks(session_data);
+    request_downloads(session_data, false);
+    report_catalog_state(session_data);
+
+    if (session_data.has_thumbnail_hash && !session_data.thumbnail_warned &&
+        session_data.catalog_complete &&
+        now - session_data.connect_started > thumbnail_grace_ms &&
+        session_data.resources->find_hash(session_data.thumbnail_hash.data()) <
+            0) {
+        session_data.thumbnail_warned = true;
+        engine::core::log_warning(engine::i18n::key::logThumbnailMissing);
+    }
+
+    if (session_data.loading_step == loading_phase::Sync) {
+        if (session_data.catalog_complete && session_data.uploads_done &&
+            session_data.resources->missing_count() == 0) {
+            session_data.loading_step = loading_phase::Load;
+            session_data.load_task = 0;
+
+            session_data.load_tasks =
+                static_cast<std::uint32_t>(session_data.players.size()) + 1u;
+        }
+
+        return;
+    }
+
+    if (session_data.loading_step == loading_phase::Load) {
+        finish_loading(session_data);
+        return;
+    }
+
+    if (session_data.loading_step == loading_phase::VoiceClone &&
+        !voice_prep_waiting(session_data)) {
+        send_ready(session_data);
+    }
+}
 } // namespace
 
 void session::update() {
@@ -77,44 +209,12 @@ void session::update() {
 
     delta_time = static_cast<float>(now - last_ticks) / 1000.0f;
 
-    if (delta_time > 0.25f) {
-        delta_time = 0.25f;
-    }
+    delta_time = std::min(delta_time, 0.25f);
 
     last_ticks = now;
 
-    if (server) {
-        server->poll([this](engine::network::event_kind kind,
-                            std::uint32_t peer, std::uint32_t type,
-                            const void *data, std::size_t size) {
-            handle_net_event(*this, true, kind, peer, type, data, size);
-        });
-    }
-
-    if (client) {
-        client->poll([this](engine::network::event_kind kind,
-                            std::uint32_t peer, std::uint32_t type,
-                            const void *data, std::size_t size) {
-            handle_net_event(*this, false, kind, peer, type, data, size);
-        });
-    }
-
-    if (library) {
-        library->pump();
-
-        if (!library_resolved && library->ready()) {
-            library_resolved = true;
-            resolved_entries = resources->entries().size();
-            resolve_library_entries(*this);
-        }
-    }
-
-    resources->pump();
-
-    if (library_resolved && resolved_entries != resources->entries().size()) {
-        resolved_entries = resources->entries().size();
-        resolve_library_entries(*this);
-    }
+    poll_events(*this);
+    pump_library(*this);
 
     pump_upload_request(*this);
 
@@ -140,52 +240,10 @@ void session::update() {
         return;
     }
 
-    if (host && voice_synthesis && voice &&
-        voice->state() == assets::voice_state::Failed) {
-        voice_synthesis = false;
-        voice_translation = false;
-
-        if (server_state) {
-            refresh_room(*server_state);
-        }
-    }
+    watch_voice_failure(*this);
 
     if (current_stage == stage::Loading) {
-        pump_offers(*this);
-        send_upload_chunks(*this);
-        request_downloads(*this, false);
-        report_catalog_state(*this);
-
-        if (has_thumbnail_hash && !thumbnail_warned && catalog_complete &&
-            now - connect_started > thumbnail_grace_ms &&
-            resources->find_hash(thumbnail_hash.data()) < 0) {
-            thumbnail_warned = true;
-            engine::core::log_warning(engine::i18n::key::logThumbnailMissing);
-        }
-
-        if (loading_step == loading_phase::Sync && catalog_complete &&
-            uploads_done && resources->missing_count() == 0) {
-            loading_step = loading_phase::Load;
-            load_task = 0;
-            load_tasks = static_cast<std::uint32_t>(players.size()) + 1u;
-        } else if (loading_step == loading_phase::Load) {
-            if (load_task < load_tasks) {
-                run_load_task(*this);
-            } else if (!ready_sent && (game->assets == nullptr ||
-                                       game->assets->pending() == 0)) {
-                voice_prep_queue(*this);
-
-                if (voice_prep_waiting(*this)) {
-                    loading_step = loading_phase::VoiceClone;
-                } else {
-                    send_ready(*this);
-                }
-            }
-        } else if (loading_step == loading_phase::VoiceClone) {
-            if (!voice_prep_waiting(*this)) {
-                send_ready(*this);
-            }
-        }
+        advance_loading(*this, now);
     } else if (current_stage == stage::Playing) {
         /** A bot added from this machine's library queues its files while the
             room already plays, so the offer pump must keep running here too;
@@ -224,7 +282,7 @@ void session::update() {
     update_progress(*this);
 }
 
-void session::flush() {
+void session::flush() const {
     if (server) {
         server->flush();
     }

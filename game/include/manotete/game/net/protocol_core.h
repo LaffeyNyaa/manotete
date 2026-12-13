@@ -65,8 +65,12 @@ inline constexpr std::size_t max_scenes = 128;
 inline constexpr std::uint32_t no_music_index =
     std::numeric_limits<std::uint32_t>::max();
 
-enum class msg {
-    Hello = 1,
+enum class msg : std::uint8_t {
+    /** The wire never carries zero; it stays as the known-invalid value so an
+        inbound integer outside the protocol can be converted into a real
+        enumerator instead of aliasing a live message. */
+    Unknown = 0,
+    Hello,
     Welcome,
     Reject,
     RoomState,
@@ -125,7 +129,14 @@ enum class msg {
 inline constexpr std::size_t msg_count =
     static_cast<std::size_t>(msg::QueryReply) + 1;
 
-enum class resource_kind {
+/** Converts one inbound wire integer into a real `msg` value. The enum's narrow
+    base would silently alias an out-of-range integer onto a live message, so
+    every receive path must convert through here; a value the protocol does not
+    name becomes `msg::Unknown` and takes the receiver's unknown-message path,
+    exactly as the wide enum did before. */
+msg msg_from_wire(std::uint32_t type);
+
+enum class resource_kind : std::uint8_t {
     CharacterJson = 0,
     CharacterSprite,
     CharacterVoice,
@@ -142,13 +153,17 @@ enum class resource_kind {
 inline constexpr std::size_t max_script_actors = 3;
 
 /** The stage a room reports for one utterance after the text is broadcast. */
-enum class voice_status_phase { Clear = 0, Translating, Synthesizing };
+enum class voice_status_phase : std::uint8_t {
+    Clear = 0,
+    Translating,
+    Synthesizing,
+};
 
 /** Why the host holds a client on the loading screen before letting it in.
     `None` means the client may enter as soon as the room allows it.
     `VoicePrint` is never produced anymore; its value stays so the wire enum
     keeps its numbering. */
-enum class accept_wait {
+enum class accept_wait : std::uint8_t {
     None = 0,
     Ready,
     Resources,

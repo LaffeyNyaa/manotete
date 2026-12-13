@@ -142,6 +142,90 @@ void format_sync_stats(const session &session_data, char *detail,
         static_cast<double>(static_cast<float>(available) / 1048576.0f),
         static_cast<double>(static_cast<float>(total) / 1048576.0f));
 }
+
+/** The load-phase bar: near-done once textures still upload, else the share
+    of the per-player load tasks this machine has run. */
+float load_phase_target(std::uint32_t pending, const session &session_data) {
+    if (pending > 0) {
+        return 0.97f;
+    }
+
+    const float fraction = session_data.load_tasks > 0
+                               ? static_cast<float>(session_data.load_task) /
+                                     static_cast<float>(session_data.load_tasks)
+                               : 1.0f;
+
+    return 0.78f + (0.20f * fraction);
+}
+
+std::string_view load_phase_key(std::uint32_t pending,
+                                const session &session_data) {
+    if (pending > 0) {
+        return engine::i18n::key::netUploadingTextures;
+    }
+
+    if (session_data.load_task == 0) {
+        return engine::i18n::key::netReadingMaps;
+    }
+
+    return engine::i18n::key::netReadingCharacters;
+}
+
+/** The held-before-the-door display: entering, or the reason the host keeps
+    this machine waiting, plus live sync stats while bytes still move. */
+void wait_progress(session &session_data, std::string_view &title, char *detail,
+                   std::size_t capacity) {
+    const bool entering = !session_data.wait_status_received ||
+                          session_data.wait_reason == accept_wait::None ||
+                          (session_data.wait_reason == accept_wait::Ready &&
+                           session_data.wait_player == session_data.self_id);
+
+    if (entering) {
+        title = engine::i18n::key::netEnteringRoom;
+    } else {
+        title = wait_title(session_data.wait_reason);
+        wait_detail(session_data, detail, capacity);
+    }
+
+    if (!sync_transfer_active(session_data)) {
+        return;
+    }
+
+    std::array<char, reason_capacity * 2> sync_detail{};
+
+    format_sync_stats(session_data, sync_detail.data(), sync_detail.size());
+
+    session_data.loading_sync_detail = sync_detail.data();
+}
+
+/** Voice trouble never stops the loading bar, but the screen must say the
+    room now runs without it. */
+void note_voice_failure(session &session_data) {
+    const bool in_voice_phase =
+        session_data.loading_step == loading_phase::VoiceClone ||
+        (session_data.loading_step == loading_phase::StartServer &&
+         session_data.boot == boot_step::VoiceClone);
+
+    if (!in_voice_phase || session_data.voice == nullptr ||
+        session_data.voice->failure_count() == 0) {
+        return;
+    }
+
+    const auto failures =
+        static_cast<unsigned long long>(session_data.voice->failure_count());
+
+    const std::string reason = session_data.voice->failure();
+
+    if (reason.empty()) {
+        session_data.loading_error = engine::i18n::format(
+            engine::i18n::key::loadingVoiceFailed, failures);
+
+        return;
+    }
+
+    session_data.loading_error = engine::i18n::format(
+        engine::i18n::key::loadingVoiceFailedReason, failures, reason.c_str());
+}
 } // namespace
 
 void update_progress(session &session_data) {
@@ -183,7 +267,7 @@ void update_progress(session &session_data) {
                                            static_cast<double>(total))
                       : 1.0f;
 
-        target = 0.40f + 0.35f * fraction;
+        target = 0.40f + (0.35f * fraction);
         title = engine::i18n::key::loadingSyncResources;
 
         format_sync_stats(session_data, detail.data(), detail.size());
@@ -206,23 +290,11 @@ void update_progress(session &session_data) {
                                           ? session_data.game->assets->pending()
                                           : 0;
 
-        target =
-            pending > 0
-                ? 0.97f
-                : 0.78f +
-                      0.20f *
-                          (session_data.load_tasks > 0
-                               ? static_cast<float>(session_data.load_task) /
-                                     static_cast<float>(session_data.load_tasks)
-                               : 1.0f);
-
+        target = load_phase_target(pending, session_data);
         title = engine::i18n::key::loadingLoadResources;
 
-        const std::string text(engine::i18n::tr(
-            pending > 0 ? engine::i18n::key::netUploadingTextures
-            : session_data.load_task == 0
-                ? engine::i18n::key::netReadingMaps
-                : engine::i18n::key::netReadingCharacters));
+        const std::string text(
+            engine::i18n::tr(load_phase_key(pending, session_data)));
 
         SDL_strlcpy(detail.data(), text.c_str(), detail.size());
 
@@ -237,7 +309,7 @@ void update_progress(session &session_data) {
                 ? static_cast<float>(prep.done) / static_cast<float>(prep.total)
                 : 1.0f;
 
-        target = 0.97f + 0.02f * fraction;
+        target = 0.97f + (0.02f * fraction);
 
         voice_progress_text(prep, title, detail.data(), detail.size());
 
@@ -247,24 +319,7 @@ void update_progress(session &session_data) {
     case loading_phase::Wait: {
         target = 0.99f;
 
-        if (!session_data.wait_status_received ||
-            session_data.wait_reason == accept_wait::None ||
-            (session_data.wait_reason == accept_wait::Ready &&
-             session_data.wait_player == session_data.self_id)) {
-            title = engine::i18n::key::netEnteringRoom;
-        } else {
-            title = wait_title(session_data.wait_reason);
-            wait_detail(session_data, detail.data(), detail.size());
-        }
-
-        if (sync_transfer_active(session_data)) {
-            std::array<char, reason_capacity * 2> sync_detail{};
-
-            format_sync_stats(session_data, sync_detail.data(),
-                              sync_detail.size());
-
-            session_data.loading_sync_detail = sync_detail.data();
-        }
+        wait_progress(session_data, title, detail.data(), detail.size());
 
         break;
     }
@@ -278,26 +333,7 @@ void update_progress(session &session_data) {
 
     session_data.loading_error.clear();
 
-    const bool in_voice_phase =
-        session_data.loading_step == loading_phase::VoiceClone ||
-        (session_data.loading_step == loading_phase::StartServer &&
-         session_data.boot == boot_step::VoiceClone);
-
-    if (in_voice_phase && session_data.voice != nullptr &&
-        session_data.voice->failure_count() > 0) {
-        const auto failures = static_cast<unsigned long long>(
-            session_data.voice->failure_count());
-
-        const std::string reason = session_data.voice->failure();
-
-        session_data.loading_error =
-            reason.empty()
-                ? engine::i18n::format(engine::i18n::key::loadingVoiceFailed,
-                                       failures)
-                : engine::i18n::format(
-                      engine::i18n::key::loadingVoiceFailedReason, failures,
-                      reason.c_str());
-    }
+    note_voice_failure(session_data);
 
     const float step = session_data.delta_time * 6.0f;
 

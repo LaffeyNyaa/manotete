@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,7 +11,7 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::core {
-enum class log_level {
+enum class log_level : std::uint8_t {
     Info = 0,
     Warning,
     Error,

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -36,7 +37,7 @@ inline constexpr float dialog_title_padding = 10.0f;
 /** Distance from a modal panel's top edge to its content area. */
 inline constexpr float dialog_content_top =
     dialog_padding + dialog_title_height + dialog_title_padding +
-    engine::ui::theme::stroke * 2.0f;
+    (engine::ui::theme::stroke * 2.0f);
 
 struct row_boxes {
     rect label;
@@ -125,9 +126,10 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
 /** Queues the option panel of a dropdown from options the caller keeps alive
     between frames; sharing them avoids copying the whole list into the popup
     on every frame the panel is open. */
-int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
-                      std::shared_ptr<const std::vector<std::string>> options,
-                      dropdown_state &state, float opacity = 1.0f);
+int dropdown_animated(
+    frame_state &frame, widget_id id, const rect &value_box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    dropdown_state &state, float opacity = 1.0f);
 
 /** The panel draws after the caller returned, so a borrowed list is copied into
     the popup and needs no lifetime of its own; the copy happens only on a frame
@@ -137,11 +139,11 @@ int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
                       dropdown_state &state, float opacity = 1.0f);
 
 /** Draws a dropdown value button whose option panel is queued as a popup. */
-void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
-                    std::shared_ptr<const std::vector<std::string>> options,
-                    dropdown_state &state,
-                    const std::function<void(int)> &on_pick,
-                    bool enabled = true, float opacity = 1.0f);
+void dropdown_field(
+    frame_state &frame, widget_id id, const rect &value_box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    dropdown_state &state, const std::function<void(int)> &on_pick,
+    bool enabled = true, float opacity = 1.0f);
 
 void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
                     const std::vector<std::string> &options,
@@ -154,7 +156,7 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
 rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
                   float opacity = 1.0f);
 
-enum class dialog_action { None, Confirm, Cancel };
+enum class dialog_action : std::uint8_t { None, Confirm, Cancel };
 
 /** The footer's two labels; bundled because swapping confirm and cancel at a
     call site still compiles and silently inverts the dialog's meaning. */
@@ -170,12 +172,16 @@ struct dialog_look {
     float opacity = 1.0f;
 };
 
+/** The footer look of a dialog with no custom accent or fade. */
+inline constexpr dialog_look default_dialog_look{};
+
 /** Draws the confirm and cancel buttons of a dialog footer, confirm first. A
     popup drawn over a screen that uses the same footer takes its own widget
    ids: sharing them would reuse the hidden footer's press animation and let it
    eat the popup's click first. */
 dialog_action dialog_footer(frame_state &frame, const rect &area,
-                            dialog_labels labels, dialog_look look = {},
+                            dialog_labels labels,
+                            dialog_look look = default_dialog_look,
                             widget_id confirm_id = widget_key("dialog-confirm"),
                             widget_id cancel_id = widget_key("dialog-cancel"));
 

@@ -78,13 +78,13 @@ text_atlas::text_atlas(text_atlas &&atlas) noexcept = default;
 text_atlas &text_atlas::operator=(text_atlas &&atlas) noexcept = default;
 
 bool text_atlas::holds(int width, int height) {
-    return width + glyph_padding * 2 <= page_size &&
-           height + glyph_padding * 2 <= page_size;
+    return width + (glyph_padding * 2) <= page_size &&
+           height + (glyph_padding * 2) <= page_size;
 }
 
 bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
-    const int needed_width = width + glyph_padding * 2;
-    const int needed_height = height + glyph_padding * 2;
+    const int needed_width = width + (glyph_padding * 2);
+    const int needed_height = height + (glyph_padding * 2);
 
     if (!holds(width, height)) {
         return false;

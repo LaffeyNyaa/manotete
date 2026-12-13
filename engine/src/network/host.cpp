@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstring>
 #include <ranges>
 #include <span>
@@ -172,7 +173,7 @@ bool host::connect(const std::string &remote_address, std::uint16_t port) {
     }
 
     impl_->client_peer->data =
-        reinterpret_cast<void *>(static_cast<std::uintptr_t>(1u));
+        std::bit_cast<void *>(static_cast<std::uintptr_t>(1u));
 
     impl_->is_server = false;
     impl_->connected = false;
@@ -244,6 +245,51 @@ void handle_receive(const event_fn &on_event, ENetPeer *peer,
                  header.size);
     }
 }
+
+void handle_connect(const event_fn &on_event, std::uint32_t &next_peer_id,
+                    ENetPeer *peer, bool is_server, bool &connected) {
+    if (is_server) {
+        ++next_peer_id;
+
+        if (next_peer_id == 0) {
+            ++next_peer_id;
+        }
+
+        peer->data =
+            std::bit_cast<void *>(static_cast<std::uintptr_t>(next_peer_id));
+    } else {
+        connected = true;
+    }
+
+    const auto peer_id = static_cast<std::uint32_t>(
+        reinterpret_cast<std::uintptr_t>(peer->data));
+
+    enet_peer_throttle_configure(peer, throttle_interval_ms, 0, 0);
+    tune_peer(peer);
+
+    if (on_event) {
+        on_event(event_kind::Connected, peer_id, 0, nullptr, 0);
+    }
+}
+
+void handle_disconnect(const event_fn &on_event, ENetPeer *peer, bool is_server,
+                       bool &connected) {
+    const auto peer_id = static_cast<std::uint32_t>(
+        reinterpret_cast<std::uintptr_t>(peer->data));
+
+    const bool failed = !is_server && !connected;
+
+    if (!is_server) {
+        connected = false;
+    }
+
+    peer->data = nullptr;
+
+    if (on_event) {
+        on_event(failed ? event_kind::ConnectFailed : event_kind::Disconnected,
+                 peer_id, 0, nullptr, 0);
+    }
+}
 } // namespace
 
 void host::poll(const event_fn &on_event) {
@@ -259,79 +305,30 @@ void host::poll(const event_fn &on_event) {
             break;
         }
 
-        if (impl_->host == nullptr) {
-            return;
-        }
-
         switch (event.type) {
-        case ENET_EVENT_TYPE_CONNECT: {
-            if (impl_->is_server) {
-                ++impl_->next_peer_id;
-
-                if (impl_->next_peer_id == 0) {
-                    ++impl_->next_peer_id;
-                }
-
-                event.peer->data = reinterpret_cast<void *>(
-                    static_cast<std::uintptr_t>(impl_->next_peer_id));
-            } else {
-                impl_->connected = true;
-            }
-
-            const auto peer_id = static_cast<std::uint32_t>(
-                reinterpret_cast<std::uintptr_t>(event.peer->data));
-
-            enet_peer_throttle_configure(event.peer, throttle_interval_ms, 0,
-                                         0);
-
-            tune_peer(event.peer);
-
-            if (on_event) {
-                on_event(event_kind::Connected, peer_id, 0, nullptr, 0);
-            }
-
-            if (impl_->host == nullptr) {
-                return;
-            }
+        case ENET_EVENT_TYPE_CONNECT:
+            handle_connect(on_event, impl_->next_peer_id, event.peer,
+                           impl_->is_server, impl_->connected);
 
             break;
-        }
 
-        case ENET_EVENT_TYPE_DISCONNECT: {
-            const auto peer_id = static_cast<std::uint32_t>(
-                reinterpret_cast<std::uintptr_t>(event.peer->data));
-
-            const bool failed = !impl_->is_server && !impl_->connected;
-
-            if (!impl_->is_server) {
-                impl_->connected = false;
-            }
-
-            event.peer->data = nullptr;
-
-            if (on_event) {
-                on_event(failed ? event_kind::ConnectFailed
-                                : event_kind::Disconnected,
-                         peer_id, 0, nullptr, 0);
-            }
-
-            if (impl_->host == nullptr) {
-                return;
-            }
+        case ENET_EVENT_TYPE_DISCONNECT:
+            handle_disconnect(on_event, event.peer, impl_->is_server,
+                              impl_->connected);
 
             break;
-        }
+
         case ENET_EVENT_TYPE_RECEIVE:
             handle_receive(on_event, event.peer, event.packet);
             enet_packet_destroy(event.packet);
-
-            if (impl_->host == nullptr) {
-                return;
-            }
-
             break;
+
         default:
             break;
+        }
+
+        if (impl_->host == nullptr) {
+            return;
         }
     }
 

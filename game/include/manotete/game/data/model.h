@@ -26,10 +26,10 @@ inline constexpr std::size_t term_capacity = 32;
 /** Vertical distance in metres covered by one storey of a map. */
 inline constexpr float floor_height = 3.0f;
 
-enum class gender_kind { Male, Female, Other };
+enum class gender_kind : std::uint8_t { Male, Female, Other };
 
 /** Target language for speech synthesis of an utterance. */
-enum class tts_language {
+enum class tts_language : std::uint8_t {
     Original,
     Zh,
     En,
@@ -41,7 +41,7 @@ enum class tts_language {
     Ko,
     Fr,
     Ru,
-    Count
+    Count,
 };
 
 struct expression {
@@ -256,7 +256,7 @@ class store {
 
     /** Writes the character next to its assets; false when the file cannot be
         written. */
-    bool character_save(const character &character);
+    [[nodiscard]] bool character_save(const character &character) const;
 
     /** Deletes the character and its folder; false when the folder cannot be
         removed, which keeps the character in the list. */
@@ -266,7 +266,7 @@ class store {
 
     /** Writes the map next to its assets; false when the file cannot be
         written. */
-    bool map_save(const map &map);
+    [[nodiscard]] bool map_save(const map &map) const;
 
     /** Deletes the map and its folder, unbinding every script that used it;
         false when the folder cannot be removed. */
@@ -275,7 +275,7 @@ class store {
     /** Removes a map scene and follows through to the scripts bound to that
         map: an entry pointing at the removed scene loses its binding and later
         scenes shift down. false when the map or a script cannot be written. */
-    bool map_scene_remove(const map_scene_ref &target);
+    bool map_scene_remove(const map_scene_ref &ref);
 
     /** Whether another character already carries this name; `except_id` names
         the character itself, which never counts against its own name. */
@@ -300,7 +300,7 @@ class store {
 
     /** Writes the script next to its voices; false when the file cannot be
         written. */
-    bool script_save(const script_document &script);
+    [[nodiscard]] bool script_save(const script_document &script) const;
 
     /** Deletes the script and its folder; false when the folder cannot be
         removed, which keeps the script in the list. */

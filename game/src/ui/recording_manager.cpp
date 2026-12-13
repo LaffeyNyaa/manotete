@@ -108,6 +108,37 @@ void enter_recording_manager(core::state &game) {
     game.recordings->refresh();
 }
 
+/** Point the details thumbnail at the shown recording and prefetch it. */
+void sync_details_thumbnail(
+    core::state &game, const std::vector<recording::recording_info> &entries,
+    recording_manager_state &state) {
+    const recording::recording_info *shown = nullptr;
+
+    for (const recording::recording_info &entry : entries) {
+        if (entry.directory == state.details_directory) {
+            shown = &entry;
+            break;
+        }
+    }
+
+    const std::string shown_thumbnail =
+        shown == nullptr ? std::string{} : thumbnail_path(*shown);
+
+    if (state.thumbnail_path_shown != shown_thumbnail) {
+        state.thumbnail_path_shown = shown_thumbnail;
+        state.thumbnail_fade.current = 0.0f;
+        state.thumbnail_fade.target = 0.0f;
+
+        if (!shown_thumbnail.empty()) {
+            game.assets->prefetch(shown_thumbnail);
+        }
+    }
+
+    if (shown_thumbnail.empty() || game.assets->settled(shown_thumbnail)) {
+        state.thumbnail_fade.target = 1.0f;
+    }
+}
+
 void draw_recording_manager(core::state &game) {
     frame_state &frame = game.ui->frame();
 
@@ -150,31 +181,7 @@ void draw_recording_manager(core::state &game) {
         }
     }
 
-    const recording::recording_info *shown = nullptr;
-
-    for (const recording::recording_info &entry : entries) {
-        if (entry.directory == state.details_directory) {
-            shown = &entry;
-            break;
-        }
-    }
-
-    const std::string shown_thumbnail =
-        shown == nullptr ? std::string{} : thumbnail_path(*shown);
-
-    if (state.thumbnail_path_shown != shown_thumbnail) {
-        state.thumbnail_path_shown = shown_thumbnail;
-        state.thumbnail_fade.current = 0.0f;
-        state.thumbnail_fade.target = 0.0f;
-
-        if (!shown_thumbnail.empty()) {
-            game.assets->prefetch(shown_thumbnail);
-        }
-    }
-
-    if (shown_thumbnail.empty() || game.assets->settled(shown_thumbnail)) {
-        state.thumbnail_fade.target = 1.0f;
-    }
+    sync_details_thumbnail(game, entries, state);
 
     advance_fade(frame, state.thumbnail_fade);
     advance_fade(frame, state.details_fade);

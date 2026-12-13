@@ -10,7 +10,7 @@ struct state;
 
 namespace manotete::game::video {
 /** Why an export stopped; the editor maps this to localized text. */
-enum class export_error {
+enum class export_error : std::uint8_t {
     None,
     Empty,
     EncoderUnavailable,
@@ -19,7 +19,7 @@ enum class export_error {
 };
 
 /** How far the background export has progressed. */
-enum class export_phase {
+enum class export_phase : std::uint8_t {
     Idle,
     Preparing,
     Rendering,

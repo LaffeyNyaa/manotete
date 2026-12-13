@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -39,7 +40,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 /** Which characters a text field accepts from new input; `Digits` keeps only
     ASCII '0'-'9' so a numeric field never holds text a plain number parser
     would silently truncate. */
-enum class text_charset { Any, Digits };
+enum class text_charset : std::uint8_t { Any, Digits };
 
 /** Replaces the selected range with `inserted` after dropping the characters
     `charset` rejects and moves the caret there, folding the anchor; the edit

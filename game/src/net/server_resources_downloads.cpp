@@ -20,9 +20,11 @@ bool send_transfer_chunk(server_state &state, server_peer &peer,
                          server_transfer &transfer, std::uint8_t *buffer) {
     const resource_part_span span =
         frame_resource_part(buffer, transfer.hash.data(),
-                            {.chunk_index = transfer.index,
-                             .chunk_count = transfer.chunk_count,
-                             .total_size = transfer.size});
+                            {
+                                .chunk_index = transfer.index,
+                                .chunk_count = transfer.chunk_count,
+                                .total_size = transfer.size,
+                            });
 
     if (!state.stream_handles.contains(transfer.path)) {
         state.stream_handles.emplace(
@@ -98,7 +100,7 @@ void send_peer_transfers(server_state &state, server_peer &peer,
             continue;
         }
 
-        state.remember_transfer(peer, transfer.hash.data(), now);
+        server_state::remember_transfer(peer, transfer.hash.data(), now);
 
         /** Dropping the handle here closes the file the moment its last chunk
             went out; a peer still streaming the same path reopens it on its

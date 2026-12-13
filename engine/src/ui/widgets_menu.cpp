@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -78,14 +79,16 @@ constexpr float scroll_snap = 0.05f;
 
 rect dropdown_panel_rect(const frame_state &frame, float shown,
                          const rect &value_box, std::size_t option_count) {
-    const float top = value_box.y + 40.0f + (1.0f - shown) * 6.0f;
+    const float top = value_box.y + 40.0f + ((1.0f - shown) * 6.0f);
 
     const float available =
         std::max(0.0f, frame.viewport.bottom() - top - 8.0f);
 
-    const float height = std::min(
-        {320.0f, available,
-         static_cast<float>(option_count) * dropdown_item_height + 2.0f});
+    const float height = std::min({
+        320.0f,
+        available,
+        (static_cast<float>(option_count) * dropdown_item_height) + 2.0f,
+    });
 
     return {.x = value_box.x, .y = top, .w = value_box.w, .h = height};
 }
@@ -126,7 +129,7 @@ visible_rows visible_row_range(std::size_t option_count,
     scrolls it, while a region also refuses the wheel an open popup or a focused
     text area above it already owns.
  */
-enum class scroll_scope { Region, Popup };
+enum class scroll_scope : std::uint8_t { Region, Popup };
 
 /** Advances one scrollable surface and returns the offset it paints: takes the
     wheel, the pan and the scrollbar drag, clamps the target and eases the shown
@@ -257,23 +260,29 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
         options.size(), {.offset = offset, .height = inner.h});
 
     for (std::size_t index = rows.begin; index < rows.end; ++index) {
-        const rect row{.x = inner.x,
-                       .y = inner.y - offset +
-                            static_cast<float>(index) * dropdown_item_height,
-                       .w = inner.w,
-                       .h = dropdown_item_height};
+        const rect row{
+            .x = inner.x,
+            .y = inner.y - offset +
+                 (static_cast<float>(index) * dropdown_item_height),
+            .w = inner.w,
+            .h = dropdown_item_height,
+        };
 
         const rect visible_row = row.intersect(inner);
         const bool hot = !frame.blocked && visible_row.contains(frame.mouse);
 
-        const widget_id item_id = id * 31u + static_cast<widget_id>(index) + 1u;
+        const widget_id item_id =
+            (id * 31u) + static_cast<widget_id>(index) + 1u;
+
         widget_state &item_state = frame.state(item_id);
 
         const bool held =
             hot && frame.mouse_down && frame.pressed_id == item_id;
 
-        frame.approach(item_state.press, {.target = held ? 1.0f : 0.0f,
-                                          .speed = card_press_speed});
+        frame.approach(item_state.press, {
+                                             .target = held ? 1.0f : 0.0f,
+                                             .speed = card_press_speed,
+                                         });
 
         if (hot || item_state.press > 0.0f) {
             const float corner = dropdown_radius - theme::stroke;
@@ -282,7 +291,8 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                 .top_left = index == rows.begin ? corner : 0.0f,
                 .top_right = index == rows.begin ? corner : 0.0f,
                 .bottom_right = index + 1 == rows.end ? corner : 0.0f,
-                .bottom_left = index + 1 == rows.end ? corner : 0.0f};
+                .bottom_left = index + 1 == rows.end ? corner : 0.0f,
+            };
 
             const color highlight = mix(theme::control_hover,
                                         theme::control_press, item_state.press);
@@ -327,17 +337,20 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
     int picked = -1;
 
     for (std::size_t index = 0; index < option_count; ++index) {
-        const rect item{.x = inner.x,
-                        .y = inner.y - scroll +
-                             static_cast<float>(index) * dropdown_item_height,
-                        .w = inner.w,
-                        .h = dropdown_item_height};
+        const rect item{
+            .x = inner.x,
+            .y = inner.y - scroll +
+                 (static_cast<float>(index) * dropdown_item_height),
+            .w = inner.w,
+            .h = dropdown_item_height,
+        };
 
         if (item.bottom() <= inner.y || item.y >= inner.bottom()) {
             continue;
         }
 
-        const widget_id item_id = id * 31u + static_cast<widget_id>(index) + 1u;
+        const widget_id item_id =
+            (id * 31u) + static_cast<widget_id>(index) + 1u;
 
         const bool hot = inner.contains(frame.mouse) &&
                          item.contains(frame.mouse) &&
@@ -374,22 +387,28 @@ void progress_bar(frame_state &frame, const rect &box, float fraction) {
     draw_progress_bar(*frame.draw, *frame.text, box, fraction, style);
 }
 
-card_result card(frame_state &frame, widget_id id, const rect &box,
-                 const card_style &style) {
-    widget_state &state = frame.state(id);
-    card_result result;
+namespace {
+/** What the pointer phase of a card decided, so the paint phase can react
+    without re-deriving the press, hover and delete-cross state. */
+struct card_feedback {
+    bool over_delete = false;
+    rect delete_box{};
+};
+
+card_feedback update_card_interaction(frame_state &frame, widget_state &state,
+                                      widget_id id, const rect &box,
+                                      const card_style &style,
+                                      card_result &result) {
     const float opacity = std::clamp(style.opacity, 0.0f, 1.0f);
     const bool enabled = !style.disabled;
     const bool interactive = enabled && opacity >= 1.0f;
 
-    const auto fade = [opacity](const color &value) {
-        return value.scaled_alpha(opacity);
+    const rect delete_box = {
+        .x = box.right() - delete_margin - delete_size,
+        .y = box.y + delete_margin,
+        .w = delete_size,
+        .h = delete_size,
     };
-
-    const rect delete_box = {.x = box.right() - delete_margin - delete_size,
-                             .y = box.y + delete_margin,
-                             .w = delete_size,
-                             .h = delete_size};
 
     bool over_delete = false;
 
@@ -424,8 +443,10 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
     const bool hot = interactive && frame.hot(box);
 
-    frame.approach(state.hover, {.target = hot && !over_delete ? 1.0f : 0.0f,
-                                 .speed = hover_speed});
+    frame.approach(state.hover, {
+                                    .target = hot && !over_delete ? 1.0f : 0.0f,
+                                    .speed = hover_speed,
+                                });
 
     const bool held = interactive && frame.mouse_down &&
                       frame.pressed_id == id && !over_delete;
@@ -437,6 +458,27 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
         frame.pressed_id = id;
         state.dragging = false;
     }
+
+    return {.over_delete = over_delete, .delete_box = delete_box};
+}
+} // namespace
+
+card_result card(frame_state &frame, widget_id id, const rect &box,
+                 const card_style &style) {
+    widget_state &state = frame.state(id);
+    card_result result;
+    const float opacity = std::clamp(style.opacity, 0.0f, 1.0f);
+    const bool enabled = !style.disabled;
+
+    const auto fade = [opacity](const color &value) {
+        return value.scaled_alpha(opacity);
+    };
+
+    const card_feedback feedback =
+        update_card_interaction(frame, state, id, box, style, result);
+
+    const bool over_delete = feedback.over_delete;
+    const rect &delete_box = feedback.delete_box;
 
     const corners radius = uniform_corners(theme::card_radius);
     color line = theme::border;
@@ -471,38 +513,45 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
     if (state.hover > 0.0f) {
         frame.draw->fill_rounded(
             box.inset(theme::stroke),
-            color{.r = 255,
-                  .g = 255,
-                  .b = 255,
-                  .a = static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
-                                                 opacity)},
+            color{
+                .r = 255,
+                .g = 255,
+                .b = 255,
+                .a = static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
+                                               opacity),
+            },
             uniform_corners(theme::card_radius - theme::stroke));
     }
 
     if (state.press > 0.0f) {
         frame.draw->fill_rounded(
             box.inset(theme::stroke),
-            color{.r = 0,
-                  .g = 0,
-                  .b = 0,
-                  .a = static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
-                                                 opacity)},
+            color{
+                .r = 0,
+                .g = 0,
+                .b = 0,
+                .a = static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
+                                               opacity),
+            },
             uniform_corners(theme::card_radius - theme::stroke));
     }
 
     if (!style.name.empty()) {
         const float bar_height = 28.0f;
 
-        const rect bar{.x = box.x + theme::stroke,
-                       .y = box.bottom() - theme::stroke - bar_height,
-                       .w = box.w - theme::stroke * 2.0f,
-                       .h = bar_height};
+        const rect bar{
+            .x = box.x + theme::stroke,
+            .y = box.bottom() - theme::stroke - bar_height,
+            .w = box.w - (theme::stroke * 2.0f),
+            .h = bar_height,
+        };
 
         const corners bar_radius{
             .top_left = 0.0f,
             .top_right = 0.0f,
             .bottom_right = theme::card_radius - theme::stroke,
-            .bottom_left = theme::card_radius - theme::stroke};
+            .bottom_left = theme::card_radius - theme::stroke,
+        };
 
         frame.draw->fill_rounded(bar, fade(theme::card_bar), bar_radius);
 
@@ -585,18 +634,24 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
 
     const rect track = metrics.track;
 
-    const rect bar{.x = track.x,
-                   .y = scroll_metrics_bar_y(metrics, view.offset),
-                   .w = scrollbar_bar,
-                   .h = std::min(metrics.bar_height, track.h)};
+    const rect bar{
+        .x = track.x,
+        .y = scroll_metrics_bar_y(metrics, view.offset),
+        .w = scrollbar_bar,
+        .h = std::min(metrics.bar_height, track.h),
+    };
 
     const bool hot = frame.interactive && !frame.blocked &&
                      box.contains(frame.mouse) &&
                      frame.mouse.x >= track.x - 3.0f;
 
-    const color bar_color = state.dragging
-                                ? theme::accent_press
-                                : (hot ? theme::accent : theme::scroll_bar);
+    color bar_color = theme::scroll_bar;
+
+    if (state.dragging) {
+        bar_color = theme::accent_press;
+    } else if (hot) {
+        bar_color = theme::accent;
+    }
 
     frame.draw->fill_rounded(track, theme::scroll_track.scaled_alpha(alpha),
                              uniform_corners(scrollbar_bar * 0.5f));

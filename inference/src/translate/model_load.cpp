@@ -73,7 +73,7 @@ void model_release(model_state &state) {
 
 void model_load(model_state &state, const std::string &path) {
     const std::size_t arena_bytes =
-        static_cast<std::size_t>(48U) * 1024U * 1024U;
+        static_cast<std::size_t>(48u) * 1024u * 1024u;
 
     try {
         model::gguf ctx(path);
@@ -105,7 +105,7 @@ void model_load(model_state &state, const std::string &path) {
             throw std::runtime_error("invalid model attention dimensions");
         }
 
-        state.rope_freq_base = 10000.0F;
+        state.rope_freq_base = 10000.0f;
 
         if (const std::optional<double> freq_base =
                 ctx.get_f64("hunyuan-dense.rope.freq_base")) {
@@ -135,8 +135,8 @@ void model_load(model_state &state, const std::string &path) {
         state.context_size = context_tokens;
         state.batch_size = batch_tokens;
         state.sampling_top_k = 20;
-        state.sampling_top_p = 0.8F;
-        state.sampling_temp = 0.7F;
+        state.sampling_top_p = 0.8f;
+        state.sampling_temp = 0.7f;
 
         if (const std::optional<std::uint32_t> top_k =
                 ctx.get_u32("general.sampling.top_k")) {
@@ -177,13 +177,17 @@ void model_load(model_state &state, const std::string &path) {
             std::array<char, 64> name{};
 
             const auto entries = std::to_array<weight_entry>({
-                {.format = "blk.%u.attn_norm.weight",
-                 .weight = &layer.attn_norm},
+                {
+                    .format = "blk.%u.attn_norm.weight",
+                    .weight = &layer.attn_norm,
+                },
                 {.format = "blk.%u.attn_q.weight", .weight = &layer.attn_q},
                 {.format = "blk.%u.attn_k.weight", .weight = &layer.attn_k},
                 {.format = "blk.%u.attn_v.weight", .weight = &layer.attn_v},
-                {.format = "blk.%u.attn_output.weight",
-                 .weight = &layer.attn_output},
+                {
+                    .format = "blk.%u.attn_output.weight",
+                    .weight = &layer.attn_output,
+                },
                 {.format = "blk.%u.ffn_norm.weight", .weight = &layer.ffn_norm},
                 {.format = "blk.%u.ffn_gate.weight", .weight = &layer.ffn_gate},
                 {.format = "blk.%u.ffn_up.weight", .weight = &layer.ffn_up},

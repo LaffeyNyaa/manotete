@@ -24,7 +24,7 @@ using manotete::game::play::unpack_voice_context;
 using manotete::game::play::voice_acoustics_for;
 using manotete::game::play::voice_context;
 constexpr std::size_t reverb_rate = 48000;
-constexpr std::size_t indoor_echo_delay = 3360U;
+constexpr std::size_t indoor_echo_delay = 3360u;
 
 std::vector<float> render(voice_reverb &reverb, std::size_t frames) {
     std::vector<float> wet(frames);
@@ -58,7 +58,9 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
 
     SECTION("a dry send and a reset leave no wet tail") {
         voice_reverb reverb;
-        wall_filter filter, wall_state, indoor_state;
+        wall_filter filter;
+        wall_filter wall_state;
+        wall_filter indoor_state;
 
         for (const float sample : samples) {
             REQUIRE(reverb.send(sample, reverb_send::Dry, filter) == sample);
@@ -76,8 +78,12 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
     }
 
     SECTION("the wet gain scales the echo but never the dry sample") {
-        voice_reverb loud, quiet, muted;
-        wall_filter loud_filter, quiet_filter, muted_filter;
+        voice_reverb loud;
+        voice_reverb quiet;
+        voice_reverb muted;
+        wall_filter loud_filter;
+        wall_filter quiet_filter;
+        wall_filter muted_filter;
         const auto kind = reverb_send::Indoor;
         REQUIRE(loud.send(0.75f, kind, loud_filter) == 0.75f);
         REQUIRE(quiet.send(0.75f, kind, quiet_filter, 0.25f) == 0.75f);
@@ -94,8 +100,12 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
     }
 
     SECTION("a wall voice is muffled and the indoor echo waits its delay") {
-        voice_reverb wall, both, indoor;
-        wall_filter wall_state, both_state, indoor_state;
+        voice_reverb wall;
+        voice_reverb both;
+        voice_reverb indoor;
+        wall_filter wall_state;
+        wall_filter both_state;
+        wall_filter indoor_state;
 
         for (const float sample : samples) {
             REQUIRE(both.send(sample, reverb_send::WallIndoor, both_state) ==
@@ -113,7 +123,7 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
         REQUIRE(energy(both_wet, 0, indoor_echo_delay) ==
                 energy(wall_wet, 0, indoor_echo_delay));
 
-        const std::size_t later = indoor_echo_delay + 256U;
+        const std::size_t later = indoor_echo_delay + 256u;
 
         REQUIRE(energy(both_wet, indoor_echo_delay, later) >
                 energy(wall_wet, indoor_echo_delay, later) * 100.0);
@@ -122,7 +132,7 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
         REQUIRE(energy(indoor_wet, 0, indoor_echo_delay) == 0.0);
 
         REQUIRE(energy(indoor_wet, reverb_rate * 3 / 4, reverb_rate) <
-                energy(indoor_wet, indoor_echo_delay, indoor_echo_delay + 64U) *
+                energy(indoor_wet, indoor_echo_delay, indoor_echo_delay + 64u) *
                     1.0e-3);
     }
 }

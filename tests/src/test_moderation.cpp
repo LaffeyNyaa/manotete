@@ -12,18 +12,32 @@ using manotete::game::net::review_chat;
 TEST_CASE("moderation separates ordinary chat from blocked content",
           "[moderation]") {
     SECTION("ordinary chat passes") {
-        for (const std::string text :
-             {"", "今天天气不错，我们一起出去玩吧。",
-              "Hello there, nice to meet you.", "版本号 1.2.3，日期 2026-11-08",
-              "I live in Scunthorpe.", "The file is example.txt"}) {
+        for (const std::string text : {
+                 "",
+                 "今天天气不错，我们一起出去玩吧。",
+                 "Hello there, nice to meet you.",
+                 "版本号 1.2.3，日期 2026-11-08",
+                 "I live in Scunthorpe.",
+                 "The file is example.txt",
+             }) {
             REQUIRE_FALSE(review_chat(text).blocked);
         }
     }
 
     SECTION("direct and obfuscated words are blocked") {
-        for (const std::string text :
-             {"傻逼", "傻 逼", "傻-逼", "傻\u200B逼", "傻傻傻逼", "ＳＨＩＴ",
-              "sh1t", "f u c k", "F*U*C*K", "操你媽", "強姦"}) {
+        for (const std::string text : {
+                 "傻逼",
+                 "傻 逼",
+                 "傻-逼",
+                 "傻\u200B逼",
+                 "傻傻傻逼",
+                 "ＳＨＩＴ",
+                 "sh1t",
+                 "f u c k",
+                 "F*U*C*K",
+                 "操你媽",
+                 "強姦",
+             }) {
             REQUIRE(review_chat(text).blocked);
         }
 
@@ -32,11 +46,16 @@ TEST_CASE("moderation separates ordinary chat from blocked content",
     }
 
     SECTION("links, contact details and advertising are refused") {
-        for (const std::string text :
-             {"see https://example.com for details", "www.example.cn",
-              "write to abc@example.com", "call 13800138000",
-              "call 138-0013-8000", "t.me/somechannel", "扫码领取福利",
-              "onlyfans"}) {
+        for (const std::string text : {
+                 "see https://example.com for details",
+                 "www.example.cn",
+                 "write to abc@example.com",
+                 "call 13800138000",
+                 "call 138-0013-8000",
+                 "t.me/somechannel",
+                 "扫码领取福利",
+                 "onlyfans",
+             }) {
             REQUIRE(review_chat(text).blocked);
         }
 

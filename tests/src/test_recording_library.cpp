@@ -115,13 +115,16 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
 
     SECTION("pruning keeps the newest and cuts a short recording") {
         std::vector<std::string> many;
+        many.reserve(recording::max_recordings + 2);
 
         for (std::size_t index = 0; index < recording::max_recordings + 2;
              ++index) {
             many.push_back(
                 mk(root, std::to_string(index),
-                   {.start_ms = static_cast<std::int64_t>(index) * 1000,
-                    .duration_ms = 100}));
+                   {
+                       .start_ms = static_cast<std::int64_t>(index) * 1000,
+                       .duration_ms = 100,
+                   }));
         }
 
         recording::prune_recordings(root, many.back());

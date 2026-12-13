@@ -47,11 +47,13 @@ void reject_unopened_room(session &session_data, std::uint32_t peer_id) {
 
 void handle_client_message(session &session_data, std::uint32_t type,
                            const void *data, std::size_t size) {
-    if (size < message_min_size(static_cast<msg>(type))) {
+    const msg kind = msg_from_wire(type);
+
+    if (size < message_min_size(kind)) {
         return;
     }
 
-    switch (static_cast<msg>(type)) {
+    switch (kind) {
     case msg::Chat:
     case msg::Broadcast:
     case msg::Voice:
@@ -169,8 +171,8 @@ void handle_net_event(session &session_data, bool from_server,
             client_disconnected(*session_data.server_state, peer);
             break;
         case engine::network::event_kind::Receive:
-            receive(*session_data.server_state, peer, static_cast<msg>(type),
-                    data, size);
+            receive(*session_data.server_state, peer, msg_from_wire(type), data,
+                    size);
 
             break;
         }

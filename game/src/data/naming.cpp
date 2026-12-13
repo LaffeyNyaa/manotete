@@ -13,10 +13,11 @@ namespace manotete::game::data {
 namespace {
 constexpr std::string_view forbidden = "/\\:*?\"<>|";
 
-constexpr std::array device_names = std::to_array<std::string_view>(
-    {"con",  "prn",  "aux",  "nul",  "com1", "com2", "com3", "com4",
-     "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3",
-     "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"});
+constexpr std::array device_names = std::to_array<std::string_view>({
+    "con",  "prn",  "aux",  "nul",  "com1", "com2", "com3", "com4",
+    "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3",
+    "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+});
 
 /** Windows reserves a device name whatever extension follows its base. */
 bool reserved_device(std::string_view name) {
@@ -31,7 +32,7 @@ bool reserved_device(std::string_view name) {
 char repair_char(char value) {
     const auto byte = static_cast<unsigned char>(value);
 
-    if (byte < 0x20U || byte == 0x7FU) {
+    if (byte < 0x20u || byte == 0x7Fu) {
         return '_';
     }
 
@@ -61,14 +62,14 @@ bool name_usable(std::string_view name) {
     const bool plain = std::ranges::none_of(name, [](char value) {
         const auto byte = static_cast<unsigned char>(value);
 
-        return byte < 0x20U || byte == 0x7FU ||
+        return byte < 0x20u || byte == 0x7Fu ||
                forbidden.find(value) != std::string_view::npos;
     });
 
     return plain && !reserved_device(name);
 }
 
-std::string name_repair(std::string_view raw, std::string fallback) {
+std::string name_repair(std::string_view raw, const std::string &fallback) {
     std::string value = name_trim(raw);
 
     std::ranges::transform(value, value.begin(), repair_char);

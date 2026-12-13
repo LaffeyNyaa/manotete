@@ -10,7 +10,7 @@
 #include "manotete/inference/api.h"
 
 namespace manotete::engine::inference::detail {
-#if defined(_WIN32)
+#ifdef _WIN32
 
 /** File name of the shared inference library, resolved next to the
     executable. */

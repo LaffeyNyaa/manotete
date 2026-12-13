@@ -299,7 +299,7 @@ bool resource_store::cache_hit(const std::uint8_t *hash, std::string_view rel,
         where nothing may throw, so the path travels as shared storage. */
     auto want_path = std::make_shared<std::string>(path);
 
-    const bool submitted = api.workers->submit([sink, want_path, digest]() {
+    const bool submitted = api.workers->submit([sink, want_path, digest] {
         /** The worker thread has no caller to unwind into, so nothing it runs
             may escape here; a lost verdict only leaves the path unchecked,
             and the next need re-verifies or downloads the file. */
@@ -446,7 +446,7 @@ void resource_store::note_verified(const std::uint8_t *hash,
 std::string
 resource_store::store_verified(const std::uint8_t *hash, std::string_view rel,
                                const std::vector<std::uint8_t> &bytes) {
-    const std::string path = impl_->cache_path(hash, rel);
+    std::string path = impl_->cache_path(hash, rel);
 
     if (path.empty()) {
         return {};

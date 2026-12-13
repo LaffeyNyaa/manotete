@@ -46,12 +46,13 @@ bool read_manifest_for_load(const std::string &directory, manifest &loaded,
         engine::platform::file::join(directory, manifest_name);
 
     if (!read_manifest(directory, loaded, error)) {
-        const std::string_view key =
-            format_version_mismatch(directory)
-                ? engine::i18n::key::recordingErrorVersion
-                : (engine::platform::file::exists(manifest_file)
-                       ? engine::i18n::key::recordingErrorCorrupt
-                       : engine::i18n::key::recordingErrorOpen);
+        std::string_view key = engine::i18n::key::recordingErrorOpen;
+
+        if (format_version_mismatch(directory)) {
+            key = engine::i18n::key::recordingErrorVersion;
+        } else if (engine::platform::file::exists(manifest_file)) {
+            key = engine::i18n::key::recordingErrorCorrupt;
+        }
 
         result.error = std::string(engine::i18n::tr(key));
         result.detail = std::move(error);
@@ -114,7 +115,8 @@ bool read_source_for_load(const std::string &directory, const manifest &loaded,
 } // namespace
 
 void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
-                  std::string directory, std::uint64_t history_revision_seed) {
+                  const std::string &directory,
+                  std::uint64_t history_revision_seed) {
     auto result = std::make_shared<replay_derive_result>();
     result->initial = true;
 

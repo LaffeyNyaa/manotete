@@ -57,7 +57,7 @@ struct menu_background::impl {
     /** The black mask one watched-scene switch fades through, matching the
         played game's scene transition: fade out, switch at full black, fade
         in. */
-    enum class scene_fade_phase { None, Out, Black, In };
+    enum class scene_fade_phase : std::uint8_t { None, Out, Black, In };
 
     core::state *game = nullptr;
     std::string directory;
@@ -128,7 +128,7 @@ struct menu_background::impl {
         std::ranges::transform(
             times, std::back_inserter(starts), [](std::uint64_t time_ms) {
                 const double start_seconds =
-                    std::max(0.0, static_cast<double>(time_ms) / 1000.0 -
+                    std::max(0.0, (static_cast<double>(time_ms) / 1000.0) -
                                       utterance_lead_seconds);
 
                 return start_seconds;
@@ -204,7 +204,7 @@ struct menu_background::impl {
         }
 
         const double elapsed_ms =
-            playback->position() * 1000.0 - static_cast<double>(dialog_ms);
+            (playback->position() * 1000.0) - static_cast<double>(dialog_ms);
 
         return elapsed_ms < camera_text_pause_ms;
     }
@@ -341,7 +341,7 @@ struct menu_background::impl {
 
     /** Starts loading every texture the watched scene draws, so
         `watched_resources_ready` can wait for the cache to settle them. */
-    void prefetch_watched_resources() {
+    void prefetch_watched_resources() const {
         if (game->assets == nullptr) {
             return;
         }
@@ -387,21 +387,17 @@ struct menu_background::impl {
             return false;
         }
 
-        for (const play::player &member : state.players) {
-            if (member.info.in_game == 0 ||
-                member.alpha <= sprite_minimum_opacity) {
-                continue;
-            }
+        return std::ranges::all_of(
+            state.players, [this](const play::player &member) {
+                if (member.info.in_game == 0 ||
+                    member.alpha <= sprite_minimum_opacity) {
+                    return true;
+                }
+                const std::string &path = play::expression_path(
+                    member, play::current_expression(member));
 
-            const std::string &path =
-                play::expression_path(member, play::current_expression(member));
-
-            if (!path.empty() && !game->assets->settled(path)) {
-                return false;
-            }
-        }
-
-        return true;
+                return path.empty() || game->assets->settled(path);
+            });
     }
 };
 

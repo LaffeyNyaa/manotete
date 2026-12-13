@@ -5,7 +5,7 @@
 #include <memory>
 
 namespace manotete::inference::ops {
-enum class weight_type : int { F32 = 0, F16, Q4K, Q6K };
+enum class weight_type : std::uint8_t { F32 = 0, F16, Q4K, Q6K };
 
 /**
  * Bump allocator over a caller owned byte buffer. Allocations are 16 byte

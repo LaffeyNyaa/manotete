@@ -81,7 +81,7 @@ float bots_appear_offset(float age) {
 
     const float decay = std::exp(-bots_spring_omega * age);
 
-    return bots_appear_slide * (1.0f + bots_spring_omega * age) * decay;
+    return bots_appear_slide * (1.0f + (bots_spring_omega * age)) * decay;
 }
 
 float bots_appear_alpha(float age) {

@@ -15,7 +15,7 @@
 
 namespace manotete::inference::translate {
 namespace {
-constexpr float repeat_penalty = 1.05F;
+constexpr float repeat_penalty = 1.05f;
 constexpr std::int32_t penalty_last_n = 64;
 constexpr std::uint32_t seed = 42;
 } // namespace
@@ -57,9 +57,7 @@ void translator::prefill_prompt(std::span<const std::uint32_t> tokens) {
     while (offset < rest.size()) {
         std::size_t chunk = rest.size() - offset;
 
-        if (chunk > model.batch_size) {
-            chunk = model.batch_size;
-        }
+        chunk = std::min<std::size_t>(chunk, model.batch_size);
 
         const int state = model_forward(model, rest.data() + offset, chunk);
 
@@ -121,8 +119,10 @@ std::string translator::translate(text::tokenizer &tok,
         chain_params = model_default_params(impl_->model);
     }
 
-    const model_limits limits{.vocab_size = impl_->model.vocab_size,
-                              .context_size = impl_->model.context_size};
+    const model_limits limits{
+        .vocab_size = impl_->model.vocab_size,
+        .context_size = impl_->model.context_size,
+    };
 
     return generate(*this, tok, request.text, request.target_language, terms,
                     chain_params, limits, impl_->model.logits.data(),
@@ -155,8 +155,8 @@ ops::sampler_params model_default_params(const model_state &state) {
     params.vocab_size = state.vocab_size;
     params.penalty_last_n = penalty_last_n;
     params.penalty_repeat = repeat_penalty;
-    params.penalty_freq = 0.0F;
-    params.penalty_present = 0.0F;
+    params.penalty_freq = 0.0f;
+    params.penalty_present = 0.0f;
     params.top_k = state.sampling_top_k;
     params.top_p = state.sampling_top_p;
     params.top_p_min_keep = 0;

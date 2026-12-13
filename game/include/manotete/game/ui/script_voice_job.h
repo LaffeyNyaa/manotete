@@ -3,6 +3,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <memory>
@@ -19,7 +20,7 @@
 namespace manotete::game::ui::script_voice {
 /** How far one voice job got before it stopped, so the batch can report a
     missing asset separately from a backend failure. */
-enum class failure { None = 0, Asset, Backend };
+enum class failure : std::uint8_t { None = 0, Asset, Backend };
 
 /** Everything a worker needs, captured on the main thread before submission. */
 struct voice_job {
@@ -76,13 +77,13 @@ struct job_manager {
 };
 
 /** The worker stage shown to the editor while a voice job runs. */
-enum class phase {
+enum class phase : std::uint8_t {
     Idle = 0,
     LoadTranslation,
     Translate,
     Prepare,
     Synthesize,
-    Encode
+    Encode,
 };
 
 void set_phase(job_manager &state, phase value);

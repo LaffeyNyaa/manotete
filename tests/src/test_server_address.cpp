@@ -52,10 +52,22 @@ TEST_CASE("server addresses parse a host with an optional trimmed port",
         REQUIRE(single.host == "a");
         REQUIRE(single.port == 1234);
 
-        for (const std::string text :
-             {"", "   ", ":13131", ": 13131", "host:", "host: ", "host:abc",
-              "host:12a4", "host:+12", "host:-12", "host:0", "host:65536",
-              "host:99999999999999999999", "a:b:1234"}) {
+        for (const std::string text : {
+                 "",
+                 "   ",
+                 ":13131",
+                 ": 13131",
+                 "host:",
+                 "host: ",
+                 "host:abc",
+                 "host:12a4",
+                 "host:+12",
+                 "host:-12",
+                 "host:0",
+                 "host:65536",
+                 "host:99999999999999999999",
+                 "a:b:1234",
+             }) {
             REQUIRE_FALSE(parse(text).valid);
         }
 
@@ -80,8 +92,8 @@ TEST_CASE("server addresses parse a host with an optional trimmed port",
         REQUIRE(canonical_server_address("example.com:00080") ==
                 "example.com:80");
 
-        REQUIRE(canonical_server_address("example.com:") == "");
-        REQUIRE(canonical_server_address("") == "");
+        REQUIRE(canonical_server_address("example.com:").empty());
+        REQUIRE(canonical_server_address("").empty());
         REQUIRE(make_server_address("  example.com  ", 9) == "example.com:9");
     }
 }

@@ -202,6 +202,76 @@ nlohmann::json customization_post(const http_client &http,
 
     return parsed;
 }
+
+/** Accumulates the decoded PCM of one streamed TTS response across events, so
+    the per-event branch ladder lives outside the callback that drives it. */
+struct tts_relay {
+    std::vector<std::int16_t> samples;
+    std::string decoded;
+    pcm16_state pcm;
+    bool aborted = false;
+    bool any_samples = false;
+
+    void
+    handle_event(const sse_event &event,
+                 const std::function<void(const std::int16_t *, std::size_t,
+                                          std::uint32_t)> &on_chunk);
+};
+
+void tts_relay::handle_event(
+    const sse_event &event,
+    const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
+        &on_chunk) {
+    const nlohmann::json parsed =
+        nlohmann::json::parse(event.data, nullptr, false);
+
+    if (parsed.is_discarded()) {
+        aborted = true;
+        return;
+    }
+
+    std::string failure_message;
+
+    if (service_failed(parsed, failure_message)) {
+        aborted = true;
+        return;
+    }
+
+    if (!parsed.contains("output") || !parsed["output"].is_object()) {
+        return;
+    }
+
+    const nlohmann::json &output = parsed["output"];
+
+    if (!output.contains("audio") || !output["audio"].is_object()) {
+        return;
+    }
+
+    const nlohmann::json &audio = output["audio"];
+
+    if (!audio.contains("data") || !audio["data"].is_string()) {
+        return;
+    }
+
+    const auto &audio_data = audio["data"].get_ref<const std::string &>();
+
+    if (audio_data.empty()) {
+        return;
+    }
+
+    if (!base64_decode(audio_data, decoded)) {
+        aborted = true;
+        return;
+    }
+
+    samples = pcm16_feed(pcm, decoded);
+
+    if (!samples.empty()) {
+        any_samples = true;
+        on_chunk(samples.data(), samples.size(), tts_sample_rate);
+        samples.clear();
+    }
+}
 } // namespace
 
 http_request dashscope_tts_request(const dashscope_speech &speech) {
@@ -247,73 +317,16 @@ bool dashscope_client::tts_stream(
     try {
         sse_decoder decoder;
         std::vector<sse_event> events;
-        std::vector<std::int16_t> samples;
-        std::string decoded;
-        pcm16_state pcm;
-        bool aborted = false;
-        bool any_samples = false;
-
-        const auto handle_event = [&](const sse_event &event) {
-            const nlohmann::json parsed =
-                nlohmann::json::parse(event.data, nullptr, false);
-
-            if (parsed.is_discarded()) {
-                aborted = true;
-                return;
-            }
-
-            std::string failure_message;
-
-            if (service_failed(parsed, failure_message)) {
-                aborted = true;
-                return;
-            }
-
-            if (!parsed.contains("output") || !parsed["output"].is_object()) {
-                return;
-            }
-
-            const nlohmann::json &output = parsed["output"];
-
-            if (!output.contains("audio") || !output["audio"].is_object()) {
-                return;
-            }
-
-            const nlohmann::json &audio = output["audio"];
-
-            if (!audio.contains("data") || !audio["data"].is_string()) {
-                return;
-            }
-
-            const auto &audio_data =
-                audio["data"].get_ref<const std::string &>();
-
-            if (audio_data.empty()) {
-                return;
-            }
-
-            if (!base64_decode(audio_data, decoded)) {
-                aborted = true;
-                return;
-            }
-
-            samples = pcm16_feed(pcm, decoded);
-
-            if (!samples.empty()) {
-                any_samples = true;
-                on_chunk(samples.data(), samples.size(), tts_sample_rate);
-                samples.clear();
-            }
-        };
+        tts_relay relay;
 
         const auto on_bytes = [&](std::string_view bytes) {
             events.clear();
             sse_feed(decoder, bytes, events);
 
             for (const sse_event &event : events) {
-                handle_event(event);
+                relay.handle_event(event, on_chunk);
 
-                if (aborted) {
+                if (relay.aborted) {
                     break;
                 }
             }
@@ -324,19 +337,21 @@ bool dashscope_client::tts_stream(
                 return true;
             }
 
-            return aborted;
+            return relay.aborted;
         };
 
-        const http_result result = impl_->http.post(
-            dashscope_tts_request({.api_key = api_key,
-                                   .model = model,
-                                   .text = text,
-                                   .voice = voice,
-                                   .language_hint = language_hint,
-                                   .instruction = instruction}),
-            check_cancelled, on_bytes);
+        const http_result result =
+            impl_->http.post(dashscope_tts_request({
+                                 .api_key = api_key,
+                                 .model = model,
+                                 .text = text,
+                                 .voice = voice,
+                                 .language_hint = language_hint,
+                                 .instruction = instruction,
+                             }),
+                             check_cancelled, on_bytes);
 
-        if (aborted || result.cancelled) {
+        if (relay.aborted || result.cancelled) {
             return false;
         }
 
@@ -344,7 +359,7 @@ bool dashscope_client::tts_stream(
             return false;
         }
 
-        return any_samples;
+        return relay.any_samples;
     } catch (const std::exception &error) {
         request_detail::log_unexpected(error);
         return false;

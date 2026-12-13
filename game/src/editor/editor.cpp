@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -65,7 +66,7 @@ void set_message(char *message, const char *text) {
         return;
     }
 
-    engine::core::utf8_prefix(text, core::message_capacity - 1U, message,
+    engine::core::utf8_prefix(text, core::message_capacity - 1u, message,
                               core::message_capacity);
 }
 
@@ -105,7 +106,7 @@ std::optional<int> parse_channel_value(std::string_view text) {
             return std::nullopt;
         }
 
-        value = value * 10 + (character - '0');
+        value = (value * 10) + (character - '0');
 
         if (value > 255) {
             return std::nullopt;
@@ -192,7 +193,7 @@ void execute_delete(core::state &game) {
                        character_data->expressions[game.delete_index].sprite);
 
         data::expression_delete(*game.data, *character_data, game.delete_index);
-        game.data->character_save(*character_data);
+        std::ignore = game.data->character_save(*character_data);
         break;
     }
 

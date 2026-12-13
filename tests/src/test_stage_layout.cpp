@@ -71,7 +71,7 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
             REQUIRE(box.h == Approx(1080.0f * sprite_scale));
             REQUIRE(box.y == Approx(1080.0f * sprite_top_gap));
             REQUIRE(box.w == Approx(box.h * ratio));
-            REQUIRE(box.x + box.w * 0.5f == Approx(960.0f));
+            REQUIRE((box.x + (box.w * 0.5f)) == Approx(960.0f));
         }
     }
 
@@ -85,7 +85,7 @@ TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
         REQUIRE(narrow.h == Approx(fitted));
         REQUIRE(narrow.w == Approx(fitted * 0.4f));
         REQUIRE(narrow.y == Approx((1080.0f - fitted) * 0.5f));
-        REQUIRE(narrow.x + narrow.w * 0.5f == Approx(960.0f));
+        REQUIRE((narrow.x + (narrow.w * 0.5f)) == Approx(960.0f));
     }
 
     SECTION("a wide sprite is bounded by the stage width") {

@@ -10,14 +10,14 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::assets {
-enum class voice_state { Loading = 0, Ready, Failed };
+enum class voice_state : std::uint8_t { Loading = 0, Ready, Failed };
 
 /** Which model the loader thread is bringing up; Speech while it runs no
     local load, because only translation still has one. */
-enum class voice_phase { Speech = 0, Translation };
+enum class voice_phase : std::uint8_t { Speech = 0, Translation };
 
 /** The stage an utterance has reached on the worker thread. */
-enum class voice_status { Clear = 0, Translating, Synthesizing };
+enum class voice_status : std::uint8_t { Clear = 0, Translating, Synthesizing };
 
 /** One streamed piece of an utterance; the closing piece carries no samples. */
 struct voice_chunk {

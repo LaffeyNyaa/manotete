@@ -62,9 +62,11 @@ bool resolve_stage_image(core::state &game, const std::string &path,
         return false;
     }
 
-    image = {.texture = texture,
-             .width = static_cast<float>(size.first),
-             .height = static_cast<float>(size.second)};
+    image = {
+        .texture = texture,
+        .width = static_cast<float>(size.first),
+        .height = static_cast<float>(size.second),
+    };
 
     return true;
 }
@@ -226,11 +228,13 @@ void stage_script_actors(core::state &game, play_state &state,
 
         /** The script stores each actor's side, so the playback stands it where
             the editor previewed it instead of following the card order. */
-        actor.target_x = play::standing_x(
-            {.members = members,
-             .slot = play::script_actor_slot(
-                 {.members = members,
-                  .position = static_cast<int>(staged.position)})});
+        actor.target_x = play::standing_x({
+            .members = members,
+            .slot = play::script_actor_slot({
+                .members = members,
+                .position = static_cast<int>(staged.position),
+            }),
+        });
 
         /** An actor that was still invisible snaps to its place, so a newcomer
             fades in where the line stages it instead of sliding there. */
@@ -263,8 +267,10 @@ void advance_script_actors(play_state &state, float dt) {
 
         actor.x =
             spring_step(actor.x, actor.x_velocity, actor.target_x,
-                        {.delta_time = dt,
-                         .omega = play::stage_motion::sprite_slide_omega});
+                        {
+                            .delta_time = dt,
+                            .omega = play::stage_motion::sprite_slide_omega,
+                        });
 
         if (actor.previous_valid) {
             actor.expression_fade +=
@@ -477,7 +483,8 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
                 .g = 0,
                 .b = 0,
                 .a = static_cast<std::uint8_t>(
-                    std::clamp(state.transition.alpha, 0.0f, 1.0f) * 255.0f)});
+                    std::clamp(state.transition.alpha, 0.0f, 1.0f) * 255.0f),
+            });
     }
 }
 } // namespace manotete::game::ui

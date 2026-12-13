@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -46,7 +47,12 @@ constexpr float thumbnail_radius = 10.0f;
 constexpr int preview_row_count = 3;
 
 /** The join screen shows the server list or a panel over a pending session. */
-enum class join_variant { Form = 0, Connecting, Preview, Failed };
+enum class join_variant : std::uint8_t {
+    Form = 0,
+    Connecting,
+    Preview,
+    Failed,
+};
 
 /** Falls a stale join view back to the list. The view outlives the session,
     because the screen keeps drawing its panel through the fade out and the
@@ -84,11 +90,11 @@ join_variant desired_variant(const core::state &game) {
 /** The height the content of a join variant needs, panel padding excluded. */
 float variant_height(join_variant variant) {
     if (variant == join_variant::Connecting) {
-        return status_padding * 2.0f + line_height;
+        return (status_padding * 2.0f) + line_height;
     }
 
     if (variant == join_variant::Failed) {
-        return status_padding * 2.0f + line_height + buttons_gap +
+        return (status_padding * 2.0f) + line_height + buttons_gap +
                button_height;
     }
 
@@ -107,19 +113,26 @@ struct button_pair {
 button_pair split_buttons(const rect &content, float top) {
     const float width = (content.w - button_gap) * 0.5f;
 
-    return {.first = {.x = content.x, .y = top, .w = width, .h = button_height},
-            .second = {.x = content.x + width + button_gap,
-                       .y = top,
-                       .w = width,
-                       .h = button_height}};
+    return {
+        .first = {.x = content.x, .y = top, .w = width, .h = button_height},
+        .second =
+            {
+                .x = content.x + width + button_gap,
+                .y = top,
+                .w = width,
+                .h = button_height,
+            },
+    };
 }
 
 void draw_connecting(frame_state &frame, const rect &content, float opacity) {
     label(frame,
-          {.x = content.x,
-           .y = content.y + status_padding,
-           .w = content.w,
-           .h = line_height},
+          {
+              .x = content.x,
+              .y = content.y + status_padding,
+              .w = content.w,
+              .h = line_height,
+          },
           engine::i18n::tr(engine::i18n::key::netConnecting), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Center);
 }
@@ -135,15 +148,17 @@ void draw_failed(core::state &game, join_state &view,
             : std::string_view(current.error_text());
 
     label(frame,
-          {.x = content.x,
-           .y = content.y + status_padding,
-           .w = content.w,
-           .h = line_height},
+          {
+              .x = content.x,
+              .y = content.y + status_padding,
+              .w = content.w,
+              .h = line_height,
+          },
           text, theme::body_size, theme::error.scaled_alpha(opacity),
           text_align::Center);
 
     const float top =
-        content.y + status_padding * 2.0f + line_height + buttons_gap;
+        content.y + (status_padding * 2.0f) + line_height + buttons_gap;
 
     engine::ui::button_style back_style;
     back_style.alpha = opacity;
@@ -212,20 +227,24 @@ void draw_preview(core::state &game, join_state &view,
                   float opacity) {
     frame_state &frame = game.ui->frame();
 
-    const rect thumbnail{.x = content.x,
-                         .y = content.y,
-                         .w = thumbnail_size,
-                         .h = thumbnail_size};
+    const rect thumbnail{
+        .x = content.x,
+        .y = content.y,
+        .w = thumbnail_size,
+        .h = thumbnail_size,
+    };
 
     draw_thumbnail(game, current, thumbnail, opacity);
 
     const float info_height = static_cast<float>(preview_row_count) *
                               (top_gap + engine::ui::row_height);
 
-    const rect info{.x = thumbnail.right() + thumbnail_gap,
-                    .y = thumbnail.y + (thumbnail_size - info_height) * 0.5f,
-                    .w = content.w - thumbnail_size - thumbnail_gap,
-                    .h = info_height};
+    const rect info{
+        .x = thumbnail.right() + thumbnail_gap,
+        .y = thumbnail.y + ((thumbnail_size - info_height) * 0.5f),
+        .w = content.w - thumbnail_size - thumbnail_gap,
+        .h = info_height,
+    };
 
     std::array<char, 32> players_text{};
 
@@ -234,16 +253,21 @@ void draw_preview(core::state &game, join_state &view,
                       static_cast<unsigned>(current.capacity));
 
     const std::array<std::string_view, preview_row_count> values = {
-        current.room_name, current.map_name, players_text.data()};
+        current.room_name,
+        current.map_name,
+        players_text.data(),
+    };
 
     const std::array<std::string_view, preview_row_count> keys = {
-        engine::i18n::key::roomName, engine::i18n::key::mapName,
-        engine::i18n::key::labelPlayers};
+        engine::i18n::key::roomName,
+        engine::i18n::key::mapName,
+        engine::i18n::key::labelPlayers,
+    };
 
     for (int index = 0; index < preview_row_count; ++index) {
         const float top =
             info.y + top_gap +
-            static_cast<float>(index) * (top_gap + engine::ui::row_height);
+            (static_cast<float>(index) * (top_gap + engine::ui::row_height));
 
         const row_boxes row = split_row(info, top);
 
@@ -275,6 +299,81 @@ void draw_preview(core::state &game, join_state &view,
                 cancel_style)) {
             view.leave_pending = true;
         }
+    }
+}
+
+/** Keeps the join panel faded with the desired variant, switching views only
+    between frames where it is fully transparent. */
+void advance_join_view(core::state &game, frame_state &frame, join_state &view,
+                       int wanted) {
+    if (game.session == nullptr &&
+        view.variant != static_cast<int>(join_variant::Form) &&
+        !view.leave_pending) {
+        reset_join_view(view);
+    }
+
+    if (view.leave_pending) {
+        view.fade.target = 0.0f;
+    } else {
+        view.fade.target = view.variant == wanted ? 1.0f : 0.0f;
+    }
+
+    advance_fade(frame, view.fade);
+
+    if (view.leave_pending && view.fade.current <= 0.0f) {
+        net::lobby_leave(game);
+        game.lobby.message[0] = '\0';
+        view.leave_pending = false;
+        view.variant = static_cast<int>(join_variant::Form);
+        view.fade.current = 0.0f;
+        view.fade.target = 1.0f;
+        view.refreshed = false;
+    } else if (!view.leave_pending && view.variant != wanted &&
+               view.fade.current <= 0.0f) {
+        view.variant = wanted;
+        view.fade.current = 0.0f;
+        view.fade.target = 1.0f;
+    }
+}
+
+/** The pending-session panel: connecting, the room preview or the failure. */
+void draw_joined_panel(core::state &game, join_state &view, frame_state &frame,
+                       join_variant shown, float opacity) {
+    const net::session *current = game.session.get();
+
+    const rect panel =
+        lobby_panel_box(frame, {
+                                   .content_height = variant_height(shown),
+                                   .padding = panel_padding,
+                               });
+
+    draw_lobby_panel(frame, panel, opacity);
+
+    const rect content = lobby_panel_content(panel, panel_padding);
+
+    if (shown == join_variant::Connecting) {
+        draw_connecting(frame, content, opacity);
+    } else if (shown == join_variant::Preview && current != nullptr) {
+        draw_preview(game, view, *current, content, opacity);
+    } else if (shown == join_variant::Failed && current != nullptr) {
+        draw_failed(game, view, *current, content, opacity);
+    }
+}
+
+/** The saved-server add and delete dialogs with their interactive windows. */
+void draw_server_dialogs(core::state &game, frame_state &frame,
+                         join_state &view) {
+    if (view.add_modal.target > 0.0f || view.add_modal.current > 0.0f) {
+        draw_server_add_dialog(game, frame, view.add_modal.current,
+                               !frame.blocked && view.add_modal.target > 0.0f &&
+                                   view.add_modal.current >= 1.0f);
+    }
+
+    if (view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f) {
+        draw_server_delete_dialog(game, frame, view.delete_modal.current,
+                                  !frame.blocked &&
+                                      view.delete_modal.target > 0.0f &&
+                                      view.delete_modal.current >= 1.0f);
     }
 }
 } // namespace
@@ -311,34 +410,7 @@ void draw_join(core::state &game) {
 
     const int wanted = static_cast<int>(desired_variant(game));
 
-    if (game.session == nullptr &&
-        view.variant != static_cast<int>(join_variant::Form) &&
-        !view.leave_pending) {
-        reset_join_view(view);
-    }
-
-    if (view.leave_pending) {
-        view.fade.target = 0.0f;
-    } else {
-        view.fade.target = view.variant == wanted ? 1.0f : 0.0f;
-    }
-
-    advance_fade(frame, view.fade);
-
-    if (view.leave_pending && view.fade.current <= 0.0f) {
-        net::lobby_leave(game);
-        game.lobby.message[0] = '\0';
-        view.leave_pending = false;
-        view.variant = static_cast<int>(join_variant::Form);
-        view.fade.current = 0.0f;
-        view.fade.target = 1.0f;
-        view.refreshed = false;
-    } else if (!view.leave_pending && view.variant != wanted &&
-               view.fade.current <= 0.0f) {
-        view.variant = wanted;
-        view.fade.current = 0.0f;
-        view.fade.target = 1.0f;
-    }
+    advance_join_view(game, frame, view, wanted);
 
     const auto shown = static_cast<join_variant>(view.variant);
     const float opacity = std::clamp(view.fade.current, 0.0f, 1.0f);
@@ -361,38 +433,11 @@ void draw_join(core::state &game) {
         if (shown == join_variant::Form) {
             draw_server_list(game, opacity, ready);
         } else {
-            const net::session *current = game.session.get();
-
-            const rect panel =
-                lobby_panel_box(frame, {.content_height = variant_height(shown),
-                                        .padding = panel_padding});
-
-            draw_lobby_panel(frame, panel, opacity);
-
-            const rect content = lobby_panel_content(panel, panel_padding);
-
-            if (shown == join_variant::Connecting) {
-                draw_connecting(frame, content, opacity);
-            } else if (shown == join_variant::Preview && current != nullptr) {
-                draw_preview(game, view, *current, content, opacity);
-            } else if (shown == join_variant::Failed && current != nullptr) {
-                draw_failed(game, view, *current, content, opacity);
-            }
+            draw_joined_panel(game, view, frame, shown, opacity);
         }
     }
 
-    if (view.add_modal.target > 0.0f || view.add_modal.current > 0.0f) {
-        draw_server_add_dialog(game, frame, view.add_modal.current,
-                               !frame.blocked && view.add_modal.target > 0.0f &&
-                                   view.add_modal.current >= 1.0f);
-    }
-
-    if (view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f) {
-        draw_server_delete_dialog(game, frame, view.delete_modal.current,
-                                  !frame.blocked &&
-                                      view.delete_modal.target > 0.0f &&
-                                      view.delete_modal.current >= 1.0f);
-    }
+    draw_server_dialogs(game, frame, view);
 
     advance_fade(frame, view.add_modal);
     advance_fade(frame, view.delete_modal);

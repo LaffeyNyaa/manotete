@@ -52,14 +52,22 @@ float standing_x(const standing_layout &group) {
         return group.slot == 0 ? 0.25f : 0.75f;
     }
 
-    return group.slot == 0 ? 0.15f : (group.slot == 1 ? 0.5f : 0.85f);
+    if (group.slot == 0) {
+        return 0.15f;
+    }
+
+    return group.slot == 1 ? 0.5f : 0.85f;
 }
 
 std::size_t script_actor_slot(const actor_placement &placement) {
     const int position = std::clamp(placement.position, 0, 2);
 
     if (placement.members >= 3) {
-        return position == 1 ? 0 : (position == 2 ? 2 : 1);
+        if (position == 1) {
+            return 0;
+        }
+
+        return position == 2 ? 2 : 1;
     }
 
     return position == 2 ? 1 : 0;
@@ -77,7 +85,7 @@ void utf8_prefix(const char *text, std::size_t count, char *out,
 void close_menus(ui::play_state &play) {
     for (const play_layer_rule &rule : play_layer_rules) {
         if (rule.kind == play_layer_kind::Menu) {
-            play.*(rule.open) = false;
+            play.*rule.open = false;
         }
     }
 }
@@ -90,11 +98,11 @@ bool close_layers(ui::play_state &play) {
             continue;
         }
 
-        if (play.*(rule.open)) {
+        if (play.*rule.open) {
             open = true;
         }
 
-        play.*(rule.open) = false;
+        play.*rule.open = false;
     }
 
     play.admin_password.clear();

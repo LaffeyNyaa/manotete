@@ -13,7 +13,7 @@
 
 namespace manotete::game::net {
 namespace {
-using json = nlohmann::json;
+using nlohmann::json;
 
 /** The scene index whose folded display name matches `name`, or SIZE_MAX; an
     empty name never resolves, so a missing argument reads as unknown. */
@@ -83,14 +83,16 @@ struct tone_token_entry {
     data::tts_tone tone;
 };
 
-constexpr std::array<tone_token_entry, 6> tone_tokens{{
-    {.token = "happy", .tone = data::tts_tone::Happy},
-    {.token = "sad", .tone = data::tts_tone::Sad},
-    {.token = "angry", .tone = data::tts_tone::Angry},
-    {.token = "gentle", .tone = data::tts_tone::Gentle},
-    {.token = "excited", .tone = data::tts_tone::Excited},
-    {.token = "fearful", .tone = data::tts_tone::Fearful},
-}};
+constexpr std::array<tone_token_entry, 6> tone_tokens{
+    {
+        {.token = "happy", .tone = data::tts_tone::Happy},
+        {.token = "sad", .tone = data::tts_tone::Sad},
+        {.token = "angry", .tone = data::tts_tone::Angry},
+        {.token = "gentle", .tone = data::tts_tone::Gentle},
+        {.token = "excited", .tone = data::tts_tone::Excited},
+        {.token = "fearful", .tone = data::tts_tone::Fearful},
+    },
+};
 
 std::string tone_token_list() {
     std::string list;
@@ -133,7 +135,7 @@ std::string bot_present_label(std::string_view name, data::gender_kind gender) {
     std::string label{name};
     label += " (";
     label += bot_gender_word(gender);
-    label += ")";
+    label += ')';
     return label;
 }
 
@@ -186,7 +188,7 @@ bot_situational_prompt(std::string_view scene_name,
     if (!present_names.empty()) {
         prompt += "Present here: ";
         prompt += join_names(present_names);
-        prompt += ".";
+        prompt += '.';
     } else if (nearby_listeners) {
         prompt += "Nobody is in this scene, but people nearby can hear you.";
     } else {

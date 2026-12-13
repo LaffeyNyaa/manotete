@@ -51,7 +51,6 @@ class http_client {
     send(const http_request &req, const std::function<bool()> &cancelled,
          const std::function<void(std::string_view)> &on_bytes,
          const std::function<void(const http_response &)> &on_response = {})
-
         const;
 
   private:

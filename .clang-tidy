@@ -3,4 +3,11 @@ Checks: >-
   cert-*,
   clang-analyzer-*,
   modernize-*,
-  -modernize-use-trailing-return-type
+  -modernize-use-trailing-return-type,
+  performance-*,
+  readability-*,
+  -readability-magic-numbers,
+  -readability-identifier-length
+CheckOptions:
+  readability-uppercase-literal-suffix.NewSuffixes: 'f;u'
+  readability-function-cognitive-complexity.IgnoreMacros: 'true'

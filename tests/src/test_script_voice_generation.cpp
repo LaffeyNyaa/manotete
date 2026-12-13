@@ -38,7 +38,7 @@ TEST_CASE("script voices generate, normalize and quantize", "[script_voice]") {
     }
 
     SECTION("voice clips normalize to the playback reference") {
-        std::vector<std::int16_t> quiet16(4800U, 1638);
+        std::vector<std::int16_t> quiet16(4800u, 1638);
 
         REQUIRE(normalize_voice_clip(quiet16.data(), quiet16.size()) ==
                 Catch::Approx(4.8f).epsilon(0.01f));
@@ -46,25 +46,25 @@ TEST_CASE("script voices generate, normalize and quantize", "[script_voice]") {
         REQUIRE(pcm16_rms(quiet16.data(), quiet16.size()) ==
                 Catch::Approx(voice_target_rms).epsilon(0.01f));
 
-        std::vector<float> quiet(4800U, 0.05f);
+        std::vector<float> quiet(4800u, 0.05f);
         normalize_voice_clip(quiet.data(), quiet.size());
 
         REQUIRE(float_rms(quiet) ==
                 Catch::Approx(voice_target_rms).epsilon(0.01f));
 
-        std::vector<float> silent(4800U, 0.0f);
+        std::vector<float> silent(4800u, 0.0f);
         normalize_voice_clip(silent.data(), silent.size());
         REQUIRE(float_rms(silent) == 0.0);
 
-        std::vector<float> loud(4800U, 1.0f);
+        std::vector<float> loud(4800u, 1.0f);
         normalize_voice_clip(loud.data(), loud.size());
 
         REQUIRE(float_rms(loud) ==
                 Catch::Approx(voice_min_gain).epsilon(0.01f));
 
-        std::vector<float> peaked(4800U, 0.05f);
+        std::vector<float> peaked(4800u, 0.05f);
 
-        for (std::size_t index = 0; index < peaked.size(); index += 100U) {
+        for (std::size_t index = 0; index < peaked.size(); index += 100u) {
             peaked[index] = 1.0f;
         }
 

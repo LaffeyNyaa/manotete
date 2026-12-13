@@ -39,7 +39,7 @@ void transform_line(std::vector<float> &values, const line_stride &line,
     state.bounds.resize(count + 1);
 
     for (std::size_t index = 0; index < count; ++index) {
-        state.line[index] = values[line.from + index * line.step];
+        state.line[index] = values[line.from + (index * line.step)];
     }
 
     int last = 0;
@@ -50,16 +50,16 @@ void transform_line(std::vector<float> &values, const line_stride &line,
     for (std::size_t cursor = 1; cursor < count; ++cursor) {
         const auto position = static_cast<float>(cursor);
 
-        const float candidate = state.line[cursor] + position * position;
+        const float candidate = state.line[cursor] + (position * position);
 
         float boundary = 0.0f;
 
         while (true) {
             const auto anchor = static_cast<float>(state.hull[last]);
 
-            boundary =
-                (candidate - (state.line[state.hull[last]] + anchor * anchor)) /
-                (2.0f * position - 2.0f * anchor);
+            boundary = (candidate -
+                        (state.line[state.hull[last]] + (anchor * anchor))) /
+                       ((2.0f * position) - (2.0f * anchor));
 
             if (boundary > state.bounds[last] || last == 0) {
                 break;
@@ -85,8 +85,8 @@ void transform_line(std::vector<float> &values, const line_stride &line,
 
         const float delta = position - static_cast<float>(state.hull[last]);
 
-        values[line.from + cursor * line.step] =
-            delta * delta + state.line[state.hull[last]];
+        values[line.from + (cursor * line.step)] =
+            (delta * delta) + state.line[state.hull[last]];
     }
 }
 
@@ -95,18 +95,22 @@ void transform_plane(std::vector<float> &values, int width, int height) {
 
     for (int row = 0; row < height; ++row) {
         transform_line(values,
-                       {.from = static_cast<std::size_t>(row) *
-                                static_cast<std::size_t>(width),
-                        .step = 1u,
-                        .count = static_cast<std::size_t>(width)},
+                       {
+                           .from = static_cast<std::size_t>(row) *
+                                   static_cast<std::size_t>(width),
+                           .step = 1u,
+                           .count = static_cast<std::size_t>(width),
+                       },
                        state);
     }
 
     for (int column = 0; column < width; ++column) {
         transform_line(values,
-                       {.from = static_cast<std::size_t>(column),
-                        .step = static_cast<std::size_t>(width),
-                        .count = static_cast<std::size_t>(height)},
+                       {
+                           .from = static_cast<std::size_t>(column),
+                           .step = static_cast<std::size_t>(width),
+                           .count = static_cast<std::size_t>(height),
+                       },
                        state);
     }
 }
@@ -154,10 +158,11 @@ distance_field build_distance_field(const std::uint8_t *coverage,
         if (value > 0u && value < 255u) {
             // Coverage tells where the outline crosses this texel far more
             // precisely than the binary distance transform can.
-            distance = static_cast<float>(value) / 255.0f - 0.5f;
+            distance = (static_cast<float>(value) / 255.0f) - 0.5f;
         }
 
-        const float alpha = std::clamp(128.0f + distance * unit, 0.0f, 255.0f);
+        const float alpha =
+            std::clamp(128.0f + (distance * unit), 0.0f, 255.0f);
 
         const auto texel = static_cast<std::uint8_t>(std::lround(alpha));
 

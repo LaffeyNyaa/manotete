@@ -5,6 +5,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -50,7 +51,7 @@ constexpr float meta_thumb_top =
     meta_thumb_row_top + engine::ui::row_height + row_gap;
 
 constexpr float meta_music_top =
-    meta_thumb_top + thumb_size + engine::ui::theme::stroke * 2.0f + row_gap;
+    meta_thumb_top + thumb_size + (engine::ui::theme::stroke * 2.0f) + row_gap;
 
 constexpr float meta_spawn_top =
     meta_music_top + engine::ui::row_height + row_gap;
@@ -133,7 +134,7 @@ void commit_map_background(core::state &game, map_state &view,
 
     map_data.background = value;
     view.background_sync = value;
-    game.data->map_save(map_data);
+    std::ignore = game.data->map_save(map_data);
 }
 
 /** The heights the column lays its rows out from, all measured from the fonts
@@ -158,11 +159,11 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
     background_style.wrap = true;
 
     const float background_box_height =
-        static_cast<float>(meta_background_lines) *
-            frame.text->line_height(background_style) +
-        static_cast<float>(meta_background_lines - 1) *
-            background_style.line_gap +
-        2.0f * engine::ui::text_box_padding_y;
+        (static_cast<float>(meta_background_lines) *
+         frame.text->line_height(background_style)) +
+        (static_cast<float>(meta_background_lines - 1) *
+         background_style.line_gap) +
+        (2.0f * engine::ui::text_box_padding_y);
 
     float background_top = meta_spawn_top + engine::ui::row_height + row_gap;
 
@@ -190,11 +191,13 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
         content_height += row_gap + message_height;
     }
 
-    return {.background_box_height = background_box_height,
-            .background_top = background_top,
-            .content_height = content_height,
-            .message_top = message_top,
-            .message_height = message_height};
+    return {
+        .background_box_height = background_box_height,
+        .background_top = background_top,
+        .content_height = content_height,
+        .message_top = message_top,
+        .message_height = message_height,
+    };
 }
 
 /** The name field, which commits on submit or focus loss so a rejected rename
@@ -232,19 +235,23 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
     const float upload_width = button_width(frame, upload);
 
     if (engine::ui::button(frame, widget_key("map-thumb-upload"),
-                           {.x = thumb_row.control.x,
-                            .y = thumb_row.control.y,
-                            .w = upload_width,
-                            .h = engine::ui::row_height},
+                           {
+                               .x = thumb_row.control.x,
+                               .y = thumb_row.control.y,
+                               .w = upload_width,
+                               .h = engine::ui::row_height,
+                           },
                            upload)) {
         core::open_dialog(game, core::dialog_kind::MapThumbnail,
                           engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
-    const rect thumb{.x = area.x,
-                     .y = top + meta_thumb_top,
-                     .w = thumb_size + engine::ui::theme::stroke * 2.0f,
-                     .h = thumb_size + engine::ui::theme::stroke * 2.0f};
+    const rect thumb{
+        .x = area.x,
+        .y = top + meta_thumb_top,
+        .w = thumb_size + (engine::ui::theme::stroke * 2.0f),
+        .h = thumb_size + (engine::ui::theme::stroke * 2.0f),
+    };
 
     frame.draw->fill_rounded(
         thumb, engine::ui::theme::surface,
@@ -284,10 +291,12 @@ void draw_music_block(frame_state &frame, core::map_editor_state &editor,
     const float manage_width = button_width(frame, manage);
 
     if (engine::ui::button(frame, widget_key("map-music-manage"),
-                           {.x = music_row.control.right() - manage_width,
-                            .y = music_row.control.y,
-                            .w = manage_width,
-                            .h = engine::ui::row_height},
+                           {
+                               .x = music_row.control.right() - manage_width,
+                               .y = music_row.control.y,
+                               .w = manage_width,
+                               .h = engine::ui::row_height,
+                           },
                            manage)) {
         editor.music_modal_open = true;
     }
@@ -300,11 +309,13 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
                       const rect &area, float top, float muted_height) {
     if (map_data.scenes.empty()) {
         label(frame,
-              {.x = area.x,
-               .y = top + meta_music_top + engine::ui::row_height +
-                    meta_empty_gap,
-               .w = area.w,
-               .h = muted_height},
+              {
+                  .x = area.x,
+                  .y = top + meta_music_top + engine::ui::row_height +
+                       meta_empty_gap,
+                  .w = area.w,
+                  .h = muted_height,
+              },
               tr(engine::i18n::key::mapNoScenes), engine::ui::theme::body_size,
               engine::ui::theme::secondary, text_align::Left);
 
@@ -346,7 +357,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
 
     if (picked >= 0) {
         map_data.spawn_scene = picked;
-        game.data->map_save(map_data);
+        std::ignore = game.data->map_save(map_data);
     }
 }
 
@@ -367,17 +378,20 @@ void draw_background_block(core::state &game, frame_state &frame,
     }
 
     field_label(frame,
-                {.x = area.x,
-                 .y = top + background_top,
-                 .w = area.w,
-                 .h = engine::ui::row_height},
+                {
+                    .x = area.x,
+                    .y = top + background_top,
+                    .w = area.w,
+                    .h = engine::ui::row_height,
+                },
                 tr(engine::i18n::key::mapBackground));
 
-    const rect background_box{.x = area.x,
-                              .y =
-                                  top + background_top + engine::ui::row_height,
-                              .w = area.w,
-                              .h = box_height};
+    const rect background_box{
+        .x = area.x,
+        .y = top + background_top + engine::ui::row_height,
+        .w = area.w,
+        .h = box_height,
+    };
 
     std::string &background_value = view.background_edit_text;
 
@@ -456,10 +470,12 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
         message_style.wrap = true;
 
         frame.text->draw(*frame.draw, shown_message,
-                         {.x = area.x,
-                          .y = top + heights.message_top,
-                          .w = area.w,
-                          .h = heights.message_height},
+                         {
+                             .x = area.x,
+                             .y = top + heights.message_top,
+                             .w = area.w,
+                             .h = heights.message_height,
+                         },
                          message_style);
     }
 

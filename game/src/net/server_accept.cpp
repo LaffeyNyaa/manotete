@@ -16,9 +16,11 @@ namespace manotete::game::net {
 namespace {
 /** The reason one peer's own loading progress holds it back. */
 accept_wait progress_reason(const server_peer &peer) {
-    return accept_wait_progress_of({.ready = peer.ready,
-                                    .missing = peer.missing,
-                                    .uploads_complete = peer.uploads_complete});
+    return accept_wait_progress_of({
+        .ready = peer.ready,
+        .missing = peer.missing,
+        .uploads_complete = peer.uploads_complete,
+    });
 }
 
 /** The first other peer whose progress still holds the room, or nullptr when
@@ -155,26 +157,72 @@ bool accept_pending(const server_state &state) {
     });
 }
 
+namespace {
+/** Whether any waiting peer stands cleared at the voice gate right now, the
+    host's cue to refresh the room's runtime before accepting anybody. */
+bool is_gate_reachable(server_state &state) {
+    return std::ranges::any_of(state.peers, [&state](const server_peer &peer) {
+        return peer.hello && peer.entered && !peer.ingame &&
+               progress_reason(peer) == accept_wait::None &&
+               loading_peer(state, peer.id) == nullptr;
+    });
+}
+
+/** Reports one peer's wait status and accepts it once every check clears;
+    true means the peer just entered, so the caller has to refresh the room. */
+bool accept_ready_peer(server_state &state, std::int32_t spawn,
+                       server_peer &peer, std::uint64_t now) {
+    const accept_view view = view_of(state, peer);
+
+    send_wait_status(state, peer, view);
+
+    if (view.reason != accept_wait::None) {
+        if (now - state.accept_log_ticks >= server_accept_log_interval_ms) {
+            state.accept_log_ticks = now;
+            log_wait(view);
+        }
+
+        return false;
+    }
+
+    const server_role *role = role_of_peer(state, peer.id);
+
+    const bool unique = role != nullptr && role->unique;
+
+    const std::int32_t start = unique ? role->info.scene : spawn;
+
+    message_enter_accepted message{};
+    message.scene = start;
+    message.player_id = peer.id;
+    state.send(peer.id, msg::EnterAccepted, &message, sizeof(message));
+
+    peer.ingame = true;
+    peer.info.in_game = 1;
+    peer.info.synced = 1;
+    peer.info.scene = start;
+    peer.info.expression = unique ? role->info.expression : 0;
+    peer.info.stand = 0;
+
+    /** A player entering the middle of a playback joins it at once, so its
+        screen starts with the script instead of the room. */
+    server_detail::script_send_state(state, peer.id);
+
+    /** An observer never speaks and never stands in a scene, so the bots
+        cannot perceive it and its entry is not announced to them. */
+    if (!peer.observer) {
+        bot_observe_join(state, server_detail::presence_name(peer.info));
+    }
+
+    return true;
+}
+} // namespace
+
 void try_accept(server_state &state) {
     const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
-    bool gate_reachable = false;
-
-    for (const server_peer &peer : state.peers) {
-        if (!peer.hello || !peer.entered || peer.ingame ||
-            progress_reason(peer) != accept_wait::None) {
-            continue;
-        }
-
-        if (loading_peer(state, peer.id) == nullptr) {
-            gate_reachable = true;
-            break;
-        }
-    }
-
     std::int32_t spawn = 0;
 
-    if (gate_reachable) {
+    if (is_gate_reachable(state)) {
         refresh_runtime(*state.owner);
         spawn = spawn_scene(state);
     }
@@ -186,48 +234,8 @@ void try_accept(server_state &state) {
             continue;
         }
 
-        const accept_view view = view_of(state, peer);
-
-        send_wait_status(state, peer, view);
-
-        if (view.reason != accept_wait::None) {
-            if (now - state.accept_log_ticks >= server_accept_log_interval_ms) {
-                state.accept_log_ticks = now;
-                log_wait(view);
-            }
-
-            continue;
-        }
-
-        const server_role *role = role_of_peer(state, peer.id);
-
-        const std::int32_t start =
-            role != nullptr && role->unique ? role->info.scene : spawn;
-
-        message_enter_accepted message{};
-        message.scene = start;
-        message.player_id = peer.id;
-        state.send(peer.id, msg::EnterAccepted, &message, sizeof(message));
-
-        peer.ingame = true;
-        peer.info.in_game = 1;
-        peer.info.synced = 1;
-        peer.info.scene = start;
-
-        peer.info.expression =
-            role != nullptr && role->unique ? role->info.expression : 0;
-
-        peer.info.stand = 0;
-        accepted = true;
-
-        /** A player entering the middle of a playback joins it at once, so its
-            screen starts with the script instead of the room. */
-        server_detail::script_send_state(state, peer.id);
-
-        /** An observer never speaks and never stands in a scene, so the bots
-            cannot perceive it and its entry is not announced to them. */
-        if (!peer.observer) {
-            bot_observe_join(state, server_detail::presence_name(peer.info));
+        if (accept_ready_peer(state, spawn, peer, now)) {
+            accepted = true;
         }
     }
 

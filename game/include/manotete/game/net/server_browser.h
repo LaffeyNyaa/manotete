@@ -19,10 +19,15 @@ namespace manotete::game::net {
 inline constexpr std::size_t max_saved_servers = core::lobby_server_limit;
 
 /** The outcome of editing the saved-server list. */
-enum class server_edit { Ok = 0, Invalid, Duplicate, Full };
+enum class server_edit : std::uint8_t { Ok = 0, Invalid, Duplicate, Full };
 
 /** How far one saved server's probe has got. */
-enum class server_reach { Unknown = 0, Online, Offline, Incompatible };
+enum class server_reach : std::uint8_t {
+    Unknown = 0,
+    Online,
+    Offline,
+    Incompatible,
+};
 
 /** What the join list knows about one saved server. The name is kept across a
     failed probe, so an unreachable row still shows the room it last reported.

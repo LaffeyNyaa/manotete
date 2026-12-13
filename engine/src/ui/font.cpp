@@ -42,7 +42,7 @@ constexpr std::array<const char *, 11> title_files = {
 
 const char *font_directory(std::size_t index,
                            [[maybe_unused]] std::string &scratch) {
-#if defined(__ANDROID__)
+#ifdef __ANDROID__
     static constexpr const char *directories[] = {
         "/system/fonts",
         "/product/fonts",
@@ -53,7 +53,7 @@ const char *font_directory(std::size_t index,
                ? directories[index]
                : nullptr;
 #else
-#if defined(_WIN32)
+#ifdef _WIN32
     if (index != 0) {
         return nullptr;
     }
@@ -212,7 +212,11 @@ bool find_fallback(FT_Library library, std::string &out) {
         }
 
         fallback_search search{
-            .library = library, .out = &out, .best_score = &score, .depth = 0};
+            .library = library,
+            .out = &out,
+            .best_score = &score,
+            .depth = 0,
+        };
 
         SDL_EnumerateDirectory(directory, visit_fallback, &search);
 

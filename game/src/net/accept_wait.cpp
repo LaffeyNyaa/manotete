@@ -19,12 +19,10 @@ accept_wait accept_wait_progress_of(const accept_progress &progress) {
 }
 
 accept_wait accept_wait_of_voice(voice_gate_block voice) {
-    switch (voice) {
-    case voice_gate_block::RoleUnknown:
+    if (voice == voice_gate_block::RoleUnknown) {
         return accept_wait::VoiceRole;
-
-    default:
-        return accept_wait::None;
     }
+
+    return accept_wait::None;
 }
 } // namespace manotete::game::net

@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -118,18 +119,20 @@ character &store::character_create() {
     created.speech_language = tts_language::Original;
 
     engine::platform::file::make_dir(character_dir(created));
-    character_save(created);
+    std::ignore = character_save(created);
     return created;
 }
 
-bool store::character_save(const character &character_data) {
+bool store::character_save(const character &character_data) const {
     nlohmann::ordered_json root;
     root["id"] = character_data.id;
     root["name"] = character_data.name;
 
-    root["color"] = nlohmann::ordered_json::array({character_data.color[0],
-                                                   character_data.color[1],
-                                                   character_data.color[2]});
+    root["color"] = nlohmann::ordered_json::array({
+        character_data.color[0],
+        character_data.color[1],
+        character_data.color[2],
+    });
 
     root["gender"] = static_cast<int>(character_data.gender);
     root["humanoid"] = character_data.humanoid;
@@ -211,11 +214,11 @@ map &store::map_create() {
     created.spawn_scene = -1;
 
     engine::platform::file::make_dir(map_dir(created));
-    map_save(created);
+    std::ignore = map_save(created);
     return created;
 }
 
-bool store::map_save(const map &map_data) {
+bool store::map_save(const map &map_data) const {
     nlohmann::ordered_json root;
     root["id"] = map_data.id;
     root["name"] = map_data.name;
@@ -231,10 +234,12 @@ bool store::map_save(const map &map_data) {
                                item["name"] = scene_data.name;
                                item["image"] = scene_data.image;
 
-                               item["position"] = nlohmann::ordered_json::array(
-                                   {scene_data.position[0],
-                                    scene_data.position[1],
-                                    scene_data.position[2]});
+                               item["position"] =
+                                   nlohmann::ordered_json::array({
+                                       scene_data.position[0],
+                                       scene_data.position[1],
+                                       scene_data.position[2],
+                                   });
 
                                item["yaw"] = scene_data.yaw;
                                item["indoor_echo"] = scene_data.indoor_echo;
@@ -304,7 +309,7 @@ bool store::map_delete(std::size_t index) {
         impl_->scripts = scripts;
 
         for (const std::size_t script_index : affected) {
-            script_save(impl_->scripts[script_index]);
+            std::ignore = script_save(impl_->scripts[script_index]);
         }
 
         return false;
@@ -314,7 +319,7 @@ bool store::map_delete(std::size_t index) {
         impl_->scripts = scripts;
 
         for (const std::size_t script_index : affected) {
-            script_save(impl_->scripts[script_index]);
+            std::ignore = script_save(impl_->scripts[script_index]);
         }
 
         return false;
@@ -381,11 +386,11 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
     }
 
     items[ref.map] = original;
-    map_save(original);
+    std::ignore = map_save(original);
     impl_->scripts = scripts;
 
     for (const std::size_t script_index : affected) {
-        script_save(impl_->scripts[script_index]);
+        std::ignore = script_save(impl_->scripts[script_index]);
     }
 
     return false;
@@ -408,7 +413,7 @@ script_document &store::script_create(const std::string &name) {
     return created;
 }
 
-bool store::script_save(const script_document &script_data) {
+bool store::script_save(const script_document &script_data) const {
     nlohmann::ordered_json root;
     root["id"] = script_data.id;
     root["name"] = script_data.name;

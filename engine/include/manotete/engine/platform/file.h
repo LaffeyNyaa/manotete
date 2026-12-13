@@ -12,11 +12,11 @@
 namespace manotete::engine::platform::file {
 /** The kind of filesystem change whose failure the game reports to the player.
  */
-enum class file_operation { Write = 0, Remove, MakeDir, Copy };
+enum class file_operation : std::uint8_t { Write = 0, Remove, MakeDir, Copy };
 
 /** Which directory entries a scan reports; the libraries hold both packages and
     folders, and every caller needs one kind only. */
-enum class entry_filter { All = 0, Files, Directories };
+enum class entry_filter : std::uint8_t { All = 0, Files, Directories };
 
 /** One failed filesystem change, queued for the game's shared error dialog.
     `detail` carries the platform error text for the log and never reaches the

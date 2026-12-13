@@ -44,7 +44,7 @@ std::vector<std::uint32_t> codepoints_of(std::string_view text);
     result is sized exactly, so a long nickname cannot truncate the line. */
 template <typename... Args>
 std::string format(std::string_view key, Args... args) {
-    const std::string text{tr(key)};
+    std::string text{tr(key)};
     const int needed = std::snprintf(nullptr, 0, text.c_str(), args...);
 
     if (needed <= 0) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include "manotete/game/core/state.h"
@@ -8,7 +9,7 @@
 
 namespace manotete::game::ui::script_edit {
 /** What a scene or line operation button does. */
-enum class edit_op { Add, Insert, Duplicate, Delete, Up, Down };
+enum class edit_op : std::uint8_t { Add, Insert, Duplicate, Delete, Up, Down };
 
 /** The script the editor is showing, or null when it vanished. */
 data::script_document *current_script(core::state &game);

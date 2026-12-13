@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#if defined(_WIN32)
+#ifdef _WIN32
 #define MANOTETE_INFERENCE_API __declspec(dllexport)
 #else
 #define MANOTETE_INFERENCE_API __attribute__((visibility("default")))

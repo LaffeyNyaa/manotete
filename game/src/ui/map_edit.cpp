@@ -53,19 +53,23 @@ map_layout measure_layout(const frame_state &frame) {
     map_layout layout;
     layout.meta = {.x = area.x, .y = area.y, .w = meta_width, .h = area.h};
 
-    layout.canvas = {.x = area.x + meta_width + canvas_gap,
-                     .y = area.y,
-                     .w = area.w - meta_width - canvas_gap,
-                     .h = area.h};
+    layout.canvas = {
+        .x = area.x + meta_width + canvas_gap,
+        .y = area.y,
+        .w = area.w - meta_width - canvas_gap,
+        .h = area.h,
+    };
 
     layout.meta_scroll = layout.meta.inset(engine::ui::theme::stroke);
     layout.meta_content = layout.meta_scroll.inset(meta_padding);
     layout.canvas_inner = layout.canvas.inset(engine::ui::theme::stroke);
 
-    layout.canvas_hot = {.x = layout.canvas_inner.x,
-                         .y = layout.canvas_inner.y,
-                         .w = layout.canvas.w,
-                         .h = layout.canvas.h};
+    layout.canvas_hot = {
+        .x = layout.canvas_inner.x,
+        .y = layout.canvas_inner.y,
+        .w = layout.canvas.w,
+        .h = layout.canvas.h,
+    };
 
     return layout;
 }
@@ -214,16 +218,20 @@ struct canvas_boxes {
 };
 
 canvas_boxes overlay_boxes(const map_layout &layout) {
-    const rect floor{.x = layout.canvas_inner.x + floor_left,
-                     .y = layout.canvas_inner.y + floor_top,
-                     .w = floor_width,
-                     .h = engine::ui::row_height};
+    const rect floor{
+        .x = layout.canvas_inner.x + floor_left,
+        .y = layout.canvas_inner.y + floor_top,
+        .w = floor_width,
+        .h = engine::ui::row_height,
+    };
 
-    const rect coordinates{.x = layout.canvas_inner.right() -
-                                coordinates_right - coordinates_width,
-                           .y = layout.canvas_inner.y + coordinates_top,
-                           .w = coordinates_width,
-                           .h = coordinates_height};
+    const rect coordinates{
+        .x =
+            layout.canvas_inner.right() - coordinates_right - coordinates_width,
+        .y = layout.canvas_inner.y + coordinates_top,
+        .w = coordinates_width,
+        .h = coordinates_height,
+    };
 
     return {.floor = floor, .coordinates = coordinates};
 }
@@ -300,10 +308,10 @@ void apply_zoom(frame_state &frame, core::map_editor_state &editor,
         const float zoom_ratio = editor.zoom_shown / previous_zoom;
 
         editor.pan_x = editor.zoom_anchor_x -
-                       (editor.zoom_anchor_x - editor.pan_x) * zoom_ratio;
+                       ((editor.zoom_anchor_x - editor.pan_x) * zoom_ratio);
 
         editor.pan_y = editor.zoom_anchor_y +
-                       (editor.pan_y - editor.zoom_anchor_y) * zoom_ratio;
+                       ((editor.pan_y - editor.zoom_anchor_y) * zoom_ratio);
     }
 }
 
@@ -489,11 +497,13 @@ void draw_map_edit(core::state &game) {
 
     open_scene_at(game, frame, view, editor, hover.pointing, hovered);
 
-    canvas_camera camera{.origin = layout.canvas_inner,
-                         .pan_x = editor.pan_x,
-                         .pan_y = editor.pan_y,
-                         .ratio = pointer.ratio,
-                         .opacity = view.canvas_fade.current};
+    canvas_camera camera{
+        .origin = layout.canvas_inner,
+        .pan_x = editor.pan_x,
+        .pan_y = editor.pan_y,
+        .ratio = pointer.ratio,
+        .opacity = view.canvas_fade.current,
+    };
 
     draw_canvas_body(game, frame, view, *map_data, layout, camera, assets_ready,
                      hovered, card_pressed);

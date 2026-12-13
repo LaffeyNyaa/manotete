@@ -107,18 +107,19 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
         }
     }
 
-    return session_data.voice->enqueue(
-        {.speaker = speaker,
-         .scene = scene,
-         .text = text,
-         .speaker_path = character_data.voice,
-         .language = std::string{language},
+    return session_data.voice->enqueue({
+        .speaker = speaker,
+        .scene = scene,
+        .text = text,
+        .speaker_path = character_data.voice,
+        .language = std::string{language},
 
-         .target_language = std::string{target_language},
+        .target_language = std::string{target_language},
 
-         .reference_id = character_data.fish_audio_voice,
-         .terms = terms,
-         .tone = tone});
+        .reference_id = character_data.fish_audio_voice,
+        .terms = terms,
+        .tone = tone,
+    });
 }
 
 void start_preset_voice(server_state &state, const voice_stream_id &line,
@@ -158,7 +159,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
     auto want_path = std::make_shared<std::string>(path);
 
     const bool submitted = state.owner->hashes->submit([room, voice,
-                                                        want_path]() {
+                                                        want_path] {
         /** The worker thread has no caller to unwind into, so nothing it
             runs may escape here; a dropped job leaves the preset
             unpublished, the way a decode failure already does. */
@@ -398,7 +399,7 @@ void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
         lets the bot speak over its last words. */
     const std::uint64_t duration =
         chunk.sample_rate != 0
-            ? (static_cast<std::uint64_t>(chunk.frame_count) * 1000u +
+            ? ((static_cast<std::uint64_t>(chunk.frame_count) * 1000u) +
                chunk.sample_rate - 1u) /
                   chunk.sample_rate
             : 0u;

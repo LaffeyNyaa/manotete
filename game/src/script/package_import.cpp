@@ -199,8 +199,10 @@ void rewrite_imported_paths(data::script_document &imported,
     const std::string script_from = "scripts/" + old_id + "/";
     const std::string script_to = "scripts/" + destination + "/";
 
-    const data::path_prefix_pair script_prefixes{.from = script_from,
-                                                 .to = script_to};
+    const data::path_prefix_pair script_prefixes{
+        .from = script_from,
+        .to = script_to,
+    };
 
     for (data::script_scene_entry &scene : imported.scenes) {
         for (data::script_line &line : scene.lines) {
@@ -216,8 +218,10 @@ void rewrite_imported_paths(data::script_document &imported,
             const std::string map_from = "maps/" + old_map_id + "/";
             const std::string map_to = "maps/" + new_map_id + "/";
 
-            const data::path_prefix_pair map_prefixes{.from = map_from,
-                                                      .to = map_to};
+            const data::path_prefix_pair map_prefixes{
+                .from = map_from,
+                .to = map_to,
+            };
 
             payload.first =
                 data::rewrite_path_prefix(payload.first, map_prefixes);
@@ -275,7 +279,7 @@ bool commit_import(const data::store &data, const std::string &temporary_dir,
                    const std::vector<package_payload> &payloads,
                    const std::string &destination) {
     std::vector<pending_write> writes;
-    writes.reserve(payloads.size() + 1U);
+    writes.reserve(payloads.size() + 1u);
 
     bool committed = true;
 

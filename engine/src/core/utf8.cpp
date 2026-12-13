@@ -102,8 +102,13 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
         code = (code << 6u) | (continuation & 0x3Fu);
     }
 
-    const char32_t minimum =
-        length == 2 ? 0x80u : (length == 3 ? 0x800u : 0x10000u);
+    char32_t minimum = 0x10000u;
+
+    if (length == 2) {
+        minimum = 0x80u;
+    } else if (length == 3) {
+        minimum = 0x800u;
+    }
 
     if ((length > 1 && code < minimum) || code > 0x10FFFFu ||
         (code >= 0xD800u && code <= 0xDFFFu)) {

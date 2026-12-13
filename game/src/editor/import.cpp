@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -58,6 +59,154 @@ struct import_owner {
     bool preset_voice = false;
 };
 
+/** Resolves the sprite-expression owner: a job still matches only while its
+    character and the expression modal are the ones it was queued for. */
+bool owner_for_sprite(core::state &game, import_job &job, import_owner &owner,
+                      const core::character_editor_state &editor) {
+    if (job.owner_index != editor.character_index ||
+        !editor.expression_modal_open) {
+        return false;
+    }
+
+    owner.character_data = current_character(game);
+
+    if (owner.character_data == nullptr) {
+        return false;
+    }
+
+    owner.relative = nullptr;
+    owner.category = "characters";
+    owner.id = owner.character_data->id.c_str();
+    return true;
+}
+
+/** Resolves the character-voice owner. */
+bool owner_for_voice(core::state &game, import_job &job, import_owner &owner,
+                     const core::character_editor_state &editor) {
+    if (job.owner_index != editor.character_index) {
+        return false;
+    }
+
+    owner.character_data = current_character(game);
+
+    if (owner.character_data == nullptr) {
+        return false;
+    }
+
+    owner.relative = &owner.character_data->voice;
+    owner.category = "characters";
+    owner.id = owner.character_data->id.c_str();
+    owner.save_character = true;
+    return true;
+}
+
+/** Resolves the preset-voice owner; a stale job has already written its file
+    under the generated name, so it is removed rather than orphaned. */
+bool owner_for_preset_voice(core::state &game, import_job &job,
+                            import_owner &owner,
+                            const core::character_editor_state &editor) {
+    owner.character_data = current_character(game);
+
+    const std::size_t target =
+        owner.character_data == nullptr
+            ? SIZE_MAX
+            : preset_index_by_name(*owner.character_data, job.preset_name);
+
+    if (job.owner_index != editor.character_index ||
+        !editor.presets_modal_open || target == SIZE_MAX) {
+        engine::platform::file::remove(job.target);
+        return false;
+    }
+
+    job.slot_index = target;
+    owner.preset_voice = true;
+    return true;
+}
+
+/** Resolves the map-thumbnail owner. */
+bool owner_for_thumbnail(core::state &game, import_job &job,
+                         import_owner &owner,
+                         const core::map_editor_state &map_editor) {
+    if (job.owner_index != map_editor.map_index) {
+        return false;
+    }
+
+    owner.map_data = current_map(game);
+
+    if (owner.map_data == nullptr ||
+        job.owner_index >= game.data->maps().size()) {
+        return false;
+    }
+
+    owner.relative = &game.data->maps()[job.owner_index].thumbnail;
+    owner.category = "maps";
+    owner.id = game.data->maps()[job.owner_index].id.c_str();
+    owner.save_map = true;
+    owner.forget = true;
+    return true;
+}
+
+/** Resolves the scene-image owner. */
+bool owner_for_scene_image(core::state &game, import_job &job,
+                           import_owner &owner,
+                           const core::map_editor_state &map_editor) {
+    if (job.owner_index != map_editor.map_index ||
+        job.slot_index != map_editor.scene_index) {
+        return false;
+    }
+
+    owner.map_data = current_map(game);
+
+    if (owner.map_data == nullptr ||
+        job.slot_index >= owner.map_data->scenes.size()) {
+        return false;
+    }
+
+    owner.relative = &owner.map_data->scenes[job.slot_index].image;
+    owner.category = "maps";
+    owner.id = owner.map_data->id.c_str();
+    owner.save_map = true;
+    return true;
+}
+
+/** Resolves the script-line owner: every index the job carries must still
+    address a line of the script it was queued for. */
+bool owner_for_script_voice(core::state &game, import_job &job,
+                            import_owner &owner) {
+    if (job.script_index >= game.data->scripts().size()) {
+        return false;
+    }
+
+    owner.script_data = &game.data->scripts()[job.script_index];
+
+    if (job.owner_index >= owner.script_data->scenes.size() ||
+        job.slot_index >=
+            owner.script_data->scenes[job.owner_index].lines.size()) {
+        return false;
+    }
+
+    owner.save_script = true;
+    return true;
+}
+
+/** Resolves the map-music owner. */
+bool owner_for_music(core::state &game, import_job &job, import_owner &owner,
+                     const core::map_editor_state &map_editor) {
+    if (job.owner_index != map_editor.map_index) {
+        return false;
+    }
+
+    owner.map_data = current_map(game);
+
+    if (owner.map_data == nullptr) {
+        return false;
+    }
+
+    owner.music = true;
+    owner.save_map = true;
+    return true;
+}
+
 /** Resolves the data a job belongs to, refusing one whose editor left the slot
     it was queued for; a refused job drops its converted file where the file was
     already written. */
@@ -68,121 +217,19 @@ bool resolve_import_owner(core::state &game, import_job &job,
 
     switch (job.kind) {
     case core::dialog_kind::CharacterSprite:
-        if (job.owner_index != editor.character_index ||
-            !editor.expression_modal_open) {
-            return false;
-        }
-
-        owner.character_data = current_character(game);
-
-        if (owner.character_data == nullptr) {
-            return false;
-        }
-
-        owner.relative = nullptr;
-        owner.category = "characters";
-        owner.id = owner.character_data->id.c_str();
-        return true;
+        return owner_for_sprite(game, job, owner, editor);
     case core::dialog_kind::CharacterVoice:
-        if (job.owner_index != editor.character_index) {
-            return false;
-        }
-
-        owner.character_data = current_character(game);
-
-        if (owner.character_data == nullptr) {
-            return false;
-        }
-
-        owner.relative = &owner.character_data->voice;
-        owner.category = "characters";
-        owner.id = owner.character_data->id.c_str();
-        owner.save_character = true;
-        return true;
-
-    case core::dialog_kind::CharacterPresetVoice: {
-        owner.character_data = current_character(game);
-
-        const std::size_t target =
-            owner.character_data == nullptr
-                ? SIZE_MAX
-                : preset_index_by_name(*owner.character_data, job.preset_name);
-
-        if (job.owner_index != editor.character_index ||
-            !editor.presets_modal_open || target == SIZE_MAX) {
-            engine::platform::file::remove(job.target);
-            return false;
-        }
-
-        job.slot_index = target;
-        owner.preset_voice = true;
-        return true;
-    }
+        return owner_for_voice(game, job, owner, editor);
+    case core::dialog_kind::CharacterPresetVoice:
+        return owner_for_preset_voice(game, job, owner, editor);
     case core::dialog_kind::MapThumbnail:
-        if (job.owner_index != map_editor.map_index) {
-            return false;
-        }
-
-        owner.map_data = current_map(game);
-
-        if (owner.map_data == nullptr ||
-            job.owner_index >= game.data->maps().size()) {
-            return false;
-        }
-
-        owner.relative = &game.data->maps()[job.owner_index].thumbnail;
-        owner.category = "maps";
-        owner.id = game.data->maps()[job.owner_index].id.c_str();
-        owner.save_map = true;
-        owner.forget = true;
-        return true;
+        return owner_for_thumbnail(game, job, owner, map_editor);
     case core::dialog_kind::SceneImage:
-        if (job.owner_index != map_editor.map_index ||
-            job.slot_index != map_editor.scene_index) {
-            return false;
-        }
-
-        owner.map_data = current_map(game);
-
-        if (owner.map_data == nullptr ||
-            job.slot_index >= owner.map_data->scenes.size()) {
-            return false;
-        }
-
-        owner.relative = &owner.map_data->scenes[job.slot_index].image;
-        owner.category = "maps";
-        owner.id = owner.map_data->id.c_str();
-        owner.save_map = true;
-        return true;
+        return owner_for_scene_image(game, job, owner, map_editor);
     case core::dialog_kind::ScriptVoice:
-        if (job.script_index >= game.data->scripts().size()) {
-            return false;
-        }
-
-        owner.script_data = &game.data->scripts()[job.script_index];
-
-        if (job.owner_index >= owner.script_data->scenes.size() ||
-            job.slot_index >=
-                owner.script_data->scenes[job.owner_index].lines.size()) {
-            return false;
-        }
-
-        owner.save_script = true;
-        return true;
+        return owner_for_script_voice(game, job, owner);
     case core::dialog_kind::MapMusic:
-        if (job.owner_index != map_editor.map_index) {
-            return false;
-        }
-
-        owner.map_data = current_map(game);
-
-        if (owner.map_data == nullptr) {
-            return false;
-        }
-
-        owner.music = true;
-        owner.save_map = true;
-        return true;
+        return owner_for_music(game, job, owner, map_editor);
     case core::dialog_kind::ScriptImport:
     case core::dialog_kind::ScriptExport:
     case core::dialog_kind::MapImport:
@@ -248,15 +295,15 @@ void apply_import_result(core::state &game, import_job &job,
 void save_import_owner(core::state &game, import_job &job,
                        const import_owner &owner) {
     if (owner.save_script && owner.script_data != nullptr) {
-        game.data->script_save(*owner.script_data);
+        std::ignore = game.data->script_save(*owner.script_data);
     }
 
     if (owner.save_character && owner.character_data != nullptr) {
-        game.data->character_save(*owner.character_data);
+        std::ignore = game.data->character_save(*owner.character_data);
     }
 
     if (owner.save_map && owner.map_data != nullptr) {
-        game.data->map_save(*owner.map_data);
+        std::ignore = game.data->map_save(*owner.map_data);
     }
 
     if (owner.forget) {
@@ -365,7 +412,7 @@ bool resolve_import_target(core::state &game, import_job &job,
         }
 
         spec.directory = engine::platform::file::join(
-            game.data->script_dir(script).c_str(), "voices");
+            game.data->script_dir(script), "voices");
 
         engine::platform::file::make_dir(spec.directory);
         spec.generated_name = data::script_voice_name(scene_index, line_index);
@@ -415,7 +462,7 @@ bool resolve_import_target(core::state &game, import_job &job,
         map_editor.message[0] = '\0';
 
         spec.directory = engine::platform::file::join(
-            game.data->map_dir(*map_data).c_str(), "music");
+            game.data->map_dir(*map_data), "music");
 
         engine::platform::file::make_dir(spec.directory);
         spec.generated_name = random_music_id() + ".ogg";
@@ -474,7 +521,7 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
     import_job *raw = job.get();
 
     const bool submitted =
-        game.tasks->submit([raw]() { run_import_job(*raw); }, []() {});
+        game.tasks->submit([raw] { run_import_job(*raw); }, [] {});
 
     if (!submitted) {
         show_import_error(game, engine::i18n::key::errImportFailed);

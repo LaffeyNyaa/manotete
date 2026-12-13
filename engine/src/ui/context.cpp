@@ -186,9 +186,11 @@ void context::handle_event(const SDL_Event &event) {
     case SDL_EVENT_KEY_DOWN: {
         const auto modifiers = static_cast<std::uint16_t>(event.key.mod);
 
-        state.pending_keys.push_back({.keycode = event.key.key,
-                                      .modifiers = modifiers,
-                                      .repeat = event.key.repeat});
+        state.pending_keys.push_back({
+            .keycode = event.key.key,
+            .modifiers = modifiers,
+            .repeat = event.key.repeat,
+        });
 
         break;
     }
@@ -213,7 +215,8 @@ void context::handle_event(const SDL_Event &event) {
 
         state.pending_mouse = {
             .x = event.tfinger.x * static_cast<float>(state.pixel_width),
-            .y = event.tfinger.y * static_cast<float>(state.pixel_height)};
+            .y = event.tfinger.y * static_cast<float>(state.pixel_height),
+        };
 
         state.pending_mouse_valid = true;
 
@@ -236,7 +239,8 @@ void context::handle_event(const SDL_Event &event) {
             state.touch.fingers[0].id == event.tfinger.fingerID) {
             state.pending_mouse = {
                 .x = event.tfinger.x * static_cast<float>(state.pixel_width),
-                .y = event.tfinger.y * static_cast<float>(state.pixel_height)};
+                .y = event.tfinger.y * static_cast<float>(state.pixel_height),
+            };
 
             state.pending_mouse_valid = true;
         }
@@ -283,10 +287,12 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     frame.pixel_width = state.pixel_width;
     frame.pixel_height = state.pixel_height;
 
-    frame.viewport = {.x = 0.0f,
-                      .y = 0.0f,
-                      .w = static_cast<float>(state.dp_width),
-                      .h = static_cast<float>(state.dp_height)};
+    frame.viewport = {
+        .x = 0.0f,
+        .y = 0.0f,
+        .w = static_cast<float>(state.dp_width),
+        .h = static_cast<float>(state.dp_height),
+    };
 
     frame.dt = state.delta_time;
 
@@ -342,8 +348,10 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
 
     state.draw.begin(state.white);
 
-    state.draw.set_viewport(frame.viewport, {.width = state.pixel_width,
-                                             .height = state.pixel_height});
+    state.draw.set_viewport(frame.viewport, {
+                                                .width = state.pixel_width,
+                                                .height = state.pixel_height,
+                                            });
 }
 
 void context::end_frame() {
@@ -452,7 +460,8 @@ void context::impl::sync_text_input() {
                         0, std::max(0, pixel_height - box_height)),
 
         .w = box_width,
-        .h = box_height};
+        .h = box_height,
+    };
 
     const int cursor =
         static_cast<int>(std::lround(frame.text_focus_cursor * scale));
@@ -474,8 +483,7 @@ void context::impl::update_pan() {
     float target = 0.0f;
 
     if (focus_active && keyboard_pixels > 0) {
-        const float keyboard =
-            static_cast<float>(keyboard_pixels) / static_cast<float>(scale);
+        const float keyboard = static_cast<float>(keyboard_pixels) / scale;
 
         const float visible_bottom = static_cast<float>(dp_height) - keyboard;
 

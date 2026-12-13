@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 namespace manotete::engine::media {
@@ -9,7 +10,7 @@ struct wall_filter {
     float state = 0.0f;
 };
 
-enum class reverb_send {
+enum class reverb_send : std::uint8_t {
     Dry,
     Wall,
 

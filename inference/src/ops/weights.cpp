@@ -39,14 +39,14 @@ void weight_row(const packed_weight &weight, std::uint64_t row_elems,
     const char *base = static_cast<const char *>(weight.data);
 
     if (weight.type == weight_type::F32) {
-        std::memcpy(dst, base + row * row_elems * 4u,
+        std::memcpy(dst, base + (row * row_elems * 4u),
                     static_cast<std::size_t>(row_elems) * sizeof(float));
 
         return;
     }
 
     if (weight.type == weight_type::F16) {
-        dequantize_f16(base + row * row_elems * 2u, row_elems, dst);
+        dequantize_f16(base + (row * row_elems * 2u), row_elems, dst);
         return;
     }
 

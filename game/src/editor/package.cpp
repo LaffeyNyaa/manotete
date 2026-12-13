@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "manotete/engine/i18n/locale.h"
@@ -76,7 +77,7 @@ void submit_package_probe(core::state &game) {
     game.package_busy = true;
 
     const bool submitted = game.tasks->submit(
-        [raw]() {
+        [raw] {
             try {
                 const data::package_probe_result result =
                     data::probe_package(raw->path);
@@ -94,7 +95,7 @@ void submit_package_probe(core::state &game) {
             }
             raw->finished.store(true, std::memory_order_release);
         },
-        []() {});
+        [] {});
 
     if (!submitted) {
         game.package_busy = false;
@@ -117,7 +118,7 @@ void submit_package_import(core::state &game) {
     game.package_busy = true;
 
     const bool submitted = game.tasks->submit(
-        [raw, store, is_map, overwrite]() {
+        [raw, store, is_map, overwrite] {
             try {
                 const data::package_result result =
                     is_map
@@ -136,7 +137,7 @@ void submit_package_import(core::state &game) {
             }
             raw->finished.store(true, std::memory_order_release);
         },
-        []() {});
+        [] {});
 
     if (!submitted) {
         game.package_busy = false;
@@ -184,102 +185,89 @@ void invalidate_package_assets(core::state &game, bool is_map,
     }
 }
 
-void do_poll_package(core::state &game) {
-    core::package_import_job *job = game.package_job.get();
-
-    if (job == nullptr || !job->finished.load(std::memory_order_acquire)) {
-        return;
-    }
-
-    game.tasks->poll();
-    job->finished.store(false, std::memory_order_release);
-
-    const bool is_map = job->kind == dialog_kind::MapImport;
-
-    if (job->stage == core::package_stage::Probe) {
-        game.package_busy = false;
-
-        if (!job->probe_ok) {
-            std::string error =
-                job->probe_error.empty()
-                    ? std::string(engine::i18n::tr(
-                          engine::i18n::key::packageErrorFormat))
-                    : std::move(job->probe_error);
-
-            show_package_message(game, std::move(error),
-                                 core::package_modal::Import);
-
-            job->stage = core::package_stage::Done;
-            return;
-        }
-
-        if (job->probe_is_map != is_map) {
-            show_package_message(game,
-                                 std::string(engine::i18n::tr(
-                                     engine::i18n::key::packageErrorType)),
-                                 core::package_modal::Import);
-
-            job->stage = core::package_stage::Done;
-            return;
-        }
-
-        const bool name_clash =
-            is_map ? game.data->map_name_taken(job->name, job->id)
-                   : game.data->character_name_taken(job->name, job->id);
-
-        if (name_clash) {
-            const std::string_view key =
-                is_map ? engine::i18n::key::errNameDuplicateMap
-                       : engine::i18n::key::errNameDuplicateCharacter;
-
-            show_package_message(game,
-                                 engine::i18n::format(key, job->name.c_str()),
-                                 core::package_modal::Import);
-
-            job->stage = core::package_stage::Done;
-            return;
-        }
-
-        if (package_id_exists(game, job->id, is_map) &&
-            !job->overwrite_approved) {
-            const std::string_view key =
-                is_map ? engine::i18n::key::dialogOverwriteMap
-                       : engine::i18n::key::dialogOverwriteCharacter;
-
-            game.package_overwrite_text =
-                engine::i18n::format(key, job->name.c_str());
-
-            game.package_modal_active = core::package_modal::Overwrite;
-            job->stage = core::package_stage::Decision;
-            return;
-        }
-
-        submit_package_import(game);
-        return;
-    }
-
-    if (job->stage != core::package_stage::Import) {
-        return;
-    }
-
+/** Handles the probe worker's result: a failure ends the job, a same-id clash
+    without approval opens the overwrite dialog, and success queues the import.
+ */
+void poll_probe_stage(core::state &game, core::package_import_job &job,
+                      bool is_map) {
     game.package_busy = false;
 
-    if (!job->import_ok) {
-        std::string error = job->import_error.empty()
+    if (!job.probe_ok) {
+        std::string error = job.probe_error.empty()
                                 ? std::string(engine::i18n::tr(
-                                      engine::i18n::key::packageErrorImport))
-                                : std::move(job->import_error);
+                                      engine::i18n::key::packageErrorFormat))
+                                : std::move(job.probe_error);
 
         show_package_message(game, std::move(error),
                              core::package_modal::Import);
 
-        job->stage = core::package_stage::Done;
+        job.stage = core::package_stage::Done;
+        return;
+    }
+
+    if (job.probe_is_map != is_map) {
+        show_package_message(
+            game,
+            std::string(engine::i18n::tr(engine::i18n::key::packageErrorType)),
+            core::package_modal::Import);
+
+        job.stage = core::package_stage::Done;
+        return;
+    }
+
+    const bool name_clash =
+        is_map ? game.data->map_name_taken(job.name, job.id)
+               : game.data->character_name_taken(job.name, job.id);
+
+    if (name_clash) {
+        const std::string_view key =
+            is_map ? engine::i18n::key::errNameDuplicateMap
+                   : engine::i18n::key::errNameDuplicateCharacter;
+
+        show_package_message(game, engine::i18n::format(key, job.name.c_str()),
+                             core::package_modal::Import);
+
+        job.stage = core::package_stage::Done;
+        return;
+    }
+
+    if (package_id_exists(game, job.id, is_map) && !job.overwrite_approved) {
+        const std::string_view key =
+            is_map ? engine::i18n::key::dialogOverwriteMap
+                   : engine::i18n::key::dialogOverwriteCharacter;
+
+        game.package_overwrite_text =
+            engine::i18n::format(key, job.name.c_str());
+
+        game.package_modal_active = core::package_modal::Overwrite;
+        job.stage = core::package_stage::Decision;
+        return;
+    }
+
+    submit_package_import(game);
+}
+
+/** Handles the import worker's result, reloading the library entry it wrote. */
+void poll_import_stage(core::state &game, core::package_import_job &job,
+                       bool is_map) {
+    game.package_busy = false;
+
+    if (!job.import_ok) {
+        std::string error = job.import_error.empty()
+                                ? std::string(engine::i18n::tr(
+                                      engine::i18n::key::packageErrorImport))
+                                : std::move(job.import_error);
+
+        show_package_message(game, std::move(error),
+                             core::package_modal::Import);
+
+        job.stage = core::package_stage::Done;
         return;
     }
 
     const std::size_t index =
-        is_map ? game.data->map_reload(job->imported_id)
-               : game.data->character_reload(job->imported_id);
+        is_map ? game.data->map_reload(job.imported_id)
+               : game.data->character_reload(job.imported_id);
 
     if (index == SIZE_MAX) {
         show_package_message(game,
@@ -296,7 +284,29 @@ void do_poll_package(core::state &game) {
             core::package_modal::Import);
     }
 
-    job->stage = core::package_stage::Done;
+    job.stage = core::package_stage::Done;
+}
+
+void do_poll_package(core::state &game) {
+    core::package_import_job *job = game.package_job.get();
+
+    if (job == nullptr || !job->finished.load(std::memory_order_acquire)) {
+        return;
+    }
+
+    game.tasks->poll();
+    job->finished.store(false, std::memory_order_release);
+
+    const bool is_map = job->kind == dialog_kind::MapImport;
+
+    if (job->stage == core::package_stage::Probe) {
+        poll_probe_stage(game, *job, is_map);
+        return;
+    }
+
+    if (job->stage == core::package_stage::Import) {
+        poll_import_stage(game, *job, is_map);
+    }
 }
 
 void do_package_import(core::state &game, const std::string &path,
@@ -396,7 +406,7 @@ void do_package_export(core::state &game, const std::string &path,
                 return;
             }
 
-            game.data->map_save(*map_data);
+            std::ignore = game.data->map_save(*map_data);
             map_snapshot = *map_data;
         } else {
             data::character *character_data = editor::current_character(game);
@@ -406,7 +416,7 @@ void do_package_export(core::state &game, const std::string &path,
                 return;
             }
 
-            game.data->character_save(*character_data);
+            std::ignore = game.data->character_save(*character_data);
             character_snapshot = *character_data;
         }
     } catch (const std::exception &) {
@@ -422,7 +432,7 @@ void do_package_export(core::state &game, const std::string &path,
     raw->finished.store(false, std::memory_order_release);
 
     const bool submitted = game.tasks->submit(
-        [raw, store, is_map, map_snapshot, character_snapshot]() {
+        [raw, store, is_map, map_snapshot, character_snapshot] {
             try {
                 const data::package_result result =
                     is_map ? data::export_map(*store, map_snapshot, raw->path)
@@ -439,7 +449,7 @@ void do_package_export(core::state &game, const std::string &path,
             }
             raw->finished.store(true, std::memory_order_release);
         },
-        []() {});
+        [] {});
 
     if (!submitted) {
         game.package_export_busy = false;

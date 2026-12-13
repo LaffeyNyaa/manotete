@@ -180,8 +180,8 @@ bool capture_surface_read(ID3D11DeviceContext *context,
     } else {
         for (int row = 0; row < surface.height; ++row) {
             std::memcpy(
-                pixels.data() + static_cast<std::size_t>(row) * row_bytes,
-                source + static_cast<std::size_t>(row) * mapped.RowPitch,
+                pixels.data() + (static_cast<std::size_t>(row) * row_bytes),
+                source + (static_cast<std::size_t>(row) * mapped.RowPitch),
                 row_bytes);
         }
     }

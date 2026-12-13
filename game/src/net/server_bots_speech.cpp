@@ -127,9 +127,7 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
 
         /** A heartbeat that was already due may only move back up to the real
             audio end, never in front of it. */
-        if (bot.next_call_ticks < latest) {
-            bot.next_call_ticks = latest;
-        }
+        bot.next_call_ticks = std::max(bot.next_call_ticks, latest);
     }
 
     bot.voice_wait_after_ticks = 0;
@@ -182,6 +180,38 @@ bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
     });
 }
 
+namespace {
+/** The gender of a peer's loaded character; a remote player whose card has
+    not landed yet is kept as Other, the same default the drawer uses. */
+data::gender_kind peer_gender(const server_state *state,
+                              std::uint32_t peer_id) {
+    if (state == nullptr || state->owner == nullptr) {
+        return data::gender_kind::Other;
+    }
+
+    const play::player *player = state->owner->player_by_id(peer_id);
+
+    if (player == nullptr || !player->character.loaded) {
+        return data::gender_kind::Other;
+    }
+
+    return player->character.gender;
+}
+
+/** The gender the library copy of a reserved unique role carries. */
+data::gender_kind role_gender(const server_state *state,
+                              const std::string &character_id) {
+    if (state == nullptr) {
+        return data::gender_kind::Other;
+    }
+
+    const data::character *character =
+        library_character_find(*state, character_id);
+
+    return character != nullptr ? character->gender : data::gender_kind::Other;
+}
+} // namespace
+
 std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
                                         const std::vector<server_bot> &bots,
                                         const std::vector<server_role> &roles,
@@ -191,31 +221,23 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
 
     for (const server_peer &peer : peers) {
         if (holds_slot(peer) && peer.ingame && !peer.observer) {
-            data::gender_kind gender = data::gender_kind::Other;
-
-            if (state != nullptr && state->owner != nullptr) {
-                const play::player *player =
-                    state->owner->player_by_id(peer.id);
-
-                if (player != nullptr && player->character.loaded) {
-                    gender = player->character.gender;
-                }
-            }
-
-            presences.push_back(
-                {.scene = peer.info.scene,
-                 .name = server_detail::presence_name(peer.info),
-                 .gender = gender,
-                 .perceives = true});
+            presences.push_back({
+                .scene = peer.info.scene,
+                .name = server_detail::presence_name(peer.info),
+                .gender = peer_gender(state, peer.id),
+                .perceives = true,
+            });
         }
     }
 
     for (const server_bot &bot : bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
-            presences.push_back({.scene = bot.info.scene,
-                                 .name = bot_display_name(bot),
-                                 .gender = bot.character.gender,
-                                 .perceives = true});
+            presences.push_back({
+                .scene = bot.info.scene,
+                .name = bot_display_name(bot),
+                .gender = bot.character.gender,
+                .perceives = true,
+            });
         }
     }
 
@@ -230,21 +252,12 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
             continue;
         }
 
-        data::gender_kind gender = data::gender_kind::Other;
-
-        if (state != nullptr) {
-            const data::character *character =
-                library_character_find(*state, role.character_id);
-
-            if (character != nullptr) {
-                gender = character->gender;
-            }
-        }
-
-        presences.push_back({.scene = role.info.scene,
-                             .name = std::move(name),
-                             .gender = gender,
-                             .perceives = false});
+        presences.push_back({
+            .scene = role.info.scene,
+            .name = std::move(name),
+            .gender = role_gender(state, role.character_id),
+            .perceives = false,
+        });
     }
 
     return presences;
@@ -253,10 +266,11 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
 bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
     return state.owner != nullptr && state.owner->voice_synthesis &&
            state.owner->voice != nullptr &&
-           assets::voice_source_available(
-               {.provider = state.owner->voice_backend.online.tts_provider,
-                .sample = bot.character.voice,
-                .reference_id = bot.character.fish_audio_voice});
+           assets::voice_source_available({
+               .provider = state.owner->voice_backend.online.tts_provider,
+               .sample = bot.character.voice,
+               .reference_id = bot.character.fish_audio_voice,
+           });
 }
 
 void bot_hear_chat(server_state &state, const chat_source &source,

@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/theme.h"
@@ -115,7 +116,7 @@ void duplicate_script(core::state &game) {
     copy.map_id = source.map_id;
     copy.scenes = source.scenes;
 
-    game.data->script_save(copy);
+    std::ignore = game.data->script_save(copy);
     game.script_editor.script_index = game.data->scripts().size() - 1;
 }
 
@@ -138,12 +139,13 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
         engine::i18n::tr(engine::i18n::key::scriptActionDuplicate),
         engine::i18n::tr(engine::i18n::key::scriptActionImport),
         engine::i18n::tr(engine::i18n::key::scriptActionExport),
-        engine::i18n::tr(engine::i18n::key::scriptActionOpen)};
+        engine::i18n::tr(engine::i18n::key::scriptActionOpen),
+    };
 
     const bool available = !game.data->scripts().empty();
 
     const float width =
-        (area.w - action_gap * 6.0f) / static_cast<float>(labels.size());
+        (area.w - (action_gap * 6.0f)) / static_cast<float>(labels.size());
 
     const float top = area.bottom() - total;
 
@@ -153,11 +155,12 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
         style.primary = index == labels.size() - 1;
         style.disabled = !available && index != 0 && index != 4;
 
-        const rect box{.x = area.x +
-                            static_cast<float>(index) * (width + action_gap),
-                       .y = top,
-                       .w = width,
-                       .h = total};
+        const rect box{
+            .x = area.x + (static_cast<float>(index) * (width + action_gap)),
+            .y = top,
+            .w = width,
+            .h = total,
+        };
 
         if (!engine::ui::button(frame, widget_key("script-action", index), box,
                                 labels[index], style)) {
@@ -270,17 +273,19 @@ void draw_script_list(core::state &game) {
         const float step = row_height + list_row_gap;
 
         const float content_height =
-            static_cast<float>(scripts.size()) * step - list_row_gap;
+            (static_cast<float>(scripts.size()) * step) - list_row_gap;
 
         const float offset = engine::ui::scroll_area(
             frame, widget_key("script-rows"), content, content_height);
 
         for (std::size_t index = 0; index < scripts.size(); ++index) {
-            const rect row{.x = content.x,
-                           .y = content.y + 1.0f - offset +
-                                static_cast<float>(index) * step,
-                           .w = content.w,
-                           .h = row_height};
+            const rect row{
+                .x = content.x,
+                .y = content.y + 1.0f - offset +
+                     (static_cast<float>(index) * step),
+                .w = content.w,
+                .h = row_height,
+            };
 
             if (row.bottom() < content.y || row.y > content.bottom()) {
                 continue;

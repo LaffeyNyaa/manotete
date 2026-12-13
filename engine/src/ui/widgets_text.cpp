@@ -243,9 +243,7 @@ void follow_caret(widget_state &state, float caret_x, float width) {
         state.scroll = caret_x;
     }
 
-    if (state.scroll < 0.0f) {
-        state.scroll = 0.0f;
-    }
+    state.scroll = std::max(state.scroll, 0.0f);
 }
 
 /** Paints the selection highlight behind the text; the caller clipped the draw
@@ -262,11 +260,14 @@ void paint_selection(frame_state &frame, const widget_state &state,
     const float to = frame.text->caret_offset(
         shown, style, shown_offset(password, text, span.end));
 
-    frame.draw->fill({.x = content.x + from - state.scroll,
-                      .y = content.y - 2.0f,
-                      .w = to - from,
-                      .h = content.h + 4.0f},
-                     theme::accent.scaled_alpha(alpha));
+    frame.draw->fill(
+        {
+            .x = content.x + from - state.scroll,
+            .y = content.y - 2.0f,
+            .w = to - from,
+            .h = content.h + 4.0f,
+        },
+        theme::accent.scaled_alpha(alpha));
 }
 
 /** The pointer half of a field: it takes the focus on a press, extends the
@@ -328,24 +329,32 @@ void draw_field(frame_state &frame, widget_id id, const rect &box,
     visible.tint = theme::body_text.scaled_alpha(alpha);
 
     frame.text->draw(*frame.draw, shown,
-                     {.x = content.x - state.scroll,
-                      .y = content.y,
-                      .w = content.w + state.scroll,
-                      .h = content.h},
+                     {
+                         .x = content.x - state.scroll,
+                         .y = content.y,
+                         .w = content.w + state.scroll,
+                         .h = content.h,
+                     },
                      visible);
 
     // A password must not reveal the input method's provisional text.
     if (!frame.composition.empty() && !password) {
         frame.text->draw(*frame.draw, frame.composition,
-                         {.x = content.x + caret,
-                          .y = content.y,
-                          .w = content.w,
-                          .h = content.h},
+                         {
+                             .x = content.x + caret,
+                             .y = content.y,
+                             .w = content.w,
+                             .h = content.h,
+                         },
                          visible);
     }
 
     const rect caret_box{
-        .x = content.x + caret, .y = content.y, .w = 1.0f, .h = content.h};
+        .x = content.x + caret,
+        .y = content.y,
+        .w = 1.0f,
+        .h = content.h,
+    };
 
     if (focused) {
         publish_text_focus(frame, id, box, caret_box);

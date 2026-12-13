@@ -204,7 +204,7 @@ bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
     const text_style &style = bot_bubble_style(row, styles);
 
     const float max_width =
-        area_width * bots_bubble_share - bots_bubble_padding_x * 2.0f;
+        (area_width * bots_bubble_share) - (bots_bubble_padding_x * 2.0f);
 
     const float single = frame.text->measure(row.text, style);
 
@@ -214,7 +214,8 @@ bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
 
     row.text_height = frame.text->measure_height(row.text, style, row.width);
 
-    row.height = row.text_height + bots_bubble_padding_y * 2.0f + bots_line_gap;
+    row.height =
+        row.text_height + (bots_bubble_padding_y * 2.0f) + bots_line_gap;
 
     if (!row.name.empty()) {
         row.name_height =
@@ -266,12 +267,14 @@ void bot_draw_row(frame_state &frame, const bot_row_layout &row,
         y += row.name_height + bots_bubble_name_gap;
     }
 
-    const float bubble_width = row.width + bots_bubble_padding_x * 2.0f;
+    const float bubble_width = row.width + (bots_bubble_padding_x * 2.0f);
 
-    const rect bubble{.x = left ? area.x : area.right() - bubble_width,
-                      .y = y,
-                      .w = bubble_width,
-                      .h = row.text_height + bots_bubble_padding_y * 2.0f};
+    const rect bubble{
+        .x = left ? area.x : area.right() - bubble_width,
+        .y = y,
+        .w = bubble_width,
+        .h = row.text_height + (bots_bubble_padding_y * 2.0f),
+    };
 
     if (left) {
         frame.draw->fill_rounded(bubble, theme::dialog_top.scaled_alpha(tone),
@@ -293,10 +296,12 @@ void bot_draw_row(frame_state &frame, const bot_row_layout &row,
     style.tint = style.tint.scaled_alpha(row.appear_alpha);
 
     frame.text->draw(*frame.draw, row.text,
-                     {.x = text_x,
-                      .y = y + bots_bubble_padding_y,
-                      .w = row.width,
-                      .h = row.text_height},
+                     {
+                         .x = text_x,
+                         .y = y + bots_bubble_padding_y,
+                         .w = row.width,
+                         .h = row.text_height,
+                     },
                      style);
 }
 
@@ -321,10 +326,12 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
                        float opacity, play::driver *driver) {
     draw_pane_face(frame, pane, opacity);
 
-    const rect log_box{.x = pane.x + bots_text_padding,
-                       .y = pane.y + bots_text_padding,
-                       .w = pane.w - bots_text_padding * 2.0f,
-                       .h = pane.h - bots_text_padding * 2.0f};
+    const rect log_box{
+        .x = pane.x + bots_text_padding,
+        .y = pane.y + bots_text_padding,
+        .w = pane.w - (bots_text_padding * 2.0f),
+        .h = pane.h - (bots_text_padding * 2.0f),
+    };
 
     float y = log_box.y;
 
@@ -350,18 +357,22 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
                 nothing but a repeated transfer. */
             view.pages += 1;
 
-            driver->request_bot_history(
-                {.player_id = bot.player_id,
-                 .ordinal = view.entries.empty()
-                                ? bots_no_ordinal
-                                : view.entries.front().ordinal});
+            driver->request_bot_history({
+                .player_id = bot.player_id,
+                .ordinal = view.entries.empty() ? bots_no_ordinal
+                                                : view.entries.front().ordinal,
+            });
         }
 
         y = more_box.bottom() + bots_line_gap;
     }
 
     const rect lines_box{
-        .x = log_box.x, .y = y, .w = log_box.w, .h = log_box.bottom() - y};
+        .x = log_box.x,
+        .y = y,
+        .w = log_box.w,
+        .h = log_box.bottom() - y,
+    };
 
     if (view.entries.empty()) {
         draw_conversation_hint(frame, pane, opacity);
@@ -370,7 +381,7 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 
     const std::size_t loaded =
         bots_page_size +
-        bots_page_size * static_cast<std::size_t>(std::max(0, view.pages));
+        (bots_page_size * static_cast<std::size_t>(std::max(0, view.pages)));
 
     const std::size_t shown = std::min(view.entries.size(), loaded);
 
@@ -411,8 +422,10 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         std::back_inserter(rows), [&](const bot_view_entry &entry) {
             return bot_layout_row(
                 frame, entry, bot.character_name, styles,
-                {.area_width = lines_box.w,
-                 .appear_age = bot_appear_age(view, entry.ordinal)});
+                {
+                    .area_width = lines_box.w,
+                    .appear_age = bot_appear_age(view, entry.ordinal),
+                });
         });
 
     const float content_height =
@@ -453,10 +466,12 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         const float row_y = ly + row.appear_slide;
 
         if (row_y + row.height >= lines_box.y && row_y <= lines_box.bottom()) {
-            const rect row_box{.x = lines_box.x,
-                               .y = row_y,
-                               .w = lines_box.w,
-                               .h = lines_box.h};
+            const rect row_box{
+                .x = lines_box.x,
+                .y = row_y,
+                .w = lines_box.w,
+                .h = lines_box.h,
+            };
 
             bot_draw_row(frame, row, styles, row_box, opacity);
         }

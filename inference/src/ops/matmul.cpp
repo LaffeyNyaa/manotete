@@ -1,5 +1,6 @@
 #include "manotete/inference/ops/matmul.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -57,15 +58,8 @@ std::size_t matmul_block_bytes(weight_type type) {
 }
 
 int matmul_row_block(int in_dim) {
-    int rows = matmul_block_floats / in_dim;
-
-    if (rows < 1) {
-        rows = 1;
-    }
-
-    if (rows > matmul_block_max_rows) {
-        rows = matmul_block_max_rows;
-    }
+    int rows = std::max(matmul_block_floats / in_dim, 1);
+    rows = std::min(rows, matmul_block_max_rows);
 
     return rows;
 }
@@ -94,14 +88,14 @@ void matmul_rows(gemm_inputs src, gemm_shape shape, float *out,
     int r = 0;
 
     for (; r + 4 <= shape.row_count; r += 4) {
-        const float *w0 = src.w + static_cast<std::size_t>(r) * shape.in_dim;
+        const float *w0 = src.w + (static_cast<std::size_t>(r) * shape.in_dim);
         const float *w1 = w0 + shape.in_dim;
         const float *w2 = w1 + shape.in_dim;
         const float *w3 = w2 + shape.in_dim;
 
         for (int s = 0; s < shape.seq; ++s) {
             const float *xs =
-                src.x + static_cast<std::size_t>(s) * shape.in_dim;
+                src.x + (static_cast<std::size_t>(s) * shape.in_dim);
 
             float a0 = 0.0f;
             float a1 = 0.0f;
@@ -116,19 +110,19 @@ void matmul_rows(gemm_inputs src, gemm_shape shape, float *out,
                 a3 += xv * w3[i];
             }
 
-            out[static_cast<std::size_t>(s) * out_stride + r] = a0;
-            out[static_cast<std::size_t>(s) * out_stride + r + 1] = a1;
-            out[static_cast<std::size_t>(s) * out_stride + r + 2] = a2;
-            out[static_cast<std::size_t>(s) * out_stride + r + 3] = a3;
+            out[(static_cast<std::size_t>(s) * out_stride) + r] = a0;
+            out[(static_cast<std::size_t>(s) * out_stride) + r + 1] = a1;
+            out[(static_cast<std::size_t>(s) * out_stride) + r + 2] = a2;
+            out[(static_cast<std::size_t>(s) * out_stride) + r + 3] = a3;
         }
     }
 
     for (; r < shape.row_count; ++r) {
-        const float *wr = src.w + static_cast<std::size_t>(r) * shape.in_dim;
+        const float *wr = src.w + (static_cast<std::size_t>(r) * shape.in_dim);
 
         for (int s = 0; s < shape.seq; ++s) {
             const float *xs =
-                src.x + static_cast<std::size_t>(s) * shape.in_dim;
+                src.x + (static_cast<std::size_t>(s) * shape.in_dim);
 
             float a = 0.0f;
 
@@ -136,7 +130,7 @@ void matmul_rows(gemm_inputs src, gemm_shape shape, float *out,
                 a += xs[i] * wr[i];
             }
 
-            out[static_cast<std::size_t>(s) * out_stride + r] = a;
+            out[(static_cast<std::size_t>(s) * out_stride) + r] = a;
         }
     }
 }
@@ -183,7 +177,7 @@ void matmul_quantize_q8_k(const float *x, q8_k_block *y) {
         int sum = 0;
 
         for (int k = 0; k < 16; ++k) {
-            sum += y->qs[j * 16 + k];
+            sum += y->qs[(j * 16) + k];
         }
 
         y->bsums[j] = static_cast<std::int16_t>(sum);
@@ -211,10 +205,10 @@ void matmul_dot_q4_k(const std::uint8_t *block, const q8_k_block *x,
         quant_scale_min_k4(s, w.scales.data(),
                            k4_scale_pair{.scale = &sc, .min = &m});
 
-        const std::uint32_t half = static_cast<std::uint32_t>(s) >> 1U;
+        const std::uint32_t half = static_cast<std::uint32_t>(s) >> 1u;
 
         const std::uint8_t *chunk =
-            w.qs.data() + static_cast<std::size_t>(half) * 32U;
+            w.qs.data() + (static_cast<std::size_t>(half) * 32u);
 
         int dot = 0;
 
@@ -222,16 +216,16 @@ void matmul_dot_q4_k(const std::uint8_t *block, const q8_k_block *x,
             const auto byte = static_cast<std::uint32_t>(chunk[j]);
 
             const int qv = static_cast<int>(
-                (static_cast<std::uint32_t>(s) & 1U) != 0U ? (byte >> 4U)
-                                                           : (byte & 0x0FU));
+                (static_cast<std::uint32_t>(s) & 1u) != 0u ? (byte >> 4u)
+                                                           : (byte & 0x0Fu));
 
-            dot += qv * x->qs[s * 32 + j];
+            dot += qv * x->qs[(s * 32) + j];
         }
 
-        const std::size_t bs = static_cast<std::size_t>(s) * 2U;
+        const std::size_t bs = static_cast<std::size_t>(s) * 2u;
 
         isum += static_cast<int>(sc) * dot;
-        mins += static_cast<int>(m) * (x->bsums[bs] + x->bsums[bs + 1U]);
+        mins += static_cast<int>(m) * (x->bsums[bs] + x->bsums[bs + 1u]);
     }
 
     const float d = x->d * fp16_to_fp32(w.d);
@@ -249,21 +243,21 @@ void matmul_dot_q6_k(const std::uint8_t *block, const q8_k_block *x,
 
     for (int s = 0; s < quant_group_size / 16; ++s) {
         const int chunk = s / 8;
-        const int base = s * 16 - chunk * 128;
+        const int base = (s * 16) - (chunk * 128);
         int dot = 0;
 
         for (int j = 0; j < 16; ++j) {
             const int r = base + j;
             const auto r32 = static_cast<std::uint32_t>(r);
-            const std::uint8_t ql = w.ql[64 * chunk + (r < 64 ? r : r - 64)];
-            const std::uint8_t qh = w.qh[32 * chunk + (r32 & 31U)];
+            const std::uint8_t ql = w.ql[(64 * chunk) + (r < 64 ? r : r - 64)];
+            const std::uint8_t qh = w.qh[(32 * chunk) + (r32 & 31u)];
             const auto lo6 = static_cast<std::uint32_t>(ql);
             const auto hi6 = static_cast<std::uint32_t>(qh);
 
-            const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0FU) : (lo6 >> 4U)) |
-                                     (((hi6 >> (2U * (r32 >> 5U))) & 3U) << 4U);
+            const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0Fu) : (lo6 >> 4u)) |
+                                     (((hi6 >> (2u * (r32 >> 5u))) & 3u) << 4u);
 
-            dot += static_cast<int>(u6) * x->qs[s * 16 + j];
+            dot += static_cast<int>(u6) * x->qs[(s * 16) + j];
         }
 
         const std::int8_t sc = w.scales[s];
@@ -273,7 +267,7 @@ void matmul_dot_q6_k(const std::uint8_t *block, const q8_k_block *x,
     }
 
     const float d = x->d * fp16_to_fp32(w.d);
-    *acc += d * static_cast<float>(isum - 32 * sclsum);
+    *acc += d * static_cast<float>(isum - (32 * sclsum));
 }
 
 struct linear_shape {
@@ -294,26 +288,26 @@ int linear_quant(const float *x, const void *weights, weight_type type,
         for (int b = 0; b < nb; ++b) {
             matmul_quantize_q8_k(
                 x +
-                    static_cast<std::size_t>(s) *
-                        static_cast<std::size_t>(shape.in_dim) +
-                    static_cast<std::size_t>(b) * quant_group_size,
-                &xb[static_cast<std::size_t>(s) * nb + b]);
+                    (static_cast<std::size_t>(s) *
+                     static_cast<std::size_t>(shape.in_dim)) +
+                    (static_cast<std::size_t>(b) * quant_group_size),
+                &xb[(static_cast<std::size_t>(s) * nb) + b]);
         }
     }
 
     const std::size_t block_bytes = matmul_block_bytes(type);
 
     for (int s = 0; s < shape.seq; ++s) {
-        float *os = out + static_cast<std::size_t>(s) *
-                              static_cast<std::size_t>(shape.out_dim);
+        float *os = out + (static_cast<std::size_t>(s) *
+                           static_cast<std::size_t>(shape.out_dim));
 
-        const q8_k_block *xs = xb + static_cast<std::size_t>(s) * nb;
+        const q8_k_block *xs = xb + (static_cast<std::size_t>(s) * nb);
 
         for (int o = 0; o < shape.out_dim; ++o) {
             const std::uint8_t *wb =
                 static_cast<const std::uint8_t *>(weights) +
-                static_cast<std::size_t>(o) * static_cast<std::size_t>(nb) *
-                    block_bytes;
+                (static_cast<std::size_t>(o) * static_cast<std::size_t>(nb) *
+                 block_bytes);
 
             float acc = 0.0f;
             float acc_min = 0.0f;
@@ -321,12 +315,12 @@ int linear_quant(const float *x, const void *weights, weight_type type,
             for (int b = 0; b < nb; ++b) {
                 if (type == weight_type::Q4K) {
                     matmul_dot_q4_k(
-                        wb + static_cast<std::size_t>(b) * block_bytes, &xs[b],
-                        dot_targets{.acc = &acc, .acc_min = &acc_min});
+                        wb + (static_cast<std::size_t>(b) * block_bytes),
+                        &xs[b], dot_targets{.acc = &acc, .acc_min = &acc_min});
                 } else {
-                    matmul_dot_q6_k(wb + static_cast<std::size_t>(b) *
-                                             block_bytes,
-                                    &xs[b], &acc);
+                    matmul_dot_q6_k(
+                        wb + (static_cast<std::size_t>(b) * block_bytes),
+                        &xs[b], &acc);
                 }
             }
 
@@ -347,7 +341,7 @@ int weight_dequant_rows(const void *weights, weight_type type,
     }
 
     const std::uint64_t start = rows.row_begin * row_elems;
-    const std::uint64_t end = start + rows.row_count * row_elems;
+    const std::uint64_t end = start + (rows.row_count * row_elems);
 
     switch (type) {
     case weight_type::F32:
@@ -376,10 +370,10 @@ int weight_dequant_rows(const void *weights, weight_type type,
 
         for (std::uint64_t b = first_block; b <= last_block; ++b) {
             if (type == weight_type::Q4K) {
-                dequantize_q4_k(blocks + b * block_bytes, quant_group_size,
+                dequantize_q4_k(blocks + (b * block_bytes), quant_group_size,
                                 tmp.data());
             } else {
-                dequantize_q6_k(blocks + b * block_bytes, quant_group_size,
+                dequantize_q6_k(blocks + (b * block_bytes), quant_group_size,
                                 tmp.data());
             }
 
@@ -452,8 +446,10 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 
             if (weight_dequant_rows(
                     weights, type, static_cast<std::uint64_t>(in_dim),
-                    row_window{.row_begin = static_cast<std::uint64_t>(o0),
-                               .row_count = static_cast<std::uint64_t>(rc)},
+                    row_window{
+                        .row_begin = static_cast<std::uint64_t>(o0),
+                        .row_count = static_cast<std::uint64_t>(rc),
+                    },
                     ws) != 0) {
                 return -1;
             }
@@ -488,11 +484,13 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
     for (int o0 = 0; o0 < out_dim; o0 += rows) {
         const int rc = rows < out_dim - o0 ? rows : out_dim - o0;
 
-        if (weight_dequant_rows(
-                weights, type, static_cast<std::uint64_t>(in_dim),
-                row_window{.row_begin = static_cast<std::uint64_t>(o0),
-                           .row_count = static_cast<std::uint64_t>(rc)},
-                ws) != 0) {
+        if (weight_dequant_rows(weights, type,
+                                static_cast<std::uint64_t>(in_dim),
+                                row_window{
+                                    .row_begin = static_cast<std::uint64_t>(o0),
+                                    .row_count = static_cast<std::uint64_t>(rc),
+                                },
+                                ws) != 0) {
             return -1;
         }
 
@@ -526,11 +524,13 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
     for (int o0 = 0; o0 < out_dim; o0 += rows) {
         const int rc = rows < out_dim - o0 ? rows : out_dim - o0;
 
-        if (weight_dequant_rows(
-                weights, type, static_cast<std::uint64_t>(in_dim),
-                row_window{.row_begin = static_cast<std::uint64_t>(o0),
-                           .row_count = static_cast<std::uint64_t>(rc)},
-                ws) != 0) {
+        if (weight_dequant_rows(weights, type,
+                                static_cast<std::uint64_t>(in_dim),
+                                row_window{
+                                    .row_begin = static_cast<std::uint64_t>(o0),
+                                    .row_count = static_cast<std::uint64_t>(rc),
+                                },
+                                ws) != 0) {
             return -1;
         }
 

@@ -1,11 +1,12 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::data {
-enum class package_kind { Map, Character };
+enum class package_kind : std::uint8_t { Map, Character };
 
 /** Result of a package operation; the error is already localized. */
 struct package_result {

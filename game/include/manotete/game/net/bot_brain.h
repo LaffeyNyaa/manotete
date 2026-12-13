@@ -90,7 +90,7 @@ data::tts_tone bot_tone_from_token(std::string_view token);
     while the admin window names the same outcome in its own language, so the
     server needs the structured kind and the one value the text was built
     from. */
-enum class bot_tool_result_kind {
+enum class bot_tool_result_kind : std::uint8_t {
     Moved = 0,
     PathFound,
     PathNone,

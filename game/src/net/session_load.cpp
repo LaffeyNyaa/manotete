@@ -126,6 +126,183 @@ void release_character(session &session_data, session_player &player) {
 void map_clear(session_map &map_data) { map_data = session_map{}; }
 
 namespace {
+/** Reads one string member of a JSON object; reports whether the field was
+    there, so callers keep their own default when it is not. */
+bool json_string(const json &object, std::string_view key, std::string *out) {
+    const auto found = object.find(key);
+
+    if (found == object.end() || !found->is_string()) {
+        return false;
+    }
+
+    *out = found->get<std::string>();
+    return true;
+}
+
+bool json_int(const json &object, std::string_view key, int *out) {
+    const auto found = object.find(key);
+
+    if (found == object.end() || !found->is_number()) {
+        return false;
+    }
+
+    *out = found->get<int>();
+    return true;
+}
+
+bool json_double(const json &object, std::string_view key, double *out) {
+    const auto found = object.find(key);
+
+    if (found == object.end() || !found->is_number()) {
+        return false;
+    }
+
+    *out = found->get<double>();
+    return true;
+}
+
+bool json_bool(const json &object, std::string_view key, bool *out) {
+    const auto found = object.find(key);
+
+    if (found == object.end() || !found->is_boolean()) {
+        return false;
+    }
+
+    *out = found->get<bool>();
+    return true;
+}
+
+bool json_string(const json &object, std::string_view key,
+                 std::optional<std::string> *out) {
+    std::string value;
+
+    if (!json_string(object, key, &value)) {
+        return false;
+    }
+
+    *out = std::move(value);
+    return true;
+}
+
+bool json_bool(const json &object, std::string_view key,
+               std::optional<bool> *out) {
+    bool value = false;
+
+    if (!json_bool(object, key, &value)) {
+        return false;
+    }
+
+    *out = value;
+    return true;
+}
+
+/** One scene document: name, floor image, standing spot, echo flag, linked
+    music and the neighbours walking allows. */
+void load_map_scene(session &session_data, const json &item) {
+    session_scene target;
+
+    json_string(item, "name", &target.name);
+
+    std::string image;
+
+    if (json_string(item, "image", &image)) {
+        target.image = resource_path(session_data, 0, image);
+    }
+
+    if (const auto position = item.find("position"); position != item.end() &&
+                                                     position->is_array() &&
+                                                     position->size() == 3) {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            const json &value = (*position)[axis];
+
+            if (value.is_number()) {
+                target.position[axis] = static_cast<float>(value.get<double>());
+            }
+        }
+    }
+
+    double yaw = 0.0;
+
+    if (json_double(item, "yaw", &yaw)) {
+        target.yaw = static_cast<float>(yaw);
+    }
+
+    json_bool(item, "indoor_echo", &target.indoor_echo);
+
+    if (const auto adjacent = item.find("adjacent");
+        adjacent != item.end() && adjacent->is_array()) {
+        for (const json &value : *adjacent) {
+            if (value.is_number()) {
+                target.adjacent.push_back(value.get<int>());
+            }
+        }
+    }
+
+    json_string(item, "music_id", &target.music_id);
+
+    session_data.map.scenes.push_back(std::move(target));
+}
+
+void load_map_scenes(session &session_data, const json &root) {
+    const auto scenes = root.find("scenes");
+
+    if (scenes == root.end() || !scenes->is_array()) {
+        return;
+    }
+
+    session_data.map.scenes.reserve(scenes->size());
+
+    for (const json &item : *scenes) {
+        if (item.is_object()) {
+            load_map_scene(session_data, item);
+        }
+    }
+}
+
+/** One music document: only tracks carrying both an id and a path enter the
+    table, and the gain is clamped on read exactly as the editor clamps it. */
+void load_map_music(session &session_data, const json &item) {
+    std::string id;
+    std::string rel;
+
+    if (!json_string(item, "id", &id) || id.empty() ||
+        !json_string(item, "rel", &rel) || rel.empty()) {
+        return;
+    }
+
+    session_music music;
+    music.id = std::move(id);
+    music.path = resource_path(session_data, 0, rel);
+
+    json_string(item, "name", &music.name);
+
+    double gain = 0.0;
+
+    if (json_double(item, "gain", &gain)) {
+        music.gain = static_cast<float>(SDL_clamp(gain, 0.0, 16.0));
+    }
+
+    json_bool(item, "global", &music.global);
+
+    session_data.map.musics.push_back(std::move(music));
+}
+
+void load_map_musics(session &session_data, const json &root) {
+    const auto musics = root.find("musics");
+
+    if (musics == root.end() || !musics->is_array()) {
+        return;
+    }
+
+    session_data.map.musics.reserve(musics->size());
+
+    for (const json &item : *musics) {
+        if (item.is_object()) {
+            load_map_music(session_data, item);
+        }
+    }
+}
+
 bool map_load(session &session_data) {
     if (session_data.map_loaded) {
         return true;
@@ -159,153 +336,142 @@ bool map_load(session &session_data) {
     session_data.map.name = session_data.map_name;
     session_data.map.spawn_scene = -1;
 
-    if (const auto it = root.find("name");
-        it != root.end() && it->is_string()) {
-        session_data.map.name = it->get<std::string>();
-    }
+    json_string(root, "name", &session_data.map.name);
+    json_int(root, "spawn_scene", &session_data.map.spawn_scene);
 
-    if (const auto it = root.find("spawn_scene");
-        it != root.end() && it->is_number()) {
-        session_data.map.spawn_scene = it->get<int>();
-    }
+    std::string thumbnail;
 
-    if (const auto it = root.find("thumbnail");
-        it != root.end() && it->is_string()) {
-        session_data.map.thumbnail =
-            resource_path(session_data, 0, it->get<std::string>());
+    if (json_string(root, "thumbnail", &thumbnail)) {
+        session_data.map.thumbnail = resource_path(session_data, 0, thumbnail);
     }
 
     if (session_data.map.thumbnail.empty()) {
         session_data.map.thumbnail = session_data.thumbnail_path;
     }
 
-    const auto scenes = root.find("scenes");
-    const bool scenes_valid = scenes != root.end() && scenes->is_array();
-
-    if (scenes_valid) {
-        session_data.map.scenes.reserve(scenes->size());
-
-        for (const json &item : *scenes) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            session_scene target;
-
-            if (const auto scene_name = item.find("name");
-                scene_name != item.end() && scene_name->is_string()) {
-                target.name = scene_name->get<std::string>();
-            }
-
-            if (const auto image = item.find("image");
-                image != item.end() && image->is_string()) {
-                target.image =
-                    resource_path(session_data, 0, image->get<std::string>());
-            }
-
-            if (const auto position = item.find("position");
-                position != item.end() && position->is_array() &&
-                position->size() == 3) {
-                for (std::size_t axis = 0; axis < 3; ++axis) {
-                    const json &value = (*position)[axis];
-
-                    if (value.is_number()) {
-                        target.position[axis] =
-                            static_cast<float>(value.get<double>());
-                    }
-                }
-            }
-
-            if (const auto yaw = item.find("yaw");
-                yaw != item.end() && yaw->is_number()) {
-                target.yaw = static_cast<float>(yaw->get<double>());
-            }
-
-            if (const auto indoor_echo = item.find("indoor_echo");
-                indoor_echo != item.end() && indoor_echo->is_boolean()) {
-                target.indoor_echo = indoor_echo->get<bool>();
-            }
-
-            if (const auto adjacent = item.find("adjacent");
-                adjacent != item.end() && adjacent->is_array()) {
-                for (const json &value : *adjacent) {
-                    if (value.is_number()) {
-                        target.adjacent.push_back(value.get<int>());
-                    }
-                }
-            }
-
-            if (const auto music_id = item.find("music_id");
-                music_id != item.end() && music_id->is_string()) {
-                target.music_id = music_id->get<std::string>();
-            }
-
-            session_data.map.scenes.push_back(std::move(target));
-        }
-    }
-
-    if (const auto musics = root.find("musics");
-        musics != root.end() && musics->is_array()) {
-        session_data.map.musics.reserve(musics->size());
-
-        for (const json &item : *musics) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto id = item.find("id");
-            const auto rel_field = item.find("rel");
-
-            if (id == item.end() || !id->is_string() ||
-                id->get<std::string>().empty() || rel_field == item.end() ||
-                !rel_field->is_string() ||
-                rel_field->get<std::string>().empty()) {
-                continue;
-            }
-
-            session_music music;
-            music.id = id->get<std::string>();
-
-            music.path =
-                resource_path(session_data, 0, rel_field->get<std::string>());
-
-            if (const auto name = item.find("name");
-                name != item.end() && name->is_string()) {
-                music.name = name->get<std::string>();
-            }
-
-            if (const auto gain = item.find("gain");
-                gain != item.end() && gain->is_number()) {
-                music.gain = static_cast<float>(
-                    SDL_clamp(gain->get<double>(), 0.0, 16.0));
-            }
-
-            if (const auto global = item.find("global");
-                global != item.end() && global->is_boolean()) {
-                music.global = global->get<bool>();
-            }
-
-            session_data.map.musics.push_back(std::move(music));
-        }
-    }
+    load_map_scenes(session_data, root);
+    load_map_musics(session_data, root);
 
     session_data.map_loaded = !session_data.map.scenes.empty();
 
     return session_data.map_loaded;
 }
 
+/** Overwrites only the color channels the document actually names. */
+void apply_parsed_color(const character_json &parsed,
+                        session_character &character_data) {
+    if (!parsed.color) {
+        return;
+    }
+
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+        if (parsed.color->present[channel]) {
+            character_data.color[channel] = parsed.color->value[channel];
+        }
+    }
+}
+
+/** Lays the parsed document over the wire identity: name, color, gender and
+    the sample voice, each only where the document carries it. */
+void apply_character_json(session &session_data, session_player &player,
+                          const character_json &parsed) {
+    session_character &character_data = player.character;
+    character_data.id = wire_text(player.info.character_id);
+    character_data.name = wire_text(player.info.character_name);
+    character_data.color = player.info.color;
+    character_data.gender = data::gender_kind::Other;
+    character_data.loaded = true;
+
+    if (parsed.name) {
+        character_data.name = *parsed.name;
+    }
+
+    apply_parsed_color(parsed, character_data);
+
+    if (parsed.gender) {
+        character_data.gender = *parsed.gender;
+    }
+
+    if (parsed.humanoid) {
+        character_data.humanoid = *parsed.humanoid;
+    }
+
+    if (parsed.speech_language) {
+        character_data.speech_language = *parsed.speech_language;
+    }
+
+    if (parsed.fish_audio_voice) {
+        character_data.fish_audio_voice = *parsed.fish_audio_voice;
+    }
+
+    if (parsed.voice && !parsed.voice->empty()) {
+        character_data.voice_rel = *parsed.voice;
+
+        character_data.voice = resource_path(
+            session_data, player.info.resource_owner, character_data.voice_rel);
+    }
+}
+
+/** Copies the presets over, stopping at the runtime cap the editor enforces. */
+void apply_parsed_presets(session &session_data, const session_player &player,
+                          const character_json &parsed,
+                          session_character &character_data) {
+    for (const character_preset_json &source : parsed.presets) {
+        if (character_data.presets.size() >= data::max_presets) {
+            return;
+        }
+
+        play::preset target;
+        target.text = source.text;
+
+        if (source.name) {
+            target.name = *source.name;
+        }
+
+        if (source.voice) {
+            target.voice_rel = *source.voice;
+
+            target.voice = resource_path(
+                session_data, player.info.resource_owner, target.voice_rel);
+        }
+
+        character_data.presets.push_back(std::move(target));
+    }
+}
+
+void apply_parsed_expressions(const session &session_data,
+                              const session_player &player,
+                              const character_json &parsed,
+                              session_character &character_data) {
+    character_data.expressions.reserve(parsed.expressions.size());
+
+    std::ranges::transform(
+        parsed.expressions, std::back_inserter(character_data.expressions),
+        [&session_data, &player](const character_expression_json &source) {
+            session_expression target;
+
+            target.name = source.name;
+            target.rel = source.sprite;
+
+            target.path = resource_path(session_data,
+                                        player.info.resource_owner, target.rel);
+
+            return target;
+        });
+}
+
 bool character_load(session &session_data, session_player &player) {
-    if (wire_text(player.info.character_id).empty()) {
+    const std::string id{wire_text(player.info.character_id)};
+
+    if (id.empty()) {
         return false;
     }
 
-    if (player.character.loaded &&
-        player.character.id == wire_text(player.info.character_id)) {
+    if (player.character.loaded && player.character.id == id) {
         return true;
     }
 
-    const std::string rel = std::format("characters/{}/character.json",
-                                        wire_text(player.info.character_id));
+    const std::string rel = std::format("characters/{}/character.json", id);
 
     const resource_entry *entry =
         session_data.resources->find_rel(player.info.resource_owner, rel);
@@ -329,87 +495,11 @@ bool character_load(session &session_data, session_player &player) {
     }
 
     release_character(session_data, player);
-    session_character &character_data = player.character;
-    character_data.id = wire_text(player.info.character_id);
-    character_data.name = wire_text(player.info.character_name);
-    character_data.color = player.info.color;
-    character_data.gender = data::gender_kind::Other;
-    character_data.loaded = true;
+    apply_character_json(session_data, player, *parsed);
+    apply_parsed_presets(session_data, player, *parsed, player.character);
+    apply_parsed_expressions(session_data, player, *parsed, player.character);
 
-    if (parsed->name) {
-        character_data.name = *parsed->name;
-    }
-
-    if (parsed->color) {
-        for (std::size_t channel = 0; channel < 3; ++channel) {
-            if (parsed->color->present[channel]) {
-                character_data.color[channel] = parsed->color->value[channel];
-            }
-        }
-    }
-
-    if (parsed->gender) {
-        character_data.gender = *parsed->gender;
-    }
-
-    if (parsed->humanoid) {
-        character_data.humanoid = *parsed->humanoid;
-    }
-
-    if (parsed->speech_language) {
-        character_data.speech_language = *parsed->speech_language;
-    }
-
-    if (parsed->fish_audio_voice) {
-        character_data.fish_audio_voice = *parsed->fish_audio_voice;
-    }
-
-    if (parsed->voice && !parsed->voice->empty()) {
-        character_data.voice_rel = *parsed->voice;
-
-        character_data.voice = resource_path(
-            session_data, player.info.resource_owner, character_data.voice_rel);
-    }
-
-    for (const character_preset_json &source : parsed->presets) {
-        if (character_data.presets.size() >= data::max_presets) {
-            break;
-        }
-
-        play::preset target;
-        target.text = source.text;
-
-        if (source.name) {
-            target.name = *source.name;
-        }
-
-        if (source.voice) {
-            target.voice_rel = *source.voice;
-
-            target.voice = resource_path(
-                session_data, player.info.resource_owner, target.voice_rel);
-        }
-
-        character_data.presets.push_back(std::move(target));
-    }
-
-    character_data.expressions.reserve(parsed->expressions.size());
-
-    std::ranges::transform(
-        parsed->expressions, std::back_inserter(character_data.expressions),
-        [&session_data, &player](const character_expression_json &source) {
-            session_expression target;
-
-            target.name = source.name;
-            target.rel = source.sprite;
-
-            target.path = resource_path(session_data,
-                                        player.info.resource_owner, target.rel);
-
-            return target;
-        });
-
-    character_data.terms = parsed->terms;
+    player.character.terms = parsed->terms;
 
     return true;
 }
@@ -445,6 +535,102 @@ void resolve_character(session &session_data, session_player &player) {
         preload_character(session_data, player);
     }
 }
+
+/** Keeps the channels the three-slot color array actually carries; a partial
+    array still counts as a color, the rest keeps the caller's default. */
+void parse_color_array(const json &color, character_json &parsed) {
+    character_color_json parsed_color;
+
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+        const json &value = color[channel];
+
+        if (!value.is_number()) {
+            continue;
+        }
+
+        parsed_color.value[channel] = static_cast<std::uint8_t>(
+            SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
+
+        parsed_color.present[channel] = true;
+    }
+
+    parsed.color = parsed_color;
+}
+
+void parse_character_expressions(const json &root, character_json &parsed) {
+    const auto expressions = root.find("expressions");
+
+    if (expressions == root.end() || !expressions->is_array()) {
+        return;
+    }
+
+    for (const json &item : *expressions) {
+        std::string name;
+        std::string sprite;
+
+        if (!item.is_object() || !json_string(item, "name", &name) ||
+            !json_string(item, "sprite", &sprite)) {
+            continue;
+        }
+
+        parsed.expressions.push_back({
+            .name = std::move(name),
+            .sprite = std::move(sprite),
+        });
+    }
+}
+
+void parse_character_presets(const json &root, character_json &parsed) {
+    const auto presets = root.find("presets");
+
+    if (presets == root.end() || !presets->is_array()) {
+        return;
+    }
+
+    for (const json &item : *presets) {
+        std::string text;
+
+        if (!item.is_object() || !json_string(item, "text", &text)) {
+            continue;
+        }
+
+        character_preset_json preset;
+        preset.text = std::move(text);
+
+        json_string(item, "name", &preset.name);
+
+        std::string voice;
+
+        if (json_string(item, "voice", &voice) && !voice.empty()) {
+            preset.voice = std::move(voice);
+        }
+
+        parsed.presets.push_back(std::move(preset));
+    }
+}
+
+void parse_character_terms(const json &root, character_json &parsed) {
+    const auto terms = root.find("terms");
+
+    if (terms == root.end() || !terms->is_array()) {
+        return;
+    }
+
+    for (const json &item : *terms) {
+        std::string source;
+        std::string target;
+
+        if (!item.is_object() || !json_string(item, "source", &source) ||
+            !json_string(item, "target", &target)) {
+            continue;
+        }
+
+        data::term term_data;
+        term_data.source = std::move(source);
+        term_data.target = std::move(target);
+        parsed.terms.push_back(std::move(term_data));
+    }
+}
 } // namespace
 
 std::optional<character_json> parse_character_json(std::string_view text) {
@@ -456,135 +642,36 @@ std::optional<character_json> parse_character_json(std::string_view text) {
 
     character_json parsed;
 
-    if (const auto name = root.find("name");
-        name != root.end() && name->is_string()) {
-        parsed.name = name->get<std::string>();
+    json_string(root, "name", &parsed.name);
+
+    const auto color = root.find("color");
+
+    if (color != root.end() && color->is_array() && color->size() == 3) {
+        parse_color_array(*color, parsed);
     }
 
-    if (const auto color = root.find("color");
-        color != root.end() && color->is_array() && color->size() == 3) {
-        character_color_json parsed_color;
+    int gender = 0;
 
-        for (std::size_t channel = 0; channel < 3; ++channel) {
-            const json &value = (*color)[channel];
-
-            if (value.is_number()) {
-                parsed_color.value[channel] = static_cast<std::uint8_t>(
-                    SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
-
-                parsed_color.present[channel] = true;
-            }
-        }
-
-        parsed.color = parsed_color;
+    if (json_int(root, "gender", &gender)) {
+        parsed.gender = static_cast<data::gender_kind>(SDL_clamp(gender, 0, 2));
     }
 
-    if (const auto gender = root.find("gender");
-        gender != root.end() && gender->is_number()) {
-        parsed.gender =
-            static_cast<data::gender_kind>(SDL_clamp(gender->get<int>(), 0, 2));
+    json_bool(root, "humanoid", &parsed.humanoid);
+
+    int language = 0;
+
+    if (json_int(root, "tts_language", &language)) {
+        parsed.speech_language = static_cast<data::tts_language>(SDL_clamp(
+            language, 0, static_cast<int>(data::tts_language::Count) - 1));
     }
 
-    if (const auto humanoid = root.find("humanoid");
-        humanoid != root.end() && humanoid->is_boolean()) {
-        parsed.humanoid = humanoid->get<bool>();
-    }
+    json_string(root, "fish_audio_voice", &parsed.fish_audio_voice);
+    json_string(root, "voice", &parsed.voice);
+    json_string(root, "persona", &parsed.persona);
 
-    if (const auto language = root.find("tts_language");
-        language != root.end() && language->is_number()) {
-        parsed.speech_language = static_cast<data::tts_language>(
-            SDL_clamp(language->get<int>(), 0,
-                      static_cast<int>(data::tts_language::Count) - 1));
-    }
-
-    if (const auto fish = root.find("fish_audio_voice");
-        fish != root.end() && fish->is_string()) {
-        parsed.fish_audio_voice = fish->get<std::string>();
-    }
-
-    if (const auto voice = root.find("voice");
-        voice != root.end() && voice->is_string()) {
-        parsed.voice = voice->get<std::string>();
-    }
-
-    if (const auto persona = root.find("persona");
-        persona != root.end() && persona->is_string()) {
-        parsed.persona = persona->get<std::string>();
-    }
-
-    if (const auto expressions = root.find("expressions");
-        expressions != root.end() && expressions->is_array()) {
-        for (const json &item : *expressions) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto name = item.find("name");
-            const auto sprite = item.find("sprite");
-
-            if (name == item.end() || !name->is_string() ||
-                sprite == item.end() || !sprite->is_string()) {
-                continue;
-            }
-
-            parsed.expressions.push_back(
-                {.name = name->get<std::string>(),
-                 .sprite = sprite->get<std::string>()});
-        }
-    }
-
-    if (const auto presets = root.find("presets");
-        presets != root.end() && presets->is_array()) {
-        for (const json &item : *presets) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto speech = item.find("text");
-
-            if (speech == item.end() || !speech->is_string()) {
-                continue;
-            }
-
-            character_preset_json preset;
-            preset.text = speech->get<std::string>();
-
-            if (const auto name = item.find("name");
-                name != item.end() && name->is_string()) {
-                preset.name = name->get<std::string>();
-            }
-
-            if (const auto voice = item.find("voice");
-                voice != item.end() && voice->is_string() &&
-                !voice->get<std::string>().empty()) {
-                preset.voice = voice->get<std::string>();
-            }
-
-            parsed.presets.push_back(std::move(preset));
-        }
-    }
-
-    if (const auto terms = root.find("terms");
-        terms != root.end() && terms->is_array()) {
-        for (const json &item : *terms) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto source = item.find("source");
-            const auto target = item.find("target");
-
-            if (source == item.end() || !source->is_string() ||
-                target == item.end() || !target->is_string()) {
-                continue;
-            }
-
-            data::term term_data;
-            term_data.source = source->get<std::string>();
-            term_data.target = target->get<std::string>();
-            parsed.terms.push_back(std::move(term_data));
-        }
-    }
+    parse_character_expressions(root, parsed);
+    parse_character_presets(root, parsed);
+    parse_character_terms(root, parsed);
 
     return parsed;
 }

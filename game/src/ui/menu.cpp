@@ -71,48 +71,70 @@ struct menu_entry {
     void (*action)(core::state &);
 };
 
-const std::array<menu_entry, 5> left_rows = {{
-    {.id = "menu-new",
-     .key = engine::i18n::key::menuNewGame,
-     .action = enter_new_game},
+const std::array<menu_entry, 5> left_rows = {
+    {
+        {
+            .id = "menu-new",
+            .key = engine::i18n::key::menuNewGame,
+            .action = enter_new_game,
+        },
 
-    {.id = "menu-join",
-     .key = engine::i18n::key::menuJoinGame,
-     .action = enter_join_game},
+        {
+            .id = "menu-join",
+            .key = engine::i18n::key::menuJoinGame,
+            .action = enter_join_game,
+        },
 
-    {.id = "menu-settings",
-     .key = engine::i18n::key::menuSettings,
-     .action = enter_settings},
+        {
+            .id = "menu-settings",
+            .key = engine::i18n::key::menuSettings,
+            .action = enter_settings,
+        },
 
-    {.id = "menu-about",
-     .key = engine::i18n::key::menuAbout,
-     .action = enter_about},
+        {
+            .id = "menu-about",
+            .key = engine::i18n::key::menuAbout,
+            .action = enter_about,
+        },
 
-    {.id = "menu-exit",
-     .key = engine::i18n::key::menuQuit,
-     .action = quit_game},
-}};
+        {
+            .id = "menu-exit",
+            .key = engine::i18n::key::menuQuit,
+            .action = quit_game,
+        },
+    },
+};
 
-const std::array<menu_entry, 4> right_rows = {{
-    {.id = "menu-characters",
-     .key = engine::i18n::key::menuCharacterEditor,
-     .action = enter_character_editor},
+const std::array<menu_entry, 4> right_rows = {
+    {
+        {
+            .id = "menu-characters",
+            .key = engine::i18n::key::menuCharacterEditor,
+            .action = enter_character_editor,
+        },
 
-    {.id = "menu-maps",
-     .key = engine::i18n::key::menuMapEditor,
-     .action = enter_map_editor},
+        {
+            .id = "menu-maps",
+            .key = engine::i18n::key::menuMapEditor,
+            .action = enter_map_editor,
+        },
 
-    {.id = "menu-script",
-     .key = engine::i18n::key::menuScriptEditor,
-     .action = enter_script_editor},
+        {
+            .id = "menu-script",
+            .key = engine::i18n::key::menuScriptEditor,
+            .action = enter_script_editor,
+        },
 
-    {.id = "menu-recordings",
-     .key = engine::i18n::key::menuRecordingManager,
-     .action = enter_recordings},
-}};
+        {
+            .id = "menu-recordings",
+            .key = engine::i18n::key::menuRecordingManager,
+            .action = enter_recordings,
+        },
+    },
+};
 
 float column_top(std::size_t count) {
-    return column_bottom - static_cast<float>(count) * button_step +
+    return column_bottom - (static_cast<float>(count) * button_step) +
            first_row_margin;
 }
 
@@ -121,10 +143,12 @@ void draw_column(core::state &game, float x, float top, const menu_entry *rows,
     frame_state &frame = game.ui->frame();
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect box{.x = x,
-                       .y = top + static_cast<float>(index) * button_step,
-                       .w = column_width,
-                       .h = button_height};
+        const rect box{
+            .x = x,
+            .y = top + (static_cast<float>(index) * button_step),
+            .w = column_width,
+            .h = button_height,
+        };
 
         engine::ui::button_style style;
         style.font_size = menu_font;
@@ -168,11 +192,12 @@ void draw_repository_link(core::state &game, std::string_view version,
     frame_state &frame = game.ui->frame();
     const float right = width - column_margin;
 
-    const rect box{.x = right - frame.text->measure(version, style) - icon_gap -
-                        icon_size,
-                   .y = version_top + (version_height - icon_size) * 0.5f,
-                   .w = icon_size,
-                   .h = icon_size};
+    const rect box{
+        .x = right - frame.text->measure(version, style) - icon_gap - icon_size,
+        .y = version_top + ((version_height - icon_size) * 0.5f),
+        .w = icon_size,
+        .h = icon_size,
+    };
 
     const engine::ui::widget_id id = widget_key("menu-github");
 
@@ -183,7 +208,7 @@ void draw_repository_link(core::state &game, std::string_view version,
 
     icon_style.tint = engine::ui::mix(engine::ui::rgb(0x6F6F7C),
                                       engine::ui::theme::body_text, state.hover)
-                          .scaled_alpha(1.0f - state.press * 0.35f);
+                          .scaled_alpha(1.0f - (state.press * 0.35f));
 
     icon_style.cover = false;
 
@@ -221,10 +246,12 @@ void draw_menu(core::state &game) {
                 right_rows.data(), std::size(right_rows));
 
     frame.text->draw(*frame.draw, version,
-                     {.x = width - column_margin - column_width,
-                      .y = version_top,
-                      .w = column_width,
-                      .h = version_height},
+                     {
+                         .x = width - column_margin - column_width,
+                         .y = version_top,
+                         .w = column_width,
+                         .h = version_height,
+                     },
                      style);
 
     draw_repository_link(game, version, width, style);

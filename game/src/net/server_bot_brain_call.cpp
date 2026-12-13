@@ -127,9 +127,10 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
     if (state.owner != nullptr) {
         tone_available =
             state.owner->voice_synthesis &&
-            assets::tts_supports_tone(
-                {.provider = state.owner->voice_backend.online.tts_provider,
-                 .model = state.owner->voice_backend.online.tts_model});
+            assets::tts_supports_tone({
+                .provider = state.owner->voice_backend.online.tts_provider,
+                .model = state.owner->voice_backend.online.tts_model,
+            });
     }
 
     std::vector<std::string> adjacent_scenes;
@@ -376,8 +377,10 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
         bot.messages.push_back(std::move(tool_message));
 
         bot_push_entry(state, bot, bot_entry_kind::ToolCall,
-                       {.speaker = std::string_view{},
-                        .text = bot_call_display_text(call)});
+                       {
+                           .speaker = std::string_view{},
+                           .text = bot_call_display_text(call),
+                       });
     }
 
     for (std::size_t index = 0; index < action.results.size(); ++index) {

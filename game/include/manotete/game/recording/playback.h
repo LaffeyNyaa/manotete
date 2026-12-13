@@ -19,7 +19,7 @@ namespace manotete::game::recording {
     the interface only swaps when the new state is ready. */
 class playback : public play::driver {
   public:
-    enum class status { Loading = 0, Ready, Failed };
+    enum class status : std::uint8_t { Loading = 0, Ready, Failed };
 
     /** Starts loading the recording; `update` collects the result. */
     playback(core::state &game, std::string directory);

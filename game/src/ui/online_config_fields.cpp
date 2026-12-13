@@ -198,7 +198,7 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
     pending->delete_all_operation = call.delete_all_operation;
 
     if (pool != nullptr && pool->submit(
-                               [pending]() {
+                               [pending] {
                                    try {
                                        run_voice_job(*pending);
                                    } catch (const std::exception &) {
@@ -221,12 +221,14 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
 
 void queue_list(core::state &game, voices value) {
     submit_voice_job(game, value,
-                     {.api_key = value.api_key,
-                      .voice_id = "",
-                      .delete_operation = false,
-                      .delete_all_operation = false,
-                      .screen = value.screen,
-                      .session = value.session},
+                     {
+                         .api_key = value.api_key,
+                         .voice_id = "",
+                         .delete_operation = false,
+                         .delete_all_operation = false,
+                         .screen = value.screen,
+                         .session = value.session,
+                     },
                      i18n::key::roomClonedVoiceListFailed);
 }
 
@@ -315,16 +317,19 @@ void sync_labels(labels value) {
 
     value.tts_providers = {
         std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope)),
-        std::string(i18n::tr(i18n::key::roomOnlineProviderFishAudio))};
+        std::string(i18n::tr(i18n::key::roomOnlineProviderFishAudio)),
+    };
 
     value.mt_providers = {
         std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope)),
-        std::string(i18n::tr(i18n::key::roomOnlineProviderTokenhub))};
+        std::string(i18n::tr(i18n::key::roomOnlineProviderTokenhub)),
+    };
 
     value.bots_providers = {
         std::string(i18n::tr(i18n::key::roomOnlineProviderDashscope)),
         std::string(i18n::tr(i18n::key::roomOnlineProviderTokenhub)),
-        std::string(i18n::tr(i18n::key::roomOnlineProviderDeepseek))};
+        std::string(i18n::tr(i18n::key::roomOnlineProviderDeepseek)),
+    };
 }
 
 form_draw draw_form(frame_state &frame, const labels &options, stage which,
@@ -350,7 +355,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     const row_boxes provider_row = split_row(content, top);
     const float model_top = top + row_gap + engine::ui::row_height;
     const row_boxes model_row = split_row(content, model_top);
-    const float key_top = top + (row_gap + engine::ui::row_height) * 2.0f;
+    const float key_top = top + ((row_gap + engine::ui::row_height) * 2.0f);
     const row_boxes key_row = split_row(content, key_top);
 
     drawn.provider_box = provider_row.control;
@@ -367,10 +372,12 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     covered.cover(value.model_open, model_control, models.size());
 
     field_label(frame,
-                {.x = provider_row.label.x,
-                 .y = top,
-                 .w = provider_row.label.w,
-                 .h = engine::ui::row_height},
+                {
+                    .x = provider_row.label.x,
+                    .y = top,
+                    .w = provider_row.label.w,
+                    .h = engine::ui::row_height,
+                },
                 i18n::tr(provider_label_key(which)), opacity);
 
     if (!providers.empty() &&
@@ -383,10 +390,12 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     }
 
     field_label(frame,
-                {.x = model_row.label.x,
-                 .y = model_top,
-                 .w = model_row.label.w,
-                 .h = engine::ui::row_height},
+                {
+                    .x = model_row.label.x,
+                    .y = model_top,
+                    .w = model_row.label.w,
+                    .h = engine::ui::row_height,
+                },
                 i18n::tr(model_label_key(which)), opacity);
 
     if (!models.empty() &&
@@ -399,10 +408,12 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     }
 
     field_label(frame,
-                {.x = key_row.label.x,
-                 .y = key_top,
-                 .w = key_row.label.w,
-                 .h = engine::ui::row_height},
+                {
+                    .x = key_row.label.x,
+                    .y = key_top,
+                    .w = key_row.label.w,
+                    .h = engine::ui::row_height,
+                },
                 i18n::tr(key_label_key(which)), opacity);
 
     const engine::ui::text_input_result typed = password_field(
@@ -428,8 +439,10 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
     form_result result;
     const int previous_provider = value.provider_index;
 
-    dropdown_state provider{.open = value.provider_open,
-                            .selected = value.provider_index};
+    dropdown_state provider{
+        .open = value.provider_open,
+        .selected = value.provider_index,
+    };
 
     result.provider_picked =
         dropdown_animated(frame, provider_id(which), provider_row.control,
@@ -448,8 +461,10 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
         return result;
     }
 
-    dropdown_state model{.open = value.model_open,
-                         .selected = value.model_index};
+    dropdown_state model{
+        .open = value.model_open,
+        .selected = value.model_index,
+    };
 
     result.model_picked =
         dropdown_animated(frame, model_id(which), model_control, models, model,
@@ -496,12 +511,14 @@ void remove(core::state &game, voices value, std::size_t index) {
     }
 
     submit_voice_job(game, value,
-                     {.api_key = value.api_key,
-                      .voice_id = value.ids[index],
-                      .delete_operation = true,
-                      .delete_all_operation = false,
-                      .screen = value.screen,
-                      .session = value.session},
+                     {
+                         .api_key = value.api_key,
+                         .voice_id = value.ids[index],
+                         .delete_operation = true,
+                         .delete_all_operation = false,
+                         .screen = value.screen,
+                         .session = value.session,
+                     },
                      i18n::key::roomClonedVoiceDeleteFailed);
 }
 
@@ -511,12 +528,14 @@ void remove_all(core::state &game, voices value) {
     }
 
     submit_voice_job(game, value,
-                     {.api_key = value.api_key,
-                      .voice_id = "",
-                      .delete_operation = true,
-                      .delete_all_operation = true,
-                      .screen = value.screen,
-                      .session = value.session},
+                     {
+                         .api_key = value.api_key,
+                         .voice_id = "",
+                         .delete_operation = true,
+                         .delete_all_operation = true,
+                         .screen = value.screen,
+                         .session = value.session,
+                     },
                      i18n::key::roomClonedVoiceDeleteFailed);
 }
 
@@ -606,7 +625,7 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
                                     text_align::Center, engine::ui::row_height);
 
     const float delete_width = frame.text->measure(delete_text, delete_style) +
-                               (voice_delete_padding + theme::stroke) * 2.0f;
+                               ((voice_delete_padding + theme::stroke) * 2.0f);
 
     const engine::ui::text_style voice_style = engine::ui::make_text_style(
         theme::small_size, theme::secondary.scaled_alpha(alpha),
@@ -620,11 +639,12 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
     std::size_t removed = SIZE_MAX;
 
     for (std::size_t index = 0; index < value.ids.size(); ++index) {
-        const rect row{.x = box.x,
-                       .y = box.y - offset +
-                            voice_row_pitch * static_cast<float>(index),
-                       .w = box.w,
-                       .h = voice_row_height};
+        const rect row{
+            .x = box.x,
+            .y = box.y - offset + (voice_row_pitch * static_cast<float>(index)),
+            .w = box.w,
+            .h = voice_row_height,
+        };
 
         if (frame.hot(row)) {
             frame.draw->fill(row, theme::control_hover.scaled_alpha(alpha));
@@ -635,10 +655,12 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
             {.x = row.x, .y = row.y, .w = row.w, .h = voice_row_height},
             voice_style);
 
-        const rect delete_box{.x = row.right() - delete_width,
-                              .y = row.y + (voice_row_height - 26.0f) * 0.5f,
-                              .w = delete_width,
-                              .h = 26.0f};
+        const rect delete_box{
+            .x = row.right() - delete_width,
+            .y = row.y + ((voice_row_height - 26.0f) * 0.5f),
+            .w = delete_width,
+            .h = 26.0f,
+        };
 
         if (engine::ui::button(frame, widget_key(names.remove, index),
                                delete_box, delete_text, style)) {

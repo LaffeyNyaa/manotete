@@ -38,10 +38,10 @@ map test_map() {
 }
 
 bot_action apply(std::string name, std::string arguments, const map &level,
-                 std::vector<std::string> expressions = {}) {
+                 const std::vector<std::string> &expressions = {}) {
     return bot_apply_tool_calls(
         {tool_call(std::move(name), std::move(arguments))}, level, 0,
-        std::move(expressions));
+        expressions);
 }
 } // namespace
 
@@ -89,8 +89,10 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
         REQUIRE(apply("do_nothing", "{}", level).noop);
 
         const bot_action composed = bot_apply_tool_calls(
-            {tool_call(move, R"({"scene":"b"})"),
-             tool_call("switch_expression", R"({"expression":"Angry"})")},
+            {
+                tool_call(move, R"({"scene":"b"})"),
+                tool_call("switch_expression", R"({"expression":"Angry"})"),
+            },
             level, 0, {"Happy", "Angry"});
 
         REQUIRE(composed.expression_index == 1);
@@ -115,10 +117,12 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
         REQUIRE(bot_thinking_budget("deepseek-chat") == 200000);
         REQUIRE(bot_context_needs_compression(chat_usage{0, 0, 200001}));
 
-        const chat_message heard{.role = "user",
-                                 .content = "hi",
-                                 .tool_call_id = {},
-                                 .tool_calls = {}};
+        const chat_message heard{
+            .role = "user",
+            .content = "hi",
+            .tool_call_id = {},
+            .tool_calls = {},
+        };
 
         REQUIRE(bot_transcript_text({heard}) == "hi");
     }

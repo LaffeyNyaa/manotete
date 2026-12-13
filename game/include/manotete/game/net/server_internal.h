@@ -15,7 +15,7 @@
 namespace manotete::game::net::server_detail {
 /** Which stage of the shared utterance pipeline stopped an utterance; only
     `Published` reached the room. */
-enum class chat_pipeline { Published = 0, Cooldown, Blocked };
+enum class chat_pipeline : std::uint8_t { Published = 0, Cooldown, Blocked };
 
 /** The utterance pipeline every speaker shares: scene cooldown, moderation,
     broadcast, role memory and synthesis. A peer the moderation or the scene
@@ -176,7 +176,7 @@ namespace manotete::game::net {
 /** What one peer's attempt to become a room member ended as; a full room
     refuses a newcomer, while a peer that is already a member is not refused
     when a computer player took the last slot in the meantime. */
-enum class join_admission { Joined = 0, AlreadyMember, Full };
+enum class join_admission : std::uint8_t { Joined = 0, AlreadyMember, Full };
 
 /** Whether the room may take one more member. Every path into the room,
     including a computer player's, consults this one rule. */

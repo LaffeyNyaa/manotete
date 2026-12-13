@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -54,13 +55,8 @@ const player *previous_member(std::span<const player> previous,
 }
 
 bool present_in(std::span<const player> members, std::uint32_t id) {
-    for (const player &member : members) {
-        if (member.info.id == id) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        members, [id](const player &member) { return member.info.id == id; });
 }
 
 /** One member the room still lists: either it just connected, or it crossed

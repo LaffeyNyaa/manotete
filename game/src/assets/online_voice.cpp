@@ -55,13 +55,8 @@ constexpr std::array tone_tags = std::to_array<std::string_view>({
 
 template <typename Range>
 bool listed(const Range &values, std::string_view value) {
-    for (const std::string_view item : values) {
-        if (item == value) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(
+        values, [value](std::string_view item) { return item == value; });
 }
 
 std::string tone_prompt(data::tts_tone tone) {
@@ -170,8 +165,10 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
             clone_max_seconds * static_cast<std::size_t>(sample.sample_rate);
 
         const std::string wav = encode_wav_pcm16(
-            sample.samples, {.sample_rate = sample.sample_rate,
-                             .max_samples = clone_max_samples});
+            sample.samples, {
+                                .sample_rate = sample.sample_rate,
+                                .max_samples = clone_max_samples,
+                            });
 
         voice_id = client.voice_create(
             config.tts_key,

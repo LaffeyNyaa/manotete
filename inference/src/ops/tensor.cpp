@@ -1,5 +1,6 @@
 #include "manotete/inference/ops/tensor.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -114,9 +115,7 @@ void softmax(float *x, int count) {
     float max = x[0];
 
     for (int i = 1; i < count; ++i) {
-        if (x[i] > max) {
-            max = x[i];
-        }
+        max = std::max(max, x[i]);
     }
 
     double sum = 0.0;
@@ -136,7 +135,7 @@ void softmax(float *x, int count) {
 void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
               float *out) {
     for (int r = 0; r < shape.rows; ++r) {
-        const float *row = inputs.x + static_cast<std::size_t>(r) * shape.dim;
+        const float *row = inputs.x + (static_cast<std::size_t>(r) * shape.dim);
         double sum = 0.0;
 
         for (int i = 0; i < shape.dim; ++i) {
@@ -145,7 +144,7 @@ void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
 
         const auto mean = static_cast<float>(sum / shape.dim);
         const float scale = 1.0f / std::sqrt(mean + shape.eps);
-        float *dst = out + static_cast<std::size_t>(r) * shape.dim;
+        float *dst = out + (static_cast<std::size_t>(r) * shape.dim);
 
         for (int i = 0; i < shape.dim; ++i) {
             dst[i] = row[i] * scale * inputs.weight[i];
@@ -156,7 +155,7 @@ void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
 void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
                 float *out) {
     for (int r = 0; r < shape.rows; ++r) {
-        const float *row = inputs.x + static_cast<std::size_t>(r) * shape.dim;
+        const float *row = inputs.x + (static_cast<std::size_t>(r) * shape.dim);
         double sum = 0.0;
 
         for (int i = 0; i < shape.dim; ++i) {
@@ -173,7 +172,7 @@ void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
 
         const auto variance = static_cast<float>(sum_sq / shape.dim);
         const float scale = 1.0f / std::sqrt(variance + shape.eps);
-        float *dst = out + static_cast<std::size_t>(r) * shape.dim;
+        float *dst = out + (static_cast<std::size_t>(r) * shape.dim);
 
         for (int i = 0; i < shape.dim; ++i) {
             const float v = row[i] - mean;
@@ -197,12 +196,12 @@ void split_heads(const float *src, const head_layout &layout, float *dst) {
 
     for (int h = 0; h < layout.n_head; ++h) {
         for (int t = 0; t < layout.seq; ++t) {
-            std::memcpy(dst + (static_cast<std::size_t>(h) * layout.seq + t) *
-                                  layout.head_dim,
-                        src + static_cast<std::size_t>(t) * hidden +
-                            static_cast<std::size_t>(h) * layout.head_dim,
-                        static_cast<std::size_t>(layout.head_dim) *
-                            sizeof(float));
+            std::memcpy(
+                dst + (((static_cast<std::size_t>(h) * layout.seq) + t) *
+                       layout.head_dim),
+                src + (static_cast<std::size_t>(t) * hidden) +
+                    (static_cast<std::size_t>(h) * layout.head_dim),
+                static_cast<std::size_t>(layout.head_dim) * sizeof(float));
         }
     }
 }
@@ -212,12 +211,12 @@ void merge_heads(const float *src, const head_layout &layout, float *dst) {
 
     for (int h = 0; h < layout.n_head; ++h) {
         for (int t = 0; t < layout.seq; ++t) {
-            std::memcpy(dst + static_cast<std::size_t>(t) * hidden +
-                            static_cast<std::size_t>(h) * layout.head_dim,
-                        src + (static_cast<std::size_t>(h) * layout.seq + t) *
-                                  layout.head_dim,
-                        static_cast<std::size_t>(layout.head_dim) *
-                            sizeof(float));
+            std::memcpy(
+                dst + (static_cast<std::size_t>(t) * hidden) +
+                    (static_cast<std::size_t>(h) * layout.head_dim),
+                src + (((static_cast<std::size_t>(h) * layout.seq) + t) *
+                       layout.head_dim),
+                static_cast<std::size_t>(layout.head_dim) * sizeof(float));
         }
     }
 }

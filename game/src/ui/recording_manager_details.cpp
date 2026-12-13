@@ -68,23 +68,28 @@ void draw_details(frame_state &frame, const rect &area,
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
     const std::array<std::string_view, 5> labels{
-        engine::i18n::tr(key::labelRoom), engine::i18n::tr(key::mapName),
+        engine::i18n::tr(key::labelRoom),
+        engine::i18n::tr(key::mapName),
         engine::i18n::tr(key::recordingStartTime),
         engine::i18n::tr(key::recordingEndTime),
-        engine::i18n::tr(key::recordingDuration)};
+        engine::i18n::tr(key::recordingDuration),
+    };
 
     const std::uint64_t total_seconds = entry.meta.duration_ms / 1000;
 
     const std::array<std::string, 5> values{
-        entry.meta.room_name, entry.meta.map_name,
-        wall_clock(entry.meta.start_ms), wall_clock(entry.meta.end_ms),
+        entry.meta.room_name,
+        entry.meta.map_name,
+        wall_clock(entry.meta.start_ms),
+        wall_clock(entry.meta.end_ms),
         engine::i18n::format(key::recordingDurationValue,
                              static_cast<int>(total_seconds / 60),
-                             static_cast<int>(total_seconds % 60))};
+                             static_cast<int>(total_seconds % 60)),
+    };
 
     for (std::size_t index = 0; index < labels.size(); ++index) {
-        const float top = area.y + static_cast<float>(index) *
-                                       (engine::ui::row_height + row_gap);
+        const float top = area.y + (static_cast<float>(index) *
+                                    (engine::ui::row_height + row_gap));
 
         const row_boxes row = split_row(area, top);
 
@@ -100,8 +105,8 @@ void draw_details(frame_state &frame, const rect &area,
     }
 
     if (entry.meta.recovered) {
-        const float top = area.y + static_cast<float>(labels.size()) *
-                                       (engine::ui::row_height + row_gap);
+        const float top = area.y + (static_cast<float>(labels.size()) *
+                                    (engine::ui::row_height + row_gap));
 
         label(frame,
               {.x = area.x, .y = top, .w = area.w, .h = recovered_height},
@@ -133,11 +138,12 @@ void draw_details_column(core::state &game, frame_state &frame,
 
     const float play_width = button_width(frame, play_label);
 
-    const rect play_box{.x = boxes.right_content.right() - play_width,
-                        .y = boxes.right_content.bottom() -
-                             engine::ui::row_height,
-                        .w = play_width,
-                        .h = engine::ui::row_height};
+    const rect play_box{
+        .x = boxes.right_content.right() - play_width,
+        .y = boxes.right_content.bottom() - engine::ui::row_height,
+        .w = play_width,
+        .h = engine::ui::row_height,
+    };
 
     const float alpha = std::clamp(state.details_fade.current, 0.0f, 1.0f);
 
@@ -152,19 +158,22 @@ void draw_details_column(core::state &game, frame_state &frame,
         const float size =
             std::min({thumbnail_size, boxes.right_content.w, available});
 
-        const rect thumbnail{.x = boxes.right_content.x,
-                             .y = boxes.right_content.y,
-                             .w = size,
-                             .h = size};
+        const rect thumbnail{
+            .x = boxes.right_content.x,
+            .y = boxes.right_content.y,
+            .w = size,
+            .h = size,
+        };
 
         draw_thumbnail(game, frame, thumbnail, thumbnail_path(entry),
                        alpha * state.thumbnail_fade.current);
 
-        const rect details{.x = boxes.right_content.x,
-                           .y = thumbnail.bottom() + thumbnail_gap,
-                           .w = boxes.right_content.w,
-                           .h =
-                               play_box.y - thumbnail_gap - thumbnail.bottom()};
+        const rect details{
+            .x = boxes.right_content.x,
+            .y = thumbnail.bottom() + thumbnail_gap,
+            .w = boxes.right_content.w,
+            .h = play_box.y - thumbnail_gap - thumbnail.bottom(),
+        };
 
         draw_details(frame, details, entry, alpha);
 

@@ -21,9 +21,9 @@ void copy_term_text(std::span<char> destination, const std::string &text) {
     destination[length] = '\0';
 }
 
-void log_trampoline(void *, manotete_log_level level, manotete_log_stage stage,
-                    std::int64_t first, std::int64_t second, std::int64_t third,
-                    const char *text) {
+void log_trampoline([[maybe_unused]] void *userdata, manotete_log_level level,
+                    manotete_log_stage stage, std::int64_t first,
+                    std::int64_t second, std::int64_t third, const char *text) {
     forward_log(level, stage, first, second, third, text);
 }
 
@@ -45,7 +45,7 @@ std::string locate(const char *relative) {
         return {};
     }
 
-    const std::string candidate = platform::file::join(base, relative);
+    std::string candidate = platform::file::join(base, relative);
 
     if (!platform::file::exists(candidate)) {
         return {};

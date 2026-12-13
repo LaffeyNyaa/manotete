@@ -8,7 +8,7 @@
 
 namespace manotete::engine::network {
 /** Kinds of events reported by host::poll. */
-enum class event_kind {
+enum class event_kind : std::uint8_t {
     Connected,
     Disconnected,
     Receive,

@@ -72,7 +72,7 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
     message->sample_rate = sample_rate;
     message->frame_count = frame_count;
     message->utterance = utterance;
-    message->flags = last ? voice_flag_last : 0U;
+    message->flags = last ? voice_flag_last : 0u;
 
     if (payload > 0) {
         std::memcpy(buffer.data() + sizeof(message_voice), samples.data(),
@@ -149,14 +149,14 @@ server_state::server_state(manotete::game::net::session &session_in,
 }
 
 void server_state::send(std::uint32_t peer, msg type, const void *data,
-                        std::size_t size) {
+                        std::size_t size) const {
     owner->server->send(
         {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
         0);
 }
 
 void server_state::send_bulk(std::uint32_t peer, msg type, const void *data,
-                             std::size_t size) {
+                             std::size_t size) const {
     owner->server->send(
         {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
         1);
@@ -197,46 +197,37 @@ void client_disconnected(server_state &state, std::uint32_t peer_id) {
     }
 }
 
-void update(server_state &state) {
-    session &session_data = *state.owner;
-    const std::uint64_t now = SDL_GetTicks();
-
-    if (session_data.voice) {
-        assets::voice_chunk chunk;
-
-        while (session_data.voice->poll(chunk)) {
-            const std::span<const std::int16_t> pcm(chunk.samples);
-
-            broadcast_voice(state, chunk.speaker, chunk.scene,
-                            chunk.sample_rate, pcm, chunk.frame_count,
-                            chunk.utterance, chunk.last);
-        }
-
-        assets::voice_status_event status;
-
-        while (session_data.voice->poll_status(status)) {
-            broadcast_voice_status(state, status);
-        }
+namespace {
+void pump_voice_streams(server_state &state, session &session_data) {
+    if (!session_data.voice) {
+        return;
     }
 
-    server_detail::update_preset_voices(state);
+    assets::voice_chunk chunk;
 
-    for (server_peer &peer : state.peers) {
-        if (peer.disconnect_at != 0 && now >= peer.disconnect_at) {
-            session_data.server->disconnect(peer.id);
-        }
+    while (session_data.voice->poll(chunk)) {
+        const std::span<const std::int16_t> pcm(chunk.samples);
+
+        broadcast_voice(state, chunk.speaker, chunk.scene, chunk.sample_rate,
+                        pcm, chunk.frame_count, chunk.utterance, chunk.last);
     }
 
-    /** A running playback owns the room's music, so the playlist neither
-        advances nor starts a track under it. */
-    if (state.room_open && !state.script_playback.active) {
-        advance_room_music(state);
+    assets::voice_status_event status;
+
+    while (session_data.voice->poll_status(status)) {
+        broadcast_voice_status(state, status);
+    }
+}
+
+/** A cached file only serves the room once the store verified its bytes on
+    a worker, so a verified blob is picked up here. */
+void pick_up_verified_resources(server_state &state, session &session_data) {
+    if (session_data.resources == nullptr) {
+        return;
     }
 
-    /** A cached file only serves the room once the store verified its bytes on
-        a worker, so a verified blob is picked up here. */
     for (server_resource &resource : state.resources) {
-        if (resource.available || session_data.resources == nullptr) {
+        if (resource.available) {
             continue;
         }
 
@@ -252,6 +243,52 @@ void update(server_state &state) {
 
         state.announce_available(resource);
     }
+}
+
+void ping_peer(server_state &state, server_peer &peer, std::uint64_t now) {
+    if (peer.ping_sent != 0) {
+        /** A connection that never answers its heartbeat is a zombie:
+            it would keep its slot and its transfers forever, so the
+            room drops it the same way a failed handshake is dropped. */
+        if (now - peer.ping_sent > server_ping_timeout_ms) {
+            peer.disconnect_at = now + server_kick_delay_ms;
+
+            engine::core::log_warning(engine::i18n::key::logPeerTimedOut,
+                                      static_cast<unsigned long long>(peer.id));
+        }
+
+        return;
+    }
+
+    message_ping ping{};
+    ping.token = static_cast<std::uint32_t>(now);
+    peer.ping_token = ping.token;
+    peer.ping_sent = now;
+    state.send(peer.id, msg::Ping, &ping, sizeof(ping));
+}
+} // namespace
+
+void update(server_state &state) {
+    session &session_data = *state.owner;
+    const std::uint64_t now = SDL_GetTicks();
+
+    pump_voice_streams(state, session_data);
+
+    server_detail::update_preset_voices(state);
+
+    for (server_peer &peer : state.peers) {
+        if (peer.disconnect_at != 0 && now >= peer.disconnect_at) {
+            session_data.server->disconnect(peer.id);
+        }
+    }
+
+    /** A running playback owns the room's music, so the playlist neither
+        advances nor starts a track under it. */
+    if (state.room_open && !state.script_playback.active) {
+        advance_room_music(state);
+    }
+
+    pick_up_verified_resources(state, session_data);
 
     state.service_uploads();
     state.collect_reads();
@@ -291,30 +328,9 @@ void update(server_state &state) {
         state.ping_ticks = now;
 
         for (server_peer &peer : state.peers) {
-            if (!holds_slot(peer)) {
-                continue;
+            if (holds_slot(peer)) {
+                ping_peer(state, peer, now);
             }
-
-            if (peer.ping_sent != 0) {
-                /** A connection that never answers its heartbeat is a zombie:
-                    it would keep its slot and its transfers forever, so the
-                    room drops it the same way a failed handshake is dropped. */
-                if (now - peer.ping_sent > server_ping_timeout_ms) {
-                    peer.disconnect_at = now + server_kick_delay_ms;
-
-                    engine::core::log_warning(
-                        engine::i18n::key::logPeerTimedOut,
-                        static_cast<unsigned long long>(peer.id));
-                }
-
-                continue;
-            }
-
-            message_ping ping{};
-            ping.token = static_cast<std::uint32_t>(now);
-            peer.ping_token = ping.token;
-            peer.ping_sent = now;
-            state.send(peer.id, msg::Ping, &ping, sizeof(ping));
         }
     }
 }
@@ -429,9 +445,10 @@ message_room_state room_snapshot(const session &session_data,
 
     const bool tone_online =
         session_data.voice_synthesis &&
-        assets::tts_supports_tone(
-            {.provider = session_data.voice_backend.online.tts_provider,
-             .model = session_data.voice_backend.online.tts_model});
+        assets::tts_supports_tone({
+            .provider = session_data.voice_backend.online.tts_provider,
+            .model = session_data.voice_backend.online.tts_model,
+        });
 
     room.voice_tone = tone_online ? 1 : 0;
 

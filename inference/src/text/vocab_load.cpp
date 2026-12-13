@@ -185,10 +185,11 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
                          : token_attr_normal;
 
         vocab_table_insert(
-            state,
-            token_entry{.text = token.text.data(),
-                        .length = static_cast<std::uint32_t>(token.text.size()),
-                        .id = static_cast<std::uint32_t>(i)});
+            state, token_entry{
+                       .text = token.text.data(),
+                       .length = static_cast<std::uint32_t>(token.text.size()),
+                       .id = static_cast<std::uint32_t>(i),
+                   });
     }
 
     state.merge_table.resize(table_capacity_for(merges->size()));
@@ -206,19 +207,20 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
             continue;
         }
 
-        merge_table_insert(
-            state,
-            merge_pair{.left = merge.data(),
-                       .left_length = separator,
-                       .right = merge.data() + separator + 1,
-                       .right_length = merge.size() - separator - 1},
-            static_cast<std::int32_t>(i));
+        merge_table_insert(state,
+                           merge_pair{
+                               .left = merge.data(),
+                               .left_length = separator,
+                               .right = merge.data() + separator + 1,
+                               .right_length = merge.size() - separator - 1,
+                           },
+                           static_cast<std::int32_t>(i));
     }
 
     for (std::uint32_t i = 0; i < state.vocab_size; i++) {
-        if (state.tokens[i].attr &
-            (token_attr_control | token_attr_user_defined |
-             token_attr_unknown)) {
+        if ((state.tokens[i].attr &
+             (token_attr_control | token_attr_user_defined |
+              token_attr_unknown)) != 0) {
             state.special_ids.push_back(i);
         }
     }

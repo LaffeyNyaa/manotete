@@ -339,9 +339,7 @@ void apply_event(play::room &target, const event &value,
 
 void apply_events_up_to(play::room &target, const replay_source &source,
                         std::uint64_t time_ms, replay_cursor &cursor) {
-    if (cursor.next_event > source.events.size()) {
-        cursor.next_event = source.events.size();
-    }
+    cursor.next_event = std::min(cursor.next_event, source.events.size());
 
     while (cursor.next_event < source.events.size() &&
            source.events[cursor.next_event].time_ms <= time_ms) {
@@ -428,7 +426,7 @@ engine::media::clip trim_voice(const engine::media::clip &clip,
     const auto rate = static_cast<std::uint64_t>(clip.sample_rate);
 
     const std::uint64_t frames =
-        from_ms / 1000 * rate + from_ms % 1000 * rate / 1000;
+        (from_ms / 1000 * rate) + (from_ms % 1000 * rate / 1000);
 
     if (frames >= clip.samples.size()) {
         return engine::media::clip{};

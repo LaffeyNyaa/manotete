@@ -48,12 +48,12 @@ float left_content_height(core::state &game) {
     const data::script_line *line = selected_line(game);
     const std::size_t actors = line == nullptr ? 0 : line->actors.size();
 
-    return props_margin_top + prop_rows * row_height +
-           (prop_rows - 1.0f) * prop_row_gap + props_margin_bottom +
+    return props_margin_top + (prop_rows * row_height) +
+           ((prop_rows - 1.0f) * prop_row_gap) + props_margin_bottom +
            text_label_height + text_label_gap + text_area_height +
            props_margin_bottom + section_margin_top + section_line_height +
            section_margin_bottom +
-           static_cast<float>(actors) * actor_card_band_height();
+           (static_cast<float>(actors) * actor_card_band_height());
 }
 
 /** The music labels of the script's bound map, shared with the popup and
@@ -224,10 +224,14 @@ props_row props_row_boxes(const rect &content, float y) {
 
     return {
         .label = {.x = content.x, .y = y, .w = label_column, .h = row_height},
-        .box = {.x = dropdown_x,
+        .box =
+            {
+                .x = dropdown_x,
                 .y = y,
                 .w = content.right() - dropdown_x,
-                .h = row_height}};
+                .h = row_height,
+            },
+    };
 }
 
 /** The scene music row; picking a track also plays it so the editor previews
@@ -264,9 +268,11 @@ void draw_music_row(core::state &game, frame_state &frame, script_state &state,
             play_line_music(game, state, map, current);
         },
         true, true,
-        {.pad_left = 10.0f,
-         .pad_right = 26.0f,
-         .arrow_right = arrow_margin_tight},
+        {
+            .pad_left = 10.0f,
+            .pad_right = 26.0f,
+            .arrow_right = arrow_margin_tight,
+        },
         &state.dropdown_area);
 
     if (!was && state.music_open) {
@@ -305,9 +311,11 @@ void draw_scene_row(core::state &game, frame_state &frame, script_state &state,
             save_script(game);
         },
         scene_pickable, true,
-        {.pad_left = 10.0f,
-         .pad_right = 26.0f,
-         .arrow_right = arrow_margin_tight},
+        {
+            .pad_left = 10.0f,
+            .pad_right = 26.0f,
+            .arrow_right = arrow_margin_tight,
+        },
         &state.dropdown_area);
 
     if (!was && state.scene_open) {
@@ -349,9 +357,11 @@ void draw_speaker_row(core::state &game, frame_state &frame,
             save_script(game);
         },
         true, true,
-        {.pad_left = 10.0f,
-         .pad_right = 26.0f,
-         .arrow_right = arrow_margin_tight},
+        {
+            .pad_left = 10.0f,
+            .pad_right = 26.0f,
+            .arrow_right = arrow_margin_tight,
+        },
         &state.dropdown_area);
 
     if (!was && state.speaker_open) {
@@ -373,7 +383,11 @@ void draw_dialogue_text_row(core::state &game, frame_state &frame,
     y += text_label_height + text_label_gap;
 
     const rect area{
-        .x = content.x, .y = y, .w = content.w, .h = text_area_height};
+        .x = content.x,
+        .y = y,
+        .w = content.w,
+        .h = text_area_height,
+    };
 
     const bool enabled = line != nullptr && !state.preview_active;
 
@@ -429,18 +443,22 @@ void draw_left_column(core::state &game, frame_state &frame,
 
     const float reserved = add_actor_band_height();
 
-    const rect scroll_view{.x = view.x,
-                           .y = view.y,
-                           .w = view.w,
-                           .h = std::max(0.0f, view.h - reserved)};
+    const rect scroll_view{
+        .x = view.x,
+        .y = view.y,
+        .w = view.w,
+        .h = std::max(0.0f, view.h - reserved),
+    };
 
     const float height = panel_padding_y + left_content_height(game);
     const float gutter = height > scroll_view.h ? scroll_gutter : 0.0f;
 
-    const rect content{.x = scroll_view.x + panel_padding_x,
-                       .y = scroll_view.y + panel_padding_y,
-                       .w = scroll_view.w - panel_padding_x * 2.0f - gutter,
-                       .h = 0.0f};
+    const rect content{
+        .x = scroll_view.x + panel_padding_x,
+        .y = scroll_view.y + panel_padding_y,
+        .w = scroll_view.w - (panel_padding_x * 2.0f) - gutter,
+        .h = 0.0f,
+    };
 
     const float offset = scroll_area(frame, widget_key("script-left-scroll"),
                                      scroll_view, height);

@@ -71,10 +71,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
         const auto dp_width = static_cast<float>(frame.dp_width);
         const auto dp_height = static_cast<float>(frame.dp_height);
 
-        const rect panel{.x = (dp_width - fields::voice_panel_width) * 0.5f,
-                         .y = (dp_height - height) * 0.5f,
-                         .w = fields::voice_panel_width,
-                         .h = height};
+        const rect panel{
+            .x = (dp_width - fields::voice_panel_width) * 0.5f,
+            .y = (dp_height - height) * 0.5f,
+            .w = fields::voice_panel_width,
+            .h = height,
+        };
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
@@ -89,7 +91,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         const float delete_all_width =
             frame.text->measure(delete_all_text, delete_all_style) +
-            (fields::voice_delete_padding + theme::stroke) * 2.0f;
+            ((fields::voice_delete_padding + theme::stroke) * 2.0f);
 
         button_style delete_all_button;
         delete_all_button.danger = true;
@@ -102,19 +104,23 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         if (engine::ui::button(frame, widget_key("roomVoiceDeleteAll"),
 
-                               {.x = content.right() - delete_all_width,
-                                .y = title_y,
-                                .w = delete_all_width,
-                                .h = dialog_title_height},
+                               {
+                                   .x = content.right() - delete_all_width,
+                                   .y = title_y,
+                                   .w = delete_all_width,
+                                   .h = dialog_title_height,
+                               },
 
                                delete_all_text, delete_all_button)) {
             voices.confirm_open = true;
         }
 
-        const rect list_box{.x = content.x,
-                            .y = content.y + fields::voice_list_gap,
-                            .w = content.w,
-                            .h = list_height};
+        const rect list_box{
+            .x = content.x,
+            .y = content.y + fields::voice_list_gap,
+            .w = content.w,
+            .h = list_height,
+        };
 
         const bool new_game =
             screen == online_api_dialog::new_game_voices_screen;
@@ -122,15 +128,19 @@ void draw_voices_window(frame_state &frame, core::state &game,
         fields::draw_voice_list(
             frame, game, voice_fields,
 
-            {.scroll = new_game ? "new-voice-rows" : "script-voice-rows",
-             .remove = new_game ? "new-voice-delete" : "script-voice-delete"},
+            {
+                .scroll = new_game ? "new-voice-rows" : "script-voice-rows",
+                .remove = new_game ? "new-voice-delete" : "script-voice-delete",
+            },
 
             list_box, opacity);
 
-        const rect footer{.x = content.x,
-                          .y = list_box.bottom() + fields::footer_gap,
-                          .w = content.w,
-                          .h = theme::modal_footer_height};
+        const rect footer{
+            .x = content.x,
+            .y = list_box.bottom() + fields::footer_gap,
+            .w = content.w,
+            .h = theme::modal_footer_height,
+        };
 
         const std::string_view cancel_text = i18n::tr(i18n::key::commonCancel);
 
@@ -140,7 +150,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         const float cancel_width =
             frame.text->measure(cancel_text, cancel_style) +
-            (fields::voice_cancel_padding + theme::stroke) * 2.0f;
+            ((fields::voice_cancel_padding + theme::stroke) * 2.0f);
 
         button_style cancel_button;
         cancel_button.font_size = theme::small_size;
@@ -148,10 +158,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         if (engine::ui::button(frame, widget_key("voice-cancel"),
 
-                               {.x = footer.right() - cancel_width,
-                                .y = footer.y,
-                                .w = cancel_width,
-                                .h = footer.h},
+                               {
+                                   .x = footer.right() - cancel_width,
+                                   .y = footer.y,
+                                   .w = cancel_width,
+                                   .h = footer.h,
+                               },
 
                                cancel_text, cancel_button)) {
             begin_close(voices);

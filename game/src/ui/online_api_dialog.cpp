@@ -20,21 +20,25 @@ constexpr float fade_speed = 8.0f;
 /** Advances the fade of one modal towards what its open and closing flags ask
     for. */
 void advance(frame_state &frame, online_config_modal &modal) {
-    frame.approach(
-        modal.fade,
-        engine::ui::glide{.target = modal.closing || !modal.open ? 0.0f : 1.0f,
-                          .speed = fade_speed});
+    frame.approach(modal.fade,
+                   engine::ui::glide{
+                       .target = modal.closing || !modal.open ? 0.0f : 1.0f,
+                       .speed = fade_speed,
+                   });
 }
 
 void advance(frame_state &frame, online_voices_modal &modal) {
-    frame.approach(
-        modal.fade,
-        engine::ui::glide{.target = modal.closing || !modal.open ? 0.0f : 1.0f,
-                          .speed = fade_speed});
+    frame.approach(modal.fade,
+                   engine::ui::glide{
+                       .target = modal.closing || !modal.open ? 0.0f : 1.0f,
+                       .speed = fade_speed,
+                   });
 
     frame.approach(modal.confirm_fade,
-                   engine::ui::glide{.target = modal.confirm_open ? 1.0f : 0.0f,
-                                     .speed = fade_speed});
+                   engine::ui::glide{
+                       .target = modal.confirm_open ? 1.0f : 0.0f,
+                       .speed = fade_speed,
+                   });
 }
 
 /** Releases the state a configuration modal held once its fade out ended;
@@ -102,11 +106,13 @@ const online_config_modal &config_modal(const online_api_state &state,
 
 online_config_fields::voices voices_of(online_api_state &state,
                                        std::string_view screen) {
-    return {.ids = state.voices.ids,
-            .jobs = state.voices.jobs,
-            .api_key = state.voices.api_key,
-            .screen = screen,
-            .session = state.voices.session};
+    return {
+        .ids = state.voices.ids,
+        .jobs = state.voices.jobs,
+        .api_key = state.voices.api_key,
+        .screen = screen,
+        .session = state.voices.session,
+    };
 }
 
 bool settled(const online_config_modal &modal) {

@@ -54,7 +54,7 @@ struct job_ticket {
 
 /** One finished worker job the journal still has to collect. */
 struct worker_result {
-    enum class kind { Flush, Voice };
+    enum class kind : std::uint8_t { Flush, Voice };
 
     kind type = kind::Flush;
     bool ok = false;
@@ -107,7 +107,7 @@ struct capture_journal::impl {
                     const settle_guard guard{.owner = this, .ticket = ticket};
                     work();
                 },
-                [this, ticket]() {
+                [this, ticket] {
                     if (!ticket->settled.load(std::memory_order_acquire)) {
                         report_failure(localized(keys::errSaveFailed));
                     }
@@ -137,7 +137,7 @@ struct capture_journal::impl {
             characters_in_flight = true;
         }
 
-        if (submit([this]() { write_characters(); })) {
+        if (submit([this] { write_characters(); })) {
             return;
         }
 
@@ -148,6 +148,59 @@ struct capture_journal::impl {
         }
 
         report_failure(localized(keys::packageErrorSave));
+    }
+
+    /** Writes the batch until one definition fails, returning the count that
+        landed and setting the error text to report. */
+    std::size_t write_batch(const std::vector<character_definition> &batch,
+                            std::string &failure) const {
+        std::size_t written = 0;
+
+        for (; written < batch.size(); ++written) {
+            std::string error;
+
+            if (append_character_definition(directory, batch[written], error)) {
+                continue;
+            }
+
+            failure = error.empty() ? localized(keys::packageErrorSave)
+                                    : std::move(error);
+
+            break;
+        }
+
+        return written;
+    }
+
+    /** Re-queues the unwritten batch tail ahead of anything appended while it
+        was in flight; an exhausted run drops the queue instead. */
+    void requeue_characters(const std::vector<character_definition> &batch,
+                            std::size_t written, bool exhausted) {
+        const std::scoped_lock lock(characters_mutex);
+
+        if (exhausted) {
+            pending_characters.clear();
+        } else {
+            std::vector<character_definition> remainder;
+
+            remainder.reserve(batch.size() - written +
+                              pending_characters.size());
+
+            remainder.insert(
+                remainder.end(),
+                std::make_move_iterator(batch.begin() +
+                                        static_cast<std::ptrdiff_t>(written)),
+                std::make_move_iterator(batch.end()));
+
+            remainder.insert(
+                remainder.end(),
+                std::make_move_iterator(pending_characters.begin()),
+                std::make_move_iterator(pending_characters.end()));
+
+            pending_characters = std::move(remainder);
+        }
+
+        characters_in_flight = false;
     }
 
     /** Writes queued definitions in capture order. An unwritten batch stays
@@ -170,22 +223,8 @@ struct capture_journal::impl {
                 }
             }
 
-            std::size_t written = 0;
             std::string failure;
-
-            for (; written < batch.size(); ++written) {
-                std::string error;
-
-                if (append_character_definition(directory, batch[written],
-                                                error)) {
-                    continue;
-                }
-
-                failure = error.empty() ? localized(keys::packageErrorSave)
-                                        : std::move(error);
-
-                break;
-            }
+            const std::size_t written = write_batch(batch, failure);
 
             if (written == batch.size()) {
                 character_attempts = 0;
@@ -195,33 +234,7 @@ struct capture_journal::impl {
             const bool exhausted =
                 ++character_attempts >= max_character_write_attempts;
 
-            {
-                const std::scoped_lock lock(characters_mutex);
-
-                if (exhausted) {
-                    pending_characters.clear();
-                } else {
-                    std::vector<character_definition> remainder;
-
-                    remainder.reserve(batch.size() - written +
-                                      pending_characters.size());
-
-                    remainder.insert(remainder.end(),
-                                     std::make_move_iterator(
-                                         batch.begin() +
-                                         static_cast<std::ptrdiff_t>(written)),
-                                     std::make_move_iterator(batch.end()));
-
-                    remainder.insert(
-                        remainder.end(),
-                        std::make_move_iterator(pending_characters.begin()),
-                        std::make_move_iterator(pending_characters.end()));
-
-                    pending_characters = std::move(remainder);
-                }
-
-                characters_in_flight = false;
-            }
+            requeue_characters(batch, written, exhausted);
 
             if (exhausted) {
                 character_attempts = 0;
@@ -234,7 +247,7 @@ struct capture_journal::impl {
 
     void push(event value) {
         value.time_ms = next_time(value.time_ms);
-        pending_bytes += push_line(pending, std::move(value));
+        pending_bytes += push_line(pending, value);
 
         if (!flush_in_flight && (pending.size() >= max_pending_events ||
                                  pending_bytes >= max_pending_bytes)) {
@@ -244,7 +257,7 @@ struct capture_journal::impl {
 
     void push_seed(event value) {
         value.time_ms = 0;
-        pending_bytes += push_line(pending, std::move(value));
+        pending_bytes += push_line(pending, value);
     }
 
     void push_voice(encoded_voice value) {
@@ -296,7 +309,7 @@ struct capture_journal::impl {
 
         finish_requested.store(true, std::memory_order_release);
 
-        if (!submit([]() {})) {
+        if (!submit([] {})) {
             maybe_finalize();
         }
     }
@@ -308,7 +321,7 @@ struct capture_journal::impl {
     bool wait_finished(std::chrono::milliseconds timeout) const {
         std::unique_lock<std::mutex> lock(wait_mutex);
 
-        return wait_condition.wait_for(lock, timeout, [this]() {
+        return wait_condition.wait_for(lock, timeout, [this] {
             return finished_flag.load(std::memory_order_acquire);
         });
     }
@@ -324,7 +337,8 @@ struct capture_journal::impl {
     }
 
     /** Encodes one event line and appends it, returning its byte size. */
-    std::size_t push_line(std::vector<journal_line> &out, event value) {
+    static std::size_t push_line(std::vector<journal_line> &out,
+                                 const event &value) {
         const std::uint64_t time_ms = value.time_ms;
         std::string line = encode_event(value);
         const std::size_t size = line.size();
@@ -359,7 +373,7 @@ struct capture_journal::impl {
             value.time_ms = next_time(result.time_ms);
             value.kind = event_kind::Voice;
             value.voice = std::move(result.voice);
-            pending_bytes += push_line(out, std::move(value));
+            pending_bytes += push_line(out, value);
         }
     }
 
@@ -376,7 +390,7 @@ struct capture_journal::impl {
         pending.clear();
         pending_bytes = 0;
 
-        if (submit([this, snapshot]() {
+        if (submit([this, snapshot] {
                 std::vector<std::string> lines;
                 lines.reserve(snapshot->size());
 

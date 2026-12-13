@@ -107,10 +107,12 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
         text_align::Left, engine::ui::row_height);
 
     frame.text->draw(*frame.draw, counts,
-                     {.x = details.x,
-                      .y = next,
-                      .w = details.w,
-                      .h = engine::ui::row_height},
+                     {
+                         .x = details.x,
+                         .y = next,
+                         .w = details.w,
+                         .h = engine::ui::row_height,
+                     },
                      counts_style);
 
     next += engine::ui::row_height + script_row_gap;
@@ -127,10 +129,12 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
         engine::ui::row_height);
 
     frame.text->draw(*frame.draw, status,
-                     {.x = details.x,
-                      .y = next,
-                      .w = details.w,
-                      .h = engine::ui::row_height},
+                     {
+                         .x = details.x,
+                         .y = next,
+                         .w = details.w,
+                         .h = engine::ui::row_height,
+                     },
                      status_style);
 
     return next + engine::ui::row_height + script_pane_gap;
@@ -149,10 +153,12 @@ void draw_script_teleport(frame_state &frame, play_state &state,
         {.x = details.x, .y = top, .w = details.w, .h = engine::ui::row_height},
         engine::i18n::tr(key::playScriptTeleport), opacity);
 
-    const rect teleport_control{.x = details.x,
-                                .y = top + engine::ui::row_height,
-                                .w = details.w,
-                                .h = engine::ui::row_height};
+    const rect teleport_control{
+        .x = details.x,
+        .y = top + engine::ui::row_height,
+        .w = details.w,
+        .h = engine::ui::row_height,
+    };
 
     dropdown_state teleport_dropdown;
 
@@ -242,30 +248,37 @@ void draw_script_details_pane(frame_state &frame, play_state &state,
     const rect pane_inner = pane.inset(bots_text_padding);
 
     label(frame,
-          {.x = pane_inner.x,
-           .y = pane_inner.y,
-           .w = pane_inner.w,
-           .h = section_height},
+          {
+              .x = pane_inner.x,
+              .y = pane_inner.y,
+              .w = pane_inner.w,
+              .h = section_height,
+          },
           engine::i18n::tr(key::playScriptDetails), theme::body_size,
           theme::secondary.scaled_alpha(opacity), text_align::Left);
 
-    const rect pane_body{.x = pane_inner.x,
-                         .y = pane_inner.y + section_height + row_gap,
-                         .w = pane_inner.w,
-                         .h = pane_inner.bottom() - section_height - row_gap -
-                              pane_inner.y};
+    const rect pane_body{
+        .x = pane_inner.x,
+        .y = pane_inner.y + section_height + row_gap,
+        .w = pane_inner.w,
+        .h = pane_inner.bottom() - section_height - row_gap - pane_inner.y,
+    };
 
     const float action_height = 56.0f;
 
-    const rect action_box{.x = pane_body.x,
-                          .y = pane_body.bottom() - action_height,
-                          .w = pane_body.w,
-                          .h = action_height};
+    const rect action_box{
+        .x = pane_body.x,
+        .y = pane_body.bottom() - action_height,
+        .w = pane_body.w,
+        .h = action_height,
+    };
 
-    const rect details{.x = pane_body.x,
-                       .y = pane_body.y,
-                       .w = pane_body.w,
-                       .h = action_box.y - script_pane_gap - pane_body.y};
+    const rect details{
+        .x = pane_body.x,
+        .y = pane_body.y,
+        .w = pane_body.w,
+        .h = action_box.y - script_pane_gap - pane_body.y,
+    };
 
     const float details_top =
         draw_script_details_lines(frame, state, selected, playing, details,

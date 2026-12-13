@@ -26,7 +26,7 @@ using manotete::tests::write_file;
 
 TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
     const temp_dir user_temp;
-    const std::string user_dir = user_temp.path();
+    const std::string &user_dir = user_temp.path();
 
     SECTION("trimming and folding ignore ASCII case and space") {
         REQUIRE(name_trim("  Yuki\t") == "Yuki");
@@ -39,10 +39,12 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
 
         REQUIRE(name_usable("中文 地图"));
 
-        for (const auto &[input, expected] : {std::pair{"  Yuki  ", "Yuki"},
-                                              {"a/b\\c", "a_b_c"},
-                                              {"tail. . .", "tail"},
-                                              {"CON", "CON_"}}) {
+        for (const auto &[input, expected] : {
+                 std::pair{"  Yuki  ", "Yuki"},
+                 {"a/b\\c", "a_b_c"},
+                 {"tail. . .", "tail"},
+                 {"CON", "CON_"},
+             }) {
             REQUIRE(name_repair(input, "fallback") == expected);
         }
     }

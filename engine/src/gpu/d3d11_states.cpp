@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
@@ -35,40 +36,53 @@ UINT texel_bytes(texture_format format) {
     return format == texture_format::R8 ? 1u : 4u;
 }
 
-const std::array<vertex, 4> warmup_vertices = {{
-    {.x = 0.0f,
-     .y = 0.0f,
-     .u = 0.0f,
-     .v = 0.0f,
-     .rgba = {255, 255, 255, 0},
-     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-     .stroke = 0.0f},
-    {.x = 800.0f,
-     .y = 0.0f,
-     .u = 1.0f,
-     .v = 0.0f,
-     .rgba = {255, 255, 255, 0},
-     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-     .stroke = 0.0f},
-    {.x = 800.0f,
-     .y = 600.0f,
-     .u = 1.0f,
-     .v = 1.0f,
-     .rgba = {255, 255, 255, 0},
-     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-     .stroke = 0.0f},
-    {.x = 0.0f,
-     .y = 600.0f,
-     .u = 0.0f,
-     .v = 1.0f,
-     .rgba = {255, 255, 255, 0},
-     .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-     .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-     .stroke = 0.0f},
-}};
+const std::array<vertex, 4> warmup_vertices = {
+    {
+        {
+            .x = 0.0f,
+            .y = 0.0f,
+            .u = 0.0f,
+            .v = 0.0f,
+            .rgba = {255, 255, 255, 0},
+            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+            .stroke = 0.0f,
+        },
+
+        {
+            .x = 800.0f,
+            .y = 0.0f,
+            .u = 1.0f,
+            .v = 0.0f,
+            .rgba = {255, 255, 255, 0},
+            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+            .stroke = 0.0f,
+        },
+
+        {
+            .x = 800.0f,
+            .y = 600.0f,
+            .u = 1.0f,
+            .v = 1.0f,
+            .rgba = {255, 255, 255, 0},
+            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+            .stroke = 0.0f,
+        },
+
+        {
+            .x = 0.0f,
+            .y = 600.0f,
+            .u = 0.0f,
+            .v = 1.0f,
+            .rgba = {255, 255, 255, 0},
+            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
+            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
+            .stroke = 0.0f,
+        },
+    },
+};
 
 constexpr std::array<std::uint32_t, 6> warmup_indices = {0, 1, 2, 0, 2, 3};
 } // namespace
@@ -99,28 +113,31 @@ struct d3d11_states::impl {
     bool clip_set = false;
     bool text_mode = false;
 
-    ID3D11DepthStencilState *create_depth_state();
+    [[nodiscard]] ID3D11DepthStencilState *create_depth_state() const;
 
     bool ensure_buffer(ID3D11Buffer **buffer, std::size_t *capacity,
-                       std::size_t bytes, D3D11_BIND_FLAG bind_flags);
+                       std::size_t bytes, D3D11_BIND_FLAG bind_flags) const;
 
-    void update_uniforms(ID3D11Buffer *buffer, const float *values);
+    void update_uniforms(ID3D11Buffer *buffer, const float *values) const;
 
     void upload_fragment_uniforms() {
-        const std::array<float, 8> values = {clip_rect[0],
-                                             clip_rect[1],
-                                             clip_rect[2],
-                                             clip_rect[3],
-                                             text_mode ? 1.0f : 0.0f,
-                                             0.0f,
-                                             0.0f,
-                                             0.0f};
+        const std::array<float, 8> values = {
+            clip_rect[0],
+            clip_rect[1],
+            clip_rect[2],
+            clip_rect[3],
+            text_mode ? 1.0f : 0.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+        };
 
         update_uniforms(fragment_uniforms, values.data());
     }
 };
 
-ID3D11DepthStencilState *d3d11_states::impl::create_depth_state() {
+[[nodiscard]] ID3D11DepthStencilState *
+d3d11_states::impl::create_depth_state() const {
     D3D11_DEPTH_STENCIL_DESC description{
         .DepthEnable = FALSE,
         .DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO,
@@ -129,15 +146,22 @@ ID3D11DepthStencilState *d3d11_states::impl::create_depth_state() {
         .StencilReadMask = 0,
         .StencilWriteMask = 0,
 
-        .FrontFace = {.StencilFailOp = D3D11_STENCIL_OP_KEEP,
-                      .StencilDepthFailOp = D3D11_STENCIL_OP_KEEP,
-                      .StencilPassOp = D3D11_STENCIL_OP_KEEP,
-                      .StencilFunc = D3D11_COMPARISON_NEVER},
+        .FrontFace =
+            {
+                .StencilFailOp = D3D11_STENCIL_OP_KEEP,
+                .StencilDepthFailOp = D3D11_STENCIL_OP_KEEP,
+                .StencilPassOp = D3D11_STENCIL_OP_KEEP,
+                .StencilFunc = D3D11_COMPARISON_NEVER,
+            },
 
-        .BackFace = {.StencilFailOp = D3D11_STENCIL_OP_KEEP,
-                     .StencilDepthFailOp = D3D11_STENCIL_OP_KEEP,
-                     .StencilPassOp = D3D11_STENCIL_OP_KEEP,
-                     .StencilFunc = D3D11_COMPARISON_NEVER}};
+        .BackFace =
+            {
+                .StencilFailOp = D3D11_STENCIL_OP_KEEP,
+                .StencilDepthFailOp = D3D11_STENCIL_OP_KEEP,
+                .StencilPassOp = D3D11_STENCIL_OP_KEEP,
+                .StencilFunc = D3D11_COMPARISON_NEVER,
+            },
+    };
 
     ID3D11DepthStencilState *created = nullptr;
 
@@ -151,7 +175,7 @@ ID3D11DepthStencilState *d3d11_states::impl::create_depth_state() {
 
 bool d3d11_states::impl::ensure_buffer(ID3D11Buffer **buffer,
                                        std::size_t *capacity, std::size_t bytes,
-                                       D3D11_BIND_FLAG bind_flags) {
+                                       D3D11_BIND_FLAG bind_flags) const {
     if (*buffer != nullptr && bytes <= *capacity) {
         return true;
     }
@@ -174,7 +198,7 @@ bool d3d11_states::impl::ensure_buffer(ID3D11Buffer **buffer,
 }
 
 void d3d11_states::impl::update_uniforms(ID3D11Buffer *buffer,
-                                         const float *values) {
+                                         const float *values) const {
     context->UpdateSubresource(buffer, 0, nullptr, values, 0, 0);
 }
 
@@ -194,14 +218,25 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         .SrcBlendAlpha = D3D11_BLEND_ONE,
         .DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA,
         .BlendOpAlpha = D3D11_BLEND_OP_ADD,
-        .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL};
+        .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
+    };
 
-    D3D11_BLEND_DESC blend{.AlphaToCoverageEnable = FALSE,
-                           .IndependentBlendEnable = FALSE,
+    D3D11_BLEND_DESC blend{
+        .AlphaToCoverageEnable = FALSE,
+        .IndependentBlendEnable = FALSE,
 
-                           .RenderTarget = {ui_target, ui_target, ui_target,
-                                            ui_target, ui_target, ui_target,
-                                            ui_target, ui_target}};
+        .RenderTarget =
+            {
+                ui_target,
+                ui_target,
+                ui_target,
+                ui_target,
+                ui_target,
+                ui_target,
+                ui_target,
+                ui_target,
+            },
+    };
 
     if (FAILED(impl_->device->CreateBlendState(&blend, &impl_->blend))) {
         core::log_error(i18n::key::logD3dBlendStateFailed);
@@ -214,16 +249,18 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
-    D3D11_RASTERIZER_DESC rasterizer{.FillMode = D3D11_FILL_SOLID,
-                                     .CullMode = D3D11_CULL_NONE,
-                                     .FrontCounterClockwise = FALSE,
-                                     .DepthBias = 0,
-                                     .DepthBiasClamp = 0.0f,
-                                     .SlopeScaledDepthBias = 0.0f,
-                                     .DepthClipEnable = TRUE,
-                                     .ScissorEnable = FALSE,
-                                     .MultisampleEnable = FALSE,
-                                     .AntialiasedLineEnable = FALSE};
+    D3D11_RASTERIZER_DESC rasterizer{
+        .FillMode = D3D11_FILL_SOLID,
+        .CullMode = D3D11_CULL_NONE,
+        .FrontCounterClockwise = FALSE,
+        .DepthBias = 0,
+        .DepthBiasClamp = 0.0f,
+        .SlopeScaledDepthBias = 0.0f,
+        .DepthClipEnable = TRUE,
+        .ScissorEnable = FALSE,
+        .MultisampleEnable = FALSE,
+        .AntialiasedLineEnable = FALSE,
+    };
 
     if (FAILED(impl_->device->CreateRasterizerState(&rasterizer,
                                                     &impl_->rasterizer))) {
@@ -231,17 +268,19 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
-    D3D11_SAMPLER_DESC sampler{.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT,
-                               .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
-                               .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
-                               .AddressW = D3D11_TEXTURE_ADDRESS_CLAMP,
-                               .MipLODBias = 0.0f,
-                               .MaxAnisotropy = 0,
-                               .ComparisonFunc = D3D11_COMPARISON_NEVER,
-                               .BorderColor = {0.0f, 0.0f, 0.0f, 0.0f},
+    D3D11_SAMPLER_DESC sampler{
+        .Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT,
+        .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
+        .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
+        .AddressW = D3D11_TEXTURE_ADDRESS_CLAMP,
+        .MipLODBias = 0.0f,
+        .MaxAnisotropy = 0,
+        .ComparisonFunc = D3D11_COMPARISON_NEVER,
+        .BorderColor = {0.0f, 0.0f, 0.0f, 0.0f},
 
-                               .MinLOD = 0.0f,
-                               .MaxLOD = D3D11_FLOAT32_MAX};
+        .MinLOD = 0.0f,
+        .MaxLOD = D3D11_FLOAT32_MAX,
+    };
 
     if (FAILED(impl_->device->CreateSamplerState(&sampler, &impl_->sampler))) {
         core::log_error(i18n::key::logD3dSamplerStateFailed);
@@ -395,7 +434,7 @@ std::uintptr_t d3d11_states::texture_create(texture_format format,
 }
 
 void d3d11_states::texture_destroy(std::uintptr_t handle) {
-    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
+    auto *view = std::bit_cast<ID3D11ShaderResourceView *>(handle);
 
     if (view == nullptr) {
         return;
@@ -414,7 +453,7 @@ void d3d11_states::texture_destroy(std::uintptr_t handle) {
 bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
                                   const texture_rect &region,
                                   const std::uint8_t *pixels) {
-    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(handle);
+    auto *view = std::bit_cast<ID3D11ShaderResourceView *>(handle);
 
     if (view == nullptr || pixels == nullptr) {
         return false;
@@ -457,12 +496,14 @@ bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
 void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
                                ID3D11DepthStencilView *depth_stencil_view,
                                int pixel_width, int pixel_height) {
-    const D3D11_VIEWPORT viewport = {.TopLeftX = 0.0f,
-                                     .TopLeftY = 0.0f,
-                                     .Width = static_cast<float>(pixel_width),
-                                     .Height = static_cast<float>(pixel_height),
-                                     .MinDepth = 0.0f,
-                                     .MaxDepth = 1.0f};
+    const D3D11_VIEWPORT viewport = {
+        .TopLeftX = 0.0f,
+        .TopLeftY = 0.0f,
+        .Width = static_cast<float>(pixel_width),
+        .Height = static_cast<float>(pixel_height),
+        .MinDepth = 0.0f,
+        .MaxDepth = 1.0f,
+    };
 
     impl_->context->RSSetViewports(1, &viewport);
     impl_->context->RSSetState(impl_->rasterizer);
@@ -530,7 +571,11 @@ void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
     }
 
     const std::array<float, 4> screen = {
-        static_cast<float>(width), static_cast<float>(height), 0.0f, 0.0f};
+        static_cast<float>(width),
+        static_cast<float>(height),
+        0.0f,
+        0.0f,
+    };
 
     impl_->update_uniforms(impl_->vertex_uniforms, screen.data());
 }
@@ -545,10 +590,12 @@ void d3d11_states::set_clip(std::span<const float> rect) {
     std::copy_n(rect.begin(), 4, impl_->clip_rect.begin());
     impl_->upload_fragment_uniforms();
 
-    const D3D11_RECT region{.left = static_cast<LONG>(rect[0]),
-                            .top = static_cast<LONG>(rect[1]),
-                            .right = static_cast<LONG>(rect[0] + rect[2]),
-                            .bottom = static_cast<LONG>(rect[1] + rect[3])};
+    const D3D11_RECT region{
+        .left = static_cast<LONG>(rect[0]),
+        .top = static_cast<LONG>(rect[1]),
+        .right = static_cast<LONG>(rect[0] + rect[2]),
+        .bottom = static_cast<LONG>(rect[1] + rect[3]),
+    };
 
     impl_->context->RSSetScissorRects(1, &region);
     impl_->clip_set = true;
@@ -564,7 +611,7 @@ void d3d11_states::set_text_mode(bool sdf) {
 }
 
 void d3d11_states::bind_texture(const texture_binding &binding) {
-    auto *view = reinterpret_cast<ID3D11ShaderResourceView *>(binding.handle);
+    auto *view = std::bit_cast<ID3D11ShaderResourceView *>(binding.handle);
     impl_->context->PSSetShaderResources(binding.slot, 1, &view);
 }
 

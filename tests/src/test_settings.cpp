@@ -37,9 +37,11 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         saved.language = "en";
         saved.lobby_port = 23456;
 
-        saved.lobby_servers = {{.address = "b.example:2", .name = "Second"},
-                               {.address = "", .name = "NoAddress"},
-                               {.address = "a.example:1", .name = ""}};
+        saved.lobby_servers = {
+            {.address = "b.example:2", .name = "Second"},
+            {.address = "", .name = "NoAddress"},
+            {.address = "a.example:1", .name = ""},
+        };
 
         REQUIRE(save(saved, path));
 

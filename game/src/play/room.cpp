@@ -26,13 +26,13 @@ bool member_of_shown(const room &target, const player &member) {
     const shown &group = target.shown;
 
     if (!group.active || member.info.scene != group.scene ||
-        !member.info.in_game) {
+        member.info.in_game == 0) {
         return false;
     }
 
     std::uint32_t key = 0;
 
-    return target.group_key(member, &key) && key == group.anchor;
+    return room::group_key(member, &key) && key == group.anchor;
 }
 
 /** Carries the animation and character state of an already-known member over
@@ -141,7 +141,7 @@ const char *room::scene_image(int scene_index) const {
     return map.scenes[static_cast<std::size_t>(scene_index)].image.c_str();
 }
 
-bool room::group_key(const player &member, std::uint32_t *out_key) const {
+bool room::group_key(const player &member, std::uint32_t *out_key) {
     if (out_key == nullptr) {
         return false;
     }
@@ -153,7 +153,7 @@ bool room::group_key(const player &member, std::uint32_t *out_key) const {
     return true;
 }
 
-bool room::same_group(const player &first, const player &second) const {
+bool room::same_group(const player &first, const player &second) {
     std::uint32_t first_key = 0;
     std::uint32_t second_key = 0;
 
@@ -166,7 +166,7 @@ bool room::same_group(const player &first, const player &second) const {
 
 std::size_t room::group_size(std::uint32_t key) const {
     return static_cast<std::size_t>(
-        std::ranges::count_if(players, [this, key](const player &member) {
+        std::ranges::count_if(players, [key](const player &member) {
             std::uint32_t member_key = 0;
             return group_key(member, &member_key) && member_key == key;
         }));
@@ -347,11 +347,13 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
     if (!distant && listener_scene >= 0) {
         std::uint32_t key = 0;
 
-        if (target.group_key(*source, &key)) {
-            target.shown = {.active = true,
-                            .anchor = key,
-                            .scene = source->info.scene,
-                            .self_scene = listener_scene};
+        if (room::group_key(*source, &key)) {
+            target.shown = {
+                .active = true,
+                .anchor = key,
+                .scene = source->info.scene,
+                .self_scene = listener_scene,
+            };
         }
     }
 }
@@ -386,7 +388,8 @@ void update_sprite_targets(room &target) {
     std::size_t slot = 0;
 
     for (player &member : target.players) {
-        if (member.info.scene != target.shown.scene || !member.info.in_game) {
+        if (member.info.scene != target.shown.scene ||
+            member.info.in_game == 0) {
             member.target_alpha = 0.0f;
             continue;
         }

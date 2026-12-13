@@ -14,7 +14,7 @@ inline constexpr std::uint32_t unicode_flag_symbol = 0x0040u;
 inline constexpr std::uint32_t unicode_flag_control = 0x0080u;
 inline constexpr std::uint32_t unicode_flag_whitespace = 0x0100u;
 
-enum class pre : int { Qwen2 = 0, HunyuanDense = 1 };
+enum class pre : std::uint8_t { Qwen2 = 0, HunyuanDense = 1 };
 
 std::uint16_t unicode_cpt_flags(std::uint32_t cpt);
 std::uint32_t unicode_tolower(std::uint32_t cpt);

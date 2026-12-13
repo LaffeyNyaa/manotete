@@ -11,30 +11,36 @@ namespace manotete::game::ui {
 rect lobby_center_area(const frame_state &frame) {
     const rect body = page_area(frame);
 
-    return {.x = body.x,
-            .y = body.y + header_height,
-            .w = body.w,
-            .h = body.h - header_height};
+    return {
+        .x = body.x,
+        .y = body.y + header_height,
+        .w = body.w,
+        .h = body.h - header_height,
+    };
 }
 
 rect lobby_panel_content(const rect &panel, float padding) {
     const float inset = padding + engine::ui::theme::stroke;
 
-    return {.x = panel.x + inset,
-            .y = panel.y + inset,
-            .w = panel.w - inset * 2.0f,
-            .h = panel.h - inset * 2.0f};
+    return {
+        .x = panel.x + inset,
+        .y = panel.y + inset,
+        .w = panel.w - (inset * 2.0f),
+        .h = panel.h - (inset * 2.0f),
+    };
 }
 
 rect lobby_panel_box(const frame_state &frame, const panel_measure &measure) {
     const rect center = lobby_center_area(frame);
     const float inset = measure.padding + engine::ui::theme::stroke;
-    const float height = measure.content_height + inset * 2.0f;
+    const float height = measure.content_height + (inset * 2.0f);
 
-    return {.x = center.x + (center.w - lobby_panel_width) * 0.5f,
-            .y = center.y + (center.h - height) * 0.5f,
-            .w = lobby_panel_width,
-            .h = height};
+    return {
+        .x = center.x + ((center.w - lobby_panel_width) * 0.5f),
+        .y = center.y + ((center.h - height) * 0.5f),
+        .w = lobby_panel_width,
+        .h = height,
+    };
 }
 
 void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity) {

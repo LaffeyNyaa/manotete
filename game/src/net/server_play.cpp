@@ -101,10 +101,11 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 
         if (state.owner->voice_synthesis && state.owner->voice &&
             voice_character != nullptr &&
-            assets::voice_source_available(
-                {.provider = state.owner->voice_backend.online.tts_provider,
-                 .sample = voice_character->voice,
-                 .reference_id = voice_character->fish_audio_voice})) {
+            assets::voice_source_available({
+                .provider = state.owner->voice_backend.online.tts_provider,
+                .sample = voice_character->voice,
+                .reference_id = voice_character->fish_audio_voice,
+            })) {
             utterance = synthesize(*state.owner, speaker_id, scene,
                                    std::string{text}, *voice_character, tone);
         }
@@ -230,12 +231,10 @@ void handle_move(server_state &state, server_peer &peer,
         return;
     }
 
-    if (move.scene != peer.info.scene) {
-        if (!map_data->scene_is_adjacent(
-                static_cast<std::size_t>(peer.info.scene),
-                static_cast<std::size_t>(move.scene))) {
-            return;
-        }
+    if (move.scene != peer.info.scene &&
+        !map_data->scene_is_adjacent(static_cast<std::size_t>(peer.info.scene),
+                                     static_cast<std::size_t>(move.scene))) {
+        return;
     }
 
     if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {

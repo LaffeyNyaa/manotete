@@ -1,5 +1,6 @@
 #include "manotete/engine/core/task.h"
 
+#include <algorithm>
 #include <deque>
 #include <stdexcept>
 #include <string>
@@ -95,9 +96,12 @@ struct task_pool::impl {
 
             SDL_UnlockMutex(state->mutex);
 
-            run_guarded({.failed = i18n::key::logQueuedTaskFailed,
-                         .unknown = i18n::key::logQueuedTaskFailedUnknown},
-                        node.work);
+            run_guarded(
+                {
+                    .failed = i18n::key::logQueuedTaskFailed,
+                    .unknown = i18n::key::logQueuedTaskFailedUnknown,
+                },
+                node.work);
 
             SDL_LockMutex(state->mutex);
 
@@ -114,9 +118,12 @@ struct task_pool::impl {
 namespace {
 void drain(std::deque<task_node> &nodes, std::size_t *count) {
     for (task_node &node : nodes) {
-        run_guarded({.failed = i18n::key::logDiscardedTaskFailed,
-                     .unknown = i18n::key::logDiscardedTaskFailedUnknown},
-                    node.discard);
+        run_guarded(
+            {
+                .failed = i18n::key::logDiscardedTaskFailed,
+                .unknown = i18n::key::logDiscardedTaskFailedUnknown,
+            },
+            node.discard);
     }
 
     nodes.clear();
@@ -125,9 +132,7 @@ void drain(std::deque<task_node> &nodes, std::size_t *count) {
 } // namespace
 
 task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
-    if (worker_count < 1) {
-        worker_count = 1;
-    }
+    worker_count = std::max(worker_count, 1);
 
     impl_->mutex = SDL_CreateMutex();
     impl_->condition = SDL_CreateCondition();

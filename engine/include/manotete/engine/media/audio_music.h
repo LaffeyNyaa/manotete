@@ -17,9 +17,9 @@ inline constexpr std::size_t music_ring_frames = 65536;
 /** Decoded music shared by its decode thread and the mix callback; the
     atomics are the only synchronisation between the two. */
 struct music_ring {
-    explicit music_ring(std::size_t frames) : data(frames * 2U) {}
+    explicit music_ring(std::size_t frames) : data(frames * 2u) {}
 
-    std::size_t capacity() const { return data.size() / 2U; }
+    std::size_t capacity() const { return data.size() / 2u; }
 
     std::vector<float> data;
     std::atomic<std::uint64_t> read{0};

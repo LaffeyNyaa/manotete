@@ -1,5 +1,6 @@
 #include "manotete/inference/ops/attention.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -57,7 +58,7 @@ void attention_row(const attention_qkv_rows &rows,
     float *scores = writes.scores;
 
     for (int p = 0; p < kv_len; ++p) {
-        const float *krow = k + p * kv_row_stride;
+        const float *krow = k + (p * kv_row_stride);
         float a = 0.0f;
 
         for (int d = 0; d < head_dim; ++d) {
@@ -72,7 +73,7 @@ void attention_row(const attention_qkv_rows &rows,
 
     for (int p = 0; p < kv_len; ++p) {
         const float w = scores[p];
-        const float *vrow = v + p * kv_row_stride;
+        const float *vrow = v + (p * kv_row_stride);
 
         for (int d = 0; d < head_dim; ++d) {
             out[d] += w * vrow[d];
@@ -110,7 +111,7 @@ void attention_row_fa(const attention_qkv_rows &rows,
 
         for (int c = 0; c < count; ++c) {
             const float *krow =
-                k + static_cast<std::size_t>(base + c) * kv_row_stride;
+                k + (static_cast<std::size_t>(base + c) * kv_row_stride);
 
             float a = 0.0f;
 
@@ -120,9 +121,7 @@ void attention_row_fa(const attention_qkv_rows &rows,
 
             p[c] = a;
 
-            if (a > rowmax) {
-                rowmax = a;
-            }
+            rowmax = std::max(rowmax, a);
         }
 
         rowmax += fa_max_offset;
@@ -142,7 +141,7 @@ void attention_row_fa(const attention_qkv_rows &rows,
 
         for (int c = 0; c < count; ++c) {
             const float *vrow =
-                v + static_cast<std::size_t>(base + c) * kv_row_stride;
+                v + (static_cast<std::size_t>(base + c) * kv_row_stride);
 
             const float w = p[c];
 
@@ -221,19 +220,21 @@ int kv_cache::append(const float *k, const float *v, int seq) {
 
     for (int h = 0; h < cache.n_kv_head; ++h) {
         for (int t = 0; t < seq; ++t) {
-            std::memcpy(cache.k.data() +
-                            (static_cast<std::size_t>(h) * cache.max_seq +
-                             static_cast<std::size_t>(cache.n_kv + t)) *
-                                head_dim,
-                        k + (static_cast<std::size_t>(h) * seq + t) * head_dim,
-                        head_dim * sizeof(float));
+            std::memcpy(
+                cache.k.data() +
+                    (((static_cast<std::size_t>(h) * cache.max_seq) +
+                      static_cast<std::size_t>(cache.n_kv + t)) *
+                     head_dim),
+                k + (((static_cast<std::size_t>(h) * seq) + t) * head_dim),
+                head_dim * sizeof(float));
 
-            std::memcpy(cache.v.data() +
-                            (static_cast<std::size_t>(h) * cache.max_seq +
-                             static_cast<std::size_t>(cache.n_kv + t)) *
-                                head_dim,
-                        v + (static_cast<std::size_t>(h) * seq + t) * head_dim,
-                        head_dim * sizeof(float));
+            std::memcpy(
+                cache.v.data() +
+                    (((static_cast<std::size_t>(h) * cache.max_seq) +
+                      static_cast<std::size_t>(cache.n_kv + t)) *
+                     head_dim),
+                v + (((static_cast<std::size_t>(h) * seq) + t) * head_dim),
+                head_dim * sizeof(float));
         }
     }
 
@@ -311,15 +312,15 @@ void attention_kv_rows(const float *q, const attention_query_shape &shape,
         const int kv_h = h / plan.group;
 
         const float *kh =
-            plan.k + static_cast<std::size_t>(kv_h) * plan.kv_head_stride;
+            plan.k + (static_cast<std::size_t>(kv_h) * plan.kv_head_stride);
 
         const float *vh =
-            plan.v + static_cast<std::size_t>(kv_h) * plan.kv_head_stride;
+            plan.v + (static_cast<std::size_t>(kv_h) * plan.kv_head_stride);
 
         for (int t = 0; t < seq_q; ++t) {
             const std::size_t offset =
-                static_cast<std::size_t>(h) * plan.head_stride +
-                static_cast<std::size_t>(t) * plan.head_dim;
+                (static_cast<std::size_t>(h) * plan.head_stride) +
+                (static_cast<std::size_t>(t) * plan.head_dim);
 
             row(q + offset, kh, vh, plan.kv_base + t + 1, out + offset);
         }
@@ -347,10 +348,11 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
             attention_row(
                 attention_qkv_rows{.q = q_row, .k = k_head, .v = v_head},
 
-                attention_kv_view{.kv_row_stride =
-                                      static_cast<std::size_t>(plan.head_dim),
-                                  .kv_len = kv_len,
-                                  .head_dim = plan.head_dim},
+                attention_kv_view{
+                    .kv_row_stride = static_cast<std::size_t>(plan.head_dim),
+                    .kv_len = kv_len,
+                    .head_dim = plan.head_dim,
+                },
 
                 plan.scale,
                 attention_row_writes{.out = out_row, .scores = scores});
@@ -379,10 +381,11 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
             attention_row_fa(
                 attention_qkv_rows{.q = q_row, .k = k_head, .v = v_head},
 
-                attention_kv_view{.kv_row_stride =
-                                      static_cast<std::size_t>(plan.head_dim),
-                                  .kv_len = kv_len,
-                                  .head_dim = plan.head_dim},
+                attention_kv_view{
+                    .kv_row_stride = static_cast<std::size_t>(plan.head_dim),
+                    .kv_len = kv_len,
+                    .head_dim = plan.head_dim,
+                },
 
                 plan.scale, attention_fa_writes{.qs = qs, .out = out_row});
         });

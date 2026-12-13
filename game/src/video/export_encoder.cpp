@@ -17,6 +17,15 @@ namespace manotete::game::video {
 namespace {
 constexpr int export_sample_rate = 48000;
 constexpr std::size_t queue_limit = 4;
+
+/** A failed write that recorded no cause still failed on video. */
+engine::video::encoder_error write_cause(engine::video::encoder &encoder) {
+    const engine::video::encoder_error cause = encoder.error();
+
+    return cause == engine::video::encoder_error::None
+               ? engine::video::encoder_error::VideoFailed
+               : cause;
+}
 } // namespace
 
 struct encoder_worker::impl {
@@ -40,6 +49,24 @@ struct encoder_worker::impl {
 
     void stop(engine::video::encoder &encoder, bool opened,
               engine::video::encoder_error cause);
+
+    /** Waits for the next queued frame; true when the queue ran dry instead,
+        meaning the finish request arrived and the audio tail should drain. */
+    bool await_frame(std::vector<std::uint8_t> &frame);
+
+    /** Pumps queued frames until a finish request drains the queue; every exit
+        stops the encoder or cancels the job. */
+    void encode_frames(engine::video::encoder &encoder, std::ifstream &pcm,
+                       std::vector<std::int16_t> &audio, std::size_t frames);
+
+    bool write_frame(engine::video::encoder &encoder, std::ifstream &pcm,
+                     std::vector<std::int16_t> &audio, std::size_t frames,
+                     const std::vector<std::uint8_t> &frame);
+
+    /** Writes the remaining audio after the last frame, then closes the
+        stream; false when any write stopped the encoder. */
+    bool drain_tail(engine::video::encoder &encoder, std::ifstream &pcm,
+                    std::vector<std::int16_t> &audio, std::size_t frames);
 };
 
 bool encoder_worker::impl::stop_requested() {
@@ -59,6 +86,126 @@ void encoder_worker::impl::stop(engine::video::encoder &encoder, bool opened,
     finished.store(true);
 }
 
+bool encoder_worker::impl::await_frame(std::vector<std::uint8_t> &frame) {
+    bool draining = false;
+
+    {
+        std::unique_lock lock(mutex);
+
+        wake.wait(lock, [this] {
+            return cancel_requested || finish_requested || !queue.empty();
+        });
+
+        if (!cancel_requested) {
+            if (!queue.empty()) {
+                frame = std::move(queue.front());
+                queue.pop_front();
+            } else {
+                draining = true;
+            }
+        }
+    }
+
+    return draining;
+}
+
+bool encoder_worker::impl::write_frame(engine::video::encoder &encoder,
+                                       std::ifstream &pcm,
+                                       std::vector<std::int16_t> &audio,
+                                       std::size_t frames,
+                                       const std::vector<std::uint8_t> &frame) {
+    const std::size_t wanted = frames * 2u;
+    std::size_t read = 0;
+
+    if (pcm) {
+        pcm.read(reinterpret_cast<char *>(audio.data()),
+                 static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
+
+        read = static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
+    }
+
+    std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read), audio.end(),
+              std::int16_t{0});
+
+    if (!encoder.write_audio(audio.data(), frames) ||
+        !encoder.write_video(frame.data())) {
+        stop(encoder, true, write_cause(encoder));
+        return false;
+    }
+
+    encoded.fetch_add(1);
+    return true;
+}
+
+bool encoder_worker::impl::drain_tail(engine::video::encoder &encoder,
+                                      std::ifstream &pcm,
+                                      std::vector<std::int16_t> &audio,
+                                      std::size_t frames) {
+    const std::size_t wanted = frames * 2u;
+
+    while (pcm) {
+        pcm.read(reinterpret_cast<char *>(audio.data()),
+                 static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
+
+        const std::size_t read =
+            static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
+
+        if (read == 0) {
+            break;
+        }
+
+        std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read),
+                  audio.end(), std::int16_t{0});
+
+        if (!encoder.write_audio(audio.data(), frames)) {
+            stop(encoder, true, encoder.error());
+            return false;
+        }
+
+        if (read < wanted) {
+            break;
+        }
+    }
+
+    if (!encoder.finish()) {
+        stop(encoder, true, encoder.error());
+        return false;
+    }
+
+    stop(encoder, false, engine::video::encoder_error::None);
+    return true;
+}
+
+void encoder_worker::impl::encode_frames(engine::video::encoder &encoder,
+                                         std::ifstream &pcm,
+                                         std::vector<std::int16_t> &audio,
+                                         std::size_t frames) {
+    for (;;) {
+        std::vector<std::uint8_t> frame;
+        const bool draining = await_frame(frame);
+
+        if (stop_requested()) {
+            stop(encoder, true, engine::video::encoder_error::None);
+            return;
+        }
+
+        if (!frame.empty()) {
+            if (!write_frame(encoder, pcm, audio, frames, frame)) {
+                return;
+            }
+
+            continue;
+        }
+
+        if (!draining) {
+            continue;
+        }
+
+        drain_tail(encoder, pcm, audio, frames);
+        return;
+    }
+}
+
 void encoder_worker::impl::run() {
     engine::video::encoder encoder;
     bool opened = false;
@@ -73,7 +220,8 @@ void encoder_worker::impl::run() {
                 .path = settings.path,
                 .width = settings.width,
                 .height = settings.height,
-                .frame_rate = settings.frame_rate})) {
+                .frame_rate = settings.frame_rate,
+            })) {
             stop(encoder, true, encoder.error());
             return;
         }
@@ -101,114 +249,8 @@ void encoder_worker::impl::run() {
         std::vector<std::int16_t> audio(
             static_cast<std::size_t>(samples_per_frame) * 2u);
 
-        const auto write_audio = [&](std::size_t frames) {
-            const std::size_t wanted = frames * 2u;
-            std::size_t read = 0;
-
-            if (pcm) {
-                pcm.read(reinterpret_cast<char *>(audio.data()),
-                         static_cast<std::streamsize>(wanted *
-                                                      sizeof(std::int16_t)));
-
-                read = static_cast<std::size_t>(pcm.gcount()) /
-                       sizeof(std::int16_t);
-            }
-
-            std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read),
-                      audio.end(), std::int16_t{0});
-
-            return encoder.write_audio(audio.data(), frames);
-        };
-
-        const auto write_video = [&](const std::vector<std::uint8_t> &frame) {
-            return encoder.write_video(frame.data());
-        };
-
-        for (;;) {
-            std::vector<std::uint8_t> frame;
-            bool draining = false;
-
-            {
-                std::unique_lock lock(mutex);
-
-                wake.wait(lock, [this] {
-                    return cancel_requested || finish_requested ||
-                           !queue.empty();
-                });
-
-                if (!cancel_requested) {
-                    if (!queue.empty()) {
-                        frame = std::move(queue.front());
-                        queue.pop_front();
-                    } else {
-                        draining = true;
-                    }
-                }
-            }
-
-            if (stop_requested()) {
-                stop(encoder, true, engine::video::encoder_error::None);
-                return;
-            }
-
-            if (!frame.empty()) {
-                if (!write_audio(static_cast<std::size_t>(samples_per_frame)) ||
-                    !write_video(frame)) {
-                    stop(encoder, true,
-                         encoder.error() == engine::video::encoder_error::None
-                             ? engine::video::encoder_error::VideoFailed
-                             : encoder.error());
-
-                    return;
-                }
-
-                encoded.fetch_add(1);
-                continue;
-            }
-
-            if (!draining) {
-                continue;
-            }
-
-            const std::size_t wanted =
-                static_cast<std::size_t>(samples_per_frame) * 2u;
-
-            while (pcm) {
-                pcm.read(reinterpret_cast<char *>(audio.data()),
-                         static_cast<std::streamsize>(wanted *
-                                                      sizeof(std::int16_t)));
-
-                const std::size_t read =
-                    static_cast<std::size_t>(pcm.gcount()) /
-                    sizeof(std::int16_t);
-
-                if (read == 0) {
-                    break;
-                }
-
-                std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read),
-                          audio.end(), std::int16_t{0});
-
-                if (!encoder.write_audio(
-                        audio.data(),
-                        static_cast<std::size_t>(samples_per_frame))) {
-                    stop(encoder, true, encoder.error());
-                    return;
-                }
-
-                if (read < wanted) {
-                    break;
-                }
-            }
-
-            if (!encoder.finish()) {
-                stop(encoder, true, encoder.error());
-                return;
-            }
-
-            stop(encoder, false, engine::video::encoder_error::None);
-            return;
-        }
+        encode_frames(encoder, pcm, audio,
+                      static_cast<std::size_t>(samples_per_frame));
     } catch (...) {
         // Uncaught, an exception would terminate the game, so it becomes this
         // export's failure and the partial output is removed here.

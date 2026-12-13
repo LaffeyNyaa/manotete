@@ -109,7 +109,7 @@ std::string load_package(const std::string &package_path,
             engine::i18n::tr(engine::i18n::key::packageErrorFormat));
     }
 
-    const auto format_error = []() {
+    const auto format_error = [] {
         return std::string(
             engine::i18n::tr(engine::i18n::key::packageErrorFormat));
     };

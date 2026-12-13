@@ -1,4 +1,5 @@
 #include <string>
+#include <tuple>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -39,7 +40,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             character &actor = source.character_create();
             REQUIRE(character_rename(source, 0, "Yuki").empty());
             actor.expression_add("smile", "characters/Yuki/smile.webp");
-            source.character_save(actor);
+            std::ignore = source.character_save(actor);
             map &bound_map = source.map_create();
             REQUIRE(map_rename(source, 0, "Campus").empty());
 
@@ -51,7 +52,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             track.id = "bgm";
             track.rel = "maps/Campus/bgm.ogg";
             bound_map.music_add(track);
-            source.map_save(bound_map);
+            std::ignore = source.map_save(bound_map);
 
             script_document &script = source.script_create("Story");
             script.map_id = "Campus";

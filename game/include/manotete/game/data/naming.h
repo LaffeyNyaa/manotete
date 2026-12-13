@@ -13,7 +13,7 @@ bool name_usable(std::string_view name);
 /** Repairs one stored name for use as a folder name: trims it, replaces every
     rejected character with `_`, drops trailing dots, and truncates it on a
     UTF-8 boundary. An empty result becomes `fallback`. */
-std::string name_repair(std::string_view raw, std::string fallback);
+std::string name_repair(std::string_view raw, const std::string &fallback);
 
 /** `base` truncated on a UTF-8 boundary so `extra` more bytes still fit within
     `name_capacity`. */

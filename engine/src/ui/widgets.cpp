@@ -12,7 +12,7 @@
 namespace manotete::engine::ui {
 using namespace widget_detail;
 
-bool frame_state::approach(float &value, const glide &goal) {
+bool frame_state::approach(float &value, const glide &goal) const {
     if (value == goal.target) {
         return false;
     }
@@ -73,7 +73,7 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
 
     state.caret_phase = std::fmod(state.caret_phase + frame.dt, period);
 
-    const float target = 0.5f + 0.5f * std::cos(tau * state.caret_phase);
+    const float target = 0.5f + (0.5f * std::cos(tau * state.caret_phase));
 
     state.caret_opacity = target;
 
@@ -119,8 +119,10 @@ bool pressable(frame_state &frame, widget_id id, const rect &box,
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press, {.target = held && enabled ? 1.0f : 0.0f,
-                                 .speed = press_speed});
+    frame.approach(state.press, {
+                                    .target = held && enabled ? 1.0f : 0.0f,
+                                    .speed = press_speed,
+                                });
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
@@ -158,8 +160,12 @@ bool button(frame_state &frame, widget_id id, const rect &box,
         line = face;
         text = theme::on_accent;
     } else if (style.danger) {
-        face = with_state(theme::accent_deep, theme::accent_press,
-                          theme::accent_deep, state.hover, state.press);
+        const color danger_rest = theme::accent_deep;
+        const color danger_hover = theme::accent_press;
+        const color danger_press = theme::accent_deep;
+
+        face = with_state(danger_rest, danger_hover, danger_press, state.hover,
+                          state.press);
 
         line = theme::accent_deep;
         text = theme::body_text;
@@ -252,17 +258,19 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
 
     // The track spans the thumb centres, so the thumb stays inside the box at
     // both ends instead of overhanging the next control.
-    const rect track{.x = box.x + thumb_radius,
-                     .y = box.y + (box.h - track_height) * 0.5f,
-                     .w = std::max(0.0f, box.w - thumb_size),
-                     .h = track_height};
+    const rect track{
+        .x = box.x + thumb_radius,
+        .y = box.y + ((box.h - track_height) * 0.5f),
+        .w = std::max(0.0f, box.w - thumb_size),
+        .h = track_height,
+    };
 
     const float span = maximum - minimum;
 
     const float fraction =
         span > 0.0f ? std::clamp((value - minimum) / span, 0.0f, 1.0f) : 0.0f;
 
-    const float thumb_x = track.x + fraction * track.w;
+    const float thumb_x = track.x + (fraction * track.w);
 
     frame.approach(state.hover,
                    {.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
@@ -282,7 +290,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         const float position =
             std::clamp((frame.mouse.x - track.x) / track.w, 0.0f, 1.0f);
 
-        const float candidate = minimum + position * span;
+        const float candidate = minimum + (position * span);
 
         if (candidate != value) {
             value = candidate;
@@ -294,9 +302,12 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         frame.pressed_id = 0;
     }
 
-    const color track_color =
-        with_state(theme::control_hover, theme::border_strong,
-                   theme::control_press, state.hover, state.press);
+    const color track_rest = theme::control_hover;
+    const color track_hover = theme::border_strong;
+    const color track_press = theme::control_press;
+
+    const color track_color = with_state(track_rest, track_hover, track_press,
+                                         state.hover, state.press);
 
     const color filled =
         with_state(theme::accent, theme::accent_hover, theme::accent_press,
@@ -305,20 +316,25 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
     frame.draw->fill_rounded(track, track_color,
                              uniform_corners(track_height * 0.5f));
 
-    frame.draw->fill_rounded({.x = track.x,
-                              .y = track.y,
-                              .w = std::max(0.0f, thumb_x - track.x - 1.0f),
-                              .h = track_height},
-                             filled, uniform_corners(track_height * 0.5f));
+    frame.draw->fill_rounded(
+        {
+            .x = track.x,
+            .y = track.y,
+            .w = std::max(0.0f, thumb_x - track.x - 1.0f),
+            .h = track_height,
+        },
+        filled, uniform_corners(track_height * 0.5f));
 
-    frame.draw->fill_rounded({.x = thumb_x - thumb_radius,
-                              .y = box.y + (box.h - thumb_size) * 0.5f,
-                              .w = thumb_size,
-                              .h = thumb_size},
-                             with_state(rgb(0xE6E6EE), rgb(0xFFFFFF),
-                                        rgb(0xB4B4C0), state.hover,
-                                        state.press),
-                             uniform_corners(thumb_size * 0.5f));
+    frame.draw->fill_rounded(
+        {
+            .x = thumb_x - thumb_radius,
+            .y = box.y + ((box.h - thumb_size) * 0.5f),
+            .w = thumb_size,
+            .h = thumb_size,
+        },
+        with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
+                   state.press),
+        uniform_corners(thumb_size * 0.5f));
 
     return changed;
 }
@@ -352,11 +368,14 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
                  : mix(theme::body_text, theme::body_text_hover, state.hover));
 
     if (selected) {
-        frame.draw->fill_rounded({.x = box.x + 8.0f,
-                                  .y = box.bottom() - 3.0f,
-                                  .w = box.w - 16.0f,
-                                  .h = 3.0f},
-                                 theme::accent, uniform_corners(1.5f));
+        frame.draw->fill_rounded(
+            {
+                .x = box.x + 8.0f,
+                .y = box.bottom() - 3.0f,
+                .w = box.w - 16.0f,
+                .h = 3.0f,
+            },
+            theme::accent, uniform_corners(1.5f));
     }
 
     return activated;
@@ -386,8 +405,8 @@ struct modal_scope::impl {
     }
 };
 
-modal_scope::modal_scope(frame_state &target, float opacity, bool block_input)
-    : impl_(std::make_unique<impl>(target, opacity, block_input)) {}
+modal_scope::modal_scope(frame_state &frame, float opacity, bool block_input)
+    : impl_(std::make_unique<impl>(frame, opacity, block_input)) {}
 
 modal_scope::~modal_scope() = default;
 } // namespace manotete::engine::ui

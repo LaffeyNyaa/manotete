@@ -127,7 +127,8 @@ void apply_catalog_entry(session &session_data,
     resolve_catalog_entry(session_data, entry);
 }
 
-void apply_catalog_end(session &session_data, const void *, std::size_t) {
+void apply_catalog_end(session &session_data, [[maybe_unused]] const void *data,
+                       [[maybe_unused]] std::size_t size) {
     session_data.catalog_complete = true;
 }
 
@@ -163,7 +164,7 @@ void apply_upload_request(session &session_data,
     /** The file is read and re-hashed away from the frame loop: the room
         gets its answer only after the bytes proved they still are what was
         offered. */
-    const bool submitted = session_data.hashes->submit([owner, job]() {
+    const bool submitted = session_data.hashes->submit([owner, job] {
         try {
             job->data = engine::platform::file::read(job->path);
         } catch (const std::exception &) {
@@ -187,7 +188,8 @@ void apply_upload_request(session &session_data,
     }
 }
 
-void apply_upload_done(session &session_data, const void *, std::size_t) {
+void apply_upload_done(session &session_data, [[maybe_unused]] const void *data,
+                       [[maybe_unused]] std::size_t size) {
     session_data.uploads_done = true;
 }
 
@@ -229,9 +231,11 @@ void apply_resource_part(session &session_data,
 
     const bool accepted = session_data.resources->receive_chunk(
         index,
-        {.chunk_index = part.chunk_index,
-         .chunk_count = part.chunk_count,
-         .total_size = part.total_size},
+        {
+            .chunk_index = part.chunk_index,
+            .chunk_count = part.chunk_count,
+            .total_size = part.total_size,
+        },
         part.chunk_index * static_cast<std::uint32_t>(chunk_size), body,
         static_cast<std::uint32_t>(body_size), &completed);
 
@@ -260,26 +264,43 @@ void apply_resource_part(session &session_data,
 /** The catalog, upload and resource messages this client applies, keyed by wire
     value; the room dispatch asks this table first and keeps looking when the
     type belongs to another group. */
-constexpr std::array<room_route, 7> catalog_routes = {{
-    {.type = msg::CatalogEntry,
-     .handler = room_trampoline<message_catalog_entry, apply_catalog_entry>},
+constexpr std::array<room_route, 7> catalog_routes = {
+    {
+        {
+            .type = msg::CatalogEntry,
+            .handler =
+                room_trampoline<message_catalog_entry, apply_catalog_entry>,
+        },
 
-    {.type = msg::CatalogEnd, .handler = apply_catalog_end},
+        {.type = msg::CatalogEnd, .handler = apply_catalog_end},
 
-    {.type = msg::CatalogRemove,
-     .handler = room_trampoline<message_catalog_remove, apply_catalog_remove>},
+        {
+            .type = msg::CatalogRemove,
+            .handler =
+                room_trampoline<message_catalog_remove, apply_catalog_remove>,
+        },
 
-    {.type = msg::UploadRequest,
-     .handler = room_trampoline<message_upload_request, apply_upload_request>},
+        {
+            .type = msg::UploadRequest,
+            .handler =
+                room_trampoline<message_upload_request, apply_upload_request>,
+        },
 
-    {.type = msg::UploadDone, .handler = apply_upload_done},
+        {.type = msg::UploadDone, .handler = apply_upload_done},
 
-    {.type = msg::ResourceReady,
-     .handler = room_trampoline<message_resource_ready, apply_resource_ready>},
+        {
+            .type = msg::ResourceReady,
+            .handler =
+                room_trampoline<message_resource_ready, apply_resource_ready>,
+        },
 
-    {.type = msg::ResourcePart,
-     .handler = room_trampoline<message_resource_part, apply_resource_part>},
-}};
+        {
+            .type = msg::ResourcePart,
+            .handler =
+                room_trampoline<message_resource_part, apply_resource_part>,
+        },
+    },
+};
 } // namespace
 
 bool handle_catalog_room_message(session &session_data, std::uint32_t type,

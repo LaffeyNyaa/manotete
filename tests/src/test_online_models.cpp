@@ -20,23 +20,34 @@ TEST_CASE("online config model menus list every model and round-trip",
         };
 
         const std::vector<menu_case> cases{
-            {.stage = fields::stage::Tts,
-             .provider = "dashscope-cn-beijing",
-             .ids = &fields::tts_model_ids,
+            {
+                .stage = fields::stage::Tts,
+                .provider = "dashscope-cn-beijing",
+                .ids = &fields::tts_model_ids,
 
-             .expected = {"cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash",
-                          "qwen-audio-3.1-tts-plus",
-                          "qwen-audio-3.1-tts-flash"}},
+                .expected =
+                    {
+                        "cosyvoice-v3.5-plus",
+                        "cosyvoice-v3.5-flash",
+                        "qwen-audio-3.1-tts-plus",
+                        "qwen-audio-3.1-tts-flash",
+                    },
+            },
 
-            {.stage = fields::stage::Mt,
-             .provider = "dashscope-cn-beijing",
-             .ids = &fields::mt_model_ids,
-             .expected = {"qwen-mt-plus", "qwen-mt-flash", "qwen-mt-lite"}},
+            {
+                .stage = fields::stage::Mt,
+                .provider = "dashscope-cn-beijing",
+                .ids = &fields::mt_model_ids,
+                .expected = {"qwen-mt-plus", "qwen-mt-flash", "qwen-mt-lite"},
+            },
 
-            {.stage = fields::stage::Mt,
-             .provider = "tokenhub-cn-guangzhou",
-             .ids = &fields::mt_model_ids,
-             .expected = {"hy-mt3-lite", "hy-mt3-plus", "hy-mt3-pro"}}};
+            {
+                .stage = fields::stage::Mt,
+                .provider = "tokenhub-cn-guangzhou",
+                .ids = &fields::mt_model_ids,
+                .expected = {"hy-mt3-lite", "hy-mt3-plus", "hy-mt3-pro"},
+            },
+        };
 
         for (const menu_case &data : cases) {
             const int provider =
@@ -57,15 +68,25 @@ TEST_CASE("online config model menus list every model and round-trip",
     SECTION("every chat provider lists its bots models") {
         const std::vector<std::pair<std::string, std::vector<std::string>>>
 
-            expected{{"dashscope-cn-beijing",
+            expected{
+                {
+                    "dashscope-cn-beijing",
 
-                      {"qwen3.8-flash", "qwen3.8-max", "qwen4-max",
-                       "deepseek-v4.1-flash"}},
+                    {
+                        "qwen3.8-flash",
+                        "qwen3.8-max",
+                        "qwen4-max",
+                        "deepseek-v4.1-flash",
+                    },
+                },
 
-                     {"tokenhub-cn-guangzhou",
-                      {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"}},
+                {
+                    "tokenhub-cn-guangzhou",
+                    {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"},
+                },
 
-                     {"deepseek", {"deepseek-flash"}}};
+                {"deepseek", {"deepseek-flash"}},
+        };
 
         for (const auto &[provider_id, models] : expected) {
             const int provider =

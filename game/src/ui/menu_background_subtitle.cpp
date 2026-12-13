@@ -59,10 +59,12 @@ void draw_text_shadow(engine::ui::frame_state &frame, std::string_view text,
     text_style shadow = style;
     shadow.tint = engine::ui::theme::backdrop.scaled_alpha(alpha);
 
-    const rect offset{.x = box.x + text_shadow_offset,
-                      .y = box.y + text_shadow_offset,
-                      .w = box.w,
-                      .h = box.h};
+    const rect offset{
+        .x = box.x + text_shadow_offset,
+        .y = box.y + text_shadow_offset,
+        .w = box.w,
+        .h = box.h,
+    };
 
     frame.text->draw(*frame.draw, text, offset, shadow);
 }
@@ -147,7 +149,7 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
         break;
 
     case menu_subtitle::phase::Hold: {
-        const double elapsed_ms = playback.position() * 1000.0 -
+        const double elapsed_ms = (playback.position() * 1000.0) -
                                   static_cast<double>(subtitle.dialog_ms);
 
         const bool reading = (subtitle.voiced ? !subtitle.voice_seen : true) &&
@@ -203,11 +205,12 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
     const float height =
         frame.text->measure_height(subtitle.line, style, width);
 
-    const rect box{.x = frame.viewport.center_x() - width * 0.5f,
-                   .y = frame.viewport.bottom() - subtitle_bottom_margin -
-                        height,
-                   .w = width,
-                   .h = height};
+    const rect box{
+        .x = frame.viewport.center_x() - (width * 0.5f),
+        .y = frame.viewport.bottom() - subtitle_bottom_margin - height,
+        .w = width,
+        .h = height,
+    };
 
     draw_text_shadow(frame, subtitle.line, box, style,
                      subtitle.alpha * subtitle_shadow_alpha_share);

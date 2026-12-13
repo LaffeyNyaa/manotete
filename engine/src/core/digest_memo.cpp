@@ -19,7 +19,8 @@
 namespace manotete::engine::core {
 namespace {
 constexpr std::array<char, sizeof("MANOTETEDMEM")> memo_magic = {
-    "MANOTETEDMEM"};
+    "MANOTETEDMEM",
+};
 
 constexpr std::uint32_t memo_revision = 1;
 constexpr std::array<char, sizeof(".bin")> memo_extension = {".bin"};
@@ -30,7 +31,7 @@ constexpr std::size_t width_size = sizeof(std::uint64_t);
 constexpr std::size_t digest_size = sizeof(sha256_digest);
 
 constexpr std::size_t record_size =
-    magic_size + revision_size + width_size * 2 + digest_size;
+    magic_size + revision_size + (width_size * 2) + digest_size;
 
 std::optional<digest_memo_entry> stamp_of(const std::string &path) {
     const std::optional<std::size_t> size = platform::file::size(path);

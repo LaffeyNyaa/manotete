@@ -34,7 +34,7 @@ text_style dialog_text_style() {
 
 float dialog_panel_height(frame_state &frame, std::string_view text) {
     const float inset = dialog_padding + engine::ui::theme::stroke;
-    const float content_width = dialog_panel_width - inset * 2.0f;
+    const float content_width = dialog_panel_width - (inset * 2.0f);
 
     const float text_height =
         frame.text->measure_height(text, dialog_text_style(), content_width);
@@ -59,10 +59,12 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
     const auto dp_width = static_cast<float>(frame.dp_width);
     const auto dp_height = static_cast<float>(frame.dp_height);
 
-    const rect box{.x = (dp_width - dialog_panel_width) * 0.5f,
-                   .y = (dp_height - height) * 0.5f,
-                   .w = dialog_panel_width,
-                   .h = height};
+    const rect box{
+        .x = (dp_width - dialog_panel_width) * 0.5f,
+        .y = (dp_height - height) * 0.5f,
+        .w = dialog_panel_width,
+        .h = height,
+    };
 
     const engine::ui::modal_scope guard{frame, opacity, !interactive};
 
@@ -75,17 +77,20 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
         frame.text->measure_height(copy.text, style, content.w);
 
     frame.text->draw(*frame.draw, copy.text,
-                     {.x = content.x,
-                      .y = content.y + dialog_text_gap,
-                      .w = content.w,
-                      .h = text_height},
+                     {
+                         .x = content.x,
+                         .y = content.y + dialog_text_gap,
+                         .w = content.w,
+                         .h = text_height,
+                     },
                      style);
 
-    const rect footer{.x = content.x,
-                      .y = content.y + dialog_text_gap + text_height +
-                           dialog_footer_gap,
-                      .w = content.w,
-                      .h = engine::ui::theme::modal_footer_height};
+    const rect footer{
+        .x = content.x,
+        .y = content.y + dialog_text_gap + text_height + dialog_footer_gap,
+        .w = content.w,
+        .h = engine::ui::theme::modal_footer_height,
+    };
 
     if (!cancel) {
         engine::ui::button_style primary;
@@ -108,8 +113,10 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
 
     const dialog_action action = dialog_footer(
         frame, footer,
-        {.confirm = copy.confirm,
-         .cancel = engine::i18n::tr(engine::i18n::key::commonCancel)},
+        {
+            .confirm = copy.confirm,
+            .cancel = engine::i18n::tr(engine::i18n::key::commonCancel),
+        },
         {.confirm_primary = true, .confirm_enabled = true, .opacity = opacity},
         widget_key("panel-dialog-confirm"), widget_key("panel-dialog-cancel"));
 
@@ -138,9 +145,11 @@ card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
                                      bool interactive, std::string_view text) {
     return draw_dialog(
         frame, opacity, interactive,
-        {.title = engine::i18n::tr(engine::i18n::key::dialogDeleteTitle),
-         .text = text,
-         .confirm = engine::i18n::tr(engine::i18n::key::commonDelete)},
+        {
+            .title = engine::i18n::tr(engine::i18n::key::dialogDeleteTitle),
+            .text = text,
+            .confirm = engine::i18n::tr(engine::i18n::key::commonDelete),
+        },
         true);
 }
 
@@ -158,9 +167,11 @@ card_dialog_action draw_message_modal(frame_state &frame, float opacity,
                                       std::string_view text) {
     return draw_dialog(
         frame, opacity, interactive,
-        {.title = title,
-         .text = text,
-         .confirm = engine::i18n::tr(engine::i18n::key::commonOk)},
+        {
+            .title = title,
+            .text = text,
+            .confirm = engine::i18n::tr(engine::i18n::key::commonOk),
+        },
         false);
 }
 

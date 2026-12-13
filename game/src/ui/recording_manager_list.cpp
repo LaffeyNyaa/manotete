@@ -52,9 +52,9 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
     frame.draw->stroke(box, line, radius, theme::stroke);
 
     const float line_top =
-        box.y + (list_row_height - row_first_line - row_second_line) * 0.5f;
+        box.y + ((list_row_height - row_first_line - row_second_line) * 0.5f);
 
-    const float text_width = box.w - row_text_padding * 2.0f;
+    const float text_width = box.w - (row_text_padding * 2.0f);
     const float map_width = text_width * 0.42f;
     const float room_width = text_width - map_width - action_gap;
 
@@ -68,10 +68,12 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
     room_style.ellipsis = true;
 
     frame.text->draw(*frame.draw, room,
-                     {.x = box.x + row_text_padding,
-                      .y = line_top,
-                      .w = room_width,
-                      .h = row_first_line},
+                     {
+                         .x = box.x + row_text_padding,
+                         .y = line_top,
+                         .w = room_width,
+                         .h = row_first_line,
+                     },
                      room_style);
 
     engine::ui::text_style map_style = engine::ui::make_text_style(
@@ -79,18 +81,23 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
 
     map_style.ellipsis = true;
 
-    frame.text->draw(*frame.draw, entry.meta.map_name,
-                     {.x = box.x + row_text_padding + room_width + action_gap,
-                      .y = line_top,
-                      .w = map_width,
-                      .h = row_first_line},
-                     map_style);
+    frame.text->draw(
+        *frame.draw, entry.meta.map_name,
+        {
+            .x = box.x + row_text_padding + room_width + action_gap,
+            .y = line_top,
+            .w = map_width,
+            .h = row_first_line,
+        },
+        map_style);
 
     frame.text->draw(*frame.draw, wall_clock(entry.meta.start_ms),
-                     {.x = box.x + row_text_padding,
-                      .y = line_top + row_first_line,
-                      .w = text_width,
-                      .h = row_second_line},
+                     {
+                         .x = box.x + row_text_padding,
+                         .y = line_top + row_first_line,
+                         .w = text_width,
+                         .h = row_second_line,
+                     },
                      engine::ui::make_text_style(16, theme::secondary,
                                                  text_align::Left,
                                                  row_second_line));
@@ -108,18 +115,26 @@ void draw_actions(core::state &game, frame_state &frame,
         engine::i18n::tr(key::recordingActionRename),
         engine::i18n::tr(key::commonDelete),
         engine::i18n::tr(key::commonImport),
-        engine::i18n::tr(key::commonExport)};
+        engine::i18n::tr(key::commonExport),
+    };
 
     const std::array<widget_id, 4> ids{
-        widget_key("recording-rename"), widget_key("recording-delete"),
-        widget_key("recording-import"), widget_key("recording-export")};
+        widget_key("recording-rename"),
+        widget_key("recording-delete"),
+        widget_key("recording-import"),
+        widget_key("recording-export"),
+    };
 
     const std::size_t count = game.recordings->entries().size();
     const bool busy = game.recordings->scanning() || game.recordings->busy();
     const bool selected = count > 0 && state.selected < count;
 
-    const std::array<bool, 4> enabled{selected && !busy, selected && !busy,
-                                      !busy, selected && !busy};
+    const std::array<bool, 4> enabled{
+        selected && !busy,
+        selected && !busy,
+        !busy,
+        selected && !busy,
+    };
 
     const float measured = std::ranges::max(
         labels | std::views::transform([&frame](std::string_view label) {
@@ -127,7 +142,7 @@ void draw_actions(core::state &game, frame_state &frame,
         }));
 
     const float width =
-        std::max((content.w - action_gap * 3.0f) / 4.0f, measured);
+        std::max((content.w - (action_gap * 3.0f)) / 4.0f, measured);
 
     float x = content.x;
 
@@ -136,7 +151,11 @@ void draw_actions(core::state &game, frame_state &frame,
         style.disabled = !enabled[index];
 
         const rect box{
-            .x = x, .y = top, .w = width, .h = engine::ui::row_height};
+            .x = x,
+            .y = top,
+            .w = width,
+            .h = engine::ui::row_height,
+        };
 
         const bool pressed =
             engine::ui::button(frame, ids[index], box, labels[index], style);
@@ -213,7 +232,7 @@ void draw_list_column(core::state &game, frame_state &frame,
         const float step = list_row_height + list_row_gap;
 
         const float content_height =
-            static_cast<float>(count) * step - list_row_gap;
+            (static_cast<float>(count) * step) - list_row_gap;
 
         if (state.reveal_selection) {
             reveal_selection(frame, state, boxes.list, content_height);
@@ -226,11 +245,12 @@ void draw_list_column(core::state &game, frame_state &frame,
         state.list_scroll = offset;
 
         for (std::size_t index = 0; index < count; ++index) {
-            const rect row{.x = boxes.list.x,
-                           .y = boxes.list.y - offset +
-                                static_cast<float>(index) * step,
-                           .w = boxes.list.w,
-                           .h = list_row_height};
+            const rect row{
+                .x = boxes.list.x,
+                .y = boxes.list.y - offset + (static_cast<float>(index) * step),
+                .w = boxes.list.w,
+                .h = list_row_height,
+            };
 
             if (row.bottom() < boxes.list.y || row.y > boxes.list.bottom()) {
                 continue;

@@ -35,7 +35,7 @@ bool session::can_speak() const {
 
     const session_player *self = session::self();
 
-    if (self == nullptr || !self->info.in_game) {
+    if (self == nullptr || self->info.in_game == 0) {
         return false;
     }
 

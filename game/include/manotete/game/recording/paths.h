@@ -52,8 +52,8 @@ std::string recordings_root(const std::string &user_dir);
 
 /** Builds the on-disk name of a recording: room, map and millisecond wall
     clock. Illegal file-name characters are replaced. */
-std::string recording_name(const std::string &room_name,
-                           const std::string &map_name, std::int64_t unix_ms);
+std::string recording_name(const std::string &room_label,
+                           const std::string &map_label, std::int64_t unix_ms);
 
 /** Makes `name` unique among the directories under `root`, appending a
     counter when needed. */

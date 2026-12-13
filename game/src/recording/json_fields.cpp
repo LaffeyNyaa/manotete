@@ -120,15 +120,15 @@ bool read_boolean(const json &object, const char *key, bool &out) {
 }
 
 bool required_string(const json &object, const char *key, std::string &out) {
-    return object.find(key) != object.end() && read_string(object, key, out);
+    return object.contains(key) && read_string(object, key, out);
 }
 
 bool required_integer(const json &object, const char *key, std::int64_t &out) {
-    return object.find(key) != object.end() && read_integer(object, key, out);
+    return object.contains(key) && read_integer(object, key, out);
 }
 
 bool required_boolean(const json &object, const char *key, bool &out) {
-    return object.find(key) != object.end() && read_boolean(object, key, out);
+    return object.contains(key) && read_boolean(object, key, out);
 }
 
 bool has_integer(const json &object, const char *key) {

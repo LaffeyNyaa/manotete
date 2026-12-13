@@ -13,12 +13,14 @@ namespace manotete::engine::online {
 std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
                                      std::string_view bytes) {
     std::vector<std::int16_t> samples;
-    samples.reserve((bytes.size() + (state.has_pending ? 1U : 0U)) / 2);
+    samples.reserve((bytes.size() + (state.has_pending ? 1u : 0u)) / 2);
     std::size_t offset = 0;
 
     if (state.has_pending && !bytes.empty()) {
         const std::array<std::uint8_t, 2> pair = {
-            state.pending, static_cast<std::uint8_t>(bytes.front())};
+            state.pending,
+            static_cast<std::uint8_t>(bytes.front()),
+        };
 
         samples.push_back(
             std::bit_cast<std::int16_t>(core::get_u16_le(pair.data())));

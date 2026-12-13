@@ -36,8 +36,8 @@ float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
         }
     }
 
-    return shader_progress_share * shader_fraction +
-           (1.0f - shader_progress_share) * font_fraction;
+    return (shader_progress_share * shader_fraction) +
+           ((1.0f - shader_progress_share) * font_fraction);
 }
 } // namespace
 

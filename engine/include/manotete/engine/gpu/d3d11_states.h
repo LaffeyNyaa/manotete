@@ -60,7 +60,7 @@ class d3d11_states {
                                   const std::uint8_t *pixels,
                                   std::uint32_t width, std::uint32_t height);
 
-    void texture_destroy(std::uintptr_t handle);
+    static void texture_destroy(std::uintptr_t handle);
 
     /** Writes tightly packed pixels into a sub-rectangle of a texture. */
     bool texture_update(std::uintptr_t handle, texture_format format,
@@ -68,7 +68,7 @@ class d3d11_states {
 
     /** How many warm-up steps the pipeline needs before the cache is complete.
      */
-    std::uint32_t warmup_steps();
+    static std::uint32_t warmup_steps();
 
     void warmup_step(state &frame_state, std::uint32_t step);
 

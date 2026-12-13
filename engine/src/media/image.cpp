@@ -43,7 +43,7 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
     out.width = 0;
     out.height = 0;
 
-    if (data == nullptr || size == 0U ||
+    if (data == nullptr || size == 0u ||
         size > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         return false;
     }
@@ -115,13 +115,15 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
         static_cast<float>(source_height) / static_cast<float>(target_height);
 
     const std::size_t source_stride =
-        static_cast<std::size_t>(source_width) * 4U;
+        static_cast<std::size_t>(source_width) * 4u;
 
     const std::size_t target_stride =
-        static_cast<std::size_t>(target_width) * 4U;
+        static_cast<std::size_t>(target_width) * 4u;
 
     for (int y = 0; y < target_height; ++y) {
-        const float source_y = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
+        const float source_y =
+            ((static_cast<float>(y) + 0.5f) * scale_y) - 0.5f;
+
         const int y0 = static_cast<int>(std::floor(source_y));
         const float fy = source_y - static_cast<float>(y0);
 
@@ -134,33 +136,39 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
             source_stride;
 
         std::uint8_t *destination_row =
-            target.data() + static_cast<std::size_t>(y) * target_stride;
+            target.data() + (static_cast<std::size_t>(y) * target_stride);
 
         for (int x = 0; x < target_width; ++x) {
             const float source_x =
-                (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
+                ((static_cast<float>(x) + 0.5f) * scale_x) - 0.5f;
 
             const int x0 = static_cast<int>(std::floor(source_x));
             const float fx = source_x - static_cast<float>(x0);
 
             const std::size_t left =
                 static_cast<std::size_t>(SDL_clamp(x0, 0, source_width - 1)) *
-                4U;
+                4u;
 
             const std::size_t right = static_cast<std::size_t>(SDL_clamp(
                                           x0 + 1, 0, source_width - 1)) *
-                                      4U;
+                                      4u;
 
             const std::array<std::size_t, 4> offsets = {
-                top_row + left, top_row + right, bottom_row + left,
-                bottom_row + right};
+                top_row + left,
+                top_row + right,
+                bottom_row + left,
+                bottom_row + right,
+            };
 
-            const std::array<float, 4> weights = {(1.0f - fx) * (1.0f - fy),
-                                                  fx * (1.0f - fy),
-                                                  (1.0f - fx) * fy, fx * fy};
+            const std::array<float, 4> weights = {
+                (1.0f - fx) * (1.0f - fy),
+                fx * (1.0f - fy),
+                (1.0f - fx) * fy,
+                fx * fy,
+            };
 
             std::uint8_t *destination =
-                destination_row + static_cast<std::size_t>(x) * 4U;
+                destination_row + (static_cast<std::size_t>(x) * 4u);
 
             for (int channel = 0; channel < 4; ++channel) {
                 float value = 0.0f;
@@ -286,13 +294,13 @@ void image::premultiply_alpha() {
         const std::uint32_t alpha = pixels[i + 3];
 
         pixels[i] =
-            static_cast<std::uint8_t>((pixels[i] * alpha + 127u) / 255u);
+            static_cast<std::uint8_t>(((pixels[i] * alpha) + 127u) / 255u);
 
         pixels[i + 1] =
-            static_cast<std::uint8_t>((pixels[i + 1] * alpha + 127u) / 255u);
+            static_cast<std::uint8_t>(((pixels[i + 1] * alpha) + 127u) / 255u);
 
         pixels[i + 2] =
-            static_cast<std::uint8_t>((pixels[i + 2] * alpha + 127u) / 255u);
+            static_cast<std::uint8_t>(((pixels[i + 2] * alpha) + 127u) / 255u);
     }
 }
 } // namespace manotete::engine::media

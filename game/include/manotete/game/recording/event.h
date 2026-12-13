@@ -9,7 +9,14 @@
 namespace manotete::game::recording {
 /** The kinds of event a recording journal carries, in wire order. `Unknown`
     lets a newer format's events be skipped without rejecting the journal. */
-enum class event_kind { Room = 0, Chat, Voice, VoiceStatus, Music, Unknown };
+enum class event_kind : std::uint8_t {
+    Room = 0,
+    Chat,
+    Voice,
+    VoiceStatus,
+    Music,
+    Unknown,
+};
 
 /** One complete room snapshot, exactly as the server broadcast it. */
 struct room_event {

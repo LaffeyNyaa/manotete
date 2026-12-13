@@ -58,17 +58,17 @@ audio_format detect_audio_format(const std::string &path) {
         return extension_format(path);
     }
 
-    if (starts_with(prefix, 0U, "RIFF") && starts_with(prefix, 8U, "WAVE")) {
+    if (starts_with(prefix, 0u, "RIFF") && starts_with(prefix, 8u, "WAVE")) {
         return audio_format::Wav;
     }
 
-    if (starts_with(prefix, 0U, "OggS")) {
+    if (starts_with(prefix, 0u, "OggS")) {
         return audio_format::Ogg;
     }
 
-    if (starts_with(prefix, 0U, "ID3") ||
-        (prefix.size() >= 2U && prefix[0] == 0xFFU &&
-         (prefix[1] & 0xE0U) == 0xE0U)) {
+    if (starts_with(prefix, 0u, "ID3") ||
+        (prefix.size() >= 2u && prefix[0] == 0xFFu &&
+         (prefix[1] & 0xE0u) == 0xE0u)) {
         return audio_format::Mp3;
     }
 

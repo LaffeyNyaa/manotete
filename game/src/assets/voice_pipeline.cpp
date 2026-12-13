@@ -43,8 +43,9 @@ void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
 
     normalizer.hold = std::max(0.0f, normalizer.hold - seconds);
 
-    if (rms > engine::media::voice_gate_rms &&
-        !(normalizer.hold > 0.0f && rms < voice_hold_rms)) {
+    const bool held_quiet = normalizer.hold > 0.0f && rms < voice_hold_rms;
+
+    if (rms > engine::media::voice_gate_rms && !held_quiet) {
         const float desired = engine::media::voice_loudness_gain(rms);
 
         const float time_constant =
@@ -112,7 +113,7 @@ bool translate_stage(voice_runtime &runtime, engine::inference::bridge *model,
         ok = translate_online(
             *runtime.online_client, runtime.online_config, request.text,
             request.target_language, request.terms.data(), request.terms.size(),
-            [&runtime]() { return runtime.is_cancelled(); }, out_text);
+            [&runtime] { return runtime.is_cancelled(); }, out_text);
     } else if (model != nullptr) {
         const bool ready = model->translation_ready();
 
@@ -124,7 +125,7 @@ bool translate_stage(voice_runtime &runtime, engine::inference::bridge *model,
              model->translate(
                  request.text, request.target_language, request.terms.data(),
                  request.terms.size(),
-                 [&runtime]() { return runtime.is_cancelled(); }, out_text) &&
+                 [&runtime] { return runtime.is_cancelled(); }, out_text) &&
              !out_text.empty();
     }
 
@@ -152,7 +153,7 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
     const bool synthesized = synthesize_online(
         *runtime.online_client, runtime.online_config, speech, voice_id,
         request.target_language.empty() ? std::string{} : request.language,
-        request.tone, [&runtime]() { return runtime.is_cancelled(); },
+        request.tone, [&runtime] { return runtime.is_cancelled(); },
         [&runtime, &request, &sample_rate,
          &emitted](std::vector<std::int16_t> pcm, std::uint32_t rate) {
             sample_rate = rate;
@@ -191,7 +192,7 @@ std::string ensure_cloned(voice_runtime &runtime, const std::string &path) {
 
     const std::string voice_id = ensure_online_voice(
         *runtime.online_client, runtime.online_config, path, runtime.voice_ids,
-        [&runtime]() { return runtime.is_cancelled(); }, &error);
+        [&runtime] { return runtime.is_cancelled(); }, &error);
 
     if (!runtime.is_cancelled()) {
         mark_settled(runtime, path);
@@ -213,7 +214,10 @@ void emit_status(voice_runtime &runtime, const voice_request &request,
     }
 
     runtime.statuses.push_back(voice_status_event{
-        .speaker = request.speaker, .scene = request.scene, .status = status});
+        .speaker = request.speaker,
+        .scene = request.scene,
+        .status = status,
+    });
 }
 
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
@@ -228,7 +232,7 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
             voice_id = ensure_online_voice(
                 *runtime.online_client, runtime.online_config,
                 request.speaker_path, runtime.voice_ids,
-                [&runtime]() { return runtime.is_cancelled(); }, nullptr,
+                [&runtime] { return runtime.is_cancelled(); }, nullptr,
                 request.reference_id);
         } else {
             voice_id = ensure_cloned(runtime, request.speaker_path);

@@ -162,13 +162,9 @@ bool finish_sample(com_ptr<IMFMediaBuffer> &buffer, com_ptr<IMFSample> &sample,
 
 bool write_timed_sample(IMFSinkWriter *writer, DWORD stream, IMFSample *sample,
                         std::int64_t start, std::int64_t duration) {
-    if (FAILED(sample->SetSampleTime(start)) ||
-        FAILED(sample->SetSampleDuration(duration)) ||
-        FAILED(writer->WriteSample(stream, sample))) {
-        return false;
-    }
-
-    return true;
+    return SUCCEEDED(sample->SetSampleTime(start)) &&
+           SUCCEEDED(sample->SetSampleDuration(duration)) &&
+           SUCCEEDED(writer->WriteSample(stream, sample));
 }
 
 class windows_encoder final : public platform_encoder {
@@ -256,10 +252,10 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
     }
 
     for (std::size_t index = 0; index < pixel_count; ++index) {
-        destination[index * 4 + 0] = rgba[index * 4 + 2];
-        destination[index * 4 + 1] = rgba[index * 4 + 1];
-        destination[index * 4 + 2] = rgba[index * 4 + 0];
-        destination[index * 4 + 3] = rgba[index * 4 + 3];
+        destination[(index * 4) + 0] = rgba[(index * 4) + 2];
+        destination[(index * 4) + 1] = rgba[(index * 4) + 1];
+        destination[(index * 4) + 2] = rgba[(index * 4) + 0];
+        destination[(index * 4) + 3] = rgba[(index * 4) + 3];
     }
 
     com_ptr<IMFSample> sample;
@@ -308,7 +304,7 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
             return fail(encoder_error::AudioFailed);
         }
 
-        std::memcpy(destination, pcm + offset * audio_channels, byte_count);
+        std::memcpy(destination, pcm + (offset * audio_channels), byte_count);
 
         com_ptr<IMFSample> sample;
 

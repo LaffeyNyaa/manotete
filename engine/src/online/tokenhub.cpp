@@ -27,19 +27,21 @@ struct language_code {
     std::string_view code;
 };
 
-constexpr std::array<language_code, 11> language_codes = {{
-    {.name = "Chinese", .code = "zh"},
-    {.name = "English", .code = "en"},
-    {.name = "German", .code = "de"},
-    {.name = "Italian", .code = "it"},
-    {.name = "Portuguese", .code = "pt"},
-    {.name = "Spanish", .code = "es"},
-    {.name = "Japanese", .code = "ja"},
-    {.name = "Korean", .code = "ko"},
-    {.name = "French", .code = "fr"},
-    {.name = "Russian", .code = "ru"},
-    {.name = "Traditional Chinese", .code = "zh-TR"},
-}};
+constexpr std::array<language_code, 11> language_codes = {
+    {
+        {.name = "Chinese", .code = "zh"},
+        {.name = "English", .code = "en"},
+        {.name = "German", .code = "de"},
+        {.name = "Italian", .code = "it"},
+        {.name = "Portuguese", .code = "pt"},
+        {.name = "Spanish", .code = "es"},
+        {.name = "Japanese", .code = "ja"},
+        {.name = "Korean", .code = "ko"},
+        {.name = "French", .code = "fr"},
+        {.name = "Russian", .code = "ru"},
+        {.name = "Traditional Chinese", .code = "zh-TR"},
+    },
+};
 
 std::string target_code(std::string_view language) {
     const auto entry = std::ranges::find_if(

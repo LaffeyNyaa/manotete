@@ -78,7 +78,8 @@ struct replay_timeline::impl {
     void start_voice(const play::room &room, const voice_start &start);
 
     void start_clip(const play::room &room, std::size_t event_index,
-                    const engine::media::clip &clip, std::uint64_t offset_ms);
+                    const engine::media::clip &clip,
+                    std::uint64_t offset_ms) const;
 
     bool submit(std::size_t event, const std::string &path, bool for_seek,
                 std::uint64_t offset_ms);
@@ -239,7 +240,7 @@ void replay_timeline::impl::start_voice(const play::room &room,
 void replay_timeline::impl::start_clip(const play::room &room,
                                        std::size_t event_index,
                                        const engine::media::clip &clip,
-                                       std::uint64_t offset_ms) {
+                                       std::uint64_t offset_ms) const {
     const event &value = source->events[event_index];
 
     if (value.kind != event_kind::Voice) {
@@ -311,8 +312,11 @@ void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
 
     while (impl_->start_cursor < impl_->schedule.size() &&
            impl_->start_of(impl_->schedule[impl_->start_cursor]) <= time_ms) {
-        impl_->start_voice(room, {.event = impl_->schedule[impl_->start_cursor],
-                                  .time_ms = time_ms});
+        impl_->start_voice(room,
+                           {
+                               .event = impl_->schedule[impl_->start_cursor],
+                               .time_ms = time_ms,
+                           });
 
         ++impl_->start_cursor;
     }
@@ -385,12 +389,8 @@ void replay_timeline::stop() {
 bool replay_timeline::busy() const { return impl_->seek_decodes > 0; }
 
 bool replay_timeline::active(std::uint64_t time_ms) const {
-    for (std::uint64_t end : impl_->voice_ends) {
-        if (time_ms < end) {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(impl_->voice_ends, [time_ms](std::uint64_t end) {
+        return time_ms < end;
+    });
 }
 } // namespace manotete::game::recording::playback_detail

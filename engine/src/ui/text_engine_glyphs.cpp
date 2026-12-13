@@ -30,19 +30,21 @@ text_engine_state make_text_engine_state(gpu::renderer &target) {
     const int workers = std::clamp(
         static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 4);
 
-    return text_engine_state{.rasterizer = text_rasterizer(fonts),
-                             .atlas = text_atlas(target),
-                             .prebaker = text_prebaker(workers, fonts),
-                             .glyphs = {},
+    return text_engine_state{
+        .rasterizer = text_rasterizer(fonts),
+        .atlas = text_atlas(target),
+        .prebaker = text_prebaker(workers, fonts),
+        .glyphs = {},
 
-                             .layouts = {},
-                             .prebake_codepoints = {},
+        .layouts = {},
+        .prebake_codepoints = {},
 
-                             .scale = 1.0f,
-                             .prebake_total = 0,
-                             .prebake_done = 0,
-                             .layout_clock = 0,
-                             .atlas_full = false};
+        .scale = 1.0f,
+        .prebake_total = 0,
+        .prebake_done = 0,
+        .layout_clock = 0,
+        .atlas_full = false,
+    };
 }
 
 text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
@@ -69,7 +71,7 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
             return *placeholder;
         }
 
-        return glyphs.emplace(key, std::move(glyph)).first->second;
+        return glyphs.emplace(key, glyph).first->second;
     }
 
     atlas_slot slot;
@@ -86,7 +88,7 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
             return *placeholder;
         }
 
-        return glyphs.emplace(key, std::move(glyph)).first->second;
+        return glyphs.emplace(key, glyph).first->second;
     }
 
     state.atlas.upload(slot, baked.texel_width, baked.texel_height,
@@ -106,11 +108,11 @@ text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
     glyph.visible = true;
 
     if (placeholder != nullptr) {
-        *placeholder = std::move(glyph);
+        *placeholder = glyph;
         return *placeholder;
     }
 
-    return glyphs.emplace(key, std::move(glyph)).first->second;
+    return glyphs.emplace(key, glyph).first->second;
 }
 
 text_glyph &bake_glyph(text_engine_state &state, font_face face,
@@ -131,7 +133,7 @@ text_glyph &bake_glyph(text_engine_state &state, font_face face,
 
     state.prebaker.request(face, codepoint);
 
-    return state.glyphs.emplace(key, std::move(placeholder)).first->second;
+    return state.glyphs.emplace(key, placeholder).first->second;
 }
 
 text_glyph &bake_glyph_now(text_engine_state &state, font_face face,

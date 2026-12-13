@@ -245,8 +245,10 @@ bool manotete_inference_translate(manotete_inference *inference,
         term_views.reserve(term_count);
 
         for (std::size_t index = 0; index < term_count; ++index) {
-            term_views.push_back({.source = terms[index].source.data(),
-                                  .target = terms[index].target.data()});
+            term_views.push_back({
+                .source = terms[index].source.data(),
+                .target = terms[index].target.data(),
+            });
         }
 
         const std::string result = inference->translation->translate(
@@ -255,7 +257,8 @@ bool manotete_inference_translate(manotete_inference *inference,
                 .text = text,
                 .source_language = "",
                 .target_language =
-                    target_language != nullptr ? target_language : ""},
+                    target_language != nullptr ? target_language : "",
+            },
             term_views, nullptr, [cancelled, cancelled_userdata] {
                 return cancelled != nullptr && cancelled(cancelled_userdata);
             });

@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,12 +15,21 @@ namespace {
 constexpr long low_speed_limit_bytes_per_second = 1;
 constexpr long low_speed_time_seconds = 60;
 
-std::once_flag global_init_flag;
+/** Process-wide curl runtime: one global init whose outcome every client
+    records, so a failed init never reaches an uninitialized transfer. */
+class curl_runtime {
+  public:
+    static const curl_runtime &instance() {
+        static const curl_runtime runtime;
+        return runtime;
+    }
 
-void ensure_global_init() {
-    std::call_once(global_init_flag,
-                   [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
-}
+    const bool initialized;
+
+  private:
+    curl_runtime()
+        : initialized(curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK) {}
+};
 
 struct transfer_context {
     const std::function<bool()> *cancelled;
@@ -62,12 +70,17 @@ std::size_t read_header(char *bytes, std::size_t size, std::size_t count,
     return total;
 }
 
-int check_progress(void *userdata, curl_off_t, curl_off_t, curl_off_t,
-                   curl_off_t) {
+/** `CURLOPT_XFERINFOFUNCTION` target: libcurl pins this signature, so the four
+    byte counters stay as adjacent parameters instead of a bundled POD. */
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+int check_progress(void *userdata, [[maybe_unused]] curl_off_t dltotal,
+                   [[maybe_unused]] curl_off_t dlnow,
+                   [[maybe_unused]] curl_off_t ultotal,
+                   [[maybe_unused]] curl_off_t ulnow) {
     auto *context = static_cast<transfer_context *>(userdata);
 
     try {
-        return context->cancelled && *context->cancelled &&
+        return context->cancelled != nullptr && *context->cancelled &&
                        (*context->cancelled)()
                    ? 1
                    : 0;
@@ -83,12 +96,12 @@ std::size_t write_body(char *bytes, std::size_t size, std::size_t count,
     const std::size_t total = size * count;
 
     try {
-        if (context->cancelled && *context->cancelled &&
+        if (context->cancelled != nullptr && *context->cancelled &&
             (*context->cancelled)()) {
             return 0;
         }
 
-        if (context->on_bytes && *context->on_bytes) {
+        if (context->on_bytes != nullptr && *context->on_bytes) {
             (*context->on_bytes)(std::string_view(bytes, total));
         }
     } catch (...) {
@@ -108,11 +121,14 @@ struct header_list_deleter {
 };
 } // namespace
 
-struct http_client::impl {};
+struct http_client::impl {
+    /** The client carries the outcome of the process-wide init, so a client
+        built while curl failed to start never runs an uninitialized transfer.
+     */
+    const bool curl_ready = curl_runtime::instance().initialized;
+};
 
-http_client::http_client() : impl_(std::make_unique<impl>()) {
-    ensure_global_init();
-}
+http_client::http_client() : impl_(std::make_unique<impl>()) {}
 
 http_client::~http_client() = default;
 
@@ -128,6 +144,11 @@ http_result http_client::send(
     const std::function<void(std::string_view)> &on_bytes,
     const std::function<void(const http_response &)> &on_response) const {
     http_result result;
+
+    if (!impl_->curl_ready) {
+        result.error = "curl global initialization failed";
+        return result;
+    }
 
     const std::unique_ptr<CURL, easy_handle_deleter> curl(curl_easy_init());
 

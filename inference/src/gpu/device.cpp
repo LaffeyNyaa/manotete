@@ -76,9 +76,11 @@ unsigned char *device::impl::scratch_at(std::size_t bytes) {
 std::uint64_t device::impl::fingerprint() {
     std::uint64_t value = 0xcbf29ce484222325ull;
 
-    value = hash(hash_input{.data = shader_cache_format,
-                            .size = std::strlen(shader_cache_format),
-                            .seed = value});
+    value = hash(hash_input{
+        .data = shader_cache_format,
+        .size = std::strlen(shader_cache_format),
+        .seed = value,
+    });
 
     const std::size_t count = shader_count();
 
@@ -89,12 +91,17 @@ std::uint64_t device::impl::fingerprint() {
             continue;
         }
 
-        value = hash(hash_input{.data = entry->name.data(),
-                                .size = entry->name.size(),
-                                .seed = value});
+        value = hash(hash_input{
+            .data = entry->name.data(),
+            .size = entry->name.size(),
+            .seed = value,
+        });
 
         value = hash(hash_input{
-            .data = entry->data, .size = entry->size, .seed = value});
+            .data = entry->data,
+            .size = entry->size,
+            .seed = value,
+        });
     }
 
     backend_ops.fingerprint(&state, &value);

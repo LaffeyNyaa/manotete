@@ -142,15 +142,15 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     const float box_width =
         std::min(static_cast<float>(frame.dp_width) * notice_width_share,
-                 text_width + notice_padding_x * 2.0f);
+                 text_width + (notice_padding_x * 2.0f));
 
     const float inner_width =
-        std::max(1.0f, box_width - notice_padding_x * 2.0f);
+        std::max(1.0f, box_width - (notice_padding_x * 2.0f));
 
     const float text_height =
         frame.text->measure_height(notice.text, style, inner_width);
 
-    const float box_height = text_height + notice_padding_y * 2.0f;
+    const float box_height = text_height + (notice_padding_y * 2.0f);
 
     if (!notice.y_known) {
         notice.y = next_y;
@@ -162,10 +162,12 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     next_y += box_height + notice_gap;
 
-    const rect box{.x = (static_cast<float>(frame.dp_width) - box_width) * 0.5f,
-                   .y = notice.y,
-                   .w = box_width,
-                   .h = box_height};
+    const rect box{
+        .x = (static_cast<float>(frame.dp_width) - box_width) * 0.5f,
+        .y = notice.y,
+        .w = box_width,
+        .h = box_height,
+    };
 
     frame.draw->fill_rounded(
         box, engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92f),
@@ -176,10 +178,12 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
         engine::ui::uniform_corners(engine::ui::theme::card_radius),
         engine::ui::theme::stroke);
 
-    const rect inner_box{.x = box.x + notice_padding_x,
-                         .y = box.y + notice_padding_y,
-                         .w = inner_width,
-                         .h = text_height};
+    const rect inner_box{
+        .x = box.x + notice_padding_x,
+        .y = box.y + notice_padding_y,
+        .w = inner_width,
+        .h = text_height,
+    };
 
     frame.text->draw(*frame.draw, notice.text, inner_box, style);
 }

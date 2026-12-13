@@ -67,7 +67,7 @@ namespace manotete::game::core {
 inline constexpr std::size_t message_capacity = 160;
 
 /** The screen the game is showing. */
-enum class screen {
+enum class screen : std::uint8_t {
     Menu = 0,
     Settings,
     About,
@@ -88,7 +88,7 @@ enum class screen {
 };
 
 /** What kind of asset a picked file is imported as. */
-enum class dialog_kind {
+enum class dialog_kind : std::uint8_t {
     None = 0,
     CharacterSprite,
     CharacterVoice,
@@ -109,13 +109,24 @@ enum class dialog_kind {
 };
 
 /** What kind of card a pending deletion targets. */
-enum class delete_kind { None = 0, Character, Map, Expression, Scene };
+enum class delete_kind : std::uint8_t {
+    None = 0,
+    Character,
+    Map,
+    Expression,
+    Scene,
+};
 
 /** Which package dialog currently blocks the screen. */
-enum class package_modal { None = 0, Message, Import, Overwrite };
+enum class package_modal : std::uint8_t {
+    None = 0,
+    Message,
+    Import,
+    Overwrite,
+};
 
 /** How far a package import has progressed. */
-enum class package_stage { Probe = 0, Decision, Import, Done };
+enum class package_stage : std::uint8_t { Probe = 0, Decision, Import, Done };
 
 /** One map or character package import carried out off the main thread. */
 struct package_import_job {

@@ -52,26 +52,29 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
     add_style.disabled = at_capacity || !ready;
 
     if (engine::ui::button(frame, widget_key("presets-add"),
-                           {.x = content.x,
-                            .y = content.y,
-                            .w = add_width,
-                            .h = engine::ui::row_height},
+                           {
+                               .x = content.x,
+                               .y = content.y,
+                               .w = add_width,
+                               .h = engine::ui::row_height,
+                           },
                            engine::i18n::tr(engine::i18n::key::presetsAdd),
-                           add_style)) {
-        if (entry.preset_add() != nullptr) {
-            view.preset_index = entry.presets.size() - 1;
-            editor.presets_message[0] = '\0';
-        }
+                           add_style) &&
+        entry.preset_add() != nullptr) {
+        view.preset_index = entry.presets.size() - 1;
+        editor.presets_message[0] = '\0';
     }
 
     const float delete_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonDelete)) +
         presets_side_button_extra;
 
-    const rect delete_box{.x = content.x,
-                          .y = body_bottom - engine::ui::row_height,
-                          .w = delete_width,
-                          .h = engine::ui::row_height};
+    const rect delete_box{
+        .x = content.x,
+        .y = body_bottom - engine::ui::row_height,
+        .w = delete_width,
+        .h = engine::ui::row_height,
+    };
 
     button_style delete_style;
     delete_style.alpha = alpha;
@@ -79,11 +82,10 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
 
     if (engine::ui::button(frame, widget_key("presets-delete"), delete_box,
                            engine::i18n::tr(engine::i18n::key::commonDelete),
-                           delete_style)) {
-        if (view.preset_index < count) {
-            entry.preset_remove(view.preset_index);
-            editor.presets_message[0] = '\0';
-        }
+                           delete_style) &&
+        view.preset_index < count) {
+        entry.preset_remove(view.preset_index);
+        editor.presets_message[0] = '\0';
     }
 
     return delete_box;
@@ -97,18 +99,23 @@ void block_presses_outside_list(frame_state &frame, const rect &content,
     const widget_id bottom_id = widget_key("presets-list-bottom");
 
     engine::ui::pressable(frame, top_id,
-                          {.x = content.x,
-                           .y = content.y,
-                           .w = content.w,
-                           .h = std::max(0.0f, list_box.y - content.y)},
+                          {
+                              .x = content.x,
+                              .y = content.y,
+                              .w = content.w,
+                              .h = std::max(0.0f, list_box.y - content.y),
+                          },
                           frame.state(top_id), true);
 
     engine::ui::pressable(
         frame, bottom_id,
-        {.x = content.x,
-         .y = list_box.y + list_box.h,
-         .w = content.w,
-         .h = std::max(0.0f, delete_box.bottom() - (list_box.y + list_box.h))},
+        {
+            .x = content.x,
+            .y = list_box.y + list_box.h,
+            .w = content.w,
+            .h =
+                std::max(0.0f, delete_box.bottom() - (list_box.y + list_box.h)),
+        },
         frame.state(bottom_id), true);
 }
 
@@ -142,10 +149,12 @@ bool draw_preset_row(frame_state &frame, const rect &list_box, const rect &row,
     frame.draw->push_clip(row);
 
     label(frame,
-          {.x = row.x + list_inset,
-           .y = row.y,
-           .w = std::max(0.0f, row.w - list_inset * 2.0f),
-           .h = row.h},
+          {
+              .x = row.x + list_inset,
+              .y = row.y,
+              .w = std::max(0.0f, row.w - list_inset * 2.0f),
+              .h = row.h,
+          },
           name, engine::ui::theme::body_size,
           engine::ui::theme::body_text.scaled_alpha(alpha));
 
@@ -173,7 +182,8 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         .x = content.x,
         .y = frame_top,
         .w = content.w,
-        .h = std::max(0.0f, delete_box.y - list_gap - frame_top)};
+        .h = std::max(0.0f, delete_box.y - list_gap - frame_top),
+    };
 
     const engine::ui::corners frame_radius =
         engine::ui::uniform_corners(engine::ui::theme::card_radius);
@@ -184,10 +194,12 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
     frame.draw->stroke(frame_box, engine::ui::theme::border.scaled_alpha(alpha),
                        frame_radius, engine::ui::theme::stroke);
 
-    const rect list_box{.x = frame_box.x + list_padding,
-                        .y = frame_box.y + list_padding,
-                        .w = std::max(0.0f, frame_box.w - list_padding * 2.0f),
-                        .h = std::max(0.0f, frame_box.h - list_padding * 2.0f)};
+    const rect list_box{
+        .x = frame_box.x + list_padding,
+        .y = frame_box.y + list_padding,
+        .w = std::max(0.0f, frame_box.w - list_padding * 2.0f),
+        .h = std::max(0.0f, frame_box.h - list_padding * 2.0f),
+    };
 
     if (count == 0) {
         const float empty_line =
@@ -195,10 +207,12 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                 caption_size, engine::ui::theme::secondary));
 
         label(frame,
-              {.x = list_box.x + list_inset,
-               .y = list_box.y,
-               .w = std::max(0.0f, list_box.w - list_inset * 2.0f),
-               .h = empty_line},
+              {
+                  .x = list_box.x + list_inset,
+                  .y = list_box.y,
+                  .w = std::max(0.0f, list_box.w - list_inset * 2.0f),
+                  .h = empty_line,
+              },
               engine::i18n::tr(engine::i18n::key::presetsEmpty), caption_size,
               engine::ui::theme::secondary.scaled_alpha(alpha));
 
@@ -217,11 +231,12 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
     std::optional<std::size_t> pressed;
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect row{.x = list_box.x,
-                       .y = list_box.y + static_cast<float>(index) * row_pitch -
-                            offset,
-                       .w = std::max(0.0f, list_box.w - scrollbar_width),
-                       .h = engine::ui::row_height};
+        const rect row{
+            .x = list_box.x,
+            .y = list_box.y + (static_cast<float>(index) * row_pitch) - offset,
+            .w = std::max(0.0f, list_box.w - scrollbar_width),
+            .h = engine::ui::row_height,
+        };
 
         if (draw_preset_row(frame, list_box, row, index,
                             entry.presets[index].name,

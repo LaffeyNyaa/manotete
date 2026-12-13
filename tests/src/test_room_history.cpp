@@ -59,8 +59,10 @@ room chat_room() {
     room target;
     target.self_id = 1;
 
-    target.players = {make_player(1, "Self", false),
-                      make_player(2, "Hiro", true)};
+    target.players = {
+        make_player(1, "Self", false),
+        make_player(2, "Hiro", true),
+    };
 
     return target;
 }
@@ -71,7 +73,8 @@ TEST_CASE("room history merges a run and splits it on a marker change",
     SECTION("restored lines sharing a name and marker merge") {
         const std::array lines{
             make_line({.name = "Hiro", .text = "one"}, true),
-            make_line({.name = "Hiro", .text = "two"}, true)};
+            make_line({.name = "Hiro", .text = "two"}, true),
+        };
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 1);
@@ -82,7 +85,8 @@ TEST_CASE("room history merges a run and splits it on a marker change",
     SECTION("a different marker or voice state splits the run") {
         const std::array lines{
             make_line({.name = "Hiro", .text = "one"}, false),
-            make_line({.name = "Hiro", .text = "two"}, true, true)};
+            make_line({.name = "Hiro", .text = "two"}, true, true),
+        };
 
         const auto target = restored(lines.data(), lines.size());
         REQUIRE(target.history.size() == 2);

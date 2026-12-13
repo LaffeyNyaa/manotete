@@ -32,6 +32,7 @@ constexpr float plus_mark_size = 56.0f;
 constexpr int card_name_size = 18;
 
 const color plus_mark_color = engine::ui::rgb(0xB23A46);
+const color delete_background = engine::ui::theme::accent_press;
 const color delete_active = engine::ui::rgb(0x5E0A10);
 const color disabled_border = engine::ui::rgb(0x24242B);
 
@@ -42,14 +43,16 @@ color with_state(const color &base, const color &hover, const color &press,
 }
 
 /** The widgets of one card that keep their own hover and press state. */
-enum class card_widget : std::size_t { Body, Delete, Plus, Count };
+enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
 
 /** Keys one card widget by list family and index, so the grid does not build a
     temporary name string for every visible card each frame. */
 widget_id card_widget_key(std::string_view family, std::size_t index,
                           card_widget part) {
     const auto stride = static_cast<std::size_t>(card_widget::Count);
-    return widget_key(family, index * stride + static_cast<std::size_t>(part));
+
+    return widget_key(family,
+                      (index * stride) + static_cast<std::size_t>(part));
 }
 
 rect card_slot(const rect &area, std::size_t index, std::size_t columns,
@@ -57,11 +60,12 @@ rect card_slot(const rect &area, std::size_t index, std::size_t columns,
     const std::size_t column = columns > 0 ? index % columns : 0;
     const std::size_t row = columns > 0 ? index / columns : index;
 
-    return {.x =
-                area.x + static_cast<float>(column) * (style.width + style.gap),
-            .y = area.y + static_cast<float>(row) * (style.height + style.gap),
-            .w = style.width,
-            .h = style.height};
+    return {
+        .x = area.x + (static_cast<float>(column) * (style.width + style.gap)),
+        .y = area.y + (static_cast<float>(row) * (style.height + style.gap)),
+        .w = style.width,
+        .h = style.height,
+    };
 }
 
 text_style name_style(const color &tint) {
@@ -85,10 +89,12 @@ rect contain_rect(const rect &content, float aspect) {
     width = std::max(1.0f, std::floor(width));
     height = std::max(1.0f, std::floor(height));
 
-    return {.x = content.x + (content.w - width) * 0.5f,
-            .y = content.y + (content.h - height) * 0.5f,
-            .w = width,
-            .h = height};
+    return {
+        .x = content.x + ((content.w - width) * 0.5f),
+        .y = content.y + ((content.h - height) * 0.5f),
+        .w = width,
+        .h = height,
+    };
 }
 
 void draw_image(frame_state &frame, const rect &content, const card_view &card,
@@ -102,10 +108,12 @@ void draw_image(frame_state &frame, const rect &content, const card_view &card,
     style.radius = engine::ui::uniform_corners(engine::ui::theme::card_radius -
                                                engine::ui::theme::stroke);
 
-    style.tint = color{.r = 255,
-                       .g = 255,
-                       .b = 255,
-                       .a = static_cast<std::uint8_t>(opacity * 255.0f)};
+    style.tint = color{
+        .r = 255,
+        .g = 255,
+        .b = 255,
+        .a = static_cast<std::uint8_t>(opacity * 255.0f),
+    };
 
     if (card.fit == card_fit::Cover) {
         style.cover = true;
@@ -134,15 +142,19 @@ void draw_name_bar(frame_state &frame, const rect &box, const card_view &card,
     const rect content = box.inset(engine::ui::theme::stroke);
     const float line_y = content.bottom() - name_bar_height - 1.0f;
 
-    const rect bar{.x = content.x,
-                   .y = line_y + 1.0f,
-                   .w = content.w,
-                   .h = name_bar_height};
+    const rect bar{
+        .x = content.x,
+        .y = line_y + 1.0f,
+        .w = content.w,
+        .h = name_bar_height,
+    };
 
-    const corners radius{.top_left = 0.0f,
-                         .top_right = 0.0f,
-                         .bottom_right = engine::ui::theme::card_radius - 1.0f,
-                         .bottom_left = engine::ui::theme::card_radius - 1.0f};
+    const corners radius{
+        .top_left = 0.0f,
+        .top_right = 0.0f,
+        .bottom_right = engine::ui::theme::card_radius - 1.0f,
+        .bottom_left = engine::ui::theme::card_radius - 1.0f,
+    };
 
     frame.draw->fill_rounded(
         bar, engine::ui::theme::card_bar.scaled_alpha(opacity), radius);
@@ -157,25 +169,29 @@ void draw_name_bar(frame_state &frame, const rect &box, const card_view &card,
 
 void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
                         widget_state &state, bool enabled, float opacity) {
-    const rect box{.x = content.right() - delete_margin - delete_size,
-                   .y = content.y + delete_margin,
-                   .w = delete_size,
-                   .h = delete_size};
+    const rect box{
+        .x = content.right() - delete_margin - delete_size,
+        .y = content.y + delete_margin,
+        .w = delete_size,
+        .h = delete_size,
+    };
 
     const bool hot = enabled && frame.hot(box);
 
-    frame.approach(state.hover, engine::ui::glide{.target = hot ? 1.0f : 0.0f,
-                                                  .speed = hover_speed});
+    frame.approach(state.hover, engine::ui::glide{
+                                    .target = hot ? 1.0f : 0.0f,
+                                    .speed = hover_speed,
+                                });
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press,
-                   engine::ui::glide{.target = held && enabled ? 1.0f : 0.0f,
-                                     .speed = engine::ui::card_press_speed});
+    frame.approach(state.press, engine::ui::glide{
+                                    .target = held && enabled ? 1.0f : 0.0f,
+                                    .speed = engine::ui::card_press_speed,
+                                });
 
-    const color face =
-        with_state(engine::ui::theme::accent_press, engine::ui::theme::accent,
-                   delete_active, state.hover, state.press);
+    const color face = with_state(delete_background, engine::ui::theme::accent,
+                                  delete_active, state.hover, state.press);
 
     const color cross =
         with_state(engine::ui::theme::body_text, engine::ui::theme::on_accent,
@@ -231,22 +247,26 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
     if (state.hover > 0.0f) {
         frame.draw->fill_rounded(
             content,
-            color{.r = 255,
-                  .g = 255,
-                  .b = 255,
-                  .a = static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
-                                                 opacity)},
+            color{
+                .r = 255,
+                .g = 255,
+                .b = 255,
+                .a = static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
+                                               opacity),
+            },
             inner);
     }
 
     if (state.press > 0.0f) {
         frame.draw->fill_rounded(
             content,
-            color{.r = 0,
-                  .g = 0,
-                  .b = 0,
-                  .a = static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
-                                                 opacity)},
+            color{
+                .r = 0,
+                .g = 0,
+                .b = 0,
+                .a = static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
+                                               opacity),
+            },
             inner);
     }
 
@@ -340,22 +360,26 @@ void draw_grid_card(frame_state &frame, std::string_view family,
 
     const bool over_delete =
         card.deletable && enabled &&
-        frame.hot(rect{.x = content.right() - delete_margin - delete_size,
-                       .y = content.y + delete_margin,
-                       .w = delete_size,
-                       .h = delete_size});
+        frame.hot(rect{
+            .x = content.right() - delete_margin - delete_size,
+            .y = content.y + delete_margin,
+            .w = delete_size,
+            .h = delete_size,
+        });
 
     handle_delete_press(frame, delete_id, over_delete, dragging, index, result);
 
     frame.approach(body.hover, engine::ui::glide{
                                    .target = hot && !over_delete ? 1.0f : 0.0f,
-                                   .speed = hover_speed});
+                                   .speed = hover_speed,
+                               });
 
     const bool held = frame.mouse_down && frame.pressed_id == body_id;
 
-    frame.approach(body.press,
-                   engine::ui::glide{.target = held ? 1.0f : 0.0f,
-                                     .speed = engine::ui::card_press_speed});
+    frame.approach(body.press, engine::ui::glide{
+                                   .target = held ? 1.0f : 0.0f,
+                                   .speed = engine::ui::card_press_speed,
+                               });
 
     if (hot && !over_delete && frame.mouse_pressed && frame.pressed_id == 0 &&
         !dragging) {
@@ -404,14 +428,17 @@ void draw_plus_card(frame_state &frame, std::string_view family,
     widget_state &state = frame.state(id);
     const bool hot = frame.hot(box);
 
-    frame.approach(state.hover, engine::ui::glide{.target = hot ? 1.0f : 0.0f,
-                                                  .speed = hover_speed});
+    frame.approach(state.hover, engine::ui::glide{
+                                    .target = hot ? 1.0f : 0.0f,
+                                    .speed = hover_speed,
+                                });
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
-    frame.approach(state.press,
-                   engine::ui::glide{.target = held ? 1.0f : 0.0f,
-                                     .speed = engine::ui::card_press_speed});
+    frame.approach(state.press, engine::ui::glide{
+                                    .target = held ? 1.0f : 0.0f,
+                                    .speed = engine::ui::card_press_speed,
+                                });
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0 && !dragging) {
         frame.pressed_id = id;

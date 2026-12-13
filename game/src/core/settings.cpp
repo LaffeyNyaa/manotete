@@ -115,6 +115,120 @@ void fill_online_defaults(settings &target) {
         }
     }
 }
+
+/** Reads one optional scalar, keeping the current value when the key is
+    missing or the stored type moved. */
+void load_number(const json &root, std::string_view key, int &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_number()) {
+        target = it->get<int>();
+    }
+}
+
+void load_number(const json &root, std::string_view key, float &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_number()) {
+        target = static_cast<float>(it->get<double>());
+    }
+}
+
+void load_flag(const json &root, std::string_view key, bool &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_boolean()) {
+        target = it->get<bool>();
+    }
+}
+
+void load_text(const json &root, std::string_view key, std::string &target) {
+    const auto it = root.find(key);
+
+    if (it != root.end() && it->is_string()) {
+        target = it->get<std::string>();
+    }
+}
+
+void load_lobby_roles(const json &root, settings &target) {
+    const auto it = root.find("lobby_roles");
+
+    if (it == root.end() || !it->is_array()) {
+        return;
+    }
+
+    target.lobby_roles.clear();
+
+    for (const json &item : *it) {
+        if (!item.is_object()) {
+            continue;
+        }
+
+        const auto id = item.find("character_id");
+
+        if (id == item.end() || !id->is_string()) {
+            continue;
+        }
+
+        lobby_role entry;
+        entry.character_id = id->get<std::string>();
+
+        const auto unique = item.find("unique");
+
+        if (unique != item.end() && unique->is_boolean()) {
+            entry.unique = unique->get<bool>();
+        }
+
+        target.lobby_roles.push_back(std::move(entry));
+    }
+}
+
+void load_lobby_servers(const json &root, settings &target) {
+    const auto it = root.find("lobby_servers");
+
+    if (it == root.end()) {
+        return;
+    }
+
+    target.lobby_servers.clear();
+
+    if (!it->is_array()) {
+        return;
+    }
+
+    for (const json &item : *it) {
+        if (target.lobby_servers.size() >= lobby_server_limit) {
+            break;
+        }
+
+        if (!item.is_object()) {
+            continue;
+        }
+
+        const auto address = item.find("address");
+
+        if (address == item.end() || !address->is_string()) {
+            continue;
+        }
+
+        const std::string value = address->get<std::string>();
+
+        if (value.empty()) {
+            continue;
+        }
+
+        lobby_server entry;
+        entry.address = value;
+
+        const auto name = item.find("name");
+
+        if (name != item.end() && name->is_string()) {
+            entry.name = name->get<std::string>();
+        }
+
+        target.lobby_servers.push_back(std::move(entry));
+    }
+}
 } // namespace
 
 settings defaults() {
@@ -141,197 +255,33 @@ bool load(settings &target, const std::string &path) {
         return false;
     }
 
-    if (const auto it = root.find("display_mode");
-        it != root.end() && it->is_number()) {
-        target.display_mode = it->get<int>();
-    }
-
-    if (const auto it = root.find("music_volume");
-        it != root.end() && it->is_number()) {
-        target.music_volume = static_cast<float>(it->get<double>());
-    }
-
-    if (const auto it = root.find("voice_volume");
-        it != root.end() && it->is_number()) {
-        target.voice_volume = static_cast<float>(it->get<double>());
-    }
-
-    if (const auto it = root.find("nickname");
-        it != root.end() && it->is_string()) {
-        target.nickname = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("show_fps");
-        it != root.end() && it->is_boolean()) {
-        target.show_fps = it->get<bool>();
-    }
-
-    if (const auto it = root.find("language");
-        it != root.end() && it->is_string()) {
-        target.language = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("voice_synthesis");
-        it != root.end() && it->is_boolean()) {
-        target.voice_synthesis = it->get<bool>();
-    }
-
-    if (const auto it = root.find("voice_translation");
-        it != root.end() && it->is_boolean()) {
-        target.voice_translation = it->get<bool>();
-    }
-
-    if (const auto it = root.find("lobby_room_name");
-        it != root.end() && it->is_string()) {
-        target.lobby_room_name = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("lobby_capacity");
-        it != root.end() && it->is_number()) {
-        target.lobby_capacity = it->get<int>();
-    }
-
-    if (const auto it = root.find("lobby_admin_password");
-        it != root.end() && it->is_string()) {
-        target.lobby_admin_password = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("lobby_port");
-        it != root.end() && it->is_number()) {
-        target.lobby_port = it->get<int>();
-    }
-
-    if (const auto it = root.find("lobby_character_id");
-        it != root.end() && it->is_string()) {
-        target.lobby_character_id = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("lobby_host_roles");
-        it != root.end() && it->is_boolean()) {
-        target.lobby_host_roles = it->get<bool>();
-    }
-
-    if (const auto it = root.find("online_mt");
-        it != root.end() && it->is_boolean()) {
-        target.online_mt = it->get<bool>();
-    }
-
-    if (const auto it = root.find("online_tts_provider");
-        it != root.end() && it->is_string()) {
-        target.online_tts_provider = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("online_tts_model");
-        it != root.end() && it->is_string()) {
-        target.online_tts_model = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("online_tts_key");
-        it != root.end() && it->is_string()) {
-        target.online_tts_key = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("online_mt_provider");
-        it != root.end() && it->is_string()) {
-        target.online_mt_provider = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("online_mt_model");
-        it != root.end() && it->is_string()) {
-        target.online_mt_model = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("online_mt_key");
-        it != root.end() && it->is_string()) {
-        target.online_mt_key = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("bots");
-        it != root.end() && it->is_boolean()) {
-        target.bots = it->get<bool>();
-    }
-
-    if (const auto it = root.find("bots_provider");
-        it != root.end() && it->is_string()) {
-        target.bots_provider = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("bots_model");
-        it != root.end() && it->is_string()) {
-        target.bots_model = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("bots_key");
-        it != root.end() && it->is_string()) {
-        target.bots_key = it->get<std::string>();
-    }
-
-    if (const auto it = root.find("lobby_roles");
-        it != root.end() && it->is_array()) {
-        target.lobby_roles.clear();
-
-        for (const json &item : *it) {
-            if (!item.is_object()) {
-                continue;
-            }
-
-            const auto id = item.find("character_id");
-
-            if (id == item.end() || !id->is_string()) {
-                continue;
-            }
-
-            lobby_role entry;
-            entry.character_id = id->get<std::string>();
-
-            const auto unique = item.find("unique");
-
-            if (unique != item.end() && unique->is_boolean()) {
-                entry.unique = unique->get<bool>();
-            }
-
-            target.lobby_roles.push_back(std::move(entry));
-        }
-    }
-
-    if (const auto it = root.find("lobby_servers"); it != root.end()) {
-        target.lobby_servers.clear();
-
-        if (it->is_array()) {
-            for (const json &item : *it) {
-                if (target.lobby_servers.size() >= lobby_server_limit) {
-                    break;
-                }
-
-                if (!item.is_object()) {
-                    continue;
-                }
-
-                const auto address = item.find("address");
-
-                if (address == item.end() || !address->is_string()) {
-                    continue;
-                }
-
-                const std::string value = address->get<std::string>();
-
-                if (value.empty()) {
-                    continue;
-                }
-
-                lobby_server entry;
-                entry.address = value;
-
-                const auto name = item.find("name");
-
-                if (name != item.end() && name->is_string()) {
-                    entry.name = name->get<std::string>();
-                }
-
-                target.lobby_servers.push_back(std::move(entry));
-            }
-        }
-    }
+    load_number(root, "display_mode", target.display_mode);
+    load_number(root, "music_volume", target.music_volume);
+    load_number(root, "voice_volume", target.voice_volume);
+    load_text(root, "nickname", target.nickname);
+    load_flag(root, "show_fps", target.show_fps);
+    load_text(root, "language", target.language);
+    load_flag(root, "voice_synthesis", target.voice_synthesis);
+    load_flag(root, "voice_translation", target.voice_translation);
+    load_text(root, "lobby_room_name", target.lobby_room_name);
+    load_number(root, "lobby_capacity", target.lobby_capacity);
+    load_text(root, "lobby_admin_password", target.lobby_admin_password);
+    load_number(root, "lobby_port", target.lobby_port);
+    load_text(root, "lobby_character_id", target.lobby_character_id);
+    load_flag(root, "lobby_host_roles", target.lobby_host_roles);
+    load_flag(root, "online_mt", target.online_mt);
+    load_text(root, "online_tts_provider", target.online_tts_provider);
+    load_text(root, "online_tts_model", target.online_tts_model);
+    load_text(root, "online_tts_key", target.online_tts_key);
+    load_text(root, "online_mt_provider", target.online_mt_provider);
+    load_text(root, "online_mt_model", target.online_mt_model);
+    load_text(root, "online_mt_key", target.online_mt_key);
+    load_flag(root, "bots", target.bots);
+    load_text(root, "bots_provider", target.bots_provider);
+    load_text(root, "bots_model", target.bots_model);
+    load_text(root, "bots_key", target.bots_key);
+    load_lobby_roles(root, target);
+    load_lobby_servers(root, target);
 
     reset_unknown_provider(
         target.online_tts_provider, tts_provider_ids,

@@ -63,7 +63,7 @@ std::vector<std::string> tree_of(const std::string &root) {
 TEST_CASE("recording package round trips and rejects damage", "[recording]") {
     const temp_dir workspace;
     const temp_dir target;
-    const std::string base = workspace.path();
+    const std::string &base = workspace.path();
     std::string imported;
     std::string error;
 
@@ -85,7 +85,7 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
     }
 
     SECTION("a recording package import rejects damaged archives") {
-        const std::string root = target.path();
+        const std::string &root = target.path();
         const std::string traversal = join(base, "traversal.manoteterecord");
 
         REQUIRE(archive::write(traversal,

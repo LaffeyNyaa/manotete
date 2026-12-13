@@ -45,7 +45,8 @@ struct replay_derive_sink {
 /** Reads the manifest and every definition, then derives the room at the
     recording start. Runs on a worker thread. */
 void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
-                  std::string directory, std::uint64_t history_revision_seed);
+                  const std::string &directory,
+                  std::uint64_t history_revision_seed);
 
 /** What one background derivation is asked to build: which request it answers,
     what the camera showed, and where in the journal the room starts. The

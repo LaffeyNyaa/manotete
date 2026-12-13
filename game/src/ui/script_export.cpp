@@ -62,14 +62,16 @@ struct interactivity_scope {
 constexpr int resolution_count = 6;
 constexpr int frame_rate_count = 3;
 
-constexpr std::array<std::array<int, 2>, resolution_count> resolutions{{
-    {640, 360},
-    {854, 480},
-    {1280, 720},
-    {1920, 1080},
-    {2560, 1440},
-    {3840, 2160},
-}};
+constexpr std::array<std::array<int, 2>, resolution_count> resolutions{
+    {
+        {640, 360},
+        {854, 480},
+        {1280, 720},
+        {1920, 1080},
+        {2560, 1440},
+        {3840, 2160},
+    },
+};
 
 constexpr std::array<int, frame_rate_count> frame_rates{{24, 30, 60}};
 constexpr float settings_width = 600.0f;
@@ -78,7 +80,7 @@ constexpr float path_text_inset = 10.0f;
 
 /** Three control rows with one gap between each and above the footer. */
 const float settings_height =
-    dialog_content_top + row_gap + 3.0f * (engine::ui::row_height + row_gap) +
+    dialog_content_top + row_gap + (3.0f * (engine::ui::row_height + row_gap)) +
     footer_gap + engine::ui::theme::modal_footer_height + dialog_padding +
     engine::ui::theme::stroke;
 
@@ -258,15 +260,19 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
     const float browse_width =
         std::max(96.0f, button_width(frame, browse, {.size = 16}));
 
-    const rect browse_box{.x = control.x + control.w - browse_width,
-                          .y = control.y,
-                          .w = browse_width,
-                          .h = control.h};
+    const rect browse_box{
+        .x = control.x + control.w - browse_width,
+        .y = control.y,
+        .w = browse_width,
+        .h = control.h,
+    };
 
-    const rect path_box{.x = control.x,
-                        .y = control.y,
-                        .w = control.w - browse_width - path_gap,
-                        .h = control.h};
+    const rect path_box{
+        .x = control.x,
+        .y = control.y,
+        .w = control.w - browse_width - path_gap,
+        .h = control.h,
+    };
 
     const float radius = engine::ui::theme::input_radius;
 
@@ -284,14 +290,17 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
         16, engine::ui::theme::secondary.scaled_alpha(opacity),
         engine::ui::text_align::Left, control.h);
 
-    frame.text->elide(session.path, style, path_box.w - path_text_inset * 2.0f,
-                      shown, engine::ui::elide_side::Start);
+    frame.text->elide(session.path, style,
+                      path_box.w - (path_text_inset * 2.0f), shown,
+                      engine::ui::elide_side::Start);
 
     frame.text->draw(*frame.draw, shown,
-                     {.x = path_box.x + path_text_inset,
-                      .y = path_box.y,
-                      .w = path_box.w - path_text_inset * 2.0f,
-                      .h = path_box.h},
+                     {
+                         .x = path_box.x + path_text_inset,
+                         .y = path_box.y,
+                         .w = path_box.w - (path_text_inset * 2.0f),
+                         .h = path_box.h,
+                     },
                      style);
 
     engine::ui::button_style button_look;
@@ -312,8 +321,10 @@ void draw_setting_rows(frame_state &frame, core::state &game,
 
     const row_boxes resolution_row = split_row(content, top);
 
-    dropdown_state resolution{.open = session.resolution_open,
-                              .selected = session.resolution};
+    dropdown_state resolution{
+        .open = session.resolution_open,
+        .selected = session.resolution,
+    };
 
     draw_choice_row(frame, block, resolution_row,
                     engine::i18n::tr(key::videoExportResolution),
@@ -327,8 +338,10 @@ void draw_setting_rows(frame_state &frame, core::state &game,
 
     const row_boxes frame_rate_row = split_row(content, top);
 
-    dropdown_state frame_rate{.open = session.frame_rate_open,
-                              .selected = session.frame_rate};
+    dropdown_state frame_rate{
+        .open = session.frame_rate_open,
+        .selected = session.frame_rate,
+    };
 
     draw_choice_row(frame, block, frame_rate_row,
                     engine::i18n::tr(key::videoExportFrameRate),
@@ -370,19 +383,24 @@ void advance_export_dialogs(video_export_session &session, frame_state &frame) {
 void draw_settings_footer(core::state &game, video_export_session &session,
                           frame_state &frame, const rect &content,
                           float opacity) {
-    const rect footer{.x = content.x,
-                      .y = content.y + content.h -
-                           engine::ui::theme::modal_footer_height,
-                      .w = content.w,
-                      .h = engine::ui::theme::modal_footer_height};
+    const rect footer{
+        .x = content.x,
+        .y = content.y + content.h - engine::ui::theme::modal_footer_height,
+        .w = content.w,
+        .h = engine::ui::theme::modal_footer_height,
+    };
 
     const dialog_action action =
         dialog_footer(frame, footer,
-                      {.confirm = engine::i18n::tr(key::videoExportStart),
-                       .cancel = engine::i18n::tr(key::commonCancel)},
-                      {.confirm_primary = true,
-                       .confirm_enabled = !session.path.empty(),
-                       .opacity = opacity},
+                      {
+                          .confirm = engine::i18n::tr(key::videoExportStart),
+                          .cancel = engine::i18n::tr(key::commonCancel),
+                      },
+                      {
+                          .confirm_primary = true,
+                          .confirm_enabled = !session.path.empty(),
+                          .opacity = opacity,
+                      },
                       widget_key("export-dialog-confirm"),
                       widget_key("export-dialog-cancel"));
 
@@ -510,7 +528,8 @@ void draw_settings(core::state &game) {
         .x = (static_cast<float>(frame.dp_width) - settings_width) * 0.5f,
         .y = (static_cast<float>(frame.dp_height) - settings_height) * 0.5f,
         .w = settings_width,
-        .h = settings_height};
+        .h = settings_height,
+    };
 
     engine::ui::modal_backdrop(frame, opacity);
 

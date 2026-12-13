@@ -54,7 +54,7 @@ void import_script_package(core::state &game, const std::string &path) {
     game.package_busy = true;
 
     const bool submitted = game.tasks->submit(
-        [raw, store]() {
+        [raw, store] {
             try {
                 const script::package_result result =
                     script::stage_script_import(
@@ -70,7 +70,7 @@ void import_script_package(core::state &game, const std::string &path) {
             }
             raw->finished.store(true, std::memory_order_release);
         },
-        []() {});
+        [] {});
 
     if (!submitted) {
         game.script_package.reset();
@@ -107,7 +107,7 @@ void export_script_package(core::state &game, const std::string &path) {
     game.package_export_busy = true;
 
     const bool submitted = game.tasks->submit(
-        [raw, store]() {
+        [raw, store] {
             try {
                 const script::package_result result =
                     script::export_script(*store, raw->document, raw->path);
@@ -122,7 +122,7 @@ void export_script_package(core::state &game, const std::string &path) {
             }
             raw->finished.store(true, std::memory_order_release);
         },
-        []() {});
+        [] {});
 
     if (!submitted) {
         game.script_package.reset();

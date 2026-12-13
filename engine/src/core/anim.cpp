@@ -35,7 +35,7 @@ float ease(float current, float target, float delta_time, float rate) {
     }
 
     const float next =
-        target + (current - target) * std::exp(-rate * delta_time);
+        target + ((current - target) * std::exp(-rate * delta_time));
 
     return std::fabs(next - target) < 0.0001f ? target : next;
 }
@@ -47,10 +47,10 @@ float spring_step(float &value, float &velocity, float target,
     const float offset = value - target;
     const float decay = std::exp(-omega * delta_time);
 
-    const float impulse = (velocity + omega * offset) * delta_time;
+    const float impulse = (velocity + (omega * offset)) * delta_time;
 
-    value = target + (offset + impulse) * decay;
-    velocity = (velocity - omega * impulse) * decay;
+    value = target + ((offset + impulse) * decay);
+    velocity = (velocity - (omega * impulse)) * decay;
 
     if (std::fabs(value - target) < settle_distance &&
         std::fabs(velocity) < settle_velocity) {

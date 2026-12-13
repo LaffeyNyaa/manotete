@@ -10,7 +10,7 @@
 
 namespace manotete::inference::model {
 /** GGUF metadata value types. */
-enum class gguf_type : int {
+enum class gguf_type : std::uint8_t {
     Uint8 = 0,
     Int8 = 1,
     Uint16 = 2,
@@ -23,11 +23,11 @@ enum class gguf_type : int {
     Array = 9,
     Uint64 = 10,
     Int64 = 11,
-    Float64 = 12
+    Float64 = 12,
 };
 
 /** Tensor storage types, using the GGML type ids found in GGUF files. */
-enum class ggml_type : int {
+enum class ggml_type : std::uint8_t {
     F32 = 0,
     F16 = 1,
     Q4_0 = 2,
@@ -53,7 +53,7 @@ enum class ggml_type : int {
     MXFP4 = 39,
     NVFP4 = 40,
     Q1_0 = 41,
-    Q2_0 = 42
+    Q2_0 = 42,
 };
 
 /** A GGUF metadata value. Multi-byte array elements keep the little-endian byte

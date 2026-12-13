@@ -48,14 +48,14 @@ template <typename T> void release(T *&pointer) {
 }
 
 template <typename Interface> const IID &iid_of() {
-#if defined(__clang__)
+#ifdef __clang__
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wlanguage-extension-token"
 #endif
 
     return __uuidof(Interface);
 
-#if defined(__clang__)
+#ifdef __clang__
 #pragma clang diagnostic pop
 #endif
 }
@@ -530,26 +530,35 @@ std::size_t adapter_total_bytes(const backend_state *state) {
 void fingerprint(const backend_state *state, std::uint64_t *out_hash) {
     const auto *d3d = static_cast<const d3d11 *>(state->platform);
 
-    *out_hash =
-        hash(hash_input{.data = d3d->adapter_description.data(),
-                        .size = std::strlen(d3d->adapter_description.data()),
-                        .seed = *out_hash});
+    *out_hash = hash(hash_input{
+        .data = d3d->adapter_description.data(),
+        .size = std::strlen(d3d->adapter_description.data()),
+        .seed = *out_hash,
+    });
 
-    *out_hash = hash(hash_input{.data = &d3d->adapter_vendor,
-                                .size = sizeof(d3d->adapter_vendor),
-                                .seed = *out_hash});
+    *out_hash = hash(hash_input{
+        .data = &d3d->adapter_vendor,
+        .size = sizeof(d3d->adapter_vendor),
+        .seed = *out_hash,
+    });
 
-    *out_hash = hash(hash_input{.data = &d3d->adapter_device,
-                                .size = sizeof(d3d->adapter_device),
-                                .seed = *out_hash});
+    *out_hash = hash(hash_input{
+        .data = &d3d->adapter_device,
+        .size = sizeof(d3d->adapter_device),
+        .seed = *out_hash,
+    });
 
-    *out_hash = hash(hash_input{.data = &d3d->adapter_revision,
-                                .size = sizeof(d3d->adapter_revision),
-                                .seed = *out_hash});
+    *out_hash = hash(hash_input{
+        .data = &d3d->adapter_revision,
+        .size = sizeof(d3d->adapter_revision),
+        .seed = *out_hash,
+    });
 
-    *out_hash = hash(hash_input{.data = &d3d->adapter_memory,
-                                .size = sizeof(d3d->adapter_memory),
-                                .seed = *out_hash});
+    *out_hash = hash(hash_input{
+        .data = &d3d->adapter_memory,
+        .size = sizeof(d3d->adapter_memory),
+        .seed = *out_hash,
+    });
 }
 } // namespace
 

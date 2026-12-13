@@ -20,7 +20,11 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
 
     norm(device, pass.x[pass.x_current], gpu_layer.ffn_norm, normed_ffn,
          norm_launch{
-             .rows = seq, .dim = n_embd, .eps = model.rms_eps, .src_off = 0u});
+             .rows = seq,
+             .dim = n_embd,
+             .eps = model.rms_eps,
+             .src_off = 0u,
+         });
 
     const std::size_t ffn_bytes =
         static_cast<std::size_t>(rows) * n_ff * sizeof(float);

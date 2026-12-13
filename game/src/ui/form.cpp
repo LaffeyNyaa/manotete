@@ -20,15 +20,23 @@ namespace manotete::game::ui {
 row_boxes split_row(const rect &area, float top, row_share share) {
     const float label_width = area.w * share.value;
 
-    return {.label = {.x = area.x,
-                      .y = top,
-                      .w = label_width,
-                      .h = engine::ui::row_height},
+    return {
+        .label =
+            {
+                .x = area.x,
+                .y = top,
+                .w = label_width,
+                .h = engine::ui::row_height,
+            },
 
-            .control = {.x = area.x + label_width,
-                        .y = top,
-                        .w = area.w - label_width,
-                        .h = engine::ui::row_height}};
+        .control =
+            {
+                .x = area.x + label_width,
+                .y = top,
+                .w = area.w - label_width,
+                .h = engine::ui::row_height,
+            },
+    };
 }
 
 void section_title(frame_state &frame, const rect &area, float top,
@@ -42,10 +50,12 @@ void section_title(frame_state &frame, const rect &area, float top,
                      engine::ui::theme::accent);
 
     frame.text->draw(*frame.draw, text,
-                     {.x = area.x + 13.0f,
-                      .y = top,
-                      .w = area.w - 13.0f,
-                      .h = section_height},
+                     {
+                         .x = area.x + 13.0f,
+                         .y = top,
+                         .w = area.w - 13.0f,
+                         .h = section_height,
+                     },
                      style);
 }
 
@@ -59,25 +69,31 @@ rect contain_box(const rect &box, float aspect) {
     if (box_aspect > aspect) {
         const float width = box.h * aspect;
 
-        return {.x = box.x + (box.w - width) * 0.5f,
-                .y = box.y,
-                .w = width,
-                .h = box.h};
+        return {
+            .x = box.x + ((box.w - width) * 0.5f),
+            .y = box.y,
+            .w = width,
+            .h = box.h,
+        };
     }
 
     const float height = box.w / aspect;
 
-    return {.x = box.x,
-            .y = box.y + (box.h - height) * 0.5f,
-            .w = box.w,
-            .h = height};
+    return {
+        .x = box.x,
+        .y = box.y + ((box.h - height) * 0.5f),
+        .w = box.w,
+        .h = height,
+    };
 }
 
 float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     engine::ui::widget_state &state = frame.state(id);
 
-    frame.approach(state.reveal, engine::ui::glide{.target = open ? 1.0f : 0.0f,
-                                                   .speed = 14.0f});
+    frame.approach(state.reveal, engine::ui::glide{
+                                     .target = open ? 1.0f : 0.0f,
+                                     .speed = 14.0f,
+                                 });
 
     return state.reveal;
 }
@@ -105,9 +121,10 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
 }
 } // namespace dropdown_detail
 
-int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
-                      std::shared_ptr<const std::vector<std::string>> options,
-                      dropdown_state &state, float opacity) {
+int dropdown_animated(
+    frame_state &frame, widget_id id, const rect &value_box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    dropdown_state &state, float opacity) {
     const std::size_t count = options == nullptr ? 0 : options->size();
 
     return dropdown_detail::animate(
@@ -138,11 +155,11 @@ int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
         });
 }
 
-void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
-                    std::shared_ptr<const std::vector<std::string>> options,
-                    dropdown_state &state,
-                    const std::function<void(int)> &on_pick, bool enabled,
-                    float opacity) {
+void dropdown_field(
+    frame_state &frame, widget_id id, const rect &value_box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    dropdown_state &state, const std::function<void(int)> &on_pick,
+    bool enabled, float opacity) {
     if (options == nullptr || options->empty()) {
         return;
     }
@@ -202,7 +219,7 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
 
     const float inset = dialog_padding + engine::ui::theme::stroke;
     const float content_x = box.x + inset;
-    const float content_w = box.w - inset * 2.0f;
+    const float content_w = box.w - (inset * 2.0f);
     const float title_top = box.y + inset;
 
     engine::ui::text_style style = engine::ui::make_text_style(
@@ -212,26 +229,33 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
         engine::ui::font_face::Title);
 
     frame.text->draw(*frame.draw, title,
-                     {.x = content_x,
-                      .y = title_top,
-                      .w = content_w,
-                      .h = dialog_title_height},
+                     {
+                         .x = content_x,
+                         .y = title_top,
+                         .w = content_w,
+                         .h = dialog_title_height,
+                     },
                      style);
 
     const float line_y = title_top + dialog_title_height + dialog_title_padding;
 
-    frame.draw->fill({.x = content_x,
-                      .y = line_y,
-                      .w = content_w,
-                      .h = engine::ui::theme::stroke},
-                     engine::ui::theme::accent_line.scaled_alpha(alpha));
+    frame.draw->fill(
+        {
+            .x = content_x,
+            .y = line_y,
+            .w = content_w,
+            .h = engine::ui::theme::stroke,
+        },
+        engine::ui::theme::accent_line.scaled_alpha(alpha));
 
     const float top = box.y + dialog_content_top;
 
-    return {.x = content_x,
-            .y = top,
-            .w = content_w,
-            .h = box.bottom() - inset - top};
+    return {
+        .x = content_x,
+        .y = top,
+        .w = content_w,
+        .h = box.bottom() - inset - top,
+    };
 }
 
 dialog_action dialog_footer(frame_state &frame, const rect &area,

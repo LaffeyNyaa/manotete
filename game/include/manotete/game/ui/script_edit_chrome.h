@@ -29,15 +29,19 @@ struct dropdown_insets {
     float arrow_right = 8.0f;
 };
 
+/** The insets a dropdown takes when its label needs no custom clearance. */
+inline constexpr dropdown_insets default_dropdown_insets{};
+
 /** Draws one themed dropdown that fades with the chrome; the picked index is
     applied by `on_pick` while the queued option panel draws. `panel_area`
     receives the animated panel box so the caller can keep controls behind it
     from reacting. */
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      const std::vector<std::string> &options, int selected,
-                     bool &open, float alpha, std::function<void(int)> on_pick,
+                     bool &open, float alpha,
+                     const std::function<void(int)> &on_pick,
                      bool enabled = true, bool centered = true,
-                     const dropdown_insets &insets = {},
+                     const dropdown_insets &insets = default_dropdown_insets,
                      rect *panel_area = nullptr);
 
 /** The same dropdown from labels the caller keeps across frames, so a panel
@@ -45,8 +49,9 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      std::shared_ptr<const std::vector<std::string>> options,
                      int selected, bool &open, float alpha,
-                     std::function<void(int)> on_pick, bool enabled = true,
-                     bool centered = true, const dropdown_insets &insets = {},
+                     const std::function<void(int)> &on_pick,
+                     bool enabled = true, bool centered = true,
+                     const dropdown_insets &insets = default_dropdown_insets,
                      rect *panel_area = nullptr);
 
 float chrome_section_title(frame_state &frame, const rect &box,

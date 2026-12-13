@@ -118,13 +118,13 @@ void prune_logs(const std::string &directory, const std::string &current) {
     std::vector<std::string> names;
     names.reserve(static_cast<std::size_t>(count));
 
-    const auto present = [](char *name) { return name != nullptr; };
+    const auto present = [](const char *name) { return name != nullptr; };
 
     std::ranges::transform(
         std::views::counted(found.get(), static_cast<std::ptrdiff_t>(count)) |
             std::views::filter(present),
         std::back_inserter(names),
-        [](char *name) { return std::string(name); });
+        [](const char *name) { return std::string(name); });
 
     if (names.size() <= max_log_files) {
         return;

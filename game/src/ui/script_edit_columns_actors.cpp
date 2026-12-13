@@ -87,9 +87,9 @@ constexpr int lone_actor_position = 0;
 
 float actor_card_height() {
     return card_padding_top + card_padding_bottom + card_header_height +
-           card_header_gap + engine::ui::theme::stroke * 2.0f +
-           static_cast<float>(actor_fields) * card_field_height +
-           static_cast<float>(actor_fields - 1) * card_field_gap;
+           card_header_gap + (engine::ui::theme::stroke * 2.0f) +
+           (static_cast<float>(actor_fields) * card_field_height) +
+           (static_cast<float>(actor_fields - 1) * card_field_gap);
 }
 
 const std::vector<std::string> &actor_character_options(script_state &view,
@@ -248,8 +248,11 @@ int actor_field_selected(core::state &game, script_state &state,
         return selected;
     }
 
-    return actors == 2 ? (actor.position == 2 ? 1 : 0)
-                       : std::clamp(actor.position, 0, 2);
+    if (actors == 2) {
+        return actor.position == 2 ? 1 : 0;
+    }
+
+    return std::clamp(actor.position, 0, 2);
 }
 
 /** Everything one speaker card needs that is measured once per column draw. */
@@ -276,21 +279,29 @@ void draw_speaker_field(core::state &game, frame_state &frame,
     const std::size_t actors = place.actors;
 
     const rect field_box{
-        .x = inner.x, .y = field_y, .w = inner.w, .h = card_field_height};
+        .x = inner.x,
+        .y = field_y,
+        .w = inner.w,
+        .h = card_field_height,
+    };
 
     const float field_label_width = style.field_label_widths[field];
 
     frame.text->draw(*frame.draw, style.field_labels[field],
-                     {.x = field_box.x,
-                      .y = field_box.y,
-                      .w = field_label_width,
-                      .h = card_field_height},
+                     {
+                         .x = field_box.x,
+                         .y = field_box.y,
+                         .w = field_label_width,
+                         .h = card_field_height,
+                     },
                      style.field_label_style);
 
-    const rect box{.x = field_box.x + field_label_width + label_gap,
-                   .y = field_box.y,
-                   .w = field_box.w - field_label_width - label_gap,
-                   .h = card_field_height};
+    const rect box{
+        .x = field_box.x + field_label_width + label_gap,
+        .y = field_box.y,
+        .w = field_box.w - field_label_width - label_gap,
+        .h = card_field_height,
+    };
 
     const data::script_actor &actor = line.actors[row];
 
@@ -299,10 +310,15 @@ void draw_speaker_field(core::state &game, frame_state &frame,
     const int selected =
         actor_field_selected(game, state, actor, place, expressions);
 
-    const std::vector<std::string> &options =
-        field == 0   ? *style.character_options
-        : field == 1 ? *expressions
-                     : *style.position_options;
+    const std::vector<std::string> *options_ptr = &*style.position_options;
+
+    if (field == 0) {
+        options_ptr = &*style.character_options;
+    } else if (field == 1) {
+        options_ptr = expressions;
+    }
+
+    const std::vector<std::string> &options = *options_ptr;
 
     bool &open = state.actor_open[row][field];
     const bool was = open;
@@ -310,15 +326,17 @@ void draw_speaker_field(core::state &game, frame_state &frame,
     const bool position_field = field == 2;
 
     chrome_dropdown(
-        frame, widget_key("script-actor", row * actor_fields + field), box,
+        frame, widget_key("script-actor", (row * actor_fields) + field), box,
         options, selected, open, style.alpha,
         [&game, row, field](int index) {
             apply_actor_change(game, {.row = row, .field = field}, index);
         },
         !position_field || actors > 1, true,
-        {.pad_left = 10.0f,
-         .pad_right = 26.0f,
-         .arrow_right = arrow_margin_tight},
+        {
+            .pad_left = 10.0f,
+            .pad_right = 26.0f,
+            .arrow_right = arrow_margin_tight,
+        },
         &state.dropdown_area);
 
     if (!was && open) {
@@ -334,7 +352,11 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
                        const speaker_card_style &style, const rect &content,
                        float y) {
     const rect card{
-        .x = content.x, .y = y, .w = content.w, .h = actor_card_height()};
+        .x = content.x,
+        .y = y,
+        .w = content.w,
+        .h = actor_card_height(),
+    };
 
     const corners card_radius = engine::ui::uniform_corners(10.0f);
 
@@ -363,10 +385,12 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
         {.x = inner.x, .y = inner.y, .w = inner.w, .h = card_header_height},
         style.title_style);
 
-    const rect remove_box{.x = inner.right() - style.remove_width,
-                          .y = inner.y,
-                          .w = style.remove_width,
-                          .h = card_header_height};
+    const rect remove_box{
+        .x = inner.right() - style.remove_width,
+        .y = inner.y,
+        .w = style.remove_width,
+        .h = card_header_height,
+    };
 
     const widget_id remove_id = widget_key("script-actor-remove", row);
 
@@ -429,10 +453,12 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
     y += section_margin_top;
 
     chrome_section_title(frame,
-                         {.x = content.x,
-                          .y = y - section_glyph_offset,
-                          .w = content.w,
-                          .h = section_height},
+                         {
+                             .x = content.x,
+                             .y = y - section_glyph_offset,
+                             .w = content.w,
+                             .h = section_height,
+                         },
                          engine::i18n::tr(engine::i18n::key::scriptSpeakers),
                          alpha);
 
@@ -454,7 +480,8 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
     std::array<std::string_view, actor_fields> field_labels{
         engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter),
         engine::i18n::tr(engine::i18n::key::scriptSpeakerExpression),
-        engine::i18n::tr(engine::i18n::key::scriptSpeakerPosition)};
+        engine::i18n::tr(engine::i18n::key::scriptSpeakerPosition),
+    };
 
     std::array<float, actor_fields> field_label_widths{};
 
@@ -487,7 +514,8 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
         .remove_width =
             button_width(frame, remove_label, {.size = 18, .padding = 10.0f}),
 
-        .alpha = alpha};
+        .alpha = alpha,
+    };
 
     if (actors > 0) {
         draw_speaker_cards(game, frame, state, *line, actors, style, content,
@@ -513,10 +541,12 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
     const float add_width =
         button_width(frame, label, {.size = 18, .padding = add_button_padding});
 
-    const rect box{.x = x,
-                   .y = bottom - left_padding_bottom - add_button_height,
-                   .w = std::min(add_width, width),
-                   .h = add_button_height};
+    const rect box{
+        .x = x,
+        .y = bottom - left_padding_bottom - add_button_height,
+        .w = std::min(add_width, width),
+        .h = add_button_height,
+    };
 
     if (chrome_button(frame, widget_key("script-speaker-add"), box, label,
                       alpha, false, false, !state.preview_active, 18)) {

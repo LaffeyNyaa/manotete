@@ -87,47 +87,108 @@ struct license_row {
     this project's own prose, folded only while it is drawn. Build-time tools
     never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
     alone. */
-const std::array<license_row, 18> license_rows = {{
-    {.key = i18n::key::aboutManotete,
-     .spdx = "AGPL-3.0-or-later",
-     .file = "LICENSE.txt"},
-    {.key = i18n::key::aboutSourceOffer,
-     .spdx = "",
-     .file = "SOURCE_OFFER.md",
-     .markdown = true},
-    {.key = i18n::key::aboutSdl,
-     .spdx = "Zlib AND BSD-3-Clause AND SunPro",
-     .file = "sdl.txt"},
-    {.key = i18n::key::aboutFreetype,
-     .spdx = "FTL OR GPL-2.0-or-later",
-     .file = "freetype.txt"},
-    {.key = i18n::key::aboutZlib, .spdx = "Zlib", .file = "zlib.txt"},
-    {.key = i18n::key::aboutWebp,
-     .spdx = "BSD-3-Clause",
-     .file = "libwebp.txt"},
-    {.key = i18n::key::aboutLame, .spdx = "LGPL-2.0-only", .file = "lame.txt"},
-    {.key = i18n::key::aboutMinimp3, .spdx = "CC0-1.0", .file = "minimp3.txt"},
-    {.key = i18n::key::aboutVorbis,
-     .spdx = "BSD-3-Clause",
-     .file = "libvorbis.txt"},
-    {.key = i18n::key::aboutOgg, .spdx = "BSD-3-Clause", .file = "libogg.txt"},
-    {.key = i18n::key::aboutEnet, .spdx = "MIT", .file = "enet.txt"},
-    {.key = i18n::key::aboutCurl,
-     .spdx = "curl AND ISC",
-     .file = "libcurl.txt"},
-    {.key = i18n::key::aboutMbedtls,
-     .spdx = "Apache-2.0 OR GPL-2.0-or-later",
-     .file = "mbedtls.txt"},
-    {.key = i18n::key::aboutOpenssl,
-     .spdx = "Apache-2.0",
-     .file = "openssl.txt"},
-    {.key = i18n::key::aboutJson, .spdx = "MIT", .file = "nlohmann-json.txt"},
-    {.key = i18n::key::aboutStb, .spdx = "MIT OR Unlicense", .file = "stb.txt"},
-    {.key = i18n::key::aboutOcticons, .spdx = "MIT", .file = "octicons.txt"},
-    {.key = i18n::key::aboutHunyuanMt,
-     .spdx = "Apache-2.0",
-     .file = "hy-mt2.txt"},
-}};
+const std::array<license_row, 18> license_rows = {
+    {
+        {
+            .key = i18n::key::aboutManotete,
+            .spdx = "AGPL-3.0-or-later",
+            .file = "LICENSE.txt",
+        },
+
+        {
+            .key = i18n::key::aboutSourceOffer,
+            .spdx = "",
+            .file = "SOURCE_OFFER.md",
+            .markdown = true,
+        },
+
+        {
+            .key = i18n::key::aboutSdl,
+            .spdx = "Zlib AND BSD-3-Clause AND SunPro",
+            .file = "sdl.txt",
+        },
+
+        {
+            .key = i18n::key::aboutFreetype,
+            .spdx = "FTL OR GPL-2.0-or-later",
+            .file = "freetype.txt",
+        },
+
+        {.key = i18n::key::aboutZlib, .spdx = "Zlib", .file = "zlib.txt"},
+        {
+            .key = i18n::key::aboutWebp,
+            .spdx = "BSD-3-Clause",
+            .file = "libwebp.txt",
+        },
+
+        {
+            .key = i18n::key::aboutLame,
+            .spdx = "LGPL-2.0-only",
+            .file = "lame.txt",
+        },
+
+        {
+            .key = i18n::key::aboutMinimp3,
+            .spdx = "CC0-1.0",
+            .file = "minimp3.txt",
+        },
+
+        {
+            .key = i18n::key::aboutVorbis,
+            .spdx = "BSD-3-Clause",
+            .file = "libvorbis.txt",
+        },
+
+        {
+            .key = i18n::key::aboutOgg,
+            .spdx = "BSD-3-Clause",
+            .file = "libogg.txt",
+        },
+
+        {.key = i18n::key::aboutEnet, .spdx = "MIT", .file = "enet.txt"},
+        {
+            .key = i18n::key::aboutCurl,
+            .spdx = "curl AND ISC",
+            .file = "libcurl.txt",
+        },
+
+        {
+            .key = i18n::key::aboutMbedtls,
+            .spdx = "Apache-2.0 OR GPL-2.0-or-later",
+            .file = "mbedtls.txt",
+        },
+
+        {
+            .key = i18n::key::aboutOpenssl,
+            .spdx = "Apache-2.0",
+            .file = "openssl.txt",
+        },
+
+        {
+            .key = i18n::key::aboutJson,
+            .spdx = "MIT",
+            .file = "nlohmann-json.txt",
+        },
+
+        {
+            .key = i18n::key::aboutStb,
+            .spdx = "MIT OR Unlicense",
+            .file = "stb.txt",
+        },
+
+        {
+            .key = i18n::key::aboutOcticons,
+            .spdx = "MIT",
+            .file = "octicons.txt",
+        },
+
+        {
+            .key = i18n::key::aboutHunyuanMt,
+            .spdx = "Apache-2.0",
+            .file = "hy-mt2.txt",
+        },
+    },
+};
 
 std::string_view license_body(std::string_view file) {
     const std::span<const about::embedded_license> licenses{
@@ -302,7 +363,11 @@ void draw_document_header(frame_state &frame, const rect &box,
     }
 
     const rect spdx_box{
-        .x = box.x + name_width + gap, .y = box.y, .w = spdx_width, .h = box.h};
+        .x = box.x + name_width + gap,
+        .y = box.y,
+        .w = spdx_width,
+        .h = box.h,
+    };
 
     frame.text->draw(*frame.draw, row.spdx, spdx_box, spdx_style);
 }
@@ -333,10 +398,12 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
         engine::ui::scroll_area(frame, widget_key("about-text"), box, height);
 
     if (alpha > 0.0f) {
-        const rect text_box{.x = box.x,
-                            .y = box.y - state.text_scroll,
-                            .w = width,
-                            .h = height};
+        const rect text_box{
+            .x = box.x,
+            .y = box.y - state.text_scroll,
+            .w = width,
+            .h = height,
+        };
 
         frame.text->draw(*frame.draw, text, text_box, style);
     }
@@ -365,10 +432,12 @@ void draw_about(core::state &game) {
 
     const rect left_panel{.x = body.x, .y = top, .w = left_width, .h = height};
 
-    const rect right_panel{.x = left_panel.right() + column_gap,
-                           .y = top,
-                           .w = body.right() - left_panel.right() - column_gap,
-                           .h = height};
+    const rect right_panel{
+        .x = left_panel.right() + column_gap,
+        .y = top,
+        .w = body.right() - left_panel.right() - column_gap,
+        .h = height,
+    };
 
     page_panel(frame, left_panel);
     page_panel(frame, right_panel);
@@ -384,30 +453,36 @@ void draw_about(core::state &game) {
 
     const float list_width = content_width(left_inner);
 
-    const rect version_box{.x = left_inner.x,
-                           .y = left_inner.bottom() - version_height,
-                           .w = list_width,
-                           .h = version_height};
+    const rect version_box{
+        .x = left_inner.x,
+        .y = left_inner.bottom() - version_height,
+        .w = list_width,
+        .h = version_height,
+    };
 
     const rect list_region{
         .x = left_inner.x,
         .y = left_inner.y,
         .w = left_inner.w,
-        .h = std::max(0.0f, version_box.y - version_gap - left_inner.y)};
+        .h = std::max(0.0f, version_box.y - version_gap - left_inner.y),
+    };
 
     const float pitch = row_height + list_row_gap;
 
-    const float list_height = static_cast<float>(count) * pitch - list_row_gap;
+    const float list_height =
+        (static_cast<float>(count) * pitch) - list_row_gap;
 
     state.list_scroll = engine::ui::scroll_area(frame, widget_key("about-list"),
                                                 list_region, list_height);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const rect row{.x = list_region.x,
-                       .y = list_region.y - state.list_scroll +
-                            static_cast<float>(index) * pitch,
-                       .w = list_width,
-                       .h = row_height};
+        const rect row{
+            .x = list_region.x,
+            .y = list_region.y - state.list_scroll +
+                 (static_cast<float>(index) * pitch),
+            .w = list_width,
+            .h = row_height,
+        };
 
         if (row.bottom() < list_region.y || row.y > list_region.bottom()) {
             continue;
@@ -441,19 +516,23 @@ void draw_about(core::state &game) {
 
     const float document_width = content_width(right_inner);
 
-    const rect title_box{.x = right_inner.x,
-                         .y = right_inner.y,
-                         .w = document_width,
-                         .h = document_title_height};
+    const rect title_box{
+        .x = right_inner.x,
+        .y = right_inner.y,
+        .w = document_width,
+        .h = document_title_height,
+    };
 
     draw_document_header(frame, title_box, row, alpha);
 
     const float rule_y = title_box.bottom() + document_rule_gap;
 
-    const rect rule{.x = right_inner.x,
-                    .y = rule_y,
-                    .w = document_width,
-                    .h = document_rule_width};
+    const rect rule{
+        .x = right_inner.x,
+        .y = rule_y,
+        .w = document_width,
+        .h = document_rule_width,
+    };
 
     frame.draw->fill(rule, theme::border.scaled_alpha(alpha));
 
@@ -463,7 +542,8 @@ void draw_about(core::state &game) {
         .x = right_inner.x,
         .y = body_top,
         .w = right_inner.w,
-        .h = std::max(0.0f, right_inner.bottom() - body_top)};
+        .h = std::max(0.0f, right_inner.bottom() - body_top),
+    };
 
     draw_document_body(frame, document_region, state, alpha);
 }

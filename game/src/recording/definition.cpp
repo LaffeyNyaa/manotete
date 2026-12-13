@@ -346,9 +346,11 @@ bool append_character_definition(const std::string &directory,
     root["id"] = value.id;
     root["name"] = value.name;
 
-    root["color"] = json::array({static_cast<int>(value.color[0]),
-                                 static_cast<int>(value.color[1]),
-                                 static_cast<int>(value.color[2])});
+    root["color"] = json::array({
+        static_cast<int>(value.color[0]),
+        static_cast<int>(value.color[1]),
+        static_cast<int>(value.color[2]),
+    });
 
     root["humanoid"] = value.humanoid;
 

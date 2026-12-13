@@ -87,7 +87,7 @@ void history_send(server_state &state, std::uint32_t peer_id,
     const std::size_t offset = role.history.size() - count;
 
     std::vector<std::uint8_t> buffer(sizeof(message_history) +
-                                     count * sizeof(message_history_line));
+                                     (count * sizeof(message_history_line)));
 
     auto *header = reinterpret_cast<message_history *>(buffer.data());
     std::memset(header, 0, sizeof(*header));

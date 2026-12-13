@@ -190,7 +190,8 @@ void apply_roles_message(session &session_data, const message_roles &roles) {
     apply_roles(session_data, roles);
 }
 
-void apply_role_denied(session &session_data, const message_role_denied &) {
+void apply_role_denied(session &session_data,
+                       [[maybe_unused]] const message_role_denied &denied) {
     engine::core::log_warning(
         engine::i18n::key::logRoleRefused,
         static_cast<unsigned long long>(session_data.self_id));
@@ -253,7 +254,8 @@ void apply_admin_result(session &session_data,
     session_data.admin_logged = result.ok != 0;
 }
 
-void apply_kicked(session &session_data, const void *, std::size_t) {
+void apply_kicked(session &session_data, [[maybe_unused]] const void *data,
+                  [[maybe_unused]] std::size_t size) {
     set_error(session_data, engine::i18n::key::netKicked);
 }
 
@@ -321,63 +323,121 @@ void apply_bot_result(session &session_data, const message_bot_result &result) {
     traffic reaches `handle_chat_message` first, and the remainder are
     acknowledgements only the serving room reads. Iteration order is irrelevant
     because each value appears once. */
-constexpr std::array<room_route, 21> room_routes = {{
-    {.type = msg::Welcome,
-     .handler = room_trampoline<message_welcome, apply_welcome>},
-    {.type = msg::Reject,
-     .handler = room_trampoline<message_reject, apply_reject>},
+constexpr std::array<room_route, 21> room_routes = {
+    {
+        {
+            .type = msg::Welcome,
+            .handler = room_trampoline<message_welcome, apply_welcome>,
+        },
 
-    {.type = msg::RoomState,
-     .handler = room_trampoline<message_room_state, apply_room_state_message>},
+        {
+            .type = msg::Reject,
+            .handler = room_trampoline<message_reject, apply_reject>,
+        },
 
-    {.type = msg::Roles,
-     .handler = room_trampoline<message_roles, apply_roles_message>},
-    {.type = msg::RoleDenied,
-     .handler = room_trampoline<message_role_denied, apply_role_denied>},
-    {.type = msg::RoleHistory,
-     .handler = room_trampoline<message_history, apply_role_history>},
+        {
+            .type = msg::RoomState,
+            .handler =
+                room_trampoline<message_room_state, apply_room_state_message>,
+        },
 
-    {.type = msg::EnterAccepted,
-     .handler = room_trampoline<message_enter_accepted, apply_enter_accepted>},
+        {
+            .type = msg::Roles,
+            .handler = room_trampoline<message_roles, apply_roles_message>,
+        },
 
-    {.type = msg::WaitStatus,
-     .handler = room_trampoline<message_wait_status, apply_wait_status>},
+        {
+            .type = msg::RoleDenied,
+            .handler = room_trampoline<message_role_denied, apply_role_denied>,
+        },
 
-    {.type = msg::AdminResult,
-     .handler = room_trampoline<message_admin_result, apply_admin_result>},
+        {
+            .type = msg::RoleHistory,
+            .handler = room_trampoline<message_history, apply_role_history>,
+        },
 
-    {.type = msg::Kicked, .handler = apply_kicked},
-    {.type = msg::Ping, .handler = room_trampoline<message_ping, apply_ping>},
+        {
+            .type = msg::EnterAccepted,
+            .handler =
+                room_trampoline<message_enter_accepted, apply_enter_accepted>,
+        },
 
-    {.type = msg::ScriptState,
-     .handler =
-         room_trampoline<message_script_state, apply_script_state_message>},
+        {
+            .type = msg::WaitStatus,
+            .handler = room_trampoline<message_wait_status, apply_wait_status>,
+        },
 
-    {.type = msg::ScriptLine,
-     .handler =
-         room_trampoline<message_script_line, apply_script_line_message>},
+        {
+            .type = msg::AdminResult,
+            .handler =
+                room_trampoline<message_admin_result, apply_admin_result>,
+        },
 
-    {.type = msg::GlobalMusic,
-     .handler =
-         room_trampoline<message_global_music, apply_global_music_message>},
+        {
+            .type = msg::Kicked,
+            .handler = apply_kicked,
+        },
 
-    {.type = msg::ChatRejected,
-     .handler =
-         room_trampoline<message_chat_rejected, apply_chat_rejected_message>},
+        {
+            .type = msg::Ping,
+            .handler = room_trampoline<message_ping, apply_ping>,
+        },
 
-    {.type = msg::Cooldown,
-     .handler = room_trampoline<message_cooldown, apply_cooldown>},
-    {.type = msg::BotList,
-     .handler = room_trampoline<message_bot_list, apply_bot_list>},
-    {.type = msg::BotState,
-     .handler = room_trampoline<message_bot_state, apply_bot_state>},
-    {.type = msg::BotEntry,
-     .handler = room_trampoline<message_bot_entry, apply_bot_entry>},
-    {.type = msg::BotResult,
-     .handler = room_trampoline<message_bot_result, apply_bot_result>},
-    {.type = msg::RoomClosed,
-     .handler = room_trampoline<message_room_closed, apply_room_closed>},
-}};
+        {
+            .type = msg::ScriptState,
+            .handler = room_trampoline<message_script_state,
+                                       apply_script_state_message>,
+        },
+
+        {
+            .type = msg::ScriptLine,
+            .handler =
+                room_trampoline<message_script_line, apply_script_line_message>,
+        },
+
+        {
+            .type = msg::GlobalMusic,
+            .handler = room_trampoline<message_global_music,
+                                       apply_global_music_message>,
+        },
+
+        {
+            .type = msg::ChatRejected,
+            .handler = room_trampoline<message_chat_rejected,
+                                       apply_chat_rejected_message>,
+        },
+
+        {
+            .type = msg::Cooldown,
+            .handler = room_trampoline<message_cooldown, apply_cooldown>,
+        },
+
+        {
+            .type = msg::BotList,
+            .handler = room_trampoline<message_bot_list, apply_bot_list>,
+        },
+
+        {
+            .type = msg::BotState,
+            .handler = room_trampoline<message_bot_state, apply_bot_state>,
+        },
+
+        {
+            .type = msg::BotEntry,
+            .handler = room_trampoline<message_bot_entry, apply_bot_entry>,
+        },
+
+        {
+            .type = msg::BotResult,
+            .handler = room_trampoline<message_bot_result, apply_bot_result>,
+        },
+
+        {
+            .type = msg::RoomClosed,
+            .handler = room_trampoline<message_room_closed, apply_room_closed>,
+        },
+    },
+};
 
 /** The handler for one wire value, or none when this client does not apply it.
     The value is compared as a number so a peer cannot send a value outside the

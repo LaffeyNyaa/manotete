@@ -99,31 +99,40 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
     const float row_left = control.x;
     const float row_right = control.right();
 
-    const rect remove_box{.x = row_right - remove_width,
-                          .y = voice_top,
-                          .w = remove_width,
-                          .h = engine::ui::row_height};
+    const rect remove_box{
+        .x = row_right - remove_width,
+        .y = voice_top,
+        .w = remove_width,
+        .h = engine::ui::row_height,
+    };
 
-    const rect import_box{.x = remove_box.x - voice_button_gap - import_width,
-                          .y = voice_top,
-                          .w = import_width,
-                          .h = engine::ui::row_height};
+    const rect import_box{
+        .x = remove_box.x - voice_button_gap - import_width,
+        .y = voice_top,
+        .w = import_width,
+        .h = engine::ui::row_height,
+    };
 
-    const rect play_box{.x = import_box.x - voice_button_gap - play_width,
-                        .y = voice_top,
-                        .w = play_width,
-                        .h = engine::ui::row_height};
+    const rect play_box{
+        .x = import_box.x - voice_button_gap - play_width,
+        .y = voice_top,
+        .w = play_width,
+        .h = engine::ui::row_height,
+    };
 
     const rect display_box{
         .x = row_left,
         .y = voice_top,
         .w = std::max(0.0f, play_box.x - row_left - voice_button_gap),
-        .h = engine::ui::row_height};
+        .h = engine::ui::row_height,
+    };
 
-    return {.play = play_box,
-            .import = import_box,
-            .remove = remove_box,
-            .display = display_box};
+    return {
+        .play = play_box,
+        .import = import_box,
+        .remove = remove_box,
+        .display = display_box,
+    };
 }
 
 void draw_preset_voice_display(frame_state &frame, const rect &display_box,
@@ -244,7 +253,8 @@ void draw_preset_detail(core::state &game, frame_state &frame,
         .x = pane.x,
         .y = speech_top,
         .w = pane.w,
-        .h = std::max(0.0f, voice_top - speech_top - voice_gap)};
+        .h = std::max(0.0f, voice_top - speech_top - voice_gap),
+    };
 
     if (engine::ui::text_area(frame, widget_key("preset-speech"), speech_box,
                               item.text, data::preset_text_capacity, ready,

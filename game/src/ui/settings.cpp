@@ -114,12 +114,14 @@ rect tab_row_box(const frame_state &frame) {
 
 rect tab_box(const frame_state &frame, int index) {
     const rect row = tab_row_box(frame);
-    const float width = (row.w - tab_gap * (tab_count - 1)) / tab_count;
+    const float width = (row.w - (tab_gap * (tab_count - 1))) / tab_count;
 
-    return {.x = row.x + static_cast<float>(index) * (width + tab_gap),
-            .y = row.y,
-            .w = width,
-            .h = row.h};
+    return {
+        .x = row.x + (static_cast<float>(index) * (width + tab_gap)),
+        .y = row.y,
+        .w = width,
+        .h = row.h,
+    };
 }
 
 /** The area a tab page draws its rows into. */
@@ -127,10 +129,12 @@ rect content_box(const frame_state &frame) {
     const rect row = tab_row_box(frame);
     const rect body = page_body(frame, tab_row_gap);
 
-    return {.x = row.x,
-            .y = row.bottom() + content_gap,
-            .w = row.w,
-            .h = body.bottom() - row.bottom() - content_gap};
+    return {
+        .x = row.x,
+        .y = row.bottom() + content_gap,
+        .w = row.w,
+        .h = body.bottom() - row.bottom() - content_gap,
+    };
 }
 
 void draw_tabs(core::state &game, settings_state &state, bool enabled) {
@@ -173,9 +177,11 @@ void draw_video(core::state &game, settings_state &state, const rect &content,
 
     const std::vector<std::string> &labels = dropdown_labels().display_modes;
 
-    dropdown_state view{.open = state.display_open,
-                        .selected = std::clamp(game.settings.display_mode, 0,
-                                               display_mode_count - 1)};
+    dropdown_state view{
+        .open = state.display_open,
+        .selected =
+            std::clamp(game.settings.display_mode, 0, display_mode_count - 1),
+    };
 
     panels.cover(view.open, row.control, labels.size());
 
@@ -283,10 +289,12 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
 
     const widget_id row_id = widget_key("settings-fps-row");
 
-    const rect row_box{.x = content.x,
-                       .y = rows.fps.label.y,
-                       .w = content.w,
-                       .h = rows.fps.label.h};
+    const rect row_box{
+        .x = content.x,
+        .y = rows.fps.label.y,
+        .w = content.w,
+        .h = rows.fps.label.h,
+    };
 
     if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
                               true)) {
@@ -294,11 +302,12 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
         core::save_settings(game);
     }
 
-    const rect box{.x = rows.fps.control.x,
-                   .y = rows.fps.control.y +
-                        (rows.fps.control.h - checkbox_size) * 0.5f,
-                   .w = checkbox_size,
-                   .h = checkbox_size};
+    const rect box{
+        .x = rows.fps.control.x,
+        .y = rows.fps.control.y + ((rows.fps.control.h - checkbox_size) * 0.5f),
+        .w = checkbox_size,
+        .h = checkbox_size,
+    };
 
     engine::ui::checkbox(frame, widget_key("settings-fps"), box,
                          game.settings.show_fps);

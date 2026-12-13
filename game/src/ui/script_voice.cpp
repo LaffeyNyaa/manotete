@@ -9,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -99,11 +100,12 @@ make_job(core::state &game, const data::script_document &script,
 
     const data::character *character = speaker_character(game, line);
 
-    const bool speakable = character != nullptr &&
-                           assets::voice_source_available(
-                               {.provider = job->online_config.tts_provider,
-                                .sample = character->voice,
-                                .reference_id = character->fish_audio_voice});
+    const bool speakable =
+        character != nullptr && assets::voice_source_available({
+                                    .provider = job->online_config.tts_provider,
+                                    .sample = character->voice,
+                                    .reference_id = character->fish_audio_voice,
+                                });
 
     if (!speakable) {
         job->error = failure::Asset;
@@ -145,7 +147,7 @@ void submit_job(core::state &game, job_manager &state,
 
     engine::core::task_pool *pool = job_pool(game);
 
-    if (pool == nullptr || !pool->submit([&state, job]() {
+    if (pool == nullptr || !pool->submit([&state, job] {
             run_job(state, *job);
             finish_job(state, job);
         })) {
@@ -273,7 +275,7 @@ void collect_finished(core::state &game, job_manager &state,
     }
 
     if (changed) {
-        game.data->script_save(*script);
+        std::ignore = game.data->script_save(*script);
     }
 
     if (running) {
@@ -371,7 +373,7 @@ void remove(core::state &game, const script_line_target &target) {
     line.voice.clear();
     line.voice_ready = false;
     line.spoken_text.clear();
-    game.data->script_save(script);
+    std::ignore = game.data->script_save(script);
 
     if (!voice.empty()) {
         engine::platform::file::remove(game.data->path(voice));
@@ -433,7 +435,7 @@ void cancel(core::state &game) {
             state.cancelled->store(true);
 
             state.finished.wait(lock,
-                                [&state]() { return state.running.empty(); });
+                                [&state] { return state.running.empty(); });
 
             state.done.clear();
             state.cancelled.reset();

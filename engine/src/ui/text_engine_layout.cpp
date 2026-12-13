@@ -58,7 +58,7 @@ void evict_layout(text_engine_state &state) {
 /** What the placer may do to one scanned unit: a space offers a break after
     itself, a wide glyph offers a break before itself, and a break unit owes a
     row of its own regardless of width. */
-enum class unit_kind { Narrow, Space, Wide, LineBreak };
+enum class unit_kind : std::uint8_t { Narrow, Space, Wide, LineBreak };
 
 /** One indivisible piece of the run: a byte range the placer only ever consumes
     whole, so a soft break can never land inside a multi-byte glyph. */
@@ -121,15 +121,17 @@ line_builder make_line_builder(text_engine_state &state, std::string_view text,
     out.width = 0.0f;
     out.height = 0.0f;
 
-    line_builder builder{.state = state,
-                         .style = style,
-                         .text = text,
-                         .out = out,
-                         .face = state.rasterizer.canonical_face(style.face),
-                         .size = static_cast<float>(style.size),
-                         .limit = width > 0.0f ? width : 0.0f,
-                         .wrap = wrap,
-                         .ellipsis = ellipsis};
+    line_builder builder{
+        .state = state,
+        .style = style,
+        .text = text,
+        .out = out,
+        .face = state.rasterizer.canonical_face(style.face),
+        .size = static_cast<float>(style.size),
+        .limit = width > 0.0f ? width : 0.0f,
+        .wrap = wrap,
+        .ellipsis = ellipsis,
+    };
 
     return builder;
 }
@@ -241,10 +243,12 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     }
 
     if (builder.text[builder.cursor] == '\n') {
-        unit = line_unit{.offset = builder.cursor,
-                         .length = 1,
-                         .advance = 0.0f,
-                         .kind = unit_kind::LineBreak};
+        unit = line_unit{
+            .offset = builder.cursor,
+            .length = 1,
+            .advance = 0.0f,
+            .kind = unit_kind::LineBreak,
+        };
 
         return true;
     }
@@ -254,10 +258,12 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     const float advance =
         advance_of(builder.state, builder.face, decoded.code, builder.size);
 
-    unit = line_unit{.offset = builder.cursor,
-                     .length = decoded.length,
-                     .advance = advance,
-                     .kind = unit_kind_of(decoded.code)};
+    unit = line_unit{
+        .offset = builder.cursor,
+        .length = decoded.length,
+        .advance = advance,
+        .kind = unit_kind_of(decoded.code),
+    };
 
     return true;
 }
@@ -317,7 +323,7 @@ void builder_finish(line_builder &builder) {
     const auto line_count = static_cast<float>(builder.out.lines.size());
 
     builder.out.height =
-        line_count * line_height + gap * std::max(0.0f, line_count - 1.0f);
+        (line_count * line_height) + (gap * std::max(0.0f, line_count - 1.0f));
 }
 
 void build_lines(text_engine_state &state, std::string_view text,

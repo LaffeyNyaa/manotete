@@ -37,7 +37,7 @@ TEST_CASE("base64 round trips and rejects malformed input", "[base64]") {
         std::string plain;
 
         for (std::size_t index = 0; index < 600; ++index) {
-            plain.push_back(static_cast<char>(index * 37 + index / 251));
+            plain.push_back(static_cast<char>((index * 37) + (index / 251)));
         }
 
         std::string bytes;

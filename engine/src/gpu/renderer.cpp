@@ -319,6 +319,7 @@ bool renderer::shader_cache_advance() {
 shader_cache_status renderer::shader_cache_progress() const {
     return shader_cache_status{
         .step = impl_->frame_state.warmup_step,
-        .total = impl_->platform_backend->warmup_steps(impl_->frame_state)};
+        .total = impl_->platform_backend->warmup_steps(impl_->frame_state),
+    };
 }
 } // namespace manotete::engine::gpu

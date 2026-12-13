@@ -2,6 +2,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <tuple>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
@@ -53,9 +54,9 @@ float persona_box_height(const frame_state &frame) {
 
     const float line = frame.text->line_height(style);
 
-    return 2.0f * engine::ui::text_box_padding_y +
-           static_cast<float>(persona_box_lines) * line +
-           static_cast<float>(persona_box_lines - 1) * style.line_gap;
+    return (2.0f * engine::ui::text_box_padding_y) +
+           (static_cast<float>(persona_box_lines) * line) +
+           (static_cast<float>(persona_box_lines - 1) * style.line_gap);
 }
 
 /** Draws the persona row: the localized label left and the fixed height
@@ -69,15 +70,17 @@ void draw_persona_field(core::state &game, frame_state &frame,
     field_label(frame, row.label,
                 engine::i18n::tr(engine::i18n::key::characterPersona));
 
-    const rect box{.x = row.control.x,
-                   .y = metrics.persona_top,
-                   .w = row.control.w,
-                   .h = persona_box_height(frame)};
+    const rect box{
+        .x = row.control.x,
+        .y = metrics.persona_top,
+        .w = row.control.w,
+        .h = persona_box_height(frame),
+    };
 
     if (engine::ui::text_area(frame, widget_key("char-persona"), box,
                               entry.persona, persona_capacity)
             .changed) {
-        game.data->character_save(entry);
+        std::ignore = game.data->character_save(entry);
     }
 }
 
@@ -118,6 +121,51 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
     }
 
     return metrics;
+}
+
+/** Freezes each dialog's fade target from this frame's open flags. */
+void latch_modal_targets(const core::character_editor_state &editor,
+                         const core::state &game, character_state &view) {
+    view.expression_modal.target = editor.expression_modal_open ? 1.0f : 0.0f;
+    view.terms_modal.target = editor.terms_modal_open ? 1.0f : 0.0f;
+    view.presets_modal.target = editor.presets_modal_open ? 1.0f : 0.0f;
+    view.delete_modal.target = game.delete_confirm_open ? 1.0f : 0.0f;
+
+    view.package_message_modal.target =
+        game.package_modal_active == core::package_modal::Message ? 1.0f : 0.0f;
+}
+
+/** Whether any dialog still holds this screen's input: open, or fading out. */
+bool dialog_blocking(core::character_editor_state &editor, core::state &game,
+                     const character_state &view) {
+    const bool fading = view.expression_modal.current > 0.0f ||
+                        view.terms_modal.current > 0.0f ||
+                        view.presets_modal.current > 0.0f ||
+                        view.delete_modal.current > 0.0f ||
+                        view.package_message_modal.current > 0.0f;
+
+    return editor.expression_modal_open || editor.terms_modal_open ||
+           editor.presets_modal_open || game.delete_confirm_open ||
+           game.package_modal_active != core::package_modal::None || fading;
+}
+
+/** Escape leaves a focused field first, then the open dropdowns. */
+void handle_edit_escape(frame_state &frame, character_state &view) {
+    if (!frame.interactive || !escape_pressed(frame)) {
+        return;
+    }
+
+    if (frame.focus_id != 0) {
+        consume_escape(frame);
+        frame.focus_id = 0;
+        return;
+    }
+
+    if (view.gender_open || view.tts_open) {
+        consume_escape(frame);
+        view.gender_open = false;
+        view.tts_open = false;
+    }
 }
 } // namespace
 
@@ -162,13 +210,7 @@ void draw_character_edit(core::state &game) {
         persona.scroll_shown = 0.0f;
     }
 
-    view.expression_modal.target = editor.expression_modal_open ? 1.0f : 0.0f;
-    view.terms_modal.target = editor.terms_modal_open ? 1.0f : 0.0f;
-    view.presets_modal.target = editor.presets_modal_open ? 1.0f : 0.0f;
-    view.delete_modal.target = game.delete_confirm_open ? 1.0f : 0.0f;
-
-    view.package_message_modal.target =
-        game.package_modal_active == core::package_modal::Message ? 1.0f : 0.0f;
+    latch_modal_targets(editor, game, view);
 
     advance_fade(frame, view.expression_modal);
     advance_fade(frame, view.terms_modal);
@@ -178,14 +220,7 @@ void draw_character_edit(core::state &game) {
 
     const bool overlay = overlay_blocking(game);
 
-    const bool blocking =
-        overlay || editor.expression_modal_open || editor.terms_modal_open ||
-        editor.presets_modal_open || game.delete_confirm_open ||
-        game.package_modal_active != core::package_modal::None ||
-        view.expression_modal.current > 0.0f ||
-        view.terms_modal.current > 0.0f || view.presets_modal.current > 0.0f ||
-        view.delete_modal.current > 0.0f ||
-        view.package_message_modal.current > 0.0f;
+    const bool blocking = overlay || dialog_blocking(editor, game, view);
 
     if (blocking) {
         view.gender_open = false;
@@ -204,16 +239,7 @@ void draw_character_edit(core::state &game) {
         guard.emplace(frame);
     }
 
-    if (frame.interactive && escape_pressed(frame)) {
-        if (frame.focus_id != 0) {
-            consume_escape(frame);
-            frame.focus_id = 0;
-        } else if (view.gender_open || view.tts_open) {
-            consume_escape(frame);
-            view.gender_open = false;
-            view.tts_open = false;
-        }
-    }
+    handle_edit_escape(frame, view);
 
     if (page_header(frame,
                     engine::i18n::tr(engine::i18n::key::characterEdit))) {

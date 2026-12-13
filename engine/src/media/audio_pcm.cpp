@@ -15,7 +15,7 @@ namespace audio_detail {
 std::vector<float> resample_interleaved(const std::vector<float> &samples,
                                         std::size_t channels, int rate,
                                         int target_rate) {
-    if (samples.empty() || channels == 0U || rate <= 0 || target_rate <= 0) {
+    if (samples.empty() || channels == 0u || rate <= 0 || target_rate <= 0) {
         return samples;
     }
 
@@ -43,11 +43,11 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
         const double fraction = source - static_cast<double>(first);
 
         for (std::size_t channel = 0; channel < channels; ++channel) {
-            const double before = samples[first * channels + channel];
-            const double after = samples[second * channels + channel];
+            const double before = samples[(first * channels) + channel];
+            const double after = samples[(second * channels) + channel];
 
-            out[index * channels + channel] = static_cast<float>(
-                before * (1.0 - fraction) + after * fraction);
+            out[(index * channels) + channel] = static_cast<float>(
+                (before * (1.0 - fraction)) + (after * fraction));
         }
     }
 
@@ -55,12 +55,12 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
 }
 
 std::vector<float> downmix_stereo(const std::vector<float> &samples) {
-    const std::size_t frames = samples.size() / 2U;
+    const std::size_t frames = samples.size() / 2u;
 
     std::vector<float> out(frames);
 
     for (std::size_t index = 0; index < frames; ++index) {
-        out[index] = (samples[index * 2U] + samples[index * 2U + 1U]) * 0.5f;
+        out[index] = (samples[index * 2u] + samples[(index * 2u) + 1u]) * 0.5f;
     }
 
     return out;
@@ -83,7 +83,7 @@ float music_playback_gain(float source_gain, float volume) {
 }
 
 float loudness_gain(const float *samples, std::size_t count) {
-    if (samples == nullptr || count == 0U) {
+    if (samples == nullptr || count == 0u) {
         return 1.0f;
     }
 

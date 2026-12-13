@@ -36,7 +36,8 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
         static_cast<float>(source_height) / static_cast<float>(height);
 
     for (int y = 0; y < height; ++y) {
-        const float source_y = (static_cast<float>(y) + 0.5f) * y_ratio - 0.5f;
+        const float source_y =
+            ((static_cast<float>(y) + 0.5f) * y_ratio) - 0.5f;
 
         const float clamped_y =
             std::clamp(source_y, 0.0f, static_cast<float>(source_height - 1));
@@ -47,7 +48,7 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 
         for (int x = 0; x < width; ++x) {
             const float source_x =
-                (static_cast<float>(x) + 0.5f) * x_ratio - 0.5f;
+                ((static_cast<float>(x) + 0.5f) * x_ratio) - 0.5f;
 
             const float clamped_x = std::clamp(
                 source_x, 0.0f, static_cast<float>(source_width - 1));
@@ -57,49 +58,49 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
             const float blend_x = clamped_x - static_cast<float>(left);
 
             const std::size_t top_left =
-                (static_cast<std::size_t>(top) *
-                     static_cast<std::size_t>(source_width) +
+                ((static_cast<std::size_t>(top) *
+                  static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(left)) *
                 4u;
 
             const std::size_t top_right =
-                (static_cast<std::size_t>(top) *
-                     static_cast<std::size_t>(source_width) +
+                ((static_cast<std::size_t>(top) *
+                  static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(right)) *
                 4u;
 
             const std::size_t bottom_left =
-                (static_cast<std::size_t>(bottom) *
-                     static_cast<std::size_t>(source_width) +
+                ((static_cast<std::size_t>(bottom) *
+                  static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(left)) *
                 4u;
 
             const std::size_t bottom_right =
-                (static_cast<std::size_t>(bottom) *
-                     static_cast<std::size_t>(source_width) +
+                ((static_cast<std::size_t>(bottom) *
+                  static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(right)) *
                 4u;
 
             std::uint8_t *pixel =
-                target.data() +
-                (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
-                 static_cast<std::size_t>(x)) *
-                    4u;
+                target.data() + (((static_cast<std::size_t>(y) *
+                                   static_cast<std::size_t>(width)) +
+                                  static_cast<std::size_t>(x)) *
+                                 4u);
 
             for (std::size_t channel = 0; channel < 4u; ++channel) {
                 const float top_value =
-                    static_cast<float>(source[top_left + channel]) *
-                        (1.0f - blend_x) +
-                    static_cast<float>(source[top_right + channel]) * blend_x;
+                    (static_cast<float>(source[top_left + channel]) *
+                     (1.0f - blend_x)) +
+                    (static_cast<float>(source[top_right + channel]) * blend_x);
 
                 const float bottom_value =
-                    static_cast<float>(source[bottom_left + channel]) *
-                        (1.0f - blend_x) +
-                    static_cast<float>(source[bottom_right + channel]) *
-                        blend_x;
+                    (static_cast<float>(source[bottom_left + channel]) *
+                     (1.0f - blend_x)) +
+                    (static_cast<float>(source[bottom_right + channel]) *
+                     blend_x);
 
                 pixel[channel] = static_cast<std::uint8_t>(
-                    top_value * (1.0f - blend_y) + bottom_value * blend_y);
+                    (top_value * (1.0f - blend_y)) + (bottom_value * blend_y));
             }
         }
     }

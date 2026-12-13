@@ -32,7 +32,7 @@ struct preview_voice_job;
 /** The black mask a script preview fades through: it covers the editor, stays
     fully black while the previewed images reach VRAM, then reveals the whole
     stage at once, and closes the same way when the preview ends. */
-enum class preview_black_phase { None, Cover, Hold, Reveal };
+enum class preview_black_phase : std::uint8_t { None, Cover, Hold, Reveal };
 
 struct preview_black {
     preview_black_phase phase = preview_black_phase::None;
@@ -53,7 +53,7 @@ struct preview_black {
 };
 
 /** A stage-only black fade shown while the editor switches scenes. */
-enum class stage_fade_phase { None, In, Out };
+enum class stage_fade_phase : std::uint8_t { None, In, Out };
 
 /** The outgoing scene kept visible while a stage fade reaches black. */
 struct stage_fade {
@@ -70,7 +70,7 @@ struct stage_fade {
 };
 
 /** What requested the current asynchronous voice decode. */
-enum class voice_preview_mode { None, Line, Audition };
+enum class voice_preview_mode : std::uint8_t { None, Line, Audition };
 
 /** One sprite of the script editor's stage; it mirrors the played stage's
     sprite animation so adding, hiding or moving a character and switching its

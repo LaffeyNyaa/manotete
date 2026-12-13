@@ -128,8 +128,8 @@ void sampler::impl::apply_penalties() {
         }
 
         penalized[index] -=
-            static_cast<float>(count) * params.penalty_freq +
-            static_cast<float>(count > 0) * params.penalty_present;
+            (static_cast<float>(count) * params.penalty_freq) +
+            (static_cast<float>(count > 0) * params.penalty_present);
     }
 }
 
@@ -138,9 +138,11 @@ void sampler::impl::apply_top_k(const float *logits) {
 
     if (params.top_k <= 0) {
         for (std::uint32_t i = 0; i < vocab_size; ++i) {
-            candidates[i] = candidate{.id = static_cast<std::int32_t>(i),
-                                      .logit = logits[i],
-                                      .p = 0.0f};
+            candidates[i] = candidate{
+                .id = static_cast<std::int32_t>(i),
+                .logit = logits[i],
+                .p = 0.0f,
+            };
         }
 
         size = vocab_size;
@@ -149,13 +151,14 @@ void sampler::impl::apply_top_k(const float *logits) {
 
     auto k = static_cast<std::uint32_t>(params.top_k);
 
-    if (k > vocab_size) {
-        k = vocab_size;
-    }
+    k = std::min(k, vocab_size);
 
     for (std::uint32_t i = 0; i < k; ++i) {
         candidates[i] = candidate{
-            .id = static_cast<std::int32_t>(i), .logit = logits[i], .p = 0.0f};
+            .id = static_cast<std::int32_t>(i),
+            .logit = logits[i],
+            .p = 0.0f,
+        };
     }
 
     candidate *begin = candidates.data();
@@ -165,7 +168,10 @@ void sampler::impl::apply_top_k(const float *logits) {
 
     for (std::uint32_t i = k; i < vocab_size; ++i) {
         const candidate next{
-            .id = static_cast<std::int32_t>(i), .logit = logits[i], .p = 0.0f};
+            .id = static_cast<std::int32_t>(i),
+            .logit = logits[i],
+            .p = 0.0f,
+        };
 
         if (compare_candidate(next, *begin)) {
             std::pop_heap(begin, end, compare_candidate<candidate>);
@@ -189,9 +195,7 @@ void sampler::impl::apply_top_p() {
     float max = chain[0].logit;
 
     for (std::uint32_t i = 1; i < limit; ++i) {
-        if (chain[i].logit > max) {
-            max = chain[i].logit;
-        }
+        max = std::max(max, chain[i].logit);
     }
 
     float cum_sum = 0.0f;
@@ -267,9 +271,7 @@ void sampler::impl::apply_dist() {
     float max_l = chain[0].logit;
 
     for (std::uint32_t i = 1; i < limit; ++i) {
-        if (chain[i].logit > max_l) {
-            max_l = chain[i].logit;
-        }
+        max_l = std::max(max_l, chain[i].logit);
     }
 
     double sum_cum = 0.0;
@@ -284,7 +286,7 @@ void sampler::impl::apply_dist() {
     const double sum_tgt = sum_cum * rnd;
 
     double sum_run = 0.0;
-    int found = 0;
+    bool found = false;
 
     for (std::uint32_t i = 0; i < limit; ++i) {
         if (!found) {
@@ -292,7 +294,7 @@ void sampler::impl::apply_dist() {
 
             if (sum_run >= sum_tgt) {
                 selected = static_cast<std::int32_t>(i);
-                found = 1;
+                found = true;
             }
         }
 

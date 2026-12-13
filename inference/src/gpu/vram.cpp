@@ -1,15 +1,17 @@
 #include "manotete/inference/gpu/vram.h"
 
+#include <algorithm>
 #include <cstddef>
 
-#if defined(_WIN32)
+#ifdef _WIN32
+#define NOMINMAX
 #include <dxgi1_4.h>
 #include <windows.h>
 #endif
 
 namespace manotete::inference::gpu {
 namespace {
-#if defined(_WIN32)
+#ifdef _WIN32
 
 template <typename Interface> const IID &iid_of() {
 #pragma clang diagnostic push
@@ -70,7 +72,7 @@ bool vram_adapter(IDXGIAdapter1 **out_adapter) {
 #endif
 } // namespace
 
-#if defined(_WIN32)
+#ifdef _WIN32
 
 std::optional<vram> probe_vram() {
     IDXGIAdapter1 *adapter = nullptr;
@@ -101,9 +103,7 @@ std::optional<vram> probe_vram() {
                     ? static_cast<std::size_t>(info.Budget - info.CurrentUsage)
                     : 0;
 
-            if (free_bytes > total_bytes) {
-                free_bytes = total_bytes;
-            }
+            free_bytes = std::min(free_bytes, total_bytes);
         }
 
         adapter3->Release();
