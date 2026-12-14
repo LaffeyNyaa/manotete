@@ -300,7 +300,13 @@ std::vector<player> apply_room_state(room &target,
 
 void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
                  std::uint32_t utterance, bool preset_voiced) {
-    if (text.empty()) {
+    /** Every incoming utterance is settled to the shape the room may hold
+       before it reaches the dialog, the history, a notice or a recording, so no
+       draw site has to defend against a split sequence or a control character.
+     */
+    const std::string clean = sanitize_room_text(text);
+
+    if (clean.empty()) {
         return;
     }
 
@@ -330,7 +336,7 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
     if (!distant) {
         target.dialog_speaker_name = speaker_name;
         target.dialog_color = player_color_of(*source);
-        target.dialog_text = std::string(text);
+        target.dialog_text = clean;
         ++target.dialog_generation;
         target.dialog_active = true;
 
@@ -339,10 +345,10 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
         target.dialog_preset_voiced = preset_voiced;
     }
 
-    append_history(target, *source, text, distant, utterance, preset_voiced);
+    append_history(target, *source, clean, distant, utterance, preset_voiced);
 
     if (distant) {
-        speech_notice(target, speaker_name, std::string(text));
+        speech_notice(target, speaker_name, clean);
     }
 
     if (!distant && listener_scene >= 0) {
@@ -362,7 +368,7 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
 void apply_script_state(room &target, bool active, std::string_view name,
                         std::uint32_t total_lines) {
     target.script.active = active;
-    target.script.name = std::string(name);
+    target.script.name = sanitize_room_text(name);
     target.script.total_lines = total_lines;
 
     if (!active) {

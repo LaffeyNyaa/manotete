@@ -6,6 +6,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/presentation.h"
@@ -20,6 +22,27 @@ constexpr std::size_t retained_voice_limit = 128;
     bound. */
 constexpr std::size_t retained_voice_bytes_limit =
     std::size_t{32} * 1024 * 1024;
+
+/** Cap on the PCM of one utterance, 16 MiB. The total alone would let a single
+    stream that never terminates crowd out every clip the panel could otherwise
+    replay, and would keep appending to one buffer until the allocation fails.
+ */
+constexpr std::size_t retained_voice_utterance_bytes_limit =
+    std::size_t{16} * 1024 * 1024;
+
+/** Stops keeping one utterance once it passed its own budget, and says so once:
+    a degraded clip the panel can still play beats an out-of-memory client, and
+    the notice belongs here because this is where the budget lives. */
+void cap_retained_voice(retained_voice &entry) {
+    if (entry.capped) {
+        return;
+    }
+
+    entry.capped = true;
+
+    engine::core::log_warning(engine::i18n::key::logVoiceBufferCapped,
+                              entry.utterance);
+}
 
 bool history_mentions(const play::room &target, std::uint32_t utterance) {
     return std::ranges::any_of(
@@ -72,11 +95,11 @@ bool start_history_clip(session &session_data) {
 }
 } // namespace
 
-void retain_voice_chunk(session &session_data, std::uint32_t utterance,
+bool retain_voice_chunk(session &session_data, std::uint32_t utterance,
                         std::span<const float> samples, int sample_rate,
                         bool last) {
     if (utterance == 0) {
-        return;
+        return true;
     }
 
     retained_voice *entry = nullptr;
@@ -92,13 +115,13 @@ void retain_voice_chunk(session &session_data, std::uint32_t utterance,
         /** A chunk larger than the whole cap can never be kept; dropping it
             before the eviction below leaves the cache intact. */
         if (samples.size() * sizeof(float) > retained_voice_bytes_limit) {
-            return;
+            return true;
         }
 
         /** The room broadcasts voice chunks for scenes this listener cannot
             hear; keeping those would evict the audio its own history shows. */
         if (!history_mentions(session_data, utterance)) {
-            return;
+            return true;
         }
 
         while (!session_data.retained_voices.empty() &&
@@ -125,16 +148,26 @@ void retain_voice_chunk(session &session_data, std::uint32_t utterance,
         entry->sample_rate = sample_rate;
     }
 
-    if (!samples.empty()) {
+    const std::size_t incoming = samples.size() * sizeof(float);
+    const std::size_t kept = entry->samples.size() * sizeof(float);
+
+    if (!samples.empty() &&
+        kept + incoming > retained_voice_utterance_bytes_limit) {
+        cap_retained_voice(*entry);
+    }
+
+    if (!samples.empty() && !entry->capped) {
         entry->samples.insert(entry->samples.end(), samples.begin(),
                               samples.end());
 
-        session_data.retained_voice_size += samples.size() * sizeof(float);
+        session_data.retained_voice_size += incoming;
     }
 
     if (last) {
         entry->complete = true;
     }
+
+    return !entry->capped;
 }
 
 bool session::history_voice_available(std::uint32_t utterance) const {

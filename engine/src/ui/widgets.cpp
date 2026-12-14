@@ -274,18 +274,32 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
     frame.approach(state.hover,
                    {.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
 
-    const bool held = frame.mouse_down && frame.pressed_id == id;
+    // The thumb is grabbed for as long as the pointer is held rather than while
+    // a click is still pending: a finger dragging the thumb moves far enough to
+    // suppress its own click, and a latch keyed to the press would drop the
+    // thumb mid-drag. The screen underneath still gets no activation, because
+    // the release is what activates a control and a drag suppresses it.
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = id;
+        state.dragging = true;
+    }
+
+    if (state.dragging && !pointer_held(frame)) {
+        state.dragging = false;
+    }
+
+    const bool held = state.dragging;
 
     frame.approach(state.press,
                    {.target = held ? 1.0f : 0.0f, .speed = press_speed});
 
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-    }
-
     bool changed = false;
 
-    if (frame.pressed_id == id && frame.mouse_down && track.w > 0.0f) {
+    if (state.dragging) {
+        frame.touch_capture = id;
+    }
+
+    if (state.dragging && track.w > 0.0f) {
         const float position =
             std::clamp((frame.mouse.x - track.x) / track.w, 0.0f, 1.0f);
 

@@ -253,6 +253,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/media/audio_mix.cpp
     engine/src/media/audio_mp3.cpp
     engine/src/media/audio_music.cpp
+    engine/src/media/audio_normalize.cpp
     engine/src/media/audio_ogg.cpp
     engine/src/media/audio_pcm.cpp
     engine/src/media/audio_reverb.cpp

@@ -94,8 +94,9 @@
 - Premultiply vertex colors and textures before upload so alpha is not applied twice.
 - Use `dp` for all layout and sizes.
 - Rebuild the depth/stencil buffer when the swap chain resizes, always taking the size from the back buffer itself rather than the recorded window size: a stencil buffer smaller than the render target makes the device drop every draw, so the whole UI disappears and reappears when the window shrinks.
-- The toolkit lays out in dp; `ui::context` exposes the scale and the dp size of the frame.
-- Touch and mouse both reach the layout through exactly one dp conversion; never divide an already-dp touch position by the scale again.
+- The toolkit lays out in dp; `ui::context` exposes the scale and the dp size of the frame: the scale carries a fixed boost, and the frame dp is the safe viewport, inset on every device by the larger of the system safe area and a visual margin, while `full_dp_*` and `frame.viewport` let uncontrolled layers (backdrop footage, the played stage) still reach the physical edges.
+- Touch and mouse both reach the layout through exactly one dp conversion, which also subtracts the safe-area origin; never divide an already-dp touch position by the scale again.
+- One finger drives exactly one surface: a scrollbar thumb or slider knob grabs the finger on press, the pan yields to the holder, and only pointer release ends the drag. A vertical scrollbar answers a touch through a wide hit band, not its thin painted bar.
 - The on-screen keyboard never resizes the game: the toolkit pans the whole frame up until the focused caret clears it, and shifts the pointer by the same pan, so no screen relayouts and controls stay under the finger.
 - Hit-testing follows draw order: draw interactive widgets in the order they stack, and clear `frame.interactive` for content under a modal or popup, which is drawn from `frame.popups` afterwards.
 - A list that reorders while dragging draws the held item last, so it floats above the remaining rows.
@@ -108,6 +109,7 @@
 - Only the owner that started the audible track or voices may stop them, so a teardown never cuts what another owner just started.
 - A voice never crosses floors: a ceiling blocks it completely, so the utterance is imperceptible everywhere — no audio, no dialog text, no history and no notice. A voice heard through a wall from a scene that echoes keeps its muffle and gains that scene's indoor echo.
 - Online speech chunks reach playback untrimmed: a service streams exactly the speech it produced, so a trailing trim would cut real final consonants and devoiced endings with the closing chunk.
+- Spoken voices are loudness-normalized on the host before broadcast, never resampled or trimmed: the first chunk of an utterance locks the gain every later chunk copies, and a preset's recorded file measures the whole file once, so clients, recordings, replays and exports all inherit one level under the `Voice volume` setting.
 
 # Language
 
@@ -260,6 +262,9 @@
 - They are members of the one player list, hold slots against the room limit, and pass through the same moderation, cooldown and synthesis pipeline as a player; they hear exactly what a person at their position hears.
 - A heartbeat calls every 10 s (a round whose only tool call is `do_nothing` pushes the next heartbeat to 30 s); an audible utterance triggers 1–3 s after its voice finished playing, only the lowest id in the speaker's scene answers it, and the speaker's own delivered utterance continues consecutive replies; a broadcast is heard by every bot, and one bot per scene answers once the cooldown it opened has passed.
 - A bot whose call is running still keeps what it hears and sees — utterances, moves, joins and leaves — and the next call opens with one user message bundling everything since the previous one.
+- A reply is cleaned before it can reach the room: inline thinking blocks are stripped from the body, and text that is empty or invalid UTF-8 after cleaning is never spoken, each with a `WARN`; nothing the model has not seen is dropped from its transcript either — an oversized unfolded tail is folded in and left to compression.
+- A bot is offered a `speak_preset` tool when its character has presets and none otherwise: the call speaks that preset under the same rules as a human one, recorded voice playing directly without synthesis, translation or an AI annotation.
+- A bot is also offered a `set_memo` tool: it keeps one short note to itself, overwriting or clearing it, and the note is re-injected into every later call so it survives context compression.
 - A bot speaks before it moves: the move a reply asked for applies only once the utterance's voice has actually finished playing, immediately when nothing was published. A bot whose utterance nobody can perceive says nothing and is told so: with speech synthesis on, a listener within earshot in another scene counts, otherwise only its own scene does.
 - The system prompt pins replies to spoken dialogue only — no expressions, inner thoughts or bracketed asides, one sentence per reply — and forbids answering its own utterances; the map's `Background` field joins the persona in it, and the full prompt structure lives in `docs/BOT_PROMPTS.md`.
 - A delivery tone is sticky: a tool switches the tone of every later utterance until the bot changes it again or clears it, and the tool is offered only when the room's speech model supports one.

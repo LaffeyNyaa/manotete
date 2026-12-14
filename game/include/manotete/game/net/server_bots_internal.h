@@ -1,10 +1,13 @@
 #ifndef MANOTETE_GAME_NET_SERVER_BOTS_INTERNAL_H
 #define MANOTETE_GAME_NET_SERVER_BOTS_INTERNAL_H
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/server.h"
 
 /** Helpers the bot membership and speech sources share. The room keeps one
@@ -84,12 +87,36 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot);
     complete on time; a move the caller still wants must be re-asked for. */
 void bot_reset_voice_wait(server_bot &bot);
 
-/** Drops the oldest unfolded context entries until the tail one call would
-    bundle fits its own ceiling. A script playback pushes a line per beat and
-    makes no call, so the fold that normally trims the context never runs
-    meanwhile, and a long story would otherwise grow the host's copy without
-    bound and hand the next call one enormous bundle. */
+/** Keeps the unfolded tail one call would bundle within its own ceiling,
+   without ever throwing a line away that the model has not read yet: the tail
+   is folded into the transcript first, so the lines stay in the conversation
+   and the 200K compression can still summarize them, and only the folded
+   entries the transcript already holds get dropped. A script playback pushes a
+   line per beat and makes no call, so the fold that normally trims the context
+   never runs meanwhile, and a long story would otherwise grow the host's copy
+   without bound. A tail that ends inside a reply's own tool traffic is left
+   alone, because a fold there would splice a user message between an assistant
+   call and its tool results. */
 void bot_cap_unfolded(server_bot &bot);
+
+/** What one bot reply may actually say: `text` is the line the room broadcasts
+   and the transcript records, empty when nothing may be spoken at all, and
+    `preset_index` names the character preset that line came from, or `SIZE_MAX`
+   for a line the model wrote. A preset the reply chose replaces the model's own
+   text the way a person's preset utterance carries its own line, and a body
+   that is not valid UTF-8 never reaches the room, because the fixed-length chat
+   field would hand every client a split code point; that refusal is logged. */
+struct bot_reply_speech {
+    std::string text;
+    std::size_t preset_index = SIZE_MAX;
+};
+
+/** Decides the utterance one finished reply owes the room, before any of its
+    messages or entries are written, so the transcript keeps exactly what was
+    broadcast instead of what the model merely wrote. */
+bot_reply_speech bot_reply_speech_resolve(const server_bot &bot,
+                                          const bot_action &action,
+                                          std::string_view body);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_BOTS_INTERNAL_H

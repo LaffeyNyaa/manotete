@@ -56,11 +56,13 @@ std::string bot_system_prompt(std::string_view character_name,
     `present_names` lists the other presences in the scene; `nearby_listeners`
     marks that no listener stands here but synthesized speech will reach people
     in other scenes within earshot, so the prompt never tells the bot it is
-    alone while they can hear it. */
-std::string
-bot_situational_prompt(std::string_view scene_name,
-                       const std::vector<std::string> &present_names,
-                       bool nearby_listeners = false);
+    alone while they can hear it. `memo` is the note the bot last kept through
+    its own tool; it rides along here because this prompt is rebuilt every
+    round, so the note survives a context compression and a fresh brain alike.
+ */
+std::string bot_situational_prompt(
+    std::string_view scene_name, const std::vector<std::string> &present_names,
+    bool nearby_listeners = false, std::string_view memo = {});
 
 /** One heard utterance as the model reads it: the speaker prefixed to the
     text, so a bot can tell who said what when several people share the
@@ -72,10 +74,14 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text);
     nowhere with a neighbour, because a tool the model can never satisfy only
     wastes its round; the expression switcher likewise lists the character's
     expressions and disappears when it has none, and the tone tool disappears
-    when the room's speech model accepts no tone. */
+    when the room's speech model accepts no tone. `presets` names the
+    character's preset lines and the preset tool disappears with them, since a
+    preset is a recorded line the character owns rather than something the
+    model writes. */
 std::vector<engine::online::chat_tool>
 bot_tools(const std::vector<std::string> &adjacent_scenes,
-          const std::vector<std::string> &expressions, bool tone_available);
+          const std::vector<std::string> &expressions, bool tone_available,
+          const std::vector<std::string> &presets = {});
 
 /** The one string argument a tool call carries, or empty when the arguments
     do not hold it; the server uses it to name a call in the window's
@@ -105,14 +111,20 @@ enum class bot_tool_result_kind : std::uint8_t {
     ToneSet,
     ToneCleared,
     UnknownTone,
+    PresetSpoken,
+    PresetReplaced,
+    UnknownPreset,
+    MemoSet,
+    MemoTruncated,
+    MemoCleared,
 };
 
 /** What one model reply asks the room to do. Tool calls compose — a move and
     an expression switch in one reply both apply — and `results` holds one
     feedback text per call, in call order, for the model to read back;
     `result_kinds` and `result_params` name the same outcome for the window's
-    localized rendering, where `result_params` carries the scene, expression or
-    tone token the result was about. */
+    localized rendering, where `result_params` carries the scene, expression,
+    tone token or preset name the result was about. */
 struct bot_action {
     bool speak = false;
     std::string speech;
@@ -129,9 +141,31 @@ struct bot_action {
 
     bool noop = false;
 
+    /** The preset the reply asked to speak instead of the text it wrote. The
+        brain knows only the names, so `preset_index` addresses the character's
+        own preset list and the server resolves the line and its voice there. */
+    bool preset = false;
+
+    std::size_t preset_index = 0;
+
+    /** The note the reply asked to keep for itself. `memo_set` marks that a
+       call touched the memo at all, and `memo` carries the text already clipped
+       to `bot_memo_bytes`; an empty `memo` means the note is cleared. */
+    bool memo_set = false;
+
+    std::string memo;
+
     std::vector<std::string> results;
     std::vector<bot_tool_result_kind> result_kinds;
     std::vector<std::string> result_params;
+};
+
+/** The pre-authored lines one character owns: `expressions` are its sprites and
+    `presets` its recorded utterances, bundled because a resolver handed the
+    other list would silently accept the wrong kind of reply. */
+struct bot_repertoire {
+    std::vector<std::string> expressions;
+    std::vector<std::string> presets;
 };
 
 /** Turns the tool calls of one reply into room actions. Scene names resolve
@@ -139,11 +173,56 @@ struct bot_action {
     never matters, and always checked against the scene the bot stood in when
     it replied, which keeps the room's own validation in agreement. Unparsable
     arguments and unknown tools yield a failure result instead of throwing, so
-    one broken call cannot waste the whole reply. */
+    one broken call cannot waste the whole reply. `repertoire.presets` lists
+    the preset
+    names a call may name, in the order the server's character holds them, so an
+    accepted index addresses that very list. */
 bot_action
 bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
                      const data::map &map, std::int32_t scene,
-                     const std::vector<std::string> &expressions);
+                     const bot_repertoire &repertoire);
+
+/** How many bytes of UTF-8 one bot memo may hold. The note is quoted into the
+    situational prompt of every later round, so a model that wrote itself an
+    essay would pay for it on each call; this leaves room for a page of facts
+   and far more than a note ever needs. */
+inline constexpr std::size_t bot_memo_bytes = 4000;
+
+/** One assistant body once its leaked reasoning was removed. A provider that
+    thinks inline sometimes publishes its thoughts as the answer, and a thought
+    dump is the longest text a reply ever carries, so it is also what overruns a
+    wire field and hands every client a split code point. `text` is what the
+   room may speak and `stripped` says whether anything at all was removed, which
+   the room logs once instead of silently rewriting what the model said. */
+struct bot_content_cleaning {
+    std::string text;
+    bool stripped = false;
+};
+
+/** `content` with its inline thinking markers taken out: every paired block
+    goes, a marker whose pair never closes swallows the rest of the body, and a
+    body that lost its opener goes up to its last closer, because everything
+    before that closer was the reasoning. Matching ignores ASCII case and
+    tolerates a longer tag name and an identifier on the closer, which is how a
+    leaked block really arrives. What survives is trimmed of surrounding
+    whitespace, so a reply that was nothing but reasoning comes back empty. */
+bot_content_cleaning bot_sanitize_content(std::string_view content);
+
+/** Whether `text` is well-formed UTF-8 throughout. A fixed-length wire field
+    truncates bytes rather than code points, so one oversized invalid body
+   reaches every client as garbage it cannot render; the room refuses such a
+   line instead of broadcasting it. */
+bool bot_text_valid_utf8(std::string_view text);
+
+/** The longest leading run of `text` that is whole code points, well-formed
+    UTF-8 and no longer than `limit` bytes. A refused line still deserves a
+    preview, and this is the only cut that is safe to render. */
+std::string_view bot_utf8_prefix(std::string_view text, std::size_t limit);
+
+/** The line a bot may actually broadcast: `text` clipped to the room's chat
+    field at a code-point boundary, so a long utterance loses its tail instead
+   of arriving split. Empty when nothing valid survives. */
+std::string_view bot_spoken_text(std::string_view text);
 
 /** The shortest scene path from `from` to `to`, `from` excluded and `to`
     included; empty when the two are the same scene or no route connects

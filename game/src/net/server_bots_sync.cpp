@@ -119,6 +119,29 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
 
     character.terms = source->terms;
 
+    /** A bot may only be offered the presets it can name, and the names the
+       tool lists address this very list, so a preset that arrived without a
+       name or without any text is skipped rather than kept as an entry nobody
+       can pick and the admin window would show blank. The cap is the one the
+       character editor and a client's own load apply, so a bot never offers a
+       line its room could not have sent by hand. */
+    for (const character_preset_json &item : source->presets) {
+        if (!item.name || item.name->empty() || item.text.empty() ||
+            character.presets.size() >= data::max_presets) {
+            continue;
+        }
+
+        play::preset preset_data;
+        preset_data.name = *item.name;
+        preset_data.text = item.text;
+
+        if (item.voice) {
+            preset_data.voice_rel = *item.voice;
+        }
+
+        character.presets.push_back(std::move(preset_data));
+    }
+
     return true;
 }
 } // namespace
@@ -378,6 +401,23 @@ bool bot_enter(server_state &state, server_bot &bot) {
 
     bot.character.voice =
         resource_path(*state.owner, bot.resource_peer, bot.character.voice_rel);
+
+    /** A preset keeps its recorded voice only where the room can really read
+       the file: an unresolvable one leaves the preset unvoiced, and the line
+       then goes through the same synthesis path a preset that never had a
+       recording uses. A missing preset file is no reason to keep the bot out of
+       the room forever, and marking a voice the room cannot stream would only
+       hand the listener silence. */
+    for (play::preset &preset : bot.character.presets) {
+        if (preset.voice_rel.empty() ||
+            !catalog_rel_available(state, bot.resource_peer,
+                                   preset.voice_rel)) {
+            continue;
+        }
+
+        preset.voice =
+            resource_path(*state.owner, bot.resource_peer, preset.voice_rel);
+    }
 
     bot_refresh_identity(bot);
 

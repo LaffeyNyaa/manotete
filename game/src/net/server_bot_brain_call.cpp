@@ -6,6 +6,7 @@
 #include <memory>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_call.h"
@@ -65,6 +67,21 @@ void bot_release_call_result(bot_call_result &result) {
     std::string{}.swap(result.error);
 }
 
+/** The preset names the character owns, in the order the server holds them: the
+    same list both the offered tool and the accepted call read, so a name the
+   model was shown is always a name the room can resolve back to its recorded
+   line. */
+std::vector<std::string> bot_preset_names(const server_bot &bot) {
+    std::vector<std::string> names;
+    names.reserve(bot.character.presets.size());
+
+    for (const play::preset &preset : bot.character.presets) {
+        names.push_back(preset.name);
+    }
+
+    return names;
+}
+
 /** Bundles everything the bot sees right now into one situational prompt and
     folds it into the transcript, so the call that follows starts from the
     room's present state; a bot standing nowhere with no loaded map has nothing
@@ -107,7 +124,7 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
 
     const std::string situational = bot_situational_prompt(
         map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).name,
-        present_names, nearby_listeners);
+        present_names, nearby_listeners, bot.memo);
 
     bot_push_entry(state, bot, bot_entry_kind::Situational,
                    {.speaker = std::string_view{}, .text = situational});
@@ -153,7 +170,8 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
             });
     }
 
-    return bot_tools(adjacent_scenes, bot.expressions, tone_available);
+    return bot_tools(adjacent_scenes, bot.expressions, tone_available,
+                     bot_preset_names(bot));
 }
 } // namespace
 
@@ -269,6 +287,18 @@ std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
                 bot_tool_argument(call.arguments, "tone"))));
     }
 
+    if (call.name == "speak_preset") {
+        return engine::i18n::format(
+            key::botsToolCallPreset,
+            bot_tool_argument(call.arguments, "preset").c_str());
+    }
+
+    if (call.name == "set_memo") {
+        return engine::i18n::format(
+            key::botsToolCallMemo,
+            bot_tool_argument(call.arguments, "memo").c_str());
+    }
+
     if (call.name == "do_nothing") {
         return std::string(tr(key::botsToolCallNothing));
     }
@@ -339,6 +369,24 @@ std::string bot_result_display_text(const bot_action &action,
 
     case bot_tool_result_kind::UnknownTone:
         return std::string(tr(key::botsToolResultToneUnknown));
+
+    case bot_tool_result_kind::PresetSpoken:
+        return engine::i18n::format(key::botsToolResultPreset, param.c_str());
+
+    case bot_tool_result_kind::PresetReplaced:
+        return std::string(tr(key::botsToolResultPresetReplaced));
+
+    case bot_tool_result_kind::UnknownPreset:
+        return std::string(tr(key::botsToolResultUnknownPreset));
+
+    case bot_tool_result_kind::MemoSet:
+        return std::string(tr(key::botsToolResultMemoSet));
+
+    case bot_tool_result_kind::MemoTruncated:
+        return std::string(tr(key::botsToolResultMemoTruncated));
+
+    case bot_tool_result_kind::MemoCleared:
+        return std::string(tr(key::botsToolResultMemoCleared));
     }
 
     return action.results.at(index);
@@ -346,15 +394,19 @@ std::string bot_result_display_text(const bot_action &action,
 
 /** Folds the context the previous call may have left unfolded and appends the
     answer as the assistant message it already was, so the provider transcript
-    keeps the same order the provider produced. */
-std::size_t bot_open_reply(server_bot &bot, const bot_call_result &result) {
+    keeps the same order the provider produced. `reply_text` is the line the
+   room actually spoke rather than whatever the model first wrote, because a
+   transcript that remembered an utterance nobody heard would have the bot
+   answer itself. */
+std::size_t bot_open_reply(server_bot &bot, const bot_call_result &result,
+                           std::string_view reply_text) {
     bot_fold_entries(bot);
 
     const std::size_t assistant_index = bot.messages.size();
 
     engine::online::chat_message assistant;
     assistant.role = "assistant";
-    assistant.content = result.result.content;
+    assistant.content = reply_text;
     assistant.tool_calls = result.result.tool_calls;
 
     bot.messages.push_back(std::move(assistant));
@@ -364,11 +416,12 @@ std::size_t bot_open_reply(server_bot &bot, const bot_call_result &result) {
 
 /** Appends the provider messages and the admin-window entries one reply
     produced: the tool traffic in call order, then one line per outcome, then
-    the reply itself when it said something. The entries folded away below are
-    already in `messages`, so the next fold must not add them twice. */
+    the line the room spoke when there was one. The entries folded away below
+   are already in `messages`, so the next fold must not add them twice. */
 void bot_append_tool_traffic(server_state &state, server_bot &bot,
                              const bot_call_result &result,
-                             const bot_action &action) {
+                             const bot_action &action,
+                             std::string_view reply_text) {
     for (std::size_t index = 0; index < result.result.tool_calls.size() &&
                                 index < action.results.size();
          ++index) {
@@ -398,17 +451,16 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
                        {.speaker = std::string_view{}, .text = text});
     }
 
-    if (!result.result.content.empty()) {
-        bot_push_entry(
-            state, bot, bot_entry_kind::Reply,
-            {.speaker = bot.character_name, .text = result.result.content});
+    if (!reply_text.empty()) {
+        bot_push_entry(state, bot, bot_entry_kind::Reply,
+                       {.speaker = bot.character_name, .text = reply_text});
     }
 }
 
-/** Drops a reply the scene's cooldown refused: the provider transcript must
-    not keep an utterance nobody heard, but the tool calls of the same round
-    did apply, so a reply with calls keeps them and loses only the rejected
-    content while a bare utterance disappears whole. */
+/** Drops the utterance a reply carried when the room refused to speak it: the
+    provider transcript must not keep a line nobody heard, but the tool calls of
+   the same round did apply, so a reply with calls keeps them and loses only the
+    rejected content while a bare utterance disappears whole. */
 void bot_drop_refused_reply(server_bot &bot, std::size_t assistant_index) {
     if (bot.messages.at(assistant_index).tool_calls.empty()) {
         bot.messages.erase(bot.messages.begin() +
@@ -429,26 +481,63 @@ void bot_drop_refused_reply(server_bot &bot, std::size_t assistant_index) {
     anything else moves, and a move the reply asked for defers until the
     utterance's audio has really finished playing, so a walk never cuts the
     speech off. A reply the scene's cooldown refuses leaves neither its content
-    nor its Reply entry behind, while the round's tools still apply. */
+    nor its Reply entry behind, while the round's tools still apply.
+
+    The reply's text is settled before a single message or entry is written,
+   because what the transcript keeps must be what the room broadcast: a model
+   that published its own reasoning loses that dump first, a preset the reply
+   chose replaces the text beside it, and a body the fixed-length chat field
+   cannot carry whole is refused instead of reaching the clients split. */
 void bot_finish_normal(server_state &state, server_bot &bot,
                        bot_call_result &result, std::uint64_t now) {
     const data::map *map_ptr = server_map(state);
     const data::map no_map;
     const data::map &map_data = map_ptr != nullptr ? *map_ptr : no_map;
 
-    const std::size_t assistant_index = bot_open_reply(bot, result);
+    const bot_content_cleaning cleaning =
+        bot_sanitize_content(result.result.content);
+
+    if (cleaning.stripped) {
+        /** A body that arrived as reasoning is a provider misbehaving, not a
+            choice the bot made, so it belongs in the log and not in the room.
+         */
+        engine::core::log_warning(engine::i18n::key::logBotsThinkingStripped,
+                                  bot.character_name);
+    }
+
+    /** The tools run before the utterance is settled: the chosen preset decides
+       the very text this round records, and a note the bot kept must already
+       read back from the situational prompt of the next call. */
+    const bot_repertoire repertoire{
+        .expressions = bot.expressions,
+        .presets = bot_preset_names(bot),
+    };
 
     bot_action action = bot_apply_tool_calls(result.result.tool_calls, map_data,
-                                             bot.info.scene, bot.expressions);
+                                             bot.info.scene, repertoire);
 
-    action.speak = !result.result.content.empty();
-    action.speech = result.result.content;
+    if (action.memo_set) {
+        bot.memo = action.memo;
+    }
 
-    if (action.noop) {
+    const bot_reply_speech speech =
+        bot_reply_speech_resolve(bot, action, cleaning.text);
+
+    action.speak = !speech.text.empty();
+    action.speech = speech.text;
+
+    if (action.noop || (!action.speak && result.result.tool_calls.empty())) {
+        /** A round that ended up with nothing to say and nothing done rests as
+           long as one that stepped aside on purpose, so a model stuck producing
+           bodies the room cannot speak does not spend one call every heartbeat.
+         */
         bot.next_call_ticks = now + bot_noop_interval_ms;
     }
 
-    bot_append_tool_traffic(state, bot, result, action);
+    const std::size_t assistant_index =
+        bot_open_reply(bot, result, action.speech);
+
+    bot_append_tool_traffic(state, bot, result, action, action.speech);
 
     bot.folded_ordinal = bot.next_ordinal - 1;
 
@@ -463,8 +552,9 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     bot_speak_outcome outcome = bot_speak_outcome::Delivered;
     std::uint32_t published_utterance = 0;
 
-    if (action.speak && !action.speech.empty()) {
-        outcome = bot_speak(state, bot, action.speech, &published_utterance);
+    if (action.speak) {
+        outcome = bot_speak(state, bot, action.speech, &published_utterance,
+                            speech.preset_index);
     }
 
     if (outcome == bot_speak_outcome::Cooldown) {
@@ -535,7 +625,7 @@ void bot_finish_compression(server_state &state, server_bot &bot,
 /** Reports one failed call once; the next attempt waits for the heartbeat,
     so a provider outage cannot storm it with retries. */
 void bot_log_call_failure(const server_bot &bot, const std::string &error) {
-    const std::string detail = error.substr(0, bot_error_log_limit);
+    const std::string detail(bot_utf8_prefix(error, bot_error_log_limit));
 
     engine::core::log_write(
         engine::core::log_level::Warning,

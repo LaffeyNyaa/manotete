@@ -12,7 +12,9 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/session_messages_internal.h"
 #include "manotete/game/play/presentation.h"
+#include "manotete/game/play/room_history_internal.h"
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::net {
@@ -167,8 +169,36 @@ void restore_history(session &session_data, const message_history_line *lines,
 }
 
 void handle_chat(session &session_data, const message_chat &chat) {
-    play::handle_chat(session_data, chat.speaker, wire_text(chat.text),
-                      chat.utterance, chat.preset_voiced != 0);
+    const std::string text =
+        repair_inbound_text(session_data, chat.speaker, wire_text(chat.text));
+
+    play::handle_chat(session_data, chat.speaker, text, chat.utterance,
+                      chat.preset_voiced != 0);
+}
+
+std::string repair_inbound_text(const session &session_data,
+                                std::uint32_t speaker, std::string_view text) {
+    const std::string clean = play::sanitize_room_text(text);
+
+    if (std::string_view(clean) == text) {
+        return clean;
+    }
+
+    if (speaker == 0) {
+        engine::core::log_warning(engine::i18n::key::logBroadcastSanitized);
+        return clean;
+    }
+
+    const play::player *source = session_data.player_by_id(speaker);
+    std::string who = std::to_string(speaker);
+
+    if (source != nullptr) {
+        who = std::string(wire_text(source->info.nickname));
+    }
+
+    engine::core::log_warning(engine::i18n::key::logRoomTextSanitized, who);
+
+    return clean;
 }
 
 void handle_chat_rejected(

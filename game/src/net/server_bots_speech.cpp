@@ -11,9 +11,11 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/assets/online_voice.h"
+#include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
@@ -27,6 +29,11 @@ namespace {
 constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
 
 constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
+
+/** How much of a refused line the log repeats, just long enough to identify the
+    body that arrived broken without copying a whole thought dump into the file.
+ */
+constexpr std::size_t bot_log_preview_bytes = 120;
 
 /** The scheduling jitter of one speech trigger. */
 class trigger_jitter_source {
@@ -339,15 +346,85 @@ void bot_hear_chat(server_state &state, const chat_source &source,
     }
 }
 
+/** The character preset one reply asked to speak, or null when the index names
+    nothing the character owns. The reply's rendering and the utterance both
+   resolve here, so the line the admin reads and the line the room hears are one
+   text. */
+const play::preset *bot_preset(const server_bot &bot, std::size_t index) {
+    if (index >= bot.character.presets.size()) {
+        return nullptr;
+    }
+
+    return &bot.character.presets.at(index);
+}
+
+namespace {
+/** The line the room may broadcast for `wanted`: refused and logged when it is
+   not well-formed UTF-8, because the fixed-length chat field clips bytes rather
+   than code points and every client would render a split one as garbage, and
+   cut at a code-point boundary when it runs past the field. A body a thinking
+   model leaked as its own answer is what arrives broken here most often. */
+std::string speakable_text(std::string_view wanted, const server_bot &bot) {
+    if (!bot_text_valid_utf8(wanted)) {
+        engine::core::log_warning(
+            engine::i18n::key::logBotsSpeechInvalidUtf8, bot.character_name,
+            bot_utf8_prefix(wanted, bot_log_preview_bytes));
+
+        return {};
+    }
+
+    return std::string(bot_spoken_text(wanted));
+}
+} // namespace
+
+bot_reply_speech bot_reply_speech_resolve(const server_bot &bot,
+                                          const bot_action &action,
+                                          std::string_view body) {
+    if (action.preset) {
+        const play::preset *preset = bot_preset(bot, action.preset_index);
+
+        if (preset != nullptr) {
+            /** The character wrote a preset's line itself, so it replaces
+               whatever the model wrote in the same reply: the model may choose
+               which of the character's own lines to say, not what the line
+               says. */
+            bot_reply_speech speech;
+
+            speech.text = speakable_text(preset->text, bot);
+
+            if (!speech.text.empty()) {
+                speech.preset_index = action.preset_index;
+            }
+
+            return speech;
+        }
+    }
+
+    bot_reply_speech speech;
+    speech.text = speakable_text(body, bot);
+
+    return speech;
+}
+
 bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
-                            const std::string &text,
-                            std::uint32_t *published_utterance) {
+                            std::string_view text,
+                            std::uint32_t *published_utterance,
+                            std::size_t preset_index) {
     if (!bot_in_room(bot.status) || text.empty()) {
         return bot_speak_outcome::Blocked;
     }
 
     if (bot.info.scene < 0 ||
         std::cmp_greater_equal(bot.info.scene, max_scenes)) {
+        return bot_speak_outcome::Blocked;
+    }
+
+    const play::preset *preset = bot_preset(bot, preset_index);
+
+    const std::string spoken =
+        speakable_text(preset != nullptr ? preset->text : text, bot);
+
+    if (spoken.empty()) {
         return bot_speak_outcome::Blocked;
     }
 
@@ -377,8 +454,11 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     std::uint32_t utterance = 0;
 
     const server_detail::chat_pipeline outcome = server_detail::chat_publish(
-        state, bot.player_id, bot.info, bot.info.scene, text, bot.tone,
-        &bot.character, nullptr, 0, &utterance);
+        state, bot.player_id, bot.info, bot.info.scene, spoken, bot.tone,
+        &bot.character, preset,
+        preset != nullptr ? static_cast<std::uint8_t>(preset_index + 1)
+                          : std::uint8_t{0},
+        &utterance);
 
     if (outcome == server_detail::chat_pipeline::Cooldown) {
         return bot_speak_outcome::Cooldown;
@@ -389,7 +469,7 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     }
 
     bot_hear_chat(state, {.speaker_id = bot.player_id, .scene = bot.info.scene},
-                  bot.character_name, text, utterance);
+                  bot.character_name, spoken, utterance);
 
     if (published_utterance != nullptr) {
         *published_utterance = utterance;

@@ -10,6 +10,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/state.h"
+#include "manotete/game/text/utf8.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -255,7 +256,11 @@ void store_text(char *data, std::size_t capacity, std::string_view value) {
         return;
     }
 
-    const std::size_t length = std::min(value.size(), capacity - 1);
+    /** A field buffer that cut a multi-byte sequence in half hands the layout a
+        dangling lead byte to measure and bake, so a truncation keeps only the
+        code points that fit whole. */
+    const std::size_t length = text::utf8_prefix_length(value, capacity - 1);
+
     const std::span<char> buffer{data, capacity};
 
     std::copy_n(value.begin(), length, buffer.begin());

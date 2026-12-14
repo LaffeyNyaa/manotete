@@ -9,6 +9,8 @@
 #include <span>
 #include <string_view>
 
+#include "manotete/game/text/utf8.h"
+
 namespace manotete::game::net {
 namespace {
 constexpr std::size_t min_size_slots = 53;
@@ -152,8 +154,11 @@ void wire_copy(char *field, std::size_t capacity, std::string_view text) {
         return;
     }
 
-    const std::size_t length =
-        text.size() < capacity - 1 ? text.size() : capacity - 1;
+    /** Cutting a multi-byte sequence in half leaves a dangling lead byte in a
+        field every receiver later counts code points in, bakes glyphs from and
+        formats locale templates into, so a truncation keeps only the code
+       points that fit whole. */
+    const std::size_t length = text::utf8_prefix_length(text, capacity - 1);
 
     const std::span<char> out{field, capacity};
 

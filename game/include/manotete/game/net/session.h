@@ -184,6 +184,11 @@ struct retained_voice {
         playable, because the history would cut it off. */
     bool complete = false;
 
+    /** Set once this utterance passed what a single clip may hold: the stream
+       is then dropped instead of growing, because a synthesis service that
+       never ends its delivery would otherwise fill the machine with PCM. */
+    bool capped = false;
+
     std::vector<float> samples;
 };
 
@@ -514,8 +519,10 @@ void broadcast_global_music(session &session, std::uint32_t index);
 void handle_chat(session &session, const message_chat &chat);
 
 /** Keeps one decoded voice chunk for later history playback; the terminal chunk
-    marks the utterance complete and therefore playable. */
-void retain_voice_chunk(session &session_data, std::uint32_t utterance,
+    marks the utterance complete and therefore playable. False when the
+    utterance passed its own budget, so the caller stops sounding a stream that
+    is no longer being kept either. */
+bool retain_voice_chunk(session &session_data, std::uint32_t utterance,
                         std::span<const float> samples, int sample_rate,
                         bool last);
 

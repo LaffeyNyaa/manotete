@@ -39,13 +39,6 @@ struct voice_request {
     data::tts_tone tone = data::tts_tone::Default;
 };
 
-/** Loudness normalizer state, carried across chunks so the gain stays smooth
-    within and across utterances. */
-struct voice_normalizer {
-    float gain = 1.0f;
-    float hold = 0.0f;
-};
-
 /** Everything the loader thread, the worker thread and the public API share;
     the voice class owns exactly one. */
 struct voice_runtime {
@@ -81,7 +74,6 @@ struct voice_runtime {
 
     std::uint32_t next_utterance = 1;
     bool preparing = false;
-    voice_normalizer voice_loudness;
 
     bool is_cancelled() const { return cancelled.load(); }
 

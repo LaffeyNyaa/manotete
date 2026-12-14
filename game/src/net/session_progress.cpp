@@ -15,6 +15,7 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/voice_prep.h"
+#include "manotete/game/text/utf8.h"
 
 namespace manotete::game::net {
 namespace {
@@ -27,7 +28,11 @@ void store_line(char *detail, std::size_t capacity, std::string_view value) {
         return;
     }
 
-    const std::size_t length = std::min(value.size(), capacity - 1);
+    /** The detail line carries names the room or another machine supplied, so a
+        truncation steps back off a split sequence instead of handing the
+       loading screen a dangling lead byte. */
+    const std::size_t length = text::utf8_prefix_length(value, capacity - 1);
+
     const std::span<char> out{detail, capacity};
 
     std::ranges::copy_n(value.begin(), static_cast<std::ptrdiff_t>(length),

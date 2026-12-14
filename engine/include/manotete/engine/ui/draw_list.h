@@ -24,7 +24,12 @@ class draw_list {
     /** Starts a new frame and stores the 1x1 white texture solid fills use. */
     void begin(gpu::texture_id white);
 
-    /** Records the dp viewport the frame is drawn into and its pixel size. */
+    /** Records the dp viewport the frame is drawn into and its pixel size. The
+        rectangle is the window itself in layout coordinates, so a frame that
+        keeps the window's protected edges clear passes a viewport whose origin
+        lies before (0, 0): the point at the viewport's top-left then lands on
+        the window's first pixel and everything at the layout origin lands
+        inside the safe area. */
     void set_viewport(const rect &viewport, const pixel_extent &pixels);
 
     /** Shifts everything recorded since begin() up by this many dp at submit
@@ -72,10 +77,12 @@ class draw_list {
     struct impl;
     std::unique_ptr<impl> impl_;
 
-    void scale_recorded_vertices(float scale, float pan);
+    void scale_recorded_vertices(float scale, float pan, const point &origin);
     void gather_chunk();
     bool upload_chunk(gpu::renderer &gpu);
-    void draw_chunk_parts(gpu::renderer &gpu, float scale, float pan);
+
+    void draw_chunk_parts(gpu::renderer &gpu, float scale, float pan,
+                          const point &origin);
 };
 } // namespace manotete::engine::ui
 

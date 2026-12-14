@@ -32,6 +32,16 @@ float clamp_delta(float delta_time) {
 
     return std::min(delta_time, maximum_frame_time);
 }
+
+/** How many pixels one logical window coordinate spans, which is one wherever
+    the window reports no logical size at all. */
+float coordinate_factor(int logical, int pixels) {
+    if (logical <= 0) {
+        return 1.0f;
+    }
+
+    return static_cast<float>(pixels) / static_cast<float>(logical);
+}
 } // namespace
 
 struct context::impl {
@@ -45,6 +55,15 @@ struct context::impl {
     float delta_time = 0.0f;
     int dp_width = 0;
     int dp_height = 0;
+
+    /** The window's own extent in dp, which the frame's viewport reports, while
+        `dp_width` and `dp_height` give the smaller area the system never covers
+        and that every screen lays itself out in. */
+    int full_dp_width = 0;
+
+    int full_dp_height = 0;
+
+    viewport_inset inset;
     int pixel_width = 0;
     int pixel_height = 0;
 
@@ -82,6 +101,10 @@ struct context::impl {
     bool focus_active = false;
     float pan = 0.0f;
 
+    /** The widget that holds the finger, carried from the previous frame so a
+        surface drawn before the holder still refuses the pan it lost. */
+    widget_id touch_capture = 0;
+
     explicit impl(gpu::renderer &target) : gpu(&target), text(target) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 
@@ -112,28 +135,91 @@ struct context::impl {
             scale = 1.0f;
         }
 
-        dp_width = std::max(1, static_cast<int>(std::lround(
-                                   static_cast<float>(pixel_width) / scale)));
+        full_dp_width =
+            std::max(1, static_cast<int>(std::lround(
+                            static_cast<float>(pixel_width) / scale)));
 
-        dp_height = std::max(1, static_cast<int>(std::lround(
-                                    static_cast<float>(pixel_height) / scale)));
+        full_dp_height =
+            std::max(1, static_cast<int>(std::lround(
+                            static_cast<float>(pixel_height) / scale)));
+
+        inset = protected_inset();
+
+        dp_width = std::max(1, full_dp_width - inset.left - inset.right);
+        dp_height = std::max(1, full_dp_height - inset.top - inset.bottom);
 
         text.set_scale(scale);
+    }
+
+    /** The pixels this frame keeps clear of the window's edges. */
+    [[nodiscard]] viewport_inset protected_inset() const {
+        SDL_Window *window = gpu->window();
+
+        if (window == nullptr) {
+            return {};
+        }
+
+        int window_width = 0;
+        int window_height = 0;
+
+        SDL_GetWindowSizeInPixels(window, &window_width, &window_height);
+
+        // A frame that is not the window belongs to no window: video export
+        // renders the stage offscreen at its own resolution, where a notch and
+        // a navigation bar mean nothing, so it keeps the whole surface.
+        if (window_width != pixel_width || window_height != pixel_height) {
+            return {};
+        }
+
+        SDL_Rect area{};
+
+        if (!SDL_GetWindowSafeArea(window, &area)) {
+            area = {};
+        }
+
+        int logical_width = 0;
+        int logical_height = 0;
+
+        SDL_GetWindowSize(window, &logical_width, &logical_height);
+
+        // The protected rectangle arrives in the window's logical coordinates,
+        // which the density between that space and the back buffer turns into
+        // the pixels the layout is measured in.
+        const auto x = coordinate_factor(logical_width, window_width);
+        const auto y = coordinate_factor(logical_height, window_height);
+
+        return target_viewport_inset(
+            {
+                .x = static_cast<float>(area.x) * x,
+                .y = static_cast<float>(area.y) * y,
+                .w = static_cast<float>(area.w) * x,
+                .h = static_cast<float>(area.h) * y,
+            },
+            pixel_width, pixel_height, scale);
+    }
+
+    /** Where the window's top-left sits in the layout space, which is the
+        origin the recorder shifts every recorded vertex by. */
+    [[nodiscard]] point viewport_origin_dp() const {
+        return {
+            .x = -static_cast<float>(inset.left) / scale,
+            .y = -static_cast<float>(inset.top) / scale,
+        };
     }
 
     [[nodiscard]] point mouse_in_dp() const {
         point result = pending_mouse;
 
-        result.x /= scale;
-        result.y /= scale;
+        result.x = (result.x - static_cast<float>(inset.left)) / scale;
+        result.y = (result.y - static_cast<float>(inset.top)) / scale;
         return result;
     }
 
     [[nodiscard]] point touch_in_dp(point normalized) const {
         normalized.x *= static_cast<float>(pixel_width);
         normalized.y *= static_cast<float>(pixel_height);
-        normalized.x /= scale;
-        normalized.y /= scale;
+        normalized.x = (normalized.x - static_cast<float>(inset.left)) / scale;
+        normalized.y = (normalized.y - static_cast<float>(inset.top)) / scale;
         return normalized;
     }
 
@@ -292,11 +378,17 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     frame.pixel_width = state.pixel_width;
     frame.pixel_height = state.pixel_height;
 
+    // The viewport is the window rather than the safe area, so a screen that
+    // fills it still paints behind the protected edges while its own layout
+    // origin stays inside them; the recorder shifts every vertex by the same
+    // top-left.
+    const point window_origin = state.viewport_origin_dp();
+
     frame.viewport = {
-        .x = 0.0f,
-        .y = 0.0f,
-        .w = static_cast<float>(state.dp_width),
-        .h = static_cast<float>(state.dp_height),
+        .x = window_origin.x,
+        .y = window_origin.y,
+        .w = static_cast<float>(state.full_dp_width),
+        .h = static_cast<float>(state.full_dp_height),
     };
 
     frame.dt = state.delta_time;
@@ -340,6 +432,15 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     frame.text_focus_box = {};
     frame.text_focus_cursor = 0.0f;
     frame.text_focus_caret = {};
+
+    // A claim only lives as long as the finger that made it, so a screen that
+    // stopped drawing its draggable control cannot keep the page from
+    // scrolling.
+    if (state.touch.count == 0) {
+        state.touch_capture = 0;
+    }
+
+    frame.touch_capture = state.touch_capture;
 
     if (gestures.suppress_click || gestures.long_pressed) {
         frame.pressed_id = 0;
@@ -413,6 +514,8 @@ void context::end_frame() {
 
     state.readout_layer.clear();
 
+    state.touch_capture = frame.touch_capture;
+
     state.focus_active = frame.text_focus_id != 0;
     state.focus_box = frame.text_focus_box;
     state.focus_caret = frame.text_focus_caret;
@@ -452,18 +555,22 @@ void context::impl::sync_text_input() {
     const int box_height =
         static_cast<int>(std::lround(frame.text_focus_box.h * scale));
 
+    // The protected edges shift the layout origin, so the rectangle the input
+    // method anchors its candidates on is measured from the window's corner.
+    const int area_left =
+        static_cast<int>(std::lround(frame.text_focus_box.x * scale)) +
+        inset.left;
+
+    const int area_top =
+        static_cast<int>(std::lround((frame.text_focus_box.y - pan) * scale)) +
+        inset.top;
+
     // The pan can move the focused box above the window while the keyboard is
     // still animating in, so keep the rectangle the input method gets inside
     // the window.
     const SDL_Rect area{
-        .x = std::clamp(
-            static_cast<int>(std::lround(frame.text_focus_box.x * scale)), 0,
-            std::max(0, pixel_width - box_width)),
-
-        .y = std::clamp(static_cast<int>(std::lround(
-                            (frame.text_focus_box.y - pan) * scale)),
-                        0, std::max(0, pixel_height - box_height)),
-
+        .x = std::clamp(area_left, 0, std::max(0, pixel_width - box_width)),
+        .y = std::clamp(area_top, 0, std::max(0, pixel_height - box_height)),
         .w = box_width,
         .h = box_height,
     };
@@ -490,7 +597,13 @@ void context::impl::update_pan() {
     if (focus_active && keyboard_pixels > 0) {
         const float keyboard = static_cast<float>(keyboard_pixels) / scale;
 
-        const float visible_bottom = static_cast<float>(dp_height) - keyboard;
+        const float edge = static_cast<float>(inset.bottom) / scale;
+
+        // The keyboard rises over the window, not over the safe area, so the
+        // lift is measured to the window's own bottom edge, which lies below
+        // the extent a screen lays out in.
+        const float visible_bottom =
+            static_cast<float>(dp_height) + edge - keyboard;
 
         const rect &anchor = focus_caret.empty() ? focus_box : focus_caret;
 
@@ -527,6 +640,12 @@ void context::clear_widgets() {
     impl_->frame.focus_id = 0;
     impl_->frame.popups.clear();
     impl_->frame.text_scroll_area = {};
+
+    // A screen switch drops the widget the finger was captured by along with
+    // the rest of the interaction state, or the new screen would find its page
+    // refusing to scroll.
+    impl_->touch_capture = 0;
+    impl_->frame.touch_capture = 0;
 }
 
 float context::scale() const { return impl_->scale; }

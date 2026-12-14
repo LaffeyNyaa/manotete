@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/play/driver.h"
@@ -181,7 +182,19 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
             engine::ui::theme::accent, engine::ui::uniform_corners(4.0f));
     }
 
-    const bool hot = frame.hot(bar);
+    // The painted bar is only 8dp tall, which a fingertip never lands on, so
+    // the area that starts a seek is the row's own height while the bar keeps
+    // its authored look.
+    const float seek_height = std::max(32.0f, row.h);
+
+    const rect seek_area{
+        .x = bar.x,
+        .y = bar.y + (bar.h * 0.5f) - (seek_height * 0.5f),
+        .w = bar.w,
+        .h = seek_height,
+    };
+
+    const bool hot = frame.hot(seek_area);
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = timeline_id;
@@ -209,7 +222,11 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
         core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
                                             duration);
 
-        if (!frame.mouse_down) {
+        // The finger belongs to the seek until it lifts, so the dialogue the
+        // timeline sits above refuses its own one-finger drag for the gesture.
+        frame.touch_capture = timeline_id;
+
+        if (!engine::ui::widget_detail::pointer_held(frame)) {
             state.timeline_dragging = false;
 
             if (!state.timeline_was_paused && game.play_paused) {

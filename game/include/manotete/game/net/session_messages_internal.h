@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "manotete/game/net/protocol_core.h"
 
@@ -29,6 +30,14 @@ void handle_room_message(session &session_data, std::uint32_t type,
 /** Applies one chat, broadcast, voice or voice-status message. */
 void handle_chat_message(session &session_data, std::uint32_t type,
                          const void *data, std::size_t size);
+
+/** The text of an inbound utterance as the room may hold it, and one `WARN`
+   when it had to be repaired: a leaked reasoning trace or a crafted clip then
+   leaves a line in the log instead of only showing as odd text on screen.
+   `speaker` is the utterance's sender, or zero for a broadcast, which has no
+   one to name. */
+std::string repair_inbound_text(const session &session_data,
+                                std::uint32_t speaker, std::string_view text);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SESSION_MESSAGES_INTERNAL_H

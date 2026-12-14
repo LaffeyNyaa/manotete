@@ -18,6 +18,7 @@
 #include "manotete/engine/core/task.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
@@ -189,6 +190,16 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
                     voice->sample_rate =
                         static_cast<std::uint32_t>(clip.sample_rate);
                 }
+
+                /** The whole recorded file is local at this point, so it
+                    measures as the utterance's single first block: one fixed
+                    gain then scales every chunk the room is sent, putting the
+                    preset in the same loudness band as a synthesized
+                    utterance while recording and export inherit the broadcast
+                    bytes unchanged. */
+                engine::media::voice_loudness_lock loudness;
+                engine::media::normalize_voice_chunk(loudness, samples,
+                                                     voice->sample_rate, true);
 
                 voice->samples = std::move(samples);
             } catch (const std::exception &) {

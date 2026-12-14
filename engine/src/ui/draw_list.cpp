@@ -383,7 +383,11 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
 
     const float pan = state.vertical_pan;
 
-    scale_recorded_vertices(scale, pan);
+    // The viewport's own top-left is the window's first pixel, so a frame that
+    // starts its layout inside the protected edges still paints them.
+    const point origin = {.x = -state.viewport.x, .y = -state.viewport.y};
+
+    scale_recorded_vertices(scale, pan, origin);
 
     gpu.draw_ui_pipeline(gpu::pipeline::Ui, state.pixel_width,
                          state.pixel_height);
@@ -402,18 +406,19 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
             return;
         }
 
-        draw_chunk_parts(gpu, scale, pan);
+        draw_chunk_parts(gpu, scale, pan, origin);
     }
 }
 
-void draw_list::scale_recorded_vertices(float scale, float pan) {
+void draw_list::scale_recorded_vertices(float scale, float pan,
+                                        const point &origin) {
     for (gpu::vertex &target : impl_->vertices) {
-        target.x *= scale;
-        target.y = (target.y - pan) * scale;
-        target.shape.at(0) *= scale;
-        target.shape.at(1) = (target.shape.at(1) - pan) * scale;
-        target.shape.at(2) *= scale;
-        target.shape.at(3) = (target.shape.at(3) - pan) * scale;
+        target.x = (target.x + origin.x) * scale;
+        target.y = (target.y + origin.y - pan) * scale;
+        target.shape.at(0) = (target.shape.at(0) + origin.x) * scale;
+        target.shape.at(1) = (target.shape.at(1) + origin.y - pan) * scale;
+        target.shape.at(2) = (target.shape.at(2) + origin.x) * scale;
+        target.shape.at(3) = (target.shape.at(3) + origin.y - pan) * scale;
 
         for (float &corner : target.radii) {
             corner *= scale;
@@ -522,7 +527,8 @@ bool draw_list::upload_chunk(gpu::renderer &gpu) {
         state.upload_indices.size() * sizeof(std::uint32_t));
 }
 
-void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan) {
+void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan,
+                                 const point &origin) {
     impl &state = *impl_;
     std::size_t offset = 0;
 
@@ -532,17 +538,20 @@ void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan) {
     for (const impl::chunk_part &part : state.parts) {
         const impl::batch &batch = state.batches.at(part.batch);
 
-        const float left =
-            std::clamp(std::floor(batch.clip.x * scale), 0.0f, pixel_width);
+        const float left = std::clamp(
+            std::floor((batch.clip.x + origin.x) * scale), 0.0f, pixel_width);
 
-        const float right = std::clamp(std::ceil(batch.clip.right() * scale),
-                                       0.0f, pixel_width);
+        const float right =
+            std::clamp(std::ceil((batch.clip.right() + origin.x) * scale), 0.0f,
+                       pixel_width);
 
-        const float top = std::clamp(std::floor((batch.clip.y - pan) * scale),
-                                     0.0f, pixel_height);
+        const float top =
+            std::clamp(std::floor((batch.clip.y + origin.y - pan) * scale),
+                       0.0f, pixel_height);
 
         const float bottom = std::clamp(
-            std::ceil((batch.clip.bottom() - pan) * scale), 0.0f, pixel_height);
+            std::ceil((batch.clip.bottom() + origin.y - pan) * scale), 0.0f,
+            pixel_height);
 
         // A pan can push a batch completely outside the window, where a
         // scissor rectangle with negative size is invalid on the backends.

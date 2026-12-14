@@ -30,11 +30,9 @@ constexpr float column_width = 220.0f;
 constexpr float column_margin = 20.0f;
 constexpr float button_height = 46.0f;
 constexpr float button_step = 56.0f;
-constexpr float column_bottom = 720.0f - column_margin;
-constexpr float right_column_top = 459.0f;
-constexpr float version_top = 681.0f;
 constexpr float version_height = 19.0f;
 constexpr float first_row_margin = 10.0f;
+constexpr float version_gap = 8.0f;
 constexpr int menu_font = 20;
 
 void enter_settings(core::state &game) {
@@ -133,8 +131,18 @@ constexpr std::array<menu_entry, 4> right_rows = {
     },
 };
 
-float column_top(std::size_t count) {
-    return column_bottom - (static_cast<float>(count) * button_step) +
+/** Where the version badge sits: the last dp row above the bottom margin, from
+    which both button columns and the repository link hang. */
+float menu_version_top(float height) {
+    return height - column_margin - version_height;
+}
+
+/** The top edge of a column of `count` rows whose last row ends at `bottom`.
+    The menu keeps its reference spacing, but every column hangs from the
+    frame's own height: the boost and the safe area both shrink the dp frame,
+    and a bottom pinned to the old 720 reference buries a row under the edge. */
+float column_top(float bottom, std::size_t count) {
+    return bottom - (static_cast<float>(count) * button_step) +
            first_row_margin;
 }
 
@@ -198,9 +206,12 @@ engine::gpu::texture_id repository_icon(core::state &game) {
 }
 
 void draw_repository_link(core::state &game, std::string_view version,
-                          float width, const engine::ui::text_style &style) {
+                          const engine::ui::text_style &style) {
     frame_state &frame = game.ui->frame();
-    const float right = width - column_margin;
+    const float right = static_cast<float>(frame.dp_width) - column_margin;
+
+    const float version_top =
+        menu_version_top(static_cast<float>(frame.dp_height));
 
     const rect box{
         .x = right - frame.text->measure(version, style) - icon_gap - icon_size,
@@ -240,6 +251,12 @@ void draw_menu(core::state &game) {
 
     const auto width = static_cast<float>(frame.dp_width);
 
+    const auto height = static_cast<float>(frame.dp_height);
+
+    const float version_top = menu_version_top(height);
+
+    const float column_bottom = version_top + version_height;
+
     core::draw_menu_background(game);
 
     engine::ui::text_style style = engine::ui::make_text_style(
@@ -250,15 +267,19 @@ void draw_menu(core::state &game) {
     static const std::string version = std::format("V{}", game.version);
 
     draw_column(game,
-                {.x = column_margin, .top = column_top(std::size(left_rows))},
+                {
+                    .x = column_margin,
+                    .top = column_top(column_bottom, std::size(left_rows)),
+                },
                 left_rows);
 
-    draw_column(game,
-                {
-                    .x = width - column_margin - column_width,
-                    .top = right_column_top,
-                },
-                right_rows);
+    draw_column(
+        game,
+        {
+            .x = width - column_margin - column_width,
+            .top = column_top(version_top - version_gap, std::size(right_rows)),
+        },
+        right_rows);
 
     frame.text->draw(*frame.draw, version,
                      {
@@ -269,6 +290,6 @@ void draw_menu(core::state &game) {
                      },
                      style);
 
-    draw_repository_link(game, version, width, style);
+    draw_repository_link(game, version, style);
 }
 } // namespace manotete::game::ui

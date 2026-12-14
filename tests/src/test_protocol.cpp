@@ -80,6 +80,29 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(wire_text(field) == "hi");
         wire_copy(field, "1234567890");
         REQUIRE(wire_text(field) == "1234567");
+
+        std::array<char, 8> wide{};
+
+        /** A field that cut a multi-byte sequence in half hands every receiver
+           a dangling lead byte to count and bake, so a truncation stops on the
+            boundary the split sequence started on. */
+        wire_copy(wide, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E");
+
+        REQUIRE(wire_text(wide) == "\xE6\x97\xA5\xE6\x9C\xAC");
+
+        wire_copy(wide, "\xF0\x9F\x98\x80x\xF0\x9F\x98\x81");
+        REQUIRE(wire_text(wide) == "\xF0\x9F\x98\x80x");
+
+        wire_copy(wide, "a\xC3\xA9"
+                        "b\xC3\xA8"
+                        "c\xE2\x80\x94");
+
+        REQUIRE(wire_text(wide) == "a\xC3\xA9"
+                                   "b\xC3\xA8"
+                                   "c");
+
+        wire_copy(wide, "\xE6\x97\xA5\xE6\x9C\xAC");
+        REQUIRE(wire_text(wide) == "\xE6\x97\xA5\xE6\x9C\xAC");
     }
 
     SECTION("version and field lengths are validated against capacity") {

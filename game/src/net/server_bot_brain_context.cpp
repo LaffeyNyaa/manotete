@@ -145,19 +145,30 @@ void bot_cap_unfolded(server_bot &bot) {
             return total + bot_entry_bytes(entry);
         });
 
-    std::size_t drop = unfolded;
-
-    while (bytes > bot_unfolded_bytes && drop < bot.context.size()) {
-        bytes -= bot_entry_bytes(bot.context.at(drop));
-        ++drop;
-    }
-
-    if (drop == unfolded) {
+    if (bytes <= bot_unfolded_bytes) {
         return;
     }
 
-    bot.context.erase(bot.context.begin() +
-                          static_cast<std::ptrdiff_t>(unfolded),
-                      bot.context.begin() + static_cast<std::ptrdiff_t>(drop));
+    /** A fold only ever appends plain messages, so it must not land between an
+        assistant message carrying tool calls and the tool results answering it,
+       nor restate a reply whose traffic is still arriving: an oversized tail in
+       the middle of one round waits for the finish that closes the round. */
+    if (!bot.context.empty()) {
+        const bot_entry_kind tail = bot.context.back().kind;
+
+        if (tail == bot_entry_kind::ToolCall ||
+            tail == bot_entry_kind::ToolResult ||
+            tail == bot_entry_kind::Reply) {
+            return;
+        }
+    }
+
+    /** A line the model has not read yet is never dropped, because the room's
+       copy of it would be the only place it existed: the tail is folded into
+       the transcript instead, which keeps it inside the conversation the next
+       call sends and lets the compression over the 200K threshold summarize it
+       later. The fold that follows then trims only entries the transcript
+       already holds. */
+    bot_fold_entries(bot);
 }
 } // namespace manotete::game::net

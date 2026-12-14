@@ -13,7 +13,7 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
     }
 
     float height = viewport.h * play::stage_motion::sprite_scale;
-    float top = viewport.h * play::stage_motion::sprite_top_gap;
+    float top = viewport.y + (viewport.h * play::stage_motion::sprite_top_gap);
 
     if (!humanoid) {
         height = viewport.h * play::stage_motion::sprite_non_humanoid_height;
@@ -28,11 +28,11 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
     }
 
     if (!humanoid) {
-        top = (viewport.h - height) * 0.5f;
+        top = viewport.y + ((viewport.h - height) * 0.5f);
     }
 
     return {
-        .x = (viewport.w * fit.center_x) - (width * 0.5f),
+        .x = viewport.x + (viewport.w * fit.center_x) - (width * 0.5f),
         .y = top,
         .w = width,
         .h = height,

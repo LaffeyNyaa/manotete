@@ -81,8 +81,10 @@ rect dropdown_panel_rect(const frame_state &frame, float shown,
                          const rect &value_box, std::size_t option_count) {
     const float top = value_box.y + 40.0f + ((1.0f - shown) * 6.0f);
 
+    // The panel is anchored to the safe area rather than to the window, so a
+    // phone's navigation bar never covers its last option.
     const float available =
-        std::max(0.0f, frame.viewport.bottom() - top - 8.0f);
+        std::max(0.0f, static_cast<float>(frame.dp_height) - top - 8.0f);
 
     const float height = std::min({
         320.0f,
@@ -131,17 +133,52 @@ visible_rows visible_row_range(std::size_t option_count,
  */
 enum class scroll_scope : std::uint8_t { Region, Popup };
 
+/** Takes a press that lands in the scrollbar's hit band: on the thumb it grabs
+    and remembers the grip, so the drag continues from exactly where the pointer
+    caught the bar; on the bare track it pages one viewport instead, because a
+    pointer aiming at the thin painted bar misses it by a few dp routinely, and
+    centering a long thumb on a near miss throws the view as badly as the old
+    thumb-press jump did. */
+void scrollbar_press(frame_state &frame, widget_id id, widget_state &state,
+                     const scroll_metrics &metrics, const rect &hit,
+                     bool &follow_pointer) {
+    if (!frame.interactive || frame.blocked || !frame.mouse_pressed ||
+        frame.pressed_id != 0 || !hit.contains(frame.mouse)) {
+        return;
+    }
+
+    const float bar_top = scroll_metrics_bar_y(metrics, state.scroll_shown);
+
+    const bool on_thumb = frame.mouse.y >= bar_top &&
+                          frame.mouse.y < bar_top + metrics.bar_height;
+
+    frame.pressed_id = id;
+
+    if (on_thumb) {
+        state.dragging = true;
+        state.scroll_grab = frame.mouse.y - bar_top;
+        follow_pointer = true;
+    } else {
+        const bool above = frame.mouse.y < bar_top;
+        state.scroll += above ? -metrics.view.h : metrics.view.h;
+    }
+}
+
 /** Advances one scrollable surface and returns the offset it paints: takes the
     wheel, the pan and the scrollbar drag, clamps the target and eases the shown
     offset toward it, so a dropdown panel and a scroll region glide and drag
-    alike. A long press ends the drag because it suppresses the click of the
-    release, and a thumb grabbed for half a second must stop following a pointer
-    that already lifted; the touch pan suppresses the click the same way, so the
-    item a press landed on is not activated by a long press that never moved it.
-    A panel with nothing to scroll still swallows the wheel because it covers
-   the surface behind it, while a region with nothing to scroll leaves the wheel
-   to the controls inside it.
- */
+    alike. A press on the thumb follows the finger from where it was caught,
+    and a press beside it pages the view, so neither ever snaps the bar under
+    the pointer; see scrollbar_press. A grabbed thumb then follows the pointer
+    for as long as it is held and lets go only when the pointer
+    comes up: a touch drag suppresses the click of its own release and outlives
+    a long press while the finger stays down, so ending the drag on either
+    signal would cut a scroll the instant a finger rested or drifted. While a
+    thumb is held the surface refuses the touch pan the same finger produces, so
+    one drag never scrolls the page twice, and it claims the finger so no other
+    surface under it takes the pan either. A panel with nothing to scroll still
+    swallows the wheel because it covers the surface behind it, while a region
+    with nothing to scroll leaves the wheel to the controls inside it. */
 float update_scroll(frame_state &frame, widget_id id, widget_state &state,
                     const rect &area, const scroll_metrics &metrics,
                     scroll_scope scope) {
@@ -168,6 +205,10 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
                      !frame.text_scroll_area.contains(frame.mouse);
     }
 
+    if (state.dragging && !pointer_held(frame)) {
+        state.dragging = false;
+    }
+
     bool follow_pointer = false;
 
     if (owns_input && frame.wheel != 0.0f && !frame.wheel_used) {
@@ -175,25 +216,25 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
         frame.wheel_used = true;
     }
 
-    if (owns_input && frame.touch.panning) {
+    if (owns_input && frame.touch.panning && !state.dragging &&
+        !finger_taken(frame, id)) {
         state.scroll -= frame.touch.pan_delta.y;
         follow_pointer = true;
     }
 
-    if (frame.interactive && !frame.blocked && frame.mouse_pressed &&
-        frame.pressed_id == 0 && area.contains(frame.mouse) &&
-        frame.mouse.x >= metrics.track.x - 3.0f) {
-        frame.pressed_id = id;
-        state.dragging = true;
+    const rect hit = scrollbar_hit_rect(metrics, frame.touch.finger_down);
+
+    scrollbar_press(frame, id, state, metrics, hit, follow_pointer);
+
+    if (state.dragging) {
+        frame.touch_capture = id;
     }
 
-    if (state.dragging && frame.mouse_down && metrics.range > 0.0f) {
-        state.scroll = scroll_metrics_drag_target(metrics, frame.mouse.y);
+    if (state.dragging && metrics.range > 0.0f) {
+        state.scroll = scroll_metrics_drag_target(
+            metrics, frame.mouse.y - state.scroll_grab);
+
         follow_pointer = true;
-    }
-
-    if (frame.mouse_released || frame.touch.long_pressed) {
-        state.dragging = false;
     }
 
     state.scroll = std::clamp(state.scroll, 0.0f, maximum);
@@ -642,8 +683,8 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
     };
 
     const bool hot = frame.interactive && !frame.blocked &&
-                     box.contains(frame.mouse) &&
-                     frame.mouse.x >= track.x - 3.0f;
+                     scrollbar_hit_rect(metrics, frame.touch.finger_down)
+                         .contains(frame.mouse);
 
     color bar_color = theme::scroll_bar;
 

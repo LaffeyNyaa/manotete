@@ -345,7 +345,7 @@ void handle_text_area_scroll(text_area_session &session,
     }
 
     if (session.focused && session.hot && frame.touch.panning &&
-        maximum > 0.0f) {
+        !finger_taken(frame, session.id) && maximum > 0.0f) {
         state.scroll -= frame.touch.pan_delta.y;
     }
 

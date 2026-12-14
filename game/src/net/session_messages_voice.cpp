@@ -17,6 +17,13 @@
 
 namespace manotete::game::net {
 namespace {
+/** The rates a speech service really delivers. A chunk declaring anything else
+    would resample into a stream the listener cannot drain, or into a burst that
+    holds a voice channel no one can get rid of. */
+constexpr int voice_rate_floor = 3000;
+
+constexpr int voice_rate_ceiling = 192000;
+
 const std::int16_t *voice_samples(const void *data) {
     return std::bit_cast<const std::int16_t *>(
         std::bit_cast<std::uintptr_t>(data) + sizeof(message_voice));
@@ -32,6 +39,11 @@ bool voice_chunk_sound(const session &session_data,
     }
 
     if (frame_count > 0 && message.sample_rate == 0) {
+        return false;
+    }
+
+    if (frame_count > 0 && (message.sample_rate < voice_rate_floor ||
+                            message.sample_rate > voice_rate_ceiling)) {
         return false;
     }
 
@@ -56,7 +68,8 @@ void handle_chat_line(session &session_data, const message_chat &chat) {
 
 void handle_broadcast_line(session &session_data,
                            const message_broadcast &broadcast) {
-    const std::string text{wire_text(broadcast.text)};
+    const std::string text =
+        repair_inbound_text(session_data, 0, wire_text(broadcast.text));
 
     if (text.empty()) {
         return;
@@ -102,9 +115,16 @@ void handle_voice_chunk(session &session_data, const void *data,
         }
     }
 
-    retain_voice_chunk(session_data, message->utterance,
-                       std::span<const float>(clip.samples),
-                       static_cast<int>(message->sample_rate), last);
+    const bool within_budget = retain_voice_chunk(
+        session_data, message->utterance, std::span<const float>(clip.samples),
+        static_cast<int>(message->sample_rate), last);
+
+    /** A stream the client already stopped keeping is not sounded either: one
+        runaway utterance cannot then fill the audio channel as it filled the
+        cache. */
+    if (!within_budget) {
+        return;
+    }
 
     if (!script_voice && frame_count > 0 &&
         session_data.player_by_id(message->speaker) == nullptr) {

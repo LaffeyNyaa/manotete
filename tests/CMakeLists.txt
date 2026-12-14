@@ -5,6 +5,7 @@ add_executable(
     src/test_about_document.cpp
     src/test_base64.cpp
     src/test_bot_brain.cpp
+    src/test_bot_context.cpp
     src/test_chat.cpp
     src/test_core_utils.cpp
     src/test_dashscope.cpp
@@ -41,6 +42,7 @@ add_executable(
     src/test_room_people.cpp
     src/test_room_bots.cpp
     src/test_room_history.cpp
+    src/test_room_text.cpp
     src/test_scene_adjacency.cpp
     src/test_scene_echo.cpp
     src/test_script_model.cpp
@@ -56,11 +58,14 @@ add_executable(
     src/test_task.cpp
     src/test_temp_dir.cpp
     src/test_ui_dialogs.cpp
+    src/test_ui_scale_policy.cpp
+    src/test_ui_scroll_metrics.cpp
     src/test_ui_text_layout.cpp
     src/test_ui_touch.cpp
     src/test_ui_widgets.cpp
     src/test_video_timeline.cpp
     src/test_voice_gains.cpp
+    src/test_voice_normalize.cpp
     src/test_voice_reverb.cpp)
 
 target_include_directories(

@@ -7,6 +7,7 @@ scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
     scroll_metrics metrics;
 
     metrics.maximum = std::max(0.0f, content_height - view.h);
+    metrics.view = view;
 
     metrics.track = {
         .x = view.right() - scrollbar_width + 3.0f,
@@ -24,11 +25,23 @@ scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
     return metrics;
 }
 
-float scroll_metrics_drag_target(const scroll_metrics &metrics,
-                                 float pointer_y) {
-    const float local =
-        pointer_y - metrics.track.y - (metrics.bar_height * 0.5f);
+rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch) {
+    const float outer = touch ? metrics.view.right() + scrollbar_touch_overhang
+                              : metrics.view.right();
 
+    const float inner =
+        touch ? outer - scrollbar_touch_width : metrics.track.x - 3.0f;
+
+    return {
+        .x = inner,
+        .y = metrics.track.y,
+        .w = std::max(0.0f, outer - inner),
+        .h = metrics.track.h,
+    };
+}
+
+float scroll_metrics_drag_target(const scroll_metrics &metrics, float bar_top) {
+    const float local = bar_top - metrics.track.y;
     return std::clamp(local / metrics.range, 0.0f, 1.0f) * metrics.maximum;
 }
 

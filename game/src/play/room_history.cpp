@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "manotete/engine/core/utf8.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
@@ -18,6 +19,47 @@ namespace {
     lines and is never synced whole, so it may run wider than what the server
     retains; `history_restore_limit` governs the networked restore count. */
 constexpr std::size_t history_limit = 500;
+
+/** How much utterance text one room entry may hold. A wire field carries less,
+    so the bound only ever bites text that arrives from a recording or a script
+    document, where nothing on the wire sized it. */
+constexpr std::size_t room_text_limit = 8 * net::chat_capacity;
+
+/** How many code points one line of that text may hold. Both the dialog box and
+    a history row measure their text wrapped, so an over-long line is broken
+    rather than dropped: the whole utterance stays readable either way. */
+constexpr std::size_t room_line_limit = 96;
+
+constexpr std::uint32_t line_feed = 0x0Au;
+constexpr std::uint32_t horizontal_tab = 0x09u;
+constexpr std::uint32_t carriage_return = 0x0Du;
+constexpr std::uint32_t replacement_code = 0xFFFDu;
+
+/** The UTF-8 encoding of U+FFFD, emitted in place of a byte that was not valid
+    UTF-8 so the room never holds a split sequence to draw. */
+constexpr std::string_view replacement_text = "\xEF\xBF\xBD";
+
+/** Whether a code point draws nothing or reorders what follows it: the C0 and
+   C1 controls apart from the line feed and the tab, and the zero-width and bidi
+    formats a leaked log or a crafted clip carries. A recorded utterance with
+    these inside reaches the layout, the locale templates and the recording all
+   at once, so they are dropped where the text enters the room instead of at
+   each site. */
+bool invisible_code(std::uint32_t code) {
+    if (code < 0x20u || (code >= 0x7Fu && code <= 0x9Fu)) {
+        return true;
+    }
+
+    return (code >= 0x200Bu && code <= 0x200Fu) ||
+           (code >= 0x202Au && code <= 0x202Eu) ||
+           (code >= 0x2060u && code <= 0x2064u) || code == 0xFEFFu;
+}
+
+/** Whether a code point separates lines without being a line feed, so it is
+    folded into one instead of dropping. */
+bool break_code(std::uint32_t code) {
+    return code == carriage_return || code == 0x2028u || code == 0x2029u;
+}
 
 /** A room seeds itself from the clock only when no caller carried a revision
     over, so two unrelated rooms never hand out the same revision. */
@@ -41,6 +83,74 @@ void push_history_entry(room &target, history_line entry) {
 }
 } // namespace
 
+std::string sanitize_room_text(std::string_view text) {
+    std::string out;
+
+    out.reserve(text.size() < room_text_limit ? text.size() : room_text_limit);
+
+    std::size_t offset = 0;
+    std::size_t line = 0;
+
+    while (offset < text.size() && out.size() < room_text_limit) {
+        const engine::core::utf8_codepoint unit =
+            engine::core::utf8_decode(text, offset);
+
+        offset += unit.length;
+
+        const auto code = static_cast<std::uint32_t>(unit.code);
+
+        if (code == line_feed || break_code(code)) {
+            /** Every break shape folds into a single line feed: a run of them
+               would stack empty rows in the history and blank pages in the
+               dialog box, and one at either end only pads what the row already
+               shows. */
+            if (!out.empty() && out.back() != '\n') {
+                out.push_back('\n');
+                line = 0;
+            }
+
+            continue;
+        }
+
+        /** A tab still separates what it joins, so it survives as a space
+           instead of gluing two words together. */
+        if (code == horizontal_tab) {
+            out.push_back(' ');
+            ++line;
+            continue;
+        }
+
+        if (invisible_code(code)) {
+            continue;
+        }
+
+        if (out.size() + unit.length > room_text_limit) {
+            break;
+        }
+
+        if (line >= room_line_limit) {
+            out.push_back('\n');
+            line = 0;
+        }
+
+        if (code == replacement_code && unit.length == 1u) {
+            out.append(replacement_text);
+        } else {
+            out.append(text.substr(offset - unit.length, unit.length));
+        }
+
+        ++line;
+    }
+
+    /** The reveal counts a line feed as more characters to type out, so padding
+        left at the end is dropped instead of animated. */
+    while (!out.empty() && out.back() == '\n') {
+        out.pop_back();
+    }
+
+    return out;
+}
+
 std::array<std::uint8_t, 3> player_color_of(const player &target) {
     if (!target.character.loaded ||
         target.character.id != net::wire_text(target.info.character_id)) {
@@ -57,10 +167,10 @@ std::array<std::uint8_t, 3> player_color_of(const player &target) {
 std::string player_name_of(const player &target) {
     if (!target.character.loaded ||
         target.character.id != net::wire_text(target.info.character_id)) {
-        return std::string(net::wire_text(target.info.character_name));
+        return sanitize_room_text(net::wire_text(target.info.character_name));
     }
 
-    return target.character.name;
+    return sanitize_room_text(target.character.name);
 }
 
 void append_history(room &target, const player &speaker, std::string_view text,
@@ -106,13 +216,15 @@ void append_history(room &target, const player &speaker, std::string_view text,
         entry.utterance_texts.emplace_back(text);
     }
 
-    target.history.push_back(std::move(entry));
-
-    bump_history_revision(target);
+    /** The shared push, so a live utterance is trimmed by the same limit as a
+        restored one instead of growing the panel without bound. */
+    push_history_entry(target, std::move(entry));
 }
 
 void handle_broadcast(room &target, std::string_view text) {
-    if (text.empty()) {
+    std::string utterance = sanitize_room_text(text);
+
+    if (utterance.empty()) {
         return;
     }
 
@@ -122,7 +234,7 @@ void handle_broadcast(room &target, std::string_view text) {
     target.dialog_speaker_name.clear();
 
     target.dialog_color = {};
-    target.dialog_text = std::string(text);
+    target.dialog_text = utterance;
     ++target.dialog_generation;
     target.dialog_active = true;
     target.dialog_voice = false;
@@ -134,11 +246,14 @@ void handle_broadcast(room &target, std::string_view text) {
     history_line entry;
 
     entry.id = target.history_next_id++;
-    entry.text = std::string(text);
+    entry.text = std::move(utterance);
     push_history_entry(target, std::move(entry));
 }
 
 void apply_script_line(room &target, const script_line &line) {
+    const std::string utterance = sanitize_room_text(line.text);
+    const std::string speaker = sanitize_room_text(line.name);
+
     target.script.line = line;
     target.script.total_lines = line.total_lines;
     ++target.script.line_generation;
@@ -146,10 +261,10 @@ void apply_script_line(room &target, const script_line &line) {
     /** A script line carries its own speaker identity, so it shows in the
         dialog of every scene without an audibility check and never becomes a
         standing group: the cast the room draws is the script's own. */
-    target.dialog_speaker_name = line.name;
+    target.dialog_speaker_name = speaker;
 
     target.dialog_color = line.color;
-    target.dialog_text = line.text;
+    target.dialog_text = utterance;
     ++target.dialog_generation;
     target.dialog_active = true;
     target.dialog_voice = line.utterance != 0;
@@ -159,16 +274,16 @@ void apply_script_line(room &target, const script_line &line) {
     history_line entry;
 
     entry.id = target.history_next_id++;
-    entry.name = line.name;
+    entry.name = speaker;
     entry.color = line.color;
-    entry.text = line.text;
+    entry.text = utterance;
     entry.voiced = line.voiced;
 
     entry.preset_voiced = line.preset_voiced;
 
     if (line.utterance != 0) {
         entry.utterances.push_back(line.utterance);
-        entry.utterance_texts.push_back(line.text);
+        entry.utterance_texts.push_back(utterance);
     }
 
     push_history_entry(target, std::move(entry));
@@ -180,13 +295,14 @@ void restore_history(room &target, const net::message_history_line *lines,
 
     for (const net::message_history_line &line :
          std::span<const net::message_history_line>{lines, count}) {
-        const std::string text{net::wire_text(line.text)};
+        const std::string text = sanitize_room_text(net::wire_text(line.text));
 
         if (text.empty()) {
             continue;
         }
 
-        const std::string name{net::wire_text(line.name)};
+        const std::string name = sanitize_room_text(net::wire_text(line.name));
+
         const bool voiced = line.voiced != 0;
         const bool preset_voiced = line.preset_voiced != 0;
 

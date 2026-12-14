@@ -142,6 +142,14 @@ void select_all(std::string_view text, widget_state &state) {
     state.caret = text.size();
 }
 
+bool pointer_held(const frame_state &frame) {
+    return frame.mouse_down || frame.touch.finger_down;
+}
+
+bool finger_taken(const frame_state &frame, widget_id id) {
+    return frame.touch_capture != 0 && frame.touch_capture != id;
+}
+
 void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state) {
     state.press_position = frame.mouse;
     state.dragging = false;

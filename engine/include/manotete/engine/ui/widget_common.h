@@ -88,6 +88,18 @@ void select_all(std::string_view text, widget_state &state);
     to resolve the offset the pointer landed on. */
 void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state);
 
+/** True while the pointer is down, from a mouse button or from a finger. A drag
+    has to keep following the pointer for as long as it is held, while
+    `mouse_down` drops as soon as a touch pan suppresses the click the release
+    would have made, which is exactly the frames a drag needs most. A drag ends
+    on the frame this turns false, so the lift itself needs no separate signal.
+ */
+bool pointer_held(const frame_state &frame);
+
+/** True when some other widget holds this finger, so a surface lying under the
+    pointer leaves the pan to the control that grabbed it. */
+bool finger_taken(const frame_state &frame, widget_id id);
+
 /** Latches a press into a selection drag once the pointer moves away from where
     it went down; `active` keeps a disabled field from recording a drag, and
     measuring against the pointer rather than the box keeps a plain click from

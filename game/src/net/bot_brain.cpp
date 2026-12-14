@@ -11,6 +11,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/utf8.h"
+#include "manotete/game/net/protocol_core.h"
+
 namespace manotete::game::net {
 namespace {
 using nlohmann::json;
@@ -117,6 +120,83 @@ const tone_token_entry *tone_token_find(std::string_view token) {
 
     return nullptr;
 }
+
+/** The lowercased text an inline thinking marker starts with. A body is matched
+    in its ASCII-lowercased copy so the markers are found whatever case the
+    provider used, and folding only ever changes letters, so every offset the
+    search yields is also an offset into the original text. The prefix alone is
+    the match, so a longer tag name and an identifier carried by the closer are
+    tolerated the way a leaked block really arrives. */
+constexpr std::string_view thinking_open = "<think";
+
+constexpr std::string_view thinking_close = "</think";
+
+/** The byte just past the `>` that ends the marker at `start`, or npos when the
+    marker was cut off before it. The marker's own text holds no `>`, so the
+    first one at or after the start is exactly the one that closes it. */
+std::size_t marker_end(std::string_view folded, std::size_t start) {
+    const std::size_t end = folded.find('>', start);
+    return end == std::string_view::npos ? std::string_view::npos : end + 1;
+}
+
+/** Where a closer scan runs: the first byte it may read and the byte one past
+    the last a closer may belong to. */
+struct closer_bounds {
+    std::size_t from;
+    std::size_t until;
+};
+
+/** The byte just past the last whole closer at or after `from` that precedes
+    `bounds.until`, or npos when the run holds none. A closer whose `>` never
+    arrived is
+    still reasoning, so the scan stops there, and a closer behind a later
+    opener belongs to that block instead of this run. */
+std::size_t closer_run_end(std::string_view folded, closer_bounds bounds) {
+    std::size_t end = std::string_view::npos;
+
+    for (std::size_t at = folded.find(thinking_close, bounds.from);
+         at != std::string_view::npos && at < bounds.until;
+         at = folded.find(thinking_close, at + 1)) {
+        const std::size_t past = marker_end(folded, at);
+
+        if (past == std::string_view::npos) {
+            break;
+        }
+
+        end = past;
+    }
+
+    return end;
+}
+
+/** The byte offset just past the last whole, well-formed code point of `text`
+    within `limit` bytes. */
+std::size_t utf8_valid_end(std::string_view text, std::size_t limit) {
+    const std::size_t bound = std::min(limit, text.size());
+
+    std::size_t offset = 0;
+
+    while (offset < bound) {
+        const engine::core::utf8_codepoint step =
+            engine::core::utf8_decode(text, offset);
+
+        /** A malformed, truncated, overlong or out-of-range sequence decodes as
+            the replacement character over one byte, while a genuine U+FFFD
+            arrives over three, so the consumed length is what tells them apart.
+         */
+        if (step.code == char32_t{0xFFFD} && step.length <= 1) {
+            break;
+        }
+
+        if (offset + step.length > bound) {
+            break;
+        }
+
+        offset += step.length;
+    }
+
+    return offset;
+}
 } // namespace
 
 std::string_view bot_gender_word(data::gender_kind gender) {
@@ -180,7 +260,7 @@ std::string bot_system_prompt(std::string_view character_name,
 std::string
 bot_situational_prompt(std::string_view scene_name,
                        const std::vector<std::string> &present_names,
-                       bool nearby_listeners) {
+                       bool nearby_listeners, std::string_view memo) {
     std::string prompt = "Current scene: ";
     prompt += scene_name;
     prompt += ". ";
@@ -193,6 +273,17 @@ bot_situational_prompt(std::string_view scene_name,
         prompt += "Nobody is in this scene, but people nearby can hear you.";
     } else {
         prompt += "You are alone.";
+    }
+
+    /** The memo rides on the situational prompt rather than the system prompt
+       so the cached prefix of the persona stays intact when the note changes,
+       and so a rebuilt transcript cannot lose the note the way an entry can. */
+    if (!memo.empty()) {
+        prompt += "\nYour memo: ";
+        prompt += memo;
+
+        prompt += ". This note is yours alone: nobody else can see it, and it "
+                  "stays until you change it.";
     }
 
     return prompt;
@@ -208,9 +299,10 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text) {
 
 std::vector<engine::online::chat_tool>
 bot_tools(const std::vector<std::string> &adjacent_scenes,
-          const std::vector<std::string> &expressions, bool tone_available) {
+          const std::vector<std::string> &expressions, bool tone_available,
+          const std::vector<std::string> &presets) {
     std::vector<engine::online::chat_tool> tools;
-    tools.reserve(5);
+    tools.reserve(7);
 
     if (!adjacent_scenes.empty()) {
         tools.push_back(make_tool(
@@ -236,6 +328,21 @@ bot_tools(const std::vector<std::string> &adjacent_scenes,
             R"({"type":"object","properties":{"expression":{"type":"string","description":"The name of the expression to show"}},"required":["expression"]})"));
     }
 
+    /** A preset is offered only to a character that owns preset lines, because
+        a preset is the character's own recorded speech and nothing the model
+       may invent: the room refuses any name the character never wrote. */
+    if (!presets.empty()) {
+        tools.push_back(make_tool(
+            "speak_preset",
+            "Speak one of your character's own preset lines instead of writing "
+            "your own. Calling this delivers that preset's text as your "
+            "utterance, with the preset's recorded voice when it has one, and "
+            "whatever else you wrote in the same reply goes unspoken.\n\n"
+            "Available presets: " +
+                join_names(presets),
+            R"({"type":"object","properties":{"preset":{"type":"string","description":"The name of the preset line to speak"}},"required":["preset"]})"));
+    }
+
     if (tone_available) {
         std::string description =
             "Set how all your later replies are delivered; the tone lasts "
@@ -248,6 +355,23 @@ bot_tools(const std::vector<std::string> &adjacent_scenes,
             "set_delivery_tone", std::move(description),
             R"({"type":"object","properties":{"tone":{"type":"string","enum":["happy","sad","angry","gentle","excited","fearful"],"description":"The delivery tone for all your later replies; omit it to clear the tone"}}})"));
     }
+
+    /** The memo is offered always, even to a character with nothing else to do,
+        because what a bot decides to remember is the one thing the room cannot
+        reconstruct for it once its context was summarized. */
+    tools.push_back(make_tool(
+        "set_memo",
+        "Keep one note to yourself that every later round reads back, even "
+        "after "
+        "your conversation was summarized away; nobody but you ever sees it. "
+        "Write "
+        "down what must not be forgotten: facts you learned, agreements you "
+        "made, "
+        "what you are investigating and how far you got. The note is a single "
+        "block of text that replaces the previous one, so rewrite the whole "
+        "note "
+        "you want kept, and keep it short. Omit the text to clear the note.",
+        R"({"type":"object","properties":{"memo":{"type":"string","description":"The whole note to keep from now on; empty or omitted clears it"}}})"));
 
     tools.push_back(make_tool(
         "do_nothing",
@@ -440,10 +564,89 @@ void apply_tone_call(bot_action &action,
                  bot_tool_result_kind::ToneSet, requested);
 }
 
+/** `speak_preset`: the character's own preset list decides, so a name it never
+    defined is rejected rather than silently answered with something else. Only
+    one line can leave the mouth at a time, so the last call of a round wins and
+    the earlier one is rewritten to say it was replaced, which keeps the model
+    from reading back two utterances it never spoke. */
+void apply_preset_call(bot_action &action,
+                       const std::vector<std::string> &presets,
+                       const engine::online::chat_tool_call &call_data) {
+    const std::string requested =
+        string_argument(call_data.arguments, "preset");
+
+    const auto found = std::ranges::find(presets, requested);
+
+    if (found == presets.end()) {
+        record_kind(action, "Unknown preset.",
+                    bot_tool_result_kind::UnknownPreset);
+
+        return;
+    }
+
+    for (std::size_t index = action.result_kinds.size(); index > 0; --index) {
+        if (action.result_kinds.at(index - 1) !=
+            bot_tool_result_kind::PresetSpoken) {
+            continue;
+        }
+
+        action.result_kinds.at(index - 1) =
+            bot_tool_result_kind::PresetReplaced;
+
+        action.results.at(index - 1) =
+            "A later call spoke another preset instead.";
+
+        break;
+    }
+
+    action.preset = true;
+
+    action.preset_index = static_cast<std::size_t>(found - presets.begin());
+
+    record_param(action, "You spoke the preset " + *found + ".",
+                 bot_tool_result_kind::PresetSpoken, *found);
+}
+
+/** `set_memo`: one note per bot that always replaces the previous one, so a
+   call carrying nothing clears the note instead of quietly keeping what the
+   model meant to throw away. The stored text is what the prompt quotes every
+   round, so it is clipped at a code-point boundary within the room's ceiling.
+ */
+void apply_memo_call(bot_action &action,
+                     const engine::online::chat_tool_call &call_data) {
+    const std::string arguments = string_argument(call_data.arguments, "memo");
+
+    const std::string_view note = engine::core::trim_ascii(arguments);
+
+    const std::string_view kept = bot_utf8_prefix(note, bot_memo_bytes);
+
+    action.memo_set = true;
+    action.memo = kept;
+
+    if (kept.empty()) {
+        record_param(action, "Memo cleared.", bot_tool_result_kind::MemoCleared,
+                     "");
+
+        return;
+    }
+
+    if (kept.size() < note.size()) {
+        record_param(action,
+                     "Memo saved. Your note was longer than the room allows, "
+                     "so only its "
+                     "beginning was kept.",
+                     bot_tool_result_kind::MemoTruncated, "");
+
+        return;
+    }
+
+    record_param(action, "Memo saved.", bot_tool_result_kind::MemoSet, "");
+}
+
 bot_action
 bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
                      const data::map &map_data, std::int32_t scene,
-                     const std::vector<std::string> &expressions) {
+                     const bot_repertoire &repertoire) {
     bot_action action;
 
     for (const engine::online::chat_tool_call &call_data : calls) {
@@ -458,12 +661,22 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
         }
 
         if (call_data.name == "switch_expression") {
-            apply_expression_call(action, expressions, call_data);
+            apply_expression_call(action, repertoire.expressions, call_data);
             continue;
         }
 
         if (call_data.name == "set_delivery_tone") {
             apply_tone_call(action, call_data);
+            continue;
+        }
+
+        if (call_data.name == "speak_preset") {
+            apply_preset_call(action, repertoire.presets, call_data);
+            continue;
+        }
+
+        if (call_data.name == "set_memo") {
+            apply_memo_call(action, call_data);
             continue;
         }
 
@@ -479,6 +692,92 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
     }
 
     return action;
+}
+
+/** Removes the inline reasoning a thinking model sometimes publishes as its own
+    answer: such a body is unreadable as speech and is the one text long enough
+   to be cut mid-code-point by a fixed-length wire field. An id-bearing or
+   lengthened marker is tolerated, because that is how a leaked block really
+   arrives, and the match ignores ASCII case only. */
+bot_content_cleaning bot_sanitize_content(std::string_view content) {
+    const std::string folded = engine::core::ascii_lower(content);
+
+    std::string kept;
+
+    bool stripped = false;
+    std::size_t cursor = 0;
+
+    while (cursor < content.size()) {
+        const std::size_t open = folded.find(thinking_open, cursor);
+
+        if (open == std::string::npos) {
+            /** No opener is left anywhere. A body that lost its opener still
+                began with its reasoning, so everything through the last closer
+               of the run goes and only what follows it can be the answer; a
+               body with no closer at all is whole speech and must survive
+               untouched. */
+            const std::size_t stop = closer_run_end(
+                folded, {.from = cursor, .until = std::string_view::npos});
+
+            if (stop == std::string_view::npos) {
+                kept += content.substr(cursor);
+                break;
+            }
+
+            kept += content.substr(stop);
+            stripped = true;
+
+            break;
+        }
+
+        kept += content.substr(cursor, open - cursor);
+
+        const std::size_t open_end = marker_end(folded, open);
+        const std::size_t next = folded.find(thinking_open, open_end);
+
+        /** Only a closer before the next opener can pair with this opener, and
+           an opener whose pair never arrived means the reasoning ran to the end
+           of the body, which is exactly the leak guarded here: that tail is
+           what overruns a wire field, so it goes instead of reaching the room
+           split. */
+        const std::size_t stop =
+            closer_run_end(folded, {.from = open_end, .until = next});
+
+        if (stop == std::string_view::npos) {
+            stripped = true;
+            break;
+        }
+
+        stripped = true;
+
+        if (next == std::string_view::npos) {
+            kept += content.substr(stop);
+            break;
+        }
+
+        cursor = stop;
+    }
+
+    bot_content_cleaning cleaning;
+    cleaning.text = std::string(engine::core::trim_ascii(kept));
+    cleaning.stripped = stripped;
+
+    return cleaning;
+}
+
+bool bot_text_valid_utf8(std::string_view text) {
+    return utf8_valid_end(text, text.size()) == text.size();
+}
+
+std::string_view bot_utf8_prefix(std::string_view text, std::size_t limit) {
+    return text.substr(0, utf8_valid_end(text, limit));
+}
+
+std::string_view bot_spoken_text(std::string_view text) {
+    /** The room's chat field is fixed-length and a wire copy clips bytes, so
+       the cut happens here instead, at a boundary every client can render: an
+        utterance that runs long loses only its tail. */
+    return bot_utf8_prefix(text, chat_capacity - 1);
 }
 
 std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,

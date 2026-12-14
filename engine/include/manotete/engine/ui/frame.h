@@ -93,6 +93,11 @@ struct widget_state {
         wheel target, so a wheel step glides there instead of jumping. */
     float scroll_shown = 0.0f;
 
+    /** Where inside the grabbed scrollbar thumb the pointer went down, so the
+        drag keeps that grip: centering the thumb under the finger instead would
+        throw the view by half a thumb every time a long thumb is caught. */
+    float scroll_grab = 0.0f;
+
     bool dragging = false;
     std::size_t caret = 0;
     std::size_t anchor = 0;
@@ -132,11 +137,21 @@ struct frame_state {
     text_engine *text = nullptr;
 
     float scale = 1.0f;
+
+    /** The extent a screen lays out in: (0, 0) is the top-left of the area the
+        system never covers, so a page built from these numbers cannot land
+        under a notch or a navigation bar. */
     int dp_width = 0;
+
     int dp_height = 0;
     int pixel_width = 0;
     int pixel_height = 0;
+
+    /** The whole window in the same coordinates, whose origin therefore lies
+        before the layout origin: filling this rect paints every pixel, which is
+        what uncontrolled footage and a screen's backdrop need. */
     rect viewport;
+
     float dt = 0.0f;
 
     point mouse;
@@ -175,6 +190,13 @@ struct frame_state {
     widget_id pressed_id = 0;
     widget_id focus_id = 0;
     bool focus_clicked = false;
+
+    /** The widget the finger is currently captured by: a scrollbar thumb, a
+        seek bar, a dragged card. A scroll region that is not the owner refuses
+        the touch pan for the frame, so a control that grabbed the finger never
+        loses it to the page underneath. Widgets claim it while their drag lives
+        and the claim only survives a frame while a finger is still down. */
+    widget_id touch_capture = 0;
 
     /** The text field that owns the platform text input this frame; zero stops
         text input and hides the on-screen keyboard. */

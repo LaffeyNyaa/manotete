@@ -41,7 +41,7 @@ bot_action apply(std::string name, std::string arguments, const map &level,
                  const std::vector<std::string> &expressions = {}) {
     return bot_apply_tool_calls(
         {tool_call(std::move(name), std::move(arguments))}, level, 0,
-        expressions);
+        {.expressions = expressions, .presets = {}});
 }
 } // namespace
 
@@ -58,8 +58,12 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
                 plain + "\n\nThe world background is as follows:\n\n---\nA "
                         "shrine.\n---");
 
-        REQUIRE(bot_tools({"b", "c"}, {"Happy", "Angry"}, true).size() == 5);
-        REQUIRE(bot_tools({}, {}, false).size() == 2);
+        REQUIRE(bot_tools({"b", "c"}, {"Happy", "Angry"}, true).size() == 6);
+
+        REQUIRE(bot_tools({"b", "c"}, {"Happy", "Angry"}, true, {"Greeting"})
+                    .size() == 7);
+
+        REQUIRE(bot_tools({}, {}, false).size() == 3);
     }
 
     SECTION("the situational prompt names the scene and the company") {
@@ -93,7 +97,7 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
                 tool_call(move, R"({"scene":"b"})"),
                 tool_call("switch_expression", R"({"expression":"Angry"})"),
             },
-            level, 0, {"Happy", "Angry"});
+            level, 0, {.expressions = {"Happy", "Angry"}, .presets = {}});
 
         REQUIRE(composed.expression_index == 1);
         REQUIRE(composed.result_kinds == kinds{rk::Moved, rk::ExpressionSet});

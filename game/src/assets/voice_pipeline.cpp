@@ -13,58 +13,7 @@
 #include "manotete/engine/media/audio_normalize.h"
 #include "manotete/game/assets/online_voice.h"
 
-namespace manotete::game::assets {
-namespace {
-/** Duration-driven gain, because online services stream short chunks. */
-const float voice_smooth = 0.3f;
-
-const float voice_smooth_fall = 0.6f;
-
-const float voice_smooth_rise = 2.0f;
-
-const float voice_hold_rms = 0.10f;
-
-const float voice_hold_time = 0.5f;
-
-/** Stateful across calls so loudness stays consistent within and across
-    utterances; `sample_rate` converts the chunk length to seconds. */
-void apply_voice_normalizer(voice_detail::voice_normalizer &normalizer,
-                            std::vector<std::int16_t> &pcm,
-                            std::uint32_t sample_rate) {
-    if (pcm.empty()) {
-        return;
-    }
-
-    const float rms = engine::media::pcm16_rms(pcm.data(), pcm.size());
-
-    const float seconds = sample_rate > 0 ? static_cast<float>(pcm.size()) /
-                                                static_cast<float>(sample_rate)
-                                          : 0.0f;
-
-    normalizer.hold = std::max(0.0f, normalizer.hold - seconds);
-
-    const bool held_quiet = normalizer.hold > 0.0f && rms < voice_hold_rms;
-
-    if (rms > engine::media::voice_gate_rms && !held_quiet) {
-        const float desired = engine::media::voice_loudness_gain(rms);
-
-        const float time_constant =
-            desired > normalizer.gain ? voice_smooth_rise : voice_smooth_fall;
-
-        const float weight = std::min(voice_smooth, seconds / time_constant);
-
-        normalizer.gain += (desired - normalizer.gain) * weight;
-    }
-
-    if (rms >= voice_hold_rms) {
-        normalizer.hold = voice_hold_time;
-    }
-
-    engine::media::apply_loudness_gain(pcm, normalizer.gain);
-}
-} // namespace
-
-namespace voice_detail {
+namespace manotete::game::assets::voice_detail {
 namespace {
 void mark_settled(voice_runtime &runtime, const std::string &path) {
     std::scoped_lock lock(runtime.mutex);
@@ -75,6 +24,7 @@ void mark_settled(voice_runtime &runtime, const std::string &path) {
 }
 
 void push_chunk(voice_runtime &runtime, const voice_request &request,
+                engine::media::voice_loudness_lock &loudness,
                 std::uint32_t sample_rate, std::vector<std::int16_t> samples,
                 bool last) {
     voice_chunk chunk;
@@ -88,9 +38,11 @@ void push_chunk(voice_runtime &runtime, const voice_request &request,
 
     /** Online services stream exactly the speech they produced, so holding a
         quiet chunk back would cut real final consonants and devoiced endings
-        along with the closing chunk. */
-    apply_voice_normalizer(runtime.voice_loudness, chunk.samples,
-                           chunk.sample_rate);
+        along with the closing chunk; normalization scales the gain only, and
+        chunks delivered before the utterance's gain locks pass at unity, so
+        measurement never delays the stream. */
+    engine::media::normalize_voice_chunk(loudness, chunk.samples,
+                                         chunk.sample_rate, last);
 
     const std::scoped_lock lock(runtime.mutex);
 
@@ -143,6 +95,7 @@ bool translate_stage(voice_runtime &runtime, engine::inference::bridge *model,
 
 std::uint32_t synthesize_stage(voice_runtime &runtime,
                                const voice_request &request,
+                               engine::media::voice_loudness_lock &loudness,
                                const std::string &speech,
                                const std::string &voice_id) {
     emit_status(runtime, request, voice_status::Synthesizing);
@@ -154,11 +107,11 @@ std::uint32_t synthesize_stage(voice_runtime &runtime,
         *runtime.online_client, runtime.online_config, speech, voice_id,
         request.target_language.empty() ? std::string{} : request.language,
         request.tone, [&runtime] { return runtime.is_cancelled(); },
-        [&runtime, &request, &sample_rate,
+        [&runtime, &request, &loudness, &sample_rate,
          &emitted](std::vector<std::int16_t> pcm, std::uint32_t rate) {
             sample_rate = rate;
             emitted = true;
-            push_chunk(runtime, request, rate, std::move(pcm), false);
+            push_chunk(runtime, request, loudness, rate, std::move(pcm), false);
         });
 
     if (!synthesized && !emitted && !runtime.is_cancelled()) {
@@ -224,6 +177,12 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request) {
     std::uint32_t sample_rate = 0;
 
+    /** One gain for the whole utterance, fixed by its first measurable chunk
+        and reused by every later chunk: a per-chunk tracker moved the loudness
+        while the listener was still hearing the same sentence, and that swing
+        is what players report as voices rising and falling mid-line. */
+    engine::media::voice_loudness_lock loudness;
+
     try {
         bool speak = true;
         std::string voice_id;
@@ -252,8 +211,8 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
 
             if (request.target_language.empty() ||
                 translate_stage(runtime, model, request, speech)) {
-                sample_rate =
-                    synthesize_stage(runtime, request, speech, voice_id);
+                sample_rate = synthesize_stage(runtime, request, loudness,
+                                               speech, voice_id);
             }
         }
     } catch (const std::exception &error) {
@@ -263,7 +222,6 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
         engine::core::log_error(engine::i18n::key::logUnexpectedErrorUnknown);
     }
 
-    push_chunk(runtime, request, sample_rate, {}, true);
+    push_chunk(runtime, request, loudness, sample_rate, {}, true);
 }
-} // namespace voice_detail
-} // namespace manotete::game::assets
+} // namespace manotete::game::assets::voice_detail

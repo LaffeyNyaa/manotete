@@ -140,6 +140,13 @@ struct server_bot {
         keeping a copy here lets the compression rebuild stay identical. */
     std::string background;
 
+    /** The bot's own note, kept through its `set_memo` tool: quoted into every
+        situational prompt, so it is the one thing the model remembers that
+       never depends on the transcript surviving a compression. Cleared by a
+       call that carries no text, and capped by the brain before it lands here.
+     */
+    std::string memo;
+
     /** The character parsed from its character.json, carrying the voice data
         the room's speech pipeline needs once the bot speaks. */
     play::character character;
@@ -319,16 +326,31 @@ enum class bot_speak_outcome : std::uint8_t {
     Blocked,
 };
 
+/** The character preset at `index`, or null when the bot's character holds no
+   such preset. The reply's own rendering and the utterance resolve through here
+   so the line the admin reads and the line the room hears stay the same text.
+ */
+const play::preset *bot_preset(const server_bot &bot, std::size_t index);
+
 /** Sends one bot's speech through the room's chat pipeline in the tone it
     currently carries; when the scene is still cooling down the text is
     dropped without telling the bot, and when nobody can perceive the
     utterance it is refused with a notice. Reports how the pipeline treated
     the utterance, and hands the published utterance id back through
     `published_utterance` (zero when nothing was published) so the caller can
-    wait on the real audio. */
+    wait on the real audio.
+
+    `preset_index` names one of the character's own preset lines, and the room
+   then speaks that preset's text instead of `text`, exactly as it honors a
+   person's preset utterance: the preset's recorded voice plays directly when it
+   has one, so the line is never synthesized, translated or marked as generated,
+   and a preset without a voice goes through the ordinary synthesis path. A line
+   that is not valid UTF-8 is refused outright and a longer one loses its tail
+   at a code-point boundary, because the chat field is fixed-length. */
 bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
-                            const std::string &text,
-                            std::uint32_t *published_utterance = nullptr);
+                            std::string_view text,
+                            std::uint32_t *published_utterance = nullptr,
+                            std::size_t preset_index = SIZE_MAX);
 
 /** Applies one bot's deferred room actions on the server tick: the waits on
     the audio the bot owes silence to resolve once their streams drained and

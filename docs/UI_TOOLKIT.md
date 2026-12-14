@@ -62,6 +62,13 @@ the value is read by the regions of the next frame and cleared after those
 popups ran), and an enclosing scroll area defers both the wheel and the pan to
 it, so a focused editor scrolls its own content instead of the page around it.
 
+A draggable control claims the finger for as long as its drag lives: a scrollbar
+thumb or a seek bar sets `frame.touch_capture` to its own id while the pointer is
+held, and `end_frame` carries that claim into the next frame only while a finger
+is still down. A surface that is not the claimant then refuses the pan the same
+finger makes, so the control that grabbed the finger never loses it to the page
+underneath and one drag never scrolls that page twice.
+
 ## Layout
 
 All sizes are `dp` against a 1280x720 reference. `rect` has `right()`,
@@ -135,6 +142,19 @@ below leaves the wheel to the open panel, even when every option fits. The
 wheel moves a target offset that the panel eases toward, so a step settles
 smoothly; the pan and the scrollbar follow the pointer 1:1. Every generic
 `scroll_area` uses the same glide, while its pan and scrollbar stay immediate.
+
+A scrollbar is grabbed from a band wider than the thumb it paints, because a
+fingertip lands beside a 4 dp bar far more often than on it: a mouse keeps the
+10 dp over the bar while a finger gets 24 dp at the region's right edge, reaching
+2 dp past the region so a thumb held against the screen edge is still found. A
+press on the thumb holds it exactly where it was caught, so a long thumb never
+jumps when grabbed near an end; a press in the band beside the thumb pages the
+view by one viewport — the track click every desktop scrollbar teaches — instead
+of pulling a long thumb's center under the pointer, which throws the view by
+half the thumb. The grab then lasts while the pointer is held, by a button or by
+a finger, and ends on the frame it comes up, so neither the synthetic click a
+drag suppresses nor a long press that outlives its threshold cuts a scroll short.
+
 `dropdown_panel(frame, id, value_box, options, reveal, opacity)`
 takes the dropdown's own `id`, so the panel keeps its target and eased
 offsets between frames, and an `opacity` that fades it with the chrome around
@@ -234,14 +254,24 @@ Wrapped and single-line layouts are cached per text, style, box width, wrap and
 ellipsis flag. The cache holds at most `1024` layouts and evicts the one used
 least recently, so a screen that streams changing text cannot grow it without
 bound. Every `begin_frame` resolves the scale from the window's pixel size:
-`target_ui_scale` returns the
-1280x720 ratio clamped to `0.6~3.0`, and the context recomputes the `dp` size as
-the pixel size divided by that scale and hands the scale to
-`text_engine::set_scale`. Nothing marks the frame dirty, because screens rebuild
-their draw list every frame, so the first frame after a resize is already drawn
-at the new size and the new `dp` size. Glyphs and distance fields are scale
-independent, so `set_scale` only records the float; the layout cache survives the
-resize.
+`target_ui_scale` returns the 1280x720 ratio raised by `ui_scale_boost` and
+clamped to `0.6~3.5`, and the context recomputes the `dp` size as the pixel size
+divided by that scale and hands the scale to `text_engine::set_scale`. Nothing
+marks the frame dirty, because screens rebuild their draw list every frame, so
+the first frame after a resize is already drawn at the new size and the new `dp`
+size. Glyphs and distance fields are scale independent, so `set_scale` only
+records the float; the layout cache survives the resize.
+
+The `dp` size is the window's _safe_ extent: `target_viewport_inset` turns the
+area the system protects, published by `SDL_GetWindowSafeArea`, into a per-edge
+pixel inset that is at least `ui_safe_margin_dp`, capped so no axis loses more
+than a quarter of itself, and zero on every edge of a window the system covers
+nowhere, which keeps a desktop window's layout exactly as it was. Mouse and touch
+reach the layout through the same inset, so a screen never lays a control under a
+notch or a navigation bar. The whole window stays reachable as
+`frame.viewport`, whose origin lies before the layout origin by that inset; the
+draw list shifts every recorded vertex by it, so a full-bleed backdrop or a modal
+dim still covers the protected edges while the layout inside them keeps clear.
 
 ## Theme
 

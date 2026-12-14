@@ -77,10 +77,19 @@ same prompt bytes and the provider prefix cache survives unchanged.
 ## Situational prompt
 
 Every round ends its bundled user message with one fresh situational line,
-built by `bot_situational_prompt(scene_name, present_names, nearby_listeners)`:
+built by `bot_situational_prompt(scene_name, present_names, nearby_listeners,
+memo)`:
 
 ```text
 Current scene: <scene>. Present here: <name>, <name>.
+```
+
+When the bot keeps a memo, the same entry carries one more line after the scene
+line:
+
+```text
+Your memo: <memo>. This note is yours alone: nobody else can see it, and it stays
+until you change it.
 ```
 
 With nobody perceiving the bot in its scene it reads
@@ -101,23 +110,35 @@ carries its gender word in parentheses, e.g. `Present here: 橘雪莉 (female),
 A peer's gender comes from the character it plays, another bot's from its own
 character, and `other` is the fallback when one is not loaded.
 
+The memo rides on this per-round line instead of the system prompt for two
+reasons: the persona prefix the provider caches survives every change of the note,
+and a rebuilt transcript cannot drop the note the way it can drop an entry. A bot
+writes it with `set_memo`, it survives compression, and an empty note adds no line
+at all, so a bot that never used the tool keeps byte-identical prompts.
+
 ## Tools
 
-`bot_tools(adjacent_scenes, expressions, tone_available)` offers, in order:
+`bot_tools(adjacent_scenes, expressions, tone_available, presets)` offers, in
+order:
 
-| Tool                     | Purpose                                        | Parameters                                                                                |
-| ------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `move_to_adjacent_scene` | Walk to an adjacent scene                      | `scene` (string, required)                                                                |
-| `query_path_to_scene`    | List the scenes on the route to any scene      | `scene` (string, required)                                                                |
-| `switch_expression`      | Show one of the character's expressions        | `expression` (string, required)                                                           |
-| `set_delivery_tone`      | Change the tone every later reply is spoken in | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
-| `do_nothing`             | Stay put, keep the expression, say nothing     | none                                                                                      |
+| Tool                     | Purpose                                            | Parameters                                                                                |
+| ------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `move_to_adjacent_scene` | Walk to an adjacent scene                          | `scene` (string, required)                                                                |
+| `query_path_to_scene`    | List the scenes on the route to any scene          | `scene` (string, required)                                                                |
+| `switch_expression`      | Show one of the character's expressions            | `expression` (string, required)                                                           |
+| `speak_preset`           | Deliver one of the character's own preset lines    | `preset` (string, required, one of the character's preset names)                          |
+| `set_memo`               | Keep one private note every later round reads back | `memo` (string, optional; empty or omitted clears it)                                     |
+| `set_delivery_tone`      | Change the tone every later reply is spoken in     | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
+| `do_nothing`             | Stay put, keep the expression, say nothing         | none                                                                                      |
 
 `move_to_adjacent_scene` disappears entirely when the scene the bot stands in
 has no neighbour, `switch_expression` disappears when the character has no
-expressions, and `set_delivery_tone` disappears when the room's speech pipeline
+expressions, `speak_preset` disappears when the character owns no preset lines,
+and `set_delivery_tone` disappears when the room's speech pipeline
 cannot deliver a tone, because a tool the model can never satisfy only wastes
-the round. The tone tool is offered exactly when the room's `room.voice_tone` is
+the round. `set_memo` and `do_nothing` are always offered: what a bot decides to
+remember is the one thing the room cannot reconstruct for it once its context was
+summarized. The tone tool is offered exactly when the room's `room.voice_tone` is
 set: speech synthesis is on and the speech model is one that supports a
 delivery tone. The tone is sticky — it stays in effect for every
 later utterance until the tool changes it again — and calling the tool without
@@ -125,13 +146,17 @@ later utterance until the tool changes it again — and calling the tool without
 strings; `move_to_adjacent_scene` appends `Adjacent scenes: <a>, <b>, ...`,
 `switch_expression` appends `Available expressions: <a>, <b>, ...` and
 `set_delivery_tone` appends `Available tones: happy, sad, angry, gentle,
-excited, fearful`. The JSON schemas verbatim:
+excited, fearful` and `speak_preset` appends `Available presets: <a>, <b>, ...`,
+listing the character's own preset names in the order the character editor lists
+them. The JSON schemas verbatim:
 
 ```json
 {"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]}
 {"type":"object","properties":{"scene":{"type":"string","description":"The name of the scene to find a path to"}},"required":["scene"]}
 {"type":"object","properties":{"expression":{"type":"string","description":"The name of the expression to show"}},"required":["expression"]}
+{"type":"object","properties":{"preset":{"type":"string","description":"The name of the preset line to speak"}},"required":["preset"]}
 {"type":"object","properties":{"tone":{"type":"string","enum":["happy","sad","angry","gentle","excited","fearful"],"description":"The delivery tone for all your later replies; omit it to clear the tone"}}}
+{"type":"object","properties":{"memo":{"type":"string","description":"The whole note to keep from now on; empty or omitted clears it"}}}
 {"type":"object","properties":{}}
 ```
 
@@ -139,6 +164,13 @@ A reply may carry several tool calls at once; they compose (a move plus an
 expression switch both apply). Scene names resolve folded, so casing never
 matters, and a move is checked against the scene the bot stood in when it
 replied.
+
+Preset names match exactly, like expression names, and a reply may call
+`speak_preset` more than once: only the last call of the round delivers a line,
+because a bot utters one sentence at a time, and an earlier one is rewritten to say a
+later preset took its place. A memo call likewise keeps only the last note of the
+round, and a note past 4000 bytes is cut at a code-point boundary with a result
+saying so.
 
 ## Context entries become provider messages
 
@@ -160,23 +192,31 @@ empty lines skipped; a single entry yields that line as the whole content:
 
 The real provider traffic of a finished call is appended directly: the
 `assistant` message (content plus `tool_calls`), then one `tool` message per
-call, carrying the call id and one feedback line each:
+call, carrying the call id and one feedback line each. The assistant content is the
+line the room really spoke rather than whatever the model first wrote, so the
+transcript never remembers an utterance nobody heard:
 
-| Tool call outcome            | Feedback line                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| Move accepted                | `You moved to <scene>.`                                                       |
-| Move to a non-adjacent scene | `That scene is not adjacent to you.`                                          |
-| Unknown scene name           | `Unknown scene.`                                                              |
-| Path query, already there    | `You are already in <scene>.`                                                 |
-| Path query, reachable        | `The path is: <scene>, <scene>, ...`                                          |
-| Path query, unreachable      | `No path leads to <scene>.`                                                   |
-| Expression accepted          | `Your expression is now <expression>.`                                        |
-| Unknown expression           | `Unknown expression.`                                                         |
-| Tone accepted                | `Tone set to <tone>.`                                                         |
-| Tone cleared                 | `Tone cleared.`                                                               |
-| Unknown tone                 | `Unknown tone. Available tones: happy, sad, angry, gentle, excited, fearful.` |
-| `do_nothing`                 | `You do nothing.`                                                             |
-| Unknown tool                 | `Unknown tool.`                                                               |
+| Tool call outcome            | Feedback line                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| Move accepted                | `You moved to <scene>.`                                                                  |
+| Move to a non-adjacent scene | `That scene is not adjacent to you.`                                                     |
+| Unknown scene name           | `Unknown scene.`                                                                         |
+| Path query, already there    | `You are already in <scene>.`                                                            |
+| Path query, reachable        | `The path is: <scene>, <scene>, ...`                                                     |
+| Path query, unreachable      | `No path leads to <scene>.`                                                              |
+| Expression accepted          | `Your expression is now <expression>.`                                                   |
+| Unknown expression           | `Unknown expression.`                                                                    |
+| Preset spoken                | `You spoke the preset <name>.`                                                           |
+| Preset of an earlier call    | `A later call spoke another preset instead.`                                             |
+| Unknown preset               | `Unknown preset.`                                                                        |
+| Memo saved                   | `Memo saved.`                                                                            |
+| Memo longer than the room    | `Memo saved. Your note was longer than the room allows, so only its beginning was kept.` |
+| Memo cleared                 | `Memo cleared.`                                                                          |
+| Tone accepted                | `Tone set to <tone>.`                                                                    |
+| Tone cleared                 | `Tone cleared.`                                                                          |
+| Unknown tone                 | `Unknown tone. Available tones: happy, sad, angry, gentle, excited, fearful.`            |
+| `do_nothing`                 | `You do nothing.`                                                                        |
+| Unknown tool                 | `Unknown tool.`                                                                          |
 
 When a bot takes over a host-provided unique role, the role's retained history
 enters the context as `Heard` entries (one per line, speaker prefixed), so the
@@ -187,7 +227,7 @@ annotation.
 
 The admin window reads the same tool traffic in its own language: every tool
 call and result becomes an entry rendered through the `botsToolCall*` and
-`botsToolResult*` keys, naming the scene, expression or tone the call was
+`botsToolResult*` keys, naming the scene, expression, tone, preset or memo the call was
 about, so the window's language never leaks into the model-facing English
 lines above. A tone row draws the localized tone label the play screen's tone
 picker also uses, and omitting the tone shows the default label. A result
@@ -207,11 +247,17 @@ until a compression replaces it.
 
 A script playback is the one stretch that pushes entries without ever folding:
 it feeds a heard line per beat and calls nothing until it ends. The unfolded tail
-therefore keeps a ceiling of its own, a quarter of the retention cap, and the
-oldest of its entries drop first. A room that plays a story longer than that sees
-its computer players prompted from the story's tail rather than its whole length,
-and the next call's bundle stays a promptable size instead of one enormous
-message.
+therefore keeps a ceiling of its own, a quarter of the retention cap. Reaching that
+ceiling never discards a line the model has not read yet: the tail is folded into the
+provider transcript first, so the lines stay inside the conversation the next call
+sends and remain available to the compression over the 200K threshold, and the trim
+that follows drops only entries the transcript already holds. A tail that ends in the
+middle of a reply's own tool traffic waits instead, because a fold there would splice
+a user message between an assistant call and its tool results; the finish that closes
+the round folds it instead. A room that plays a story longer than the ceiling therefore
+sees its computer players prompted from the story's recent part, summarized by the
+compression once the conversation passes the threshold, and the next call's bundle
+stays a promptable size instead of one enormous message.
 
 The admin window reads that same retained copy: a page that starts below the
 oldest retained ordinal comes back empty after trimming, while a fresh window
@@ -219,7 +265,25 @@ still loads the newest retained page.
 
 ## How a reply applies
 
-A finished normal call applies its actions in a fixed order:
+The reply's text is settled before a single message or entry is written, because the
+transcript must remember exactly what the room broadcast. Three rules decide it:
+
+- a thinking model sometimes publishes its own reasoning as the answer, so the body is
+  scrubbed of its thinking tags first; a body the scrub leaves empty says nothing and
+  logs one `WARN` naming the bot;
+- a `speak_preset` the round delivered replaces whatever text stood beside it, because
+  the character wrote that line itself and the model may only choose which of its own
+  lines to say;
+- a body that is not valid UTF-8 is refused whole, and a line longer than the room's
+  fixed-length chat field is cut at a code-point boundary, because a client would
+  otherwise render the split code point as garbage. The refusal logs one `WARN`
+  carrying the valid beginning of the line.
+
+A round whose settled text says nothing and whose call list is empty rests for the
+no-op interval instead of the ordinary heartbeat, so a model stuck producing bodies
+the room cannot speak does not spend one call every 10 s.
+
+A finished normal call then applies its actions in a fixed order:
 
 1. the tone change and the expression switch land at once, so the reply's own
    utterance already speaks in the new tone — neither waits for the pipeline;
@@ -228,6 +292,10 @@ A finished normal call applies its actions in a fixed order:
    synthesis on, a listener within earshot in another scene counts; without it,
    only the bot's own scene does — it is not spoken and the not-spoken notice
    enters the context instead;
+   A delivered preset speaks its own recorded voice directly, skipping synthesis,
+   translation and the generated-content annotation, exactly as a person's preset
+   utterance does; a preset without a recorded voice, and every line the model wrote,
+   go through the ordinary synthesis path.
 3. a move the reply asked for defers: it applies once the utterance's voice has
    actually finished playing on the clients, or at once on the next tick when
    nothing was published, so a walk never cuts the bot's own speech off.
@@ -310,6 +378,9 @@ the old transcript. The admin window shows a localization-keyed notice that
 the context was compressed; that notice never enters the provider messages,
 while utterances heard while the compression call ran stay unfolded and
 bundle into the first user message of the next normal call.
+
+A memo survives the compression untouched: it is not part of the transcript but a
+field of the bot, and the next round's situational prompt quotes it again in full.
 
 ## Usage accounting
 

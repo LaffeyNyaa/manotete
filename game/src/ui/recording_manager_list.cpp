@@ -8,6 +8,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -250,11 +251,17 @@ void draw_list_column(core::state &game, frame_state &frame,
 
         state.list_scroll = offset;
 
+        // A visible scrollbar owns the strip at the right edge of the view, so
+        // a row stops short of it instead of painting under the thumb.
+        const float gutter = content_height > boxes.list.h
+                                 ? engine::ui::widget_detail::scroll_gutter
+                                 : 0.0f;
+
         for (std::size_t index = 0; index < count; ++index) {
             const rect row{
                 .x = boxes.list.x,
                 .y = boxes.list.y - offset + (static_cast<float>(index) * step),
-                .w = boxes.list.w,
+                .w = boxes.list.w - gutter,
                 .h = list_row_height,
             };
 
